@@ -163,6 +163,18 @@ shut. Its door is written over where it stands, its teleport naming that
 tier's copy of the door it leads to, and the door panel lets it open
 without asking.
 
+A WORLDSPACE ONE TIER HAS TO ITSELF (#9540). A tier's copy may name in
+shared a worldspace of Skyrim's that is not copied, because no other tier can
+get into it: the Tribune, Morokei's chamber, is Labyrinthian's tier 5 and
+nobody else's. It is one of that tier's rooms for the enemies, the chests,
+the rest and the clear, and its row says why, which actor stands there as
+the tier's boss (bossRef) and which chest is its end chest (bossChest), as a
+place names them for its own rooms. The two are written over where they
+stand: the actor takes the tier's boss and is marked as it, the chest is
+marked and gets the tier's lock. Everybody else in it stays as Skyrim has
+them. The build stops when a door into it is open to another tier, or to
+somebody outside.
+
 A DOOR OPENED (#9541). A place names in opened a door of Skyrim's outside
 its rooms that a quest keeps shut, with why: Labyrinthian's front door is
 switched off and locked with no key until the College quest's ritual swaps
@@ -575,7 +587,7 @@ class Walked(object):
     """The five masters' winning cells, placed things, actors and navmeshes, and
     their navmesh info, in this plugin's numbering (which is theirs)."""
 
-    def __init__(self, last, masters_dir, plugin_masters, worlds=(), named=()):
+    def __init__(self, last, masters_dir, plugin_masters, worlds=(), shared=(), named=()):
         names = [m.lower() for m in plugin_masters]
         self.last, self.names = last, names
         self.cells, self.refs, self.navms, self.nvmi, self.tels, self.npcs = {}, {}, {}, {}, {}, {}
@@ -583,7 +595,8 @@ class Walked(object):
         # any of which may name no worldspace and is then not one), each with
         # its cells; their land; and every door with a teleport, wherever it
         # stands, so a door outside the rooms can be written over.
-        candidates = set(worlds)
+        candidates = set(worlds) | set(shared)
+        self.shared = set(shared)
         self.worlds, self.world_cells, self.lands, self.doors = set(), collections.defaultdict(set), {}, {}
         grid = {}
         # The placed things the table names wherever they stand (endChest).
@@ -715,10 +728,11 @@ class Walked(object):
 
     def room_of(self, cell):
         """The room a cell is part of: its worldspace when that is a room, the
-        cell when it is an interior, else None."""
+        cell when it is an interior, else None. A worldspace one tier has to
+        itself (shared) is no room a copy takes."""
         world = self.cell_world().get(cell)
         if world is not None:
-            return world
+            return None if world in self.shared else world
         return cell if self.interior(cell) else None
 
     def pairs(self, src, e):
@@ -1519,6 +1533,49 @@ def table_rooms(table, fid_of):
     return {fid_of(c) for place in table['places'] for c in place['cells']}
 
 
+def shared_worlds(table):
+    """[(place, tier, worldspace, its row)] for every worldspace a tier has to
+    itself (A WORLDSPACE ONE TIER HAS TO ITSELF, at the top)."""
+    return [(place, int(t), world, row) for place in table['places']
+            for t, copy in sorted((place.get('copies') or {}).items())
+            for world, row in sorted((copy.get('shared') or {}).items())]
+
+
+def shared_bosses(table, w, fid_of, worlds_out):
+    """The boss and the end chest of each worldspace a tier has to itself,
+    written over where they stand, once every way in is found to be that
+    tier's alone."""
+    for place, tier, desc, row in shared_worlds(table):
+        world, what = fid_of(desc), '%s tier %d has %s to itself' % (place['name'], tier, desc)
+        if not row.get('why') or not row.get('bossRef') or not row.get('bossChest'):
+            raise ValueError('%s without its why, bossRef and bossChest' % what)
+        if world not in w.worlds or world in table_rooms(table, fid_of):
+            raise ValueError('%s, which is no worldspace of the masters, or a room it copies' % what)
+        cells = set(w.members(world))
+        for f, (target, _, cell) in sorted(w.tels.items()):
+            to = w.refs.get(target)
+            if to is None or to[2] not in cells or cell in cells:
+                continue
+            door = next((d for d in place.get('doorsFor') or {} if fid_of(d) == f), None)
+            if door and place['doorsFor'][door]['tiers'] == [tier]:
+                continue
+            if not any(fid_of(d) == f for d in place.get('lockedOutside') or {}):
+                raise ValueError('%s, and the door %x leads into it for anybody' % (what, f))
+        cast = Cast(table, dict(place, bossRef=row['bossRef'], bossChest=row['bossChest'], bossUp=None, doorsFor={}),
+                    tier, w.npcs, fid_of)
+        if not cast.boss:
+            raise ValueError('%s and names no boss for that tier' % what)
+        for d, tag in ((row['bossRef'], b'ACHR'), (row['bossChest']['ref'], b'REFR')):
+            f = fid_of(d)
+            got = w.refs.get(f)
+            if got is None or got[1].tag != tag or got[2] not in cells or f in w.tels:
+                raise ValueError('%s, and %s is no %s standing in it' % (what, d, 'actor' if tag == b'ACHR' else 'chest'))
+            src, e, cell, child = got
+            to = override_ref(w, src, e, cast, '%s %s' % (what, d), False, f)
+            if to:
+                worlds_out.append(('over', world, cell, child == 8, [(f, tag, to[0], to[1])]))
+
+
 def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, policy=None, added=None):
     """What the server needs to run a built dungeon (game/gamemode/dungeons.ts)
     in a tier's copy (#8100, #8101): for each copy, {original: copy} for the
@@ -1539,7 +1596,7 @@ def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, po
     copies = plan(table, fid_of, own_index)
     if not copies:
         return []
-    w = Walked(last, masters_dir, plugin_masters, table_rooms(table, fid_of), end_chests(table, fid_of))
+    w = Walked(last, masters_dir, plugin_masters, table_rooms(table, fid_of), named=end_chests(table, fid_of))
     if policy is None:
         with open(last.POLICY, encoding='utf-8') as f:
             policy = json.load(f)
@@ -1608,7 +1665,8 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
     copies = plan(table, fid_of, own_index)
     if not copies and not table.get('enemies'):
         return [], None, []
-    w = Walked(last, masters_dir, plugin_masters, table_rooms(table, fid_of), end_chests(table, fid_of))
+    w = Walked(last, masters_dir, plugin_masters, table_rooms(table, fid_of),
+               {fid_of(world) for _, _, world, _ in shared_worlds(table)}, end_chests(table, fid_of))
     if w.worlds and (world_records is None or worlds_out is None):
         raise ValueError('the table names the worldspace %x as a room, and nothing was given to write one'
                          % min(w.worlds))
@@ -1704,6 +1762,7 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
             pairs = [(t, renamed(b, tier) if t == b'EDID' else b) for t, b in subrecords(data)]
             out.append(((to, flags, pack(pairs)), sorted(kids[to])))
     out += originals(table, w, fid_of, cell_records, worlds_out, given)
+    shared_bosses(table, w, fid_of, worlds_out)
     for f, (place, door, way, moved) in sorted(backs.items()):
         worlds_out.append(way_back(w, place, door, way, moved, f))
     if own:

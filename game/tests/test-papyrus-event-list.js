@@ -395,6 +395,16 @@ tryChange('a string in the blocker this cannot place', function () {
 tryChange('a SendPapyrusEvent whose name is a variable', function () {
   put('skymp5-server/cpp/server_guest_lib/MpActor.cpp', 'void D()\n{\n  SendPapyrusEvent(someName);\n}\n');
 }, 'stops');
+const RESET_LOOP = 'void R()\n{\n  for (const char* eventName : { "OnInit", "OnReset" }) {\n    form->SendPapyrusEvent(eventName);\n  }\n}\n';
+tryChange('events sent by a loop over names written out in it', function () {
+  put('skymp5-server/cpp/server_guest_lib/WorldState.cpp', RESET_LOOP);
+}, 'server.sends');
+tryChange('a loop over names of which one is not written out', function () {
+  put('skymp5-server/cpp/server_guest_lib/WorldState.cpp', RESET_LOOP.replace('"OnReset"', 'kReset'));
+}, 'stops');
+tryChange('an event sent by the variable of a loop that has ended', function () {
+  put('skymp5-server/cpp/server_guest_lib/WorldState.cpp', RESET_LOOP.replace('form->SendPapyrusEvent(eventName);\n  }', '}\n  form->SendPapyrusEvent(eventName);'));
+}, 'stops');
 tryChange('a script storage this does not know', function () {
   put(L.FILES.storage, STORAGE + 'auto x = std::make_shared<HttpScriptStorage>();\n');
 }, 'stops');

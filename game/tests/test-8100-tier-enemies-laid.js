@@ -64,7 +64,7 @@ function main() {
   for (const place of places) {
     for (const tier of place.tiers) {
       const copy = (place.copies || {})[tier];
-      const rooms = tier === place.tiers[0] ? place.cells : copy ? Object.values(copy.cells) : [];
+      const rooms = tier === place.tiers[0] ? place.cells : copy ? Object.values(copy.cells).concat(Object.keys(copy.shared || {})) : [];
       const here = rooms.flatMap((room) => kept.get(low(room)) || []);
       const name = place.name + ' tier ' + tier;
       tiers++;

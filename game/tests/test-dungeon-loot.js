@@ -739,27 +739,26 @@ if (block) {
   yes('#10158 all six copies are spent apart', Object.keys(r.ledger().entries.runes).length === 6);
 }
 
-// A used trap comes back after some minutes (#8918): the first stage
-// destruction takes a reference to is answered with the minutes of its room's
-// tier, as the reference's reloot time in seconds.
+// A used trap comes back as its dungeon opens again (#8918, dungeon-rest.ts
+// and the engine's putRoomsBack), so it is given no time of its own there. In
+// any other room it gets one, as the reference's reloot time in seconds.
 if (block) {
   const api = rig();
+  api.box.__thornswoodDungeonRest = { putsBack: cell => /^(371de|142f0):/i.test(cell) };
   function setOff(id, cell, oldStage) {
     api.putActor(id, cell);
     return api.onDestructionStage(id, oldStage);
   }
   const back = id => api.store(id).relootTime;
-  yes('a pool set off in a tier 1 room comes back after 30 minutes',
-    setOff(0x9b0ed, '371de:Skyrim.esm', 0) === true && back(0x9b0ed) === 30 * 60);
-  yes('one in a tier 4 room after 90 minutes',
-    setOff(0x501, '142f0:Dragonborn.esm', 0) === true && back(0x501) === 90 * 60);
-  yes('one in a room with no tier as in tier 1',
+  yes('a pool set off in a dungeon waits for its dungeon to open again, in every tier',
+    setOff(0x9b0ed, '371de:Skyrim.esm', 0) === true && back(0x9b0ed) === undefined &&
+    setOff(0x501, '142f0:Dragonborn.esm', 0) === true && back(0x501) === undefined);
+  yes('one in a room that is no dungeon comes back after 30 minutes',
     setOff(0x502, '165a7:Skyrim.esm', 0) === true && back(0x502) === 30 * 60);
-  yes('the room is read with its case ignored, as the chests read it',
-    setOff(0x503, '142F0:Dragonborn.esm', 0) === true && back(0x503) === 90 * 60);
+  api.box.__thornswoodDungeonRest.putsBack = () => true;
   api.putActor(0x10ea9e, '3e908:Skyrim.esm');
   api.store(0x10ea9e).baseDesc = '10db60:Skyrim.esm';
-  yes('the ore vein in Chillwind Depths rests for its own iron clock, not the room clock',
+  yes('the ore vein in Chillwind Depths rests for its own iron clock, in a dungeon too',
     api.onDestructionStage(0x10ea9e, 0) && back(0x10ea9e) === 15 * 60);
   api.putActor(0x504, '142f0:Dragonborn.esm');
   yes('a later stage is not timed again (the engine asks for the reloot once)',
@@ -768,7 +767,7 @@ if (block) {
   yes('the gamemode answers OnDestructionStageChanged through guard() and never refuses it',
     /mp\['onPapyrusEvent:OnDestructionStageChanged'\] = guard\('onPapyrusEvent:OnDestructionStageChanged', function \(refrId, oldStage\) \{[\s\S]*?onDestructionStage\(refrId, oldStage\);\s*return true;\s*\}\);/.test(after));
   const page = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'dungeon-loot.md'), 'utf8').replace(/\s+/g, ' ');
-  yes('the loot page says when a used trap comes back', /## Traps/.test(page) && /comes back by itself/.test(page));
+  yes('the loot page says when a used trap comes back', /## Traps/.test(page) && /is whole again when the dungeon opens again/.test(page));
 }
 
 // The burial set is dungeon only (Patrick, 26 October 2026, #4676): its four
@@ -1013,6 +1012,27 @@ if (block) {
   t2.putChest(0x5202, 'TreasureChestLarge');
   t2.onChest(1, 0x5202);
   yes('#8113 a tier 2 chest holds no clue', asked.length === 1);
+  // An end chest leads on, for whoever takes from it first after it opened.
+  const ends = [];
+  const on = rig(function () { return 0; }, null, null, null,
+    { clue: function () { return ''; }, endClue: function (cell, tier, actor) { ends.push([cell, tier, actor]); return 'Under it lies a report.'; } });
+  const deep = bf.copies['3'].cells['371dd:Skyrim.esm'];
+  on.putActor(1, deep);
+  on.putActor(2, deep);
+  on.putChest(0x5203, 'TreasDraugrChestBoss');
+  on.putChest(0x5204, 'TreasureChestLarge');
+  on.onChest(1, 0x5204);
+  yes('#8113 an ordinary chest of tier 3 leads nowhere', ends.length === 0);
+  on.openChest(1, 0x5203);
+  const row = on.lists(1).rows[0];
+  const one = on.take(1, row.id, row.desc).line;
+  yes('#8113 the first take from the end chest gives its report', / Under it lies a report\.$/.test(one) &&
+    JSON.stringify(ends) === JSON.stringify([[deep, 3, 1]]));
+  on.openChest(2, 0x5203);
+  yes('#8113 whoever takes the rest gets none', !/report/.test(on.take(2, 'all', '').line) && ends.length === 1);
+  on.reopen(deep);
+  on.onChest(2, 0x5203);
+  yes('#8113 it holds one again once the place opens again', ends.length === 2 && ends[1][2] === 2);
 }
 
 // #8114: a one-of-a-kind item is made once, by its place's end chest at its
@@ -1028,12 +1048,20 @@ if (block) {
   r.putChest(0x5000, 'TreasDraugrChestBoss');
   r.putChest(0x5001, 'TreasDraugrChest');
   yes('#8114 the table names Wuuthrad at its place and tier, and not the Golden Claw, which is a guild quest\'s',
-    r.UNIQUES.length === 1 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
+    r.UNIQUES.length === 2 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
     !r.UNIQUES.some(function (u) { return u.desc === CLAW; }));
   yes('#8114 every place the table names is a place with that tier', r.UNIQUES.every(function (u) {
     const p = TIERS.places.find(function (q) { return q.name === u.place; });
     return !!p && p.tiers.indexOf(u.tier) >= 0;
   }));
+  // Morokei's chamber is a worldspace, tier 5's own (#9540).
+  const MOROKEI = '61c8b:Skyrim.esm', TRIBUNE = '21edb:Skyrim.esm';
+  const m = rig(function () { return 0; });
+  m.putActor(1, TRIBUNE);
+  m.putChest(0x5000, 'TreasDraugrChestBoss');
+  const mask = m.onChest(1, 0x5000);
+  yes('#9540 the Tribune is tier 5, and its end chest makes the mask Morokei once', m.tierOf(TRIBUNE) === 5 && !!mask &&
+    mask.items.some(function (it) { return it.desc === MOROKEI && it.count === 1; }) && got(m, 1, MOROKEI) && !got(m, 1, WUUTHRAD));
   yes('#8114 nobody holds it before the end chest is opened', r.uniqueHolder(WUUTHRAD) === null);
   r.onChest(2, 0x5001);
   yes('#8114 an ordinary chest in the place does not make it', !got(r, 2, WUUTHRAD) && r.uniqueHolder(WUUTHRAD) === null);

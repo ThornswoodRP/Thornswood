@@ -201,7 +201,9 @@ courier's look prompt shows E, Hand over a letter. E hands them the
 words and pays the courier the 15. The row is there only while you
 carry a letter for the character you are looking at. Anybody else is
 refused, the letter stays with the courier and nothing is paid, and the
-refusal names them only if the courier knows their name. The server
+refusal names them only if the courier knows their name. The one handed
+it, and their inbox afterwards, name the courier only once the two are
+friends, and "a stranger" until then. The server
 does not judge what the letter says. It checks the character. A
 letter for a character that ends is for nobody, since the profile
 comes back as a new character: its sender takes it down for the 15.
