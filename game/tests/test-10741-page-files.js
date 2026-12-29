@@ -95,4 +95,4 @@ yes('P5 no page says in the log that it is in', !/ is in'\)/.test(FRONT) && !/ i
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
