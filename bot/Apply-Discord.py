@@ -231,7 +231,7 @@ ONLY = [n.strip() for n in os.environ.get('DISCORD_ONLY', '').split(',') if n.st
 AUDIT = ('--audit' in sys.argv) or os.environ.get('DISCORD_AUDIT', '') == '1'
 
 # GIVING A STAFF RANK (#3317). Patrick named who holds the council's new
-# ranks: Djinn is Co-Owner, he is Lead Dev and Blade is Lead Content Creator.
+# ranks: Djinn is Co-Owner, he is Lead Dev and Mira-Mira is Lead Content Creator.
 # The role list in Discord is the only place that is said, and nothing but a
 # hand in Server Settings gave a role before this, so the build gives one by
 # name, the same way every time:
@@ -247,6 +247,24 @@ AUDIT = ('--audit' in sys.argv) or os.environ.get('DISCORD_AUDIT', '') == '1'
 GIVE = [tuple(p.strip() for p in e.split('=', 1)) if '=' in e else (e.strip(), '')
         for e in os.environ.get('DISCORD_GIVE', '').split(';') if e.strip()]
 GUILD  = os.environ.get('DISCORD_GUILD', '').strip()   # optional server id
+
+# THE SERVER'S AND THE BOT'S PICTURES (#10483). Until 27 Dec 2026 each was put
+# up by hand, so a new logo reached Discord only when somebody remembered.
+# scripts/dev/Build-Logo.py makes all four from the artist's drawings, and
+#
+#     .\Apply-Discord.ps1 -OnBox -Pictures
+#
+# puts them up and does nothing else. It says the address of each picture that
+# is up before it changes it, so the old one can be kept, and with -Check it
+# says that and stops. A banner and an invite background need the server's
+# boosts, so one Discord does not offer is said and left alone.
+PICTURES = os.environ.get('DISCORD_PICTURES', '') == '1'
+# (what, file, the guild's own name for it, the feature it needs)
+GUILD_PICTURES = [('server icon', 'server-icon-512.png', 'icon', None),
+                  ('server banner', 'server-banner-960x540.png', 'banner', 'BANNER'),
+                  ('invite background', 'invite-splash-1920x1080.jpg', 'splash', 'INVITE_SPLASH')]
+BOT_PICTURE = 'thornswood-bot-1024.png'
+
 WEBHOOK_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            'news-webhook.txt')
 
@@ -2487,7 +2505,7 @@ async def find_changelog(channel):
     for t in getattr(channel, 'threads', None) or []:
         if t.name == CHANGELOG:
             return t
-    async for t in channel.archived_threads(limit=100):
+    async for t in channel.archived_threads(limit=None):
         if t.name == CHANGELOG:
             return t
     return None
@@ -3515,6 +3533,38 @@ async def give(guild):
     return len(failed)
 
 
+def picture_bytes(name):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), 'rb') as f:
+        return f.read()
+
+
+async def put_pictures(guild, me):
+    """The three pictures of the server and the bot's own (PICTURES)."""
+    for what, name, field, feature in GUILD_PICTURES:
+        up = getattr(guild, field, None)
+        say('up now', '%s: %s' % (what, up.url if up else 'none'))
+        if feature and feature not in guild.features:
+            say('note', 'the server has no %s now: it needs more boosts' % what)
+            continue
+        if CHECK:
+            say('would', 'put %s up as the %s' % (name, what))
+            continue
+        try:
+            await guild.edit(reason='Thornswood pictures', **{field: picture_bytes(name)})
+            say('put up', what)
+        except (discord.HTTPException, ValueError) as e:
+            failed.append('could not put up the %s (%s)' % (what, refused(e)))
+    say('up now', "the bot's picture: %s" % me.display_avatar.url)
+    if CHECK:
+        say('would', "put %s up as the bot's picture" % BOT_PICTURE)
+        return
+    try:
+        await me.edit(avatar=picture_bytes(BOT_PICTURE))
+        say('put up', "the bot's picture")
+    except (discord.HTTPException, ValueError) as e:
+        failed.append("could not put up the bot's picture (%s)" % refused(e))
+
+
 # DISCORD'S ONBOARDING STAYS OFF (#3317). Patrick picked the bot giving
 # Member over Discord's onboarding (q-3317-member-gate, A), and since 12 Nov
 # 2026 it is for a reaction to the rules in #rules, which says 18 or over and
@@ -4086,7 +4136,7 @@ async def post_texts(guild, names):
             continue
         posts = list(getattr(ch, 'threads', None) or [])
         try:
-            async for t in ch.archived_threads(limit=100):
+            async for t in ch.archived_threads(limit=None):
                 if all(t.id != p.id for p in posts):
                     posts.append(t)
         except discord.HTTPException as e:
@@ -4117,7 +4167,7 @@ async def picture_places(guild):
     for ch in sorted(getattr(guild, 'forums', None) or [], key=lambda c: c.position):
         posts = list(getattr(ch, 'threads', None) or [])
         try:
-            async for t in ch.archived_threads(limit=100):
+            async for t in ch.archived_threads(limit=None):
                 if all(t.id != p.id for p in posts):
                     posts.append(t)
         except discord.HTTPException as e:
@@ -5502,6 +5552,11 @@ async def on_ready():
             completed = True
             return
 
+        if PICTURES:
+            await put_pictures(guild, client.user)
+            completed = True
+            return
+
         if not (WHOLE or ROLES_ONLY or ONLY):
             # The plan's changes since the record, and nothing else (#6961).
             await apply_changes(guild)
@@ -5786,7 +5841,7 @@ if __name__ == '__main__':
         print('  The record at %s now holds this plan%s. Discord was asked nothing.'
               % (RECORD, (', commit ' + COMMIT) if COMMIT else ''))
         sys.exit(0)
-    if not (AUDIT or GIVE or WHOLE or ROLES_ONLY or ONLY):
+    if not (AUDIT or GIVE or PICTURES or WHOLE or ROLES_ONLY or ONLY):
         if not RECORD:
             sys.exit('No record. A run applies only what the plan changed since the '
                      'record of the last run, so it needs DISCORD_RECORD, the path of '

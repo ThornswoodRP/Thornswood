@@ -386,6 +386,24 @@ yes('a staff member leaving frees a staff seat, not one of the 25: the line wait
 r.leave(401); r.tick();
 yes('one of the 25 leaving lets the first in line in', r.lastLine(426).go === true);
 
+// Every staff seat taken: a staff role in the line waits its turn for a public
+// seat, and never takes one ahead of somebody who asked first (#10964).
+r = rig(SEATS); r.tick();
+r.fill(600, 25);
+for (let k = 0; k < 5; k++) { r.staff[680 + k] = true; r.pass(680 + k); r.join(680 + k); }
+r.tick();
+r.want(626); r.tick(1000);
+r.staff[690] = true; r.pass(690); r.want(690); r.tick();
+yes('with every staff seat taken, a staff role who asks waits in line behind who asked first',
+    r.lastLine(690).go !== true && r.lastLine(690).place === 2 && r.lastLine(626).place === 1 &&
+    !/a seat is held for profile 690, a staff role, ahead of the line/.test(r.log()));
+r.leave(600); r.tick();
+yes('one of the 25 leaving goes to the first in line, not to the staff role behind them',
+    r.lastLine(626).go === true && r.lastLine(690).go !== true && r.lastLine(690).place === 1);
+r.leave(680); r.tick();
+yes('a staff seat freeing then lets the staff role in ahead of the line',
+    r.lastLine(690).go === true && /a seat is held for profile 690, a staff role, ahead of the line/.test(r.log()));
+
 // The written admin and dev lists open nothing.
 r = rig(Object.assign({ thornswoodAdmins: [599], thornswoodDevs: [598] }, SEATS)); r.tick();
 r.fill(500, 25);
@@ -503,7 +521,7 @@ yes('the page shows "You are 3rd of 7 in line" from the server place and count',
     /return n \+ \(t === 1 \? 'st' : t === 2 \? 'nd' : t === 3 \? 'rd' : 'th'\);/.test(page));
 yes('on their turn the page shows Join now with the seconds the server holds the seat',
     /if \(msg\.go\) \{ if \(!turnUntil\) tell\('line: our turn'\); turn\(msg\.secs\); return; \}/.test(page) &&
-    /<button class="btn2 main turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
+    /<button class="btn2 main turn" type="button">Join Now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
 yes('pressing Join now joins; the turn passing puts them back to waiting',
     /tell\('line: joined on our turn'\);\s*go\(\);/.test(page) && /elPlace\.textContent = 'Your turn passed';/.test(page));
 yes('closing the game while in line says the place goes',

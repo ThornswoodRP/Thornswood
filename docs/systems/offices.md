@@ -11,6 +11,18 @@ place, holds nothing and is never taken
 Most of them are empty. How one comes free is something you find out
 in the world, not on a panel.
 
+## Contents
+
+- [Claiming one, and taking one](#claiming-one-and-taking-one)
+- [What the server already treats as an office](#what-the-server-already-treats-as-an-office)
+- [Guards](#guards)
+- [A court on the Office pages](#a-court-on-the-office-pages)
+- [Ambassador](#ambassador)
+- [Archmage of the College](#archmage-of-the-college)
+- [What a hold sets](#what-a-hold-sets)
+- [What an office does not do](#what-an-office-does-not-do)
+- [Where this is](#where-this-is)
+
 ## Claiming one, and taking one
 
 An empty title can be claimed within reason. Captain of a guard nobody
@@ -36,7 +48,7 @@ character on the account is ordinary.
 - The Jarl, or staff, name a character in the Esc menu, and the role is
   set on that character's account; that character holds the office.
 - A role given in Discord (staff, for a Jarl) names only an account. Each of its characters sees the office on
-  Your office, under Office in the Esc menu, and the one that presses Hold it here holds it.
+  Your Office, in that court under Office in the Esc menu, and the one that presses Hold it here holds it.
   Pressing it on another character moves the office there.
 - Without the role there is no office: a role taken away in Discord ends
   the office at once, and the record of which character held it is
@@ -123,15 +135,17 @@ Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna Mine, Falkreath
 Jail, Morthal Jail, Dawnstar Jail, The Chill and The Bulwark Jail.
 Claiming the jail building does not touch its cells.
 
-Building ownership follows the general claim policy (#7071); the cell rules
-remain separate (#502):
+Who holds the building and who locks its cells are separate (#502):
 
-- A jail building is an ordinary claimable property. Its holder gains no
-  authority over actual cell locks: those remain controlled by that hold's
-  guards. Startup no longer removes an ordinary holder's claim. It is
-  its holder's one property of their own, like any other, and no office
-  holds it, so a Jarl who loses the role keeps nothing by it.
-- There is no timer. Whoever is locked in stays until a guard of that
+- Only the Steward of the hold claims its jail, as they claim its palace
+  (Patrick, 23 December 2026, see
+  [property](property.md#city-entrances-palaces-and-jails)). It does not
+  count as their one property. Its holder gains no authority over actual
+  cell locks: those remain controlled by that hold's guards. A claim made
+  before the rule stays until it lapses or is evicted.
+- There is no timer, on a cell or on any other lock: it stays locked, over
+  a restart too, until somebody opens it or the claim on it ends (Patrick,
+  28 Dec 2026, #10717). Whoever is locked in stays until a guard of that
   hold unlocks the cell, or until they pick the lock, which is allowed.
 - The game's own jail keys open nothing: the world does not hand one
   out, so none lies on a table and none comes out of a chest.
@@ -155,13 +169,14 @@ menu, and so do staff on Courts. A Jarl names and
 removes only their own hold's guards, themselves included.
 
 The Guard role is also what puts handcuffs on (#2573). A guard of a hold
-binds the person in front of them by putting on the Prisoner's Cuffs from
-their own pack, facing that person, in a place of that hold. Bound, they
+with Prisoner's Cuffs in their pack looks at somebody in a place of that
+hold and presses Cuff (T, or its key on Settings). Bound, that person
 cannot fight, draw a weapon or take the cuffs off, and they still walk,
 talk, open doors and use menus. They stay bound through a logout, a
-restart and a death, until any guard of any hold looks at them and uses
-Take the cuffs off (Shift+X, or its key on Settings), which takes no pair.
-Anybody else who puts the cuffs on is told only a hold's guards can.
+restart and a death, until any guard of any hold looks at them and presses
+the same key, which then says Uncuff and takes no pair (Patrick, 27 Dec
+2026). Putting the cuffs on from the pack, facing somebody, does the same as
+the key. Anybody else who does that is told only a hold's guards can.
 
 Cuffs are a made thing (Patrick, 23 Dec 2026, #10365). A smith forges a
 pair from two iron ingots and a leather strip, novice Edgewright work, and
@@ -175,7 +190,9 @@ cell: one who will not walk in is a matter for the guards, in roleplay
 
 A hold's court is a group like a business or a faction, with the same
 coffer, board, events and chat ([Factions and businesses](factions.md)), and
-three pages of its own (Patrick, 21 Dec 2026, #9846). Nobody outside the
+pages of its own (Patrick, 21 Dec 2026, #9846). What an office lets somebody do
+in a hold is a tab of that hold's court, not a page beside it (Patrick, 28 Dec
+2026, #10717). Nobody outside the
 court and its guards is sent them, apart from staff.
 
 | Page | What is on it | Who sees it |
@@ -185,6 +202,10 @@ court and its guards is sent them, apart from staff.
 | Coffer | The hold's gold, what fares, board fees and taxes brought in over 7 days, and the history | The court |
 | Taxes | The four taxes, the fares that leave the hold, and who owes tax | The court. The Jarl sets the taxes, the Jarl or the Steward the fares |
 | Board | The court's proclamations on the hold's board, and the court's own notes | The court; a guard reads the proclamations |
+| Jails | Each cell of the hold's jail: locked or open, who is in it, who locked it, and Lock and Unlock from within 15 m | The guards. The Jarl reads it |
+| Door | The hold's buildings and stalls, their rent and who holds them | The Jarl and the Steward |
+| Notice Board | Where the hold's board stands, moving it, and its fees | The Jarl and the Steward |
+| Drop Box | What is in the hold's drop box, taken at the board only | The court |
 
 - **Seats.** One Steward, one Housecarl and one Court wizard to a hold. A
   Housecarl and a Court wizard hold the "<Hold> Court" role. A Thane is an
@@ -229,8 +250,10 @@ A master mage does not receive this title with the rank. Study in the
 halls does not require it. Holding the doors does. See
 [Magic and the College](magic.md).
 
-Not in the server as a title. The perk is the profession, and it is
-the third school plus the right to teach.
+In the server, whoever holds the Hall of the Elements is the Archmage.
+Their page under Office in the Esc menu names up to five Master
+Wizards and the College's members (issue 10546). The perk is the
+profession, and it is the third school plus the right to teach.
 
 ## What a hold sets
 
@@ -273,8 +296,8 @@ people in the world to name. Titles, ranks, shifts and taxes are kept in
 property register. Naming another character of an
 account that already holds the role moves the office there, and Discord
 is not asked. Anybody whose account holds a role that this character does
-not hold sees it with Hold it here, which asks first, on Your office, under Office in
-the Esc menu. A row shows the profile beside the name, so two
+not hold sees it with Hold it here, which asks first, on Your Office, in that
+court under Office in the Esc menu. A row shows the profile beside the name, so two
 characters with one name are told apart. Naming and Remove send the change
 to the site (`/api/office`), which checks the Jarl's role, or the staff
 role, again and sets the role in Discord with the bot's token; the game
@@ -295,4 +318,4 @@ the chat. Captain of anything but a guard, and priest, are the public rules and
 no command. A guard's cells are in the server (#502): the cells guards
 turned are `private\law.json`, and the jails are `game\data\jails.json`,
 read out of the load order by `scripts\dev\Build-JailTable.py`.
-Ambassador and Archmage of the College are this plan and no command.
+Ambassador is this plan and no command.

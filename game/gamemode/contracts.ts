@@ -104,8 +104,7 @@
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -121,8 +120,9 @@
     };
   })();
 
-  function save() {
-    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: book.next, numbers:book.numbers, offers: book.offers, signed: book.signed }, null, 1),
+  function save(doc) {
+    doc = doc || book;
+    storeWrite(ledgerPath(), JSON.stringify({ version: 1, next: doc.next, numbers:doc.numbers, offers: doc.offers, signed: doc.signed }, null, 1),
                contractsRead);
   }
 
@@ -140,6 +140,68 @@
     var n=Number(book.numbers[pid])||0;
 
     book.numbers[pid]=n+1;return n+1;
+  }
+
+  /*
+    A DELETED CHARACTER'S CONTRACTS GO (#10504). The ledger names each
+    signer by profile, so this block asks for its part of the release
+    (release-of-deleted-characters.ts) once the ledger is read, before
+    anybody's K reads it:
+      - an offer they wrote, or one written to them, goes, the way a refusal
+        or a taking back takes one away: nobody can sign it now, and the
+        writer's five are not held by it;
+      - a signed contract they were in stays for the other signer and staff,
+        with them off it, as the drop box's record keeps its lines: their
+        profile 0, their name 'somebody' and their kept or broken mark gone.
+        One whose other signer is gone too goes, since nobody reads it;
+      - their own contract numbers go.
+    The next ledger is written whole first, and the block takes it only once
+    the write took: a write that did not take leaves the part for the next
+    turn, where it finds the same.
+  */
+  function releaseDeleted(who) {
+    var gone = function (pid) { pid = Number(pid) || 0; return pid > 0 && who.profile(pid); };
+    var nobody = function (pid) { return !(Number(pid) > 0) || gone(pid); };
+    var counts = { offers: 0, signed: 0, ended: 0, numbers: 0 };
+    var told = {};
+    var offers = book.offers.filter(function (c) {
+      if (!gone(c.from) && !gone(c.to)) { return true; }
+      counts.offers++;
+      told[gone(c.from) ? c.to : c.from] = true;
+      return false;
+    });
+    var signed = [];
+    book.signed.forEach(function (c) {
+      var f = gone(c.from), t = gone(c.to);
+      if (!f && !t) { signed.push(c); return; }
+      if (nobody(c.from) && nobody(c.to)) { counts.ended++; return; }
+      var k = JSON.parse(JSON.stringify(c));
+      var pid = f ? Number(c.from) : Number(c.to);
+      if (f) { k.from = 0; k.fromName = 'somebody'; } else { k.to = 0; k.toName = 'somebody'; }
+      if (k.marks) { delete k.marks[pid]; }
+      told[f ? c.to : c.from] = true;
+      counts.signed++;
+      signed.push(k);
+    });
+    var numbers = {};
+    for (var n in book.numbers) {
+      if (!own(book.numbers, n)) { continue; }
+      if (gone(n)) { counts.numbers++; } else { numbers[n] = book.numbers[n]; }
+    }
+    if (!counts.offers && !counts.signed && !counts.ended && !counts.numbers) { return { saved: true, counts: counts }; }
+    var next = { next: book.next, numbers: numbers, offers: offers, signed: signed };
+    try { save(next); }
+    catch (e) { clog('the ledger could not be written while letting go of deleted characters:', (e && e.code) || e); return { saved: false }; }
+    book.numbers = numbers; book.offers = offers; book.signed = signed;
+    // Somebody still here who had one with them sees it go from K.
+    var soc = social();
+    for (var p in told) {
+      if (!own(told, p) || !(Number(p) > 0) || gone(p)) { continue; }
+      var actor = 0;
+      try { actor = soc && soc.actorForProfile ? Number(soc.actorForProfile(Number(p))) || 0 : 0; } catch (e2) { actor = 0; }
+      if (actor) { redraw(actor); }
+    }
+    return { saved: true, counts: counts };
   }
   function social() { return g.__thornswoodSocial || null; }
   function isStaff(pid) {
@@ -191,6 +253,30 @@
     return t.slice(at + 2).replace(/\\n/g, '\n').trim();
   }
 
+  /*
+    The name one signer is shown for the other. A contract keeps both real
+    names, for the log, staff and the two signers once they are friends; to
+    a stranger the other is Stranger, as on a trade or an apprenticeship
+    (#7476), so writing somebody a contract never tells you who they are
+    (#10653). Staff see real names, as on their tools. A person who is not
+    online is sent nothing, so they are a stranger here.
+  */
+  function knows(viewerPid, otherPid) {
+    var me = Number(viewerPid) || 0;
+    if (!me) { return false; }
+    // A deleted character's side reads "somebody" (releaseDeleted) for everybody.
+    if (me === Number(otherPid) || !Number(otherPid) || isStaff(me)) { return true; }
+    var soc = social();
+    var actor = soc && soc.actorForProfile ? soc.actorForProfile(me) : 0;
+    return !!(actor && soc.knowsProfile && soc.knowsProfile(actor, Number(otherPid)));
+  }
+  function nameFor(viewerPid, otherPid, written) {
+    return knows(viewerPid, otherPid) ? written : 'Stranger';
+  }
+  function inLine(viewerPid, otherPid, written, first) {
+    return knows(viewerPid, otherPid) ? written : (first ? 'A stranger' : 'a stranger');
+  }
+
   function offer(a) {
     var soc = social();
     var want = String(a.parts[2] || '').trim();
@@ -223,10 +309,10 @@
     book.offers.push(c);
     save();
     clog(c.fromName, '(profile ' + c.from + ') wrote contract', c.n, 'with', c.toName, '(profile ' + c.to + ')');
-    a.toProfile(theirPid, c.fromName + ' has written you a contract and signed it. Read it on Contracts in the Esc menu, ' +
+    a.toProfile(theirPid, inLine(c.to, c.from, c.fromName, true) + ' has written you a contract and signed it. Read it on Contracts in the Esc menu, ' +
                 'and sign or refuse it there.');
     redraw(them);
-    return 'You signed the contract and gave it to ' + c.toName + '. It is kept once they sign it too.';
+    return 'You signed the contract and gave it to ' + inLine(c.from, c.to, c.toName, false) + '. It is kept once they sign it too.';
   }
 
   function answer(a, verb) {
@@ -239,23 +325,23 @@
       book.offers.splice(at, 1);
       save();
       clog(c.fromName, 'took back contract', c.n, 'with', c.toName);
-      a.toProfile(c.to, c.fromName + ' took back the contract they wrote you.');
-      return 'You took the contract back. ' + c.toName + ' never signed it, so it is not in the ledger.';
+      a.toProfile(c.to, inLine(c.to, c.from, c.fromName, true) + ' took back the contract they wrote you.');
+      return 'You took the contract back. ' + inLine(me, c.to, c.toName, true) + ' never signed it, so it is not in the ledger.';
     }
     if (Number(c.to) !== me) { return 'That contract is not written to you.'; }
     book.offers.splice(at, 1);
     if (verb === 'refuse') {
       save();
       clog(c.toName, 'refused contract', c.n, 'from', c.fromName);
-      a.toProfile(c.from, c.toName + ' refused the contract you wrote them.');
-      return 'You refused the contract from ' + c.fromName + '. It is not in the ledger.';
+      a.toProfile(c.from, inLine(c.from, c.to, c.toName, true) + ' refused the contract you wrote them.');
+      return 'You refused the contract from ' + inLine(me, c.from, c.fromName, false) + '. It is not in the ledger.';
     }
     c.signedAt = Date.now();
     book.signed.push(c);
     save();
     clog(c.toName, 'signed contract', c.n, 'from', c.fromName);
-    a.toProfile(c.from, c.toName + ' signed your contract. Both of you can read it on Contracts in the Esc menu.');
-    return 'You signed the contract with ' + c.fromName + '. It is kept, and both of you can read it on Contracts in the Esc menu.';
+    a.toProfile(c.from, inLine(c.from, c.to, c.toName, true) + ' signed your contract. Both of you can read it on Contracts in the Esc menu.');
+    return 'You signed the contract with ' + inLine(me, c.from, c.fromName, false) + '. It is kept, and both of you can read it on Contracts in the Esc menu.';
   }
 
   function mark(a) {
@@ -288,7 +374,9 @@
   }
 
   function row(c, me, number) {
-    var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at, wrote: !!me && Number(c.from) === me };
+    // A signer's own row names the other as they know them; staff rows keep both (#10653).
+    var r = { n: c.n, from: me ? nameFor(me, c.from, c.fromName) : c.fromName, to: me ? nameFor(me, c.to, c.toName) : c.toName,
+              terms: c.terms, at: c.at, wrote: !!me && Number(c.from) === me };
     if (c.signedAt) {
       r.signedAt = c.signedAt;
       if (me) {
@@ -350,6 +438,8 @@
     return book.offers.concat(book.signed).map(function (c) { return Object.assign(row(c, 0, 0), { fromPid: Number(c.from), toPid: Number(c.to) }); })
       .sort(function (a, b) { return (b.signedAt || b.at) - (a.signedAt || a.at); });
   }
+
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('contracts', releaseDeleted); }
 
   g.__thornswoodContracts = {
     command: command, staffRows: staffRows, viewFor: viewFor, pageFor: pageFor, waitingFrom: waitingFrom,

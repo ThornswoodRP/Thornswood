@@ -24,7 +24,10 @@ No plugin adds anything for it.
 
 At a stop you see each cart standing there and how many of its 24 lines are
 used. Anybody may load a cart: pick what to load from your pack, how many,
-and who it is for, from the people in the world. Coin is not cargo. You see
+and who it is for, from the people in the world. Coin is not cargo. The list
+holds every other piece in the pack, however many different things it
+holds, and so does a ship's at a dock
+([#10884](https://github.com/ThornswoodRP/Thornswood/issues/10884)). You see
 the lines that are for you and the lines you loaded; the rest are counted,
 not named.
 
@@ -42,7 +45,8 @@ steer. At the far stop, press its crate: the cart is on its way there, and
 Pull in brings it in. Each road has a least time a loaded cart takes on it,
 which staff set. A carriage ride or anything else that moves you faster does
 not bring the cart in sooner; until that time has passed, the stop says how
-long is left. The stop names the driver of each cart on its way there.
+long is left. The stop names the driver of each cart on its way there, as
+you know them (below).
 
 Once it is in, whoever the goods are for collects them at that stop with
 Collect. Goods for somebody who is not there wait on the cart.
@@ -56,6 +60,16 @@ Take for each. Step further away and nothing more can be taken. What is taken go
 down as taken by them. The driver is told that somebody takes it, and not
 who. Whether it was a robbery, a toll or a favour is roleplay, the same rule
 ships have at a dock.
+
+The raid window and Carts left on the road name the driver only to
+somebody who knows them, a friend; to anybody else the driver is
+Stranger, as everywhere else a stranger stands in front of you
+([#7476](https://github.com/ThornswoodRP/Thornswood/issues/7476)).
+
+So does a stop, and a ship's dock: the list of who a load can be for, the
+lines aboard and a cart on its way in name a friend and call anybody else
+Stranger. Staff see every name
+([#10877](https://github.com/ThornswoodRP/Thornswood/issues/10877)).
 
 The driver cannot raid their own cart. A cart standing at a stop is not on
 the road and cannot be raided.

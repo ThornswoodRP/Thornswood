@@ -19,7 +19,9 @@
   who has a class or an unlock is the server's to say.
 
   A number the page shows in another measure is [key, times, by]: a share as a
-  per cent, milliseconds as minutes. A key the server does not have is left
+  per cent, milliseconds as minutes, and what the server keeps as a loss (-20)
+  as what the words say is taken (20). Every line says what its number counts:
+  an empty one read as the line's above it (-20 "real days", #10731). A key the server does not have is left
   out, and one that is not here is drawn under The rest.
 */
 (function () {
@@ -28,6 +30,7 @@
   var BANDS = [['Weary', 'weary'], ['Bad', 'bad'], ['Spent', 'spent']];
 
   function percent(key) { return [key, 100, 1]; }
+  function taken(key) { return [key, -1, 1]; }
   /* A table of rows by columns: the key is before + row + after. */
   function grid(title, heads, before, rows, columns) {
     return {title: title, heads: heads, rows: rows.map(function (row) {
@@ -51,25 +54,25 @@
     ], right: [
       {title: 'Rest given back, each real hour', heads: ['Where', 'Lying in it', 'On a bedroll'], rows: LYING.map(function (p) { return [p[0], 'rest.recover.' + p[1], 'rest.recover.roll' + p[1]]; })},
       lines('', [['A seat', 'rest.recover.sit', 'points'], ['A seat by a fire', 'rest.recover.campfire', 'points'], ['A bard playing nearby adds', 'rest.bard', 'points']]),
-      grid('What low rest does', ['Band', 'Health', 'Stamina', 'Magicka', 'Speed', 'Damage, %'], 'needs.cost.rest.', BANDS, ['health', 'stamina', 'magicka', 'speedMult', ['attackDamageMult', 100, 1]])
+      grid('What low rest does', ['Band', 'Health', 'Stamina', 'Magicka', 'Speed, %', 'Damage, %'], 'needs.cost.rest.', BANDS, ['health', 'stamina', 'magicka', 'speedMult', ['attackDamageMult', 100, 1]])
     ]},
     {name: 'Logging out', left: [
-      grid('What the time away does, by where you logged out', ['Where you logged out', 'Drain while away', 'Never below', 'Rest after a night', 'Hunger back', 'Thirst back'], 'needs.away.', AWAY, ['drain', 'floor', 'rest', 'food', 'drink']),
+      grid('What the time away does, by where you logged out', ['Where you logged out', 'Drain while away, %', 'Never below', 'Rest after a night', 'Hunger back', 'Thirst back'], 'needs.away.', AWAY, [['drain', 100, 1], 'floor', 'rest', 'food', 'drink']),
       lines('', [['Away this long counts as a night', ['needs.sleptFor', 1, 60000], 'real minutes']])
     ]},
     {name: 'Hunger', left: [
       lines('The clock', [['Food lost each real hour', 'needs.drain.food', 'points'], ['Any other food gives', 'needs.food.def', 'points'], ['Eating takes', 'needs.meal.eatSeconds', 'seconds'], ['At or above this a meal makes you sick', 'needs.meal.fullAt', 'points']]),
       grid('What each kind of food gives', ['Kind', 'Hunger', 'Thirst', 'Health, %', 'Stamina, %'], 'needs.foodGroup.', [['Raw', 'raw'], ['Cooked', 'cooked'], ['Soup', 'soup'], ['Ingredient', 'ingredient'], ['Prepared (bread, cheese)', 'prepared'], ['Drugs', 'drugs'], ['Feast', 'feast']],
         ['food', 'drink', ['restore.health', 100, 1], ['restore.stamina', 100, 1]]),
-      lines('', [['A burnt meal fills', 'needs.burnt.food', 'points'], ['and costs stamina', 'needs.burnt.stamina', ''], ['for', 'needs.burnt.minutes', 'minutes']])
+      lines('', [['A burnt meal fills', 'needs.burnt.food', 'points'], ['and takes off stamina recovery', taken('needs.burnt.stamina'), '%'], ['for', 'needs.burnt.minutes', 'minutes']])
     ], right: [
       grid('What low hunger does', ['Band', 'Stamina', 'Damage, %', 'Health'], 'needs.cost.food.', BANDS, ['stamina', ['attackDamageMult', 100, 1], 'health']),
-      lines('A cooked meal\'s help', [['Lasts', 'needs.mealHelp.minutes', 'real minutes'], ['A fine dish\'s lasts', 'needs.cookQuality.fineMinutes', 'real minutes'], ['Warm: target warmer by', 'needs.mealHelp.warm', 'degrees'], ['Stamina recovery', 'needs.mealHelp.stamina', '%']]),
+      lines('A cooked meal\'s help', [['Lasts', 'needs.mealHelp.minutes', 'real minutes'], ['A fine dish\'s lasts', 'needs.cookQuality.fineMinutes', 'real minutes'], ['Warm: target warmer by', 'needs.mealHelp.warm', 'degrees'], ['Adds to stamina recovery', 'needs.mealHelp.stamina', '%']]),
       {title: 'Cold speeds hunger and thirst', heads: ['Cold band', 'Times'], rows: [['Comfortable', 'needs.coldDrain.fine']].concat(BANDS.map(function (b) { return [b[0], 'needs.coldDrain.' + b[1]]; }))}
     ]},
     {name: 'Thirst', left: [
       lines('The clock', [['Drink lost each real hour', 'needs.drain.drink', 'points'], ['An ordinary drink gives', 'needs.drink.def', 'points'], ['A potion gives', 'needs.potion.def', 'points'], ['Potions count together for', 'needs.potion.windowSeconds', 'seconds']]),
-      grid('What low thirst does', ['Band', 'Magicka', 'Speed', 'Magicka recovery, %'], 'needs.cost.drink.', BANDS, ['magicka', 'speedMult', 'magickaRateMult'])
+      grid('What low thirst does', ['Band', 'Magicka', 'Speed, %', 'Magicka recovery, %'], 'needs.cost.drink.', BANDS, ['magicka', 'speedMult', 'magickaRateMult'])
     ], right: [
       grid('Water, by where it came from', ['Source', 'Thirst'], 'needs.waterSource.', SOURCES, ['thirst']),
       lines('', [['Boiling at a cook spot takes', 'needs.boilSeconds', 'seconds']])
@@ -80,10 +83,10 @@
       {title: 'Kinds of water, added', heads: ['Water', 'Degrees'], rows: [['Lava', 'needs.water.lava'], ['Indoor pool', 'needs.water.still'], ['Marsh', 'needs.water.marsh'], ['Puddle', 'needs.water.puddle'], ['River', 'needs.water.river'], ['Ice', 'needs.water.ice'], ['Sea and lakes', 'needs.water.deep']]},
       lines('How fast it moves', [['Halfway to colder in', 'needs.settleMinutes', 'real minutes'], ['Halfway to warmer in', 'needs.settleWarmMinutes', 'real minutes'], ['Wet lasts after you are out', 'needs.wetMinutes', 'real minutes']])
     ], right: [
-      {title: 'Weather and height', heads: ['What', 'Colder by'], rows: [['A full gale', 'needs.weather.wind'], ['Inside town walls, share of the wind', 'needs.weather.townWind'], ['Falling snow', 'needs.weather.snow'], ['Rain', 'needs.weather.rain'], ['Cloud', 'needs.weather.cloud'], ['Night', 'needs.weather.night'],
-        ['Clear sun, warmer by', 'needs.weather.sun'], ['Height: from', 'needs.weather.highFrom'], ['Height: per 1,000 units', 'needs.weather.highPer1000'], ['Height: at most', 'needs.weather.highMost'], ['A storm slows travel, %', 'needs.weather.storm']]},
-      lines('Fire and work', [['A fire at your feet adds', 'needs.fire.at', 'degrees'], ['A Master Carver\'s fire adds', 'needs.fire.master', 'degrees'], ['Running adds', 'needs.activity.run', 'degrees'], ['Working adds', 'needs.activity.work', 'degrees'], ['Standing still outside adds', 'needs.activity.still', 'degrees']]),
-      grid('Cold and heat', ['Band', 'Stamina recovery, %', 'Magicka recovery, %', 'Speed', 'Stamina', 'Health'], 'needs.tempCost.', [['Cold, weary', 'cold.weary'], ['Cold, bad', 'cold.bad'], ['Cold, spent', 'cold.spent'], ['Hot, weary', 'hot.weary'], ['Hot, bad', 'hot.bad'], ['Hot, spent', 'hot.spent']],
+      lines('Weather and height', [['A full gale', 'needs.weather.wind', 'degrees colder'], ['Town walls let in', percent('needs.weather.townWind'), '% of the wind'], ['Falling snow', 'needs.weather.snow', 'degrees colder'], ['Rain', 'needs.weather.rain', 'degrees colder'], ['Cloud', 'needs.weather.cloud', 'degrees colder'], ['Night', 'needs.weather.night', 'degrees colder'],
+        ['Clear sun', 'needs.weather.sun', 'degrees warmer'], ['Height counts from', 'needs.weather.highFrom', 'units up'], ['Every 1,000 units above that', 'needs.weather.highPer1000', 'degrees colder'], ['Height, at most', 'needs.weather.highMost', 'degrees colder'], ['A storm slows travel by', 'needs.weather.storm', '%']]),
+      lines('Fire and work', [['A fire at your feet adds', 'needs.fire.at', 'degrees'], ['A Master Carver\'s fire adds', 'needs.fire.master', 'degrees'], ['Running adds', 'needs.activity.run', 'degrees'], ['Working adds', 'needs.activity.work', 'degrees'], ['Standing still outside takes off', taken('needs.activity.still'), 'degrees']]),
+      grid('Cold and heat', ['Band', 'Stamina recovery, %', 'Magicka recovery, %', 'Speed, %', 'Stamina', 'Health'], 'needs.tempCost.', [['Cold, weary', 'cold.weary'], ['Cold, bad', 'cold.bad'], ['Cold, spent', 'cold.spent'], ['Hot, weary', 'hot.weary'], ['Hot, bad', 'hot.bad'], ['Hot, spent', 'hot.spent']],
         ['staminaRateMult', 'magickaRateMult', 'speedMult', 'stamina', 'health'])
     ]},
     {name: 'Clothing', left: [
@@ -92,23 +95,23 @@
       })}
     ], right: [
       {title: 'What it is made of', heads: ['Material', 'Keeps out'], rows: [['Fur', 'fur'], ['Leather', 'leather'], ['Light armour', 'light'], ['Cloth', 'cloth'], ['Heavy armour', 'heavy'], ['None', 'none']].map(function (m) { return [m[0], 'needs.wear.material.' + m[1]]; })},
-      lines('Adding it up', [['Everything worn is worth at most', 'needs.wear.most', 'of the scale'], ['The scale', 'needs.wear.degrees', 'degrees'], ['Past comfortable, clothes count', 'needs.wear.heat', 'times'], ['Weight adds at most', 'needs.wear.weight.adds', 'times'],
+      lines('Adding it up', [['Everything worn is worth at most', 'needs.wear.most', 'of the scale'], ['The scale', 'needs.wear.degrees', 'degrees'], ['Past comfortable, clothes count', 'needs.wear.heat', 'times'], ['Weight adds at most', 'needs.wear.weight.adds', 'to the material'],
         ['Wet clothes count', 'needs.wetWear.clothes', 'times'], ['A fire dries you', 'needs.wetWear.fireDries', 'times as fast'], ['A Master-Woven piece ignores', 'needs.wear.woven.degrees', 'degrees']])
     ]},
     {name: 'Ale, skooma and tea', left: [
-      lines('Ale and drunk', [['The first ale fills thirst', 'needs.ale.drink', 'points'], ['and changes rest by', 'needs.ale.rest', 'points'], ['and hunger by', 'needs.ale.food', 'points'], ['Each next one costs more by', 'needs.ale.worse', 'times'], ['Each next one fills less by', 'needs.ale.less', 'times'],
+      lines('Ale and drunk', [['The first ale fills thirst', 'needs.ale.drink', 'points'], ['and costs rest', taken('needs.ale.rest'), 'points'], ['and hunger', taken('needs.ale.food'), 'points'], ['Each next one costs more by', percent('needs.ale.worse'), '%'], ['Each next one fills less by', percent('needs.ale.less'), '%'],
         ['Drunk from', 'needs.ale.drunkFrom', 'ales'], ['An ale counts for', 'needs.ale.sober', 'real minutes'], ['Ale helps up to', 'needs.ale.helpThrough', 'ales'], ['and adds melee damage', percent('needs.ale.help'), '%'], ['for', 'needs.ale.helpMinutes', 'minutes'],
         ['Ale warms by', 'needs.drinkWarm.ale', 'degrees'], ['for', 'needs.drinkWarm.aleMinutes', 'minutes']]),
-      lines('Hangover', [['Lasts', 'needs.ale.hangoverMinutes', 'real minutes'], ['Stamina recovery', 'needs.ale.hangover.staminaRateMult', '%']])
+      lines('Hangover', [['Lasts', 'needs.ale.hangoverMinutes', 'real minutes'], ['Takes off stamina recovery', taken('needs.ale.hangover.staminaRateMult'), '%']])
     ], right: [
       lines('Skooma and the other drugs (high)', [['Holds rest drain at zero for', 'needs.drug.holdMinutes', 'real minutes'], ['Then costs rest', 'needs.drug.crashRest', 'points'], ['and hunger', 'needs.drug.crashFood', 'points']]),
-      lines('Withdrawal', [['After this many doses', 'needs.drug.withdrawal.uses', 'doses'], ['in', 'needs.drug.withdrawal.dayHours', 'real hours'], ['Lasts', 'needs.drug.withdrawal.minutes', 'real minutes'], ['Stamina recovery', 'needs.drug.withdrawal.cost.staminaRateMult', '%'], ['Magicka recovery', 'needs.drug.withdrawal.cost.magickaRateMult', '%']]),
+      lines('Withdrawal', [['After this many doses', 'needs.drug.withdrawal.uses', 'doses'], ['in', 'needs.drug.withdrawal.dayHours', 'real hours'], ['Lasts', 'needs.drug.withdrawal.minutes', 'real minutes'], ['Takes off stamina recovery', taken('needs.drug.withdrawal.cost.staminaRateMult'), '%'], ['and off magicka recovery', taken('needs.drug.withdrawal.cost.magickaRateMult'), '%']]),
       lines('Tea', [['Holds rest drain at', percent('needs.tea.share'), '%'], ['for', 'needs.tea.holdMinutes', 'minutes'], ['Then costs rest', 'needs.tea.crashRest', 'points'], ['Warms by', 'needs.drinkWarm.tea', 'degrees'], ['for', 'needs.drinkWarm.teaMinutes', 'minutes']])
     ]},
     {name: 'Injury and disease', left: [
-      lines('Wounds', [['An open wound bleeds', 'needs.injury.bleed.open', 'health a second'], ['Through torn cloth', 'needs.injury.bleed.cloth', 'health a second'], ['Fever can start after', 'needs.injury.feverAfter', 'real minutes']]),
+      lines('Wounds', [['An open wound bleeds', 'needs.injury.bleed.open', 'health a second'], ['Through torn cloth, or once it slows', 'needs.injury.bleed.cloth', 'health a second'], ['It slows by itself after', 'needs.injury.bleed.slowAfter', 'seconds'], ['A blow cuts when it takes', percent('needs.injury.bleed.deep'), '% of full health'], ['Fever can start after', 'needs.injury.feverAfter', 'real minutes']]),
       {title: 'Chance of wound fever', heads: ['Wound', 'Chance, %'], rows: [['Left open', percent('needs.injury.fever.open')], ['Bandaged', percent('needs.injury.fever.bandage')], ['Poulticed', percent('needs.injury.fever.poultice')]]},
-      lines('Bones and eyes', [['A break heals in', 'needs.injury.breakDays', 'real days'], ['An eye wound: archery', 'needs.injury.eye.MarksmanPowerMod', ''], ['An eye wound: destruction', 'needs.injury.eye.DestructionPowerMod', '']])
+      lines('Bones and eyes', [['A break heals in', 'needs.injury.breakDays', 'real days'], ['A lost eye takes off bow damage', taken('needs.injury.eye.MarksmanPowerMod'), '%'], ['and off Destruction damage', taken('needs.injury.eye.DestructionPowerMod'), '%']])
     ], right: [
       {title: 'Diseases', heads: ['Disease', 'Lasts, minutes'], rows: [['Chill', 'needs.disease.chill.lasts'], ['Food sickness', 'needs.disease.food.lasts'], ['Fouled water', 'needs.disease.fouled.lasts']]},
       {title: 'Catching them', heads: ['From', 'Chance, %'], rows: [['Raw food', percent('needs.disease.food.raw')], ['Eating when full', percent('needs.disease.food.full')], ['Spoiled food', percent('needs.disease.food.spoiled')], ['A bite, wound closed', percent('needs.injury.bite.closed')], ['A bite, wound open', percent('needs.injury.bite.open')],
@@ -136,8 +139,15 @@
 
   var XP = [{name: '', left: [
     {title: 'Work to the next rank', heads: ['Rank', 'Pieces of work'], rows: [['To Advanced', 'work.advanced'], ['To Expert', 'work.expert'], ['To Master', 'work.master']]},
-    lines('', [['A spell learned counts', 'study.perSpell', 'pieces of work'], ['A rank elsewhere counts, for a mage', 'study.perRank', 'pieces of work']])
+    lines('', [['A spell learned counts', 'study.perSpell', 'pieces of work'], ['A rank elsewhere counts, for a mage', 'study.perRank', 'pieces of work'],
+      ['A spell taught to somebody counts', 'study.perTaught', 'pieces of work'], ['Healing somebody hurt counts, once a day each', 'study.perHealed', 'pieces of work'],
+      ['A dungeon cleared counts, in each school cast there', 'study.perClear', 'pieces of work'], ['A semester at a lesson counts, for its master', 'study.perLesson', 'pieces of work'],
+      ['A College lesson takes', 'lesson.minutes', 'minutes'], ['A lesson gives over a study desk', 'lesson.extra', 'spell points']]),
+    lines('Spells that hold somebody still', [['A person, at most', 'magic.freezePerson', 'seconds'], ['Then not again for', 'magic.freezeSafe', 'seconds'],
+      ['A person, by an enemy', 'magic.freezeByEnemy', 'seconds'],
+      ['One enemy does it once in', 'magic.enemyFreezeEvery', 'seconds'], ['A boss, at most', 'magic.freezeBoss', 'seconds']])
   ], right: [
+    {title: 'What a rank takes off its school\'s spells', heads: ['Rank', '% of the price'], rows: [['Advanced', 'magic.cheaper.advanced'], ['Expert', 'magic.cheaper.expert'], ['Master', 'magic.cheaper.master']]},
     each('Multiplier, by class and profession', ['Who', 'Times'], /^xp\.(\w+)$/, function (id) { return ['xp.' + id]; }, / XP$/)
   ]}];
 

@@ -45,6 +45,7 @@ const vm = require('vm');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
@@ -53,7 +54,9 @@ const RECIPES = path.join(ROOT, 'game', 'data', 'recipes.json');
 const CONTENT = path.join(ROOT, 'game', 'content', 'Thornswood-Content.esp');
 const COLLECTION = path.join(ROOT, 'records', 'collection-plugins.json');
 const TOOL = path.join(ROOT, 'scripts', 'dev', 'Build-WoodworkingBenches.py');
-const gm = require('../../tests/gamemode-tables.js').joined(read(path.join(ROOT, 'game', 'gamemode.js')));
+const GT = require('../../tests/gamemode-tables.js');
+const source = read(path.join(ROOT, 'game', 'gamemode.js'));
+const gm = GT.joined(source);
 const BENCH = '154e2:Thornswood-Content.esp';
 const KEYWORD = '154e1:Thornswood-Content.esp';
 const OURS = ['Thornswood-Content.esp', 'Thornswood-Last.esp'];
@@ -76,6 +79,7 @@ function near(a, b, eps) { return !!a && !!b && a.every((v, i) => Math.abs(v - b
 const table = JSON.parse(fs.readFileSync(TABLE, 'utf8'));
 const sites = table.benches || {};
 const names = Object.keys(sites);
+const order = JSON.parse(read(path.join(ROOT, 'records', 'load-order.json'))).loadOrder;
 
 // ---------------------------------------------------------------- T
 yes('T1 the table is the builder\'s and names the bench ' + BENCH,
@@ -84,6 +88,7 @@ yes('T2 every site names its forge, worldspace, point and angle (' + names.lengt
     names.every((s) => {
       const r = sites[s];
       return /^[0-9a-f]+:.+\.(esm|esp|esl)$/.test(r.forge) && /^[0-9a-f]+:.+\.(esm|esp)$/.test(r.cell) &&
+        order.includes(r.forge.split(':')[1]) && order.includes(r.cell.split(':')[1]) &&
         Array.isArray(r.pos) && r.pos.length === 3 && r.pos.every(Number.isFinite) &&
         Number.isFinite(r.angle) && r.angle >= 0 && r.angle < 360 && typeof r.where === 'string' && r.where;
     }));
@@ -103,7 +108,8 @@ const skipped = table.skipped || {};
 yes('T5 every town of the placement brief has a bench or is skipped with its reason',
     BRIEF.every((t) => (sites[t] && !skipped[t]) || (!sites[t] && typeof skipped[t] === 'string' && skipped[t].length > 20)));
 const CAPITALS = ['whiterun', 'solitude', 'windhelm', 'markarth', 'riften', 'falkreath', 'dawnstar'];
-yes('T6 the seven hold capitals with a public forge each have a bench', CAPITALS.every((t) => !!sites[t]));
+yes('T6 the seven hold capitals with a public forge and Riverwood each have a bench',
+    CAPITALS.concat('riverwood').every((t) => !!sites[t]));
 yes('T7 Whiterun\'s is not at the Skyforge, Riften\'s is at the Scorched Hammer\'s forge',
     !!sites.whiterun && sites.whiterun.forgeEdid !== 'CraftingBlackSmithForgeSkyforge' &&
     sites.whiterun.cell === '1a26f:Skyrim.esm' && !!sites.riften && sites.riften.forge === '53481:Skyrim.esm');
@@ -183,7 +189,8 @@ const built = table.builtAgainst || [];
 const record = JSON.parse(fs.readFileSync(COLLECTION, 'utf8'));
 const rec = {};
 for (const r of record.plugins) { rec[r.name.toLowerCase()] = r; }
-yes('B1 the table records the bytes of every plugin it read (' + built.length + ')', built.length > 100 &&
+yes('B1 the table records the bytes of every plugin in the active order (' + built.length + ')',
+    order.includes('Skyrim.esm') && JSON.stringify(built.map((r) => r.name)) === JSON.stringify(order) &&
     built.every((r) => /^[0-9a-f]{64}$/.test(r.sha256) && r.size > 0));
 const other = built.filter((r) => OURS.indexOf(r.name) < 0 &&
   !(rec[r.name.toLowerCase()] && rec[r.name.toLowerCase()].sha256.toLowerCase() === r.sha256 && rec[r.name.toLowerCase()].size === r.size));
@@ -203,7 +210,6 @@ yes('B3 and ours are the repository\'s, Thornswood-Last.esp the one its manifest
 
 // ---------------------------------------------------------------- G
 // The gamemode reads both from game/gamemode-tables (#5191).
-const GT = require('../../tests/gamemode-tables.js');
 let base = null, inBlock = null;
 try { base = GT.inGamemode(gm, 'WOODWORKING_BENCH_BASE'); inBlock = GT.inGamemode(gm, 'WOODWORKING_BENCHES'); } catch (e) { inBlock = null; }
 yes('G1 the gamemode carries WOODWORKING_BENCH_BASE and WOODWORKING_BENCHES', base !== null && !!inBlock);
@@ -314,9 +320,9 @@ yes('R2 the bench tables know the bench: its furniture is the woodworking keywor
     !!access[KEYWORD].halves.woodwright);
 
 // ---------------------------------------------------------------- S
-const propBlock = slice(gm, '// ==== thornswood property ====', '// ==== end thornswood property ====');
+const propBlock = slice(source, '// ==== thornswood property ====', '// ==== end thornswood property ====');
 yes('S0 the property block is in the gamemode', !!propBlock);
-if (!propBlock || !inBlock) { done(); } else {
+if (!propBlock || !inBlock || !stood) { done(); } else {
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-516-'));
 fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
@@ -335,28 +341,38 @@ const ids = {};          // desc (lower case) -> id
 let next = 0xff00f000;
 let placedRefs = [];
 let calls = [];
-let nextForge = 0x00100000;
+let nextRecord = 0x00100000;
 function idOfDesc(desc) { return ids[String(desc).toLowerCase()] || 0; }
 names.forEach((s) => {
   // Each forge where the server would have it: in its worldspace, somewhere other than the table's
   // own reading, so a bench that lands on its point was moved by the difference.
-  const id = nextForge++;
+  const id = nextRecord++;
   ids[sites[s].forge.toLowerCase()] = id;
   world[id] = { baseDesc: 'forge', worldOrCellDesc: sites[s].cell, angle: [0, 0, 0],
                 pos: [sites[s].forgeAt[0] + 3, sites[s].forgeAt[1] - 2, sites[s].forgeAt[2] + 1] };
 });
 const BENCH_ID = 0x0b0154e2;
-const NORTH_KEEP = stoodNames.find((name) => stood[name].kind === 'cook');
-const INN = stood[NORTH_KEEP];
-const POT_ID = 0x001010b3;
-const INN_FURNITURE = 0x0c072c1c;
-let potsPlaced = 0;
-if (INN) {
-  ids[INN.beside.toLowerCase()] = INN_FURNITURE;
-  world[INN_FURNITURE] = { baseDesc: 'furniture', worldOrCellDesc: INN.cell, angle: [0, 0, 0],
-    pos: [INN.pos[0] + 2, INN.pos[1] - 2, INN.pos[2]] };
+// Exercise the real server rows and an inn outside the content plugin's masters.
+// The active order need not have a server-placed pot (#10781).
+const testPot = { kind: 'cook', where: 'test inn', base: '1010b3:Skyrim.esm', beside: '810:TestInn.esp',
+  cell: '800:TestInn.esp', pos: [10, 20, 30], angle: 45 };
+const stations = Object.assign({}, stood, { 'test-pot': testPot });
+const stationNames = Object.keys(stations);
+const stationBases = new Map();
+const stationRefs = new Set();
+let stationCalls = 0;
+for (const s of Object.values(stations)) {
+  if (!idOfDesc(s.base)) { ids[s.base.toLowerCase()] = nextRecord++; }
+  stationBases.set(idOfDesc(s.base), s.base);
+  if (!idOfDesc(s.beside)) {
+    const id = nextRecord++;
+    ids[s.beside.toLowerCase()] = id;
+    world[id] = { baseDesc: 'furniture', worldOrCellDesc: s.cell, angle: [0, 0, 0],
+      pos: [s.pos[0] + 2, s.pos[1] - 2, s.pos[2]] };
+  }
 }
 const mp = standInEngine({
+  writeFileWhole: writeWhole,
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -372,20 +388,19 @@ const mp = standInEngine({
   getIdFromDesc: function (desc) {
     const d = String(desc).toLowerCase();
     if (d === BENCH.toLowerCase()) { return BENCH_ID; }
-    if (INN && d === INN.base.toLowerCase()) { return POT_ID; }
     if (d === '593b:thornswood-content.esp') { return 0x0b00593b; }
     if (d === '154d0:thornswood-content.esp') { return 0x0b0154d0; }
     return idOfDesc(d);
   },
-  lookupEspmRecordById: function (id) { return id === BENCH_ID || id === POT_ID ? { record: { type: 'FURN' } } : {}; },
+  lookupEspmRecordById: function (id) { return id === BENCH_ID || stationBases.has(id) ? { record: { type: 'FURN' } } : {}; },
   getNeighborsByPosition: function () { return []; },
   place: function (b) {
     const id = next++;
     ids[(id >>> 0).toString(16)] = id;
-    world[id] = { baseDesc: b === POT_ID ? INN.base : b === BENCH_ID ? BENCH : 'board', worldOrCellDesc: '3c:Skyrim.esm',
+    world[id] = { baseDesc: stationBases.get(b) || (b === BENCH_ID ? BENCH : 'board'), worldOrCellDesc: '3c:Skyrim.esm',
                   pos: [0, 0, 0], angle: [0, 0, 0], sent: null };
     if (b === BENCH_ID) { placedRefs.push(id); }
-    if (b === POT_ID) { potsPlaced++; }
+    if (stationBases.has(b)) { stationRefs.add(id); }
     return id;
   },
   callPapyrusFunction: function (kind, cls, fn, self, args) {
@@ -393,6 +408,7 @@ const mp = standInEngine({
     const me = world[id];
     if (!me) { throw new Error('no self ' + self.desc); }
     if (me.baseDesc === BENCH) { calls.push([fn, id]); }
+    if (stationRefs.has(id)) { stationCalls++; }
     if (fn === 'MoveTo') {
       const target = world[idOfDesc(args[0].desc)];
       if (!target) { throw new Error('MoveTo - target object reference was nullptr'); }
@@ -411,6 +427,11 @@ function makeBlock() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.slice.call(arguments).join(' ')); } },
     require: require, mp: mp, Date: Date,
+    table: function (name) {
+      const rows = GT.table(name);
+      if (name === 'STATIONS_THE_SERVER_STANDS') { rows['test-pot'] = testPot; }
+      return rows;
+    },
     BUILDING_BY_DOOR: {}, BUILDING_NAME: {}, WAY_OUT: {}, BENCH_BY_BASE: {},
     idOf: function () { return 0; }, notify: function () { }, say: function () { },
     guard: function (n, f) { return f; },
@@ -435,16 +456,20 @@ yes('S2 at start every bench stands, with nobody online, in its forge\'s worldsp
 yes('  turned to its angle, and every game near it is sent that angle, because it was turned before the move',
     names.every((s) => near(world[refs[s]].angle, [0, 0, sites[s].angle]) && near(world[refs[s]].sent, [0, 0, sites[s].angle])));
 yes('  each one turned, then moved', calls.map((c) => c[0]).join(',') === names.map(() => 'SetAngle,MoveTo').join(','));
-const pot = world[refs[NORTH_KEEP]];
-yes('the North Keep cooking pot lands in the inn with the measured position and angle',
-    !!INN && potsPlaced === 1 && !!pot && pot.baseDesc === INN.base &&
-    pot.worldOrCellDesc === INN.cell && near(pot.pos, INN.pos) && near(pot.sent, [0, 0, INN.angle]));
+yes('each server station and the test inn pot land once at the right point and angle',
+    stationRefs.size === stationNames.length && stationNames.every((name) => {
+      const s = stations[name], placed = world[refs[name]];
+      return stationRefs.has(refs[name]) && placed.baseDesc === s.base && placed.worldOrCellDesc === s.cell &&
+        near(placed.pos, s.pos) && near(placed.sent, [0, 0, s.angle]);
+    }));
 yes('  and the server log says where each stood', names.every((s) => logged.some((l) =>
   l.indexOf('benches: stood ' + s + '\'s woodworking bench') >= 0 && l.indexOf(sites[s].cell) >= 0)));
 
 calls = [];
+stationCalls = 0;
 inDir(() => W.standBenches());
-yes('S3 standing them again places nothing and moves nothing', placedRefs.length === names.length && calls.length === 0);
+yes('S3 standing them again places nothing and moves nothing', placedRefs.length === names.length && calls.length === 0 &&
+    stationRefs.size === stationNames.length && stationCalls === 0);
 
 const first = names[0];
 world[refs[first]].pos = [1, 2, 3];
@@ -461,13 +486,14 @@ calls = [];
 const kept = JSON.stringify(W.benchRefs());
 W = makeBlock();
 yes('S6 after a restart the same references stand, none is placed and none moved',
-    JSON.stringify(W.benchRefs()) === kept && placedRefs.length === names.length + 1 && potsPlaced === 1 && calls.length === 0);
+    JSON.stringify(W.benchRefs()) === kept && placedRefs.length === names.length + 1 && calls.length === 0 &&
+    stationRefs.size === stationNames.length && stationCalls === 0);
 
 // A forge the server does not have in the table's worldspace: nothing is placed in Tamriel's middle.
 const second = names[1] || names[0];
 fs.writeFileSync(path.join(dir, 'private', 'benches.json'), '{}');
 world[ids[sites[second].forge.toLowerCase()]].worldOrCellDesc = 'abcde:Skyrim.esm';
-if (INN) { world[INN_FURNITURE].worldOrCellDesc = 'abcde:Skyrim.esm'; }
+for (const s of Object.values(stations)) { world[idOfDesc(s.beside)].worldOrCellDesc = 'abcde:Skyrim.esm'; }
 logged.length = 0;
 const before = placedRefs.length;
 W = makeBlock();
@@ -475,9 +501,9 @@ yes('S7 a forge the server has elsewhere stands no bench there, and the log says
     !W.benchRefs()[second] && placedRefs.length === before + names.length - 1 &&
     logged.some((l) => l.indexOf('benches: nothing to stand ' + second + '\'s woodworking bench') >= 0));
 
-yes('the North Keep cooking pot is skipped when its anchor is in the wrong cell',
-    !!INN && !W.benchRefs()[NORTH_KEEP] && potsPlaced === 1 &&
-    logged.some((line) => line.includes('stations: nothing to stand ' + NORTH_KEEP)));
+yes('each server station and the test inn pot are skipped when the furniture is in the wrong cell',
+    stationRefs.size === stationNames.length && stationCalls === 0 && stationNames.every((name) =>
+      !W.benchRefs()[name] && logged.some((line) => line.includes('stations: nothing to stand ' + name + "'s"))));
 
 const code = slice(gm, '  function standBench(site) {', '\n  }\n') || '';
 const stand = slice(gm, '  function standBenches() {', '\n  }\n') || '';

@@ -9,12 +9,13 @@ var SPEC=[
   // The lowest tier's skeletons (#8854), at the four places the barrow's draugr stood.
   {id:'barrow',hold:'Falkreath',place:'Bleak Falls Temple',count:1,world:'371de',
     refs:{'1d219':'2d1e0','380b3':'52543','380b5':'524e5','380b7':'524e5'}},
-  {id:'giant',hold:'Whiterun',place:'Bleakwind Basin',count:1,world:'3c',bounds:[-500,2500,-1000,3000],
-    refs:{'33f9f':'3053f','33fa3':'3053f'}}
+  {id:'giant',hold:'Whiterun',place:'Guldun Rock',count:1,world:'3c',bounds:[71200,74000,-12300,-8500],
+    refs:{'664f4':'3053f','bb986':'23aae'}}
 ];
 // Bleak Falls moved one slot to the Sanctum. Earlier Temple kills still
 // count toward saved work, but this placement is no longer a live source.
-var RETIRED_SOURCES={'380b8:Skyrim.esm':'barrow'};
+// Bleakwind Basin is an abandoned camp (#9582), so its giants are gone too.
+var RETIRED_SOURCES={'380b8:Skyrim.esm':'barrow','33f9f:Skyrim.esm':'giant','33fa3:Skyrim.esm':'giant'};
 function own(o,key){return Object.prototype.hasOwnProperty.call(o,key);}
 function object(o){return !!o && typeof o==='object' && !Array.isArray(o);}
 function copy(o){return JSON.parse(JSON.stringify(o));}
@@ -117,6 +118,8 @@ function createKillContracts(deps) {
   }
   // Switched off while its dungeon is away between turns (dungeon-rest.ts, #10367): it comes back with the dungeon.
   function away(id) {return typeof deps.away==='function' && deps.away(id)===true;}
+  // Staff shut its dungeon down (dungeon-rest.ts): nobody is sent there, and work already held waits.
+  function shut(row) {return typeof deps.shut==='function' && row.refs.some(function(ref){return deps.shut(mp.getIdFromDesc(ref))===true;});}
   function snapshot(id,orAway) {
     try {
       var ref=mp.getDescFromId(id),source=sources[ref];
@@ -146,7 +149,7 @@ function createKillContracts(deps) {
     if(!row)return {ok:false,why:'unknown'};
     if(own(b.open,id))return {ok:false,why:'open'};
     if(!retained || !doubt)return {ok:false,why:'recovery'};
-    var current=bodies(row);
+    var current=shut(row)?null:bodies(row);
     if(!current)return {ok:false,why:'unavailable'};
     current.forEach(function(body){
       if(doubt[id] || body.dead)retained[body.ref]=Math.max(own(retained,body.ref)?retained[body.ref]:-1,body.life);
@@ -188,7 +191,8 @@ function createKillContracts(deps) {
     if(!validEntry(row,b.open[id],history(b)))doubt[id]=true;
     b.killUncertain=doubt;delete b.open[id];return {ok:true};
   }
-  return {rows:rows,available:function(id){return own(byId,id) && !!bodies(byId[id]);},
+  return {rows:rows,available:function(id){return own(byId,id) && !shut(byId[id]) && !!bodies(byId[id]);},
+    shut:function(id){return own(byId,id) && shut(byId[id]);},
     away:function(id){return own(byId,id) && byId[id].refs.some(function(ref){return away(mp.getIdFromDesc(ref));});},
     take:take,credit:credit,ready:ready,verified:verified,abandon:abandon};
 }

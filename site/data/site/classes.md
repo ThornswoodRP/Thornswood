@@ -171,7 +171,12 @@ Neither is the right answer. It is the first real decision a mage makes.
 
 Rank does two things for a mage rather than one. Higher spells open, and more
 spell slots open with them, so a mage gets wider and stronger at the same time
-instead of trading one for the other.
+instead of trading one for the other. A school's spells also get cheaper to cast:
+10% at Advanced, 20% at Expert and 30% at Master.
+
+A school climbs by what you do with it. Learning a spell counts, and so do
+teaching one to another mage, healing somebody who is hurt, and clearing a dungeon
+you cast in. A master can also open a lesson in the halls of the College.
 
 At **Master** a mage picks a **third school**.
 
@@ -494,7 +499,7 @@ twice about if magic is not yours.
 
 | Sub-skill | What it raises | Filled |
 |---|---|---|
-| **Endurance** | Your stamina | **Tireless.** Sprints, power attacks and shield bashes cost half |
+| **Endurance** | Your stamina | **Tireless.** Sprints, swings, power attacks and shield bashes cost half |
 | **Vigor** | How fast it comes back | **Second Wind.** Empty it and it fills, once every five minutes |
 | **Agility** | Speed | **Windwalker.** Faster on your feet, and falls do not hurt you |
 | **Burden** | What you can carry | **Pack Mule.** Being overloaded stops slowing you down |

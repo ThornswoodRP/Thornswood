@@ -71,6 +71,11 @@ loss.
 Give up, on your own panel while you are down, is the temple now, the
 same wake the clock gives (#7705).
 
+Inside a [world event](world-events.md#an-event-you-can-die-for-good-in) you
+said yes to, both are the end of the character instead, and the clock says so.
+In one whose dead rise, you
+[rise as one of them](world-events.md#rising-as-one-of-the-dead) first.
+
 ## What needs a yes
 
 Before it happens, out of character:
@@ -96,7 +101,8 @@ for others.
 ## Staff
 
 Staff can end a character for serious rule breaking, or in an event
-its owner agreed to. A new character is allowed, in the slot it freed.
+its owner agreed to. A world event that asks on a panel before you go in ends it
+by itself. A new character is allowed, in the slot it freed.
 Nobody else is told.
 
 ## The Soul Cairn
@@ -107,6 +113,9 @@ Soul Cairn as the place for PKs"). At the menu it holds no slot and
 says it is dead for good; picking it goes to the Soul Cairn. If it was
 in the world when it died, it is taken there at once.
 
+- What it carried stays where it fell, in a knapsack anybody can open, and
+  its home, storage and farm are free at once
+  ([Property](property.md#when-its-holder-dies-for-good)).
 - It arrives at the start of the Soul Cairn, where its wandering souls
   are. A death there wakes there, and so does a death that happened
   while it was away.
@@ -120,7 +129,11 @@ in the world when it died, it is taken there at once.
 - No door from Tamriel leads to the Soul Cairn, and nobody stands in it
   but the dead and whoever staff bring (#7474).
 - An admin's /unpk brings it back to the living, where it was taken
-  from, and puts it back in a free slot.
+  from, and puts it back in a free slot, with what is left in the knapsack
+  and every claim nobody else has made since.
+- Somebody who dropped out of a world event and died for good there can be
+  given back after a friend's prayer at a shrine of Arkay
+  ([World events](world-events.md#a-prayer-for-somebody-who-dropped-out)).
 
 ## What a kill is worth
 

@@ -49,10 +49,10 @@ for (const mode of ['typed', 'button', 'quiet']) {
   expected.shift(); expected.push(mode === 'typed' ? { t: 'chat', text: newest } : { t: 'chat', text: newest, press: true });
   yes(mode + ': actual eviction has exactly one truthful warning', p.notes.length === oldNotes + 1 && p.notes.at(-1) === overflow);
   yes(mode + ': the warning exposes no private line contents', p.notes.slice(oldNotes).every(n => !n.includes('PRIVATE')));
-  yes(mode + ': queue remains bounded at twenty', p.net.state().queued === 20);
+  yes(mode + ': queue counts the new line even at the cap', p.net.state().queued === 20 && p.net.state().enqueued === 21);
   p.up();
   yes(mode + ': reconnect flushes the retained twenty exactly once in order with their marks', JSON.stringify(p.frames()) === JSON.stringify(expected));
-  yes(mode + ': successful flush empties the queue', p.net.state().queued === 0);
+  yes(mode + ': a flush empties the queue without resetting the acceptance count', p.net.state().queued === 0 && p.net.state().enqueued === 21);
   yes(mode + ': and nothing is shown waiting any more', p.shown().length === 0);
 }
 {
@@ -67,12 +67,12 @@ for (const mode of ['typed', 'button', 'quiet']) {
   yes('quiet send below the limit stays quiet', p.notes.length === 0 && p.net.state().queued === 1);
   for (let i = 1; i < 20; i++) p.net.typed('waiting ' + i);
   p.net.typed('   '); p.net.typed('/roll invalid');
-  yes('empty and refused dice input do not evict a waiting line', p.net.state().queued === 20 && !p.notes.includes(overflow));
+  yes('empty and refused dice input do not queue or evict a waiting line', p.net.state().queued === 20 && p.net.state().enqueued === 20 && !p.notes.includes(overflow));
 }
 {
   const p = page(); p.up(); const before = p.notes.length;
   for (let i = 0; i < 40; i++) yes('connected send ' + i + ' is sent immediately', p.net.typed('online ' + i) === true);
-  yes('connected sends do not claim a queue loss or wait', p.frames().length === 40 && p.net.state().queued === 0 && p.notes.length === before);
+  yes('connected sends do not claim a queue loss or wait', p.frames().length === 40 && p.net.state().queued === 0 && p.net.state().enqueued === 0 && p.notes.length === before);
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

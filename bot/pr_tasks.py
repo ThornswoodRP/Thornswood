@@ -47,7 +47,8 @@ would notice names its issue, and also how a pull request names work it only
 touches, so Refs alone moved nothing. Each open issue the body names with
 Refs, and does not close, says which it is: a "Test task for #N" block; "No
 test task for #N: nobody would notice this fix.", for which the merge writes
-the Fixed by line the main release closes the issue with; or "More to come
+the Fixed by line the main release closes the issue with (on one that closed
+meanwhile there is nothing to close, and the line passes); or "More to come
 on #N: <what is left>", and it stays open. Seven pull requests merged 27 to
 30 Nov 2026 said Refs with the test task written by hand somewhere else, and
 no main release closed their issues. refs_problems says the rest.
@@ -140,8 +141,12 @@ SERVER_LINE = re.compile(r'^\s*server\s*:\s*(dev|main)\s*$', re.I)
 LOOSE = re.compile(r'^\s*(?:#{1,6}\s*)?(?:\*\*|__)?(?:(?:main|dev)\s+)?test\s+tasks?\b', re.I)
 NONE = re.compile(r'\bnone\b', re.I)
 FENCE = re.compile(r'^\s*(```|~~~)')
-# What closes an issue at the merge (GitHub's closing keywords).
+# What closes an issue at the merge (GitHub's closing keywords) as #N. The
+# other forms GitHub closes by, owner/name#N and the issue's link, and the
+# title and commit messages it reads them in, are closed_here's (#10640).
 CLOSES = re.compile(r'\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+#(\d+)\b', re.I)
+# The repository the pull request is in, when the run does not say.
+HOME_REPO = 'ThornswoodRP/Thornswood'
 # Every issue a "Refs", "Closes", "Fixes" or "Resolves" line names, lists
 # ("Refs #1, #2") included.
 NAMES = re.compile(r'\b(?:refs?|close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+((?:#\d+\b[\s,]*(?:and\s+)?)+)', re.I)
@@ -273,7 +278,23 @@ def more_lines(body):
     return out
 
 
-def refs_problems(body, read_issue=None, head_ref=''):
+def closed_here(body, texts=None, repo=None):
+    """The issues of this repository the merge closes (#10640): each a closing
+       word names in the body, or in texts, the (where, text) pairs of the
+       title and commit messages GitHub also reads when it merges, in every
+       form GitHub closes by: #N, owner/name#N and the issue's link, as
+       closing_words.py reads them. A test task or a "No test task" line for
+       one of them is never copied onto it, whichever way it was written."""
+    repo = (repo or os.environ.get('GITHUB_REPOSITORY') or HOME_REPO).lower()
+    out = {int(n) for n in CLOSES.findall(str(body or ''))}
+    for _where, text in [('the body', str(body or ''))] + list(texts or []):
+        for where, n, _said in closing_words.closing_refs(text, repo):
+            if where.lower() == repo:
+                out.add(n)
+    return out
+
+
+def refs_problems(body, read_issue=None, head_ref='', closing=None):
     """[(what, [rule broken, ...]), ...] for the issues a pull request names
        with Refs (#8144), and a list of what was not checked.
 
@@ -292,12 +313,20 @@ def refs_problems(body, read_issue=None, head_ref=''):
            issue with (done-on-merge.yml, Close-ShippedIssues.ps1);
          - "More to come on #N: <what is left>": the issue stays open for it.
 
+       An issue that is closed already is past all of this: the Fixed by line
+       is only how a main release closes the issue, so with "No test task"
+       nothing is lost, as with a bare Refs. The issue often closes after the
+       body was written: a stopped release's issue closes itself once any
+       release reaches Dev, and the merge queue then threw out the fix, #10511
+       (27 Dec 2026). A test task for a closed issue would be lost, so
+       problems() still refuses that.
+
        A line for an issue the body does not name with Refs, two of them for
        one issue, or one beside its test task, is refused too. The engine
        pin's own pull request is not asked, as in known_problems."""
     out, skipped = [], []
     tasks = {b['issue'] for b in blocks(body)}
-    closes = {int(n) for n in CLOSES.findall(str(body or ''))}
+    closes = closed_here(body, closing)
     refs = referenced(body)
     none = no_task_lines(body)
     more = more_lines(body)
@@ -320,9 +349,6 @@ def refs_problems(body, read_issue=None, head_ref=''):
             issue = read_issue(n)
             if issue is None or issue.get('pull_request'):
                 rules.append('Issue: %d is not an issue of this repository.' % n)
-            elif str(issue.get('state')) != 'open':
-                rules.append('Issue: issue %d is closed, and the merge writes nothing on a closed '
-                             'issue.' % n)
         out.append((what, rules))
     if str(head_ref or '').startswith(PIN_HEAD):
         return out, skipped
@@ -403,14 +429,14 @@ def _bot():
                                  TASK_BODY_ROOM=TASK_BODY_ROOM)
 
 
-def problems(body, read_issue=None, bot=None, require_filters=False):
+def problems(body, read_issue=None, bot=None, require_filters=False, closing=None):
     """[(block, [rule broken, ...]), ...] for every block in body, and a list
        of what was not checked. read_issue(n) returns the issue's JSON as
        GitHub gives it, or None when there is no such issue; None skips the
        issue checks."""
     bot = bot or _bot()
     got = blocks(body)
-    closes = {int(n) for n in CLOSES.findall(str(body or ''))}
+    closes = closed_here(body, closing)
     skipped = []
     seen = {}
     out = []
@@ -717,16 +743,17 @@ def main(argv):
         code = _report(fork_blocks(body), github_reader(repo, token) if token and repo else None,
                        '', require_filters=True)
         return 1 if code else 0
+    read = []  # the title and commit messages, as closing_report reads them
     if from_event() and '--file' not in argv:
         # The title the event carries, and no read of GitHub (#5900); the
         # commits are read in the merge queue, which reads it all.
-        closing = closing_report(body, repo, token, '', _event_title(number))
+        closing = closing_report(body, repo, token, '', _event_title(number), read=read)
     else:
-        closing = closing_report(body, repo, token, pr_number, title)
+        closing = closing_report(body, repo, token, pr_number, title, read=read)
     task_pr_number = number or pr_number
     require_filters = task_pr_number.isdecimal() and int(task_pr_number) >= TEST_FILTERS_FIRST_PR
     code = _report(body, github_reader(repo, token) if token and repo else None,
-                   verified_head, require_filters=require_filters)
+                   verified_head, require_filters=require_filters, closing=read)
     return 1 if (closing or code) else 0
 
 
@@ -776,11 +803,13 @@ def closing_texts(body, repo, token, number, title=None):
         page += 1
 
 
-def closing_report(body, repo, token, number, title=None):
+def closing_report(body, repo, token, number, title=None, read=None):
     """Thornswood-Ops #446: no closing word before another repository's
        reference or before a pull request (bot/closing_words.py says why).
        Prints a line for each and returns how many; 1 when GitHub could not
-       be read, so nothing passes unread."""
+       be read, so nothing passes unread. The texts it read, the title and
+       the commit messages, are added to read, when one is given, for the
+       test task and Refs rules to read the closing words in (#10640)."""
     where = repo or 'this/repository'
     readable = bool(token and repo)
     unasked = []
@@ -792,7 +821,10 @@ def closing_report(body, repo, token, number, title=None):
         got = _get(token, 'repos/%s/issues/%d' % (repo, n))
         return isinstance(got, dict) and 'pull_request' in got
     try:
-        found = closing_words.problems(closing_texts(body, repo, token, number, title), where, is_pull)
+        texts = closing_texts(body, repo, token, number, title)
+        if read is not None:
+            read.extend(t for t in texts if t[0] != 'the body')
+        found = closing_words.problems(texts, where, is_pull)
     except (urllib.error.URLError, OSError, ValueError) as e:
         print('FAIL  the closing words could not be checked against GitHub, so the check did not finish: %s' % e)
         return 1
@@ -808,12 +840,13 @@ def closing_report(body, repo, token, number, title=None):
     return len(found)
 
 
-def _report(body, reader, verified_head, require_filters=False):
-    """The test task, known issue and Refs rules; the exit code they give."""
+def _report(body, reader, verified_head, require_filters=False, closing=None):
+    """The test task, known issue and Refs rules; the exit code they give.
+       closing is the title and commit messages, for the closing words."""
     try:
-        results, skipped = problems(body, reader, require_filters=require_filters)
+        results, skipped = problems(body, reader, require_filters=require_filters, closing=closing)
         known, kskipped = known_problems(body, reader, head_ref=verified_head)
-        named_refs, rskipped = refs_problems(body, reader, head_ref=verified_head)
+        named_refs, rskipped = refs_problems(body, reader, head_ref=verified_head, closing=closing)
     except (urllib.error.URLError, OSError, ValueError) as e:
         print('FAIL  an issue the body names could not be read from GitHub, so the check did not finish: %s' % e)
         return 1

@@ -87,7 +87,7 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // typed, so NOT in PLAYER_WORDS.
                '/dropbox',
                // The notice board (#1627). Sent by the board panel's buttons
-               // and J's Boards tab, never typed, and so NOT in PLAYER_WORDS:
+               // and Hand it back on Quests, never typed, and so NOT in PLAYER_WORDS:
                // Patrick, 4 October, nothing people do is a chat command. A
                // steward's /board move and /board here are #1638's. Make a
                // post sends /notice and /job with a title and a body, and Pay
@@ -187,10 +187,10 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // so deliberately NOT in PLAYER_WORDS. See the injury and
                // disease block.
                '/treat',
-               // Take the cuffs off (#10365): sent by the look prompt's key
-               // on a cuffed person, never typed, and so deliberately NOT in
-               // PLAYER_WORDS. See takeOff in the cuffs block.
-               '/uncuff',
+               // Cuff and Uncuff (#10365): sent by the look prompt's key on a
+               // person, never typed, and so deliberately NOT in PLAYER_WORDS.
+               // See putOn and takeOff in the cuffs block.
+               '/cuff', '/uncuff',
                // Furniture in a held building (#2679): sent by the inventory
                // key, the crosshair keys and the furniture panel, never typed,
                // and so deliberately NOT in PLAYER_WORDS. See the furniture
@@ -205,6 +205,9 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // Near you on P send it, never typed, and so NOT in
                // PLAYER_WORDS. See the hair dye block.
                '/hairdye',
+               // The Rituals page of Spells and recipes sends it, never typed
+               // (#10548), and so NOT in PLAYER_WORDS. See the rituals block.
+               '/ritual',
                // The client's weather report and its "I am on fire". Never typed; see
                // the branches.
                '/place', '/burn',

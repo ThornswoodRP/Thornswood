@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -59,6 +60,7 @@ function boot() {
   delete global.__thornswoodSeasonState;
   delete global.__thornswoodSeason;
   global.mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty: function () { },
     get: function () { return ''; },
     set: function () { }

@@ -169,7 +169,6 @@ const MEASURED = {
   '3dc45:Skyrim.esm': { to: '3dc3f:Skyrim.esm', pos: [1405.970703125, 543.5809936523438, -578.9304809570312], rot: -71.436 },
   '3dc3f:Skyrim.esm': { to: '3dc45:Skyrim.esm', pos: [666.6171264648438, -1323.0211181640625, 598.3553466796875], rot: -46.615 },
   // The Hall of Valor's door out to Sovngarde, and the one back in (#9175).
-  '16f0:Solitude Arena.esp': { to: '23e6:Solitude Arena.esp', pos: [3801, 2919, 1496], rot: 90 },
   '227c9:Skyrim.esm': { to: 'bd061:Skyrim.esm', pos: [63392, 93568, 8866.9775390625], rot: -180 },
   'bd061:Skyrim.esm': { to: '227c9:Skyrim.esm', pos: [-592, -512, -296.95263671875], rot: 0 }
 };
@@ -247,8 +246,10 @@ if (api && NAME && BYDOOR) {
       const words = String(NAME[k]).toLowerCase().split(/[^a-z0-9]+/);
       words.forEach(function (w) { if (w.length >= 6) { counts[w] = (counts[w] || 0) + 1; } });
     }
+    // A word in the name of a place /tp keeps by hand (Forgotten Vale) finds that place first.
+    const byHand = Object.keys(api.places()).join(' ');
     for (const w in counts) {
-      if (counts[w] === 1) {
+      if (counts[w] === 1 && byHand.indexOf(w) === -1) {
         uniqueWord = w;
         for (const k in NAME) {
           if (String(NAME[k]).toLowerCase().indexOf(w) !== -1) { expect = asked(k); break; }
@@ -472,8 +473,7 @@ function near(a, b) { return Array.isArray(a) && a.every(function (v, i) { retur
   const none = rig({ noDoors: true });
   for (const [key, desc, ref] of [
     ['apocrypha', '1c0b2:Dragonborn.esm', '16e2e:Dragonborn.esm'],
-    ['forgotten vale', 'bb5:Dawnguard.esm', '1a18d:Dawnguard.esm'],
-    ['solitude arena floor', '1a654:Solitude Arena.esp', '16f0:Solitude Arena.esp']
+    ['forgotten vale', 'bb5:Dawnguard.esm', '1a18d:Dawnguard.esm']
   ]) {
     const spot = api.findPlace(key.toUpperCase()).where;
     const record = MARKERS[ref] || MEASURED[ref];

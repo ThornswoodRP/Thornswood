@@ -19,7 +19,12 @@
     draw    function (row): draws it into S.elBody
     data    function (row): what it is drawn from, when that is more than the
             row without its chat
-  ORDER below is the order the tabs stand in.
+  ORDER below is the order the tabs stand in, with what an office lets somebody
+  do in a hold's court (thornswood-menu-office.js) among the court's own.
+
+  A ROW THAT IS PART OF A FACTION says so with within, the faction's name in
+  Discord (bot/factions.json). Its tabs stand in that faction's section, which a
+  book that is a Discord faction names with faction.
 
   WHAT IS TYPED is kept in forms, by group and form, so a view that arrives
   while somebody types neither empties the field nor takes the cursor out.
@@ -28,7 +33,7 @@
   var K = window.thornswoodMenuKit, S = K.state;
   var net = K.net, el = K.el, cap = K.cap;
 
-  var ORDER = ['overview', 'people', 'seats', 'guards', 'roles', 'prices', 'hauls', 'ships', 'coffer', 'taxes', 'board', 'events', 'chat'];
+  var ORDER = ['overview', 'people', 'yours', 'seats', 'guards', 'jails', 'roles', 'prices', 'hauls', 'ships', 'door', 'coffer', 'taxes', 'drop-box', 'board', 'notice-board', 'events', 'chat'];
   var tabs = [];
   var forms = {};
   var logos = {};   // the pictures of the groups this character is in, by key
@@ -51,8 +56,20 @@
       .sort(function (a, b) { return ORDER.indexOf(a.name) - ORDER.indexOf(b.name); });
   }
   function tabNamed(row, name) { return tabsOf(row).filter(function (t) { return t.name === name; })[0]; }
+  /* Tabs, each with its name in sub, in ORDER. One that is not in ORDER comes last. */
+  function inOrder(list) {
+    function at(t) { var i = ORDER.indexOf(t.sub); return i < 0 ? ORDER.length : i; }
+    return list.map(function (t, i) { return [at(t), i, t]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+  }
+  /* The group a row is part of, or the row itself. */
+  function homeOf(row) {
+    return row.within && rows(false).filter(function (r) { return r.faction === row.within; })[0] || row;
+  }
   /* Two groups of one name are told apart by what they are. */
   function sectionOf(row) {
+    var home = homeOf(row);
+    if (home !== row) return sectionOf(home);
+    if (row.within) return row.within;
     var twin = rows(false).some(function (r) { return r !== row && r.name === row.name; });
     return twin ? row.name + ' (' + row.kind + ')' : row.name;
   }
@@ -100,7 +117,7 @@
     '.g-head .t{font:max(12px,calc(var(--size) + 5px)) var(--head);color:var(--bright)}',
     '.g-head .s{font-size:max(12px,calc(var(--size) - 1px));color:var(--dim)}',
     '.g-sp{flex:1}',
-    '.g-logo{width:64px;height:64px;flex:none;border-radius:var(--round);display:grid;place-items:center;font:26px var(--head);overflow:hidden}',
+    '.g-logo{width:64px;height:64px;flex:none;border-radius:var(--round);display:grid;place-items:center;font:calc(var(--size,15px) + 12px) var(--head);overflow:hidden}',
     '.g-logo svg{width:62%;height:62%}',
     '.g-logo img{width:100%;height:100%;object-fit:cover}',
     '.g-btn{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 13px;border-radius:max(2px,calc(var(--round) - 2px));border:1px solid var(--line);background:var(--panel2);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font);white-space:nowrap;cursor:pointer}',
@@ -132,13 +149,13 @@
     '.g-bad{color:var(--bad)}',
     '.g-dim{color:var(--dim)}',
     '.g-faint{color:var(--faint)}',
-    '.g-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}',
+    '.g-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}',
     '.g-tile{border:1px solid var(--line2);background:var(--panel);border-radius:var(--round);padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-height:62px;box-sizing:border-box}',
     '.g-tile b{font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}',
     '.g-tile .big{font:max(12px,calc(var(--size) + 9px)) var(--head);color:var(--bright)}',
     '.g-kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:7px 12px;align-items:center}',
     '.g-kv>b{font-weight:400;color:var(--dim)}',
-    '.g-pins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:12px 6px}',
+    '.g-pins{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:24px;padding:12px 6px}',
     '.g-pin{position:relative;align-self:start;padding:18px 16px 14px;color:#2b2010;background:linear-gradient(175deg,#efe3c3,#e2d2a8 70%,#d8c595);border-radius:2px;box-shadow:0 8px 18px rgba(0,0,0,.5),inset 0 0 30px rgba(110,80,35,.18);font:var(--size)/1.45 var(--head);overflow-wrap:anywhere;white-space:pre-line;clip-path:polygon(0 2%,6% 0,40% 1.5%,72% 0,100% 1%,99% 40%,100% 97%,70% 100%,30% 98.5%,0 100%,1% 60%)}',
     // The planks a hold's board is nailed together from, under what is pinned there.
     '.g-wood{gap:22px;padding:14px;border-radius:var(--round);background:linear-gradient(90deg,rgba(0,0,0,.12) 0 2px,transparent 2px 120px),linear-gradient(180deg,#4a3826,#3a2c1e);background-size:120px 100%,100% 100%;box-shadow:inset 0 0 40px rgba(0,0,0,.5)}',
@@ -157,19 +174,16 @@
     var open = rule.indexOf('{');
     return rule.slice(0, open).split(',').map(function (one) { return '#' + K.ID + ' ' + one; }).join(',') + rule.slice(open);
   }).concat([
-    '@media(max-width:850px){#' + K.ID + ' .g-cols{flex-direction:column}#' + K.ID + ' .g-cols>*{width:100%}}',
-    '@media(max-width:850px){#' + K.ID + ' .g-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}',
-    '@media(max-width:850px){#' + K.ID + ' .g-pins{grid-template-columns:repeat(2,minmax(0,1fr))}}'
   ]).join('\n'));
 
   function button(text, cls, run, off) {
-    var b = el('button', 'g-btn' + (cls ? ' ' + cls : ''), text);
+    var b = el('button', 'g-btn' + (cls ? ' ' + cls : ''), window.thornswoodTheme.title(text));
     b.disabled = !!off;
     b.onclick = run;
     return b;
   }
   function chip(text, on, run) {
-    var b = el('button', 'g-chip' + (on ? ' on' : ''), text);
+    var b = el('button', 'g-chip' + (on ? ' on' : ''), window.thornswoodTheme.title(text));
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.onclick = run;
     return b;
@@ -204,18 +218,18 @@
   }
   function tile(label, what) {
     var d = el('div', 'g-tile');
-    return add(d, el('b', '', label), what && what.nodeType ? what : el('span', '', what));
+    return add(d, el('b', '', window.thornswoodTheme.title(label)), what && what.nodeType ? what : el('span', '', what));
   }
   function kv(pairs) {
     var d = el('div', 'g-kv');
     pairs.forEach(function (p) {
       var v = el('span');
       (Array.isArray(p[1]) ? p[1] : [p[1]]).forEach(function (c) { v.appendChild(c && c.nodeType ? c : document.createTextNode(String(c))); });
-      add(d, el('b', '', p[0]), v);
+      add(d, el('b', '', window.thornswoodTheme.title(p[0])), v);
     });
     return d;
   }
-  function heading(text) { return el('h4', 'g-h', text); }
+  function heading(text) { return el('h4', 'g-h', window.thornswoodTheme.title(text)); }
   function amount(n) {
     n = Number(n) || 0;
     return el('span', n > 0 ? 'g-ok' : n < 0 ? 'g-bad' : '', (n > 0 ? '+' : '') + n.toLocaleString('en-US'));
@@ -285,7 +299,7 @@
     var d = el('div', 'g-head'), text = el('div');
     var what = [cap(row.kind), row.town];
     if (row.people && row.people.length) what.push(row.people.length + (row.people.length === 1 ? ' person' : ' people'));
-    if (row.role && !row.owner && !row.staff) what.push('you are ' + (row.kind === 'hold' ? '' : /^[aeiou]/i.test(row.role) ? 'an ' : 'a ') + row.role);
+    if (row.role && !row.owner && !row.staff) what.push('you are ' + (row.kind === 'hold' ? '' : /^(Archmage|Master Wizard)/.test(row.role) ? 'the ' : /^[aeiou]/i.test(row.role) ? 'an ' : 'a ') + row.role);
     if (row.frozen) what.push('frozen, the owner no longer holds Business Owner in Discord');
     add(text, el('div', 't', row.name), el('div', 's', what.filter(Boolean).join(' \u00b7 ')));
     add(d, logo(row, 44), text, el('span', 'g-sp'));
@@ -351,8 +365,8 @@
     add(right, heading('Storage'), kv([
       ['Chest', cap(c.place)],
       ['Holds', c.items + (c.items === 1 ? ' item' : ' items') + ', and the coffer\'s gold'],
-      ['Opens it', paid ? paid.opens : 'roles with Storage'],
-      ['Lock', c.locked ? 'locked' : el('span', 'g-bad', 'unlocked')]]));
+      ['Opens it', paid ? paid.opens : 'Roles with Storage'],
+      ['Lock', c.locked ? 'Locked' : el('span', 'g-bad', 'Unlocked')]]));
     S.elBody.appendChild(add(cols, left, right));
   }
 
@@ -498,7 +512,7 @@
   function ours(t) { return !!t && t.source === 'group'; }
 
   K.share({
-    groups: { view: view, rows: rows, rowOf: rowOf, send: send, tabsOf: tabsOf, sectionOf: sectionOf, dataOf: dataOf, drawRow: drawRow,
+    groups: { view: view, rows: rows, rowOf: rowOf, send: send, tabsOf: tabsOf, sectionOf: sectionOf, inOrder: inOrder, dataOf: dataOf, drawRow: drawRow,
       form: form, shut: shut, redraw: redraw, input: input, value: value, button: button, chip: chip, toggle: toggle, bar: bar, add: add,
       table: table, tile: tile, kv: kv, heading: heading, amount: amount, when: when, ago: ago, logo: logo, head: head, none: none,
       sigils: Object.keys(SIGILS), giveBack: giveBack, drawBoard: drawBoard },

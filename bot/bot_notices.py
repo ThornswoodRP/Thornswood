@@ -170,6 +170,10 @@ async def staff_notices_once(state, notices, take_backs, send, delete,
     said = state.setdefault('said', {})
     refused = state.setdefault('refused', {})
     unsaid = state.setdefault('unsaid', {})
+    # A taken-back notice's issue still to close, with its reason (#10957).
+    # The notices loop skips taken-back issues, so the close is this list's,
+    # tried each pass until GitHub takes it.
+    to_close = state.setdefault('to_close', {})
     out_said, out_back, out_refused = [], [], []
 
     def finish(num, rec):
@@ -202,15 +206,29 @@ async def staff_notices_once(state, notices, take_backs, send, delete,
             words = ('The bot has no notice from this issue to take back, so '
                      'nothing was done.')
         unsaid[key] = result
+        if result == 'withheld':
+            to_close[key] = 'not_planned'
+        elif rec and not rec.get('closed'):
+            # Said, but its close had failed: it closes as a said one would.
+            to_close[key] = 'completed'
         save(state)
         out_back.append(num)
         try:
             comment(num, words)
-            if result == 'withheld':
-                close(num, 'not_planned')
         except Exception as e:
-            log('notices: took back #%s (%s), and the comment or close failed: %s'
+            log('notices: took back #%s (%s), and the comment failed: %s'
                 % (num, result, pass_failure(e)))
+
+    for key in sorted(to_close, key=int):
+        try:
+            close(int(key), to_close[key])
+        except Exception as e:
+            log('notices: #%s was taken back, and its close failed: %s' % (key, pass_failure(e)))
+            continue
+        to_close.pop(key, None)
+        if isinstance(said.get(key), dict):
+            said[key]['closed'] = True
+        save(state)
 
     for num in sorted(notices):
         key = str(num)
@@ -247,7 +265,9 @@ async def staff_notices_once(state, notices, take_backs, send, delete,
     for key in [k for k, r in said.items()
                 if isinstance(r, dict) and r.get('closed') and now - (r.get('at') or 0) > NOTICE_KEEP]:
         said.pop(key, None)
-        unsaid.pop(key, None)
+    # A take-back's own record stays when its notice's goes: the issue keeps
+    # both labels, and the take-back list reads closed issues too, so without
+    # it the bot answered the take-back again a month later (#10957).
     return out_said, out_back, out_refused
 
 

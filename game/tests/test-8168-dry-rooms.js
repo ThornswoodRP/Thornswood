@@ -156,10 +156,10 @@ try {
       getLightModName: (i) => (i === 3 ? 'GourmetTables.esp' : '')
     } };
     const table = [['Skyrim.esm', 0x1234], ['On One.esp', 0x800], ['GourmetTables.esp', 0x801]];
-    let asked = 0;
-    const api = new Function('sp', 'clientTable',
-      'let wetRooms = null; const roomWet = {}; let roomWhy = "";\n' + key + wet +
-      '\nreturn { wet: roomHasWater, why: function () { return roomWhy; } };')(sp, (n) => { asked++; return n === 'WET_ROOMS' ? table : []; });
+    let asked = 0, why = '';
+    const api = new Function('sp', 'placeCannot', 'clientTable',
+      'let wetRooms = null; const roomWet = {};\n' + key + wet +
+      '\nreturn { wet: roomHasWater };')(sp, (what, e) => { why = what + ': ' + e.message; }, (n) => { asked++; return n === 'WET_ROOMS' ? table : []; });
     yes('The Winking Skeever (00016a0e) is a room with no water', api.wet(0x00016a0e) === false);
     yes('a Skyrim.esm room in the table has water', api.wet(0x00001234) === true);
     yes('a plugin\'s room is found by the plugin at its index (2a000800)', api.wet(0x2a000800) === true);
@@ -168,16 +168,13 @@ try {
     yes('the table is read once', asked === 1);
     throwOn = 0x2b;
     yes('a room whose plugin cannot be named has no water, and says why',
-        api.wet(0x2b000001) === false && /could not be named: no mod 43/.test(api.why()));
+        api.wet(0x2b000001) === false && /could not be named: no mod 43/.test(why));
   }
-  // The place tick: indoors, the plane counts only in a room with water, and
-  // its line says so; outdoors it counts as it did.
+  // The place tick: indoors, the plane counts only in a room with water;
+  // outdoors it counts as it did.
   yes('the place tick asks for the room only indoors', /const wetRoom = !indoors \|\| roomHasWater\(cell\.getFormID\(\)\);/.test(FRONT));
-  const gate = FRONT.indexOf('if (!wetRoom) {');
-  const wade = FRONT.indexOf('wading = deep > 0 && deep < WADE_DEEP;');
-  yes('a dry room is said as one and never reaches the wading sum', gate > 0 && wade > gate &&
-      /planeSaid = 'a room with no water in its record'/.test(FRONT.slice(gate, wade)) &&
-      /\} else if \(isFinite\(level\)\) \{/.test(FRONT.slice(gate, wade)));
+  yes('a dry room never reaches the wading sum',
+      /if \(wetRoom && isFinite\(level\)\) \{\s*const deep = level - pz;\s*wading = deep > 0 && deep < WADE_DEEP;/.test(FRONT));
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

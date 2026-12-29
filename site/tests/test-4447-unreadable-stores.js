@@ -19,7 +19,11 @@
   2. inbox.json mended: the next request is taken, and both earlier rows are
      still there beside the new one. inbox.json taken away: the request is
      taken and the file is made, as on a new box.
-  3. putJson itself, from the same scratch copy, on two stores heldShape
+  3. Issue #10671. inbox.json saved with a byte order mark, as Notepad's
+     "UTF-8 with BOM" saves it: the next help request is taken and both
+     earlier rows are still there beside it, and the log does not call the
+     file unreadable.
+  4. putJson itself, from the same scratch copy, on two stores heldShape
      does not name (notes.json and the gallery list): a file that will not
      parse, and one that is empty, are not written over; a missing one is
      written; a good one is replaced whole.
@@ -58,7 +62,7 @@ function post(port, where, headers, body) {
     r.end(data);
   });
 }
-const rows = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } };
+const rows = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { return null; } };
 
 (async function main() {
   const dir = fs.mkdtempSync(path.join(TEMP, 'ts-4447-'));
@@ -126,10 +130,21 @@ const rows = (p) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } cat
     yes('with no inbox.json at all, the request is taken and the file made (' + r.status + ')',
         r.status === 200 && Array.isArray(got) && got.length === 1 && got[0].title === 'a new box', JSON.stringify(got));
 
+    console.log('\n3. inbox.json saved with a byte order mark (#10671):');
+    fs.writeFileSync(INBOX, '\uFEFF' + whole);
+    const markAt = log.length;
+    r = await help(8, 'after the mark');
+    got = rows(INBOX);
+    yes('the request is taken (' + r.status + ')', r.status === 200, r.text);
+    yes('and both earlier rows are still there beside the new one',
+        Array.isArray(got) && got.length === 3 && got.some((x) => x.id === 'iold1') && got.some((x) => x.id === 'iold2') &&
+        got.some((x) => x.title === 'after the mark'), JSON.stringify(got));
+    yes('and the log does not say inbox.json will not parse', !/will not parse[^\n]*inbox\.json/.test(log.slice(markAt)), log.slice(markAt));
+
     srv.kill();
     srv = null;
 
-    console.log('\n3. putJson on stores heldShape does not name:');
+    console.log('\n4. putJson on stores heldShape does not name:');
     // The scratch copy's own modules, so nothing here reads or writes the
     // repository's site folder.
     const store = require(path.join(dir, 'lib', 'store.js'));

@@ -41,7 +41,7 @@ release, launcher, game files and server together, are in How work moves.
 | Voice | `C:\Thornswood-Voice` 7778 and `C:\Thornswood-Voice-Dev` 7789 | node, `voice\voice-server.js`; the launcher holds the microphone, the game plugin relays state through files in `Data\Platform` |
 | Site | `site`, on the VPS at `C:\Thornswood-Docs`, node on 127.0.0.1:3001 behind Caddy, https://thornswood.net | Public pages from `data\site\*.md`, admin hub, Discord login, the door API, uploads, news |
 | Bot | `bot`, on the VPS at `C:\Thornswood-Bot`, the Windows service `ThornswoodBot` under its own account, `NT SERVICE\ThornswoodBot` | discord.py: tickets, join cards, staff tools |
-| Watchdog | `C:\Thornswood-Watch\watch.ps1`, every five minutes | Restarts any service that stops answering, three tries an hour, and tells #staff-updates (the id in `bot\staff-channel.txt`) once when anything dies and once when it is back: the servers, voice, the site, the bot, the nightly backup, the build runner and the disk. Through the bot, or its own webhook when the bot is down. A server stopped on purpose is held (`C:\Thornswood-Watch\holds`, #5155): left alone until its hold runs out, 30 minutes unless the stop says, 2 hours at most, then told once and started. Every script that stops a server writes and removes its own hold; a stop by hand is held with `.\scripts\vps\Hold-Server.ps1 -Service <name> -Why "<why>"` first and `-Clear` after, or from a cloud thread `pwsh scripts/vps/Box-Run.ps1 -Line 'Hold-Server -Service <name> -Why "<why>"'`. Its install is the gate verb `Watch-Services -Install` |
+| Watchdog | `C:\Thornswood-Watch\watch.ps1`, every five minutes | Restarts any service that stops answering, three tries an hour, and tells #staff-updates (the id in `bot\staff-channel.txt`) once when anything dies and once when it is back: the servers, voice, the site, the bot, the nightly backup, the build runner and the disk. Through the bot, or its own webhook when the bot is down. A server stopped on purpose is held (`C:\Thornswood-Watch\holds`, #5155): left alone until its hold runs out, 30 minutes unless the stop says, 2 hours at most, then told once and started. Every script that stops a server writes and removes its own hold; a stop by hand is held with `.\scripts\vps\Hold-Server.ps1 -Service <name> -Why "<why>"` first and `-Clear` after, or from a cloud thread `pwsh scripts/vps/Box-Run.ps1 -Line 'Hold-Server -Service <name> -Why "<why>"'`. Its install is the gate verb `Watch-Services -Install`, and its log further back than the report's 25 lines is `Read-WatchLog -Lines 18000` (20000 at most, reads only) |
 
 The server's SkyMP fork is on GitHub (github.com/ThornswoodRP/skymp, branch
 `thornswood/engine-changes`), so its source survives any one machine, and since
@@ -142,7 +142,10 @@ in every folder that links it. So these are always copied: the game's root
 files, `Data\Platform`, `Data\NirnLabUIPlatform`, `Data\SKSE`, `Data\MCM`,
 `Data\Video`, settings, script and program files, and the vanilla masters. The
 launcher's own writes into the game folder go through `OwnGame.Unshare` or
-`OwnGame.Separate` first.
+`OwnGame.Separate` first. Before changing an INI, `Enforce` gives a shared
+file its own copy and checks the open file again before writing. If Windows
+cannot confirm the file is private or refuses the copy, the launcher leaves
+the setting alone and logs the failure.
 
 **Left out of the folder, and of every pack and installer:** decided by what
 belongs, never by whose a file is. `OwnGame.Foreign` in the launcher and
@@ -201,7 +204,9 @@ go out on his decision, only from thornswood.net (docs\DECIDED.md).
 
 The launcher only checks: Play does not start on a body in the folder that is
 not covered (`GeneratedHere.Problem`, launcher\app\GeneratedHere.cs), and
-Scan shows it as a card whose Fix puts the release's files back.
+Scan shows it as a card. Fix fetches missing and changed locked files the way
+Play does, and is offered for a body only when the release names a covered one
+that is not in the folder (#10587).
 `scripts\mods\Build-Generated.ps1` runs the build (`launcher\app\GeneratedBuild.cs`,
 compiled by `scripts\mods\Generated.ps1`), so a developer can build or check
 a folder by hand. With the game and the launcher closed:

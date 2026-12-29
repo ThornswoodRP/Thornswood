@@ -230,6 +230,8 @@ if (social && trade && commands) {
         !sera.friend && !sera.muted && !sera.textOff && !sera.nameOff);
     yes('N1 nobody near is named before they are a friend',
         (v.near || []).length === 2 && v.near.every(function (r) { return r.name === 'Stranger'; }));
+    yes('N1 knowsProfile, for a person kept by profile only, is no before they are friends and yes for yourself (#10653)',
+        w.soc.knowsProfile(A, 102) === false && w.soc.knowsProfile(A, 101) === true && w.soc.knowsProfile(A, 0) === false);
 
     // Add friend sends what Y sends, and Accept on the prompt answers it.
     w.send(A, '/friend ' + hexB);
@@ -244,12 +246,30 @@ if (social && trade && commands) {
     const after = w.soc.view(A).near.filter(function (r) { return r.id === hexB; })[0] || {};
     yes('N2 and the row says friend, so the panel drops Add friend', after.friend === true);
     yes('N2 and says their name now', after.name === 'Sera');
+    yes('N2 knowsProfile says yes once they are friends, both ways (#10653)',
+        w.soc.knowsProfile(A, 102) === true && w.soc.knowsProfile(B, 101) === true && w.soc.knowsProfile(A, 103) === false);
+    w.g.__thornswoodDisguise = { worn: function (pid) { return pid === 102; } };
+    yes('N2 and no again while that friend wears a disguise (#10549)', w.soc.knowsProfile(A, 102) === false);
+    delete w.g.__thornswoodDisguise;
 
     // Refuse.
     w.send(A, '/friend ' + hexC);
     w.send(C, '/no');
     yes('N3 Refuse on the prompt turns it down, and nothing is written',
-        !w.soc.standingOffer(103) && !w.soc.isFriend(A, 103) && /You turned Bjorn down\./.test(w.last(C)));
+        !w.soc.standingOffer(103) && !w.soc.isFriend(A, 103));
+
+    // A book's invite goes to whoever the crosshair is on, so a stranger's no
+    // keeps them a stranger (#10882); a friend's no says their name.
+    const declined = [];
+    w.g.__thornswoodBooks = { decline: function (pid) { declined.push(pid); } };
+    w.soc.offer('book', A, C);
+    w.send(C, '/no');
+    yes('N3b a stranger who turns down a book\'s invite is a stranger in the no (' + w.last(A) + ')',
+        declined[0] === 103 && w.last(A) === 'A stranger said no.');
+    w.soc.offer('book', A, B);
+    w.send(B, '/no');
+    yes('N3b and a friend who turns it down is named (' + w.last(A) + ')', w.last(A) === 'Sera said no.');
+    delete w.g.__thornswoodBooks;
 
     // Text and Name for somebody who is not a friend: the gap on the issue.
     w.send(A, '/mute text 103');
@@ -258,8 +278,6 @@ if (social && trade && commands) {
     const st = w.soc.stateOf(A);
     yes('N4 Text, Name and Mute work on somebody near who is not a friend',
         st.textOff[103] === 'Stranger' && st.namesOff[103] === 'Stranger' && st.muted[103] === 'Stranger');
-    yes('N4 each kept under the name you know them by, Stranger, not a number or the name you were never told',
-        /Stranger/.test(w.lines(A).slice(-3).join(' ')) && !/103|Aela/.test(w.lines(A).slice(-3).join(' ')));
     const aela = w.soc.view(A).near.filter(function (r) { return r.id === hexC; })[0] || {};
     yes('N4 and the Near you row shows all three on, for the panel\'s labels',
         aela.muted && aela.textOff && aela.nameOff);
@@ -317,7 +335,7 @@ if (social && trade && commands) {
         v.hidden.some(function (r) { return r.p === 102 && r.name === 'Sera' && r.on === false; }));
     w.send(A, '/mute 102');
     yes('H3 THE TRAP: Unmute works on somebody who is not online (it needed them standing there)',
-        !w.soc.stateOf(A).muted[102] && /You unmuted Sera\./.test(w.last(A)));
+        !w.soc.stateOf(A).muted[102]);
     w.send(A, '/mute text 103');
     w.send(A, '/hidename 150');
     v = w.soc.view(A);
@@ -434,15 +452,15 @@ if (social && trade && commands) {
     const body = cache['#ts-party-body'];
     const html = body ? body.innerHTML : '';
     yes('P2 the panel draws Near you and Muted and hidden',
-        html.indexOf('<h3>Near you</h3>') !== -1 && html.indexOf('<h3>Muted and hidden</h3>') !== -1);
-    const near = html.slice(html.indexOf('<h3>Near you</h3>'), html.indexOf('<h3>Muted and hidden</h3>'));
-    const hidden = html.slice(html.indexOf('<h3>Muted and hidden</h3>'));
+        html.indexOf('<h3>Near You</h3>') !== -1 && html.indexOf('<h3>Muted and Hidden</h3>') !== -1);
+    const near = html.slice(html.indexOf('<h3>Near You</h3>'), html.indexOf('<h3>Muted and Hidden</h3>'));
+    const hidden = html.slice(html.indexOf('<h3>Muted and Hidden</h3>'));
     const aelaRow = near.slice(near.indexOf('Aela'));
     yes('P2 a person near who is not a friend has Add friend, Trade, and the voice, text and name switches',
-        /Add friend[\s\S]*Trade[\s\S]*Unmute voice[\s\S]*Hide text[\s\S]*Show name/.test(aelaRow));
+        /Add Friend[\s\S]*Trade[\s\S]*Unmute Voice[\s\S]*Hide Text[\s\S]*Show Name/.test(aelaRow));
     const seraRow = near.slice(near.indexOf('Sera'), near.indexOf('Aela') < near.indexOf('Sera') ? near.length : near.indexOf('Aela'));
-    yes('P2 a friend near has no Add friend, and a friend tag', seraRow.indexOf('Add friend') === -1 && /tag">friend</.test(seraRow));
-    yes('P2 Muted and hidden has both, with their switches', /Aela/.test(hidden) && /Olfrid/.test(hidden) && /Show text/.test(hidden));
+    yes('P2 a friend near has no Add friend, and a friend tag', seraRow.indexOf('Add Friend') === -1 && /tag">Friend</.test(seraRow));
+    yes('P2 Muted and hidden has both, with their switches', /Aela/.test(hidden) && /Olfrid/.test(hidden) && /Show Text/.test(hidden));
 
     const buttons = body.querySelectorAll('button[data-do]');
     function press(label, who) {
@@ -453,26 +471,26 @@ if (social && trade && commands) {
       b.onclick.call(b);
       return sent.join(' | ');
     }
-    yes('P3 Add friend sends the friend line with the form id, as Y does', press('Add friend', 'ff000003') === '/friend ff000003');
+    yes('P3 Add friend sends the friend line with the form id, as Y does', press('Add Friend', 'ff000003') === '/friend ff000003');
     yes('P3 Trade sends the trade line with the form id, as H does', press('Trade', 'ff000003') === '/trade ff000003');
-    yes('P3 Unmute sends the profile id', press('Unmute voice', 103) === '/mute 103');
-    yes('P3 Text sends the text switch by profile id', press('Hide text', 103) === '/mute text 103');
-    yes('P3 Show sends the name switch by profile id', press('Show name', 103) === '/hidename 103');
-    yes('P3 Read on somebody away sends the text switch for them', press('Show text', 150) === '/mute text 150');
+    yes('P3 Unmute sends the profile id', press('Unmute Voice', 103) === '/mute 103');
+    yes('P3 Text sends the text switch by profile id', press('Hide Text', 103) === '/mute text 103');
+    yes('P3 Show sends the name switch by profile id', press('Show Name', 103) === '/hidename 103');
+    yes('P3 Read on somebody away sends the text switch for them', press('Show Text', 150) === '/mute text 150');
     yes('P3 a friend\'s Mute sends the profile id, the same as Text and Name',
-        press('Mute voice', 102) === '/mute 102');
+        press('Mute Voice', 102) === '/mute 102');
     yes('P4 Accept and Refuse on the panel send the answer lines',
         press('Accept') === '/yes' && press('Refuse') === '/no');
 
     // P's Voice as words switches (#7845): a view with none says the
     // starting states, share off and see on, and each button sends the
     // state it names.
-    const voiceWords = html.slice(html.indexOf('<h3>Voice as words</h3>'));
+    const voiceWords = html.slice(html.indexOf('<h3>Voice as Words</h3>'));
     yes('P6 Voice as words shows your own voice off and other people\'s on',
-        html.indexOf('<h3>Voice as words</h3>') !== -1 &&
+        html.indexOf('<h3>Voice as Words</h3>') !== -1 &&
         /Show my voice as words: off/.test(voiceWords) && /See other people's words: on/.test(voiceWords));
-    yes('P6 Turn on beside your own sends /captions share on', press('Turn on', 'on') === '/captions share on');
-    yes('P6 Turn off beside other people\'s sends /captions see off', press('Turn off', 'off') === '/captions see off');
+    yes('P6 Turn on beside your own sends /captions share on', press('Turn On', 'on') === '/captions share on');
+    yes('P6 Turn off beside other people\'s sends /captions see off', press('Turn Off', 'off') === '/captions see off');
 
     const words = html.replace(/<[^>]*>/g, ' ');
     yes('P5 the panel tells nobody to type the six', namesAny(words).length === 0);

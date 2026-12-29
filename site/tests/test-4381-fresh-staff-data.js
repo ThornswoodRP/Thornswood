@@ -39,7 +39,7 @@ function preload() {
       { id: 'admin', name: 'Owner' }, { id: 'staff', name: 'Gamemaster' }, { id: 'play', name: 'Playtester' }
     ];
     const member = id => ({ user: { id, username: 'Fixture' }, roles: mode.roles });
-    if (host === 'discord.com' && route === '/api/v10/guilds/fixture/members?limit=1000') answer = [member(mode.id)];
+    if (host === 'discord.com' && route === '/api/v10/guilds/fixture/members?limit=1000&after=0') answer = [member(mode.id)];
     if (host === 'discord.com' && (route === '/api/v10/guilds/fixture/members/' + mode.id || route === '/api/v10/guilds/fixture/members/200000000000000001')) answer = member(mode.id);
     const known = answer !== undefined, bootstrap = route === '/api/v10/guilds/fixture';
     append(path.join(__dirname, 'provider.jsonl'), JSON.stringify({ route, unexpected: !known }) + '\n');

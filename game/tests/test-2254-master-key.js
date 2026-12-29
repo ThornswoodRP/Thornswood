@@ -22,6 +22,7 @@ const path = require('path');
 const vm = require('vm');
 const zlib = require('zlib');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -189,6 +190,7 @@ function drop(p, name) {
 
 function boot() {
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -304,7 +306,7 @@ function pressedMold(p, no) {
   atDoor(CAROL);
   yes('D3 the line at the door offers her the lock', refs[CAROL.a].thornswoodDoorLine.x === 'unlock');
   const said = lock(CAROL, false);
-  yes('D3 and it turns it: "' + said + '"', inDir(function () { return W.buildingLocked(HOUSE); }) === false && /You unlock Honeyside/.test(said));
+  yes('D3 and it turns it: "' + said + '"', inDir(function () { return W.buildingLocked(HOUSE); }) === false && !said);
   lock(CAROL, true);
   yes('D3 both ways', inDir(function () { return W.buildingLocked(HOUSE); }) === true);
   // #9062: the lock is the server's, one for everybody, so a key opens the
@@ -312,10 +314,10 @@ function pressedMold(p, no) {
   yes('D4 an ordinary key unlocks it, for everybody, and locks it again', (function () {
     give(EVE, KEY_DESC, 1, 'Key to Honeyside');
     const off = lock(EVE, false);
-    const opened = inDir(function () { return W.buildingLocked(HOUSE); }) === false && /You unlock Honeyside/.test(off);
+    const opened = inDir(function () { return W.buildingLocked(HOUSE); }) === false && !off;
     const on = lock(EVE, true);
     drop(EVE, 'Key to Honeyside');
-    return opened && inDir(function () { return W.buildingLocked(HOUSE); }) === true && /You lock Honeyside/.test(on);
+    return opened && inDir(function () { return W.buildingLocked(HOUSE); }) === true && !on;
   })());
   yes('D5 a master key with a number that is not the claim\'s opens nothing', (function () {
     give(EVE, MASTER_DESC, 1, label(7));
@@ -327,8 +329,6 @@ function pressedMold(p, no) {
   yes('D6 it counts as a key for the beds: a bed you are allowed in',
       inDir(function () { return beds.verdict(CAROL.a, CAROL.pid, HOUSE_BED).kind; }) === 'inn' &&
       inDir(function () { return beds.verdict(EVE.a, EVE.pid, HOUSE_BED).kind; }) === '');
-  yes('D7 the lock line names it among what opens the door',
-      /whoever carries its key, master key or deed, unlocks it with the lock key/.test(lock(HULDA, true) + told.map(function (t) { return t.line; }).join(' ')));
 }
 
 // --------------------------------------- cut again at a forge, the new one replaces the old

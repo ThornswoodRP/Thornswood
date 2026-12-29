@@ -18,7 +18,8 @@
   metres off across it. Dagny is in the house beside them, at the same
   spot, in another cell. Sam is staff.
 
-    D  /roll: the server rolls it, and the same people /ooc reaches see it:
+    D  /roll: the server rolls it, and the same people /ooc reaches see it,
+       Aldis as "A stranger", since they are not friends (#10662):
        Brenna and Aldis, not Corvin, out of reach, nor Dagny, in another
        cell. /roll alone is a twenty; d6x3 is three six sided dice, each
        shown, with the total; past 12 dice only the total. 1001 sides is
@@ -54,6 +55,16 @@ w.run(30000);
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 /* Who heard exactly this line since the marks were taken. */
 function marks() { const m = {}; ALL.forEach(function (a) { m[a] = w.heard(a).length; }); return m; }
+/*
+  Who heard Brenna's roll whose words follow her name: she reads her own name,
+  and Aldis, who is not her friend, reads "A stranger" (#10662).
+*/
+function rolledTo(m, rest) {
+  return ALL.filter(function (a) {
+    const got = w.heardSince(a, m[a]);
+    return got.indexOf((a === BRENNA ? 'Brenna' : 'A stranger') + rest) >= 0;
+  }).map(function (a) { return w.row(a).appearance.name; }).join(',');
+}
 function heardBy(m, line) {
   return ALL.filter(function (a) { return w.heardSince(a, m[a]).indexOf(line) >= 0; })
     .map(function (a) { return w.row(a).appearance.name; }).join(',');
@@ -63,15 +74,15 @@ function heardBy(m, line) {
 w.dice(0.5);
 let m = marks();
 w.say(BRENNA, '/roll');
-yes('D1 /roll alone is a twenty, rolled by the server, to the same people /ooc reaches (' + heardBy(m, 'Brenna rolls 20: 11') + ')',
-    heardBy(m, 'Brenna rolls 20: 11') === 'Brenna,Aldis');
+yes('D1 /roll alone is a twenty, rolled by the server, to the same people /ooc reaches (' + rolledTo(m, ' rolls 20: 11') + ')',
+    rolledTo(m, ' rolls 20: 11') === 'Brenna,Aldis' && heardBy(m, 'Brenna rolls 20: 11') === 'Brenna');
 m = marks();
 w.say(BRENNA, '/r d6x3');
 yes('D2 d6x3 is three six sided dice, each shown, with the total (' + last(BRENNA) + ')',
-    heardBy(m, 'Brenna rolls 3x6: 4 + 4 + 4 = 12') === 'Brenna,Aldis');
+    rolledTo(m, ' rolls 3x6: 4 + 4 + 4 = 12') === 'Brenna,Aldis');
 m = marks();
 w.say(BRENNA, '/roll 10x13');
-yes('D3 past 12 dice only the total (' + last(BRENNA) + ')', heardBy(m, 'Brenna rolls 13x10: 78') === 'Brenna,Aldis');
+yes('D3 past 12 dice only the total (' + last(BRENNA) + ')', rolledTo(m, ' rolls 13x10: 78') === 'Brenna,Aldis');
 m = marks();
 w.say(BRENNA, '/roll 1001');
 yes('D4 1001 sides is refused, and nobody sees a roll (' + last(BRENNA) + ')',
@@ -90,7 +101,7 @@ w.run(5 * 60 * 1000);
 w.dice(0.5);
 m = marks();
 w.say(BRENNA, '/roll');
-yes('E4 once the minutes run out she is heard again (' + heardBy(m, 'Brenna rolls 20: 11') + ')', heardBy(m, 'Brenna rolls 20: 11') === 'Brenna,Aldis');
+yes('E4 once the minutes run out she is heard again (' + rolledTo(m, ' rolls 20: 11') + ')', rolledTo(m, ' rolls 20: 11') === 'Brenna,Aldis');
 w.dice(null);
 
 // ---------------------------------------------------------------- Party --

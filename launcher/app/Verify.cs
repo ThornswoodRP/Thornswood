@@ -69,6 +69,10 @@ namespace Thornswood
         // Fix has nothing left to do (Shell.IssueAction). Said here by the
         // check that found it, never read out of the words.
         public bool InVortex;
+        // What stopped Fix is an answer of thornswood.net's, which can be
+        // another one the next time with nothing changed on this PC, so the
+        // Fix button stays after a Fix that could not (#10587).
+        public bool AskAgain;
         // The plugin the server runs and this release's plugin list lacks,
         // which only a newer release brings (OrderNeeds).
         public string Ahead;
@@ -116,6 +120,9 @@ namespace Thornswood
         public const string VortexInto = "vortex-into-thornswood";
         public const string Lost = "lost-vortex";
         public const string OursLost = "lost-ours";
+        // The animation, body and outfit files, which only thornswood.net
+        // sends (LockedFiles).
+        public const string Locked = "locked-files";
         public const string Skyrim = "skyrim-build";
         public const string ScriptExtender = "script-extender";
         public const string BuildFiles = "build-files";
@@ -655,6 +662,7 @@ namespace Thornswood
             // was down, answered 404 or sent a list that did not parse.
             string why;
             byte[] raw;
+            // TEMPORARY #8963: how far a failed read of the server got
             string traced = null;
             // How far a failed read got, said with it (#8963).
             using (ReadTrace trace = ReadTrace.Watch(url))
@@ -662,11 +670,14 @@ namespace Thornswood
                 raw = Http.GetOrNull(url, 4000, 4000, out why);
                 if (raw == null && trace != null) traced = trace.Line();
             }
+            // END TEMPORARY #8963
             if (raw == null)
             {
                 manifestFailedFrom = url; manifestFailedAt = DateTime.UtcNow;
                 Swallow.Say("Verify.Manifest", "the server's mod list could not be read from " + url + ": " + why);
+                // TEMPORARY #8963: how far a failed read of the server got
                 if (traced != null) Swallow.Say("Verify.Manifest", "the read of " + url + " " + traced + ".");
+                // END TEMPORARY #8963
                 return null;
             }
             try

@@ -8,13 +8,13 @@
   game/gamemode.js over the stand-in server (tests/stand-in-server.js), every
   step a message the engine sends in the order it sends them.
 
-  Jorn's Home in Windhelm. Three people in the street, all finished
+  Atheron Residence in Windhelm. Three people in the street, all finished
   characters: Brenna, a smith; Aldis, her friend; Corvin, a stranger.
 
     A  Brenna opens the front door: the engine asks onActivate, it allows,
        the door opens, and the door is written on her and named in her
        door line. She presses Claim (the lock key sends /claim): the claim
-       is in the register on disk, the deed for Jorn's Home is in her pack,
+       is in the register on disk, the deed for Atheron Residence is in her pack,
        and the line says so. Corvin's /claim after hers is told it is held.
     B  She presses Lock (/lock): the server's one lock on the front door
        is shut, for everybody, her included (#9062), the inside half with
@@ -27,7 +27,7 @@
     D  Brenna presses the forge (the engine asks onActivate, the bench
        opens for her) and cuts a key to her own door (/key): no mold is
        needed for her own house, her hammer is in her pack, and a key to
-       Jorn's Home is in it after, for one iron ingot. Without a hammer the
+       Atheron Residence is in it after, for one iron ingot. Without a hammer the
        same press is refused and nothing is made or spent.
     E  She opens a chest she has put down and puts the key in it; Aldis
        opens it when she has closed it, and takes the key: each step the
@@ -55,8 +55,8 @@ const w = standIn.world({ name: 'property' });
 
 // ------------------------------------------------------------ the street --
 const WINDHELM = '3c:Skyrim.esm';
-const FRONT = w.idOf('11aeda:WindhelmSSE.esp');   // the front door, a way in
-const INSIDE = w.idOf('115c5d:WindhelmSSE.esp');  // its inside half, a way out
+const FRONT = w.idOf('16969:Skyrim.esm');   // the front door, a way in
+const INSIDE = w.idOf('1683e:Skyrim.esm');  // its inside half, a way out
 const FORGE_BASE = '1a2ad:Skyrim.esm';    // a forge: BENCH_BY_BASE names it the smithing forge
 const DEED = w.idOf('15493:Thornswood-Content.esp');
 const KEY = w.idOf('15494:Thornswood-Content.esp');
@@ -99,12 +99,12 @@ if (!w.loaded()) { t.done(w); }
 [BRENNA, ALDIS, CORVIN].forEach(w.arrive);
 w.run(30000);
 const P = w.box().__thornswoodProperty;
-yes('P0 the property block is loaded and knows the house', !!P && P.buildingOf('11aeda:WindhelmSSE.esp') === '115c21:WindhelmSSE.esp');
-const HOUSE = '115c21:WindhelmSSE.esp';
+yes('P0 the property block is loaded and knows the house', !!P && P.buildingOf('16969:Skyrim.esm') === '16781:Skyrim.esm');
+const HOUSE = '16781:Skyrim.esm';
 
 function lastLine(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 function claimOnDisk() { const r = w.readPrivate('property.json'); return r && r.claims ? r.claims[HOUSE] : null; }
-function deedIn(a) { return (w.row(a).inventory.entries || []).filter(function (e) { return e.baseId === DEED && /Jorn/.test(e.name || ''); }).length; }
+function deedIn(a) { return (w.row(a).inventory.entries || []).filter(function (e) { return e.baseId === DEED && /Atheron/.test(e.name || ''); }).length; }
 function keyIn(id, label) { return (w.row(id).inventory.entries || []).filter(function (e) { return e.baseId === KEY && e.name === label; }).reduce(function (n, e) { return n + e.count; }, 0); }
 // The server's one lock on the door, the same for everybody (#9062).
 function locked(ref) { return w.prop(ref, 'isLocked') === true; }
@@ -130,14 +130,14 @@ w.moveTo(CORVIN, WINDHELM, at(80, 80));
 const a1 = w.activate(FRONT, BRENNA);
 yes('A1 the front door: onActivate allows it and the door opens', a1.allowed && a1.opened);
 const door = w.prop(BRENNA, 'thornswoodDoor');
-yes('A1 the door she opened is written on her', !!door && door.door === '11aeda:WindhelmSSE.esp');
-yes('A1 and her door line names the house', JSON.stringify(w.prop(BRENNA, 'thornswoodDoorLine') || '').indexOf('Jorn') >= 0);
+yes('A1 the door she opened is written on her', !!door && door.door === '16969:Skyrim.esm');
+yes('A1 and her door line names the house', JSON.stringify(w.prop(BRENNA, 'thornswoodDoorLine') || '').indexOf('Atheron') >= 0);
 w.say(BRENNA, '/claim');
 const c = claimOnDisk();
 yes('A2 Claim puts the claim in the register on disk, hers, and leaves the door open (' + JSON.stringify(c) + ')',
     !!c && c.by === 1000 && c.name === 'Brenna' && !locked(FRONT) && !locked(INSIDE));
-yes('A2 the deed to Jorn\'s Home is in her pack', deedIn(BRENNA) === 1);
-yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Jorn's Home\. The deed is in your pack/.test(lastLine(BRENNA)));
+yes('A2 the deed to Atheron Residence is in her pack', deedIn(BRENNA) === 1);
+yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Atheron Residence\. The storage inside it and on its porch is yours with it\. The deed is in your pack/.test(lastLine(BRENNA)));
 // #9062. A claim keeps no lock of its own: the register has no lock in it.
 yes('A2 the register keeps no lock of its own', !!c && !Object.hasOwn(c, 'locked'));
 w.activate(FRONT, CORVIN);
@@ -154,8 +154,8 @@ yes('B1 Lock: the server\'s lock on the front door is shut, both halves, and the
 yes('B1 the inside half is latched, the front half not', w.prop(INSIDE, 'lockLatch') === true && w.prop(FRONT, 'lockLatch') !== true);
 yes('B1 her own press on the front door is refused too: the lock is everybody\'s, hers as well',
     !w.activate(FRONT, BRENNA).opened);
-yes('B2 Corvin hears the lock from the street (' + w.heardSince(CORVIN, corvinHeard).join(' | ') + ')',
-    w.heardSince(CORVIN, corvinHeard).some(function (l) { return /Jorn's Home is locked for everyone now/.test(l); }));
+yes('B2 and Corvin\'s chat in the street says nothing of the lock (' + w.heardSince(CORVIN, corvinHeard).join(' | ') + ')',
+    !w.heardSince(CORVIN, corvinHeard).some(function (l) { return /lock/.test(l); }));
 
 // ------------------------------------------------------- C. the stranger --
 const c1 = w.honestActivate(FRONT, CORVIN);

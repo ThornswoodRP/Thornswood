@@ -81,7 +81,7 @@
   }
 
   var CSS = K.css(ID, 1100) + '\n' + [
-    ['.panel', 'height:760px;background:none;border:0;border-radius:0;box-shadow:none'],
+    ['.panel', 'box-sizing:border-box;height:760px;padding:14px 22px 14px'],
     ['.ph', 'justify-content:center;min-height:0;padding:0 0 10px;border:0;flex-wrap:wrap'],
     ['.ph .sp', 'display:none'],
     ['.ph h2', 'font:13px/1.5 var(--font);letter-spacing:0;color:var(--bright)'],
@@ -90,7 +90,7 @@
     ['.pf', 'justify-content:center;gap:18px;padding:12px 0 0;border:0'],
     ['.pf .sp', 'display:none'],
     ['.chest', 'display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);gap:18px;flex:1 1 0;min-height:0'],
-    ['.side', 'display:flex;flex-direction:column;min-height:0;padding:12px 16px;background:var(--win);' +
+    ['.side', 'display:flex;flex-direction:column;min-height:0;padding:12px 16px;background:var(--panel);' +
       'border-top:1px solid var(--accline);border-bottom:1px solid var(--accline)'],
     ['.side h3', 'margin:0 0 8px;padding:0;border:0;font:400 18px/1.3 var(--head);letter-spacing:.12em;text-transform:uppercase;text-align:center;color:var(--bright)'],
     ['.kinds', 'display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-bottom:8px'],
@@ -232,7 +232,7 @@
     return [rent ? '<b>' + rent + '</b> of it pays your rent' : '', tax ? '<b>' + tax + '</b> of it pays your tax' : ''].filter(Boolean).join('<br>');
   }
 
-  var ACTS = { in: 'put in', out: 'took out', rent: 'was handed', tax: 'paid tax' };
+  var ACTS = { in: 'Put in', out: 'Took out', rent: 'Was handed', tax: 'Paid tax' };
   /* Fares go to the court's coffer; what each driver took is read here, their total and then every ride. */
   function fareRows(q) {
     return ((data || {}).fareGroups || []).map(function (g) {
@@ -248,7 +248,7 @@
     var list = (d.records || []).filter(function (x) { return recordKind === 'all' || x.kind === recordKind; }).map(function (x) {
       var what = [x.what + (x.forName ? ' for ' + x.forName : ''), x.route || x.note,
         x.act === 'rent' ? 'by ' + (x.by || 'somebody') : x.act === 'out' && x.by && x.by !== x.who ? 'put in by ' + x.by : ''].filter(Boolean).join(', ');
-      return { at: x.at, who: x.driver || x.who, act: x.kind === 'fare' && x.act === 'in' ? 'fare' : ACTS[x.act] || x.act, count: x.count, what: what };
+      return { at: x.at, who: x.driver || x.who, act: x.kind === 'fare' && x.act === 'in' ? 'Fare' : ACTS[x.act] || x.act, count: x.count, what: what };
     }).filter(function (x) { return !q || (x.who + ' ' + x.what).toLowerCase().indexOf(q) >= 0; });
     return '<div class="over"><div class="sheet recs" data-row-key="records"><h3>Records</h3><div class="row">' +
       '<input class="in wide" type="search" id="' + ID + '-find-r" data-find="r" aria-label="Find a name or item" placeholder="Find a name or item" value="' +

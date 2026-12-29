@@ -121,7 +121,7 @@ attempt('B', function () {
   yes('B2 the page\'s opened and closed move the help claim, and ready hands it the keys',
       /if \(what === 'help:opened'\) \{ T\.claimFocus\('help', true\); return; \}/.test(front) &&
       /if \(what === 'help:closed'\) \{ T\.claimFocus\('help', false\); return; \}/.test(front) &&
-      /if \(what === 'help:ready'\) \{ log\('the help panel is in'\); helpToPage\(\); return; \}/.test(front));
+      /if \(what === 'help:ready'\) \{ helpToPage\(\); return; \}/.test(front));
 
   const w = helpRig(ini);
   yes('B3 the pieces that name the keys are in the plugin', !!w);
@@ -255,7 +255,7 @@ attempt('C', function () {
   const nav = root.querySelector('#ts-help-nav').querySelectorAll('button[data-topic]');
   const titles = nav.map(function (b) { return b.textContent; });
   yes('C2 six topics, the ones /help had, then the guides and Report a problem: ' + titles.join(', '),
-      titles.join('|') === 'Talking|People|Living|Work|Land|Getting help|Profession guides|Report a problem');
+      titles.join('|') === 'Talking|People|Living|Work|Land|Getting Help|Profession Guides|Report a Problem');
   function body() { return root.querySelector('#ts-help-body').querySelectorAll('p').map(function (p) { return p.textContent; }).join(' '); }
   yes('C2 it opens on Talking', /Hold V to talk/.test(body()) && /Enter opens chat/.test(body()) && /\/roll dice/.test(body()));
   const texts = {};
@@ -269,7 +269,7 @@ attempt('C', function () {
   nav[5].onclick.call(nav[5]);
   const currentTopic = nav.filter(function (b) { return b.getAttribute('aria-current') === 'page'; });
   yes('C3 and the one shown is marked visually and as current', currentTopic.length === 1 &&
-      currentTopic[0].getAttribute('data-topic') === 'help' && currentTopic[0].className === 'on');
+      currentTopic[0].getAttribute('data-topic') === 'help' && /\bon\b/.test(currentTopic[0].className));
   yes('C3 Talking names the voice lock as a fresh install has it, O (#4548)', /\bO keeps the microphone open\b/.test(texts.talking));
   yes('C3 Living names the stop key as a fresh install has it, N (#4548)', /\bN stands you up\b/.test(texts.living));
 
@@ -321,8 +321,9 @@ attempt('C', function () {
       help.isOpen() && root.className === 'on esc-embedded themed' && /warrior's maneuvers/.test(body()) && asked === 0);
   help.close();
   yes('C9 and closing it is closing the menu', asked === 1 && help.isOpen());
-  const css = h.doc.head.querySelectorAll('style').map(function (s) { return s.textContent; }).join('\n');
-  yes('C9 like every panel, no :hover and no transitions', css.length > 1000 && !/:hover|transition/.test(css));
+  // The theme's sheet has the one :hover every menu's buttons share (#10431).
+  const css = h.doc.head.querySelectorAll('style').filter(function (s) { return s.id !== 'ts-theme'; }).map(function (s) { return s.textContent; }).join('\n');
+  yes('C9 like every panel, no :hover of its own and no transitions', css.length > 1000 && !/:hover|transition/.test(css));
 });
 
 // ================================================== D. Help on the panels

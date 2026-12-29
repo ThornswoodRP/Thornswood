@@ -26,8 +26,8 @@
     K.twice(words, again, run)      a small red button that asks for a second press
     K.swatch(colour)                a colour, small
     K.line(...parts)                parts side by side; null is the gap that pushes the rest right
-    K.beside(...columns)            columns; a column is a list of parts, or { wide, parts }, or
-                                    { fixed, parts } for one of so many pixels
+    K.beside(...columns)            columns; a column is a list of parts, or { wide, least, parts }, or
+                                    { fixed, parts } for one of so many pixels, more on a wide screen
     K.show(...parts)                the page itself, last: where the reader was is kept
     K.ask(title, parts, words, run) a box over the page with Cancel and the button that does it;
                                     parts can be a function (ready), which draws them and says
@@ -67,7 +67,7 @@
     if (across) d.style.gridTemplateColumns = 'repeat(' + across + ',minmax(0,1fr))';
     return d;
   }
-  function dot(kind, words) { return el('span', 'tag dot ' + (kind || ''), words); }
+  function dot(kind, words) { return el('span', 'tag dot ' + (kind || ''), K.cap(words)); }
   function meter(percent, colour) {
     var d = el('span', 'meter ' + (colour || '')), fill = el('i');
     fill.style.width = Math.max(0, Math.min(100, Math.round(Number(percent) || 0))) + '%';
@@ -87,7 +87,7 @@
     var d = el('div', 'pairs');
     list.forEach(function (row) {
       if (!row) return;
-      d.appendChild(el('b', '', row[0]));
+      d.appendChild(box('', typeof row[0] === 'string' ? window.thornswoodTheme.title(row[0]) : row[0], 'b'));
       d.appendChild(box('', row[1], 'span'));
     });
     return d;
@@ -102,7 +102,7 @@
   function chips(list, on, pick) {
     var d = el('div', 'chips');
     list.forEach(function (row) {
-      var b = el('button', 'chip' + (row[0] === on ? ' on' : ''), row[1]);
+      var b = el('button', 'chip' + (row[0] === on ? ' on' : ''), window.thornswoodTheme.title(row[1]));
       b.setAttribute('aria-pressed', row[0] === on ? 'true' : 'false');
       b.setAttribute('data-chip', row[0]);
       b.onclick = function () { pick(row[0]); };
@@ -110,8 +110,8 @@
     });
     return d;
   }
-  function stat(value) { return box('chip stat', value, 'span'); }
-  function heading(words) { return box('', words, 'h4'); }
+  function stat(value) { return box('chip stat', typeof value === 'string' ? K.cap(value) : value, 'span'); }
+  function heading(words) { return box('', Array.isArray(words) ? words.map(window.thornswoodTheme.title) : window.thornswoodTheme.title(words), 'h4'); }
   function table(heads, rows) {
     var t = el('table'), top = el('tr'), ends = [];
     heads.forEach(function (h, i) {
@@ -140,7 +140,7 @@
     return put(d, parts);
   }
   function press(words, run, look) {
-    var b = el('button', 'tsbtn small' + (look ? ' ' + look : ''), words);
+    var b = el('button', 'tsbtn small' + (look ? ' ' + look : ''), window.thornswoodTheme.title(words));
     b.onclick = run;
     return b;
   }
@@ -152,10 +152,11 @@
   function unsaved(count) { return el('span', 'chip stat' + (count ? ' unsaved' : ''), count ? count + ' unsaved' : 'Saved'); }
   var ARM_MS = 5000;
   function twice(words, again, run, look) {
+    words = window.thornswoodTheme.title(words);
     var until = 0, b = press(words, function () {
       if (Date.now() < until) { until = 0; b.textContent = words; run(); return; }
       until = Date.now() + ARM_MS;
-      b.textContent = again;
+      b.textContent = window.thornswoodTheme.title(again);
       setTimeout(function () { if (Date.now() >= until) b.textContent = words; }, ARM_MS + 50);
     }, look === undefined ? 'bad' : look);
     return b;
@@ -171,17 +172,19 @@
     return d;
   }
   function beside() {
-    var d = el('div', 'cols');
+    var d = el('div', 'cols beside');
     Array.prototype.forEach.call(arguments, function (column) {
       if (!column) return;
       var c = box('col', column.parts || column);
       if (column.wide) c.style.flexGrow = column.wide;
-      if (column.fixed) { c.style.flex = 'none'; c.style.width = column.fixed + 'px'; }
+      // So many letters wide at least, or the columns stand under each other.
+      if (column.least) { c.style.flexBasis = 'calc(var(--size)*' + column.least + ')'; }
+      if (column.fixed) { c.style.flex = 'none'; c.style.width = 'calc(' + column.fixed + 'px*var(--wide,1))'; }
       d.appendChild(c);
     });
     return d;
   }
-  function none(words) { return el('div', 'dim', words); }
+  function none(words) { return el('div', 'dim', K.cap(words)); }
 
   function ask(title, parts, words, run) {
     K.cancelLeave();
@@ -192,8 +195,7 @@
     put(card, typeof parts === 'function' ? parts(function (ready) { go.disabled = !ready; }) : box('desc', parts));
     back.onclick = K.cancelLeave;
     go.onclick = function () { K.cancelLeave(); run(); };
-    row.appendChild(back); row.appendChild(go); card.appendChild(row); layer.appendChild(card);
-    S.root.appendChild(layer);
+    row.appendChild(back); row.appendChild(go); card.appendChild(row); K.over(layer, card);
     back.focus();
   }
 
@@ -207,7 +209,7 @@
     if (opened !== name) return d;
     var list = el('div', 'menu-pop');
     choices.forEach(function (c) {
-      var one = el('button', '', c[0]);
+      var one = el('button', '', window.thornswoodTheme.title(c[0]));
       one.onclick = function () { opened = ''; c[1](); K.draw(true); };
       list.appendChild(one);
     });
@@ -280,8 +282,8 @@
 
   /* The pieces' own rules, under a root: the menu's, and the creation panel's, which is made of the same ones. */
   var RULES = [
-    '.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}',
-    '.tile{display:flex;flex-direction:column;gap:6px;box-sizing:border-box;min-height:62px;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel);overflow-wrap:anywhere}',
+    '.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(200px,22%),1fr));gap:10px}',
+    '.tile{display:flex;flex-direction:column;gap:6px;box-sizing:border-box;min-height:62px;padding:10px 12px;border:1px solid var(--tileline);border-radius:var(--round);background:var(--tile);overflow-wrap:anywhere}',
     '.card th,.card .lbl{color:var(--dim)}', '.tile>b{color:var(--dim);font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;text-transform:uppercase}',
     '.big{color:var(--bright);font:calc(var(--size) * 2) var(--head)}',
     '.tag.dot{gap:5px;margin:0 0 0 6px;vertical-align:middle}',
@@ -302,12 +304,14 @@
     '.find{width:220px;min-height:30px;padding:0 11px;border-radius:max(2px,calc(var(--round) - 2px))}',
     '.chip.stat{display:inline-flex;align-items:center;gap:6px;cursor:default}',
     '.chip.unsaved{border-color:var(--badline);color:var(--bad)}',
-    'td .num{width:70px}', 'kbd{margin-left:4px;padding:0 4px;border:1px solid currentColor;border-radius:3px;font:inherit;font-size:12px;opacity:.75}', 'td .num.short{width:56px}', 'td .num::-webkit-inner-spin-button{display:none}', '.counted,.whole{white-space:nowrap}', '.card>.bar{min-height:0}', '.sheet-name.head{font-family:var(--head);font-size:max(12px,calc(var(--size) + 3px))}', '.mk{display:inline-block;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:12px;white-space:nowrap}', '.mk.live{border-color:var(--ok);color:var(--ok)}',
+    'td .num{width:70px}', 'kbd{margin-left:4px;padding:0 4px;border:1px solid currentColor;border-radius:3px;font:inherit;font-size:max(12px,calc(var(--size,15px) - 2px));opacity:.75}', 'td .num.short{width:56px}', 'td .num::-webkit-inner-spin-button{display:none}', '.counted,.whole{white-space:nowrap}', '.card>.bar{min-height:0}', '.sheet-name.head{font-family:var(--head);font-size:max(12px,calc(var(--size) + 3px))}', '.mk{display:inline-block;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:max(12px,calc(var(--size,15px) - 2px));white-space:nowrap}', '.mk.live{border-color:var(--ok);color:var(--ok)}',
     '.swatch{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:5px;vertical-align:middle}',
     '.chip.stat .swatch{margin-right:0}',
     '.sheet-name{color:var(--bright);font-size:max(12px,calc(var(--size) + 2px))}',
     '.sheet-name .dim{font-size:max(12px,calc(var(--size) - .5px))}',
-    'table{color:inherit}', 'th.end{text-align:right}', 'td.end{white-space:nowrap}', 'td.end .tsbtn{margin-left:4px}',
+    // Columns stand under each other where what is in them has no room beside each other.
+    '.cols.beside{flex-wrap:wrap}', '.cols.beside>.col{min-width:min-content}',
+    'table{color:inherit}', 'th.end{text-align:right}', 'td.end,td:has(>input){white-space:nowrap}', 'td.end .tsbtn{margin-left:4px}',
     'tr.pickable{cursor:pointer}',
     'tr.picked td{background:var(--accsoft)}', 'tr.picked td:first-child{box-shadow:inset 2px 0 0 var(--acc)}',
     '.clock{font-variant-numeric:tabular-nums}',

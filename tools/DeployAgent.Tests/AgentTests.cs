@@ -25,6 +25,14 @@ sealed class FakeGitHub : HttpMessageHandler
     public readonly List<string> Downloaded = new();
     /// <summary>Tags with no published Release.</summary>
     public readonly List<string> BareTags = new();
+    /// <summary>The merge groups the merge queue holds, by their commits;
+    /// for the pass's own read and for any read when QueueRefs is not set.</summary>
+    public List<string>? QueueHeads { get; set; }
+    public int QueueReads;
+    /// <summary>Asked first at every read of the queue; null leaves the
+    /// answer to the rest.</summary>
+    public Func<HttpResponseMessage?>? AtQueueRead { get; set; }
+    bool atPassStart;
     /// <summary>Workflow runs and their approvals (#5181), by run id.</summary>
     public readonly Dictionary<long, JsonObject> Runs = new();
     public readonly Dictionary<long, JsonArray> Approvals = new();
@@ -49,8 +57,6 @@ sealed class FakeGitHub : HttpMessageHandler
     public byte[]? AnyRecord = AgentTests.DefaultRecord;
     /// <summary>What a compare of two commits names; null answers 404.</summary>
     public List<string>? Changed { get; set; } = new();
-    public readonly Dictionary<string, Dictionary<string, string>> OrderFiles = new();
-    public readonly List<string> OrderReads = new();
     public readonly List<string> Compared = new();
     /// <summary>The commit a compare says the two stand on.</summary>
     public string? MergeBase { get; set; }
@@ -65,6 +71,10 @@ sealed class FakeGitHub : HttpMessageHandler
     public readonly List<JsonObject> DraftList = new();
     public readonly Dictionary<long, Dictionary<string, byte[]>> Uploaded = new();
     public int DraftsMade { get; set; }
+    public int DraftListsRead { get; private set; }
+    public Func<HttpResponseMessage>? QueueRefs { get; set; }
+    public readonly List<string> DraftTargets = new();
+    public HttpStatusCode DraftAnswer { get; set; } = HttpStatusCode.Created;
     /// <summary>What an upload answers, for one that fails part way.</summary>
     public HttpStatusCode UploadAnswer { get; set; } = HttpStatusCode.Created;
 
@@ -180,8 +190,15 @@ sealed class FakeGitHub : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
     {
+        // A request that was called off gets no answer, before it is sent or
+        // while it is answered, as on a real connection (#10700).
+        ct.ThrowIfCancellationRequested();
         if (r.RequestUri!.Host != "gh.test")
-            return Other?.Invoke(r) ?? new HttpResponseMessage(HttpStatusCode.NotFound);
+        {
+            var answer = Other?.Invoke(r) ?? new HttpResponseMessage(HttpStatusCode.NotFound);
+            ct.ThrowIfCancellationRequested();
+            return answer;
+        }
         var raw = r.Content == null ? [] : await r.Content.ReadAsByteArrayAsync(ct);
         var body = Encoding.UTF8.GetString(raw);
         var p = r.RequestUri.AbsolutePath;
@@ -216,6 +233,7 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments")
             {
+                atPassStart = true;
                 var env = q["environment"];
                 return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Take(int.Parse(q["per_page"] ?? "30")).Select(d => d.DeepClone()).ToArray()).ToJsonString());
             }
@@ -238,6 +256,24 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             // No list of Releases is served: GitHub's is one page in its own
             // order, so the agent finds the newest of a kind from the tags.
+            if (r.Method == HttpMethod.Get && p == "/repos/O/R/git/matching-refs/heads/gh-readonly-queue/main/")
+            {
+                // The pass's own read comes after the Deployments list and before
+                // any draft list: QueueHeads answers it, or else every queued merge
+                // a Deployment names is held. A content build's read after its
+                // build is QueueRefs', or QueueHeads' when that is not set.
+                Interlocked.Increment(ref QueueReads);
+                if (AtQueueRead?.Invoke() is { } first) return first;
+                if (!atPassStart && QueueRefs != null) return QueueRefs();
+                var heads = QueueHeads ?? (atPassStart ? Deps.Select(d => d["payload"] is JsonObject o && o["queued"] is JsonValue v && v.TryGetValue<string>(out var c) ? c : "")
+                    .Where(c => c != "").Distinct().ToList() : null);
+                if (heads != null)
+                    return Json(HttpStatusCode.OK, new JsonArray(heads.Select((c, i) => (JsonNode)new JsonObject
+                    {
+                        ["ref"] = $"refs/heads/gh-readonly-queue/main/pr-{i + 1}-{c}",
+                        ["object"] = new JsonObject { ["sha"] = c, ["type"] = "commit" },
+                    }).ToArray()).ToJsonString());
+            }
             const string mr = "/repos/O/R/git/matching-refs/tags/";
             if (p.StartsWith(mr))
             {
@@ -253,14 +289,6 @@ sealed class FakeGitHub : HttpMessageHandler
                     return Json(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}");
                 Downloaded.Add(Names[aid]);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Files[aid]) };
-            }
-            if (p == "/repos/O/R/contents/records" && r.Method == HttpMethod.Get)
-            {
-                var revision = q["ref"]!;
-                OrderReads.Add(revision);
-                return OrderFiles.TryGetValue(revision, out var records)
-                    ? Json(HttpStatusCode.OK, JsonSerializer.Serialize(records.Select(f => new { path = f.Key, sha = f.Value, type = "file" })))
-                    : Json(HttpStatusCode.NotFound, "{}");
             }
             const string cn = "/repos/O/R/contents/";
             if (r.Method == HttpMethod.Get && p.StartsWith(cn))
@@ -310,6 +338,8 @@ sealed class FakeGitHub : HttpMessageHandler
             }
             if (p == "/repos/O/R/releases" && r.Method == HttpMethod.Get)
             {
+                atPassStart = false;
+                DraftListsRead++;
                 // Drafts first, the way GitHub lists them; one page here.
                 var page = int.Parse(q["page"] ?? "1");
                 var all = DraftList.AsEnumerable().Reverse().Concat(Releases.Values).Select(x => x.DeepClone()).ToArray();
@@ -319,6 +349,8 @@ sealed class FakeGitHub : HttpMessageHandler
             {
                 var b = JsonNode.Parse(body)!;
                 if ((bool?)b["draft"] != true) return Json(HttpStatusCode.UnprocessableEntity, "{\"message\":\"the stand-in makes drafts only\"}");
+                DraftTargets.Add((string)b["target_commitish"]!);
+                if (DraftAnswer != HttpStatusCode.Created) return Json(DraftAnswer, "{\"message\":\"draft refused\"}");
                 DraftsMade++;
                 return Json(HttpStatusCode.Created, AddDraft((string)b["tag_name"]!, DateTimeOffset.UtcNow).ToJsonString());
             }
@@ -358,9 +390,12 @@ sealed class FakeGate : IGate
 {
     public readonly List<string> Asked = new();
     public readonly Dictionary<string, GateRun> Answers = new();
+    /// <summary>What a test looks at while the verb runs.</summary>
+    public Action? During;
     public Task<GateRun> Run(string line, TimeSpan wait, Action<string> log, CancellationToken ct)
     {
         Asked.Add(line);
+        During?.Invoke();
         var a = Answers.TryGetValue(line, out var got) ? got : new GateRun(0, []);
         foreach (var l in a.Lines) log("  gate: " + l);
         return Task.FromResult(a);
@@ -402,24 +437,32 @@ sealed class FakeServer : IDisposable
     public const string EngineSays = "[thornswood] gamemode did not load; the error is above";
     public readonly string Root;
     public volatile bool Healthy = true;
-    /// <summary>Whether the process runs: a stopped server loads nothing.</summary>
-    public volatile bool Running = true;
     readonly CancellationTokenSource stop = new();
     readonly Task engine;
-    readonly object looked = new();
-    long looks;
+    readonly object loads = new();
+    readonly string gm;
+    (byte[] bytes, DateTime written) last;
+    bool running = true;
+    /// <summary>Stopping waits for any poll already writing to the log.</summary>
+    public bool Running
+    {
+        get { lock (loads) return running; }
+        set { lock (loads) running = value; }
+    }
 
-    public FakeServer(int port)
+    public FakeServer(int port, bool manualPoll = false)
     {
         Root = Directory.CreateTempSubdirectory("tw-server-").FullName;
         Directory.CreateDirectory(Path.Combine(Root, "dist_back"));
         Directory.CreateDirectory(Path.Combine(Root, "data"));
         File.WriteAllText(Path.Combine(Root, "dist_back", "skymp5-server.js"), $"console.log('{EngineSays}')");
         File.WriteAllText(Path.Combine(Root, "server-settings.json"), $"{{\"port\":{port},\"dataDir\":\"data\"}}");
-        File.WriteAllText(Path.Combine(Root, "gamemode.js"), "// old gamemode\r\n");
+        gm = Path.Combine(Root, "gamemode.js");
+        File.WriteAllText(gm, "// old gamemode\r\n");
         File.WriteAllText(Path.Combine(Root, "thornswood-build.json"), "{\"commit\":\"old\"}");
         File.WriteAllText(Path.Combine(Root, "server.log"), "started\n");
-        engine = Task.Run(Engine);
+        last = ReadOnce(gm);
+        engine = manualPoll ? Task.CompletedTask : Task.Run(Engine);
     }
 
     /// <summary>Asked at each health request: true answers 503. A test that
@@ -432,7 +475,7 @@ sealed class FakeServer : IDisposable
         new(Healthy && !(SickWhen?.Invoke() ?? false) ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{}") };
 
     /// <summary>What a load says in server.log, as the gamemode says it.</summary>
-    string LoadLines(string gm, byte[] b)
+    string LoadLines(byte[] b)
     {
         var dir = Path.Combine(Root, Tables.Dir);
         var reads = Encoding.UTF8.GetString(b).Contains(Tables.TreeSaid);
@@ -447,25 +490,30 @@ sealed class FakeServer : IDisposable
 
     async Task Engine()
     {
-        var gm = Path.Combine(Root, "gamemode.js");
-        var (last, lastWrite) = ReadOnce(gm);
         while (!stop.IsCancellationRequested)
         {
             try { await Task.Delay(5, stop.Token); } catch (OperationCanceledException) { return; }
-            try { Look(); } finally { Looked(); }
+            Poll();
         }
+    }
 
-        void Look()
+    public void Poll()
+    {
+        lock (loads)
         {
-            byte[] b;
-            DateTime w;
-            try { (b, w) = ReadOnce(gm); } catch (IOException) { return; }
-            if (!Running) { last = b; lastWrite = w; return; }
-            if (b.AsSpan().SequenceEqual(last) && w == lastWrite) return;
-            last = b;
-            lastWrite = w;
-            try { File.AppendAllText(Path.Combine(Root, "server.log"), LoadLines(gm, b)); } catch (IOException) { }
+            try { Load(starting: false); } catch (IOException) { }
         }
+    }
+
+    // Start and the next poll share the snapshot that produced the startup
+    // lines. A poll delayed across a restart must not log that load again.
+    void Load(bool starting)
+    {
+        var current = ReadOnce(gm);
+        if (!starting && !running) { last = current; return; }
+        if (!starting && current.written == last.written && current.bytes.AsSpan().SequenceEqual(last.bytes)) return;
+        File.AppendAllText(Path.Combine(Root, "server.log"), (starting ? "server started\n" : "") + LoadLines(current.bytes));
+        last = current;
     }
 
     /// <summary>The bytes and the write time of one file, from one handle,
@@ -484,8 +532,6 @@ sealed class FakeServer : IDisposable
         return (ms.ToArray(), w);
     }
 
-    void Looked() { lock (looked) { looks++; Monitor.PulseAll(looked); } }
-
     /// <summary>Puts a gamemode.js in place the way a test sets the scene, and
     /// returns once the engine has loaded it, so its load lines are written
     /// before the agent marks server.log. Without this the engine (a 5 ms
@@ -494,15 +540,10 @@ sealed class FakeServer : IDisposable
     /// deploy's load: same blob, old tables (the gate failures of 1 Nov).</summary>
     public void WriteGamemode(string text)
     {
-        long from;
-        lock (looked) from = looks;
-        File.WriteAllText(Path.Combine(Root, "gamemode.js"), text);
-        // The look in hand may have read the file before the write; the one
-        // after it began after the write, so two looks on is past it.
-        lock (looked)
+        lock (loads)
         {
-            while (looks < from + 2)
-                if (!Monitor.Wait(looked, TimeSpan.FromSeconds(30))) throw new TimeoutException("the stand-in engine stopped looking");
+            File.WriteAllText(gm, text);
+            Load(starting: false);
         }
     }
 
@@ -512,10 +553,12 @@ sealed class FakeServer : IDisposable
     /// any other loads the gamemode there and says so, as a start does.</summary>
     public void Start()
     {
-        if (Read(Path.Combine("dist_back", "skymp5-server.js")).Contains("WONTSTART")) return;
-        var gm = Path.Combine(Root, "gamemode.js");
-        File.AppendAllText(Path.Combine(Root, "server.log"), "server started\n" + LoadLines(gm, File.ReadAllBytes(gm)));
-        Running = true;
+        lock (loads)
+        {
+            if (Read(Path.Combine("dist_back", "skymp5-server.js")).Contains("WONTSTART")) return;
+            Load(starting: true);
+            running = true;
+        }
     }
 
     public void Dispose()
@@ -542,7 +585,9 @@ sealed class FakeControl(FakeServer s) : IServerControl
         return $"pid {pid} wrote every save and stopped";
     }
     public List<string> Stop(string task, IReadOnlyList<int> pids, TimeSpan within) { Stops++; s.Running = false; return []; }
-    public void Start(string task) { Starts++; s.Start(); }
+    /// <summary>Called as the task is started, before the server answers.</summary>
+    public Action? OnStart { get; set; }
+    public void Start(string task) { Starts++; OnStart?.Invoke(); s.Start(); }
     public bool TcpAnswers(int port) => s.Running;
 }
 
@@ -1942,43 +1987,99 @@ public sealed partial class AgentTests : IDisposable
         Assert.False(File.Exists(state2));
     }
 
-    // ---- after a dev Deployment: the load order and the parity check -------------
+    // ---- the agent told to stop part way through a Deployment (#10700) -------------
 
-    const string Before = "fedcba9876543210fedcba9876543210fedcba98";
+    static string[] Notes(Config cfg) => Directory.GetFiles(Path.Combine(cfg.Home, "state"), "working*.json");
+
+    [Theory]
+    [InlineData("", "success")]
+    [InlineData("WONTSTART", "failure")]
+    public async Task AStopWhileANewServerBuildStartsStillEndsTheSwapAndAnswersItsDeployment(string engine, string state)
+    {
+        var (a, gh, s, server, cfg) = Make();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB, engineExtra: engine);
+        PinRelease(gh, "build-40", "// gamemode for B\n", newFiles, newRec);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-40\"}");
+        using var stop = new CancellationTokenSource();
+        ((FakeControl)server.Control).OnStart = stop.Cancel;
+        await a.Pass("dev", stop.Token);
+        Assert.True(stop.IsCancellationRequested);
+        HasStates(gh, s, id, "in_progress," + state);
+        var ok = state == "success";
+        Assert.Equal(ok ? newRec : oldRec, File.ReadAllBytes(Path.Combine(s.Root, "server-build.json")));
+        Assert.Equal(ok ? "// gamemode for B\n" : "// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.True(s.Running);
+        Assert.Equal(RestartNotice.Back, (string?)Notice(cfg, "dev")["state"]);
+        Assert.Empty(Notes(cfg));
+    }
+
+    [Fact]
+    public async Task AStopAsAReloadIsCheckedKeepsTheGamemodeThatLoaded()
+    {
+        var (a, gh, s, _, cfg) = Make();
+        GamemodeRelease(gh, "build-41", "// new gamemode\n");
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-41\"}");
+        using var stop = new CancellationTokenSource();
+        // The health question that comes after the load, not the one before it.
+        s.SickWhen = () => { if (s.Read("gamemode.js") == "// new gamemode\n") stop.Cancel(); return false; };
+        await a.Pass("dev", stop.Token);
+        Assert.True(stop.IsCancellationRequested);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
+        Assert.Empty(Notes(cfg));
+    }
+
+    [Fact]
+    public async Task AStopBeforeTheSwapTouchesNothingAndTheNextStartAnswersTheDeployment()
+    {
+        var (a, gh, s, server, cfg) = Make();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB);
+        PinRelease(gh, "build-42", "// gamemode for B\n", newFiles, newRec);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-42\"}");
+        using var stop = new CancellationTokenSource();
+        server.Wait = (_, _) => { stop.Cancel(); return Task.FromCanceled(stop.Token); };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a.Pass("dev", stop.Token));
+        var ctl = (FakeControl)server.Control;
+        Assert.Equal((0, 0), (ctl.Stops, ctl.Starts));
+        Assert.Equal(oldRec, File.ReadAllBytes(Path.Combine(s.Root, "server-build.json")));
+        HasStates(gh, s, id, "in_progress");
+        Assert.Single(Notes(cfg));
+        await a.Start(default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Empty(Notes(cfg));
+    }
+
+    // ---- after a dev Deployment: the parity check ---------------------------------
+
     const string Review1 = "REVIEW  firewall Thornswood Dev UDP: expected allow 7787, found missing";
     const string Review2 = "REVIEW  service Thornswood Voice: expected running on 10.1.2.3, found stopped";
 
-    (Agent a, FakeGitHub gh, FakeServer s, Config cfg, FakeGate gate) MakeAfter(string? movedTo)
+    (Agent a, FakeGitHub gh, FakeServer s, FakeGate gate) MakeAfter()
     {
-        var (a, gh, s, _, cfg) = Make();
+        var (a, gh, s, _, _) = Make();
         var gate = new FakeGate();
         a.Gate = gate;
         a.IssuesGh = new GitHub(FakeGitHub.Api, "O/R", new StaticToken("issues"), new HttpClient(gh));
-        if (movedTo != null)
-        {
-            Directory.CreateDirectory(Path.Combine(cfg.Home, "state"));
-            File.WriteAllText(Path.Combine(cfg.Home, "state", "load-order-dev.json"), $"{{\"Commit\":\"{movedTo}\",\"Moved\":\"then\"}}");
-        }
         GamemodeRelease(gh, "build-1", "// new gamemode\n");
-        return (a, gh, s, cfg, gate);
+        return (a, gh, s, gate);
     }
 
-    static string MovedTo(Config cfg) =>
-        JsonNode.Parse(File.ReadAllText(Path.Combine(cfg.Home, "state", "load-order-dev.json")))!["Commit"]!.GetValue<string>();
-
+    // The order and every plugin go in with the Release (#9605), so the gate
+    // is asked for the parity check and nothing else.
     [Fact]
-    public async Task TheFirstDevDeploymentMovesTheLoadOrderAndListsEveryParityRowOnOneIssue()
+    public async Task ADevDeploymentAsksTheGateOnlyForTheParityCheckAndListsEveryRowOnOneIssue()
     {
-        var (a, gh, s, cfg, gate) = MakeAfter(null);
-        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(0, ["gate run x: Deploy-DevGamemode", "main at " + Commit, "the dev server runs the new order"]);
+        var (a, gh, s, gate) = MakeAfter();
         gate.Answers["Check-ProdParity"] = new GateRun(0, ["main at " + Commit, Review1, Review2, "40 rows, 2 to review"]);
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
-        Assert.EndsWith("load order moved", (string)gh.Last(id)!["description"]!);
-        Assert.Equal([Agent.LoadOrderLineAt(Commit), "Check-ProdParity"], gate.Asked);
+        Assert.Equal(["Check-ProdParity"], gate.Asked);
         Assert.Empty(gh.Compared);
-        Assert.Equal(Commit, MovedTo(cfg));
         var filed = Assert.Single(gh.Issues);
         Assert.Equal(Agent.ParityTitle, (string)filed["title"]!);
         var text = (string)filed["body"]!;
@@ -1993,7 +2094,7 @@ public sealed partial class AgentTests : IDisposable
     [Fact]
     public async Task TheParityIssueFollowsTheRowsAndClosesWithItsOutputWhenNoneIsLeft()
     {
-        var (a, gh, s, _, gate) = MakeAfter(Commit);
+        var (a, gh, s, gate) = MakeAfter();
         // Another parity issue is not this one's to touch.
         gh.Issues.Add(new JsonObject { ["number"] = 7, ["title"] = "Parity: something a person filed", ["body"] = "x", ["state"] = "open", ["labels"] = new JsonArray("parity") });
         async Task<string> Deploy(params string[] rows)
@@ -2026,105 +2127,9 @@ public sealed partial class AgentTests : IDisposable
     }
 
     [Fact]
-    public async Task ADeploymentThatChangesNothingTheOrderIsMadeFromLeavesItAlone()
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        // Our own plugins are the Release's (#6175), not the order's.
-        gh.Changed = ["game/gamemode.js", "docs/GAMEMODE.md", "game/content/Thornswood-Content.esp", "game/data/last-plugin.recipe"];
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,success");
-        Assert.Equal([Before + "..." + Commit], gh.Compared);
-        Assert.Equal(["Check-ProdParity"], gate.Asked);
-        Assert.Equal(Commit, MovedTo(cfg));
-        Assert.Empty(gh.Issues);
-    }
-
-    [Theory]
-    [InlineData("same", false)]
-    [InlineData("changed", true)]
-    [InlineData("missing", true)]
-    [InlineData("unreadable", true)]
-    public async Task AFullComparePageChecksTheFourOrderFilesBeforeTakingTheGate(string scenario, bool move)
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        gh.Changed = Enumerable.Range(0, 300).Select(i => $"docs/{i}.md").ToList();
-        gh.OrderFiles[Before] = Agent.LoadOrderPaths.ToDictionary(f => f, _ => Before);
-        gh.OrderFiles[Commit] = new(gh.OrderFiles[Before]);
-        gh.OrderFiles[Commit]["records/other.json"] = Commit;
-        if (scenario == "changed") gh.OrderFiles[Commit]["records/load-order.json"] = Commit;
-        if (scenario == "missing") gh.OrderFiles[Commit].Remove("records/collection-dropped.json");
-        if (scenario == "unreadable") gh.OrderFiles.Remove(Commit);
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,success");
-        Assert.Equal([Before, Commit], gh.OrderReads);
-        Assert.Equal(move, gate.Asked.Contains(Agent.LoadOrderLineAt(Commit)));
-        Assert.Equal(Commit, MovedTo(cfg));
-    }
-
-    [Theory]
-    [InlineData("records/collection-plugins.json")]
-    [InlineData("records/load-order.json")]
-    [InlineData("records/collection.json")]
-    [InlineData(null)]
-    public async Task ARecordChangeMovesTheOrderAndAMoveThatFailsFailsTheDeploymentAndIsTriedByTheNext(string? changed)
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        gh.Changed = changed == null ? null : ["game/gamemode.js", changed];
-        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(1, ["main at " + Commit, "the store is not whole and Nexus did not answer"]);
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,failure");
-        Assert.Contains("the plugins are not", (string)gh.Last(id)!["description"]!);
-        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
-        Assert.StartsWith("the plugins are not in", (string)gh.Last(id)!["description"]!);
-        Assert.Equal([Agent.LoadOrderLineAt(Commit)], gate.Asked);
-        // Not moved, so the next Deployment compares from the last move again.
-        Assert.Equal(Before, MovedTo(cfg));
-    }
-
-    [Fact]
-    public void TheLoadOrderStepSendsOnlyTheOrderFromTheDeploymentsCommit()
-    {
-        // #6166: the step ran main as it was and sent main's gamemode and
-        // committed tables over the Release's. It now names the order only,
-        // and the commit it must be.
-        Assert.Contains(" -OrderOnly", Agent.LoadOrderLine);
-        Assert.Equal(Agent.LoadOrderLine + " -At " + Commit, Agent.LoadOrderLineAt(Commit));
-    }
-
-    [Fact]
-    public async Task WhenTheGateRanMainPastTheReleaseTheOrderIsKeptAsTheReleasesCommit()
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        gh.Changed = ["records/collection-plugins.json"];
-        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(0, ["main at " + Before.Replace('f', 'e'), "the dev server runs the new order"]);
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,success");
-        Assert.Equal(Commit, MovedTo(cfg));
-        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
-    }
-
-    [Fact]
-    public async Task WhenMainMovedTheOrderPastTheReleaseNothingIsMovedAndTheNextDeploymentMovesIt()
-    {
-        var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        gh.Changed = ["records/collection-plugins.json"];
-        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(3, ["NOT THIS COMMIT'S ORDER: main's records/collection-plugins.json is not 0123456's"]);
-        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
-        await a.Pass("dev", default);
-        HasStates(gh, s, id, "in_progress,failure");
-        Assert.StartsWith("the plugins are not this Release's", (string)gh.Last(id)!["description"]!);
-        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
-        Assert.Equal(Before, MovedTo(cfg));
-    }
-
-    [Fact]
     public async Task ParityRowsThatCannotBeFiledLeaveTheDeploymentASuccess()
     {
-        var (a, gh, s, _, gate) = MakeAfter(Commit);
+        var (a, gh, s, gate) = MakeAfter();
         gh.IssueAnswer = HttpStatusCode.Forbidden;
         gate.Answers["Check-ProdParity"] = new GateRun(0, [Review1]);
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
@@ -2138,7 +2143,7 @@ public sealed partial class AgentTests : IDisposable
     [Fact]
     public async Task AParityCheckThatFailsFilesNothing()
     {
-        var (a, gh, s, _, gate) = MakeAfter(Commit);
+        var (a, gh, s, gate) = MakeAfter();
         gate.Answers["Check-ProdParity"] = new GateRun(1, ["collecting from the VPS failed; nothing compared", Review1]);
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
@@ -2292,6 +2297,46 @@ public sealed partial class AgentTests : IDisposable
         catch (System.ComponentModel.Win32Exception) { return; } // no git here
         File.WriteAllText(p, "a\r\nb\r\n");
         Assert.Equal(want, Thornswood.DeployAgent.Files.GamemodeBlob(p));
+    }
+
+    // The engine last polled a stopped, part-swapped server. Hold the next
+    // poll until the old build has started and the next release marked the log.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void TheFirstPollAfterARestartReportsOnlyTheNextChange(bool sameBytes, bool changeAlreadyIn)
+    {
+        using var s = new FakeServer(7787, manualPoll: true);
+        var path = Path.Combine(s.Root, "gamemode.js");
+        var restored = s.Read("gamemode.js");
+        s.Running = false;
+        File.WriteAllText(path, "// interrupted swap\n");
+        s.Poll();
+
+        File.WriteAllText(path, restored);
+        var log = new ServerLog(s.Root);
+        log.Mark();
+        s.Start();
+        Assert.Equal("", log.AwaitLoad(Files.GamemodeBlob(path), "", TimeSpan.Zero, TimeSpan.Zero).why);
+        log.Mark();
+        if (!changeAlreadyIn)
+        {
+            s.Poll();
+            Assert.Empty(log.Lines());
+        }
+
+        // A tables-only release touches the same file. A replacement can
+        // also have the old timestamp and different bytes. Either change
+        // may arrive before the first poll, so it cannot simply be skipped.
+        var stamp = File.GetLastWriteTimeUtc(path);
+        if (!sameBytes) File.WriteAllText(path, "// next release\n");
+        File.SetLastWriteTimeUtc(path, sameBytes ? stamp.AddMinutes(1) : stamp);
+        s.Poll();
+        Assert.Equal("", log.AwaitLoad(Files.GamemodeBlob(path), "", TimeSpan.Zero, TimeSpan.Zero).why);
+        s.Poll();
+        Assert.Empty(log.Lines());
     }
 
     [Fact]

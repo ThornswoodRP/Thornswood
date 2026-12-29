@@ -45,7 +45,8 @@
 // or THORNSWOOD_PROFILE), so is every file the collection puts under
 // Data\Platform\Distribution.
 //
-// Read only.
+// Reads only, but for the scratch folder its own restore of the launcher's
+// project uses, which is removed after.
 'use strict';
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
@@ -83,8 +84,8 @@ const OURS = {
   'logo.png': 'the emblem, launcher\\logo.png',
   'logo-dev.png': 'the emblem the dev build shows instead, launcher\\logo-dev.png',
   'logo-192.png': 'the full sidebar emblem',
-  'launcher-banner.jpg': 'the full Thornswood site banner',
-  'launcher-banner.webp': 'the same backdrop moving, made from site/public/banner.mp4',
+  'launcher-banner.jpg': 'the Thornswood banner, the trees and the name',
+  'launcher-banner.webp': 'the same backdrop in the animated file the Play page plays',
   'app.ico': 'the icon',
   'app-dev.ico': 'the icon the dev build\'s shortcuts carry, launcher\\app-dev.ico',
   'Thornswood.ini': 'the key template, launcher',
@@ -259,16 +260,56 @@ pkgRefs.forEach(function (r) {
   yes('  and the credits page names ' + family, flat(C).indexOf(family) >= 0);
 });
 
-// What the restore says the project takes code from, with the packages the
-// references bring, where a restore has run here (dotnet build or publish
-// writes it under out\, which git ignores). On a fresh clone it is not there,
-// and these lines say SKIP.
-const ASSETS = path.join(REPO, 'out', 'obj', 'launcher', 'project.assets.json');
+// The .NET runtime is not a PackageReference: the SDK brings it, at the version
+// the project's RuntimeFrameworkVersion names (#10626). Until 28 Dec 2026 the
+// project named none, so a new SDK on GitHub's runners shipped 10.0.16 while
+// the notices said 10.0.15. The notices, the row for the installer's copy and
+// the licence texts are held to the project here, with no restore needed.
+const AOT_PACK = 'Microsoft.NETCore.App.Runtime.NativeAOT.win-x64';
+const ILC_PACK = 'runtime.win-x64.Microsoft.DotNet.ILCompiler';
+const runtime = (/<RuntimeFrameworkVersion\b[^>]*>\s*(\d+\.\d+\.\d+)\s*<\/RuntimeFrameworkVersion>/.exec(proj) || [])[1] || '';
+yes('Thornswood.csproj names the .NET runtime it ships by one exact version (' + (runtime || 'none') + ')', !!runtime);
+// The sha256 on a package's row in the first table, the one of what ships now.
+function shippedHash(name) {
+  const row = N.split('\n').find(function (l) { return l.startsWith('| ' + name + ' | ' + runtime + ' |'); }) || '';
+  return (/`([0-9a-f]{64})`\s*\|\s*$/.exec(row) || [])[1] || '';
+}
+[AOT_PACK, ILC_PACK].forEach(function (name) {
+  yes(name + ' ' + runtime + ' has a row in THIRD-PARTY.md with its sha256', !!runtime && !!shippedHash(name));
+});
+yes('THIRD-PARTY.md names Microsoft.NET.ILLink.Tasks ' + runtime + ', which runs in the build', !!runtime && flat(N).indexOf('Microsoft.NET.ILLink.Tasks ' + runtime + ' ') >= 0);
+const licReadme = flat(read(path.join(REPO, 'installer', 'licences', 'README.txt')) || '');
+yes('installer\\licences\\README.txt takes the .NET licence from ' + AOT_PACK + ' ' + runtime, !!runtime && licReadme.indexOf(AOT_PACK + ' ' + runtime + ' package') >= 0);
+const runtimeFile = path.join(REPO, 'installer', 'licences', 'dotnet-THIRD-PARTY-NOTICES.txt');
+const runtimeRow = N.split('\n').find(function (l) { return l.startsWith('| dotnet-THIRD-PARTY-NOTICES.txt |'); }) || '';
+const noticeCols = runtimeRow.split('|').map(function (col) { return col.replace(/`/g, '').trim(); });
+const noticeHash = noticeCols[5] || '';
+yes('THIRD-PARTY.md says the installer\'s .NET notices are from ' + AOT_PACK + ' ' + runtime,
+    !!runtime && noticeCols[2] === AOT_PACK && noticeCols[3] === runtime);
+yes('  and the file in installer\\licences is those bytes', fs.existsSync(runtimeFile) && sha256(runtimeFile) === noticeHash);
+
+// What a restore says the project takes code from, with the packages the
+// references bring. The restore is this harness's own, in a scratch folder.
+// Until #10626 it read out\obj\launcher, which is there only when something
+// else has built the launcher in this checkout first, so the same commit
+// passed or failed by which harnesses ran before it. With no .NET SDK on the
+// machine these lines say SKIP.
+const dotnet = require('./launcher-csc').dotnet;
 let assets = null;
-try { assets = JSON.parse(fs.readFileSync(ASSETS, 'utf8')); } catch (e) { assets = null; }
-if (!assets) {
-  skip('no restore of launcher\\app\\Thornswood.csproj here (out\\obj\\launcher\\project.assets.json), so the packages it brings were not read');
+if (!dotnet) {
+  skip('no .NET SDK on this machine, so launcher\\app\\Thornswood.csproj was not restored and the packages it brings were not read');
 } else {
+  const scratch = fs.mkdtempSync(path.join(require('os').tmpdir(), 'ts-third-party-'));
+  try {
+    const obj = path.join(scratch, 'obj') + path.sep;
+    const r = require('child_process').spawnSync(dotnet, ['restore', path.join(REPO, 'launcher', 'app', 'Thornswood.csproj'),
+      '-p:BaseIntermediateOutputPath=' + obj, '--disable-build-servers', '-nologo', '-v:q'], { encoding: 'utf8' });
+    try { assets = JSON.parse(fs.readFileSync(path.join(obj, 'project.assets.json'), 'utf8')); } catch (e) { assets = null; }
+    yes('launcher\\app\\Thornswood.csproj restores here', r.status === 0 && !!assets);
+    if (r.status !== 0 || !assets) { console.log(((r.stdout || '') + (r.stderr || '') + (r.error ? r.error.message : '')).trim()); assets = null; }
+  } finally { fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 9, retryDelay: 250 }); }
+}
+if (assets) {
   const target = assets.targets && assets.targets['net10.0-windows/win-x64'];
   yes('the restore has the win-x64 target the launcher is published for', !!target);
   const folders = Object.keys(assets.packageFolders || {});
@@ -321,23 +362,31 @@ if (!assets) {
   let aot = '';
   Object.keys(fw).forEach(function (k) {
     (fw[k].downloadDependencies || []).forEach(function (d) {
-      if (d.name === 'Microsoft.NETCore.App.Runtime.NativeAOT.win-x64') { aot = String(d.version).replace(/[\[\]\s]/g, '').split(',')[0]; }
+      if (d.name === AOT_PACK) { aot = String(d.version).replace(/[\[\]\s]/g, '').split(',')[0]; }
     });
   });
-  yes('the restore downloads the Native AOT runtime pack (' + aot + ')', aot.length > 0);
-  if (aot) {
-    yes('Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 ' + aot + ' is named in THIRD-PARTY.md at that version',
-        namedAt(N, 'Microsoft.NETCore.App.Runtime.NativeAOT.win-x64', aot));
-  }
-  const ilc = Object.keys(target || {}).filter(function (k) { return /^runtime\.win-x64\.Microsoft\.DotNet\.ILCompiler\//.test(k); })[0];
-  yes('the restore names the win-x64 Native AOT compiler (' + (ilc || 'none') + ')', !!ilc);
-  if (ilc) {
-    yes(ilc.replace('/', ' ') + ' is named in THIRD-PARTY.md at that version', namedAt(N, ilc.split('/')[0], ilc.split('/')[1]));
-  }
+  yes('the restore takes the Native AOT runtime pack at the project\'s version (' + (aot || 'none') + ')', !!aot && aot === runtime);
+  const ilc = Object.keys(target || {}).filter(function (k) { return k.startsWith(ILC_PACK + '/'); })[0] || '';
+  yes('the restore takes the win-x64 Native AOT compiler at the project\'s version (' + (ilc || 'none') + ')', ilc === ILC_PACK + '/' + runtime);
+  [AOT_PACK, ILC_PACK].forEach(function (name) {
+    const pack = inCache(name, runtime, name.toLowerCase() + '.' + runtime + '.nupkg');
+    if (!pack) { skip('  ' + name + ' ' + runtime + ' is not in this machine\'s package folder, so its .nupkg was not hashed'); return; }
+    yes('  ' + name + ' ' + runtime + ' is the .nupkg its row gives by sha256', sha256(pack) === shippedHash(name));
+  });
+  const dotnetNotices = inCache(AOT_PACK, runtime, 'THIRD-PARTY-NOTICES.TXT');
+  if (dotnetNotices) { yes('the installer\'s .NET notices are the ones in ' + AOT_PACK + ' ' + runtime, sha256(dotnetNotices) === noticeHash); }
+  else { skip('  ' + AOT_PACK + ' ' + runtime + ' is not in this machine\'s package folder, so the installer\'s notices were not held to it'); }
 
+  const nuspec = inCache(AOT_PACK, runtime, AOT_PACK.toLowerCase() + '.nuspec');
+  if (nuspec) {
+    const commit = (/<repository\b[^>]*\bcommit="([0-9a-f]{40})"/.exec(read(nuspec) || '') || [])[1] || '';
+    yes('both pages lead to the source .NET ' + runtime + ' was built from, commit ' + (commit.slice(0, 8) || 'none'),
+        !!commit && N.indexOf('at commit `' + commit.slice(0, 8) + '` (in full,') >= 0 && N.indexOf('`' + commit + '`') >= 0 &&
+        C.indexOf('[.NET](https://github.com/dotnet/dotnet) at commit `' + commit.slice(0, 8) + '`') >= 0);
+  } else { skip('  ' + AOT_PACK + ' ' + runtime + ' is not in this machine\'s package folder, so the commit it was built from was not read'); }
   // The licences the packages carry, word for word on both pages. The MIT and
   // BSD licences ask for their notice with every copy.
-  [['Microsoft.NETCore.App.Runtime.NativeAOT.win-x64', aot, 'LICENSE.TXT', '.NET'],
+  [[AOT_PACK, aot, 'LICENSE.TXT', '.NET'],
    ['SkiaSharp', (shipped.filter(function (s) { return s.name === 'SkiaSharp'; })[0] || {}).version, 'LICENSE.txt', 'SkiaSharp'],
    ['Avalonia.Angle.Windows.Natives', (shipped.filter(function (s) { return s.name === 'Avalonia.Angle.Windows.Natives'; })[0] || {}).version, 'LICENSE', 'ANGLE']
   ].forEach(function (l) {

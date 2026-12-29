@@ -46,7 +46,7 @@ namespace Thornswood
       of a tone or silence to the session, as the microphone's thread hands
       them, with --clock manual) and words-done (with --clock manual: waits
       until the words thread has handed the loop that many jobs, then runs
-      them).
+      them; no other command runs one).
     */
     static class Driver
     {
@@ -178,6 +178,7 @@ namespace Thornswood
                 case "refuse": Sock(c).Refuse(); break;
                 case "say": Sock(c).Say(c.GetProperty("msg").GetRawText()); break;
                 case "close": Sock(c).CloseFromService(); break;
+                case "interrupt-read": Sock(c).InterruptRead(); break;
                 case "send-outcome": Sock(c).SendOutcome = Str(c, "answer"); break;
                 case "mic":
                 {
@@ -383,18 +384,29 @@ namespace Thornswood
         public override void Add(Action job)
         {
             if (ended) return;
-            jobs.Enqueue(job);
             // A job from the voice words thread (VoiceWords.cs): a phrase's
-            // words or a line about the engine. Counted, so a harness can
-            // wait for them without a clock.
+            // words or a line about the engine. That thread runs beside this
+            // one, so its jobs are kept apart until the harness asks for them
+            // with words-done. Run as they came, a phrase made before the
+            // command that made it had settled went out before the clock the
+            // harness moves next, and one made later went out after it.
             if (Thread.CurrentThread.Name == "voice words")
-                lock (words) { WordsJobs++; Monitor.PulseAll(words); }
+            {
+                lock (words) { fromWords.Enqueue(job); WordsJobs++; Monitor.PulseAll(words); }
+                return;
+            }
+            jobs.Enqueue(job);
         }
 
         readonly object words = new object();
+        readonly Queue<Action> fromWords = new Queue<Action>();
+        int wordsRun;
         public int WordsJobs;
 
-        /// <summary>Until the words thread has handed over this many jobs in all, or ms pass.</summary>
+        /// <summary>
+        /// Until the words thread has handed over this many jobs in all, or
+        /// ms pass. Those jobs, and none after them, are the loop's to run.
+        /// </summary>
         public bool WaitWords(int wanted, int ms)
         {
             var spent = System.Diagnostics.Stopwatch.StartNew();
@@ -406,6 +418,7 @@ namespace Thornswood
                     if (left <= 0) return false;
                     Monitor.Wait(words, left);
                 }
+                for (; wordsRun < wanted; wordsRun++) jobs.Enqueue(fromWords.Dequeue());
             }
             return true;
         }
@@ -461,6 +474,15 @@ namespace Thornswood
             TaskCompletionSource<bool> w;
             lock (gate) { inbox.Enqueue(Encoding.UTF8.GetBytes(json)); w = waiting; waiting = null; }
             if (w != null) w.TrySetResult(true);
+        }
+
+        public void InterruptRead()
+        {
+            TaskCompletionSource<bool> w;
+            lock (gate) { w = waiting; waiting = null; }
+            if (w == null) throw new InvalidOperationException("No pending receive");
+            w.TrySetException(new WebSocketException(WebSocketError.ConnectionClosedPrematurely,
+                new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset)));
         }
 
         public void CloseFromService()

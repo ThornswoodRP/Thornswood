@@ -70,7 +70,7 @@ A business has no role in Discord.
 
 ## Starting one
 
-New group is a page under Office. Business Owner may start one business,
+New group is the last page under Office. Business Owner may start one business,
 and name it. A second is refused. It is the account's, so another character
 on the same account does not get a second, and any character on that account
 opens it as its owner. A Dev may start one business without holding
@@ -157,7 +157,9 @@ Invite somebody near you lists the people standing by, and asks the one you
 pick. The offer stands for 45 seconds and can be taken back. It comes up on
 their screen as a prompt, which names the group, with Accept and Refuse. Until they
 accept, they are not told anything else about it. When anybody may ask,
-every member can bring somebody in.
+every member can bring somebody in. The answer to an invite, the Asked
+list and a refusal name somebody you know and call anybody else Stranger,
+as the buttons do ([#10882](https://github.com/ThornswoodRP/Thornswood/issues/10882)).
 
 Leave is on your own row. The owner does not leave; they disband.
 

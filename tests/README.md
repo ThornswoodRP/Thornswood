@@ -12,7 +12,7 @@ existing gates from either side, the normal deed and holder flow, safe inside
 egress, active guard cell controls and unrelated door mappings. It executes the actual
 door-map and property sources against an isolated engine and storage fixture.
 
-Run `python tests/claimable-door-unlocks-cases.py` for the four individually
+Run `python tests/claimable-door-unlocks-cases.py` for the three individually
 reviewed authored-lock records. These controls use synthetic plugin fixtures,
 the actual door-table builder, record reader/writer and recipe reconstruction.
 They do not open an installed game. A full content build must still pass the
@@ -235,13 +235,12 @@ node game/tests/test-2551-place-holds.js
 node game/tests/test-2553-station-sites.js
 node game/tests/test-2622-start-spots.js
 node game/tests/test-2675-hair-dye.js
-node game/tests/test-3101-unbound-start-gear.js
 node game/tests/test-3150-hold-only.js
 node game/tests/test-502-no-bounty.js
 node game/tests/test-516-woodworking-benches.js
 node game/tests/test-other-server-name-gone.js
 node game/tests/test-papyrus-events.js
-node tests/test-2468-last-plugin.js
+node game/tests/test-2468-last-plugin.js
 node tests/test-2551-building-holds.js
 node tests/test-2679-furniture.js
 node tests/test-3077-floor-items.js

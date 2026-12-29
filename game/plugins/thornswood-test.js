@@ -51,6 +51,8 @@
 //   {"do":"look","same":"made"}            it still looks like that
 //   {"do":"look","what":"others","load":true}  pictures of the character as others see it
 //   {"do":"look","what":"paints"}          two war paints and more, drawn on the character and on what others see
+//   {"do":"look","what":"people"}          a stranger and somebody who becomes a friend, their numbers under their names (#10240)
+//   {"do":"point","el":"document.querySelector('#x')","side":"left"}  the mouse onto that button, just inside that edge (#10431)
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
 // Any step may carry "task": <issue>; a failing one ends that test task and
@@ -266,7 +268,7 @@ const FACE_KINDS = {
     let best = null, bestD = Infinity;
     faceForms.forEach(function (desc) {
       const base = formOfDesc(desc);
-      const ref = base ? sp.Game.findClosestReferenceOfTypeFromRef(base, pc, 4000) : null;
+      const ref = base ? closestOfType(base, pc, 4000) : null;
       if (!ref || (faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0)) { return; }
       const d = Math.hypot(ref.getPositionX() - pc.getPositionX(), ref.getPositionY() - pc.getPositionY());
       if (d < bestD) { bestD = d; best = ref; }
@@ -275,9 +277,16 @@ const FACE_KINDS = {
   }, standOnRef: false, aim: function (h) { return h * 0.5; } },
   board: { find: function (pc) {
     const base = sp.Game.getFormFromFile(0x593b, 'Thornswood-Content.esp');
-    return base ? sp.Game.findClosestReferenceOfTypeFromRef(base, pc, 4000) : null;
+    return base ? closestOfType(base, pc, 4000) : null;
   }, standOnRef: false, aim: function (h) { return h * 0.5; } }
 };
+// The nearest placed reference of a base within a radius of a reference.
+// Papyrus's Game.FindClosestReferenceOfTypeFromRef is not a native, only
+// FindClosestReferenceOfType at the reference's position, so Skyrim Platform
+// has no findClosestReferenceOfTypeFromRef (#7090); this is what it does.
+function closestOfType(base, from, radius) {
+  return sp.Game.findClosestReferenceOfType(base, from.getPositionX(), from.getPositionY(), from.getPositionZ(), radius);
+}
 // A record by plugin, "<id>:<plugin>", or null when this load order has none.
 function formOfDesc(desc) {
   const m = /^([0-9a-f]{1,8}):(.+\.es[mpl])$/i.exec(String(desc || ''));
@@ -1273,6 +1282,102 @@ function* besideCopy(work) {
     sp.Utility.setINIFloat(delay, was);
   }
 }
+// Two people who are not there, put in front of the character the way the
+// server puts somebody in front of it, on a PC with nobody else on (#10240).
+// What the server sends for a person ends as a form in skymp5-client's own
+// world model, and who is near as thornswoodNear on the character's own form;
+// everything after that (the body, the name over its head, the front plugin's
+// number under the name) is the client's and the front's own work, and that is
+// what this looks at. Both start as strangers. Then one becomes a friend, as
+// the server says it: a new name on their face and on the near list. Each must
+// have their number under their name both times. Nothing goes to the server,
+// and both are taken away after.
+const PEOPLE = [{ refr: 0xff0f0001, p: 1234500002, side: -70, friend: 'Corvin Check' }, { refr: 0xff0f0002, p: 987600003, side: 70 }];
+const PEOPLE_AHEAD = 200;
+function textSays(id) { try { return { text: String(sp.getTextString(id)), pos: sp.getTextPos(id) }; } catch (e) { return null; } }
+// What stands over one of them now: their name, and the number drawn under it.
+function overHead(who) {
+  const tags = sp.storage.idTextNickname;
+  const id = tags && typeof tags === 'object' ? tags[who.refr] : 0;
+  const name = id ? textSays(id) : null;
+  if (!name) { return { name: '', number: '' }; }
+  // The number is made after the name, and stands straight under it.
+  for (let i = id + 1; i < id + 400; i++) {
+    const t = textSays(i);
+    if (t && /^#\d+$/.test(t.text) && Math.abs(t.pos[0] - name.pos[0]) < 6 && t.pos[1] > name.pos[1] && t.pos[1] - name.pos[1] < 60) {
+      return { name: name.text, number: t.text, below: Math.round(t.pos[1] - name.pos[1]) };
+    }
+  }
+  return { name: name.text, number: '' };
+}
+function* peopleStep(s) {
+  const model = sp.storage.worldModel;
+  const mine = model && Array.isArray(model.forms) ? model.forms[model.playerCharacterFormIdx] : null;
+  if (!mine || !mine.appearance || !mine.movement) { return { ok: false, note: 'the client holds no character of ours to stand people before' }; }
+  const pc = sp.Game.getPlayer();
+  const first = model.forms.length + 32; // past every place the server's next people get
+  const was = mine.thornswoodNear, facing = pc.getAngleZ();
+  const near = function (friend) {
+    const w = Object.assign({}, was && was.w);
+    PEOPLE.forEach(function (who) {
+      const known = friend && who.friend;
+      w[hex(who.refr)] = { n: known ? who.friend : 'Stranger', p: who.p, f: known ? 1 : 0, m: 0, h: 0, y: 0, s: 0 };
+    });
+    mine.thornswoodNear = { w: w, hideAll: 0, at: Date.now() };
+  };
+  const stand = function (turn) {
+    const a = (facing + turn) * Math.PI / 180;
+    PEOPLE.forEach(function (who, i) {
+      const move = JSON.parse(JSON.stringify(mine.movement));
+      move.pos = [pc.getPositionX() + PEOPLE_AHEAD * Math.sin(a) + who.side * Math.cos(a),
+        pc.getPositionY() + PEOPLE_AHEAD * Math.cos(a) - who.side * Math.sin(a), pc.getPositionZ()];
+      move.rot = [0, 0, (facing + turn + 180) % 360];
+      Object.assign(move, { runMode: 'Standing', isSneaking: false, isInJumpState: false, isWeapDrawn: false, isDead: false });
+      model.forms[first + i] = { idx: 0x7ffff000 + i, refrId: who.refr, movement: move, numMovementChanges: 0, numAppearanceChanges: 0, numChanges: 1,
+        isHostedByOther: true, appearance: Object.assign(JSON.parse(JSON.stringify(mine.appearance)), { name: 'Stranger' }) };
+    });
+  };
+  const away = function () { PEOPLE.forEach(function (who, i) { delete model.forms[first + i]; }); };
+  const right = function (friend) {
+    return PEOPLE.map(overHead).every(function (t, i) { return t.name === (friend && PEOPLE[i].friend || 'Stranger') && t.number === '#' + PEOPLE[i].p; });
+  };
+  const faults = [];
+  const look = function* (label, friend) {
+    const ok = !!(yield* until(function () { return right(friend); }, 5000));
+    const seen = PEOPLE.map(overHead);
+    write({ t: 'people', when: label, seen: seen, ok: ok });
+    yield* picture((s.name || 'people') + '-' + label);
+    if (!ok) { faults.push(label + ': ' + seen.map(function (t, i) { return JSON.stringify(t.name || 'no name') + ' with ' + (t.number || 'no number') + ' for #' + PEOPLE[i].p; }).join(', ')); }
+  };
+  try {
+    sp.Game.forceFirstPerson();
+    // A name shows only in sight, so the character turns until nothing is
+    // between it and the two.
+    let sight = false;
+    for (let turn = 0; turn < 360 && !sight; turn += 45) {
+      pc.setAngle(0, 0, (facing + turn) % 360);
+      stand(turn);
+      near(false);
+      sight = !!(yield* until(function () { return PEOPLE.map(overHead).every(function (t) { return t.name; }); }, 6000));
+      if (!sight) { away(); yield* pause(5); }
+    }
+    if (!sight) { return { ok: false, note: 'no name came over the two in any direction' }; }
+    yield* look('strangers', false);
+    PEOPLE.forEach(function (who, i) {
+      if (!who.friend) { return; }
+      const form = model.forms[first + i];
+      form.appearance = Object.assign({}, form.appearance, { name: who.friend });
+      form.numAppearanceChanges++;
+      form.numChanges++;
+    });
+    near(true);
+    yield* look('friend', true);
+    return { ok: !faults.length, note: faults.length ? faults.join('; ') : 'a stranger and a friend each had their number under their name' };
+  } finally {
+    away();
+    mine.thornswoodNear = { w: (was && was.w) || {}, hideAll: (was && was.hideAll) || 0, at: Date.now() };
+  }
+}
 function* rounds(s, name) {
   const n = Number(s.count) || 8, every = Number(s.every) || 4000;
   for (let i = 1; i <= n; i++) {
@@ -1284,6 +1389,7 @@ function* rounds(s, name) {
 function makerStart(s) {
   if (s.do === 'racemenu') { return s.what === 'name' ? nameBox(s) : walkMenu(s); }
   if (s.what === 'paints') { return paintsStep(s); }
+  if (s.what === 'people') { return peopleStep(s); }
   return s.what === 'others' ? othersStep(s) : lookStep(s);
 }
 // Ends the work of a step that failed or ran out of time. What it changed is
@@ -1605,7 +1711,7 @@ let ackReadAt = 0;
 function ask(what, arg) {
   askNo++;
   const row = { t: 'ask', n: askNo, do: what, arg: arg };
-  if (what === 'wheel' || what === 'turn' || what === 'click') { row.i = at; }
+  if (what === 'wheel' || what === 'turn' || what === 'click' || what === 'move') { row.i = at; }
   write(row);
   return askNo;
 }
@@ -1844,6 +1950,7 @@ function next() {
   stepAt = Date.now();
   waitingAsk = 0;
   pageId = '';
+  pointing = null;
   seatHold = null;
 }
 // The failing step of a task has had its screenshot: the task is failed and
@@ -1858,6 +1965,7 @@ function failTask() {
   stepAt = Date.now();
   waitingAsk = 0;
   pageId = '';
+  pointing = null;
   faceAsked = '';
   faceRef = '';
   faceDone = null;
@@ -1888,6 +1996,130 @@ function end(ok, note) {
 
 function answerPasses(a) {
   return a !== undefined && a !== '' && a !== 'false' && a !== 'null' && a !== 'undefined' && a !== '0' && a.charAt(0) !== '!';
+}
+
+// Asks the page one expression; its answer comes back under pageId.
+function askPage(js, now) {
+  pageId = runId + '-' + at + '-' + now;
+  pageAskedAt = now;
+  const src = 'try{var r=(' + js + ');window.skyrimPlatform.sendMessage("thornswood-test","page",' +
+    JSON.stringify(pageId) + ',String(r));}catch(e){try{window.skyrimPlatform.sendMessage("thornswood-test","page",' +
+    JSON.stringify(pageId) + ',"!"+e);}catch(e2){}}';
+  try { sp.browser.executeJavaScript(src); } catch (e) { fail('executeJavaScript threw: ' + e); }
+}
+
+/*
+  Pointing the mouse (#10431). The runner can only move Windows' mouse by so
+  much, and how far the game's arrow goes for it is the game's affair, so a
+  point step moves, reads from the page where the mouse is now, and moves again
+  until it is on the spot. The page's own last mouse move is what a click goes
+  by. Once there it draws a thin cross on that spot, for a picture that shows
+  whether the arrow's tip is on it, and keeps what the next click lands on:
+  __tsPoint.clicked() says it, for the page step after the click.
+
+  pointPage runs in the page, so it may use nothing of this file's.
+*/
+function pointPage(find, side, inside, within) {
+  var P = window.__tsPoint;
+  if (!P) {
+    P = window.__tsPoint = { x: null, y: null, clicks: [] };
+    window.addEventListener('mousemove', function (e) { P.x = e.clientX; P.y = e.clientY; }, true);
+    window.addEventListener('mousedown', function () { P.downAt = performance.now(); }, true);
+    window.addEventListener('click', function (e) {
+      var one = { x: e.clientX, y: e.clientY, on: P.aim && (P.aim === e.target || P.aim.contains(e.target)), what: P.words(e.target), ms: 0 };
+      P.clicks.push(one);
+      if (P.cross) { P.cross.remove(); P.cross = null; }
+      // The page has drawn what the click did by the second frame after it.
+      requestAnimationFrame(function () { requestAnimationFrame(function () { one.ms = Math.round(performance.now() - P.downAt); }); });
+    }, true);
+    P.words = function (el) { return el ? (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || el.getAttribute('class') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 40) : 'nothing'; };
+    P.clicked = function () {
+      var c = P.clicks[0];
+      if (!c || !c.ms) { return c ? '' : '!no click has come'; }
+      return (c.on ? 'the click landed on "' : '!the click missed "' + P.label + '" and landed on "') + c.what + '" at ' + c.x + ',' + c.y + ', drawn ' + c.ms + ' ms after the button went down';
+    };
+  }
+  var el = find();
+  if (!el) { return ''; }
+  var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  if (!r.width || !r.height) { return ''; }
+  if (side === 'left') { x = r.left + inside; }
+  if (side === 'right') { x = r.right - inside; }
+  if (side === 'top') { y = r.top + inside; }
+  if (side === 'bottom') { y = r.bottom - inside; }
+  P.aim = el; P.label = P.words(el); P.clicks = [];
+  var under = document.elementFromPoint(P.x || 0, P.y || 0), on = under && (el === under || el.contains(under));
+  if (P.cross) { P.cross.remove(); P.cross = null; }
+  if (on && Math.abs(P.x - x) <= within && Math.abs(P.y - y) <= within) {
+    P.cross = document.createElement('div');
+    P.cross.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none';
+    [[P.x - 40, P.y, 81, 1], [P.x, P.y - 40, 1, 81]].forEach(function (b) {
+      var line = document.createElement('div');
+      line.style.cssText = 'position:fixed;pointer-events:none;background:#f0f;left:' + b[0] + 'px;top:' + b[1] + 'px;width:' + b[2] + 'px;height:' + b[3] + 'px';
+      P.cross.appendChild(line);
+    });
+    document.documentElement.appendChild(P.cross);
+  }
+  return JSON.stringify({ x: P.x, y: P.y, toX: Math.round(x), toY: Math.round(y), there: !!P.cross, label: P.label, under: P.words(under), w: window.innerWidth, h: window.innerHeight });
+}
+const POINT_MOST = 600; // the furthest one move goes either way, which the runner holds it to
+let pointing = null;
+function pointStep(s, now, late) {
+  if (!pointing) { pointing = { moves: 0, gain: [1, 1], from: null, asked: null, last: null, readAt: 0 }; }
+  const p = pointing;
+  if (late) {
+    const l = p.last;
+    fail(p.broke ? 'the page said ' + p.broke : !l ? 'the page has no such thing to point at' : 'the mouse did not get onto "' + l.label + '" at ' + l.toX + ',' + l.toY + ' in ' + p.moves + ' moves: it is at ' + l.x + ',' + l.y + ' on "' + l.under + '"');
+    return;
+  }
+  if (waitingAsk) {
+    const reply = readAck(waitingAsk);
+    if (!reply) { return; }
+    waitingAsk = 0;
+    if (reply.ok !== true || reply.legacy) { fail(String(reply.note || 'the runner did not confirm the move; update Run-RealClient.ps1')); return; }
+    // The game takes the move in on its next frames.
+    p.readAt = now + 150;
+    return;
+  }
+  if (now < p.readAt) { return; }
+  const answer = pageId ? pageAnswers[pageId] : undefined;
+  if (answer !== undefined) { p.broke = answer.charAt(0) === '!' ? answer : ''; }
+  if (!answerPasses(answer)) {
+    if (!pageId || now - pageAskedAt >= 500) {
+      askPage('(' + pointPage.toString() + ')(function(){return ' + String(s.el) + ';},' + JSON.stringify(String(s.side || '')) + ',' + (Number(s.inside) || 4) + ',' + (Number(s.within) || 2) + ')', now);
+    }
+    return;
+  }
+  pageId = '';
+  let at1;
+  try { at1 = JSON.parse(answer); } catch (e) { fail('the page answered ' + answer); return; }
+  p.last = at1;
+  if (at1.there) {
+    write({ t: 'point', i: at, label: at1.label, side: String(s.side || 'middle'), x: at1.x, y: at1.y, w: at1.w, h: at1.h, moves: p.moves });
+    pass('on "' + at1.label + '", ' + (s.side || 'middle') + ', at ' + at1.x + ',' + at1.y + ' of ' + at1.w + ' x ' + at1.h + ', ' + p.moves + ' moves');
+    return;
+  }
+  const here = [at1.x, at1.y], size = [at1.w, at1.h], to = [at1.toX, at1.toY];
+  const known = here[0] !== null && here[1] !== null;
+  // How far the arrow goes for one of Windows' steps, from the move before.
+  // One that ended at the window's edge was cut short and says nothing.
+  if (known && p.from && p.asked) {
+    for (let k = 0; k < 2; k++) {
+      const went = here[k] - p.from[k];
+      if (Math.abs(p.asked[k]) >= 4 && went * p.asked[k] > 0 && here[k] > 1 && here[k] < size[k] - 2) { p.gain[k] = Math.min(20, Math.max(0.05, went / p.asked[k])); }
+    }
+  }
+  const move = [0, 1].map(function (k) {
+    if (!known) { return 8; } // the page has not been told of a mouse yet
+    const d = to[k] - here[k];
+    const n = Math.round(d / p.gain[k]) || Math.sign(d);
+    return Math.max(-POINT_MOST, Math.min(POINT_MOST, n));
+  });
+  if (!move[0] && !move[1]) { p.readAt = now + 250; return; } // on the spot, with something still over it
+  p.from = known ? here : null;
+  p.asked = move;
+  p.moves++;
+  waitingAsk = ask('move', { dx: move[0], dy: move[1] });
 }
 
 let clawSample = '';
@@ -2063,16 +2295,10 @@ sp.on('tick', function () {
         return;
       }
       if (late) { fail('the page said ' + JSON.stringify(pageId ? pageAnswers[pageId] : undefined) + ' to ' + String(s.js).slice(0, 200)); return; }
-      if (!pageId || now - pageAskedAt >= 500) {
-        pageId = runId + '-' + at + '-' + now;
-        pageAskedAt = now;
-        const src = 'try{var r=(' + String(s.js) + ');window.skyrimPlatform.sendMessage("thornswood-test","page",' +
-          JSON.stringify(pageId) + ',String(r));}catch(e){try{window.skyrimPlatform.sendMessage("thornswood-test","page",' +
-          JSON.stringify(pageId) + ',"!"+e);}catch(e2){}}';
-        try { sp.browser.executeJavaScript(src); } catch (e) { fail('executeJavaScript threw: ' + e); }
-      }
+      if (!pageId || now - pageAskedAt >= 500) { askPage(String(s.js), now); }
       return;
     }
+    case 'point': pointStep(s, now, late); return;
     case 'stacks': {
       if (!stacksAsk) { stacksAsk = Object.assign({}, s); stacksDone = null; return; }
       if (stacksDone) {

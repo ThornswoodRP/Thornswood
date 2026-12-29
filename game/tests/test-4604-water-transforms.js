@@ -154,7 +154,7 @@ test('capture reads current positions and transforms after numeric discovery', (
 });
 // Full shared fire/water lifecycle: actual fireSpotsHere, fireWalkTick and
 // cellFullyLoaded handler, with per-frame-expiring native wrappers.
-const probesStart = source.indexOf('  let fireBases = 0;');
+const probesStart = source.indexOf('  let fireWhy = \'\';');
 const probesEnd = source.indexOf('\n  }\n', source.indexOf('  function fireDistance(')) + 5;
 const probes = source.slice(probesStart, probesEnd);
 function lifecycle() {
@@ -174,9 +174,9 @@ function lifecycle() {
   }
   const pc = () => ({ getParentCell: () => cell(state.cell), getFurnitureReference: () => null });
   const sp = { Game: { getPlayer: pc, getFormEx: id => ({ id }) }, Form: { from: raw => ({ getFormID: () => raw.id }) } };
-  const api = new Function('sp', 'log', 'FIRE_BASES', 'FIRE_FILES', 'FIRE_REACH', 'FIRE_INSIDE', 'performance', 'Date', 'clientTable',
+  const api = new Function('sp', 'log', 'placeCannot', 'FIRE_BASES', 'FIRE_FILES', 'FIRE_REACH', 'FIRE_INSIDE', 'performance', 'Date', 'clientTable',
     walkSource + probes + ';return {spots:fireSpotsHere,tick:fireWalkTick,loaded:fireCellLoaded,water:()=>waterHere,walking:()=>!!fireWalk};')(
-    sp, () => {}, [], [], 300, 90, { now: () => 1000 }, { now: () => 1000 }, () => [['Skyrim.esm', 101, -100, -20, 100, 20]]);
+    sp, () => {}, () => {}, [], [], 300, 90, { now: () => 1000 }, { now: () => 1000 }, () => [['Skyrim.esm', 101, -100, -20, 100, 20]]);
   function step() { frame++; api.tick(); }
   return { a, b, state, api, probe() { frame++; return api.spots(pc()); }, step,
     loaded(spec = state.cell) { frame++; api.loaded({ cell: cell(spec) }); },

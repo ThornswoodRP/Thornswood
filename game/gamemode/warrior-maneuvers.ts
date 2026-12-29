@@ -189,11 +189,10 @@
     on    actor -> what is running or armed: a window's end for set, plant,
           wall, rush, heavy, break and wreck; { until, who } for cover
     block actor -> whether that bulwark is blocking, as last seen
-    blow  actor -> { by, at }: who landed the server's own last blow on it
   */
   var ST = g.__thornswoodManeuverState;
   if (!ST || typeof ST !== 'object') {
-    ST = g.__thornswoodManeuverState = { cool: {}, on: {}, block: {}, blow: {} };
+    ST = g.__thornswoodManeuverState = { cool: {}, on: {}, block: {} };
   }
 
   function now() { return Date.now(); }
@@ -217,13 +216,6 @@
   }
   function onlineOf(id) {
     try { return !!mp.get(id, 'isOnline'); } catch (e) { return false; }
-  }
-  function share(id, which) {
-    try {
-      var p = mp.get(id, 'percentages');
-      var v = p ? Number(p[which]) : NaN;
-      return isNaN(v) ? -1 : v;
-    } catch (e) { return -1; }
   }
   function near(a, b, metres) {
     try {
@@ -321,7 +313,7 @@
       try {
         var resolved = mp.getPlayerBaseValues(actorId);
         if (resolved && resolved.value && Number.isFinite(resolved.value[which])) return resolved.value[which];
-      } catch (e) { mlog('could not read player base', actorId.toString(16), e); }
+      } catch (e) { mlog('could not read base stats', actorId.toString(16), e); }
     }
     var raceId = 0, baseId = 0;
     try {
@@ -549,35 +541,15 @@
 
   // -------------------------------------------------------------- the hits --
   /*
-    WHAT A HIT TOOK, MEASURED RATHER THAN GUESSED. OnHit fires before the
-    engine works out the damage (ActionListener::OnWeaponHit sends it first,
-    then CalculateDamage and NetSetPercentages, in the same call). So the
-    target's health is read at the event, and read again once the engine is
-    done: at the next hit on the same target, or on the next turn of the event
-    loop, whichever is first. The difference is what that one hit took, and
-    the maneuver works on that: a fifth given back, a quarter or a half taken
-    again. A hit the engine then threw away (too fast, a splash) took nothing,
-    so nothing is changed and a Heavy or a Wreck it would have spent is armed
-    again.
+    A HIT IS SETTLED BEFORE IT LANDS (#10527, #10530). The engine asks
+    mp.onBlow once it has worked out what a hit takes and before the target
+    loses anything (fork BlowEvent), and what this file writes to blowDamage
+    is what lands. So a fifth less is a fifth less of the blow that would
+    bring somebody down too, a Heavy's quarter more is part of the attacker's
+    own blow, and a block's stamina is a quarter of what the engine says the
+    block stopped. A hit the engine refuses (too fast, a splash) is never
+    asked about, so it spends no Heavy and no Wreck.
   */
-  var pending = {};
-  var queued = false;
-
-  function idOfForm(v) {
-    if (typeof v === 'number') { return v; }
-    if (v && v.desc) {
-      try { return Number(mp.getIdFromDesc(String(v.desc))) || 0; } catch (e) { return 0; }
-    }
-    return 0;
-  }
-  function isSpell(v) {
-    if (!v || !v.desc) { return false; }
-    try {
-      var r = mp.lookupEspmRecordById(mp.getIdFromDesc(String(v.desc)));
-      return !!(r && r.record && String(r.record.type) === 'SPEL');
-    } catch (e) { return false; }
-  }
-
   /* Whether that bulwark is blocking, from the last animation event the
      engine was sent. Moving clears that event, so what was last seen holds. */
   function blocking(holder) {
@@ -634,8 +606,8 @@
     a master tailor's garment carries hidden armour or keeps the weather off.
     Patrick's answer on #1398, 4 October: the tailor picks one per garment,
     and armour "gives back 10% of each hit, the way the warrior's Wall does
-    it". So it is this path: the hit is measured like a Wall's, and less is
-    what flush() gives back. The gamemode cannot reach a garment's armour
+    it". So it is this path: less is taken off the hit like a Wall's, before
+    it lands. The gamemode cannot reach a garment's armour
     rating (the server's damage is the fork's TES5DamageFormula), and this
     adds no weight, which is the page's "still weighs what clothing weighs".
 
@@ -689,38 +661,32 @@
 
     So it is charged here, by the game's own rule: fStaminaBlockBase (0) plus
     fStaminaBlockDmgMult (0.25) times the damage the block stopped (Skyrim.esm,
-    overridden by nothing in the load order). What the block stopped is
-    measured like every other hit in this block: the health share the hit
-    took, times the engine's own most health (the most the engine divided the
-    damage by, CalculateCurrentHealthPercentage), is what came through, and
-    the engine lets a blocked hit through at a tenth (TES5DamageFormula,
-    damage *= 0.1), so the block stopped nine times that. A hit the engine
-    threw away took nothing and costs nothing. The stamina comes off the
-    person's real most, the way spend() takes a maneuver's, and stops at
-    nothing: a block with no stamina left still blocks, as in the game. Set
-    halves the charge for a hit that lands while it runs. A broken arm
-    doubles it while the break lasts, splinted or set (docs/systems/injury.md,
-    #1383): the injury block's record says which limb is broken (limbsOf), so
-    the charge is decided here with the rest of it, never measured off the
-    client's stamina afterwards.
+    overridden by nothing in the load order). What the block stopped is the
+    engine's own number, from the same roll as what came through it
+    (onBlow's stopped). Until #10527 it was guessed from what came through, by
+    a tenth, which was the engine's rule when this was written; since #9063
+    the engine blocks as the game does, about half with an iron shield and a
+    third with a sword, and the guess charged nine to over twenty times too
+    much. The stamina comes off the person's real most, the way spend() takes
+    a maneuver's, and stops at nothing: a block with no stamina left still
+    blocks, as in the game. Set halves the charge for a hit that lands while
+    it runs. A broken arm doubles it while the break lasts, splinted or set
+    (docs/systems/injury.md, #1383): the injury block's record says which limb
+    is broken (limbsOf), so the charge is decided here with the rest of it,
+    never measured off the client's stamina afterwards.
 
     A person's block only, which is what was decided ("when a hit lands
     blocked on a person"). A spell is not one: the engine's spell damage
-    (OnSpellHit) has no block in it. blocked is the flag the OnHit event
-    carries. The engine decides the block before it sends the event (fork PR
-    84, in the pin since #1386), so the flag is the server's own decision,
-    and a block only the server saw, which is every block against a server
-    NPC, costs stamina like any other.
+    (OnSpellHit) has no block in it, so its stopped is 0. The engine decides the
+    block (fork PR 84), so a block only the server saw, which is every block
+    against a server NPC, costs stamina like any other.
   */
-  var BLOCK = { base: 0, perStopped: 0.25, through: 0.1, set: 0.5, brokenArm: 2 };
+  var BLOCK = { base: 0, perStopped: 0.25, set: 0.5, brokenArm: 2 };
 
-  /** The stamina a blocked hit costs, in points: took is the health share it
-      took, mult 1, or Set's half. NaN when the most health cannot be read. */
-  function blockCost(target, took, mult) {
-    var most = engineMost(target, 'health');
-    if (!(most > 0)) { return NaN; }
-    var stopped = took * most * (1 - BLOCK.through) / BLOCK.through;
-    return (BLOCK.base + BLOCK.perStopped * stopped) * mult;
+  /** The stamina a block costs, in points: stopped is the health points it
+      kept off, mult 1, or Set's half. */
+  function blockCost(stopped, mult) {
+    return stopped > 0 ? (BLOCK.base + BLOCK.perStopped * stopped) * mult : 0;
   }
 
   /** Takes that many points of stamina off a person, down to nothing. */
@@ -741,100 +707,50 @@
     }
   }
 
-  function hit(targetId, aggressor, source, power, blocked) {
-    var target = Number(targetId) || 0;
-    if (!target) { return; }
-    // A hit on a target with a blow still open closes that blow first.
-    var open = pending[target];
-    if (open && open.length && open[open.length - 1].after === null) {
-      open[open.length - 1].after = share(target, 'health');
-    }
-    var lined = wovenArmour(target);
-    var guarded = !!blocked && personOf(target) && !isSpell(source);
-    if (!lined && !guarded && !anyOn()) { return; }
-    var t = now();
-    var by = idOfForm(aggressor);
-    // A bulwark's own blocked hit is a block seen.
-    if (blocked && has(ST.on, target) && ST.on[target].cover) { ST.block[target] = true; }
-
-    var identity = by ? MERCHANT_TRADING.actorIdentity(mp, by) : null;
-    var e = { before: -1, after: null, by: by, identity: identity, more: 0, less: 0, stagger: false, used: [], block: 0 };
-    if (guarded) {
-      var mine = has(ST.on, target) ? ST.on[target] : null;
-      e.block = (mine && mine.set && mine.set > t) ? BLOCK.set : 1;
-      var hurt = globalThis.__thornswoodHurt;
-      if (hurt && hurt.limbsOf(hurt.read(target)).arm) { e.block *= BLOCK.brokenArm; }
-    }
-    var a = (identity && has(ST.on, by)) ? ST.on[by] : null;
-    if (a && !isSpell(source)) {
-      if (power && a.wreck && a.wreck > t) {
-        e.more = MANEUVERS.wreck.more; e.stagger = true;
-        e.used.push({ key: 'wreck', v: a.wreck }); delete a.wreck;
-      } else if (power && a.heavy && a.heavy > t) {
-        e.more = MANEUVERS.heavy.more;
-        e.used.push({ key: 'heavy', v: a.heavy }); delete a.heavy;
-      }
-      if (!e.stagger && a['break'] && a['break'] > t) {
-        e.stagger = true;
-        e.used.push({ key: 'break', v: a['break'] }); delete a['break'];
-      }
-    }
-    // A woven garment's 10% is on top of a Wall's or a Cover's 20%: the two
-    // add, 30% back (the question to Patrick on #1398).
-    e.less = shielded(target, t) + lined;
-    if (!e.more && !e.less && !e.stagger && !e.block) { return; }
-    e.target = targetLife(target);
-    e.before = share(target, 'health');
-    if (!(e.before > 0)) { rearm(e); return; }
-    if (!pending[target]) { pending[target] = []; }
-    pending[target].push(e);
-    if (!queued) {
-      queued = true;
-      setTimeout(guard('maneuverHits', flush), 0);
-    }
-  }
-
   /*
-    WHOSE BODY A QUEUED BLOW IS FOR (#2069). Queues are keyed by the target's
-    actor ID, and a new life or another character can be loaded at that ID
-    before the flush. The descriptor and native life are taken when the blow
-    is queued and asked again before the target is read or written, and a
-    blow whose target was replaced is let go. The attacker's side is #2070's.
+    What the maneuvers and a lined garment make of one hit, from mp.onBlow
+    below: the health points to add to it, or to take off it when negative.
+    info is the engine's (fork BlowEvent.h): damage, stopped, health, power,
+    bash, sneak, blocked, spell.
   */
-  function targetLife(target) {
-    return MERCHANT_TRADING.targetIdentity(mp, target);
-  }
-  function sameTarget(target, life) { return typeof life === 'string' && targetLife(target) === life; }
+  function blow(targetId, aggressorId, info) {
+    var target = Number(targetId) || 0;
+    var by = Number(aggressorId) || 0;
+    if (!target || !info || !(info.health > 0)) { return 0; }
+    var t = now();
+    // A bulwark's own blocked hit is a block seen.
+    if (info.blocked && has(ST.on, target) && ST.on[target].cover) { ST.block[target] = true; }
 
-  /* A blow that took nothing gives back what it would have spent, while its
-     window is still open. */
-  function rearm(e) {
-    if (!e.by || !e.used.length) { return; }
-    if (!e.identity || MERCHANT_TRADING.actorIdentity(mp, e.by) !== e.identity) { return; }
-    var rec = onOf(e.by, true);
-    for (var i = 0; i < e.used.length; i++) {
-      var u = e.used[i];
-      if (u.v <= now()) { continue; }
-      if (!rec[u.key]) { rec[u.key] = u.v; }
+    if (info.stopped > 0 && personOf(target)) {
+      var mine = has(ST.on, target) ? ST.on[target] : null;
+      var mult = (mine && mine.set && mine.set > t) ? BLOCK.set : 1;
+      var hurt = globalThis.__thornswoodHurt;
+      if (hurt && hurt.limbsOf(hurt.read(target)).arm) { mult *= BLOCK.brokenArm; }
+      tire(target, blockCost(info.stopped, mult));
     }
-  }
+    // A blow a block stopped whole takes nothing and spends nothing.
+    if (!(info.damage > 0)) { return 0; }
 
-  function setHealth(target, h, change, killer) {
-    var next = h + change;
-    if (next > 1) { next = 1; }
-    if (next <= 0) {
-      next = 0;
-      // The engine asks mp.onDying on this write with nobody named, and
-      // mp.onDeath asks this block who it was.
-      if (killer) { ST.blow[target] = { by: killer.by, identity: killer.identity, at: now() }; }
+    // A woven garment's 10% is on top of a Wall's or a Cover's 20%: the two
+    // add, 30% off (the question to Patrick on #1398).
+    var share = -(wovenArmour(target) + shielded(target, t));
+    var stagger = false, used = false;
+    var a = has(ST.on, by) ? ST.on[by] : null;
+    if (a && !info.spell) {
+      if (info.power && a.wreck && a.wreck > t) {
+        share += MANEUVERS.wreck.more; stagger = used = true; delete a.wreck;
+      } else if (info.power && a.heavy && a.heavy > t) {
+        share += MANEUVERS.heavy.more; used = true; delete a.heavy;
+      }
+      if (!stagger && a['break'] && a['break'] > t) {
+        stagger = used = true; delete a['break'];
+      }
     }
-    if (has(ST.blow, target) && next <= 0) { ST.blow[target].target = targetLife(target); }
-    try {
-      var p = mp.get(target, 'percentages');
-      mp.set(target, 'percentages', { health: next, magicka: Number(p.magicka), stamina: Number(p.stamina) });
-    } catch (e) {
-      mlog('could not write the health of', target.toString(16) + ':', e);
-    }
+    if (used && onlineOf(by)) { push(by); }
+    var change = info.damage * share;
+    // Nobody the blow kills or brings down staggers as well.
+    if (stagger && info.damage + change < info.health) { staggerOf(target); }
+    return change;
   }
 
   /*
@@ -846,20 +762,24 @@
     staggerNpc, on the machine that hosts it. Plant refuses this stagger, and
     so does Unshakeable while the person blocks (#1385).
   */
+  /* Answers whether it staggered. */
   function staggerOf(target) {
-    if (deadOf(target)) return;
-    if (!personOf(target)) {
-      try { mp.staggerNpc(target); } catch (e) { mlog('could not stagger creature:', e); }
-      return;
-    }
-    var rec = onOf(target, false);
-    if (rec && rec.plant && rec.plant > now()) { return; }
-    if (unshaken(target)) { return; }
+    if (deadOf(target)) { return false; }
     try {
+      if (!personOf(target)) { return mp.staggerNpc(target); }
+      if (steadfast(target)) { return false; }
       mp.callPapyrusFunction('global', 'Debug', 'SendAnimationEvent', null, [selfOf(target), 'staggerStart']);
+      return true;
     } catch (e) {
       mlog('could not stagger', target.toString(16) + ':', e);
+      return false;
     }
+  }
+
+  /* Whether Plant or Unshakeable keeps this person where they stand now. */
+  function steadfast(target) {
+    var rec = onOf(target, false);
+    return !!(rec && rec.plant && rec.plant > now()) || unshaken(target);
   }
 
   /*
@@ -881,56 +801,8 @@
       return false;
     }
     // The perks block's own line, "perks: Unshakeable fired for <actor>".
-    if (pk.fired) { pk.fired(target, 'unshakeable', '(a Break or Wreck, while blocking)'); }
+    if (pk.fired) { pk.fired(target, 'unshakeable', '(while blocking)'); }
     return true;
-  }
-
-  function flush() {
-    queued = false;
-    var all = pending;
-    pending = {};
-    for (var k in all) {
-      if (!has(all, k)) { continue; }
-      var target = Number(k);
-      // A blow for a replaced target lands on nobody: what it spent comes back.
-      var list = all[k].filter(function (q) { if (sameTarget(target, q.target)) { return true; } rearm(q); return false; });
-      if (!list.length) { continue; }
-      var h = share(target, 'health');
-      if (list.length && list[list.length - 1].after === null) { list[list.length - 1].after = h; }
-      var change = 0, killer = 0, stagger = false, tired = 0;
-      var usedBy = new Set();
-      for (var i = 0; i < list.length; i++) {
-        var e = list[i];
-        var took = e.before - e.after;
-        if (!(e.after >= 0) || !(took > 0)) { rearm(e); continue; }
-        if (e.less) { change += took * e.less; }
-        // The block's stamina is the defender's, like the reduction.
-        if (e.block) {
-          var cost = blockCost(target, took, e.block);
-          if (cost > 0) { tired += cost; }
-          else if (isNaN(cost)) { mlog('no most health for', target.toString(16) + ', so a block cost nothing'); }
-        }
-        // The reduction belongs to the defender, regardless of who now owns
-        // the attacker's ID. Only the attacker's effects need this identity.
-        if (!e.identity || MERCHANT_TRADING.actorIdentity(mp, e.by) !== e.identity) { continue; }
-        if (e.used && e.used.length) usedBy.add(e.by);
-        if (e.more) { change -= took * e.more; killer = e; }
-        if (e.stagger) { stagger = true; }
-      }
-      if (h > 0 && change !== 0) { setHealth(target, h, change, killer); }
-      if (tired > 0) { tire(target, tired); }
-      if (stagger) { staggerOf(target); }
-      usedBy.forEach(function (id) { if (onlineOf(id)) push(id); });
-    }
-  }
-
-  /** Whose blow it was, when the server's own write was the killing one. */
-  function killerOf(target) {
-    var b = has(ST.blow, target) ? ST.blow[target] : null;
-    if (!b) { return 0; }
-    if (!sameTarget(target, b.target)) { delete ST.blow[target]; return 0; }
-    delete ST.blow[target];
-    return (now() - b.at) < 2000 && b.identity && MERCHANT_TRADING.actorIdentity(mp, b.by) === b.identity ? b.by : 0;
   }
 
   // -------------------------------------------------------------- the tick --
@@ -969,9 +841,6 @@
       for (var f in rec) { if (has(rec, f)) { left = true; break; } }
       if (!left) { delete ST.on[k]; }
     }
-    for (var b in ST.blow) {
-      if (has(ST.blow, b) && t - ST.blow[b].at > 5000) { delete ST.blow[b]; }
-    }
   }
 
   if (g.__thornswoodManeuverTimer) { try { clearInterval(g.__thornswoodManeuverTimer); } catch (e) { } }
@@ -980,14 +849,46 @@
   g.__thornswoodManeuvers = {
     MANEUVERS: MANEUVERS, ORDER: ORDER, WOVEN: WOVEN, wovenArmour: wovenArmour, BLOCK: BLOCK,
     held: held, takenOn: takenOn, whyNot: whyNot, mostStamina: mostStamina, engineMost: engineMost,
-    use: use, effects: effects, view: view, hit: hit, flush: flush, killerOf: killerOf, tick: tick,
+    use: use, effects: effects, view: view, blow: blow, tick: tick,
+    staggerOf: staggerOf, steadfast: steadfast,
     state: ST
   };
   mlog('ready:', ORDER.length, 'maneuvers');
 })();
 
 /*
-  Every hit the engine takes, heard for the maneuvers above (#1386). It never
+  What a hit takes, before it is taken (fork BlowEvent, #10527, #10530): the
+  skill perks (#1385) and the maneuvers (#1386) each say how many health
+  points they change it by, each worked out on the engine's own number, and
+  the two are added. The engine reads blowDamage and nothing this answers.
+*/
+mp.onBlow = guard('onBlow', function (targetId, aggressorId, source, info) {
+  var change = 0;
+  var pk = globalThis.__thornswoodPerks;
+  if (pk && pk.blow) {
+    try { change += pk.blow(targetId, aggressorId, source, info); } catch (e) { log('perks: the blow threw:', e); }
+  }
+  // On their own: a throw in one leaves the other its say.
+  var mv = globalThis.__thornswoodManeuvers;
+  if (mv && mv.blow) {
+    try { change += mv.blow(targetId, aggressorId, info); } catch (e) { log('maneuvers: the blow threw:', e); }
+  }
+  // Last, on what the two above made of it: staggers, bleeding axes and tired
+  // swings, in the combat blows block.
+  var more = globalThis.__thornswoodBlows;
+  if (more && more.blow) {
+    try { change += more.blow(targetId, aggressorId, source, info, change); } catch (e) { log('blows: the blow threw:', e); }
+  }
+  if (change !== 0) { mp.set(targetId, 'blowDamage', Math.max(0, info.damage + change)); }
+  // A strong enemy's frost holds whoever it hits still (npc-casting.ts, #10536).
+  var nc = globalThis.__thornswoodNpcCasting;
+  if (nc && info.spell && info.damage + change > 0) {
+    try { nc.hits(aggressorId, targetId, source); } catch (e) { log('npc casting: the blow threw:', e); }
+  }
+});
+
+/*
+  Every hit the engine takes, heard before it is known what it does. It never
   answers false: the engine does not read what this family answers, and the
   list over mp.onTakeItem says why nothing here may try.
 */
@@ -998,24 +899,17 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   if (wear && wear.onHit) {
     try { wear.onHit(targetId, aggressor, source, blocked); } catch (e) { log('durability: the hit threw:', e); }
   }
-  // The filled skill perks (#1385), before the maneuvers: each measures the
-  // blow on the next turn, and this way round the perks block reads it first.
+  // The skill perks that hear of a hit whatever it takes (#1385): who is in a
+  // fight, and Spellbreaker.
   var pk = globalThis.__thornswoodPerks;
   if (pk && pk.hit) {
-    try { pk.hit(targetId, aggressor, source, power, bash); } catch (e) { log('perks: the hit threw:', e); }
+    try { pk.hit(targetId, aggressor, source); } catch (e) { log('perks: the hit threw:', e); }
   }
   // A reanimate spell on a person's body (#1387), in the college block,
   // on its own for the same reason.
   var college = globalThis.__thornswoodCollege;
   if (college && college.hit) {
     try { college.hit(targetId, aggressor, source); } catch (e) { log('college: the hit threw:', e); }
-  }
-  // The maneuvers (#1386), on their own like the three above: before #4789
-  // this was the one call left bare, so a throw here took the two injury
-  // calls below with it, and the guard logged the whole hit as failed.
-  var mv = globalThis.__thornswoodManeuvers;
-  if (mv && mv.hit) {
-    try { mv.hit(targetId, aggressor, source, power, blocked); } catch (e) { log('maneuvers: the hit threw:', e); }
   }
   // A healing spell landing on somebody's wounds (#1383), in the injury and
   // disease block. On its own, so none of the calls above can stop it.

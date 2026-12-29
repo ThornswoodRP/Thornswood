@@ -33,9 +33,9 @@ function yes(what, ok) {
   const p = require('./fixtures/journal-editor')({ view: () => ({ journals: [{ id: 'b1', title: 'Road', shared: { 7: 'read' }, pages: [
     { id: 'p1', title: 'Day', text: '', shared: { 7: 'edit' } }] }], shared: [], friends: [{ name: 'Sera', p: 7 }] }) });
   const last = () => p.sent[p.sent.length - 1];
-  p.press('Share'); p.press('Take away');
+  p.press('Share'); p.press('Take Away');
   yes('A  taking the journal away from somebody names the journal and them', last() === '/journal unshare b1 - 7');
-  p.press('This page'); p.press('Take away');
+  p.press('This Page'); p.press('Take Away');
   yes('A  and a page shared on its own is taken away on its own', last() === '/journal unshare b1 p1 7');
 }
 const tp = read('game/gamemode/teleport.ts');

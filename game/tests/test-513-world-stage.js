@@ -50,6 +50,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
@@ -176,6 +177,7 @@ PEOPLE.forEach(function (p) {
 });
 const online = PEOPLE.map(function (p) { return p.a; });
 const mp = standInEngine({
+  writeFileWhole: writeWhole,
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }

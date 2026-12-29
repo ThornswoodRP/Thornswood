@@ -43,7 +43,10 @@
 // again, so it is its owner's (Bramble hands it back with the run's link,
 // bramble-duties section 2), and a new push puts it on again. One let go for
 // anything else (the queue cleared or rolled back, a check that never
-// started in time, a rule that changed) goes back on now.
+// started in time, a rule that changed) goes back on now. So does one let go
+// for a check main was failing too, at the moment main passes it again
+// (#10376): main-failures.yml runs the failed harnesses on main without the
+// pull request and keeps what it found, and Main-Failures.js says the rule.
 //
 //     node scripts/ops/Auto-Merge.js            (GH_TOKEN and REPO set)
 //     node scripts/ops/Auto-Merge.js --dry-run  (says what it would do)
@@ -180,8 +183,9 @@ const ENABLE = `mutation($id: ID!) {
 
 // What to do with one pull request: [true, why] to turn auto-merge on,
 // [false, why] to leave it.
-// pr.paths is every file it changes; scripts, the verb scripts.
-function judge(pr, base, scripts) {
+// pr.paths is every file it changes; scripts, the verb scripts; verdicts,
+// what Main-Failures.js found of each drop, by pull request number.
+function judge(pr, base, scripts, verdicts) {
   if (pr.baseRefName !== base) return [false, 'aimed at ' + pr.baseRefName + ', not ' + base];
   if (pr.isDraft) return [false, 'a draft'];
   if (pr.isCrossRepository) return [false, 'from another repository'];
@@ -211,9 +215,27 @@ function judge(pr, base, scripts) {
   const drop = last && last.__typename === 'RemovedFromMergeQueueEvent' ? last : null;
   if (drop) {
     if (NOT_ITS_OWN.test(drop.reason || '')) return [true, 'the queue let it go (' + drop.reason + '), which was not its own doing'];
+    // Of this very drop, by its commit and time: a second one is measured anew.
+    const v = (verdicts || {})[pr.number];
+    if (v && v.head === pr.headRefOid && v.dropped === drop.createdAt) {
+      if (v.verdict === 'passes') return [true, 'the queue let it go for main\'s own failure (' + v.why + '), and main passes it now'];
+      if (v.verdict === 'main') return [false, 'the queue let it go for main\'s own failure (' + v.why + '); it goes back when main passes'];
+    }
     return [false, 'the queue let it go at this commit (' + (drop.reason || 'no reason given') + '); a push with the fix puts it back'];
   }
   return [true, 'open and ready'];
+}
+
+// Every file a pull request changes, past the first hundred too.
+async function allPaths(gql, owner, name, pr) {
+  const files = pr.files || { nodes: [], pageInfo: {} };
+  let paths = files.nodes.map((f) => f.path);
+  for (let more = files.pageInfo; more && more.hasNextPage;) {
+    const next = (await gql(FILES, { owner, name, number: pr.number, after: more.endCursor })).repository.pullRequest.files;
+    paths = paths.concat(next.nodes.map((f) => f.path));
+    more = next.pageInfo;
+  }
+  return paths;
 }
 
 async function sweep(repo, gql, say, opts) {
@@ -226,14 +248,8 @@ async function sweep(repo, gql, say, opts) {
     const data = await gql(QUERY, { owner, name, after });
     const page = data.repository.pullRequests;
     for (const pr of page.nodes) {
-      const files = pr.files || { nodes: [], pageInfo: {} };
-      pr.paths = files.nodes.map((f) => f.path);
-      for (let more = files.pageInfo; more && more.hasNextPage;) {
-        const next = (await gql(FILES, { owner, name, number: pr.number, after: more.endCursor })).repository.pullRequest.files;
-        pr.paths = pr.paths.concat(next.nodes.map((f) => f.path));
-        more = next.pageInfo;
-      }
-      const [on, why] = judge(pr, base, scripts);
+      pr.paths = await allPaths(gql, owner, name, pr);
+      const [on, why] = judge(pr, base, scripts, opts && opts.verdicts);
       if (!on) { say('#' + pr.number + ' left: ' + why); continue; }
       if (dry) { say('#' + pr.number + ' would go on auto-merge: ' + why); put++; continue; }
       try {
@@ -268,7 +284,7 @@ function github(token) {
   };
 }
 
-module.exports = { CLAUDE_BRANCH_RE: CLAUDE_BRANCH, sessionOf, PATRICK, judge, sweep, verbScripts, remoteScripts, boxScripts, boxFiles, REMOTE_RECORD, CHANGES_NOTHING, HANDS_OFF, OUTSIDE_LABEL, NOT_ITS_OWN, BOX_DIRS, VERB_LISTS, BOT_BRANCH, QUERY, FILES, ENABLE };
+module.exports = { CLAUDE_BRANCH_RE: CLAUDE_BRANCH, sessionOf, PATRICK, judge, sweep, allPaths, github, verbScripts, remoteScripts, boxScripts, boxFiles, REMOTE_RECORD, CHANGES_NOTHING, HANDS_OFF, OUTSIDE_LABEL, NOT_ITS_OWN, BOX_DIRS, VERB_LISTS, BOT_BRANCH, QUERY, FILES, ENABLE };
 
 if (require.main === module) {
   const code = cli();
@@ -282,7 +298,12 @@ function cli() {
   let scripts;
   try { scripts = boxScripts(require('path').join(__dirname, '..', '..')); }
   catch (e) { console.log('the verb lists or ' + REMOTE_RECORD + ' could not be read, so nothing is put on: ' + e.message); return 1; }
-  sweep(repo, github(token), (l) => console.log(l), { dryRun: process.argv.includes('--dry-run'), scripts })
+  // What main-failures.yml found, where the workflow's step before this one
+  // put it (Main-Failures.js kept). None there when it has kept none yet.
+  let verdicts = {};
+  const found = process.env.RUNNER_TEMP && require('path').join(process.env.RUNNER_TEMP, 'main-failures', 'main-failures.json');
+  if (found && require('fs').existsSync(found)) verdicts = JSON.parse(require('fs').readFileSync(found, 'utf8'));
+  sweep(repo, github(token), (l) => console.log(l), { dryRun: process.argv.includes('--dry-run'), scripts, verdicts })
     .then((code) => { process.exitCode = code; })
     .catch((e) => { console.log('the open pull requests could not be read: ' + e.message); process.exitCode = 1; });
 }

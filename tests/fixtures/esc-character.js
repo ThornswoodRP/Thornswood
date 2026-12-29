@@ -9,7 +9,7 @@ module.exports = function (now) {
   const drawnTree = {
     Body: [['health', 'Health', [['vitality', 'Vitality', 2, 'Cheat Death', '+10 health', 'Once a day, a killing blow leaves you at 1 health'], ['fortitude', 'Fortitude', 1, 'Troll\'s Blood', '+10% health recovery', 'In a fight, health returns at 2 a second'], ['might', 'Might', 5, 'Devastating Blow', '+5% melee damage', 'A power attack deals 25% more'], ['resilience', 'Resilience', 0, 'Unshakeable', '+10 armour', 'Nothing staggers you while you block'], ['toughness', 'Toughness', 0, 'Purified Blood', '+10 poison and disease resistance', 'Disease does not take; poison deals 25%']]],
       ['magicka', 'Magicka', [['capacity', 'Capacity', 3, 'Archmage\'s Vessel', '+10 magicka', 'Under a tenth, magicka returns to half, once a day'], ['efficiency', 'Efficiency', 5, 'Font of Magic', '-3 spell cost in your schools', 'Once a day, 15 seconds of free spells']]],
-      ['stamina', 'Stamina', [['endurance', 'Endurance', 1, 'Tireless', '+10 stamina', 'Sprint, power attack and bash cost half'], ['burden', 'Burden', 4, 'Pack Mule', '+15 carry weight', 'Being overloaded does not slow you']]]],
+      ['stamina', 'Stamina', [['endurance', 'Endurance', 1, 'Tireless', '+10 stamina', 'Sprints, swings and bashes cost half'], ['burden', 'Burden', 4, 'Pack Mule', '+15 carry weight', 'Being overloaded does not slow you']]]],
     Combat: [['weapons', 'Weapons', [['onehanded', 'One-handed', 2, 'Riposte', '+5% one-handed damage', 'A hit straight after a block deals 30% more'], ['dualwield', 'Dual wield', 0, 'Flurry', '+5% attack speed with two weapons', 'Every fourth swing costs no stamina', { unlock: 'dual', name: 'Dual wield' }]]],
       ['defence', 'Defence', [['block', 'Block', 0, 'Shield Wall', '+5% damage blocked', 'Blocking stops arrows and bolts entirely']]]],
     Stealth: [['thieving', 'Thieving', [['sneak', 'Sneak', 1, 'Light Step', '+5% harder to notice', 'Crouched, your steps make no sound'], ['lockpicking', 'Lockpicking', 0, 'Locksmith', 'Picks break 10% less', 'Expert locks open like Advanced ones', { unlock: 'locks', name: 'Pick locks' }]]]]
@@ -121,12 +121,31 @@ module.exports = function (now) {
   };
 };
 
+/* The same person as the Archmage and a master who may teach (#10543, #10546): what the character's page is told, and the groups under Office. */
+module.exports.college = function (now) {
+  const c = module.exports(now), schools = ['alteration', 'conjuration', 'destruction', 'illusion', 'restoration'];
+  const halls = ['the Hall of the Elements', 'the Hall of Attainment', 'the Hall of Countenance', 'the Arcanaeum'];
+  Object.assign(c.college, { cheaper: { restoration: 30, alteration: 10 }, lessons: { minutes: 15, extra: 1, teach: schools, rows: [
+    { hall: halls[1], school: 'restoration', teacher: 'Hrothmar Coal-Hand', mine: false, people: 12, ready: now + 10 * 60000 },
+    { hall: halls[3], school: 'destruction', teacher: '', mine: true, people: 2, ready: 0 }] } });
+  c.party.near = [{ id: 'ff000002', p: 45, name: 'Ingrid of the Bee and Barb', teach: ['Fast Healing', 'Oakflesh'] }];
+  const people = ['Hrothmar Coal-Hand', 'Ingrid of the Bee and Barb', 'Selene'].map((name, i) => ({ pid: 60 + i, name: name, on: i !== 1, school: schools[i] || '' }));
+  return { panel: c, groups: { profile: 41, error: '', can: {}, at: now, rows: [{
+    key: 'college:winterhold', kind: 'college', name: 'The College', town: 'Winterhold', error: '', role: 'Archmage', names: true, member: false,
+    look: { letter: 'C', sigil: 'book', colours: ['#7aa7d9', '#1f3a5c', '#0c1622'] }, archmage: c.identity.name, people: people,
+    schools: schools.map((s, i) => ({ school: s, pid: i < 3 ? people[i].pid : 0, name: i < 3 ? people[i].name : '' })),
+    halls: halls.map((name, i) => ({ name: name, held: i < 3, ours: i < 2 })),
+    lessons: [{ hall: halls[1], school: 'restoration', teacher: 'Hrothmar Coal-Hand', mine: false, people: 12, ready: 0 }],
+    near: [{ pid: 44, name: 'Dagny' }] }] } };
+};
+
 /* The same person before they are in the world: the hall, nothing picked, five points to place. */
 module.exports.creating = function (now) {
   const c = module.exports(now);
   c.treeBranches.forEach(b => b.groups.forEach(g => g.skills.forEach(s => {
     s.points = 0; s.perk.held = false; s.open = !s.needs; s.why = s.needs ? 'not yet' : '';
   })));
+  c.unlocks.forEach(u => { u.owned = !!u.given; });
   const tool = (name, n) => ({ name: name, count: 1, uses: n || 200 }), has = (count, name) => ({ name: name, count: count });
   return Object.assign(c, {
     creating: true, 'class': null, profession: null, half: null, schools: [], points: 5, tree: {}, spells: {}, ranks: {}, picks: null,

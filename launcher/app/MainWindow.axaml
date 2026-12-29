@@ -940,9 +940,9 @@
            one block, so changing how the window is backed is a change here
            and in Art.cs, not across the pages.
 
-           The banner, the same picture as the site's banner.jpg and
-           banner.mp4, fills the window and crops what does not fit
-           (UniformToFill, centred). It has the Thornswood logo in it, so no
+           The banner with the trees and the name (#10483) fills the window
+           and crops what does not fit (UniformToFill, centred). It has the
+           Thornswood name in it, so no
            wordmark is drawn over it. Its moving copy, from Art.HeaderFrames,
            is painted frame by frame into HeaderArtVideo through the same
            brush, so the two line up. Then each approved gallery picture is
@@ -1308,8 +1308,8 @@
                 <StackPanel>
                   <Grid ColumnDefinitions="*,92,56" Margin="9,0,9,8">
                     <tw:CapsText Grid.Column="0" Text="Realm" Theme="{StaticResource Eyebrow}" Margin="0"/>
-                    <TextBlock Grid.Column="1" Text="awake" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
-                    <TextBlock Grid.Column="2" Text="ping" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                    <TextBlock Grid.Column="1" Text="Awake" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                    <TextBlock Grid.Column="2" Text="Ping" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                   </Grid>
                   <StackPanel x:Name="ServerRows" Spacing="4">
                     <Button x:Name="BtnServerMain" Theme="{StaticResource RealmRow}" AutomationProperties.Name="Main server">

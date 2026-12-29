@@ -242,7 +242,8 @@ try:
     shutil.copytree(os.path.join(ROOT, 'scripts', 'dev'), os.path.join(root, 'scripts', 'dev'),
                     ignore=shutil.ignore_patterns('__pycache__'))
     os.makedirs(os.path.join(root, 'scripts', 'mods'))
-    shutil.copy(os.path.join(ROOT, 'scripts', 'mods', 'kolbjorn_dig.py'), os.path.join(root, 'scripts', 'mods'))
+    for name in ('kolbjorn_dig.py', 'own_rooms.py', 'content_ids.py'):   # what the builders read from beside them
+        shutil.copy(os.path.join(ROOT, 'scripts', 'mods', name), os.path.join(root, 'scripts', 'mods'))
     for rel, doc in (('game/data/npc-population.json', built), ('game/data/hunts.json', {'hunts': {}}),
                      ('game/data/waters.json', {'where': {}, 'waters': {}}),
                      ('game/gamemode-tables/FISH_BY_BASE.json', {}), ('game/gamemode-tables/GAME_BY_BASE.json', {})):

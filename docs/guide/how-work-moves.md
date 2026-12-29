@@ -96,7 +96,9 @@ The short form of the rules. The same decisions, with the dates they were made, 
   scripts/dev/Queue-Hold.js). Nobody turns auto-merge
   on for it by hand. One the queue lets go goes back
   on after the next push to main when the queue was cleared, rolled back or
-  timed out; let go for a failed check or a conflict, it is its owner's, and
+  timed out. One let go for a failed check that main fails too without it
+  goes back when main passes that check again (#10376, main-failures.yml).
+  Let go for its own failed check or a conflict, it is its owner's, and
   the owner's push with the fix puts it back on. The
   queue (#5296, the redesign's part 5) checks it once more on the newest
   main, with the whole gate, and squash-merges it. The Desk may cancel
@@ -219,7 +221,12 @@ The short form of the rules. The same decisions, with the dates they were made, 
     worktree and local branch whose pull request merged or was closed and
     whose branch GitHub deleted, once nothing in it is uncommitted and it
     has been quiet three days (#8915). It keeps and names a worktree with
-    changes; those are still yours to finish or drop.
+    changes, one git cannot read (#10393), and any worktree or branch with a
+    commit GitHub does not have (#10779). For a fetched engine or vcpkg,
+    it checks the submodule too, down to the last nested checkout. It keeps
+    the worktree if a pin differs, a stash or private commit remains, or it
+    cannot verify the history against GitHub (#10931). The local log names
+    the exact folder. Machine paths stay out of the public report.
   - No scratch clones, copies of a build, or folders made for one task are
     left behind, and no process started for the work (a build, a load test)
     is left running after it.
@@ -303,8 +310,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the killmove idle reader
   - Check the armour material reader
   - Check the armour material keywords Thornswood-Last.esp gives
+  - Check the ratings Thornswood-Last.esp gives
   - Check the attack timing reader
   - Check the cell flag reader
+  - Check the plugin places reader
   - Check the model node reader
   - Check the script call reader
   - Check the model trigger reader

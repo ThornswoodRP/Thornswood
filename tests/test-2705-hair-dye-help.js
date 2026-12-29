@@ -97,10 +97,10 @@ if (listText) {
 {
   const m = require('./fixtures/esc-pages')();
   m.show('skill-hairdye');
-  yes('You has a page called Hair dye', m.menu.availableTabs().some(function (t) { return t.key === 'skill-hairdye' && t.label === 'Hair dye'; }));
-  yes('whose button is Dye my hair', !!m.button('Dye my hair'));
+  yes('You has a page called Hair dye', m.menu.availableTabs().some(function (t) { return t.key === 'skill-hairdye' && t.label === 'Hair Dye'; }));
+  yes('whose button is Dye my hair', !!m.button('Dye My Hair'));
   m.menu.inFront({ id: 'ff000050', name: 'Brenna' }, 'skill-hairdye');
-  yes('and Offer to dye for somebody in front of you', !!m.button('Offer to dye'));
+  yes('and Offer to dye for somebody in front of you', !!m.button('Offer to Dye'));
   const online = read('game/ui/thornswood-menu-online.js') || '';
   yes('Online\'s button for somebody near you is Dye hair', /'Dye hair'/.test(online));
   yes('and names the dye when there is more than one', /'Dye: '/.test(online));

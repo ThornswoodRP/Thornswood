@@ -106,7 +106,10 @@ How to use it:
   Progress while a pull request that names it (`Closes`, `Fixes`,
   `Resolves`, `Refs` or `Part of #N`, or its test task) is open, or while it
   carries a `claimed:` label; Merged once a merged pull request carries its
-  test task or says it needs none (`No test task for #N:`); Todo otherwise. Done is never put on an open issue: while the
+  test task or says it needs none (`No test task for #N:`); Todo otherwise. An
+  issue somebody opens again because its fix did not hold leaves Merged, and
+  no release closes it until a newer fix merges: a merge, or a `Fixed by`
+  line, from before that counts no more (#10767). Done is never put on an open issue: while the
   board's issue status sync is on, GitHub keeps an issue's own status and a
   board Status of the same name together, so an open issue put in Done is
   closed a second later, as the board App, which sent testers to look for
@@ -336,7 +339,8 @@ body names with Refs, and does not close, says one of three things: a
 `Test task for #N:` block when people would notice the fix;
 `No test task for #N: nobody would notice this fix.` when they would not,
 and then the merge writes the `Fixed by` line on the issue that the main
-Ship closes it with; or `More to come on #N: <what is left>` when the issue
+Ship closes it with (if the issue closes before the merge, the line still
+passes, since there is nothing left to close); or `More to come on #N: <what is left>` when the issue
 needs more work after this, and it stays open. A finished fix nobody would
 notice can still say `Closes #N` instead. Lines inside an HTML comment or a
 fenced block say nothing, and the engine pin's pull request is not asked:

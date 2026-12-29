@@ -18,7 +18,7 @@
     card.appendChild(el('div', 'lbl', 'Requests'));
     if (!list.length) card.appendChild(K.none('No requests'));
     list.forEach(function (r) {
-      var row = el('div', 'req'), words = el('div'), line = el('div'), time = r.left === null ? null : K.fading(Date.now() + r.left, r.lasts, 'gone');
+      var row = el('div', 'req'), words = el('div'), line = el('div'), time = r.left === null ? null : K.fading(Date.now() + r.left, r.lasts, 'Gone');
       line.appendChild(el('b', '', r.name)); line.appendChild(document.createTextNode(' ' + r.words));
       words.appendChild(line); if (time) words.appendChild(time[0]);
       row.appendChild(words); if (time) row.appendChild(time[1]);
@@ -46,6 +46,7 @@
       if (front && front.id === near.id && front.halves && front.halves.length) {
         list.push(K.press('Take on as apprentice', function () { K.choose('skill-apprentice'); }));
       }
+      if ((near.teach || []).length) list.push(K.press('Teach a spell', function () { K.openCollege(); }));
       if (near.cart) more.push(['Raid cart', function () { net('/cart raid ' + near.id); }]);
       (v.dyes || []).forEach(function (d) {
         more.push([v.dyes.length === 1 ? 'Dye hair' : 'Dye: ' + d.name, function () { net('/hairdye offer ' + near.id + ' ' + d.id); }]);
@@ -110,7 +111,7 @@
   function carts(v) {
     var left = v.leftCarts || [];
     return left.length ? [K.heading('Carts left on the road'), K.table(['Whose', 'Bound for', {end: true}], left.map(function (c) {
-      return [c.name || 'somebody', c.to || '', K.press('Raid cart', function () { net('/cart raid ' + c.id); })];
+      return [c.name || 'Somebody', c.to || '', K.press('Raid cart', function () { net('/cart raid ' + c.id); })];
     }))] : null;
   }
 
@@ -129,7 +130,7 @@
     }, 200);
   }
 
-  K.css(['.requests{gap:6px;margin-bottom:10px;padding:10px 14px}', '.talk{margin-left:6px;color:var(--ok);font-size:12px}', '.talk::before{content:"\\25CF "}',
+  K.css(['.requests{gap:6px;margin-bottom:10px;padding:10px 14px}', '.talk{margin-left:6px;color:var(--ok);font-size:max(12px,calc(var(--size,15px) - 2px))}', '.talk::before{content:"\\25CF "}',
     '.talk[hidden]{display:none}'].map(function (r) { return '#' + K.ID + ' ' + r; }).join('\n'));
   K.page({
     name: 'online', views: {'from:online': view},

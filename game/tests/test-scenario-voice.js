@@ -85,7 +85,7 @@ yes('P1 P lists Aldis and Corvin under Near you', !!nearRow(BRENNA, 1001).p && !
 // ---------------------------------------------------------------- A. voice --
 let line = '';
 const aldisQuietA = quiet(ALDIS, function () { line = said(BRENNA, '/mute ' + (ALDIS >>> 0).toString(16)); });
-yes('A1 L on Aldis: Brenna is told (' + line + ')', line === 'You muted Aldis.');
+yes('A1 L on Aldis: the chat does not repeat what the page shows (' + line + ')', line === '');
 const a1 = nearRow(BRENNA, 1001);
 yes('A1 P marks him muted (' + JSON.stringify(a1) + ')', a1.muted === true);
 yes('A1 and Aldis is told nothing', aldisQuietA);
@@ -93,19 +93,19 @@ yes('A2 it does not turn his text or his name off', a1.textOff === false && a1.n
 
 // ----------------------------------------------------------------- B. text --
 const aldisQuietB = quiet(ALDIS, function () { line = said(BRENNA, '/mute text 1001'); });
-yes('B1 Text beside Aldis: Brenna will not read him (' + line + ')', line === 'You will not read Aldis.' && nearRow(BRENNA, 1001).textOff === true);
+yes('B1 Text beside Aldis: Brenna will not read him (' + line + ')', line === '' && nearRow(BRENNA, 1001).textOff === true);
 yes('B1 the voice service is told she does not read him (' + JSON.stringify(told('/textmute')) + ')', textMutesOf(1000).indexOf(1001) !== -1);
 yes('B1 and Aldis is told nothing', aldisQuietB);
 
 // ----------------------------------------------------------------- C. name --
 line = said(BRENNA, '/hidename 1002');
 const c1 = nearRow(BRENNA, 1002);
-yes('C1 Name beside Corvin hides his name (' + line + ')', line === 'You will not see Corvin\'s name.' && c1.nameOff === true);
+yes('C1 Name beside Corvin hides his name (' + line + ')', line === '' && c1.nameOff === true);
 yes('C1 and nothing else', c1.muted === false && c1.textOff === false && textMutesOf(1000).indexOf(1002) === -1);
 line = said(BRENNA, '/hidename all');
-yes('C2 Hide every name hides every name (' + line + ')', line === 'Every name above a head is hidden.' && view(BRENNA).namesAll === true);
+yes('C2 Hide every name hides every name (' + line + ')', line === '' && view(BRENNA).namesAll === true);
 line = said(BRENNA, '/hidename all');
-yes('C3 Show names puts them back (' + line + ')', line === 'Names above heads are shown again.' && view(BRENNA).namesAll === false);
+yes('C3 Show names puts them back (' + line + ')', line === '' && view(BRENNA).namesAll === false);
 yes('C3 and Corvin\'s, hidden on its own, stays hidden', nearRow(BRENNA, 1002).nameOff === true);
 
 // ----------------------------------------------------- D. muted and hidden --
@@ -119,10 +119,10 @@ yes('D2 Aldis stays on it once he logs off, shown away (' + JSON.stringify(d2) +
 line = said(BRENNA, '/mute text 1001');
 w.run(2000);
 yes('D3 his Text pressed again there turns it back on while he is away (' + line + ')',
-    line === 'You will read Aldis again.' && hiddenRow(BRENNA, 1001).textOff === false && hiddenRow(BRENNA, 1001).muted === true);
+    line === '' && hiddenRow(BRENNA, 1001).textOff === false && hiddenRow(BRENNA, 1001).muted === true);
 yes('D3 and the voice service is told (' + JSON.stringify(told('/textmute')) + ')', textMutesOf(1000).indexOf(1001) === -1);
 line = said(BRENNA, '/mute text 1001');
-yes('D4 and off again', line === 'You will not read Aldis.' && textMutesOf(1000).indexOf(1001) !== -1);
+yes('D4 and off again', line === '' && textMutesOf(1000).indexOf(1001) !== -1);
 
 // --------------------------------------------------------------- E. restart --
 const posted = w.toVoice.length;
@@ -152,7 +152,7 @@ yes('F1 the voice service is told, until 10 minutes from now (' + JSON.stringify
 const aldisN = w.heard(ALDIS).length;
 const roll = said(BRENNA, '/roll');
 yes('F2 her /roll reaches nobody (' + roll + ')', /^Silenced: (10:00|9:5\d) left\. Not sent\.$/.test(roll) &&
-    w.heardSince(ALDIS, aldisN).join(' ').indexOf('Brenna rolls') === -1);
+    !/ rolls \d/.test(w.heardSince(ALDIS, aldisN).join(' ')));
 const self = said(BRENNA, '/unsilence Brenna');
 yes('F3 she cannot lift it herself (' + self + ')', self === 'That one is not yours to run.' && told('/silenced').profiles[1000] > w.now());
 yes('F4 her own switches are untouched by it', hiddenRow(BRENNA, 1001).muted === true && hiddenRow(BRENNA, 1002).nameOff === true);
@@ -162,7 +162,8 @@ yes('F5 /unsilence from Sam lifts it (' + lifted + ')', lifted === 'Brenna can s
 yes('F5 and the voice service is told nobody is silenced (' + JSON.stringify(told('/silenced')) + ')', told('/silenced').profiles[1000] === undefined);
 const aldisBack = w.heard(ALDIS).length;
 const after = said(BRENNA, '/roll');
-yes('F6 and her /roll is heard again', w.heardSince(ALDIS, aldisBack).join(' ').indexOf('Brenna rolls') !== -1 && !/silenced/.test(after));
+// Aldis does not know her, so the line gives no name (#10662).
+yes('F6 and her /roll is heard again', /^A stranger rolls 20: \d+$/m.test(w.heardSince(ALDIS, aldisBack).join('\n')) && !/silenced/i.test(after));
 
 // ------------------------------------------------------- G. observation --
 // Staff command relay must stay closed during the native restore barrier.

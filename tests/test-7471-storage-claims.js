@@ -91,7 +91,7 @@ const ROCK = 0x00101005;
 // build lists it in dungeonCells, and no storage is claimed there.
 const EMPTY_ROOM = '2b0f1:Skyrim.esm';
 const EMPTY_ROOM_CHEST = 0x00101006;
-// The Tribune is shared beyond the tier-five door and has no loot tier.
+// The Tribune is a room of Labyrinthian's tier 5, a worldspace (#9540).
 const TRIBUNE = '21edb:Skyrim.esm';
 const GATE = '101010:Skyrim.esm';
 const TRIBUNE_CHEST = 0x00101007;
@@ -184,7 +184,7 @@ function makeBlock() {
     __thornswoodIsStaff: function (pid) { return pid === STAFF.pid; },
     __thornswoodToProfile: function (pid, line) { told.push({ pid: pid, line: line }); },
     __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } },
-    __thornswoodDungeonLoot: { tierOf: function (cell) { return String(cell).toLowerCase() === CAVE ? 1 : 0; } },
+    __thornswoodDungeonLoot: { tierOf: function (cell) { cell = String(cell).toLowerCase(); return cell === CAVE ? 1 : cell === TRIBUNE.toLowerCase() ? 5 : 0; } },
     __thornswoodPlaceName: function (cell) { return cell === STREET ? 'Riverwood, Whiterun Hold' : ''; },
     __thornswoodFarming: {
       farmOf: function (pid) { return farm.held[pid] ? { days: 14, reach: 1500 } : null; },
@@ -325,8 +325,8 @@ said = heard(say(ALICE, '/storage unlock ' + INN_CHEST.toString(16)));
 yes('C1 Alice cannot unlock Bob\'s storage, and is not told whose it is (' + said + ')',
     /Only whoever claimed this storage locks and unlocks it/.test(said) && said.indexOf('Bob') < 0 && locked(INN_CHEST));
 said = heard(say(BOB, '/storage unlock ' + INN_CHEST.toString(16)));
-yes('C2 Bob unlocks it with the lock key, for everybody (' + said + ')',
-    !locked(INN_CHEST) && /You unlock your storage\. Anybody can open it until you lock it again\./.test(said));
+yes('C2 Bob unlocks it with the lock key, for everybody, and the chat says nothing (' + said + ')',
+    !locked(INN_CHEST) && !said);
 l = lineFor(BOB, INN_CHEST);
 yes('C2 and his line offers Lock now', l.x === 'Lock your storage' && l.v === 'lock' && /unlocked for anybody/.test(l.t));
 l = lineFor(ALICE, INN_CHEST);
@@ -338,7 +338,7 @@ said = heard(say(BOB, '/storage lock ' + INN_CHEST.toString(16)));
 yes('C3 from across the room his key locks nothing (' + said + ')', /Stand at your storage/.test(said) && !locked(INN_CHEST));
 refs[BOB.a].pos = [0, 0, 0];
 said = heard(say(BOB, '/storage lock ' + INN_CHEST.toString(16)));
-yes('C3 at it, he locks it again, for everybody (' + said + ')', locked(INN_CHEST) && /You lock your storage, for everyone/.test(said));
+yes('C3 at it, he locks it again, for everybody, and the chat says nothing (' + said + ')', locked(INN_CHEST) && !said);
 yes('C3 a chest nobody claimed is not locked by any of it', !locked(INN_BARREL));
 clock.t = T0 + 10 * DAY;
 opened(BOB, INN_CHEST);
@@ -449,7 +449,7 @@ yes('G3 a deleted character\'s storage opens for anybody', rel && rel.counts.sto
   const giveUp = function (row) {
     m.show('skill-property', { property: [Object.assign({ mine: true, sleep: [] }, row)] });
     const had = m.lines.length;
-    const there = m.press('Give it up'), asked = m.box();
+    const there = m.press('Give It Up'), asked = m.box();
     const early = m.lines.length > had;
     if (asked) { m.answer(); }
     return { there: there, asked: asked, early: early, sent: m.lines.slice(had) };

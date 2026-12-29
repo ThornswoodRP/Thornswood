@@ -27,8 +27,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// (#5187): a Release's voice part goes in with that server's Deployment.</summary>
     public Dictionary<string, App> Voices { get; set; } = new();
     /// <summary>The deploy gate on this box (#2841), which the steps after a
-    /// dev Deployment go through: the load order and plugins its records name,
-    /// and the parity check. null leaves both out (a test, a deploy by tag).</summary>
+    /// dev Deployment go through, the parity check among them. null leaves
+    /// them out (a test, a deploy by tag).</summary>
     public IGate? Gate { get; set; }
     /// <summary>GitHub with a token that may open issues, for the parity
     /// check's rows; minted apart from the service's own (AppTokens.IssuesWrite).</summary>
@@ -66,30 +66,6 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// <summary>One bot pass at a time: dev's Deployments and a hotfix's try
     /// use one folder and one task (BotPass), each from a loop of its own.</summary>
     readonly SemaphoreSlim passTurn = new(1, 1);
-    /// <summary>The files a dev server's load order and plugins are made from
-    /// (Deploy-DevGamemode.ps1 -LoadOrder -FromRecord, #4069): the ones the
-    /// box's content build reads its order from (ContentPaths.ps1,
-    /// Get-ThornswoodContentOrder, #6209). A Deployment whose commit changes
-    /// one of them has the gate hold dev's plugins to the record too. Our own
-    /// plugins, Thornswood-Content.esp and Thornswood-Last.esp, are not among
-    /// them: they are the Release's, put in with it (#6175), and so is the
-    /// order itself (ServerOrder).</summary>
-    public static readonly string[] LoadOrderPaths =
-    [
-        "records/collection.json",
-        "records/collection-plugins.json",
-        "records/collection-dropped.json",
-        "records/load-order.json",
-    ];
-    /// <summary>Only dev's order and plugins, nothing of the gamemode: the
-    /// Release's gamemode and tables are already in, and the gate runs main as
-    /// it is, which can be past the Release (#6166). The line names the
-    /// Release's commit with -At (LoadOrderLineAt).</summary>
-    public const string LoadOrderLine = "Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -ShipFollows";
-    public static string LoadOrderLineAt(string commit) => LoadOrderLine + " -At " + commit;
-    /// <summary>What Deploy-DevGamemode.ps1 -At says when main's records of
-    /// the order are not the Release commit's: main moved the order past it.</summary>
-    public const string NotThisOrder = "NOT THIS COMMIT'S ORDER";
     /// <summary>How long a step after a deploy (#5186) waits for the gate's
     /// turn; a step the gate never took runs with the next Deployment.</summary>
     public static readonly TimeSpan StepWait = TimeSpan.FromMinutes(30);
@@ -122,6 +98,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         if (Apps.ContainsKey(env)) return await ApplyAppRelease(env, tag, expectCommit, workName, logf, ct);
         if (!servers.TryGetValue(env, out var srv)) return new Outcome("failure", $"not applied: this agent does not look after {env}");
         if (!BuildTag.IsMatch(tag)) return new Outcome("failure", $"not applied: \"{tag}\" is not a build-<...> Release tag");
+        // A swap that did not end is finished first (#9605): what follows
+        // reads the server's folder, and a try copies it.
+        var half = await srv.FinishSwap($"the deploy agent, {workName}", logf, quote);
+        if (half != "") return new Outcome("error", $"not applied: the last swap on {env} did not end and could not be put back: {half}");
         // A draft is read by its id with the token it is shown to, and only
         // ever tried; anything put in is read by its tag, so it is published.
         var draft = tryOnly is { Draft: > 0 };
@@ -252,6 +232,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // another. A server on another order takes it in the same restart
             // as the plugins, and the bot pass runs on it first.
             ServerOrder.Move? order = null;
+            string? swapLine = null;
             // The Release commit's collection record, read once: the order and
             // the scripts are both that revision's.
             ServerOrder.Collection? commitRecord = null;
@@ -265,16 +246,38 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                     {
                         var entries = ServerOrder.Entries(JsonNode.Parse(File.ReadAllText(Path.Combine(srv.Env.Root, ServerOrder.Settings)).TrimStart('\uFEFF'))
                             ?? throw new InvalidDataException("the server's server-settings.json is empty"));
-                        if (ServerOrder.Same(entries, want)) logf($"load order: {env} loads the {want.Count} plugins this Release's gamemode runs on");
+                        var same = ServerOrder.Same(entries, want);
+                        if (!same) logf($"load order: this Release's gamemode runs on {want.Count} plugins, and {env} loads {entries.Count} in another order or others, so its order goes in with it");
+                        // A revision can change a plugin without changing its name
+                        // or position. Check the Release's records on both servers.
+                        try { commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
+                        catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                        {
+                            return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
+                        }
+                        // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
+                        // files of Skyrim itself, from the box's game archive store, held to
+                        // these records. No record is no such plugin.
+                        byte[]? creationDoc = null, skyrimDoc = null;
+                        try
+                        {
+                            try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404) { }
+                            // The base game list also identifies files to leave alone
+                            // when this commit has no creation record.
+                            try { skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404 && creationDoc == null) { logf($"load order: the Release commit has no {ServerOrder.SkyrimFiles}, so no plugin is taken for one of the game's own"); }
+                        }
+                        catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                        {
+                            return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
+                        }
+                        var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
+                        var stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, [ServerPlugins.Content, ServerPlugins.Last], creation, ServerOrder.ReadGameOwn(skyrimDoc), logf);
+                        if (same && stale.Count == 0) logf($"load order: {env} loads the {want.Count} plugins this Release's gamemode runs on");
                         else
                         {
-                            logf($"load order: this Release's gamemode runs on {want.Count} plugins, and {env} loads {entries.Count} in another order or others, so its order goes in with it");
-                            ServerOrder.Collection record;
-                            try { record = commitRecord = ServerOrder.ReadRecord(await gh.FileAt(ServerOrder.Record, m.Commit, ct)); }
-                            catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
-                            {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
-                            }
+                            var record = commitRecord;
                             // What the record's revision takes out (#4069): no file is no drop.
                             byte[]? droppedDoc = null;
                             try { droppedDoc = await gh.FileAt(ServerOrder.DroppedRecord, m.Commit, ct); }
@@ -306,26 +309,29 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                                     return new Outcome("error", $"what the running build {Short(running)} added since this Release could not be read: " + e.Message);
                                 }
                             }
-                            // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
-                            // files of Skyrim itself, from the box's game archive store, held to
-                            // these records. No record is no such plugin.
-                            // And where a new character first stands, by its plugin.
-                            byte[]? creationDoc = null, skyrimDoc = null, chargenDoc = null;
-                            try
-                            {
-                                try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
-                                catch (GitHubException e) when (e.Status == 404) { }
-                                if (creationDoc != null) skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct);
-                                try { chargenDoc = await gh.FileAt(ServerOrder.Chargen, m.Commit, ct); }
-                                catch (GitHubException e) when (e.Status == 404) { logf($"load order: the Release commit has no {ServerOrder.Chargen}, so the server's start points are left as they are"); }
-                            }
+                            // Where a new character first stands, by its plugin.
+                            byte[]? chargenDoc = null;
+                            try { chargenDoc = await gh.FileAt(ServerOrder.Chargen, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404) { logf($"load order: the Release commit has no {ServerOrder.Chargen}, so the server's start points are left as they are"); }
                             catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
                             {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord}, {ServerOrder.SkyrimFiles} or {ServerOrder.Chargen} could not be read: " + e.Message);
+                                return new Outcome("error", $"the Release commit's {ServerOrder.Chargen} could not be read: " + e.Message);
                             }
-                            var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
-                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc), since);
-                            logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
+                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc), since, stale);
+                            logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + (stale.Count > 0 ? $"{string.Join(", ", stale)} changed, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
+                            // The items this order's newly forgotten plugins swap for kept
+                            // ones (#9569): rewritten in the saves once, by the gate's
+                            // Swap-ForgottenForms, between the stop and the start. ONE SHOT:
+                            // this goes once Dev and Main have both run it.
+                            var swaps = ServerOrder.Becomes(droppedDoc, record)
+                                .Where(kv => (order.Forgotten ?? []).Contains(ServerOrder.PluginOf(kv.Key), StringComparer.OrdinalIgnoreCase))
+                                .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).ToList();
+                            if (swaps.Count > 0)
+                            {
+                                if (Gate == null) return new Outcome("failure", $"not applied: the load order takes out {string.Join(", ", swaps.Select(kv => ServerOrder.PluginOf(kv.Key)).Distinct())}, whose items are swapped in the saves by the deploy gate, and this agent runs no gate");
+                                swapLine = $"Swap-ForgottenForms -Server {env} -Swap " + string.Join(",", swaps.Select(kv => kv.Key + "=" + kv.Value));
+                                foreach (var (from, to) in swaps) logf($"load order: every {from} in {env}'s saves becomes {to} while the server is stopped");
+                            }
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                             foreach (var (at, path) in order.Files) plugins[at] = path;
                         }
@@ -423,7 +429,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 voiceIn = "; voice runs it too";
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
-                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts)
+                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts,
+                    beforeStart: swapLine == null ? null : (l, c) => SwapSaves(srv, swapLine, who, l, c))
                 : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");
@@ -445,6 +452,24 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         {
             try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (IOException) { }
         }
+    }
+
+    /// <summary>The one-time swap of a forgotten plugin's items in the saves
+    /// (#9569), run by the gate while the Deployment has the server stopped:
+    /// "" when it is done, otherwise why not, which puts the old files back.
+    /// The run is the gate's and goes on without this agent, so the swap's
+    /// note says it has begun until the gate has answered (#9605).</summary>
+    async Task<string> SwapSaves(Server srv, string line, string who, Action<string> logf, CancellationToken ct)
+    {
+        logf("the saves first: " + line);
+        var unsaid = srv.SavesBegin(line, who, logf);
+        if (unsaid != "") return "the saves were not swapped: " + unsaid;
+        var run = await Gate!.Run(line, TimeSpan.FromMinutes(20), l => { srv.SavesHeard(l, who, logf); logf(l); }, ct);
+        if (run.Ended) srv.SavesEnded(logf);
+        if (!run.Taken) return "the saves were not swapped: " + (run.Lines.LastOrDefault() ?? "the gate did not take the line");
+        if (run.Code != 0) return "the saves were not swapped: " + (run.Lines.LastOrDefault(x => x.StartsWith("STOP", StringComparison.Ordinal)) ?? $"Swap-ForgottenForms ended with exit {run.Code} and gave no reason");
+        if (!run.Lines.Any(x => x.StartsWith("SWAP DONE", StringComparison.Ordinal))) return "the saves were not swapped: Swap-ForgottenForms did not say SWAP DONE";
+        return "";
     }
 
     /// <summary>Fetches a build Release, holds it to its signature, and puts the
@@ -620,6 +645,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         {
             try { File.Delete(exe + ".old"); log("removed the agent an update replaced"); } catch (IOException) { }
         }
+        // A swap the agent ended in the middle of (#9605).
+        foreach (var (env, srv) in servers)
+        {
+            var quoted = new List<string>();
+            void Logf(string s) => log($"{env}: {s}");
+            var id = $"finish-{DateTime.Now:yyyyMMdd-HHmmss}";
+            var why = await srv.FinishSwap("the deploy agent, as it starts", Logf, Quoter(id, quoted, Logf));
+            KeepQuotes(env, id, quoted, Logf);
+            if (why != "") Logf("THE LAST SWAP DID NOT END AND COULD NOT BE PUT BACK: " + why);
+        }
         var state = Path.Combine(cfg.Home, "state");
         if (!Directory.Exists(state)) return;
         foreach (var path in Directory.GetFiles(state, "working*.json").OrderBy(p => p, StringComparer.Ordinal))
@@ -653,17 +688,21 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// environment's turn first, so a restart never cuts an apply short.</summary>
     public async Task Run(CancellationToken ct)
     {
-        await Start(ct);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var envs = cfg.Environments.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
-        // A hotfix's try has a loop of its own (#9810): Dev's and Main's
-        // Deployments never wait behind it, nor an urgent fix behind them.
-        if (TriesHotfixes) envs.Add(HotfixTurn);
-        var turns = envs.ToDictionary(e => e, _ => new SemaphoreSlim(1, 1));
-        var loops = envs.Select(e => Loop(e, turns[e], stop.Token)).Append(UpdateLoop(turns.Values.ToList(), stop.Token)).ToList();
-        if (servers.Count > 0) loops.Add(WindowsRestartLoop(stop.Token));
+        var loops = new List<Task>();
+        // Before Start, which can be a while putting a cut-short swap back:
+        // the gate reads what this one keeps (#10818).
+        if (Content != null) loops.Add(ContentAsksLoop(stop.Token));
         try
         {
+            await Start(ct);
+            var envs = cfg.Environments.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
+            // A hotfix's try has a loop of its own (#9810): Dev's and Main's
+            // Deployments never wait behind it, nor an urgent fix behind them.
+            if (TriesHotfixes) envs.Add(HotfixTurn);
+            var turns = envs.ToDictionary(e => e, _ => new SemaphoreSlim(1, 1));
+            loops.AddRange(envs.Select(e => Loop(e, turns[e], stop.Token)).Append(UpdateLoop(turns.Values.ToList(), stop.Token)));
+            if (servers.Count > 0) loops.Add(WindowsRestartLoop(stop.Token));
             // The first to end is the update loop with a newer agent in place
             // (RestartException), or all of them when the service stops.
             var first = await Task.WhenAny(loops);
@@ -839,6 +878,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{turn} deployment {d.Id}: {s}"); }
         var quoted = new List<string>();
         var quote = Quoter(d.Id.ToString(), quoted, Logf);
+        var answered = false;
         Files.WriteWhole(StatePath(turn), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), turn, Records.UtcNow())));
         try
         {
@@ -856,9 +896,11 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // On dev's page of deploy logs: the live server's folder is not
             // written to by a try.
             var url = PublishLog(DevEnv, d.Id.ToString(), lines);
-            await gh.SetStatus(d.Id, outc.State, outc.Summary, url, ct);
+            await gh.SetStatus(d.Id, outc.State, outc.Summary, url, CancellationToken.None);
+            answered = true;
         }
-        finally { File.Delete(StatePath(turn)); }
+        // As in Apply: a try stopped part way is answered at the next start.
+        finally { if (answered || !ct.IsCancellationRequested) File.Delete(StatePath(turn)); }
     }
 
     /// <summary>The Release an environment runs, by its newest Deployment that
@@ -874,11 +916,29 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         return "";
     }
 
-    /// <summary>The asks to Content that have an answer, so each is read from
-    /// GitHub once and a pass can look past the newest few: true for an ask
-    /// for main that a newer one stood for, marked inactive and never applied.
-    /// An answered Deployment never goes back to unanswered.</summary>
-    readonly Dictionary<long, bool> contentAnswered = new();
+    ContentAsks? contentAsks;
+    /// <summary>What is known of the asks to Content, kept in a file for the
+    /// gate as well (#10818).</summary>
+    public ContentAsks Asks => LazyInitializer.EnsureInitialized(ref contentAsks, () => new ContentAsks(gh, cfg, log));
+
+    /// <summary>Reads the asks for the gate's file each pollSeconds. It takes
+    /// no environment's turn: a content build holds its own for as long as it
+    /// runs, and a trial has its turn at the gate right after one.</summary>
+    async Task ContentAsksLoop(CancellationToken ct)
+    {
+        string said = "";
+        while (!ct.IsCancellationRequested)
+        {
+            try { await Asks.Read(ct); said = ""; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception e)
+            {
+                var s = $"{ContentAsks.Name}, which the gate reads, stays as it was: {e.Message}";
+                if (s != said) { said = s; log(s); }
+            }
+            try { await Task.Delay(TimeSpan.FromSeconds(cfg.PollSeconds), ct); } catch (OperationCanceledException) { return; }
+        }
+    }
 
     /// <summary>The content build's asks (#6879). The newest ask for main's
     /// build stands for every older one, which are marked inactive: the gate
@@ -887,18 +947,22 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// content put main's build behind every queued merge's asked before it,
     /// and on a busy evening no release got its content. Each ask for a
     /// queued merge or a hotfix is its own, since each merge group and each
-    /// hotfix (#9810) waits on its own commit's build. The oldest ask left
-    /// unanswered is applied, one a pass.</summary>
+    /// hotfix (#9810) waits on its own commit's build. An ask for a queued
+    /// merge the queue no longer holds is answered in the same pass, unbuilt:
+    /// its merge group is gone and nobody waits on it, and answering one a
+    /// pass made each cost the agent's whole wait between passes (#10713: five
+    /// such asks took 8:59 to 9:04 AM on 28 Dec while a release waited). The
+    /// oldest ask left unanswered is applied, one a pass.</summary>
     async Task PassContent(string env, CancellationToken ct)
     {
         var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 100, ct);
         var open = new List<Deployment>();
         foreach (var d in deps)
         {
-            if (contentAnswered.ContainsKey(d.Id)) continue;
+            if (Asks.HasAnswer(d.Id)) continue;
             var states = await gh.Statuses(d.Id, ct);
             if (states.Count == 0) open.Add(d);
-            else contentAnswered[d.Id] = states.All(s => s.State == "inactive");
+            else Asks.Found(d.Id, states);
         }
         if (open.Count == 0) return;
         // Newest first, as GitHub lists them, answered or not.
@@ -908,11 +972,25 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             await gh.SetStatus(d.Id, "inactive", $"not applied: deployment {newestMain!.Id} came after it and builds main as it is", "", ct);
             log($"{env}: deployment {d.Id} is older than {newestMain!.Id} and was never applied; marked inactive");
             open.Remove(d);
-            contentAnswered[d.Id] = true;
+            Asks.Gave(d.Id, inactive: true);
+        }
+        if (open.Count == 0) return;
+        var gone = open.Where(d => ContentBuild.QueuedCommit(d.Payload) != "").ToList();
+        if (gone.Count > 0)
+        {
+            var heads = await gh.QueueHeads(ct);
+            foreach (var d in gone.Where(d => !heads.Contains(ContentBuild.QueuedCommit(d.Payload))))
+            {
+                var c = ContentBuild.QueuedCommit(d.Payload);
+                await gh.SetStatus(d.Id, "inactive", $"not built: the merge queue no longer holds {Short(c)}, so its merge group waits on nothing", "", ct);
+                log($"{env}: deployment {d.Id} asks for the queued merge {Short(c)}, which the merge queue no longer holds; marked inactive, unbuilt");
+                open.Remove(d);
+                Asks.Gave(d.Id, inactive: true);
+            }
         }
         if (open.Count == 0) return;
         var place = newestMain?.Id ?? 0;
-        foreach (var d in deps.Where(d => !ContentBuild.IsOwnCommit(d.Payload)).Skip(1).TakeWhile(d => contentAnswered.GetValueOrDefault(d.Id))) place = d.Id;
+        foreach (var d in deps.Where(d => !ContentBuild.IsOwnCommit(d.Payload)).Skip(1).TakeWhile(d => Asks.WasStoodFor(d.Id))) place = d.Id;
         await Apply(env, open.OrderBy(d => d.Id == newestMain?.Id ? place : d.Id).First(), ct);
     }
 
@@ -965,10 +1043,13 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{env} deployment {d.Id}: {s}"); }
         var quoted = new List<string>();
         var quote = Quoter(d.Id.ToString(), quoted, Logf);
+        var answered = false;
         Files.WriteWhole(StatePath(env), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), env, Records.UtcNow())));
         try
         {
             await gh.SetStatus(d.Id, "in_progress", "the deploy agent on the box is applying this", "", ct);
+            // Before the gate is asked for the build (ContentAsks).
+            if (cfg.Environments[env].Kind == ContentBuild.Kind) Asks.Gave(d.Id, inactive: false);
             Logf($"deploy agent {version} on {Host}, deployment {d.Id} of {Short(d.Sha)} by {d.Creator?.Name}");
             Outcome outc;
             var tag = "";
@@ -995,7 +1076,6 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                     else
                     {
                         outc = await ApplyRelease(env, tag, d.Sha, $"deployment-{d.Id}", Logf, quote, ct, botPass: !approved, after: Gate != null && servers.ContainsKey(env) ? after : null);
-                        if (outc.State == "success" && env == DevEnv && Gate != null) outc = await LoadOrder(env, d.Sha, outc, Logf, ct);
                         // The steps after a deploy (#5186) once the Release is
                         // wholly in, load order and all, before it is said.
                         if (outc.State == "success" && after.Count > 0)
@@ -1021,8 +1101,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // What became of each step after the deploy, for after-deploy.yml,
             // which files the in-game checks and says a failed step on its issue.
             if (steps.Count > 0 && servers.TryGetValue(env, out var stepsSrv)) Records.PublishSteps(stepsSrv, d.Id.ToString(), d.Sha, steps);
-            await gh.SetStatus(d.Id, outc.State, summary, url, ct);
-            if (outc.State == "success" && !content) await LeaveNews(env, tag, d, ct);
+            await gh.SetStatus(d.Id, outc.State, summary, url, CancellationToken.None);
+            answered = true;
+            if (outc.State == "success" && !content) await LeaveNews(env, tag, d, CancellationToken.None);
             // The parity check reads the box as it is now, so it runs once the
             // Deployment is in and said; what it finds never changes how the
             // Deployment went, and its lines join the same log.
@@ -1032,7 +1113,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 PublishLog(env, d.Id.ToString(), lines);
             }
         }
-        finally { File.Delete(StatePath(env)); }
+        // Stopped before it was answered, the note stays, and the next start
+        // answers it (Start). Until #10700 it went, and GitHub said in
+        // progress for good.
+        finally { if (answered || !ct.IsCancellationRequested) File.Delete(StatePath(env)); }
     }
 
     // ---- after a dev Deployment ------------------------------------------------
@@ -1040,79 +1124,6 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// <summary>A verb's lines go into the deploy log, which the dev server's
     /// resources port serves to anybody, so addresses are taken out first.</summary>
     static Action<string> Redacted(Action<string> logf) => l => logf(Server.Redact([l]).First());
-
-    sealed record LoadOrderState(string Commit, string Moved);
-    string LoadOrderPath(string env) => Path.Combine(cfg.Home, "state", $"load-order-{env}.json");
-
-    /// <summary>The commit whose records dev's load order and plugins were
-    /// last moved to by this agent, or "" when it has not done it yet.</summary>
-    string LoadOrderCommit(string env)
-    {
-        try
-        {
-            var p = LoadOrderPath(env);
-            return File.Exists(p) ? JsonSerializer.Deserialize<LoadOrderState>(File.ReadAllBytes(p))?.Commit ?? "" : "";
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return ""; }
-    }
-
-    /// <summary>Dev's load order and plugins, moved to what the Deployment's
-    /// commit records when that commit changed one of LoadOrderPaths since
-    /// the last move (or when that cannot be told): the gate's
-    /// Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -At, the tested
-    /// path a person runs with Box-Run, which sends nothing of the gamemode
-    /// and moves the order only when main's records of it are the
-    /// Deployment's commit's (#6166). The gamemode is already in when this
-    /// runs, so a move that does not happen leaves it in and says the
-    /// plugins are not, first, where the Deployment's 140 characters show it.</summary>
-    async Task<Outcome> LoadOrder(string env, string commit, Outcome applied, Action<string> logf, CancellationToken ct)
-    {
-        var since = LoadOrderCommit(env);
-        if (since == commit) return applied;
-        List<string>? changed = null;
-        if (since != "")
-        {
-            try
-            {
-                changed = await gh.ChangedPaths(since, commit, ct);
-                // #10127. A compare stops at 300 files. Two small listings
-                // still prove whether the committed order inputs are identical.
-                if (changed == null)
-                {
-                    var before = await gh.RecordBlobs(since, ct);
-                    var after = await gh.RecordBlobs(commit, ct);
-                    changed = LoadOrderPaths.Where(p => !before.TryGetValue(p, out var oldBlob) ||
-                        !after.TryGetValue(p, out var newBlob) || oldBlob != newBlob).ToList();
-                }
-            }
-            catch (Exception e) when (e is GitHubException or HttpRequestException or JsonException or InvalidDataException) { logf("load order: the change since " + Short(since) + " could not be read (" + e.Message + "), so it is moved to be sure"); }
-        }
-        var touched = changed?.Where(p => LoadOrderPaths.Contains(p, StringComparer.Ordinal)).Distinct().ToList();
-        if (touched != null && touched.Count == 0)
-        {
-            logf($"load order: nothing it is made from changed since {Short(since)}; dev keeps its order and plugins");
-            Files.WriteWhole(LoadOrderPath(env), JsonSerializer.SerializeToUtf8Bytes(new LoadOrderState(commit, Records.UtcNow())));
-            return applied;
-        }
-        logf(since == "" ? "load order: this agent has not moved dev's order yet, so it is moved to this commit's records"
-            : touched == null ? $"load order: what changed since {Short(since)} is not known in full, so dev's order and plugins are moved to this commit's records"
-            : $"load order: {string.Join(", ", touched)} changed since {Short(since)}, so dev's order and plugins are moved to this commit's records");
-        var line = LoadOrderLineAt(commit);
-        logf("load order: the gate's " + line);
-        // The gate runs one verb at a time; a verb already running is waited
-        // for (up to its 45 minutes and a little more) by the connect.
-        var run = await Gate!.Run(line, TimeSpan.FromMinutes(50), Redacted(logf), ct);
-        // Main moved the order past this commit: not moved, and not recorded
-        // as moved, so the next Deployment compares from the last move and
-        // moves it to its own commit's records.
-        if (run.Lines.Any(l => l.Contains(NotThisOrder, StringComparison.Ordinal)))
-            return new Outcome("failure", $"the plugins are not this Release's: main has moved the load order past {Short(commit)}, the next Deployment moves it; {applied.Summary}");
-        if (run.Code != 0)
-            return new Outcome("failure", $"the plugins are not in: the load order move ended with {run.Code}, the log says why; {applied.Summary}");
-        // The order is this commit's whichever commit of main the gate ran.
-        Files.WriteWhole(LoadOrderPath(env), JsonSerializer.SerializeToUtf8Bytes(new LoadOrderState(commit, Records.UtcNow())));
-        return applied with { Summary = applied.Summary + "; load order moved" };
-    }
 
     /// <summary>The one issue the parity check keeps.</summary>
     public const string ParityTitle = "The box is not as records/prod-parity.json says";

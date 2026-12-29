@@ -70,7 +70,7 @@ marks that say a step was already done.
 
 We keep the items, spells and shouts you mark as favourites, your emote
 wheel, the buildings you can enter, your pet, the quests you finished,
-your titles and renown.
+the world event whose work you took, your titles and renown.
 
 Your purse records your last 30 changes in gold, including the amount,
 balance, time, reason and who else was involved when known. For each of
@@ -188,12 +188,6 @@ report or a ban about that session rests on:
   report of it, which can name your Windows version, processor, graphics card
   and memory, what the game was doing when it went down and the mods it had
   loaded. The full crash snapshot beside it stays on your PC.
-- **thornswood-outfit.log**, how the game put your character's pack and
-  clothes on at each login and character switch: every step of that check,
-  your character's position, place and race as numbers, the place the server
-  put them, and, while the check was still waiting, which pieces of the pack
-  or which worn pieces it was waiting for, by their number in the game's
-  data and how many, never a name.
 - **thornswood-front.log**, the game's menus and panels: your profile and
   character names, the server it connected to, the names of things you
   looked at or used, what you pressed in its panels, any error, and lines
@@ -357,6 +351,12 @@ until 24 September 2026, and both are served from here now.
   came from, beside the Discord account it signed in as. It keeps nothing
   older than 30 days: the server checks every hour and deletes each line as
   it passes 30 days. Staff read it to look into a fault or a report.
+- **A game server's crash dump** is a small file Windows writes when a game
+  server crashes: which code was running, and the short stretch of memory
+  each of its threads was working in. That stretch can hold a scrap of what
+  was passing through at that moment, such as an address, a name or a line
+  of chat. It is not the server's whole memory. Only the people who run the
+  machine can open it, to find what crashed, and it is deleted after 30 days.
 - **The site's, voice's, gamemode's and bot's own logs** (site.log, voice.log,
   thornswood.log and bot.log) record what each service did, with profile
   numbers, character names and some Discord ids, never an address. Nothing in

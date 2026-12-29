@@ -41,7 +41,8 @@ the stall go.
 The keeper's panel has their pack beside the stall. Pick a piece, say how many,
 name a price and press Lay it out. The pieces leave the pack, and are on
 the stall once the pack is saved without them, in a moment. Gold is never laid out; gold is a price. Worn pieces are not
-offered.
+offered. Every other piece is, however many different things the pack holds
+([#10884](https://github.com/ThornswoodRP/Thornswood/issues/10884)).
 
 A price is for one piece, and it is either:
 
@@ -79,6 +80,10 @@ saved that way the keeper is told in their chat what sold, and the price
 goes into the keeper's pack, because the keeper is standing there. A
 buyer's pack that was not saved with the sale puts the piece back on the
 stall, and nothing was bought.
+
+Buy sells only at the price the buyer was shown. When the keeper has
+changed it since the buyer opened the stall, the buy is refused with the
+new price, and nothing moves until the buyer presses Buy again.
 
 A stall can sell while its keeper is away. The price waits in the durable stall register until the keeper's pack can receive it. A goods price shows the buyer how many they carry.
 

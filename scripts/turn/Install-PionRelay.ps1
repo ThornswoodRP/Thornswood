@@ -1,7 +1,8 @@
 <# Run locally on the Windows game VPS only, after reviewed cutover proof.
    Stage creates a disabled isolated task/package. Main activation requires
    the exact protected Main deployment, after Dev media acceptance.
-   MoveLauncher puts a stopped relay's task on the current service launcher.
+   MoveLauncher puts a stopped relay's task on the current service launcher
+   and this checkout's scripts in its ops folder.
    It does not change the voice issuer. That is a separate drained transaction. #>
 [CmdletBinding()]
 param([Parameter(Mandatory)][ValidateSet('Stage','Verify','Activate','Stop','MoveLauncher')][string]$Step,
@@ -56,8 +57,7 @@ if($Step -eq 'Stage'){
  [void][IO.Directory]::CreateDirectory((Join-Path $root 'runtime'))
  foreach($file in 'thornswood-turn.exe','package.json','go.sum','LICENSES.txt'){Copy-Item -LiteralPath (Join-Path $PackageDirectory $file) -Destination (Join-Path $root ('runtime/'+$file))}
  foreach($name in 'ops','private','logs'){[void][IO.Directory]::CreateDirectory((Join-Path $root $name));Set-PionDirectoryAcl (Join-Path $root $name) $sid -Writable:($name -eq 'logs')}
- foreach($name in 'PionHost.ps1','PionPolicy.ps1','PionPackage.ps1','Run-Pion.ps1','Run-Pion.js'){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $root ('ops/'+$name))}
- Copy-Item -LiteralPath (Join-Path $repo 'scripts/vps/Server-Log.js') -Destination (Join-Path $root 'ops/server-log.js')
+ $null=Copy-PionOperations $repo $root
  Copy-Item -LiteralPath (Join-Path $repo 'records/turn/pion-windows.json') -Destination (Join-Path $root 'pion-pin.json')
  Copy-Item -LiteralPath (Join-Path $repo 'records/turn/relay-policy.json') -Destination (Join-Path $root 'relay-policy.json')
  $key=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
@@ -92,12 +92,13 @@ if($Step -eq 'MoveLauncher'){
  if(Test-Path -LiteralPath (Get-ThornswoodHoldFile -Target $r.taskName)){throw 'The relay already has a hold; coordinate its owner.'}
  if(Get-NetFirewallRule -PolicyStore localhost -Name $ruleName -ErrorAction SilentlyContinue){throw 'The relay still has its ingress rule. Run -Step Stop first.'}
  if(Get-NetUDPEndpoint -LocalPort $r.udpPort -ErrorAction SilentlyContinue){throw 'The relay port still has a listener. Run -Step Stop first.'}
- $move=Move-PionRelayLauncher $r.taskName $root $state.taskSid
- @{role=$Role;moved=$move.moved;from=$move.from;to=$move.to;ownerSha256=$move.ownerSha256;disabled=$true;issuerChanged=$false} | ConvertTo-Json -Compress
+ $move=Move-PionRelayLauncher $r.taskName $root $state.taskSid $repo
+ @{role=$Role;moved=$move.moved;scripts=$move.scripts;from=$move.from;to=$move.to;ownerSha256=$move.ownerSha256;disabled=$true;issuerChanged=$false} | ConvertTo-Json -Compress
  exit
 }
 $task=Get-ScheduledTask -TaskName $r.taskName
 $owner=Assert-PionRelayTask $task $root $state.taskSid
+Assert-PionOperations $repo $root
 if($Step -eq 'Verify'){
  if(-not $SourceCommit -or -not $PackageHash -or $state.operationsCommit -cne $SourceCommit -or $state.packageHash -cne $PackageHash){throw 'Explicit stage verification needs its exact retained source and package hash.'}
  if($task.Settings.Enabled -or [string]$task.State -cne 'Disabled'){throw 'The retained stage is not disabled.'}

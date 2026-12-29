@@ -181,6 +181,8 @@ function needsRig() {
   const g = {};
   const timers = [];
   const fake = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -303,6 +305,8 @@ function needsRig() {
   const INN_CHAIR = 0x00c00001;
   refs[INN_CHAIR] = { baseDesc: CHAIR, worldOrCellDesc: 'inn:X.esm', pos: [500, 0, 0] };
   const mp = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }

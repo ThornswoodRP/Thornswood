@@ -50,7 +50,6 @@ WHAT IT PUTS IN THE PLUGIN
      Left alone: actors a later plugin already deleted, actors that are
      already disabled with no enable parent and no active script. Authored
      bodies include dead placements and props using a reviewed corpse model.
-     The two surviving mod quest connections use satchels (#8610).
 
   1b. Every kept placed actor that takes its traits from a leveled list
      places the one creature the catalogue picked for it (#7482, Patrick's B
@@ -144,7 +143,9 @@ WHAT IT PUTS IN THE PLUGIN
      its edit of it undone. Each of those is listed in the manifest
      (floorItems.heldByServer) and in the HELD_BY_SERVER table this
      writes (game/gamemode-tables, #5191), and the server holds it disabled
-     itself, the way it holds the three chopping blocks (#495). A cut living
+     itself, the way it holds the three chopping blocks (#495). Only a kind
+     of reference the server makes can be held that way (#10580): one it
+     never makes, a static body model for one, stops the build by name. A cut living
      actor in such a place is held off the same way (refs.heldByServer).
      A body placed dead has no server actor, so it uses the checked copy of
      the place from below, like a kept actor (#8886, #10119).
@@ -176,6 +177,13 @@ WHAT IT PUTS IN THE PLUGIN
      its own record would win over a change there. A property the script
      does not carry is added, one it carries is changed, one of another type
      stops the build, and so does a script the quest does not have.
+
+  7b. The scripts the policy takes off a mod quest (questScriptsOff, #8189),
+     each the winning record without that one script. Playable Rieklings'
+     two race controller quests name RieklingRaceController, which the mod
+     does not ship, so the server said on every load that it was not found.
+     Every other script on the quest, and every other field, stays as it is.
+     A quest that no longer names the script stops the build.
 
   8. The recipes game/data/recipes.json moved to their trade's bench
      (movedFrom on a row, TRADE_BENCHES in scripts/dev/Build-RecipeTable.ps1,
@@ -268,16 +276,6 @@ WHAT IT PUTS IN THE PLUGIN
       seams have them. A host piece that moved since it was measured stops
       the build: the table is measured again.
 
-  10d. The scenery sacks open (#9500; Patrick, 20 Dec 2026, page answer A
-      on q-9500-scenery-sacks). JK's Skyrim places two static sacks,
-      XJKsacklargeMorthal and XJKlargesackflat, that look like the
-      container sacks beside them and could not be opened, and JK's
-      Dawnstar counterweights are two more (#9650; Patrick, 22 Dec 2026, page
-      answer A on q-9650-counterweight-sacks). Every placed one, wherever it
-      stands, is carried here as its winning placement exactly, with the
-      container that draws its sack (SCENERY_SACKS) as its base, so it is an
-      empty sack that opens. Barrels and crates stay scenery.
-
   10e. The Dwemer wreckage a Miner breaks scrap off (#8415; Patrick, 7 Dec
       2026, A on q-8415-dwemer-scrap). game/data/dwemer-wreckage.json,
       measured by scripts/dev/Measure-DwemerWreckage.js, holds each one:
@@ -298,22 +296,14 @@ WHAT IT PUTS IN THE PLUGIN
       stands raised behind the lever that opens its hatch. The draugr
       stand under those markers, so the catalogue is told of them too.
 
-  10g. The Dawnstar Sanctuary is open to everyone (#9516; Patrick, 20 Dec
-      2026, page answer B). Its black door starts switched off behind a
-      talking door that asks for the Dark Brotherhood's passphrase, and only
-      their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
-      switches the black door on and the talking door off, as those quests
-      leave them.
-
-  10h. What a city mod took away stays away (#9524). Capital Windhelm
-      switches Windhelm's old fire brazier off where its dragon statue
-      stands, and Embers XD, loading later, copies it back on, so its coals
-      hung over the statue. kept_switch_offs.py carries the winning copy
-      switched off, and stops when the reference is no longer what was read.
-
   10i. The pine growing through the paving outside Solitude (#9520).
       kept_switch_offs.py switches off only Update.esm's fcc and checks
       both it and the road it grew through before doing so.
+
+  10j. A gate only a quest opens stands open (#9953). In a dozen dungeons the
+      way on is shut by a gate that no lever, key or fight opens, only a
+      quest step 2 stops, such as the door to Geirmund's Hall's end chest.
+      quest_gates.py carries each so that its way is open.
 
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
@@ -364,6 +354,39 @@ WHAT IT PUTS IN THE PLUGIN
       CreatureDialogueDragon quest) is copied with only its quest changed,
       to one that never runs (SILENT_QUEST), so the quest's roars stay. A
       topic there with both kinds of line stops the build, to be decided.
+
+  15. Frost slows by a third (#10536; Patrick, 27 Dec 2026). Odin slows
+      whoever its frost spells strike by half, through one script whose
+      number is on each effect (ODN_Slow_Script, ODN_SpeedDelta -50), and a
+      frost weapon and a vampire's ice storm slow by half through Skyrim's
+      own value effect, whose number is in every enchantment and spell that
+      has it. Every winning effect with that script is copied with its
+      number changed and nothing else, and those two value effects
+      (VALUE_FROST_SLOWS) become that same script effect, with its
+      conditions after any of their own (Dawnguard's leaves dragons alone),
+      so one number holds for every frost slow. Each also ends
+      an earlier one as it lands (Dispel Effects, by their keyword
+      MagicSlow), so two blows in a row slow no more than one. The server
+      runs the script (skymp, #9919) and holds the slow on whoever was
+      struck.
+
+  16. A mage's summons last, and a new mage can cast every Novice spell
+      (#10542; Patrick's page, 27 Dec 2026). A familiar went after a
+      minute and cost 107 of a new mage's 100 magicka, so nobody could
+      cast it at all. Read here are the spells a tome teaches (a book
+      with the Teaches Spell flag): those are the ones people learn. In
+      each, an effect that summons a creature, raises the dead or binds a
+      weapon and that ends before SUMMON_SECONDS lasts that long; one with
+      no end, or a later one, is left. So is a spell whose own text never
+      gives its length: Odin's Flaming Familiar runs at an enemy and
+      bursts within six seconds, an attack and not a companion. A Novice
+      spell (its half cost perk, or failing that its effects' skill level,
+      as spell-tomes.ts ranks it) that costs over NOVICE_COST is brought down to it. The game
+      works a spell's price out from its effects' lengths unless the
+      spell carries the Manual Cost flag, so every spell changed here
+      carries it, with the price it had or the new one: three minutes of
+      familiar never costs more than one did. The game's own spell text
+      fills in the time itself.
 
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
@@ -445,7 +468,7 @@ WHAT IT WRITES
   stops and every quest it keeps, and every place it gives a hold, with the
   parent or location it had before, and the floor items it switches off,
   counted by type and by the plugin that won each, with the cells only they
-  needed (#2791 reads those). tests/test-2468-last-plugin.js holds the two
+  needed (#2791 reads those). game/tests/test-2468-last-plugin.js holds the two
   together on every build, without the game, game/tests/test-2551-place-holds.js
   the place holds and tests/test-3077-floor-items.js the floor items, each
   reading the plugin's records where a machine has the game to make it from
@@ -477,7 +500,7 @@ HOW IT REACHES PEOPLE
              running this again, never shipping a plugin that would undo it.
 
   The catalogue lists it in the servers' load order and the gamemode no longer
-  hands the server a cut list of its own; tests/test-2468-last-plugin.js holds
+  hands the server a cut list of its own; game/tests/test-2468-last-plugin.js holds
   that coupling both ways.
 
 Usage:
@@ -517,12 +540,12 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts', 'dev'))
 import bsa  # noqa: E402  (the repository's archive reader)
 import gamemode_tables  # noqa: E402  (where a table the gamemode reads is written, #5191)
 import riftweald  # noqa: E402 (the exact retired TG07 door and bar contract)
-import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overrides)
+import claimable_doors  # noqa: E402 (three individually reviewed XLOC-only overrides)
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import kolbjorn_dig  # noqa: E402 (Kolbjorn Barrow as its dig leaves it, #9740)
-import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
 import kept_switch_offs  # noqa: E402 (what a city mod took away stays away, #9524)
+import quest_gates  # noqa: E402 (the gates only a stopped quest opens, #9953)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
 import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
@@ -541,12 +564,6 @@ HARMUGSTAHL_CHEST = ('skyrim.esm', 0x0C89B6)
 HARMUGSTAHL_CHEST_BASE = ('skyrim.esm', 0x02065D)
 HARMUGSTAHL_CHEST_LIGHT = ('skyrim.esm', 0x0668F2)  # DefaultCandleLight01_Desat
 HARMUGSTAHL_CHEST_LIGHT_ID = 0xFF0
-# The collision box before Harmugstahl's last gate, and the gate's activator
-# the server disables when the four-lever puzzle is solved (#8609).
-HARMUGSTAHL_COLLISION = ('skyrim.esm', 0x0D45E7)
-HARMUGSTAHL_COLLISION_BASE = ('skyrim.esm', 0x000021)  # CollisionMarker
-HARMUGSTAHL_LAST_GATE = ('skyrim.esm', 0x08C3F1)
-HARMUGSTAHL_LAST_GATE_BASE = ('skyrim.esm', 0x079986)  # TrapLinker
 FOLGUNTHUR = ('skyrim.esm', 0x015280)
 DAYNAS_BODY = ('skyrim.esm', 0x0861A1)
 DAYNAS_BASE = ('skyrim.esm', 0x04CEDF)
@@ -575,42 +592,6 @@ THRONES = [
     (('skyrim.esm', 0x05E511), 'SOVThrone01'),
     (('dawnguard.esm', 0x019A7D), 'DLC1HarkonThroneFurniture'),
 ]
-# Scenery sacks open (Patrick, 20 Dec 2026, page card q-9500-scenery-sacks,
-# answer A, #9500): "make every scenery sack of those two JK's kinds an
-# ordinary empty sack that opens, wherever it stands", and barrels and crates
-# stay scenery. JK's Skyrim places two static sacks (measured on the box that
-# day, main 47408f7a9): XJKsacklargeMorthal draws XJKMiscSackLargeFlat01.nif,
-# JK's own copy of its container XJKMiscSackLargeFlat01, and XJKlargesackflat
-# draws MiscSack02LargeFlat.nif, Skyrim's container MiscSack02LargeFlat. A
-# static cannot be opened, so the sack outside the Moorside Inn and the one
-# by the Morthal guard house looked like every sack beside them and did
-# nothing. Each placed one is carried here as the same placement with the
-# container as its base. Every container outside a dungeon holds nothing
-# the world put there (the spoils block, #3078), so each is an empty sack.
-# JK's Dawnstar counterweights (Patrick, 22 Dec 2026, page answer A on
-# q-9650-counterweight-sacks, #9650: "Yes, they open as empty sacks") are two
-# more JK's static sacks, measured on the box that day: XJKcounterweightSackSnow
-# (32 placed: 18 on Dawnstar's docks, 14 in Dawnstar's ship,
-# XJKDawnstarShipInterior) draws the Morthal sack's own
-# XJKMiscSackLargeFlat01.nif, and XJKcounterweightSack2Snow (5 placed: 4 on the
-# docks, 1 in the ship) draws XJKMiscSackLargeFlat02.nif, the
-# mesh JK's own ship sack draws with the bounds of Skyrim's MiscSackLargeFlat02,
-# within a unit. JK's typed the two counterweights
-# much wider bounds than their meshes, so a sack is matched to its container
-# by the mesh it draws, not by its bounds. Each row is (static, its EDID, the
-# mesh it draws, container, its EDID, the mesh it draws), each as measured; a
-# placement keeps its place, turn and scale, so the sack stands exactly where
-# the static stood.
-SCENERY_SACKS = [
-    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
-     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
-    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif',
-     ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif'),
-    (('jks skyrim.esp', 0x001BAF), 'XJKcounterweightSackSnow', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
-     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
-    (('jks skyrim.esp', 0x001BDB), 'XJKcounterweightSack2Snow', 'Clutter\\Containers\\XJKMiscSackLargeFlat02.nif',
-     ('skyrim.esm', 0x097F6E), 'MiscSackLargeFlat02', 'Clutter\\Containers\\MiscSackLargeFlat02.nif'),
-]
 # No children's beds (Patrick, 20 Dec 2026, page card q-9509-child-beds,
 # answer A: "NO ABOSULTLY NO CHILDREN"S BED", #9509). Skyrim's child beds are
 # the adult beds' own models: every FURN whose EDID names BedChild (read out
@@ -634,10 +615,26 @@ RIEKLING_ABILITY = ('playable rieklings.esp', 0x65A7)
 # A magic effect's DATA (#9538): its associated item (a summon's creature)
 # and its archetype, by their offsets, and the two archetypes this reads.
 MGEF_DATA_SIZE = 152
+MGEF_FLAGS = 0x00
 MGEF_ASSOCIATED = 0x08
 MGEF_ARCHETYPE = 0x40
+MGEF_ACTOR_VALUE = 0x44
 SUMMON_CREATURE = 18
 SCRIPT_EFFECT = 1
+# What item 16 reads and writes (#10542): the two archetypes beside a summon
+# that end with their spell, the length each lasts, half of a new mage's 100
+# magicka, where an effect keeps its base cost and its skill level, a spell's
+# Manual Cost flag, and a book's Teaches Spell flag.
+BOUND_WEAPON = 17
+REANIMATE = 22
+SUMMON_SECONDS = 180
+NOVICE_COST = 50
+MGEF_BASE_COST = 0x04
+MGEF_SKILL_LEVEL = 0x28
+SPELL_MANUAL_COST = 0x1
+BOOK_TEACHES_SPELL = 0x04
+SCHOOL_PERK = re.compile(r'(?:Alteration|Conjuration|Destruction|Illusion|Restoration)'
+                         r'(Novice|Apprentice|Adept|Expert|Master)', re.I)
 RIEKLING_SPEED_EFFECT = ('playable rieklings.esp', 0x2C670)
 RIEKLING_PASSIVE_SPEED = 5.0
 MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
@@ -671,6 +668,21 @@ FORM_VERSION = 44
 NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
                          0x0000000F, 0, 0, 0, -1)
 
+# Frost's slow (#10536), in points of a person's speed, 100 whole. The
+# script and its number on an effect (VMAD: the name's length, the name, a
+# float's type and state), the effect whose script and conditions the two
+# value effects take, and those two, as read on 27 Dec 2026.
+FROST_SLOW = -33.0
+SLOW_SCRIPT = b'ODN_Slow_Script'
+SLOW_PROPERTY = struct.pack('<H', 14) + b'ODN_SpeedDelta' + b'\x04'
+FROST_SLOW_MODEL = ('skyrim.esm', 0x0B729F)
+VALUE_FROST_SLOWS = {('skyrim.esm', 0x0B72A0): b'FrostSlowFFContact',
+                     ('dawnguard.esm', 0x014CC7): b'DLC1FrostSlowFFAimed'}
+VALUE_ARCHETYPES = (0, 34)
+DISPEL_EFFECTS = 0x100
+MAGIC_SLOW = ('skyrim.esm', 0x0B729E)
+SPEED_MULT = 30
+
 # A vanilla quest step 2 stops, DialogueGeneric: a topic moved to it can say
 # nothing (#9995).
 SILENT_QUEST = ('skyrim.esm', 0x013EB3)
@@ -681,7 +693,7 @@ SILENT_QUEST = ('skyrim.esm', 0x013EB3)
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'ARMO', b'CONT', b'FURN', b'NPC_', b'ALCH', b'COBJ',
+GROUP_ORDER = [b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'ARMO', b'CONT', b'FURN', b'WEAP', b'NPC_', b'ALCH', b'COBJ',
                b'CELL', b'WRLD', b'DIAL', b'QUST', b'MESG', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
@@ -1132,6 +1144,25 @@ FIELDS = {
         'dlstrings': {b'DESC'},
         'drop': set(),
     },
+    # A weapon given the damage the crafting comparison sets (#4558), by
+    # xEdit's weapon definition (wbDefinitionsTES5, WEAP): its enchantment,
+    # equip slot, bash and block sounds, pick up and put down sounds, impact
+    # set, first person model, attack, idle and equip sounds and template are
+    # form ids; CRDT carries its critical spell at byte 16 in Special Edition's
+    # 24 byte form, and MODS names texture sets as an armour's MO2S does. Its
+    # MODL is a model path, not an addon. A weapon that can be destroyed (DEST
+    # and the rest) carries fields this does not know, and stops the build.
+    b'WEAP': {
+        'fid': {b'EITM', b'ETYP', b'BIDS', b'BAMT', b'YNAM', b'ZNAM', b'INAM', b'WNAM', b'SNAM', b'XNAM',
+                b'NAM7', b'TNAM', b'UNAM', b'NAM9', b'NAM8', b'CNAM'},
+        'array': {b'KWDA'},
+        'structs': {b'CRDT': (24, (16,))},
+        'swaps': {b'MODS'},
+        'plain': {b'EDID', b'OBND', b'MODL', b'MODT', b'EAMT', b'KSIZ', b'DATA', b'DNAM', b'VNAM', b'NNAM'},
+        'strings': {b'FULL'},
+        'dlstrings': {b'DESC'},
+        'drop': set(),
+    },
     # Since #9509 every child bed is a copy of its adult bed, so the table is
     # xEdit's whole furniture definition (wbDefinitionsTES5, FURN): the
     # interaction keyword, associated spell (NAM1) and each marker's keyword
@@ -1217,9 +1248,9 @@ FIELDS = {
         'drop': set(),
     },
     b'SPEL': {
-        'fid': {b'ETYP', b'EFID'},
-        'array': set(),
-        'plain': {b'EDID', b'OBND', b'EFIT'},
+        'fid': {b'ETYP', b'EFID', b'MDOB'},
+        'array': {b'KWDA'},
+        'plain': {b'EDID', b'OBND', b'EFIT', b'KSIZ', b'CIS1', b'CIS2'},
         'strings': {b'FULL'},
         'dlstrings': {b'DESC'},
         'drop': set(),
@@ -1554,6 +1585,35 @@ def actors_held_by_server(actors, in_blocked_place):
     # (WorldState::AttachEspmRecord, #10119). Leave those in actors so
     # step 6 checks the cell or world from below, as for kept actors.
     return [e for e in actors if not (e.flags & 0x200) and in_blocked_place(e)]
+
+
+# What the server makes of a placed reference (WorldState::AttachEspmRecord
+# in the engine fork, #10580): furniture, an activator, a door, a container,
+# an item, and a flora or tree that gives something. Statics, movable
+# statics and the rest are left to each person's own game, so one of those
+# on the server's hold list is never made, never held off and stays in view.
+SERVER_MADE = {b'FURN', b'ACTI', b'DOOR', b'CONT', b'AMMO', b'ARMO', b'BOOK', b'INGR', b'ALCH',
+               b'SCRL', b'SLGM', b'WEAP', b'MISC', b'KEYM', b'LIGH'}
+SERVER_MADE_IF_IT_GIVES = {b'FLOR', b'TREE'}
+
+
+def server_makes(plugins, win, e):
+    """Whether the server makes the placed reference e, from its base's
+    winning record. win has to hold every type in SERVER_MADE and
+    SERVER_MADE_IF_IT_GIVES."""
+    src = plugins[e.pi]
+    name = dict(subrecords(src.data(e))).get(b'NAME')
+    if name is None or len(name) < 4:
+        return False
+    base = src.gid(struct.unpack_from('<I', name, 0)[0])
+    if any((tag, base) in win for tag in SERVER_MADE):
+        return True
+    for tag in SERVER_MADE_IF_IT_GIVES:
+        b = win.get((tag, base))
+        if b is not None:
+            gives = dict(subrecords(plugins[b.pi].data(b))).get(b'PFIG', b'')
+            return len(gives) >= 4 and struct.unpack_from('<I', gives, 0)[0] != 0
+    return False
 
 
 def kept_off(pairs):
@@ -1994,6 +2054,83 @@ def armour_with_keyword(src, entry, rn, strings, kw, what):
     return pairs
 
 
+def rating_entries(policy, plugins, win, blocked):
+    """The pieces ratings names (#4558), each as its winning record: (entry,
+    row). An armour piece names a rating, a weapon a damage. A piece no
+    plugin has, one deleted, one a never-copied plugin wins, one named twice
+    or also in armourMaterials (one record, one override), and one that
+    already has what it is given stop the build, so the list stays the
+    pieces it changes."""
+    rows = policy.get('ratings', {}).get('pieces', [])
+    materials = {ref_key(r['armour']) for r in policy.get('armourMaterials', {}).get('pieces', [])}
+    out, problems, seen = [], [], set()
+    for row in rows:
+        if ('rating' in row) == ('damage' in row):
+            problems.append('%s names %s' % (row['record'], 'both a rating and a damage' if 'rating' in row else 'no rating and no damage'))
+            continue
+        tag = b'ARMO' if 'rating' in row else b'WEAP'
+        g = ref_key(row['record'])
+        if g in seen:
+            problems.append('%s is named twice' % row['record'])
+            continue
+        seen.add(g)
+        if tag == b'ARMO' and g in materials:
+            problems.append('%s is in armourMaterials as well' % row['record'])
+            continue
+        if tag == b'WEAP' and (not isinstance(row['damage'], int) or not 0 < row['damage'] < 0x10000):
+            problems.append('%s damage %r is not a whole number a weapon carries' % (row['record'], row['damage']))
+            continue
+        e = win.get((tag, g))
+        if e is None or e.flags & DELETED:
+            problems.append('%s (%s) has no winning %s record' % (row['record'], row.get('name', ''), tag.decode()))
+            continue
+        src = plugins[e.pi]
+        if src.name.lower() in blocked:
+            problems.append('%s is won by %s, which nothing is copied from' % (row['record'], src.name))
+            continue
+        if record_stat(subrecords(src.data(e)), tag, row['record']) == stat_wanted(row):
+            problems.append('%s already has %s; take it off the list' % (row['record'], stat_wanted(row)))
+            continue
+        out.append((e, row))
+    if problems:
+        raise SystemExit('STOP. ratings: ' + '; '.join(problems) + '. Nothing was written.')
+    return out
+
+
+def stat_wanted(row):
+    """What a ratings row gives its piece, as the record holds it: an
+    armour rating times 100, or a weapon's damage."""
+    return int(round(row['rating'] * 100)) if 'rating' in row else row['damage']
+
+
+def record_stat(pairs, tag, what):
+    """An armour record's rating times 100 (DNAM, an int32), or a weapon
+    record's damage (DATA: value, weight, then the damage as a uint16 at
+    byte 8)."""
+    if tag == b'ARMO':
+        at = [b for t, b in pairs if t == b'DNAM']
+        if len(at) != 1 or len(at[0]) != 4:
+            raise SystemExit('STOP. %s has no single four byte DNAM. Nothing was written.' % what)
+        return struct.unpack('<i', at[0])[0]
+    at = [b for t, b in pairs if t == b'DATA']
+    if len(at) != 1 or len(at[0]) < 10:
+        raise SystemExit('STOP. %s has no single weapon DATA. Nothing was written.' % what)
+    return struct.unpack_from('<H', at[0], 8)[0]
+
+
+def rated_record(src, entry, rn, strings, row, what):
+    """The winning armour or weapon record copied with the rating or damage
+    its ratings row gives it (#4558), and nothing else changed."""
+    pairs = copy_record(src, entry, rn, strings, what)
+    record_stat(pairs, entry.tag, what)
+    for i, (t, b) in enumerate(pairs):
+        if entry.tag == b'ARMO' and t == b'DNAM':
+            pairs[i] = (t, struct.pack('<i', stat_wanted(row)))
+        elif entry.tag == b'WEAP' and t == b'DATA':
+            pairs[i] = (t, b[:8] + struct.pack('<H', stat_wanted(row)) + b[10:])
+    return pairs
+
+
 def load(data_dir, catalogue):
     """The catalogue's load order, read from data_dir and held to its bytes."""
     order = [row['name'] for row in catalogue['loadOrder'] if row['name'] != PLUGIN]
@@ -2237,16 +2374,9 @@ def place_holds(policy, plugins, win, canon):
 
 CORPSE_TYPES = {b'CONT', b'ACTI', b'STAT', b'MSTT'}
 CORPSE_KIND = 'corpse model'
-MARKARTH_BODY = ('arena - markarth side.esp', 0x10E4C6)
-MARKARTH_BASE = ('arena - markarth side.esp', 0x10E4C5)
-MARKARTH_PARENT = ('arena - markarth side.esp', 0x113607)
-TEDRIL = ('windhelmsse.esp', 0x6C6CE)
-TEDRIL_ROPE = ('windhelmsse.esp', 0x6C6C9)
-TEDRIL_RUG = ('windhelmsse.esp', 0x6C68F)
-TEDRIL_ROOM = ('windhelmsse.esp', 0x6C658)
-TEDRIL_ITEMS = (('windhelmsse.esp', 0x6C6D0), ('windhelmsse.esp', 0x2CEC2E))
+# Tedril's satchel, which went with WindhelmSSE.esp (#9569): its id is
+# never given again.
 TEDRIL_SATCHEL = 0xFF3
-SATCHEL = ('skyrim.esm', 0xACD6F)
 
 
 def corpse_bases(plugins, win, policy):
@@ -2263,58 +2393,6 @@ def corpse_bases(plugins, win, policy):
         if model.lower() in models:
             found[gid] = CORPSE_KIND
     return found
-
-
-def quest_satchels(plugins, win, rn, blocked):
-    """Keep the Lost Family Relic alias and Death Do Us Part's separate belongings."""
-    relic = win[b'REFR', MARKARTH_BODY]
-    tedril = win[b'ACHR', TEDRIL]
-    rope = win[b'REFR', TEDRIL_ROPE]
-    rug = win[b'REFR', TEDRIL_RUG]
-    bag = win[b'CONT', SATCHEL]
-    npc = win[b'NPC_', ('windhelmsse.esp', 0x6C6D1)]
-    sources = (relic, tedril, rope, rug, bag, npc)
-    if (any(e.flags & (DISABLED | DELETED) or plugins[e.pi].name.lower() in blocked for e in sources) or
-            form_field(plugins, relic, b'NAME') != MARKARTH_BASE or
-            form_field(plugins, tedril, b'NAME') != ('windhelmsse.esp', 0x6C6D1) or
-            not tedril.flags & 0x200 or form_field(plugins, rope, b'NAME') != ('skyrim.esm', 0x35328) or
-            form_field(plugins, rug, b'NAME') != ('skyrim.esm', 0x93D3D) or
-            any(plugins[e.pi].gid(e.ctx[1]) != TEDRIL_ROOM for e in (tedril, rope, rug)) or
-            edid_of(plugins, bag) != 'TreasSatchel'):
-        raise ValueError('The quest body or satchel sources changed. Check #8610.')
-    # Keep the quest's forced reference, parent, flags and transform. Its alias
-    # places the amulet into that exact container when the quest starts.
-    src = plugins[relic.pi]
-    fields = list(subrecords(src.data(relic)))
-    if [tag for tag, _ in fields] != [b'NAME', b'XESP', b'DATA']:
-        raise ValueError('The Lost Family Relic placement changed.')
-    parent, flags = struct.unpack('<II', fields[1][1])
-    if src.gid(parent) != MARKARTH_PARENT or flags:
-        raise ValueError('The Lost Family Relic enable parent changed.')
-    relic_data = pack_subrecords([(b'NAME', struct.pack('<I', rn.gid(SATCHEL))),
-                                  (b'XESP', struct.pack('<II', rn.gid(MARKARTH_PARENT), 0)), fields[2]])
-    # The quest's Tedril property is typed Actor. Leave that identity disabled
-    # and put his exact note and ring on the rug, replacing the orphaned rope.
-    source = plugins[npc.pi]
-    inventory = []
-    for tag, body in subrecords(source.data(npc)):
-        if tag == b'CNTO':
-            item, count = struct.unpack('<Ii', body)
-            inventory.append((source.gid(item), count))
-    if inventory != [(item, 1) for item in TEDRIL_ITEMS]:
-        raise ValueError('The quest inventory for Tedril changed.')
-    template = dict(subrecords(plugins[bag.pi].data(bag)))
-    contents = [(b'CNTO', struct.pack('<Ii', rn.gid(item), count)) for item, count in inventory]
-    bag_data = pack_subrecords([(b'EDID', b'ThornswoodTedrilSatchel\0'), (b'OBND', template[b'OBND']),
-                                (b'FULL', b"Tedril's Satchel\0"), (b'MODL', template[b'MODL']),
-                                (b'COCT', struct.pack('<I', len(contents))), *contents,
-                                (b'DATA', bytes(5))])
-    x, y, z = struct.unpack('<6f', dict(subrecords(plugins[rug.pi].data(rug)))[b'DATA'])[:3]
-    bag_ref = pack_subrecords([(b'NAME', struct.pack('<I', rn.own(TEDRIL_SATCHEL))),
-                               (b'DATA', struct.pack('<6f', x, y, z + 2, 0, 0, 0))])
-    return [(rn.gid(MARKARTH_BODY), relic.flags & ~COMPRESSED, relic_data, relic),
-            (rn.gid(TEDRIL_ROPE), rope.flags & ~COMPRESSED, bag_ref, rope)], (
-                rn.own(TEDRIL_SATCHEL), 0, bag_data, bag)
 
 
 def floor_bases(plugins, win, canon):
@@ -2373,9 +2451,6 @@ HOLD_ONLY = 'hold-only '
 # Every other ore seam is scanned in the same pass, so the seams a rule keeps
 # out of a place can be turned to an ordinary ore (#7477).
 SEAM = 'seam '
-# And the scenery sacks (#9500), so each placed one can be given its
-# container as its base.
-SACK = 'scenery sack '
 ORES = os.path.join(ROOT, 'game', 'data', 'ores.json')
 CELL_UNITS = 4096.0
 HOLD_NEAREST = 6
@@ -2882,6 +2957,176 @@ def summon_override(plugins, entry, rn, strings):
             pack_subrecords(copy_record(src, entry, rn, strings, what, pairs)), entry)
 
 
+def slows_by_script(pairs):
+    return SLOW_SCRIPT in dict(pairs).get(b'VMAD', b'')
+
+
+def frost_slow_effects(plugins, win):
+    """Every winning magic effect that slows as frost does (#10536), sorted by
+    its id: [entry]. Those are the ones with Odin's slow script, and Skyrim's
+    and Dawnguard's own value effects."""
+    out, seen = [], set()
+    for (tag, g), e in sorted(win.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        if tag != b'MGEF' or e.flags & DELETED:
+            continue
+        if g in VALUE_FROST_SLOWS or slows_by_script(subrecords(plugins[e.pi].data(e))):
+            out.append(e)
+            seen.add(g)
+    missing = sorted(({FROST_SLOW_MODEL} | set(VALUE_FROST_SLOWS)) - seen)
+    if missing:
+        raise SystemExit('STOP. The frost slow %x:%s is gone. Nothing was written.' % (missing[0][1], missing[0][0]))
+    return out
+
+
+def frost_slow_override(plugins, win, entry, rn, strings):
+    """The effect's winning record slowing by FROST_SLOW: its script's number
+    changed, or, for a value effect, the script given to it, with the script's
+    conditions after its own: all of them must hold (#10620: Dawnguard's own
+    leaves dragons alone). It ends an earlier slow as it lands, by their
+    keyword."""
+    src = plugins[entry.pi]
+    what = 'MGEF %x:%s' % (entry.fid & 0xFFFFFF, src.name)
+    pairs = list(subrecords(src.data(entry)))
+    if MAGIC_SLOW not in [src.gid(v) for t, b in pairs if t == b'KWDA' for v, in struct.iter_unpack('<I', b)]:
+        raise SystemExit('STOP. %s has no MagicSlow keyword to end an earlier slow by. Nothing was written.' % what)
+    lent = []
+    if not slows_by_script(pairs):
+        d = dict(pairs)
+        data = d.get(b'DATA', b'')
+        differs = []
+        name = d.get(b'EDID', b'').rstrip(b'\0')
+        if name != VALUE_FROST_SLOWS.get(src.gid(entry.fid)):
+            differs.append('its editor id is %s' % name.decode('latin-1'))
+        if b'VMAD' in d:
+            differs.append('it has a script')
+        if len(data) != MGEF_DATA_SIZE:
+            differs.append('its DATA is %d bytes' % len(data))
+        else:
+            archetype = struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0]
+            value = struct.unpack_from('<i', data, MGEF_ACTOR_VALUE)[0]
+            if archetype not in VALUE_ARCHETYPES:
+                differs.append('its archetype is %d' % archetype)
+            if value != SPEED_MULT:
+                differs.append('it changes actor value %d' % value)
+        own = [b for t, b in pairs if t == b'CTDA']
+        if own and own[-1][0] & CTDA_OR:
+            differs.append('its last condition is joined to the next by OR')
+        if differs:
+            raise SystemExit('STOP. %s is not the frost slow that was read: %s. Nothing was written.'
+                             % (what, ', '.join(differs)))
+        data = bytearray(data)
+        struct.pack_into('<Ii', data, MGEF_ARCHETYPE, SCRIPT_EFFECT, -1)
+        pairs = [(t, bytes(data) if t == b'DATA' else b) for t, b in pairs]
+        model = win[(b'MGEF', FROST_SLOW_MODEL)]
+        lent = [(t, b) for t, b in copy_record(plugins[model.pi], model, rn, strings, what)
+                if t in (b'VMAD', b'CTDA', b'CIS1', b'CIS2')]
+    pairs = copy_record(src, entry, rn, strings, what, pairs)
+    if lent:
+        after = [t for t, _ in pairs].index(b'EDID') + 1
+        pairs = pairs[:after] + [p for p in lent if p[0] == b'VMAD'] + pairs[after:] + \
+            [p for p in lent if p[0] != b'VMAD']
+    out = []
+    for t, b in pairs:
+        if t == b'DATA':
+            b = struct.pack('<I', struct.unpack_from('<I', b, MGEF_FLAGS)[0] | DISPEL_EFFECTS) + b[4:]
+        if t == b'VMAD':
+            at = b.find(SLOW_PROPERTY) + len(SLOW_PROPERTY) + 1
+            if b.count(SLOW_PROPERTY) != 1 or struct.unpack_from('<f', b, at)[0] >= 0:
+                raise SystemExit('STOP. %s does not say once by how much it slows. Nothing was written.' % what)
+            b = b[:at] + struct.pack('<f', FROST_SLOW) + b[at + 4:]
+        out.append((t, b))
+    return rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED, pack_subrecords(out), entry
+
+
+def game_cost(effects):
+    """What the game charges for a spell without the Manual Cost flag, from
+    its effects' [(base cost, magnitude, seconds)]. Each effect is rounded
+    down by itself: Bound Sword's two of 46.9 make the 92 in its record."""
+    return sum(int(base * (max(magnitude, 1.0) * (seconds or 10) / 10.0) ** 1.1) for base, magnitude, seconds in effects)
+
+
+def effect_text(src, fields, strings):
+    """A magic effect's own words, from the plugin or its string tables."""
+    raw = fields.get(b'DNAM', b'')
+    if src.localised and len(raw) == 4:
+        sid = struct.unpack('<I', raw)[0]
+        raw = b''.join(strings(src, kind).get(sid) or b'' for kind in ('strings', 'dlstrings', 'ilstrings')) if sid else b''
+    return raw
+
+
+def learned_spells(plugins, win, spells, strings):
+    """Every spell a tome teaches that item 16 changes, sorted by its id:
+    [{entry, pairs (its own fields, changed), cost, was, lasts}], lasts being
+    the seconds each lengthened effect had."""
+    taught = set()
+    for (tag, _), e in win.items():
+        if tag != b'BOOK' or e.flags & DELETED:
+            continue
+        data = dict(subrecords(plugins[e.pi].data(e))).get(b'DATA', b'')
+        if len(data) >= 8 and data[0] & BOOK_TEACHES_SPELL:
+            taught.add(plugins[e.pi].gid(struct.unpack_from('<I', data, 4)[0]))
+    out = []
+    for gid in sorted(taught):
+        e = spells.get((b'SPEL', gid))
+        if e is None or e.flags & DELETED:
+            continue
+        src = plugins[e.pi]
+        what = 'SPEL %x:%s' % (e.fid & 0xFFFFFF, src.name)
+        pairs = subrecords(src.data(e))
+        at = [i for i, (t, _) in enumerate(pairs) if t == b'SPIT']
+        if len(at) != 1 or len(pairs[at[0]][1]) != 36:
+            raise SystemExit('STOP. %s has unexpected spell data. Nothing was written.' % what)
+        spit = bytearray(pairs[at[0]][1])
+        cost, flags = struct.unpack_from('<II', spit, 0)
+        priced, level, short, says, effect = [], 0, [], False, None
+        for i, (t, b) in enumerate(pairs):
+            if t == b'EFID':
+                effect = win.get((b'MGEF', src.gid(struct.unpack('<I', b)[0])))
+                continue
+            if t != b'EFIT' or effect is None:
+                continue
+            fields = dict(subrecords(plugins[effect.pi].data(effect)))
+            data = fields.get(b'DATA', b'')
+            if len(b) != 12 or len(data) < MGEF_ARCHETYPE + 4:
+                raise SystemExit('STOP. %s has an effect this cannot read. Nothing was written.' % what)
+            magnitude, area, seconds = struct.unpack('<fII', b)
+            priced.append((struct.unpack_from('<f', data, MGEF_BASE_COST)[0], magnitude, seconds))
+            level = max(level, struct.unpack_from('<I', data, MGEF_SKILL_LEVEL)[0])
+            kind, named = (struct.unpack_from('<I', data, o)[0] for o in (MGEF_ARCHETYPE, MGEF_ASSOCIATED))
+            summons = kind == SUMMON_CREATURE or (
+                kind == SCRIPT_EFFECT and named and (b'NPC_', plugins[effect.pi].gid(named)) in win)
+            if (summons or kind in (BOUND_WEAPON, REANIMATE)) and 0 < seconds < SUMMON_SECONDS:
+                short.append((i, magnitude, area, seconds))
+                says = says or b'<dur>' in effect_text(plugins[effect.pi], fields, strings)
+            effect = None
+        lasts = []
+        for i, magnitude, area, seconds in short if says else ():
+            pairs[i] = (b'EFIT', struct.pack('<fII', magnitude, area, SUMMON_SECONDS))
+            lasts.append(seconds)
+        was = cost if flags & SPELL_MANUAL_COST else game_cost(priced)
+        perk = struct.unpack_from('<I', spit, 32)[0]
+        perk = spells.get((b'PERK', src.gid(perk))) if perk else None
+        named = SCHOOL_PERK.search(edid_of(plugins, perk)) if perk else None
+        novice = named.group(1).lower() == 'novice' if named else level == 0
+        now = min(was, NOVICE_COST) if novice else was
+        if not lasts and now == was:
+            continue
+        struct.pack_into('<II', spit, 0, now, flags | SPELL_MANUAL_COST)
+        pairs[at[0]] = (b'SPIT', bytes(spit))
+        out.append({'entry': e, 'pairs': pairs, 'cost': now, 'was': was, 'lasts': lasts})
+    return out
+
+
+def learned_spell_override(plugins, row, rn, strings):
+    """The spell's winning record with item 16's lengths and price, every
+    other field as it was."""
+    entry = row['entry']
+    src = plugins[entry.pi]
+    what = 'SPEL %x:%s' % (entry.fid & 0xFFFFFF, src.name)
+    return (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
+            pack_subrecords(copy_record(src, entry, rn, strings, what, row['pairs'])), entry)
+
+
 def riekling_ability_override(plugins, wins, rn, strings):
     entry = wins.get((b'SPEL', RIEKLING_ABILITY))
     if entry is None or entry.flags & DELETED:
@@ -3104,39 +3349,6 @@ def silent_topic(plugins, e, rn, strings):
     return rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e
 
 
-def scenery_sack_bases(plugins, win):
-    """{static: container} for SCENERY_SACKS (#9500, #9650), each read from
-    its winning record. A static or container no plugin carries any more, one
-    whose EDID is not the one measured, or one that draws another mesh than
-    the one measured, is a STOP: the sack would not look like the static it
-    takes the place of."""
-    out = {}
-    for stat, stat_edid, stat_model, cont, cont_edid, cont_model in SCENERY_SACKS:
-        for tag, key, edid, model in ((b'STAT', stat, stat_edid, stat_model), (b'CONT', cont, cont_edid, cont_model)):
-            entry = win.get((tag, key))
-            if entry is None or entry.flags & DELETED:
-                raise SystemExit('STOP. The sack %s (%x:%s) is no longer in the load order. Nothing was written.'
-                                 % (edid, key[1], key[0]))
-            fields = dict(subrecords(plugins[entry.pi].data(entry)))
-            if fields.get(b'EDID') != edid.encode('ascii') + b'\0':
-                raise SystemExit('STOP. %x:%s is not the sack %s. Nothing was written.' % (key[1], key[0], edid))
-            drawn = fields.get(b'MODL', b'').rstrip(b'\0').decode('latin-1')
-            if drawn.lower() != model.lower():
-                raise SystemExit('STOP. The sack %s draws %s, not the %s it was measured with. '
-                                 'Nothing was written.' % (edid, drawn or 'nothing', model))
-        out[stat] = cont
-    return out
-
-
-def scenery_sack_override(plugins, e, cont, rn, strings):
-    """A scenery sack's placement (#9500): the winning record exactly, every
-    form id in this plugin's numbering, with the container as its base."""
-    src = plugins[e.pi]
-    what = '%s REFR 0x%08X' % (src.name, e.fid)
-    return (rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
-            pack_subrecords(picked_spot(src, e, cont, rn, strings, what)), e)
-
-
 def throne_override(plugins, entry, edid, rn, strings):
     """The throne's winning record with FurnitureForce3rdPerson taken out of
     its keywords, every other field as it was. A throne left with no keyword
@@ -3285,33 +3497,6 @@ def harmugstahl_light_ref(base, pos):
                             (b'DATA', struct.pack('<6f', *pos, 0, 0, 0))])
 
 
-def harmugstahl_collision_source(plugins, win):
-    """The collision box in front of Harmugstahl's last gate (#8609). In Skyrim
-    the four-lever puzzle's script disables it. That script sits on a static
-    marker the server never loads, so here the box takes the gate's activator
-    as its enable parent, and the server disables that activator instead."""
-    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
-    gate = win.get((b'REFR', HARMUGSTAHL_LAST_GATE))
-    for e, base, digest in ((box, HARMUGSTAHL_COLLISION_BASE,
-                             '8ac10187156a9850574009f9ccf39d2fe82b40ef71a4d195e05aa6fd1791413f'),
-                            (gate, HARMUGSTAHL_LAST_GATE_BASE,
-                             '19dc428cd87e0cee7f20446ba13002435dedce9d06de3d8f947cefb54d662d94')):
-        source = plugins[e.pi] if e else None
-        if (not e or source.name.lower() != 'skyrim.esm' or e.flags & ~COMPRESSED != 0x400 or
-                e.ctx[0] is not None or not e.ctx[1] or source.gid(e.ctx[1]) != HARMUGSTAHL or e.ctx[2] != 8 or
-                source.gid(struct.unpack('<I', dict(subrecords(source.data(e)))[b'NAME'])[0]) != base or
-                hashlib.sha256(source.data(e)).hexdigest() != digest):
-            raise SystemExit('STOP. Harmugstahl’s last gate or its collision box has changed. Nothing was written.')
-    return box
-
-
-def harmugstahl_collision_data(source, box, gate):
-    fields = list(subrecords(source.data(box)))
-    if [tag for tag, _ in fields] != [b'NAME', b'XPRM', b'DATA']:
-        raise SystemExit('STOP. Harmugstahl’s collision box has changed. Nothing was written.')
-    return pack_subrecords([fields[0], fields[1], (b'XESP', struct.pack('<II', gate, 0)), fields[2]])
-
-
 def ivory_claw_source(plugins, win):
     body = win.get((b'ACHR', DAYNAS_BODY))
     cell = win.get((b'CELL', FOLGUNTHUR))
@@ -3345,59 +3530,6 @@ def ivory_claw_source_ref(base, position):
                             (b'DATA', struct.pack('<6f', *position))])
 
 
-ELYSIUM = 'elysiumestate.esp'
-ELYSIUM_DISPLAY_SCRIPTS = {b'ee_displayactivatorscript', b'weaponrackactivatescript'}
-ELYSIUM_DISPLAY_PREFIXES = (b'EEMannequinActivator', b'EE_VerticalPillarRacksActivator',
-                            b'EE_WallPlaquesActivator', b'EE_PillarPlaquesActivator')
-ELYSIUM_OPTIONS = {
-    0x3F535: (b'EE_OptionsBookHouseFollowersKidsMESG',
-              {b'Kids Room Enabled'}),
-    0x3B5818: (b'EE_LedgerMenuMESG',
-               {b'Pair of Chickens (100g)', b'Goat (150g)', b'Dairy Cow (200g)'}),
-}
-
-
-def elysium_displays(plugins, win):
-    """The placed controls for item displays, excluding the storage containers."""
-    out = []
-    for (tag, key), entry in win.items():
-        if tag != b'REFR' or key[0] != ELYSIUM or entry.flags & DELETED:
-            continue
-        src = plugins[entry.pi]
-        fields = dict(subrecords(src.data(entry)))
-        editor = fields.get(b'EDID', b'')
-        scripts = {s['name'].lower() for s in vmad_parse(fields[b'VMAD'], False)['scripts']} if b'VMAD' in fields else set()
-        if editor.startswith(ELYSIUM_DISPLAY_PREFIXES) or scripts & ELYSIUM_DISPLAY_SCRIPTS:
-            out.append((key, entry, 'Elysium Estate display control'))
-    if not out:
-        raise SystemExit('STOP. Elysium Estate has no recognized display controls. Nothing was written.')
-    return sorted(out, key=lambda row: row[0])
-
-
-def elysium_menus(plugins, win, rn, strings):
-    """Hide exact buttons with conditions so Papyrus button indices stay valid."""
-    out = []
-    for obj, (editor, hidden) in ELYSIUM_OPTIONS.items():
-        entry = win.get((b'MESG', (ELYSIUM, obj)))
-        what = editor.decode('ascii')
-        if not entry or entry.flags & DELETED or plugins[entry.pi].name.lower() != ELYSIUM:
-            raise SystemExit(f'STOP. Missing Elysium Estate menu {what}. Nothing was written.')
-        src = plugins[entry.pi]
-        fields = copy_record(src, entry, rn, strings, what)
-        names = [value.rstrip(b'\0') for tag, value in fields if tag == b'ITXT']
-        if (dict(fields).get(b'EDID', b'').rstrip(b'\0') != editor or
-                any(names.count(label) != 1 for label in hidden)):
-            raise SystemExit(f'STOP. Elysium Estate menu {what} changed. Nothing was written.')
-        result = []
-        for tag, value in fields:
-            result.append((tag, value))
-            if tag == b'ITXT' and value.rstrip(b'\0') in hidden:
-                result.append((b'CTDA', NEVER_TRUE))
-        out.append((rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
-                    pack_subrecords(result), entry))
-    return out
-
-
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
@@ -3405,8 +3537,7 @@ def build(data_dir, tables_dir=None):
     win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ',
                             b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG', b'LVLN', b'MGEF',
                             b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES |
-                  {b'NPC_'})
-    elysium_off = elysium_displays(plugins, win)
+                  {b'NPC_'} | SERVER_MADE | SERVER_MADE_IF_IT_GIVES)
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
     daynas_cell, daynas_source_pos, ivory_claw = ivory_claw_source(plugins, win)
     tables = {}
@@ -3418,18 +3549,20 @@ def build(data_dir, tables_dir=None):
         return tables[key]
 
     colors = color_variants(plugins, policy)
-    race_records = winners(plugins, {b'RACE', b'SPEL'})
+    race_records = winners(plugins, {b'RACE', b'SPEL', b'PERK'})
     rieklings = [race_records.get((b'RACE', identity)) for identity in PLAYABLE_RIEKLING_RACES]
     if any(race is None or race.flags & DELETED for race in rieklings):
         raise SystemExit('STOP. Both playable Riekling races are needed. Nothing was written.')
     starting_spells = racial_starting_spells([race for race, _ in colors[0]] + rieklings, race_records, plugins)
     thrones = throne_sources(plugins, win)
-    sack_bases = scenery_sack_bases(plugins, win)
     child_beds = child_bed_sources(plugins, win)
     # 12. The summoning effects (#9538).
     summons = summon_effects(plugins, win)
+    # 15. Frost's slows (#10536).
+    frost_slows = frost_slow_effects(plugins, win)
+    # 16. The spells a tome teaches (#10542).
+    learned = learned_spells(plugins, win, race_records, strings)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
-    harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
     # 2. The quests.
     kept_ids = {ref_key(q['quest']): q for q in policy['questsKept']}
@@ -3538,6 +3671,9 @@ def build(data_dir, tables_dir=None):
         qprop_rows.append({'quest': desc_of(gid, canon), 'edid': edid, 'script': row['script'],
                            'winner': plugins[e.pi].name,
                            'set': {p['name']: p['value'] for p in row['properties']}})
+    # 7b. The scripts taken off mod quests (#8189).
+    scripts_off = scripts_off_entries(policy, plugins, win,
+                                      stopped_here | {plugins[e.pi].gid(e.fid) for e, _ in qprops})
 
     # 3. The town gates (#2484), each the winning record, unlocked.
     gates = []
@@ -3555,8 +3691,9 @@ def build(data_dir, tables_dir=None):
     cistern_entries = [e for e, _ in cistern_copies]
     kolbjorn_dig.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
-    sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
     kept_off_copies = kept_switch_offs.entries(plugins, win, policy, subrecords)
+    quest_gates.require_stopped({'quests': {'stopped': quests_cut}}, policy)
+    quest_gate_copies = quest_gates.entries(plugins, win, policy, subrecords)
     riftweald_copies = riftweald.entries(plugins, win, policy, subrecords, vmad_parse)
     riftweald_entries = [e for e, _ in riftweald_copies]
     defaults = policy.get('authoredDoorDefaults')
@@ -3606,6 +3743,9 @@ def build(data_dir, tables_dir=None):
     # with none sat under the Armour header in no group. Each is copied from
     # the record that wins it with the keyword its material is.
     armours = armour_material_entries(policy, plugins, win, blocked)
+    # The pieces the crafting comparison found out of line, given the rating
+    # or damage of the best a smith makes of their kind and rank (#4558).
+    rated = rating_entries(policy, plugins, win, blocked)
     perks_off = perk_recipes_copied(policy)
     carried = {r.lower(): r for row in policy.get('notCopiedFrom', []) for r in row.get('carried', [])}
     used = set()
@@ -3670,23 +3810,14 @@ def build(data_dir, tables_dir=None):
             raise SystemExit('STOP. %s is a floor item and an ore seam at once. Nothing was written.'
                              % desc_of(g, canon))
         scan.setdefault(g, SEAM + row['name'])
-    for g in sack_bases:
-        if g in scan:
-            raise SystemExit('STOP. %s is a scenery sack and a %s at once. Nothing was written.'
-                             % (desc_of(g, canon), scan[g]))
-        scan[g] = SACK + desc_of(g, canon)
     found, parents = floor_scan(plugins, win, scan)
     if body_bases:
-        if MARKARTH_BODY not in found or found[MARKARTH_BODY][1] != CORPSE_KIND:
-            raise ValueError('The Lost Family Relic is no longer on the expected body.')
-        del found[MARKARTH_BODY]
         overlap = quest_sources() & {g for g, (_, kind) in found.items() if kind == CORPSE_KIND}
         if overlap:
             raise ValueError('Move the quest source off its authored body before removing it: %s' % sorted(overlap))
     hold_found = {g: v for g, v in found.items() if v[1].startswith(HOLD_ONLY)}
     seam_found = {g: v for g, v in found.items() if v[1].startswith(SEAM)}
-    sack_found = {g: v for g, v in found.items() if v[1].startswith(SACK)}
-    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM, SACK))}
+    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM))}
 
     def in_blocked_place(e):
         """Whether e stands in a cell or world a never-copied plugin wins."""
@@ -3698,10 +3829,18 @@ def build(data_dir, tables_dir=None):
                 return True
         return False
 
+    def held_by_server(g, e, kind, server):
+        # Only one the server makes can be held off by it (#10580).
+        if not server_makes(plugins, win, e):
+            raise SystemExit('STOP. %s %s %s stands where this plugin cannot switch it off, and the '
+                             'server never makes its kind of reference, so it cannot hold it off either. '
+                             'Nothing was written.' % (plugins[e.pi].name, kind, desc_of(g, canon)))
+        server.append((g, kind))
+
     def sort_off(g, e, kind, off, rows, server):
         """Where one placed reference to switch off goes: off (switched off
         here, from the record that is copied), rows (deleted or already off,
-        left alone) or server (held off by the server)."""
+        left alone) or server (held off by the server, only one it makes)."""
         src = plugins[e.pi]
         tags = [t for t, _ in subrecords(src.data(e))]
         if e.flags & DELETED:
@@ -3716,14 +3855,14 @@ def build(data_dir, tables_dir=None):
             # switching it off here would copy that plugin's record of the
             # place, or undo its edit with the one below. The server holds
             # it off instead.
-            server.append((g, kind))
+            held_by_server(g, e, kind, server)
         elif src.name.lower() in blocked and not carries(b'REFR', g):
             if under(e, b'REFR', g) is not None:
                 off.append((g, under(e, b'REFR', g), kind))
             elif canon[g[0]].lower() in blocked:
                 # Its own, placed by it: nothing below to switch off, and its
                 # record is not copied. The server holds it off.
-                server.append((g, kind))
+                held_by_server(g, e, kind, server)
             else:
                 raise SystemExit('STOP. %s wins %s %s and no plugin below it has it. Nothing was '
                                  'written.' % (src.name, kind, desc_of(g, canon)))
@@ -3866,22 +4005,6 @@ def build(data_dir, tables_dir=None):
                 rare_swap.append(swap)
             else:
                 rare_left['no ordinary vein of its shape' if not e2.flags & DISABLED else 'already off'] += 1
-    # 10d. The scenery sacks (#9500): every placed one, wherever it stands,
-    # becomes its container. One a later plugin deleted is left gone. One a
-    # never-copied plugin places, or that stands in a place this plugin
-    # cannot copy, stops the build: Patrick asked for every one.
-    sacks, sacks_deleted = [], []
-    for g in sorted(sack_found, key=lambda g: (canon[g[0]].lower(), g[1])):
-        e, _ = sack_found[g]
-        src = plugins[e.pi]
-        if e.flags & DELETED:
-            sacks_deleted.append(g)
-            continue
-        if (src.name.lower() in blocked and not carries(b'REFR', g)) or in_blocked_place(e):
-            raise SystemExit('STOP. The scenery sack %s is placed where this plugin does not copy. Decide it on '
-                             '#9500. Nothing was written.' % desc_of(g, canon))
-        static = src.gid(struct.unpack('<I', dict(subrecords(src.data(e)))[b'NAME'])[0])
-        sacks.append((g, e, static, sack_bases[static]))
     # 10c. New seams in the caves and mines that have too few (#7477):
     # game/data/new-seams.json, measured by scripts/dev/Measure-NewSeams.js,
     # each held to the load order as it was measured, and each given an
@@ -3911,7 +4034,7 @@ def build(data_dir, tables_dir=None):
     # actors, and none follows a floor item). A follower that is switched off
     # here itself, a floor item or a cut actor, has no enable parent left.
     # A hold-only plant or ore switched off counts the same way (#3150).
-    items_off = {g for g, _, _ in floor + hold_off + elysium_off}
+    items_off = {g for g, _, _ in floor + hold_off}
     off_here = items_off | {plugins[e.pi].gid(e.fid) for e in actors}
     followers = sorted('%s follows %s' % (desc_of(g, canon), desc_of(p, canon))
                        for g, (e, p) in parents.items() if p in items_off and g not in off_here)
@@ -4042,21 +4165,10 @@ def build(data_dir, tables_dir=None):
             kept.append(e)
     placed_overrides = actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries
     placed_overrides.append(ysgramor_gate)
-    placed_overrides.append(harmugstahl_box)
     placed_overrides += [e for e, _ in kolbjorn_copies]
-    placed_overrides += [e for e, _ in sanctuary_copies]
     placed_overrides += kept_off_copies
+    placed_overrides += [e for e, _ in quest_gate_copies]
     for e in placed_overrides:
-        stand(e)
-    if body_bases:
-        for key in (MARKARTH_BODY, TEDRIL_ROPE):
-            entry = win[b'REFR', key]
-            if plugins[entry.pi].name.lower() in blocked:
-                raise ValueError('A protected plugin owns a quest satchel placement.')
-            stand(entry)
-    for _, e, _ in elysium_off:
-        if in_blocked_place(e) or plugins[e.pi].name.lower() in blocked:
-            raise SystemExit('STOP. An Elysium display is supplied by an excluded plugin. Nothing was written.')
         stand(e)
     # And the cells only the leveled spots need (#7482).
     had = set(cells)
@@ -4074,9 +4186,6 @@ def build(data_dir, tables_dir=None):
     hold_only_cells = {stand(e) for _, e, _ in hold_off} - had
     had = set(cells)
     seam_cells = {stand(e) for _, e, _, _ in hold_swap + rare_swap} - had
-    # And the scenery sacks' (#9500).
-    had = set(cells)
-    sack_cells = {stand(e) for _, e, _, _ in sacks} - had
     # And the cells the new seams stand in (#7477): each copied from its own
     # winner, like every other cell here.
     had = set(cells)
@@ -4130,7 +4239,6 @@ def build(data_dir, tables_dir=None):
     pick_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
     seam_cells -= set(hold_cells)
-    sack_cells -= set(hold_cells)
     new_seam_cells -= set(hold_cells)
     wreckage_cells -= set(hold_cells)
 
@@ -4189,8 +4297,9 @@ def build(data_dir, tables_dir=None):
     # (Build-Recost.py lists those under notCopied instead).
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
-                  for e in placed_overrides + qentries + [e for e, _ in qprops] +
-                  [e for e, _, _ in hold_locs] + summons + [e for e, _, _ in silent_topics]
+                  for e in placed_overrides + qentries + [e for e, _ in qprops + scripts_off] +
+                  [e for e, _, _ in hold_locs] + summons + frost_slows + [row['entry'] for row in learned] +
+                  [e for e, _, _ in silent_topics]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
         g = plugins[e.pi].gid(e.fid)
@@ -4215,18 +4324,15 @@ def build(data_dir, tables_dir=None):
 
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
-               'alch': [], 'armo': [], 'race': [], 'hdpt': [], 'acti': [], 'npc_': [],
+               'alch': [], 'armo': [], 'weap': [], 'race': [], 'hdpt': [], 'acti': [], 'npc_': [],
                'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
                'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones] +
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
                         for child, adult, edid in child_beds],
-               'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons],
-               'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics],
-               'mesg': elysium_menus(plugins, win, rn, strings)}
-        if body_bases:
-            placements, satchel = quest_satchels(plugins, win, rn, blocked)
-            out['refr'].extend(placements)
-            out['cont'] = [satchel]
+               'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons] +
+                       [frost_slow_override(plugins, win, entry, rn, strings) for entry in frost_slows],
+               'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics]}
+        out['spel'].extend(learned_spell_override(plugins, row, rn, strings) for row in learned)
         candlelight = harmugstahl_light_ref(rn.gid(HARMUGSTAHL_CHEST_LIGHT), chest_light_pos)
         out['new'].append((rn.own(HARMUGSTAHL_CHEST_LIGHT_ID), 0, candlelight, chest_light_cell, HARMUGSTAHL))
         daynas_base = rn.own(IVORY_CLAW_SOURCE_BASE)
@@ -4245,6 +4351,11 @@ def build(data_dir, tables_dir=None):
             what = '%s ARMO %s' % (src.name, row['armour'])
             out['armo'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(armour_with_keyword(src, e, rn, strings, kw, what)), e))
+        for e, row in rated:
+            src = plugins[e.pi]
+            what = '%s %s %s' % (src.name, e.tag.decode(), row['record'])
+            out[e.tag.decode().lower()].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+                                                pack_subrecords(rated_record(src, e, rn, strings, row, what)), e))
         for e in gates:
             src = plugins[e.pi]
             what = '%s REFR 0x%08X' % (src.name, e.fid)
@@ -4267,10 +4378,6 @@ def build(data_dir, tables_dir=None):
         gate_flags = (ysgramor_gate.flags & ~COMPRESSED) | DISABLED
         gate_data = ysgramor_entrance_data(source, ysgramor_gate, rn.gid(YSGRAMOR_ENTRANCE_BASE))
         out['refr'].append((rn.gid(YSGRAMOR_ENTRANCE_GATE), gate_flags, gate_data, ysgramor_gate))
-        box_data = harmugstahl_collision_data(plugins[harmugstahl_box.pi], harmugstahl_box,
-                                              rn.gid(HARMUGSTAHL_LAST_GATE))
-        out['refr'].append((rn.gid(HARMUGSTAHL_COLLISION), harmugstahl_box.flags & ~COMPRESSED, box_data,
-                            harmugstahl_box))
         for e, kind in riftweald_copies:
             src = plugins[e.pi]
             pairs = riftweald.copy_pairs(src, subrecords(src.data(e)), rn, kind)
@@ -4288,16 +4395,16 @@ def build(data_dir, tables_dir=None):
             what = 'Kolbjorn Barrow %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
                                 pack_subrecords(kolbjorn_dig.fields_of(copy_record(src, e, rn, strings, what), mode, rn.gid)), e))
-        for e, mode in sanctuary_copies:
-            src = plugins[e.pi]
-            what = 'Dawnstar Sanctuary %x' % e.fid
-            out['refr'].append((rn.one(src, e.fid, what), dawnstar_sanctuary.flags(e, mode),
-                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in kept_off_copies:
             src = plugins[e.pi]
             what = 'kept switched off %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kept_switch_offs.flags(e),
                                 pack_subrecords(copy_record(src, e, rn, strings, what)), e))
+        for e, how in quest_gate_copies:
+            src = plugins[e.pi]
+            what = 'quest gate %x' % e.fid
+            flags, pairs = quest_gates.changed(how, e.flags, copy_record(src, e, rn, strings, what))
+            out['refr'].append((rn.one(src, e.fid, what), flags, pack_subrecords(pairs), e))
         for e in claimable_entries:
             src = plugins[e.pi]
             pairs = claimable_doors.copy_pairs(src, subrecords(src.data(e)), rn)
@@ -4344,8 +4451,8 @@ def build(data_dir, tables_dir=None):
             out['achr'].append((rn.one(src, e.fid, what), (e.flags & ~COMPRESSED) | DISABLED,
                                 pack_subrecords(kept_off(copy_record(src, e, rn, strings, what))), e))
         # A floor item the same way: its base and its place, nothing else.
-        # The same format disables hold-only resources and estate displays.
-        for _, e, _ in floor + hold_off + elysium_off:
+        # The same format disables hold-only resources.
+        for _, e, _ in floor + hold_off:
             src = plugins[e.pi]
             what = '%s REFR 0x%08X' % (src.name, e.fid)
             keep = []
@@ -4383,10 +4490,6 @@ def build(data_dir, tables_dir=None):
         # temporary children, with its vein, its place, its turn and its
         # scale, and nothing else. The seam it was measured from is the
         # record the recipe reads it against.
-        # A scenery sack (#9500): the placement as it stands, with its
-        # container as its base.
-        for g, e, static, cont in sacks:
-            out['refr'].append(scenery_sack_override(plugins, e, cont, rn, strings))
         for row, cg, host, template, (name, base) in new_seams:
             pairs = [(b'NAME', struct.pack('<I', rn.gid(base)))]
             if row['scale'] != 1:
@@ -4449,6 +4552,12 @@ def build(data_dir, tables_dir=None):
             src = plugins[e.pi]
             what = '%s QUST 0x%08X' % (src.name, e.fid)
             pairs = set_properties(copy_record(src, e, rn, strings, what), row, what)
+            out['qust'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+                                pack_subrecords(pairs), e))
+        for e, row in scripts_off:
+            src = plugins[e.pi]
+            what = '%s QUST 0x%08X' % (src.name, e.fid)
+            pairs = without_script(copy_record(src, e, rn, strings, what), row['script'], what)
             out['qust'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(pairs), e))
         # A recipe re-costed, moved, freed of its perks, hidden and given its
@@ -4541,7 +4650,7 @@ def build(data_dir, tables_dir=None):
         # (#2486). The plugin copies their winning records, so it is only
         # right for these bytes: a release (Ship-Rules.ps1,
         # Get-ShipLastPluginProblem) and the build check
-        # (tests/test-2468-last-plugin.js, against the collection's record)
+        # (game/tests/test-2468-last-plugin.js, against the collection's record)
         # refuse it for any other.
         'builtAgainst': [{'name': p.name, 'size': len(p.buf),
                           'sha256': hashlib.sha256(p.buf).hexdigest()} for p in plugins],
@@ -4554,12 +4663,12 @@ def build(data_dir, tables_dir=None):
                    'placeLocations': len(hold_locs), 'placeRooms': len(hold_cells),
                    'recipesRecosted': len(recipes), 'recipesMoved': len(moves),
                    'recipesMovedInGame': len(moved_in_game), 'questScriptProperties': len(qprops),
+                   'questScriptsOff': len(scripts_off),
                    'recipesPerksOff': len(perk_recipes), 'recipesFueled': len(fuels),
                    'recipesFueledInGame': len(fueled_in_game),
                    **{name: len(rows) for name, rows in authored_summary.items()}},
         'refs': {k: sorted(v, key=ref_key) for k, v in refs.items()},
         'ysgramorGateOff': desc_of(YSGRAMOR_ENTRANCE_GATE, canon),
-        'questSatchels': [desc_of(key, canon) for key in (MARKARTH_BODY, TEDRIL_ROPE)] if body_bases else [],
         'corpseModelsOff': sorted(desc_of(g, canon) for g, _, kind in floor if kind == CORPSE_KIND),
         # The leveled spots (#7482): each placement, the list's head it
         # placed, and the creature the catalogue picked, which it places here.
@@ -4580,14 +4689,10 @@ def build(data_dir, tables_dir=None):
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
         'kolbjornDig': kolbjorn_dig.receipt(policy),
-        'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
         'keptSwitchOffs': kept_switch_offs.receipt(policy),
+        'questGates': quest_gates.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
-        'elysiumEstate': {
-            'displaysOff': [desc_of(key, canon) for key, _, _ in elysium_off],
-            'menus': [desc_of((ELYSIUM, obj), canon) for obj in ELYSIUM_OPTIONS],
-        },
         # talkStopped are the mods' quests stopped because somebody in them
         # speaks (#9995), and silentTopics the topics with words taken out of
         # the kept quests.
@@ -4597,6 +4702,9 @@ def build(data_dir, tables_dir=None):
         # The mod quests whose script properties are set here (#3101), each
         # with the plugin whose record it is a copy of.
         'questScriptProperties': qprop_rows,
+        # The mod quests a script is taken off here (#8189).
+        'questScriptsOff': [{'quest': desc_of(plugins[e.pi].gid(e.fid), canon), 'edid': row['edid'],
+                             'script': row['script'], 'winner': plugins[e.pi].name} for e, row in scripts_off],
         # The places given a hold (#2551): each location's parent before and
         # after, and each room's location.
         'placeHolds': {'locations': [row for _, _, row in hold_locs],
@@ -4673,16 +4781,6 @@ def build(data_dir, tables_dir=None):
         'seamCellsAdded': len(seam_cells),
     }
     manifest['counts']['onePlaceSwapped'] = len(rare_swap)
-    # The scenery sacks given their container (#9500), and the ones a later
-    # plugin deleted.
-    manifest['scenerySacks'] = {
-        'issue': 9500,
-        'opened': [{'ref': desc_of(g, canon), 'was': desc_of(static, canon), 'is': desc_of(cont, canon)}
-                   for g, e, static, cont in sacks],
-        'deleted': [desc_of(g, canon) for g in sacks_deleted],
-        'cellsAdded': len(sack_cells),
-    }
-    manifest['counts']['scenerySacks'] = len(sacks)
     # The cells made public (#9515), so nobody is a trespasser in one.
     manifest['publicCells'] = {
         'issue': 9515,
@@ -4722,10 +4820,6 @@ def build(data_dir, tables_dir=None):
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),
         'pos': list(chest_light_pos),
     }
-    manifest['harmugstahlCollision'] = {
-        'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
-        'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon),
-    }
     manifest['folgunthurIvoryClaw'] = {
         'base': '%x:%s' % (IVORY_CLAW_SOURCE_BASE, PLUGIN),
         'ref': '%x:%s' % (IVORY_CLAW_SOURCE_REF, PLUGIN),
@@ -4763,6 +4857,10 @@ def build(data_dir, tables_dir=None):
                                     'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
                                     'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
     manifest['counts']['armourMaterials'] = len(armours)
+    manifest['ratings'] = [{'record': row['record'], 'type': e.tag.decode(), 'editorId': edid_of(plugins, e),
+                            'name': row.get('name', ''), 'wonBy': plugins[e.pi].name, 'stat': stat_wanted(row)}
+                           for e, row in rated]
+    manifest['counts']['ratings'] = len(rated)
     # The summoning effects made Script effects (#9538), each with the
     # creature it names, which the server makes (game/gamemode/summons.ts).
     manifest['summons'] = {
@@ -4774,6 +4872,20 @@ def build(data_dir, tables_dir=None):
                     for e in summons],
     }
     manifest['counts']['summonsMadeScript'] = len(summons)
+    manifest['frostSlows'] = {
+        'issue': 10536, 'speed': FROST_SLOW,
+        'effects': [{'effect': desc_of(plugins[e.pi].gid(e.fid), canon), 'editorId': edid_of(plugins, e),
+                     'wonBy': plugins[e.pi].name} for e in frost_slows],
+    }
+    manifest['counts']['frostSlows'] = len(frost_slows)
+    # The learned spells made to last or brought down in price (#10542).
+    manifest['learnedSpells'] = {
+        'issue': 10542, 'seconds': SUMMON_SECONDS, 'noviceCost': NOVICE_COST,
+        'spells': [{'spell': desc_of(plugins[row['entry'].pi].gid(row['entry'].fid), canon),
+                    'editorId': edid_of(plugins, row['entry']), 'wonBy': plugins[row['entry'].pi].name,
+                    'cost': row['cost'], 'costWas': row['was'], 'secondsWere': row['lasts']} for row in learned],
+    }
+    manifest['counts']['learnedSpells'] = len(learned)
     return plugin, manifest, recipe
 
 
@@ -4788,7 +4900,8 @@ def make_recipe(plugin, made, plugins):
                       (b'MESG', made.get('mesg', [])), (b'DIAL', made.get('dial', [])), (b'NPC_', made.get('npc_', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
-                      (b'COBJ', made['cobj']), (b'ALCH', made['alch']), (b'ARMO', made.get('armo', []))):
+                      (b'COBJ', made['cobj']), (b'ALCH', made['alch']), (b'ARMO', made.get('armo', [])),
+                      (b'WEAP', made.get('weap', []))):
         for fid, flags, data, e in rows:
             key = (tag or e.tag, fid)
             if key in index:
@@ -5278,6 +5391,55 @@ def set_properties(pairs, row, what):
     return [(t, body if t == b'VMAD' else b) for t, b in pairs]
 
 
+def without_script(pairs, script, what):
+    """The quest with the one named script off its own list (#8189). Every
+    other byte of it is the winning record's own."""
+    tree, off = quest_script(pairs, script, what)
+    tree['scripts'] = [s for s in tree['scripts'] if s is not off]
+    body = vmad_write(tree)
+    return [(t, body if t == b'VMAD' else b) for t, b in pairs]
+
+
+def scripts_off_entries(policy, plugins, win, taken):
+    """(winning entry, row) for every quest the policy takes a script off
+    (questScriptsOff, #8189), each checked to be the mod quest the policy
+    names, still naming that script, and changed by no other step (taken)."""
+    out, seen = [], set(taken)
+    for row in (policy.get('questScriptsOff') or {}).get('quests', []):
+        gid = ref_key(row['quest'])
+        e = win.get((b'QUST', gid))
+        if gid[0] in VANILLA or e is None or e.flags & DELETED:
+            raise SystemExit('STOP. the policy takes a script off %s as a mod quest, and no mod has it. '
+                             'Nothing was written.' % row['quest'])
+        edid = edid_of(plugins, e)
+        if edid != row['edid']:
+            raise SystemExit('STOP. the policy takes a script off %s as %s, and it is %s. '
+                             'Nothing was written.' % (row['quest'], row['edid'], edid))
+        if gid in seen:
+            raise SystemExit('STOP. the policy takes a script off %s and changes that quest another way too, or '
+                             'names it twice. Decide which. Nothing was written.' % row['quest'])
+        seen.add(gid)
+        quest_script(subrecords(plugins[e.pi].data(e)), row['script'], '%s %s' % (row['quest'], edid))
+        out.append((e, row))
+    return out
+
+
+def scripts_off_verify(policy, source_win, win, last, copied):
+    """What of the finished plugin is not each of those quests with only its
+    script gone. copied(entry) gives a quest's own fields in the last
+    plugin's numbering."""
+    fails = []
+    for row in (policy.get('questScriptsOff') or {}).get('quests', []):
+        key = (b'QUST', ref_key(row['quest']))
+        before, after = source_win.get(key), win.get(key)
+        if (before is None or after is None or after.pi != last.index or
+                after.flags != before.flags & ~COMPRESSED or
+                subrecords(last.data(after)) != without_script(copied(before), row['script'], row['quest'])):
+            fails.append('quest %s %s is not its own record with only %s gone'
+                         % (row['quest'], row['edid'], row['script']))
+    return fails
+
+
 def grup(label, gtype, body):
     return b'GRUP' + struct.pack('<I', 24 + len(body)) + label + struct.pack('<iHHI', gtype, 0, 0, 0) + body
 
@@ -5384,7 +5546,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ARMO'] = g(b'ARMO', 0, b''.join(r(b'ARMO', f, i, d)
                                               for i, f, d, e in sorted(made['armo'], key=lambda x: x[0])))
 
-    for tag in (b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'NPC_', b'DIAL', b'MESG'):
+    for tag in (b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'WEAP', b'NPC_', b'DIAL', b'MESG'):
         rows = made.get(tag.decode('ascii').lower(), [])
         if rows:
             out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
@@ -5447,7 +5609,7 @@ def verify(data_dir, plugin_bytes, manifest):
             lambda src, kind: string_table(data_dir, src.name, kind), 'CreatureDialogueWerewolf'))
         if subrecords(last.data(voice_after)) != expected or voice_after.flags != (voice_before.flags & ~COMPRESSED):
             fails.append('The werewolf voice quest does not preserve exactly its dialogue data')
-    source_races = winners(source_plugins, {b'RACE', b'SPEL'})
+    source_races = winners(source_plugins, {b'RACE', b'SPEL', b'PERK'})
     final_races = {(last.gid(race.fid)): race for race in last.walk({b'RACE'})}
     playable = [('skyrim.esm', fid) for fid in character_colors.PLAYABLE_RACES] + list(PLAYABLE_RIEKLING_RACES)
     race_spells = racial_starting_spells([source_races[(b'RACE', race)] for race in playable], source_races, source_plugins)
@@ -5558,23 +5720,6 @@ def verify(data_dir, plugin_bytes, manifest):
             fails.append('mod good recipe %s has no final Last override' % row['recipe'])
         elif subrecords(last.data(actual)) != mod_good_pairs(row, rn):
             fails.append('mod good recipe %s is not what game/data/mod-goods.json gives it' % row['recipe'])
-    elysium = manifest.get('elysiumEstate') or {}
-    displays = elysium_displays(source_plugins, source_win)
-    if elysium.get('displaysOff') != [desc_of(key, canon) for key, _, _ in displays]:
-        fails.append('the Elysium Estate display list differs from the source controls')
-    for key, _, _ in displays:
-        entry = win.get((b'REFR', key))
-        tags = {tag for tag, _ in subrecords(last.data(entry))} if entry and entry.pi == last.index else set()
-        if (not {b'NAME', b'DATA'} <= tags or not entry.flags & DISABLED or entry.flags & DELETED or
-                tags - {b'EDID', b'NAME', b'DATA'}):
-            fails.append(f'the Elysium Estate display control {desc_of(key, canon)} is still active')
-    if elysium.get('menus') != [desc_of((ELYSIUM, obj), canon) for obj in ELYSIUM_OPTIONS]:
-        fails.append('the Elysium Estate menu list differs from the source records')
-    for fid, flags, body, _ in elysium_menus(source_plugins, source_win, rn,
-                                           lambda src, kind: string_table(data_dir, src.name, kind)):
-        entry = win.get((b'MESG', last.gid(fid)))
-        if not entry or entry.pi != last.index or entry.flags != flags or last.data(entry) != body:
-            fails.append(f'the Elysium Estate menu {desc_of(last.gid(fid), canon)} has wrong button conditions')
     # 12. Every summoning effect is the Script effect this made, and nothing
     # left in the load order summons a creature in anybody's own game (#9538).
     effects = winners(source_plugins, {b'MGEF'})
@@ -5589,6 +5734,37 @@ def verify(data_dir, plugin_bytes, manifest):
     if left:
         fails.append('%d effects still summon a creature in the caster\'s own game: %s'
                      % (len(left), ', '.join(desc_of(plugins[e.pi].gid(e.fid), canon) for e in left[:5])))
+    # 15. Every frost slow is the one this made (#10536).
+    for entry in frost_slow_effects(source_plugins, effects):
+        fid, flags, data, _ = frost_slow_override(
+            source_plugins, effects, entry, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        made = [e for e in last.walk({b'MGEF'}) if e.fid == fid]
+        if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
+            fails.append('the frost slow %s must slow by %d points'
+                         % (desc_of(source_plugins[entry.pi].gid(entry.fid), canon), -FROST_SLOW))
+    # 16. Every learned spell is the one this made, and none is left that
+    # ends too soon or that a new mage cannot cast (#10542).
+    everything = {b'BOOK', b'MGEF', b'NPC_', b'SPEL', b'PERK'}
+    before = winners(source_plugins, everything)
+    read = {}
+
+    def words(src, kind):
+        if (src.name, kind) not in read:
+            read[(src.name, kind)] = string_table(data_dir, src.name, kind)
+        return read[(src.name, kind)]
+
+    for row in learned_spells(source_plugins, before, before, words):
+        fid, flags, data, entry = learned_spell_override(source_plugins, row, rn, words)
+        made = [e for e in last.walk({b'SPEL'}) if e.fid == fid]
+        if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
+            fails.append('the learned spell %s must differ only in its length and price'
+                         % desc_of(source_plugins[entry.pi].gid(entry.fid), canon))
+    after = winners(plugins, everything)
+    left = learned_spells(plugins, after, after, words)
+    if left:
+        fails.append('%d learned spells still end too soon or cost a new mage too much: %s'
+                     % (len(left), ', '.join(desc_of(plugins[row['entry'].pi].gid(row['entry'].fid), canon)
+                                             for row in left[:5])))
     for entry, edid in throne_sources(source_plugins, source_win):
         fid, flags, data, _ = throne_override(
             source_plugins, entry, edid, rn, lambda src, kind: string_table(data_dir, src.name, kind))
@@ -5613,23 +5789,14 @@ def verify(data_dir, plugin_bytes, manifest):
             not gate.ctx[1] or last.gid(gate.ctx[1]) != YSGRAMOR_TOMB or gate.ctx[2] != 8 or
             last.data(gate) != gate_data):
         fails.append('Ysgramor’s entrance gate must stay disabled in its original chamber without the quest script')
-    source_box = harmugstahl_collision_source(source_plugins, source_win)
-    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
-    box_data = harmugstahl_collision_data(source_plugins[source_box.pi], source_box, rn.gid(HARMUGSTAHL_LAST_GATE))
-    if (manifest.get('harmugstahlCollision') != {'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
-                                                 'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon)} or
-            not box or box.pi != last.index or box.flags != source_box.flags & ~COMPRESSED or
-            box.ctx[0] is not None or not box.ctx[1] or last.gid(box.ctx[1]) != HARMUGSTAHL or box.ctx[2] != 8 or
-            last.data(box) != box_data):
-        fails.append('Harmugstahl’s collision box must stand where it was, enabled by its last gate')
     fails.extend(cistern_passage.verify(plugins, source_win, win, last, manifest, policy,
                                        subrecords, vmad_parse, rn))
     fails.extend(kolbjorn_dig.verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse,
                                      lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow'), rn.gid))
-    fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
-                                           lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(kept_switch_offs.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                          lambda e: copy_record(plugins[e.pi], e, rn, None, 'kept switched off')))
+    fails.extend(quest_gates.verify(plugins, source_win, win, last, manifest, policy, subrecords,
+                                    lambda e: copy_record(plugins[e.pi], e, rn, None, 'quest gate')))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
                                  subrecords, vmad_parse, rn))
     defaults = policy.get('authoredDoorDefaults')
@@ -5686,6 +5853,20 @@ def verify(data_dir, plugin_bytes, manifest):
                 for v in struct.unpack('<%dI' % (len(b) // 4), b)}
         if ref_key(row['keywordId']) not in have:
             fails.append('armour %s does not carry %s' % (row['armour'], row['keyword']))
+    # Every piece ratings names (#4558) wins here with the rating or damage
+    # it is given, and the manifest lists exactly those pieces.
+    rows = policy.get('ratings', {}).get('pieces', [])
+    if sorted((r['record'], r['stat']) for r in manifest.get('ratings', [])) != \
+            sorted((r['record'], stat_wanted(r)) for r in rows):
+        fails.append('the rated pieces in the manifest are not the ones ratings names')
+    for row in manifest.get('ratings', []):
+        tag = row['type'].encode('ascii')
+        e = win.get((tag, ref_key(row['record'])))
+        if e is None or e.pi != last.index or e.flags & DELETED:
+            fails.append('%s %s has no winning override here' % (row['type'], row['record']))
+            continue
+        if record_stat(subrecords(last.data(e)), tag, row['record']) != row['stat']:
+            fails.append('%s %s does not carry %d' % (row['type'], row['record'], row['stat']))
     # Every re-costed recipe (#613) wins here, asking the counts the manifest
     # says, and the charcoal and handle on top of them when it takes those.
     added = {row['recipe']: [(ref_key(i), n) for i, n in row['add']] for row in manifest.get('fuel', [])}
@@ -5754,6 +5935,8 @@ def verify(data_dir, plugin_bytes, manifest):
             if p is None or p['type'] != PROPERTY_TYPES.get(prop['type']) or \
                     p['value'] != property_bytes(prop, what):
                 fails.append('%s does not set %s to %r' % (what, prop['name'], prop['value']))
+    fails.extend(scripts_off_verify(policy, source_win, win, last, lambda e: copy_record(
+        plugins[e.pi], e, rn, lambda src, kind: string_table(data_dir, src.name, kind), 'questScriptsOff')))
     for desc in manifest.get('gatesUnlocked', []):
         e = win.get((b'REFR', ref_key(desc)))
         tags = [t for t, _ in subrecords(plugins[e.pi].data(e))] if e else []
@@ -5814,13 +5997,6 @@ def verify(data_dir, plugin_bytes, manifest):
     bases = floor_bases(plugins, win, canon)
     if policy['corpses']['action'] == 'remove-all':
         bases.update(corpse_bases(plugins, win, policy))
-        source_win.update(winners(source_plugins, {b'CONT', b'NPC_'}))
-        placements, bag = quest_satchels(source_plugins, source_win, rn, blocked)
-        for fid, flags, raw, _ in placements + [bag]:
-            tag = b'CONT' if fid == bag[0] else b'REFR'
-            actual = win.get((tag, last.gid(fid)))
-            if not actual or actual.pi != last.index or actual.flags != flags or last.data(actual) != raw:
-                fails.append('missing or altered quest satchel %x' % fid)
         for (tag, key), entry in win.items():
             if tag == b'ACHR' and entry.flags & 0x200 and not entry.flags & (DISABLED | DELETED):
                 fails.append('actor placed dead is still visible: ' + desc_of(key, canon))
@@ -5889,28 +6065,6 @@ def verify(data_dir, plugin_bytes, manifest):
         b = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
         if b != ref_key(row['base']) or (seam_rows.get(b) or {}).get('name') != row['is']:
             fails.append('the seam %s is not the %s vein %s here' % (row['ref'], row['is'], row['base']))
-    # Every scenery sack (#9500) wins here as the placement it was, with its
-    # container as its base, and no placement of either static is left.
-    source_win.update(winners(source_plugins, {b'STAT', b'CONT'}))
-    sack_bases = scenery_sack_bases(source_plugins, source_win)
-    opened = (manifest.get('scenerySacks') or {}).get('opened') or []
-    if not opened:
-        fails.append('no scenery sack was given its container')
-    strings_of = lambda src, kind: string_table(data_dir, src.name, kind)
-    for row in opened:
-        g = ref_key(row['ref'])
-        before, after = source_win.get((b'REFR', g)), win.get((b'REFR', g))
-        if before is None or sack_bases.get(ref_key(row['was'])) != ref_key(row['is']):
-            fails.append('the scenery sack %s is not a placement of %s' % (row['ref'], row['was']))
-            continue
-        fid, flags, data, _ = scenery_sack_override(source_plugins, before, ref_key(row['is']), rn, strings_of)
-        if after is None or after.pi != last.index or after.fid != fid or after.flags != flags \
-                or last.data(after) != data:
-            fails.append('the scenery sack %s is not the container %s where it stood' % (row['ref'], row['is']))
-    left, _ = floor_scan(plugins, win, {g: SACK for g in sack_bases})
-    for g, (e, _) in sorted(left.items()):
-        if not e.flags & DELETED:
-            fails.append('the scenery sack %s still cannot be opened' % desc_of(g, canon))
     # No cell is left a visitor would be a trespasser in (#9515), and each one
     # made public is this plugin's own copy.
     rooms = manifest.get('publicCells') or {}
@@ -6007,6 +6161,8 @@ def main():
               % c.get('holdOnlyOff', 0))
         print('  ok    %d mod quests carry the script properties the policy sets'
               % c.get('questScriptProperties', 0))
+        print('  ok    %d mod quests are without the script the policy takes off them (#8189)'
+              % c.get('questScriptsOff', 0))
         return 0
 
     committed = {m.lower() for m in json.load(open(MANIFEST, encoding='utf-8'))['masters']} \
@@ -6050,6 +6206,8 @@ def main():
     for row in manifest['questScriptProperties']:
         print('  %s (%s, from %s): %s' % (row['quest'], row['edid'], row['winner'],
                                          ', '.join('%s %s' % (k, json.dumps(v)) for k, v in row['set'].items())))
+    for row in manifest['questScriptsOff']:
+        print('  %s (%s, from %s): without %s' % (row['quest'], row['edid'], row['winner'], row['script']))
     for row in manifest['notCopiedFrom']['takenFromBelow']:
         print('  never copied from: %s' % row)
     for row in manifest['notCopiedFrom']['carried']:

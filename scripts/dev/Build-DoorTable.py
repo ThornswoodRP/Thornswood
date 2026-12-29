@@ -70,6 +70,9 @@ import riftweald
 import claimable_doors
 import claim_sites
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'mods'))
+import own_rooms
+
 COMPRESSED = 0x00040000
 MASTERS = own_plugins.MASTERS
 
@@ -290,7 +293,7 @@ def main():
                 localised += 1
         walk(pl, doors, out, set(doors))
 
-    cells, placed = out['cells'], out['doors']
+    cells, placed = out['cells'], own_rooms.not_property(out['doors'])
 
     # The current table uses the compiled plugin. Older policies also support
     # reading the pre-Last load order with the individual planned overrides.

@@ -48,8 +48,9 @@
 
   // The look is thornswood-kit.js's; these are the few things only this panel has.
   var CSS = K.css(ID, 860) + '\n' + [
+    '#' + ID + '>.panel{min-width:min(calc(var(--size)*54),calc(var(--sw,100vw) - 72px))}',
     '#' + ID + ' td .meter{width:70px}',
-    '#' + ID + ' .why{color:var(--bad);font-size:12px}'
+    '#' + ID + ' .why{color:var(--bad);font-size:max(12px,calc(var(--size,15px) - 2px))}'
   ].join('\n');
 
   function build() {
@@ -84,7 +85,7 @@
   /** The staff side: whose gear, the button, and who was repaired lately. */
   function drawStaff() {
     var out = '<div class="row" data-row-key="staff">' + (data.staffOther ? '<input class="in wide" data-person placeholder="Person by name or #ID" aria-label="Person by name or ID">' : '') +
-      '<button type="button" class="btn main" data-staff>' + (data.staffOther ? 'Repair their gear' : 'Repair my gear') + '</button></div>' +
+      '<button type="button" class="btn main" data-staff>' + (data.staffOther ? 'Repair Their Gear' : 'Repair My Gear') + '</button></div>' +
       '<table data-row-key="staff-log"><thead><tr><th>When</th><th>Who</th><th>By</th><th class="r">Pieces</th></tr></thead><tbody>';
     (data.staffLog || []).forEach(function (r) {
       out += '<tr><td class="dim nw">' + esc(when(r.at)) + '</td><td>' + esc(r.who) + '</td><td>' + esc(r.by) + '</td><td class="r">' + esc(r.items || '') + '</td></tr>';
@@ -111,7 +112,7 @@
     if (category === 'staff' && !staff) { category = 'all'; }
     var kitsByKind = {};
     kits.forEach(function (kit) { kitsByKind[kit.kind] = kit; });
-    root.querySelector('#' + ID + '-sub').textContent = category === 'staff' ? 'equipment for testing' : benches.length ? 'at ' + benches.join(', ') : 'at no bench';
+    root.querySelector('#' + ID + '-sub').textContent = category === 'staff' ? 'Equipment for testing' : benches.length ? 'At ' + benches.join(', ') : 'At no bench';
     root.querySelector('#' + ID + '-extra').innerHTML = category === 'staff' ? '' :
       kits.map(function (kit) { return '<span class="tag">' + esc(kit.name) + ' ' + esc(kit.count) + '</span>'; }).join('');
     var choices = [['all', 'All'], ['weapon', 'Weapons'], ['armour', 'Armour'], ['clothing', 'Clothing']];
@@ -122,7 +123,7 @@
     }).join('') + '</div><span class="sp"></span>';
     if (category !== 'staff') {
       out += '<input class="in wide" type="search" aria-label="Find a piece" placeholder="Find a piece" value="' + esc(search) + '">' +
-        '<button type="button" class="btn main" data-all' + (rows.some(function (r) { return r.can; }) ? '' : ' disabled') + '>' + (confirmAll ? mendAllWords(rows, kitsByKind) : 'Mend all I can') + '</button>';
+        '<button type="button" class="btn main" data-all' + (rows.some(function (r) { return r.can; }) ? '' : ' disabled') + '>' + (confirmAll ? mendAllWords(rows, kitsByKind) : 'Mend All I Can') + '</button>';
     }
     out += '</div>';
     if (data && data.note) { out += '<div class="err" role="status">' + esc(data.note) + '</div>'; }

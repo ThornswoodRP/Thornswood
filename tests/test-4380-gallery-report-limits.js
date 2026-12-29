@@ -81,7 +81,7 @@ function stub() {
   function answer(where) {
     if (where === '/api/v10/guilds/' + GUILD) return { id: GUILD, name: 'Thornswood (harness)' };
     if (where === '/api/v10/guilds/' + GUILD + '/roles') return ROLES;
-    if (where === '/api/v10/guilds/' + GUILD + '/members?limit=1000') return MEMBERS;
+    if (where === '/api/v10/guilds/' + GUILD + '/members?limit=1000&after=0') return MEMBERS;
     return null;
   }
   function fake(a, b, c) {

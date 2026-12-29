@@ -15,6 +15,8 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
+const writeWhole = require('./fixtures/write-whole');
 
 const REPO_DIR = path.join(__dirname, '..');
 const gm = require('./gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(String.fromCharCode(13)).join('');
@@ -50,7 +52,7 @@ yes('the /give table reads', !!ADMIN_ITEMS && !!ADMIN_ITEMS['thalmor robes']);
 // ------------------------------------------------------------- the world --
 
 const ADMIN = 1, STEWARD = 2, NOBODY = 3;
-const EMBASSY = 'e48e:The Great City of Solitude.esp';   // the Abandoned Warehouse, suggested on #1390
+const EMBASSY = '16a06:Skyrim.esm';   // Proudspire Manor, Patrick's page answer of 23 December 2026
 const HOUSE = '1b262:The Great City of Solitude.esp';
 
 // A stable number for a descriptor, the way mp.getIdFromDesc would give one.
@@ -88,6 +90,7 @@ function load(opts) {
   const people = opts.people || {};
   const said = [];
   const box = {
+    mp: standInEngine({ writeFileWhole: writeWhole.through(memoryFs(files)) }),
     console: { log: function () { } },
     JSON: JSON, Math: Math, Date: Date, Number: Number, String: String, Object: Object, Array: Array,
     require: function (name) { return name === 'fs' ? memoryFs(files) : require(name); },
@@ -117,7 +120,7 @@ function load(opts) {
   const claims = opts.claims || {};
   box.__thornswoodProperty = {
     here: function (actor) { return (opts.door && opts.door[actor]) || null; },
-    nameOf: function (b) { return b === EMBASSY ? 'Abandoned Warehouse' : b; },
+    nameOf: function (b) { return b === EMBASSY ? 'Proudspire Manor' : b; },
     holderOf: function (b) { return claims[b] || null; },
     pushAll: function () { }
   };
@@ -192,7 +195,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
     yes('R3 and so is /remnant', ownRemnant === 'The remnant roll is an application. Only an admin writes it.');
     const list = run(env, ADMIN, 0x14, '/embassy');
     yes('R3 an admin sees the roll, the count and the building', /1 of 20 on the roll, 1 of 6 marked armed/.test(list) &&
-        /Person1 \(armed\)/.test(list) && /The embassy is Abandoned Warehouse/.test(list));
+        /Person1 \(armed\)/.test(list) && /The embassy is Proudspire Manor/.test(list));
   }
   {
     // Off the roll while not in the world.
@@ -277,8 +280,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
     const NAMES = nameM ? JSON.parse(nameM[1]) : {};
     yes('B1 the embassy is a building of the door table', env.E.EMBASSY_BUILDING === EMBASSY &&
         Array.isArray(doors.buildings[EMBASSY]) && doors.buildings[EMBASSY].length > 0);
-    yes('B1 and it is the Abandoned Warehouse in Solitude, the answer suggested on #1390',
-        NAMES[EMBASSY] === 'Abandoned Warehouse' && /^Solitude/.test(doors.cells[EMBASSY].edid));
+    yes('B1 and it is Proudspire Manor in Solitude, Patrick\'s page answer of 23 December 2026 (q-9569-embassy-building)',
+        NAMES[EMBASSY] === 'Proudspire Manor' && /^Solitude/.test(doors.cells[EMBASSY].edid));
     yes('B1 the embassy identity is exact and separate from property ownership', env.E.holds(EMBASSY) && !env.E.holds(HOUSE) && !env.E.holds(''));
     yes('B1 there is no command that moves it', !/'here'/.test(block) && !/designate/.test(block));
   }
@@ -299,6 +302,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
     // A public dungeon's door acts on the base behind it (#9587): test-9587-copy-base.js holds that.
     // What nobody may hold is asked first (#10188); the embassy is a building, not a gate or the creation room.
     const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n') +
+                       '\nfunction isDungeonPlace() { return false; }\nfunction jailOfBuilding() { return null; }\nfunction houseTakesStorage() { }\n' +
                        slice(gm, '  function nobodysPlace(building) {', '\n  }\n') +
                        '\nfunction isCreationRoom() { return false; }\nfunction isDungeonGate() { return false; }\n' +
                        slice(gm, '  function factionLegendOf(building) {', '\n  }\n') +

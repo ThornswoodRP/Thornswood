@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-the-skill-tree-of-a-new-character-with-26a1ffff.webp",
+  "sha256": "26a1ffff02eeff07278edc7bc8c1809834f64632c6b5896ec60c537b572a155c",
+  "what": "The skill tree of a new character, with made-up picks",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

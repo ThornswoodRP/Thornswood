@@ -19,9 +19,10 @@ namespace Thornswood
     /// it and sends it to the game server. A pass is good for ten minutes, but
     /// the game server lets it prove one session only, and start one only in
     /// the minute and a half after the site issued it (#1320), so it is
-    /// fetched again every minute while the game runs: a session that
-    /// reconnects after a server restart, or after its connection dropped, has
-    /// a pass it has not used within the minute. A fetch that fails is tried
+    /// fetched again every minute while the game runs. A session that
+    /// reconnects by itself, after a server restart or a dropped connection,
+    /// asks for its own the way a pick does: the plugin writes the choice file
+    /// again with a new time (#10720). A fetch that fails is tried
     /// again a minute later, and the site's reason goes in the log and on the
     /// status line once. The pass itself never goes in a log.
     ///

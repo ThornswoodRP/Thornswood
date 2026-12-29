@@ -39,6 +39,7 @@ const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in test
 const fs = require('fs');
 const path = require('path');
 const standInEngine = require('./stand-in-engine');
+const { papyrusSends } = require('../scripts/dev/PapyrusEventList');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 // The fork is the engine/skymp submodule (scripts/release/Where.ps1 has the
 // same rule; the old folder outside the repository went on 28 September).
@@ -80,11 +81,17 @@ function liftThrough(from, anchor, to) {
 // gave (#6272), and onEffectPlacedActor and onEffectBanish, which fork #450
 // added to say what a magic effect's script placed (#9889) and which summoned
 // creature a Banish landed on (#9919), and onLockOpened, which the fork added
-// to say who opened a lock and how (#9062). onCraftWork and onEquipItemAttempt came with the pin at
-// c5e01b53 (#4896).
-const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
-                'onEquipItemAttempt', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
-                'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
+// to say who opened a lock and how (#9062), and onBlow, which the fork added to
+// ask what a hit takes before it is taken (#10527, #10530), and onSpellHealed,
+// onSpellHold and onWardHit, which it added to say what a spell healed, how long
+// one holds and what a ward stopped (#10541, #10534, #10535), and
+// onWeaponPoisoned, which it added to say a poison went on a weapon (#10529).
+// onCraftWork and onEquipItemAttempt came with the pin at c5e01b53 (#4896).
+// onFallDamage reports one accepted fall (#8899).
+const EVENTS = ['onActivate', 'onBlow', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem', 'onEffectBanish', 'onEffectPlacedActor',
+                'onEquipItemAttempt', 'onFallDamage', 'onLockOpened', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast',
+                'onSpellHealed', 'onSpellHold', 'onTakeItem', 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt', 'onWardHit',
+                'onWeaponPoisoned'];
 const ROBBERY_EVENT = 'onRobberyCompleted';
 // onLootTaken is a server-only CustomEvent published after TakeItemEvent commits (#395).
 const LOOT_EVENT = 'onLootTaken';
@@ -154,6 +161,12 @@ yes('every one is an event the fork actually raises, so none of them is a handle
     }));
 yes('no mp._ function, which is what the list says answers every custom event',
     registered.every(function (h) { return h.name.charAt(0) !== '_'; }));
+// The injury system registers inside its own scope. The top-level list
+// above deliberately excludes nested wrappers around other handlers.
+const fallHandlers = src.match(/^[ \t]*mp\.onFallDamage\s*=(?!=).*$/gm) || [];
+yes('the engine fall has a single guarded handler in the injury system',
+    fallHandlers.length === 1 && EVENTS.includes('onFallDamage') &&
+    fallHandlers[0].trim().startsWith("mp.onFallDamage = guard('onFallDamage', function"));
 yes('onTakeItem is registered', registered.some(function (h) { return h.name === 'onTakeItem'; }));
 yes('onDropItem is registered', registered.some(function (h) { return h.name === 'onDropItem'; }));
 yes('and each event is registered once, so a later line cannot quietly replace an earlier one',
@@ -277,22 +290,6 @@ function braceBody(text, open) {
   return null;
 }
 
-// The first argument of a call, from just after its opening parenthesis to
-// the first comma or closing parenthesis at the same depth.
-function firstArg(text, start) {
-  let depth = 0;
-  for (let i = start; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"') {
-      i++;
-      while (i < text.length && text[i] !== '"') { if (text[i] === '\\') { i++; } i++; }
-    } else if (c === '(') { depth++; }
-    else if (c === ')') { if (depth === 0) { return text.slice(start, i).trim(); } depth--; }
-    else if (c === ',' && depth === 0) { return text.slice(start, i).trim(); }
-  }
-  return null;
-}
-
 function walk(dir, out) {
   fs.readdirSync(dir, { withFileTypes: true }).forEach(function (d) {
     const p = path.join(dir, d.name);
@@ -358,29 +355,19 @@ if (getNames === null) {
 }
 
 // Every name a Papyrus event can be sent under, read off every call in the
-// server's C++. A call written X::SendPapyrusEvent( is a definition or a
-// forward and carries no name of its own; BeforeSendPapyrusEvent is a hook.
-// The one call allowed a name it does not spell out is the hand-off to the
-// Papyrus scripts in PapyrusEventEvent.cpp, WorldState::SendPapyrusEvent,
-// which takes the form first and the name second.
+// server's C++ the way the event list's own reader does (PapyrusEventList.js,
+// papyrusSends, says how a name is read). A call written
+// X::SendPapyrusEvent( is a definition or a forward and carries no name of
+// its own; BeforeSendPapyrusEvent is a hook.
 const cppDir = path.join(FORK, 'skymp5-server', 'cpp');
 let sends = null;
 try {
   sends = { names: [], unread: [] };
   walk(cppDir, []).forEach(function (file) {
     if (!/\.cpp$/.test(file)) { return; }
-    const body = stripComments(fs.readFileSync(file, 'utf8'));
-    const re = /(^|[^\w:])SendPapyrusEvent\s*\(/g;
-    let m;
-    while ((m = re.exec(body)) !== null) {
-      const arg = firstArg(body, m.index + m[0].length);
-      const names = (arg || '').match(/"([A-Za-z]+)"/g) || [];
-      if (names.length) {
-        names.forEach(function (s) { sends.names.push(s.replace(/"/g, '')); });
-      } else if (!(path.basename(file) === 'PapyrusEventEvent.cpp' && arg === 'form')) {
-        sends.unread.push(path.basename(file) + ' ' + arg);
-      }
-    }
+    const read = papyrusSends(stripComments(fs.readFileSync(file, 'utf8')), path.basename(file));
+    read.names.forEach(function (n) { sends.names.push(n); });
+    read.unread.forEach(function (n) { sends.unread.push(n); });
   });
   sends.names = sends.names.filter(function (n, i, a) { return a.indexOf(n) === i; }).sort();
 } catch (e) {
@@ -431,7 +418,7 @@ if (mpForm === null || papyrusEv === null || actionListener === null) {
       weaponHit !== null && weaponHit.indexOf('SendPapyrusOnHitEvent(') !== -1 &&
       weaponHit.indexOf('SendPapyrusOnHitEvent(') < weaponHit.indexOf('CanHit(') &&
       weaponHit.indexOf('SendPapyrusOnHitEvent(') < weaponHit.indexOf('isHitBlocked = true') &&
-      weaponHit.indexOf('SendPapyrusOnHitEvent(') < weaponHit.indexOf('CalculateDamage('));
+      weaponHit.indexOf('SendPapyrusOnHitEvent(') < weaponHit.search(/Calculate(?:Damage|Blow)\(/));
 
   const spellCast = (function () {
     const a = actionListener.indexOf('void ActionListener::OnSpellCast(');

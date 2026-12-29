@@ -40,6 +40,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -73,6 +74,7 @@ function box(priv, opts) {
     0x101: { cell: RUINS }, 0x102: { cell: LAB } };
   const said = [], logs = [], grants = [];
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: path.join(priv, 'data') }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -156,6 +158,7 @@ function doorWorld(pid) {
   const sets = [], calls = [];
   const byId = { 0xd1: 'd1:Skyrim.esm', 0xd3: 'd3:Skyrim.esm' };
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     set(id, name, v) { sets.push({ id, name, v }); },
     getIdFromDesc(d) { return parseInt(String(d).split(':')[0], 16); },
@@ -175,7 +178,7 @@ function doorWorld(pid) {
     BUILDING_NAME: { [OPEN_ROOM]: 'Volkihar Ruins', [DONE_ROOM]: "Dustman's Cairn" } };
   box.globalThis = box;
   box.__thornswoodDungeonLoot = { tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
-    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 } };
+    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] } };
   const find = r => Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase());
   box.__thornswoodLegends = {
     placeOfRoom: r => (find(r) ? stand[find(r)][0] : ''),
@@ -245,7 +248,7 @@ if (ENTRY) {
     }
   });
   w.ref(CAIRN_DOOR, { base: DOOR_BASE, cell: ROAD, pos: at(200) });
-  const HOME_DOOR = w.idOf('11aeda:WindhelmSSE.esp');
+  const HOME_DOOR = w.idOf('16969:Skyrim.esm');
   w.ref(HOME_DOOR, { base: DOOR_BASE, cell: ROAD, pos: at(300) });
   const ISRAN = w.person(0xff002800, { profileId: 1000, name: 'Isran', cell: ROAD, pos: at(40) });
   const CELANN = w.person(0xff002801, { profileId: 1001, name: 'Celann', cell: ROAD, pos: at(60) });

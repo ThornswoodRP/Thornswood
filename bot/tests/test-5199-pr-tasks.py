@@ -31,6 +31,9 @@ It holds:
     request fails the check, in the body, the title and each commit, and a
     first pull_request event reads no more of GitHub for it (Thornswood-Ops
     #446, bot/closing_words.py);
+  - an issue the merge closes is the one the body, the title or a commit
+    message names after a closing word as #N, owner/name#N or its link, so a
+    test task or a "No test task" line for it is refused in each (#10640);
   - each open issue named with Refs and not closed says which it is (#8144):
     a test task, "No test task for #N:" or "More to come on #N:", read with
     done-on-merge.yml's pattern; a bare Refs, two of them, one beside Closes
@@ -204,6 +207,17 @@ yes('  as does Fixes and Resolved', has(rules_of('Fixes #101\n' + MAIN), 'Closin
     and has(rules_of('resolved #101\n' + MAIN), 'Closing'))
 yes('  Refs passes', rules_of('Refs #101\n\n' + MAIN) == [])
 yes('  closing another issue passes', rules_of('Closes #9\n\n' + MAIN) == [])
+# GitHub closes the issue by its full name and by its link as well (#10640).
+yes('  and so does closing it by the repository\'s full name, or by its link (#10640)',
+    has(rules_of('Closes ThornswoodRP/Thornswood#101\n\n' + MAIN), 'Closing')
+    and has(rules_of('Fixes https://github.com/ThornswoodRP/Thornswood/issues/101\n\n' + MAIN), 'Closing'))
+yes('  but another repository\'s #101 is not this issue, and closing_words.py refuses that',
+    rules_of('Refs #101\nSee o/other#101.\n\n' + MAIN) == [])
+yes('  and so does a title or a commit message that closes it (#10640)',
+    any(r.startswith('Closing') for _b, rs in pr_tasks.problems(
+        'Refs #101\n\n' + MAIN, closing=[('the title', 'Fix #101: doors open')])[0] for r in rs)
+    and any(r.startswith('Closing') for _b, rs in pr_tasks.problems(
+        'Refs #101\n\n' + MAIN, closing=[('commit abcdefg', 'Doors open\n\nResolves #101')])[0] for r in rs))
 
 # ---- the issue it names
 ISSUES = {101: {'number': 101, 'state': 'open'},
@@ -498,11 +512,24 @@ yes('two of the three for one issue are refused',
     and any('say one' in r for r in rp('Refs #301\n' + MAIN.replace('#101', '#301') + '\nNo test task for #301: x.\n')))
 yes('a line for an issue the body also closes is refused',
     any('also closes issue 301' in r for r in rp('Closes #301\nNo test task for #301: x.\n')))
+yes('  and so is one for an issue closed by its full name, its link or the title (#10640)',
+    any('also closes issue 301' in r for r in rp('Refs #301\nFixes ThornswoodRP/Thornswood#301\nNo test task for #301: x.\n'))
+    and any('also closes issue 301' in r for r in rp('Refs #301\nCloses https://github.com/ThornswoodRP/Thornswood/issues/301\nNo test task for #301: x.\n'))
+    and any('also closes issue 301' in r for _w, rs in pr_tasks.refs_problems(
+        'Refs #301\nNo test task for #301: x.\n', lambda n: REFS_ISSUES.get(n),
+        closing=[('the title', 'Fixes #301, the seats')])[0] for r in rs))
 yes('a line for an issue with no Refs line is refused',
     any('no Refs line' in r for r in rp('No test task for #301: x.\n')))
-yes('"No test task" for a closed issue or a pull request is refused, since the merge writes nothing there',
-    any(r.startswith('Issue') for r in rp('Refs #302\nNo test task for #302: x.\n'))
-    and any(r.startswith('Issue') for r in rp('Refs #303\nNo test task for #303: x.\n')))
+yes('"No test task" for an issue that closed meanwhile passes: no main release has it left to close (#10511)',
+    rp('Refs #302\nNo test task for #302: x.\n') == [])
+yes('  but a test task for it is still refused, since the merge would lose it',
+    any(r.startswith('Issue: issue 302 is closed') for _b, rs in pr_tasks.problems(
+        'Refs #302\n' + MAIN.replace('#101', '#302'), lambda n: REFS_ISSUES.get(n))[0] for r in rs))
+yes('  and an open issue beside it still has to say which it is',
+    any(r.startswith('Refs: issue 301 is open') for r in rp('Refs #301, #302\nNo test task for #302: x.\n')))
+yes('"No test task" for a pull request, or for a number that is no issue, is refused',
+    any(r.startswith('Issue') for r in rp('Refs #303\nNo test task for #303: x.\n'))
+    and any(r.startswith('Issue') for r in rp('Refs #304\nNo test task for #304: x.\n')))
 yes('the engine pin\'s pull request is not asked about a bare Refs', rp('Refs #301\n', head='engine-pin/next') == [])
 yes('with no issue reader a bare Refs is said to be skipped',
     pr_tasks.refs_problems('Refs #301\n', None)[1] == ['refs'])
@@ -537,6 +564,11 @@ try:
     code, out = run_env()
     yes('main() passes it with a "No test task" line, with exit 0',
         code == 0 and 'PASS  what the body says of issue 301' in out)
+    REFS_ISSUES[301]['state'] = 'closed'
+    code, out = run_env()
+    yes('  and still does once the issue has closed by itself while the pull request waited',
+        code == 0 and 'PASS  what the body says of issue 301' in out)
+    REFS_ISSUES[301]['state'] = 'open'
 finally:
     pr_tasks._get = real_get
     for key, value in saved_refs_env.items():
@@ -594,6 +626,17 @@ try:
     close_pr['title'] = 'Fix: o/other#9, the seats'
     code, out = run_env()
     yes('main() fails a title that closes another repository', code == 1 and 'the title says' in out)
+    # The title GitHub closes #301 by, read in the merge queue (#10640).
+    close_pr['title'] = 'Fix #301: the seats'
+    code, out = run_env()
+    yes('main() fails a "No test task" line for an issue the title closes (#10640)',
+        code == 1 and 'also closes issue 301' in out)
+    close_pr['title'] = 'Seats for the drivers'
+    close_commits.append({'sha': 'c' * 40, 'commit': {'message': 'Seats\n\nCloses o/r#301'}})
+    code, out = run_env()
+    yes('  and one for an issue a commit closes by its full name, read in the merge queue (#10640)',
+        code == 1 and 'also closes issue 301' in out)
+    close_commits.pop()
     close_pr['title'] = 'Seats for the drivers'
     with tempfile.TemporaryDirectory(prefix='tw-pr-close-') as owned:
         event_path = os.path.join(owned, 'event.json')
