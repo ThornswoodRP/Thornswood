@@ -380,6 +380,29 @@ yes('L6 at the end of the extra days the steward sees a free house with both old
     !claim() && owing(STEWARD).length === 2 && owedBefore(BOB.pid) === 20 && owedBefore(ALICE.pid) === 10);
 inDir(function () { delete W.arrears()[HOUSE]; });
 
+// ------------------------------------------------- N. No rent keeps the debt (#10986)
+// Taking the rent off a place ends what falls due from then on, not what is
+// owed already: that stays the holder's, the same way an eviction leaves it.
+const TN = clock.t;
+W.claims()[HOUSE] = { by: ALICE.pid, name: 'Alice', at: TN, touched: TN, locked: false,
+                      rent: { amount: 10, everyDays: 7, owed: 0, since: TN } };
+clock.t = TN + 7.5 * DAY;
+door(ALICE);
+door(STEWARD);
+said = say(STEWARD, '/rent -');
+yes('N1 No rent on a place where Alice owes a week takes the rent off, and the 10 stays hers (' + said + ')',
+    !!claim() && !claim().rent && owedBefore(ALICE.pid) === 10);
+o = owing(STEWARD);
+yes('N2 and the steward still sees it at the door', o.length === 1 && o[0].pid === ALICE.pid && o[0].owed === 10);
+say(STEWARD, '/rent 60');
+clock.t = TN + 14.6 * DAY;
+door(ALICE);
+said = say(ALICE, '/rent');
+yes('N3 Set rent afterwards starts a new rent and leaves the old debt as it was (' + said + ')',
+    claim().rent.amount === 60 && claim().rent.owed === 60 && owedBefore(ALICE.pid) === 10 &&
+    /You still owe 10 gold of rent here/.test(said));
+inDir(function () { delete W.arrears()[HOUSE]; });
+
 // ------------------------------------------------- H. a deleted character
 inDir(function () { W.claims()[HOUSE] = undefined; delete W.claims()[HOUSE]; });
 W.arrears()[HOUSE] = [{ by: ALICE.pid, name: 'Alice', owed: 15, at: clock.t }, { by: BOB.pid, name: 'Bob', owed: 5, at: clock.t }];

@@ -154,6 +154,23 @@ function Read-NexusKey {
   return $k
 }
 
+# A sentence fit for a public log (#9569). The Nexus scripts' STOP lines go
+# to collection-record.yml's log, which anybody can read, and the message of
+# an error can hold what must not: a signed download link carries its
+# signature in its query, and a key can be quoted back. So every address
+# keeps its scheme, host and path and loses its query and fragment, the key
+# in use is cut wherever it appears, and so is any apikey= or key: value.
+function Format-NexusPublicText([string]$Text) {
+  if (-not $Text) { return '' }
+  $t = [regex]::Replace($Text, '(?i)\b((?:https?|ftp)://[^\s?#''"<>]+)[?#][^\s''"<>]*', '$1?...')
+  $t = [regex]::Replace($t, '(?i)\b(api[-_ ]?key|apikey|key|token|signature|sig|md5|expires)(\s*[:=]\s*)[^\s,;&''"]+', '$1$2[cut]')
+  foreach ($k in @($script:NexusKey, $env:THORNSWOOD_NEXUS_API_KEY, $env:THORNSWOOD_NEXUS_STANDIN_KEY)) {
+    $k = ([string]$k).Trim()
+    if ($k.Length -ge 8) { $t = $t.Replace($k, '[the key]') }
+  }
+  return $t
+}
+
 $script:NexusApiClient = $null
 $script:NexusUploadClient = $null
 function Get-NexusClient([switch]$Upload) {

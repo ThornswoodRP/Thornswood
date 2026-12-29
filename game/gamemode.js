@@ -56407,6 +56407,10 @@ module.exports = {
       return true;
     }
     if (arg === '-') {
+      // Taking the rent off ends what falls due from now on, not what is owed
+      // already: that stays the holder's in arrears, counted up to now, the
+      // same way an eviction or a lapse leaves it (#3950, #10986).
+      keepOwed(building, held, Date.now());
       delete held.rent;
       save();
       if (asStaff) {
