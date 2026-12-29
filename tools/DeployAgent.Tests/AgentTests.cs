@@ -702,7 +702,7 @@ public sealed partial class AgentTests : IDisposable
         Directory.CreateDirectory(Path.Combine(env.Store, News.Folder));
         var server = new Server(env, http) { Tick = TimeSpan.FromMilliseconds(5), Control = new FakeControl(s), Wait = (t, _) => { lock (waits) waits.Add(t); return Task.CompletedTask; } };
         var gh2 = new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http);
-        var a = new Agent(cfg, gh2, v ?? new FakeVerifier(), new() { ["dev"] = server }, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box" };
+        var a = new Agent(cfg, gh2, v ?? new FakeVerifier(), new() { ["dev"] = server }, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", CheckSavedWorld = FakeSaved };
         made = server;
         return (a, gh, s, server, cfg);
     }
@@ -731,7 +731,7 @@ public sealed partial class AgentTests : IDisposable
         Directory.CreateDirectory(Path.Combine(env.Store, News.Folder));
         var server = new Server(env, http) { Tick = TimeSpan.FromMilliseconds(5), Control = new FakeControl(s), Wait = (t, _) => { lock (waits) waits.Add(t); return Task.CompletedTask; } };
         var gh2 = new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http);
-        var a = new Agent(cfg, gh2, new FakeVerifier(), new() { ["main"] = server }, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box" };
+        var a = new Agent(cfg, gh2, new FakeVerifier(), new() { ["main"] = server }, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", CheckSavedWorld = FakeSaved };
         made = server;
         return (a, gh, s, cfg);
     }
@@ -2488,6 +2488,7 @@ public sealed partial class AgentTests : IDisposable
         File.WriteAllText(Path.Combine(s.Root, "server-settings.json"), """
             {"port":7787,"thornswoodVoicePort":7789,"dataDir":"data","name":"Thornswood Dev","password":"dev-secret-pw",
              "loadOrder":["Skyrim.esm","Thornswood.esp"],"archives":["Thornswood.bsa"],
+             "databaseUri":"SECRET-URI","databaseUriFile":"SECRET-PATH","listenHost":"0.0.0.0","uiListenHost":"0.0.0.0",
              "discordAuth":{"botToken":"SECRET-TOKEN"},"masterKey":"SECRET-KEY","metricsAuth":{"user":"u","password":"SECRET-METRICS"},
              "additionalServerSettings":[{"type":"github","repo":"x"}],"thornswoodRequirePass":true,"offlineMode":false,
              "startPoints":[{"pos":[1,2,3],"worldOrCell":"0x3c","angleZ":0}]}
@@ -2497,6 +2498,7 @@ public sealed partial class AgentTests : IDisposable
         Directory.CreateDirectory(Path.Combine(s.Root, "data", "scripts"));
         File.WriteAllText(Path.Combine(s.Root, "data", "scripts", "ActiveMagicEffect.pex"), "pex");
         File.WriteAllText(Path.Combine(s.Root, "data", "manifest.json"), "{}");
+        File.WriteAllText(Path.Combine(s.Root, "data", "stop.json"), "{}");
         File.WriteAllText(Path.Combine(s.Root, "data", "thornswood-deploy.json"), "{}");
         GiveScripts(s, env, cfg);
         Directory.CreateDirectory(Path.Combine(s.Root, "private"));
@@ -2551,7 +2553,7 @@ public sealed partial class AgentTests : IDisposable
         var servers = new Dictionary<string, Server> { ["dev"] = new(cfg.Environments["dev"], http), ["main"] = new(e, http) };
         BotPass? pass = null;
         var tasks = new FakeTasks(() => work(pass!));
-        var a = new Agent(cfg, new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http), new FakeVerifier(), servers, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", Tasks = tasks };
+        var a = new Agent(cfg, new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http), new FakeVerifier(), servers, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", Tasks = tasks, CheckSavedWorld = FakeSaved };
         a.MakeBotPass = env => pass = new BotPass(env, tasks) { Tick = TimeSpan.FromMilliseconds(20), InUse = () => (new(), new()) };
         var ran = gh.AddDeployment("Main", Commit, "{\"release\":\"build-1\",\"run\":1}");
         gh.StatusesById[ran] = new() { new JsonObject { ["state"] = "success", ["description"] = "x" } };
@@ -2860,6 +2862,8 @@ public sealed partial class AgentTests : IDisposable
 
         // Its settings: its own ports, offline, no hold, no secrets, game files by full path.
         var st = seen!;
+        Assert.Equal("127.0.0.1", (string?)st["listenHost"]);
+        Assert.Equal("127.0.0.1", (string?)st["uiListenHost"]);
         Assert.Equal(7901, st["port"]!.GetValue<int>());
         Assert.Equal(7903, st["thornswoodVoicePort"]!.GetValue<int>());
         Assert.False(st["thornswoodRequirePass"]!.GetValue<bool>());
@@ -3251,6 +3255,8 @@ sealed class FakeTasks(Func<string?> work) : ITasks
     public TimeSpan WrittenEarlier { get; set; } = TimeSpan.FromSeconds(15);
     /// <summary>A start Task Scheduler takes and never runs.</summary>
     public bool NeverRuns { get; set; }
+    public bool Child { get; set; }
+    public bool HasServer(string serverDir) => Child;
     public void Start(string name)
     {
         Starts++;

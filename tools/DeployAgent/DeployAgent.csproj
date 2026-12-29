@@ -35,6 +35,10 @@
     <ExpectedSigner Condition="'$(ExpectedSigner)' == ''"></ExpectedSigner>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Trusted trial code ships with the signed agent, independent of the release under test. -->
+    <EmbeddedResource Include="SavedStart.js" LogicalName="SavedStart.js" />
+    <EmbeddedResource Include="..\..\scripts\vps\world.js" LogicalName="world.js" />
+    <EmbeddedResource Include="..\..\scripts\ops\SwapForgottenForms.js" LogicalName="SwapForgottenForms.js" />
     <Compile Include="..\..\launcher\app\Signature.cs" Link="Signature.cs" />
     <!-- Thornswood-Last.esp made on the box the way every launcher makes it (#6175, ServerPlugins.cs). -->
     <Compile Include="..\..\launcher\app\LastPlugin.cs" Link="LastPlugin.cs" />

@@ -31,6 +31,8 @@ on:
       - 'launcher/app/Signature.cs'
       - 'launcher/app/LastPlugin.cs'
       - 'launcher/app/FromGameArchive.cs'
+      - 'scripts/vps/world.js'
+      - 'scripts/ops/SwapForgottenForms.js'
       - '.github/workflows/deploy-agent.yml'
       # The steps after a deploy and the verbs they may run (#5186): the
       # agent's rules hold them here, before they reach a Release.
@@ -44,6 +46,8 @@ on:
       - 'launcher/app/Signature.cs'
       - 'launcher/app/LastPlugin.cs'
       - 'launcher/app/FromGameArchive.cs'
+      - 'scripts/vps/world.js'
+      - 'scripts/ops/SwapForgottenForms.js'
       # The release step reads the expected signer out of Updater.cs and
       # builds it into the agent, so a change to it alone needs a new agent
       # (#5601). tests/test-5601-agent-push-paths.js holds these paths to every

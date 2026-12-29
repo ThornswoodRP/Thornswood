@@ -20,6 +20,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     public ITasks Tasks { get; set; } = new WindowsTasks();
     /// <summary>Makes the bot pass for a server. A test stands in its ports.</summary>
     public Func<EnvConfig, BotPass>? MakeBotPass { get; set; }
+    // Only tests substitute the trial. No release or box setting can skip it.
+    internal Func<TrialRequest, CancellationToken, Task<Outcome>>? CheckSavedWorld { get; set; }
     /// <summary>The apps beside the servers the agent looks after, by the
     /// environment's name: the site and the Discord bot (#5190, #5187).</summary>
     public Dictionary<string, App> Apps { get; set; } = new();
@@ -232,7 +234,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // another. A server on another order takes it in the same restart
             // as the plugins, and the bot pass runs on it first.
             ServerOrder.Move? order = null;
-            string? swapLine = null;
+            string? swapLine = null, swapItems = null;
             // The Release commit's collection record, read once: the order and
             // the scripts are both that revision's.
             ServerOrder.Collection? commitRecord = null;
@@ -329,7 +331,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             if (swaps.Count > 0)
                             {
                                 if (Gate == null) return new Outcome("failure", $"not applied: the load order takes out {string.Join(", ", swaps.Select(kv => ServerOrder.PluginOf(kv.Key)).Distinct())}, whose items are swapped in the saves by the deploy gate, and this agent runs no gate");
-                                swapLine = $"Swap-ForgottenForms -Server {env} -Swap " + string.Join(",", swaps.Select(kv => kv.Key + "=" + kv.Value));
+                                swapItems = string.Join(",", swaps.Select(kv => kv.Key + "=" + kv.Value));
+                                swapLine = $"Swap-ForgottenForms -Server {env} -Swap " + swapItems;
                                 foreach (var (from, to) in swaps) logf($"load order: every {from} in {env}'s saves becomes {to} while the server is stopped");
                             }
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
@@ -397,23 +400,36 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 if (!File.Exists(runningRec)) return new Outcome("failure", "not applied: the server has no server-build.json, and the Release carries no server build to give it");
                 swapRecord = Files.ReadShared(runningRec);
             }
-            if (pass)
+            if (tryOnly != null && !pass) return new Outcome("failure", "not tried: no bot pass is set up on this box (Install-DeployAgent.ps1 sets it up)");
+            // #10949. Even an approved Main release, a by-tag deployment and
+            // a copy identical to yesterday's can meet different saves. Main
+            // borrows Dev's *task*, never Dev's saves, settings or server files.
+            var trialEnv = env == MainEnv && servers.TryGetValue(DevEnv, out var dev)
+                ? srv.Env.WithBotPassOf(dev.Env) : passEnv;
+            await passTurn.WaitAsync(ct);
+            try
             {
-                logf(swapZip == null ? "the bot pass first, on a throwaway copy of the server with this gamemode (#5196)"
-                                     : "the bot pass first, on a throwaway copy of the server with this gamemode and the new server build (#5196)");
-                Outcome bp;
-                await passTurn.WaitAsync(ct);
-                try { bp = await (MakeBotPass?.Invoke(passEnv) ?? new BotPass(passEnv, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries, scripts, env == DevEnv ? PassedPath : ""); }
-                finally { passTurn.Release(); }
-                if (tryOnly != null) return bp.State != "success" ? bp : bp with { Summary = $"{tag} on a copy of {env}: {bp.Summary}" };
-                if (bp.State != "success") return bp;
-                logf(bp.Summary);
+                using var slot = SavedTrial.Reserve(cfg.Home);
+                if (slot == null) return new Outcome("failure", "not applied: another release is using the trial folder");
+                var copy = MakeBotPass?.Invoke(trialEnv) ?? new BotPass(trialEnv, Tasks);
+                var request = new TrialRequest(env, trialEnv, copy, f.Files, swapZip, workName, plugins, order?.Entries, scripts, swapItems, logf);
+                var saved = await (CheckSavedWorld ?? new SavedTrial(cfg.Home, Tasks).Run)(request, ct);
+                if (saved.State != "success") return saved;
+                logf(saved.Summary);
+                if (pass)
+                {
+                    logf("the bot pass on a clean copy after the saved world started (#5196)");
+                    var bp = await copy.Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries, scripts, env == DevEnv ? PassedPath : "");
+                    if (tryOnly != null) return bp.State != "success" ? bp : bp with { Summary = $"{tag} on a copy of {env}: {bp.Summary}" };
+                    if (bp.State != "success") return bp;
+                    logf(bp.Summary);
+                }
+                else if (botPass)
+                {
+                    logf("no bot pass: it is not set up on this box yet (Install-DeployAgent.ps1 sets it up)");
+                }
             }
-            else if (tryOnly != null) return new Outcome("failure", "not tried: no bot pass is set up on this box (Install-DeployAgent.ps1 sets it up)");
-            else if (botPass)
-            {
-                logf("no bot pass: it is not set up on this box yet (Install-DeployAgent.ps1 sets it up)");
-            }
+            finally { passTurn.Release(); }
             // Voice goes in before the gamemode that pushes positions to it,
             // after the bot pass, so a voice that does not answer leaves the
             // server as it was.
@@ -645,6 +661,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         {
             try { File.Delete(exe + ".old"); log("removed the agent an update replaced"); } catch (IOException) { }
         }
+        // A service restart may have left private records on the trial
+        // task. Never disturb a task still running, or delay a live rollback.
+        if (servers.TryGetValue(DevEnv, out var trial) && trial.Env.BotPassRoot != "")
+            await new SavedTrial(cfg.Home, Tasks).Recover(trial.Env, log);
         // A swap the agent ended in the middle of (#9605).
         foreach (var (env, srv) in servers)
         {

@@ -22,7 +22,7 @@ using System.Text;
 //    which are read where they are kept for the bot pass (plugins\, copied
 //    from dev's only when they change) by their full paths;
 //  - dev's settings with the keys that reach outside taken out
-//    (discordAuth, metricsAuth, masterKey, additionalServerSettings), no
+//    (including the database connection and its file), loopback only, no
 //    master server, offline login, no join pass hold, a password of its own,
 //    and ports from 7900 that nothing else holds;
 //  - dev's merchant ledger and its first-start mark (merchant-ledger.json
@@ -53,6 +53,7 @@ public interface ITasks
     void Start(string name);
     TaskInfo Info(string name);
     void End(string name);
+    bool HasServer(string serverDir) => false;
 }
 
 /// <summary>Task Scheduler through PowerShell 7's ScheduledTasks module,
@@ -63,7 +64,10 @@ public sealed class WindowsTasks : ITasks
     {
         var ps = WindowsServerControl.Pwsh;
         var psi = new ProcessStartInfo(ps, ["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; " + command])
-        { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden
+        };
         psi.Environment["TW_TASK"] = task;
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("PowerShell 7 did not start");
         var outText = p.StandardOutput.ReadToEnd().Trim();
@@ -76,6 +80,42 @@ public sealed class WindowsTasks : ITasks
     public void Start(string name) => Ps("Start-ScheduledTask -TaskName $env:TW_TASK", name);
 
     public void End(string name) => Ps("Stop-ScheduledTask -TaskName $env:TW_TASK", name);
+
+    // A stopped task can leave its child running. The older Bot-Pass.js and
+    // the real game servers use the same relative script name. The server
+    // loads scam_native.node from its working directory (scampNative.ts),
+    // so its module identifies that folder even after its parent has gone.
+    public bool HasServer(string serverDir)
+    {
+        const string query = """
+            $scriptPath = Join-Path $env:TW_TASK 'dist_back\skymp5-server.js'
+            $native = Join-Path $env:TW_TASK 'scam_native.node'
+            $absolute = '(?:^|[\s"])' + [regex]::Escape($scriptPath) + '(?=[\s"]|$)'
+            $relative = '^\s*(?:"[^"]+"|\S+)\s+"?(?:\.\\)?dist_back\\skymp5-server\.js"?(?:\s|$)'
+            foreach ($node in Get-CimInstance Win32_Process -Filter "Name='node.exe'" -Property ProcessId,CommandLine) {
+                if ([string]::IsNullOrWhiteSpace($node.CommandLine)) { throw 'unreadable process' }
+                $line = $node.CommandLine.Replace('/', '\')
+                if ($line -match $absolute) { return 'busy' }
+                if ($line -notmatch $relative) { continue }
+                $paths = @((Get-Process -Id $node.ProcessId).Modules | Where-Object ModuleName -eq 'scam_native.node' | ForEach-Object FileName)
+                if (!$paths.Count -or $paths -contains $native) { return 'busy' }
+            }
+            'idle'
+            """;
+        try
+        {
+            return Ps(query, Path.GetFullPath(serverDir)) switch
+            {
+                "idle" => false,
+                "busy" => true,
+                _ => throw new InvalidOperationException()
+            };
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            throw new InvalidOperationException("could not check whether the trial server is still running");
+        }
+    }
 
     public TaskInfo Info(string name)
     {
@@ -115,13 +155,14 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
 
     /// <summary>Settings that reach outside the box or hold a secret, which a
     /// throwaway copy has no use for.</summary>
-    public static readonly string[] Dropped = ["discordAuth", "metricsAuth", "masterKey", "additionalServerSettings", "gamemodePath"];
+    public static readonly string[] Dropped = ["discordAuth", "metricsAuth", "masterKey", "additionalServerSettings", "gamemodePath", "databaseUri", "databaseUriFile"];
 
     public static readonly string[] FiveMasters = ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"];
     static readonly string[] GameFileKinds = [".esm", ".esp", ".esl", ".bsa"];
     /// <summary>What the agent and the server write in a data folder, which
     /// the copy makes for itself or has no use for.</summary>
     static bool AgentOrServerMade(string name) =>
+        name.Equals("stop.json", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("manifest.json", StringComparison.OrdinalIgnoreCase) ||
         name.Equals("thornswood-deploy.json", StringComparison.OrdinalIgnoreCase) ||
         (name.StartsWith("deploy-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".log", StringComparison.OrdinalIgnoreCase));
@@ -162,6 +203,8 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     /// as "unnamed". Returns the folder, or null when there was nothing.</summary>
     public string? KeepLast(Action<string> log)
     {
+        // A saved-world check left behind by a service stop is private.
+        if (File.Exists(Path.Combine(RunDir, "start.json"))) return null;
         var present = PassFiles.Select(r => (r, at: Path.Combine(RunDir, r.Replace('/', Path.DirectorySeparatorChar)))).Where(x => File.Exists(x.at)).ToList();
         if (present.Count == 0 || present.All(x => x.r == PassName)) return null;
         var named = Path.Combine(RunDir, PassName);
@@ -301,9 +344,24 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         foreach (var n in bot.Concat(Server.ReloadFiles))
             if (!files.ContainsKey(n)) return new Outcome("failure", $"not applied: the Release has no {n}, and dev's deploys wait on the bot pass");
         string why;
+        TaskInfo before;
         using (var turn = TakeTurn(log, out why))
         {
             if (turn == null) return new Outcome("failure", "not applied: " + why);
+            // A previous agent may have stopped while its task was still
+            // using the folder. Check before archiving, clearing or reusing it.
+            try
+            {
+                before = tasks.Info(env.BotPassTask);
+                if (before.State != "Ready")
+                {
+                    log($"the bot pass task is still {before.State} from {before.LastRun:yyyy-MM-dd HH:mm:ss}Z; nothing was started");
+                    return new Outcome("failure", $"not applied: the bot pass task is still {before.State} from {before.LastRun:HH:mm}Z");
+                }
+                if (tasks.HasServer(ServerDir))
+                    return new Outcome("failure", "not applied: the previous trial server is still running");
+            }
+            catch (InvalidOperationException e) { return new Outcome("failure", "not applied: the bot pass could not be read: " + e.Message); }
             try { why = Prepare(files, bot, log, serverZip, name, staged, order, scripts); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { why = e.Message; }
         }
@@ -327,18 +385,13 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
             }
         }
 
-        // The task takes one instance at a time and ignores a start while one
-        // runs (MultipleInstances IgnoreNew), so a pass still running from
-        // before would be waited on as if it were this one, to the limit.
-        TaskInfo before;
+        // Task Scheduler ignores a second start (IgnoreNew). A task that
+        // ran during preparation could also have written its own result.
         try
         {
-            before = tasks.Info(env.BotPassTask);
-            if (before.State is "Running" or "Queued")
-            {
-                log($"the bot pass task is already {before.State}, a run from {before.LastRun:yyyy-MM-dd HH:mm:ss}Z, and takes one run at a time (IgnoreNew), so a start now would be ignored and that run waited on as this one; nothing was started");
-                return new Outcome("failure", $"not applied: the bot pass task is still {before.State} from {before.LastRun:HH:mm}Z, so a start now is ignored");
-            }
+            var now = tasks.Info(env.BotPassTask);
+            if (now.State != "Ready" || now.LastRun != before.LastRun)
+                return new Outcome("failure", "not applied: the bot pass task changed while the copy was made; nothing was started");
         }
         catch (InvalidOperationException e) { return new Outcome("failure", "not applied: the bot pass could not be read: " + e.Message); }
         var started = DateTime.UtcNow;
@@ -559,6 +612,8 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         var devPrivate = Path.IsPathRooted(privSetting) ? privSetting : Path.Combine(dev, privSetting);
 
         foreach (var k in Dropped) settings.Remove(k);
+        settings["listenHost"] = "127.0.0.1";
+        settings["uiListenHost"] = "127.0.0.1";
         settings["port"] = port;
         settings["thornswoodVoicePort"] = voice;
         settings["thornswoodRequirePass"] = false;

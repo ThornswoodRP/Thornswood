@@ -69,13 +69,17 @@ const reads = new Set(['.github/workflows/deploy-agent.yml', 'tools/DeployAgent/
 for (const m of release.matchAll(/ReadAllText\('([^']+)'\)/g)) reads.add(m[1].replace(/\\/g, '/'));
 for (const m of release.matchAll(/\.\/(scripts\/[\w/.-]+\.ps1)/g)) reads.add(m[1]);
 const proj = text('tools/DeployAgent/DeployAgent.csproj');
-for (const m of proj.matchAll(/<Compile Include="([^"]+)"/g)) {
+for (const m of proj.matchAll(/<(?:Compile|EmbeddedResource) Include="([^"]+)"/g)) {
   reads.add(path.posix.normalize('tools/DeployAgent/' + m[1].replace(/\\/g, '/')));
 }
 for (const f of fs.readdirSync(path.join(root, 'tools', 'DeployAgent'))) {
   if (f.endsWith('.cs')) reads.add('tools/DeployAgent/' + f);
 }
 
+const inPR = pr.map(matcher);
+for (const f of ['scripts/vps/world.js', 'scripts/ops/SwapForgottenForms.js', 'tools/DeployAgent/SavedStart.js']) {
+  yes('the signed trial includes ' + f + ' and edits run its checks', reads.has(f) && inPR.some(re => re.test(f)));
+}
 yes('the release build reads launcher/app/Updater.cs for the expected signer', reads.has('launcher/app/Updater.cs'));
 yes('  and compiles launcher/app/Signature.cs in', reads.has('launcher/app/Signature.cs'));
 yes('  and runs the two signing scripts', reads.has('scripts/release/Sign-OnRunner.ps1') && reads.has('scripts/release/New-SignedManifest.ps1'));
