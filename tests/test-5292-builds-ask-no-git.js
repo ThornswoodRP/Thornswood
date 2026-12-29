@@ -157,8 +157,8 @@ try {
 
   // ---- 4. Direct builds outside the helpers ---------------------------------
   const windowProject = path.join(REPO, 'launcher/tests/window-starts/WindowStarts.csproj');
-  const windowXml = fs.readFileSync(windowProject, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
-  yes('4. WindowStarts.csproj disables git queries for every window check', windowXml.includes(OFF));
+  const sections = fs.readFileSync(windowProject, 'utf8').split(/<!--[\s\S]*?-->/);
+  yes('4. WindowStarts.csproj disables git queries for every window check', sections.some((section) => section.includes(OFF)));
   for (const file of ['launcher/tests/test-move.ps1', 'tests/test-2019-ship-roots.ps1']) {
     const lines = fs.readFileSync(path.join(REPO, file), 'utf8').split('\n')
       .filter((l) => /&\s+\$LauncherDotnet\s+build\b/i.test(l));
