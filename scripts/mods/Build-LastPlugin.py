@@ -383,9 +383,19 @@ WHAT IT PUTS IN THE PLUGIN
       runs the script (skymp, #9919) and holds the slow on whoever was
       struck.
 
+  16. The water mod keeps its water (#10801). A plugin that puts something
+      outdoors carries the settings of the whole world it stands in, as they
+      were when it was saved, and the last one to load wins with all of them.
+      Hunter's Treehouse carries Tamriel with Skyrim's own distant water, and
+      a room of Raldbthar without its water's reflection, over what Water for
+      ENB sets. The policy's waterKept names each field, the record it is on
+      and the plugin whose value holds: that record is copied from its winner
+      with that one field as the named plugin has it.
+
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
-  them but for a room's location (4) and its Public Area flag (13), form ids
+  them but for a room's location (4), its Public Area flag (13) and the water
+  fields the policy keeps (16), form ids
   moved into this plugin's numbering. A quest and a location
   are copied the same way. The plugin's own masters are every plugin those
   copies name.
@@ -2276,6 +2286,57 @@ def set_field(pairs, tag, body, before):
     return pairs[:at] + [(tag, body)] + pairs[at:]
 
 
+# #10801. The fields of a worldspace and a cell that say what water is drawn
+# there, whether one holds a form id, and the fields that come before it when
+# the winner has none (a worldspace always has both of its own).
+WATER_FIELDS = {
+    (b'WRLD', b'NAM2'): (True, ()),
+    (b'WRLD', b'NAM3'): (True, ()),
+    (b'CELL', b'XCWT'): (True, CELL_BEFORE_XLCN + (b'XLCN', b'XWCN', b'XWCS', b'XWCU')),
+    (b'CELL', b'XWEM'): (False, CELL_BEFORE_XLCN + (b'XLCN', b'XWCN', b'XWCS', b'XWCU', b'XCWT', b'XOWN',
+                                                    b'XRNK', b'XILL')),
+}
+
+
+def water_kept(policy, plugins, win):
+    """The policy's waterKept (#10801): {(tag, gid): [(field, the plugin
+    whose value holds, its bytes, the row)]}. Each row is held to the
+    records: the field is one of WATER_FIELDS, the record is there under its
+    editor id, and the plugin named is in the load order and sets the field
+    on it. Anything else stops the build, so a water mod that moved is
+    decided again."""
+    out = {}
+    for row in (policy.get('waterKept') or {}).get('fields', []):
+        what = 'waterKept %s %s %s' % (row['type'], row['record'], row['field'])
+        tag, field, g = row['type'].encode('ascii'), row['field'].encode('ascii'), ref_key(row['record'])
+        if (tag, field) not in WATER_FIELDS:
+            raise SystemExit('STOP. %s is not a field that says what water is drawn. Nothing was written.' % what)
+        e = win.get((tag, g))
+        if e is None or e.flags & DELETED:
+            raise SystemExit('STOP. %s names a record that is not in the load order. Nothing was written.' % what)
+        if edid_of(plugins, e) != row['edid']:
+            raise SystemExit('STOP. %s is %s, not %s. Nothing was written.' % (what, edid_of(plugins, e), row['edid']))
+        src = next((p for p in plugins if p.name.lower() == row['from'].lower()), None)
+        own = next((x for x in src.walk({tag}) if src.gid(x.fid) == g), None) if src else None
+        body = dict(subrecords(src.data(own))).get(field) if own else None
+        if body is None:
+            raise SystemExit('STOP. %s: %s does not set it there. Nothing was written.' % (what, row['from']))
+        if any(f == field for f, _, _, _ in out.get((tag, g), [])):
+            raise SystemExit('STOP. %s is there twice. Nothing was written.' % what)
+        out.setdefault((tag, g), []).append((field, src, body, row))
+    return out
+
+
+def with_water(tag, pairs, kept, rn, what):
+    """pairs with each kept field as the plugin that sets it has it."""
+    for field, src, body, _ in kept:
+        form, before = WATER_FIELDS[(tag, field)]
+        if form:
+            body = struct.pack('<I', rn.one(src, struct.unpack('<I', body)[0], what))
+        pairs = set_field(pairs, field, body, before)
+    return pairs
+
+
 # #5040. Keep the editor ids that scripts use. The doors, map and
 # settlement list read FULL from different forms for the same two sites.
 COMPANY_PLACES = {
@@ -4148,6 +4209,17 @@ def build(data_dir, tables_dir=None):
             company_locs[key] = entry
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
+    # 16. The records whose water the policy keeps (#10801).
+    kept_water = water_kept(policy, plugins, win)
+    for tag, g in kept_water:
+        e = win[(tag, g)]
+        if tag == b'WRLD':
+            worlds[g] = e
+            continue
+        cells[g] = e
+        if e.ctx[0] is not None:
+            wg = plugins[e.pi].gid(e.ctx[0])
+            worlds[wg] = win[(b'WRLD', wg)]
     cells[HARMUGSTAHL] = chest_light_cell
     cells[FOLGUNTHUR] = daynas_cell
     # 13. Every owned cell that is not public (#9515). One a never-copied
@@ -4457,6 +4529,7 @@ def build(data_dir, tables_dir=None):
                                   CELL_BEFORE_XLCN)
             if g in public:
                 pairs = made_public(pairs)
+            pairs = with_water(b'CELL', pairs, kept_water.get((b'CELL', g), []), rn, what)
             pairs = company_name(b'CELL', g, pairs)
             out['cell'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
         for key, e in company_locs.items():
@@ -4474,7 +4547,9 @@ def build(data_dir, tables_dir=None):
         for g, e in worlds.items():
             src = plugins[e.pi]
             what = '%s WRLD 0x%08X' % (src.name, e.fid)
-            pairs = company_name(b'WRLD', g, copy_record(src, e, rn, strings, what))
+            pairs = with_water(b'WRLD', copy_record(src, e, rn, strings, what),
+                               kept_water.get((b'WRLD', g), []), rn, what)
+            pairs = company_name(b'WRLD', g, pairs)
             out['wrld'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
         for e in qentries:
             src = plugins[e.pi]
@@ -4736,6 +4811,13 @@ def build(data_dir, tables_dir=None):
         'left': [desc_of(g, canon) for g in public_left],
     }
     manifest['counts']['cellsMadePublic'] = len(public)
+    # The water fields kept as the water mod has them (#10801).
+    manifest['waterKept'] = {
+        'issue': 10801,
+        'fields': [dict(type=row['type'], record=row['record'], field=row['field'], **{
+                        'from': src.name, 'wonBy': plugins[win[key].pi].name})
+                   for key in sorted(kept_water) for _, src, _, row in kept_water[key]],
+    }
     # The new seams (#7477): each by its id here, its cell, and the ore it
     # was given, with the vein that ore has in its shape.
     manifest['newSeams'] = {
@@ -6012,6 +6094,18 @@ def verify(data_dir, plugin_bytes, manifest):
     for g, e in private_cells(plugins, win):
         if desc_of(g, canon) not in left_shut:
             fails.append('a visitor to the cell %s is still a trespasser' % desc_of(g, canon))
+    # Each water field the policy keeps (#10801) is what the game reads.
+    for (tag, g), kept in water_kept(policy, source_plugins, winners(source_plugins, {b'CELL', b'WRLD'})).items():
+        e = win.get((tag, g))
+        for field, src, body, row in kept:
+            now = dict(subrecords(plugins[e.pi].data(e))).get(field)
+            if WATER_FIELDS[(tag, field)][0]:
+                same = now is not None and (plugins[e.pi].gid(struct.unpack('<I', now)[0]) ==
+                                            src.gid(struct.unpack('<I', body)[0]))
+            else:
+                same = now == body
+            if e.pi != last.index or not same:
+                fails.append('%s of %s is not the one %s sets' % (row['field'], row['record'], src.name))
     # Nobody the game plays has a line left to say (#9995).
     tables = {}
 
@@ -6130,6 +6224,9 @@ def main():
     for row in manifest['placeHolds']['locations']:
         print('  %s (%s): parent %s -> %s, in %s' % (row['place'], row['edid'], row['parentWas'] or 'none',
                                                     row['parent'], row['hold']))
+    for row in manifest['waterKept']['fields']:
+        print('  the %s of %s stays the one %s sets, over %s (#10801)'
+              % (row['field'], row['record'], row['from'], row['wonBy']))
     for row in manifest['placeHolds']['rooms']:
         print('  %s (%s): no location -> %s, in %s' % (row['place'], row['edid'], row['location'], row['hold']))
     print('  %d smith recipes re-costed (recost.json, #613)' % c['recipesRecosted'])

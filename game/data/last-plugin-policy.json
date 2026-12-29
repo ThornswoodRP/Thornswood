@@ -83,6 +83,14 @@
   "quests": [
   ]
  },
+ "waterKept": {
+  "issue": 10801,
+  "why": "Hunter's Treehouse carries the whole of Tamriel's settings with Skyrim's own distant water, and the first room of Raldbthar without its water's reflection, though it touches neither, and it loads after Water for ENB, which sets both. A new mod joins the collection at the end of its plugins, so no plugin a server already loads changes its number, and this plugin is where the two are settled. Measured 28 Dec 2026 with Read-NexusFile -Places on both mods' files.",
+  "fields": [
+   {"type": "WRLD", "record": "3c:Skyrim.esm", "edid": "Tamriel", "field": "NAM3", "from": "Water for ENB (Shades of Skyrim).esp"},
+   {"type": "CELL", "record": "15257:Skyrim.esm", "edid": "Raldbthar01", "field": "XWEM", "from": "Water for ENB (Shades of Skyrim).esp"}
+  ]
+ },
  "questScriptsOff": {
   "issue": 8189,
   "why": "Scripts taken off a mod quest, each the winning record with only that script gone. Playable Rieklings' two race controller quests name RieklingRaceController, and the mod ships no script of that name, so it never runs in anybody's game and the server says it is not found. GenericRaceController, the other script on both, does ship and stays as it is. The mod's RieklingRaceController2 takes other settings, so it does not stand in for it. A quest that no longer names the script stops the build, so a later version of the mod that ships it is looked at again.",
