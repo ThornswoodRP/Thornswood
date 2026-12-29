@@ -18,7 +18,7 @@
        is on (VeloRecord.Manifest, VeloUpdate.CheckLauncher) and no longer
        from the feed (ShellUpdate.cs);
     3. the site reads it from the manifest of the Release main runs
-       (feed.js serverRevision) for the Downloads page and its link.
+       (feed.js serverCollection) for the Downloads page and its link.
   Writes only under its own temp folder.
 #>
 [CmdletBinding()]
@@ -71,6 +71,12 @@ Yes '   and nothing reads it from the feed any more' (-not $shell.Contains('= v.
 
 $feed = Get-Content -LiteralPath (Join-Path $Repo 'site/lib/feed.js') -Raw
 $dl = Get-Content -LiteralPath (Join-Path $Repo 'site/lib/downloads.js') -Raw
-Yes '3. the site reads main''s revision from its Release''s manifest.json' ($feed.Contains("const tag = st.tag.replace(/^main-/, '');") -and $feed.Contains("await releaseAsset(tag, 'manifest.json')") -and $feed.Contains('Number(doc.collectionRevision)'))
-Yes '   and the Downloads page and its link use it, not the feed''s number' ($dl.Contains("const revision = serverRevision('main');") -and $dl -notmatch 'feed\.collectionRevision')
+Yes '3. the site reads the manifest of the build deployed to Main' (
+    $feed.Contains("const setup = newestSetup('main');") -and $feed.Contains('const tag = setup.build;') -and
+    $feed.Contains("await releaseAsset(tag, 'manifest.json')") -and $feed.Contains('const revision = doc.collectionRevision;'))
+Yes '   and matches the collection at that commit to its revision' (
+    $feed.Contains("const path = 'records/collection-plugins.json';") -and $feed.Contains("'?ref=' + doc.commit") -and
+    $feed.Contains('record.revision !== revision'))
+Yes '   and Downloads uses that pair independently of the feed and news' (
+    $dl.Contains('const main = serverCollection();') -and $dl -notmatch '(?:feed|news)\.collection')
 Done
