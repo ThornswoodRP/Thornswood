@@ -177,7 +177,10 @@ exit `$LASTEXITCODE
     $from = $text.IndexOf('if (-not (Confirm-BotFiles @($send.Keys))) {')
     Yes 'the end of a full run is found, from its file check' ($from -gt 0)
     if ($from -le 0) { throw 'the end of a full run was not found' }
-    $tail = $text.Substring($from)
+    $report = $text.IndexOf('$settings | ForEach-Object {')
+    $swap = $text.IndexOf('# ---------------------------------------------------------------- swap ---', $report)
+    Yes 'the settings report precedes the swap' ($report -gt 0 -and $swap -gt $report -and $swap -lt $from)
+    $tail = $text.Substring($report, $swap - $report) + $text.Substring($from)
     $ast = [Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
     $defs = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -in 'Say', 'Head', 'Die' }, $false) | ForEach-Object { $_.Extent.Text }) -join "`n"
     $writer = Join-Path $Repo ('scripts' + $S + 'vps' + $S + 'Write-BotToken.ps1')
@@ -199,21 +202,24 @@ exit 0
         $out = @(& pwsh -NoProfile -File $f 2>&1 | ForEach-Object { "$_" })
         return [pscustomobject]@{ Code = $LASTEXITCODE; Text = ($out -join "`n"); Lines = $out }
     }
-    # Use the real settings text sent to pwsh. No token writes, tasks or services.
+    # Start with the bot key that the settings step would keep or rotate.
+    # Run the actual site check and bot.env write, with no ACL or service calls.
     $start = $text.IndexOf('# The same key into the site')
     $end = $text.IndexOf('"@)', $start)
-    $docsWin = $work.Replace("'", "''")
+    $docsWin = $rootWin = $work.Replace("'", "''")
     $SiteTask = 'fixture'
     $step = [scriptblock]::Create($ExecutionContext.InvokeCommand.ExpandString($text.Substring($start, $end - $start)))
     $config = Join-Path $work 'config.json'
+    $botEnv = Join-Path $work 'bot.env.json'
     function SiteSettings([string[]]$reply, [bool]$changed = $false, [string]$given = '') {
         $env2 = @{ THORNSWOOD_KEY = 'fixture-Key' }
-        $f = Join-Path $work 'bot.env.json'
+        $f = $botEnv
         $p = @{ token = $given }
+        function Protect-ThornswoodBotEnv {}
         function Write-ThornswoodBotToken { throw 'unexpected token write' }
         function Get-ThornswoodBotTokenState {}
         function Restart-ThornswoodSite { param($Root, $Task); $reply }
-        & $step
+        & $step | Where-Object { "$_" -notmatch '^(panel channel:|closed tickets:|join cards:|staff:|creator only:|upper staff:|WARNING: UPPER_STAFF_ROLES)' }
     }
     $r = Full @(SiteSettings $siteOk $true)
     Yes "16. the settings step's site restart worked: ends 0 (exit $($r.Code))" ($r.Code -eq 0 -and (NoFailed $r))
@@ -234,10 +240,12 @@ exit 0
     foreach ($raw in '', ' ', 'null', '123', '[]', '[{"botKey":"private"}]', '{"botKey":"private",}', '{"botKey":"private"') {
         [IO.File]::WriteAllText($config, $raw)
         $before = [Convert]::ToBase64String([IO.File]::ReadAllBytes($config))
-        $lines = @(SiteSettings $siteOk $false $token)
+        [IO.File]::WriteAllText($botEnv, '{"THORNSWOOD_KEY":"original"}')
+        $lines = @(SiteSettings $siteOk $true $token)
         $case++
         Yes "19a.$case unreadable or non-object: bytes kept, no secrets, no token write or restart" (
             [Convert]::ToBase64String([IO.File]::ReadAllBytes($config)) -ceq $before -and
+            [IO.File]::ReadAllText($botEnv) -ceq '{"THORNSWOOD_KEY":"original"}' -and
             $lines.Count -eq 1 -and $lines[0] -ceq "SITE CONFIG DOES NOT PARSE: $config was left as it is, and neither the key nor the token went into it")
     }
     $r = Full $lines
@@ -245,6 +253,7 @@ exit 0
     Yes "    with a FAILED line naming the site's config" ($r.Text -match ('FAILED\s+putting the key and the token into the site''s config[^\n]*' + [regex]::Escape($config)))
     Yes "    and no restart guidance for a file that needs repairing" ($r.Text -notmatch 'the site needs nothing|starting the site again|Deploy-Docs')
 
+    Yes '    an empty settings input stops before the swap' ((Full @('SETTINGS NOT WRITTEN: nothing arrived on standard input. Nothing written.')).Code -eq 1)
     [IO.File]::WriteAllText($config, '{"discord":{"clientSecret":"private"}}')
     $lines = @(SiteSettings $siteOk)
     $saved = [IO.File]::ReadAllText($config) | ConvertFrom-Json
