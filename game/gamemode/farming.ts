@@ -2036,6 +2036,14 @@
     return { counts: c, saved: (c.farms || c.seed) ? saveClaims() : true };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('farms', release); }
+  /* A staff rename (#10894): the farm they hold carries their new name, as a door does (property.ts, A STAFF RENAME). */
+  function renamed(pid, name) {
+    var key = String(Number(pid) || ''), n = String(name || '');
+    if (!n || !P.has(claims, key) || claims[key].name === n) { return { counts: { farms: 0 }, saved: true }; }
+    claims[key].name = n;
+    return { counts: { farms: 1 }, saved: saveClaims() };
+  }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).farms = renamed;
 
   g.__thornswoodFarming = {
     PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp, restore: restore,
