@@ -7,7 +7,8 @@
 // the Daedric list belongs to a Daedric Cults faction with a Leader role.
 // Patrick, 23 December 2026, on his page: q-9569-tradition-spells A, once
 // Apocalypse and Triumvirate left the collection, 18 of Odin's spells move
-// out of the College book into the three lists.
+// out of the College book into the three lists; two of them, Shadow Weave and
+// Daedric Thrall, are lost spells since 27 December (#10544).
 //
 // This runs the real blocks out of game/gamemode.js in one sandbox over a fake
 // mp: the rules, the character store and its /pick, the spell tomes block, the
@@ -172,8 +173,8 @@ Object.keys(T).forEach(function (key) {
     if (bookNames.indexOf(name.toLowerCase()) !== -1) { inBook.push(name); }
   });
 });
-yes('A 26 spells, as the page cards listed them (13 December, and 23 December once Apocalypse and Triumvirate left)', count === 26 &&
-    Object.keys(T.volkihar.tomes).length === 11 && Object.keys(T.forsworn.tomes).length === 8 && Object.keys(T.daedric.tomes).length === 7);
+yes('A 24 spells, as the page cards listed them (13 December, 23 December once Apocalypse and Triumvirate left, and two of those lost spells since 27 December)', count === 24 &&
+    Object.keys(T.volkihar.tomes).length === 10 && Object.keys(T.forsworn.tomes).length === 8 && Object.keys(T.daedric.tomes).length === 6);
 yes('A every tome is the record ADMIN_ITEMS.json, read out of the load order, calls "Spell Tome: <name>"' +
     (wrongTome.length ? ' (wrong: ' + wrongTome.join(', ') + ')' : ''), wrongTome.length === 0);
 yes('A none of them is a College spell', inBook.length === 0);

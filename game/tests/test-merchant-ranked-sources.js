@@ -139,3 +139,4 @@ for(const kind of ['classes','professions'])for(const key of Object.keys(progres
 // A Mage's work is their own list, not parcels (#10545, test-10545-mage-work.js).
 assert.ok(all.every(row=>row.kind!=='commission'||row.gate.profession!=='mage'),'no parcel is a Mage\'s');
 console.log('PASS 227 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and every profession but the Mage\'s');
+console.log('1 passed, 0 failed');

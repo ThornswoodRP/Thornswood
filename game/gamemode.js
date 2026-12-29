@@ -42427,13 +42427,13 @@ log('gamemode loaded:',
       novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
       advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Entropic Armor', 'Conjure Sanctified Wraith'],
       expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Entropic Power'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
     },
     illusion: {
       novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
       expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Wizard Rend'],
-      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty']
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
     }
   };
 
@@ -42517,7 +42517,10 @@ log('gamemode loaded:',
     December 2026, on his page (q-9569-tradition-spells, A): 18 of Odin's
     spells move out of the College book into the three lists, picked by name
     and theme, and are taught only here: their tomes leave the writing desk
-    (game/data/mod-tomes.json) and the dungeon pile with them.
+    (game/data/mod-tomes.json) and the dungeon pile with them. Two of the 18,
+    Shadow Weave and Daedric Thrall, he then picked as lost spells (27
+    December 2026, q-mag-lost-ten, A), so they are in LOST above and in no
+    faction's list.
   */
   var TRADITIONS = {
     volkihar: {
@@ -42531,7 +42534,6 @@ log('gamemode loaded:',
         'Energy Leech': '261204:Odin - Skyrim Magic Overhaul.esp',
         'Strength Leech': '261205:Odin - Skyrim Magic Overhaul.esp',
         'Soul Harvest': '1afd1f:Odin - Skyrim Magic Overhaul.esp',
-        'Shadow Weave': '3e615:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Dread Shade': '1afd22:Odin - Skyrim Magic Overhaul.esp',
         'Shadow Legion': '21a2f8:Odin - Skyrim Magic Overhaul.esp'
       }
@@ -42554,7 +42556,6 @@ log('gamemode loaded:',
       tomes: {
         'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
-        'Daedric Thrall': '1afd1c:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Gloom Wraith': 'd4351:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Houndmaster': '1afd1b:Odin - Skyrim Magic Overhaul.esp',
         'Destroy Living': '3eb82:Odin - Skyrim Magic Overhaul.esp',
@@ -67184,8 +67185,10 @@ module.exports = {
       { desc: '261217:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Purifying Dawn' },
       { desc: '261214:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Splendor' },
       { desc: '89704:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Mass Haste' },
+      { desc: '1afd1c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Daedric Thrall' },
       { desc: '238980:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Death Howl' },
-      { desc: '3e610:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Elevram\'s Sty' }
+      { desc: '3e610:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Elevram\'s Sty' },
+      { desc: '3e615:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shadow Weave' }
     ]
   };
 
@@ -86853,14 +86856,13 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     '26b45b:Odin - Skyrim Magic Overhaul.esp': 'Shockbloom', 'a44b1:Skyrim.esm': 'Fire Storm',
     'a44b2:Skyrim.esm': 'Blizzard',
     // Restoration
-    '2611f0:Odin - Skyrim Magic Overhaul.esp': 'Spider Touch', '965af:Skyrim.esm': 'Fast Healing',
+    '965af:Skyrim.esm': 'Fast Healing',
     'a44bf:Skyrim.esm': 'Turn Lesser Undead', '965b0:Skyrim.esm': 'Turn Undead', 'b64b3:Skyrim.esm': 'Close Wounds',
     'a44c1:Skyrim.esm': 'Heal Other', '2611fd:Odin - Skyrim Magic Overhaul.esp': 'Shield of Daybreak',
-    '2611f5:Odin - Skyrim Magic Overhaul.esp': 'Troll\'s Blood',
-    '3af3f:Odin - Skyrim Magic Overhaul.esp': 'Destroy Living', 'a44c2:Skyrim.esm': 'Viperblast',
+    'a44c2:Skyrim.esm': 'Viperblast',
     'a44c3:Skyrim.esm': 'Circle of Protection', 'a44c6:Skyrim.esm': 'Turn Greater Undead',
     '3b4b8:Odin - Skyrim Magic Overhaul.esp': 'Circle of Ash', 'a44c4:Skyrim.esm': 'Shield of Sanctuary',
-    '218f2:Skyrim.esm': 'Bane of the Undead', '26120f:Odin - Skyrim Magic Overhaul.esp': 'Poison Nova',
+    '218f2:Skyrim.esm': 'Bane of the Undead',
     '261212:Odin - Skyrim Magic Overhaul.esp': 'Splendor',
     // Alteration
     '9659b:Skyrim.esm': 'Candlelight', '9659c:Skyrim.esm': 'Oakflesh',
@@ -86890,14 +86892,9 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     '965a7:Skyrim.esm': 'Soul Trap', 'a44a0:Skyrim.esm': 'Conjure Frost Atronach',
     'a449f:Skyrim.esm': 'Banish Daedra', 'a44a3:Skyrim.esm': 'Revenant',
     '1afd12:Odin - Skyrim Magic Overhaul.esp': 'Conjure Feline Familiar',
-    'd434b:Odin - Skyrim Magic Overhaul.esp': 'Conjure Gloom Wraith',
-    '1afd0c:Odin - Skyrim Magic Overhaul.esp': 'Soul Harvest',
-    '1bf051:Odin - Skyrim Magic Overhaul.esp': 'Exhume Wolf', 'a44a1:Skyrim.esm': 'Conjure Storm Atronach',
+    'a44a1:Skyrim.esm': 'Conjure Storm Atronach',
     'a44a5:Skyrim.esm': 'Dread Zombie', 'a44a6:Skyrim.esm': 'Expel Daedra', 'a44a4:Skyrim.esm': 'Command Daedra',
-    '1afd10:Odin - Skyrim Magic Overhaul.esp': 'Conjure Dread Shade',
-    '1afd08:Odin - Skyrim Magic Overhaul.esp': 'Conjure Houndmaster',
-    '1afd14:Odin - Skyrim Magic Overhaul.esp': 'Conjure Ursine Familiar',
-    '1afd0e:Odin - Skyrim Magic Overhaul.esp': 'Soul Shroud', 'a44a7:Skyrim.esm': 'Dead Thrall',
+    'a44a7:Skyrim.esm': 'Dead Thrall',
     'a44a8:Skyrim.esm': 'Flame Thrall', 'a44a9:Skyrim.esm': 'Frost Thrall', 'a44aa:Skyrim.esm': 'Storm Thrall',
     '1afd0a:Odin - Skyrim Magic Overhaul.esp': 'Daedric Thrall',
     // Illusion
@@ -86916,7 +86913,6 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     '17b5bd:Odin - Skyrim Magic Overhaul.esp': 'Bravery', '22452d:Odin - Skyrim Magic Overhaul.esp': 'Cloak Other',
     '238974:Odin - Skyrim Magic Overhaul.esp': 'Dirge', '2cb8c8:Odin - Skyrim Magic Overhaul.esp': 'Expose Spirit',
     '293d16:Odin - Skyrim Magic Overhaul.esp': 'Purge Magic', '17b5b5:Odin - Skyrim Magic Overhaul.esp': 'Rage',
-    '21a2ef:Odin - Skyrim Magic Overhaul.esp': 'Shadow Legion',
     '21f408:Odin - Skyrim Magic Overhaul.esp': 'Wizard Rend', 'a44bc:Skyrim.esm': 'Harmony',
     'a44bd:Skyrim.esm': 'Hysteria', 'a44bb:Skyrim.esm': 'Mayhem',
     '23897c:Odin - Skyrim Magic Overhaul.esp': 'Death Howl',

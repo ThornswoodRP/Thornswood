@@ -312,11 +312,14 @@ Apocalypse and Triumvirate left the collection on 20 December 2026, and
 22 of the lists' first 29 spells went with them. Patrick decided on 23
 December that 18 of Odin's spells move out of the College book into the
 three lists, picked by name and theme. Their tomes are not written at
-the writing desk and are not in the dungeon pile.
+the writing desk and are not in the dungeon pile. Two of the 18, Shadow
+Weave and Daedric Thrall, are on his later list of ten lost spells (27
+December), so they are [lost spells](#lost-spells) and in no faction's
+list. There are no scrolls of the other sixteen.
 
 The Volkihar Clan: Black Hand, Enervate, Conjure Boneman, Conjure
 Mistman, Conjure Wrathman, Energy Leech, Strength Leech, Soul Harvest,
-Shadow Weave, Conjure Dread Shade and Shadow Legion.
+Conjure Dread Shade and Shadow Legion.
 
 The Forsworn: Viperbolt, Spider Touch, Web, Exhume Wolf, Conjure Ursine
 Familiar, Troll's Blood, Poison Strikes and Poison Nova.
@@ -327,9 +330,8 @@ through the Faction Leader application as Other, with the Leader role
 Daedric Cults Leader. Until somebody holds that role nobody is a member,
 and their list is learned by nobody.
 
-The Daedric Cults: Conjure Clannfear, Conjure Daedroth, Daedric Thrall,
-Conjure Gloom Wraith, Conjure Houndmaster, Destroy Living and Soul
-Shroud.
+The Daedric Cults: Conjure Clannfear, Conjure Daedroth, Conjure Gloom
+Wraith, Conjure Houndmaster, Destroy Living and Soul Shroud.
 
 ## Two rituals
 

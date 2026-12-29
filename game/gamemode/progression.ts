@@ -259,13 +259,13 @@
       novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
       advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Entropic Armor', 'Conjure Sanctified Wraith'],
       expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Entropic Power'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
     },
     illusion: {
       novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
       expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Wizard Rend'],
-      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty']
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
     }
   };
 
@@ -349,7 +349,10 @@
     December 2026, on his page (q-9569-tradition-spells, A): 18 of Odin's
     spells move out of the College book into the three lists, picked by name
     and theme, and are taught only here: their tomes leave the writing desk
-    (game/data/mod-tomes.json) and the dungeon pile with them.
+    (game/data/mod-tomes.json) and the dungeon pile with them. Two of the 18,
+    Shadow Weave and Daedric Thrall, he then picked as lost spells (27
+    December 2026, q-mag-lost-ten, A), so they are in LOST above and in no
+    faction's list.
   */
   var TRADITIONS = {
     volkihar: {
@@ -363,7 +366,6 @@
         'Energy Leech': '261204:Odin - Skyrim Magic Overhaul.esp',
         'Strength Leech': '261205:Odin - Skyrim Magic Overhaul.esp',
         'Soul Harvest': '1afd1f:Odin - Skyrim Magic Overhaul.esp',
-        'Shadow Weave': '3e615:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Dread Shade': '1afd22:Odin - Skyrim Magic Overhaul.esp',
         'Shadow Legion': '21a2f8:Odin - Skyrim Magic Overhaul.esp'
       }
@@ -386,7 +388,6 @@
       tomes: {
         'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
-        'Daedric Thrall': '1afd1c:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Gloom Wraith': 'd4351:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Houndmaster': '1afd1b:Odin - Skyrim Magic Overhaul.esp',
         'Destroy Living': '3eb82:Odin - Skyrim Magic Overhaul.esp',

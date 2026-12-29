@@ -52,15 +52,15 @@ const P = ctx.__thornswoodProgression, S = ctx.__thornswoodScrolls;
 // ----------------------------------------------------------- 1. the list --
 const list = json('game/data/scrolls.json'), rows = list.scrolls, owners = json('records/recipe-owners.json');
 const kept = new Set(json('game/data/cut-kept.json').ids), cut = new Set(json('game/data/cut-items.json').items.map(r => r.id));
-yes('1 there are 134 scrolls, each once, and one writing makes 3', rows.length === 134 && list.makes === 3 &&
-  ['recipe', 'editorId', 'scroll', 'spell'].every(k => new Set(rows.map(r => r[k])).size === 134));
+yes('1 there are 122 scrolls, each once, and one writing makes 3', rows.length === 122 && list.makes === 3 &&
+  ['recipe', 'editorId', 'scroll', 'spell'].every(k => new Set(rows.map(r => r[k])).size === 122));
 yes('1 each is of a spell in the book, in its school at its rank', rows.every(r => { const at = P.spellAt(r.spell); return at && at.school === r.school && at.rank === r.rank && /^Scroll of /.test(r.name); }));
 yes('1 each is the Mage\'s in the owners file, its half the school and its rank the spell\'s', rows.every(r => {
   const o = owners.owner[r.editorId], k = owners.rank[r.editorId];
   return o && o.Owner === 'Mage' && o.Half === cap(r.school) && k && k.Rank === r.rank;
 }));
 yes('1 each recipe is kept, and neither it nor its scroll is cut', rows.every(r => kept.has(r.recipe) && !cut.has(r.recipe) && !cut.has(r.scroll)));
-yes('1 the gamemode knows each scroll\'s spell, and no other', Object.keys(S.SCROLLS).length === 134 && rows.every(r => S.SCROLLS[r.scroll] === r.spell));
+yes('1 the gamemode knows each scroll\'s spell, and no other', Object.keys(S.SCROLLS).length === 122 && rows.every(r => S.SCROLLS[r.scroll] === r.spell));
 yes('1 a scroll cast is told by its spell', S.spellOf(idOf(rows[0].scroll)) === rows[0].spell && S.spellOf(idOf('12eb7:Skyrim.esm')) === '');
 yes('1 and by the spell\'s own id, for what a spell does here: Alter Body, a summons', rows.every(r => S.castId(idOf(r.scroll)) === idOf(P.spellDesc(r.spell))) && S.castId(idOf('12eb7:Skyrim.esm')) === idOf('12eb7:Skyrim.esm'));
 
@@ -94,7 +94,7 @@ const built = python(LOAD.concat([
   'print(json.dumps(out))']).join('\n').replace('import importlib.util', 'import os, sys; sys.path.insert(0, os.path.dirname(sys.argv[1]))\nimport importlib.util'), path.join(ROOT, 'scripts/mods/Add-ContentRecords.py'));
 let shells = [];
 try { shells = JSON.parse(built.stdout); } catch (e) { console.log(built.stderr); }
-yes('1 the content builder writes a shell for each, at its id, with nothing in it', shells.length === 134 &&
+yes('1 the content builder writes a shell for each, at its id, with nothing in it', shells.length === 122 &&
   shells.every((r, i) => r[0] === 'COBJ' && r[1] + ':Thornswood-Content.esp' === rows[i].recipe && r[2] === rows[i].editorId && r[3].indexOf('CNTO') < 0 && r[3].indexOf('CTDA') >= 0));
 
 // ----------------------------------------------------- 2. what Last makes --
@@ -112,10 +112,10 @@ path.join(ROOT, 'scripts/mods/Build-LastPlugin.py'), path.join(ROOT, 'game/data/
 let made = [];
 try { made = JSON.parse(last.stdout); } catch (e) { console.log(last.stderr); }
 const GEM = { novice: '2e4e2', advanced: '2e4e4', expert: '2e4f4', master: '2e4fc' };
-yes('2 each makes three of its scroll at the writing desk, with no condition', made.length === 134 &&
+yes('2 each makes three of its scroll at the writing desk, with no condition', made.length === 122 &&
   made.every((m, i) => m.count === 3 && m.out + ':' === rows[i].scroll.split(':')[0] + ':' && m.bench === '24000' && !m.ctda));
 yes('2 from a Roll of Paper, an Inkwell and the soul gem of its rank',
-  made.length === 134 && made.every((m, i) => JSON.stringify(m.in) === JSON.stringify([['33761', 1], ['4c3c6', 1], [GEM[rows[i].rank], 1]])));
+  made.length === 122 && made.every((m, i) => JSON.stringify(m.in) === JSON.stringify([['33761', 1], ['4c3c6', 1], [GEM[rows[i].rank], 1]])));
 
 // ------------------------------------------------------ 3. who writes one --
 function take(start, end) { const i = gm.indexOf(start), j = i < 0 ? -1 : gm.indexOf(end || '\n}\n', i); return gm.slice(i, j + (end || '\n}\n').length); }
