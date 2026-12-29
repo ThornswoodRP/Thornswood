@@ -155,6 +155,8 @@ function saw(actor, kind, what, value) { did.push([actor, kind, what, value, clo
 
 function makeMp() {
   const base = {
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock, gameMs: clock, rate: 1 }; },
     get: function (id, k) {
       if (id === 0 && k === 'onlinePlayers') { return online.slice(); }
       const row = store.get(id);
