@@ -462,6 +462,43 @@ yes('S11 a spot exactly 300 units from the previous station keeps its original r
 yes('S12 beyond the search radius and the spacing rule the worker result still applies',
     empty_room([outside]) == empty and st.independent(spec, anchor, edge_ob, [outside], empty))
 
+# Adding a station by the anchor cannot make a previously refused
+# position win. A winner reports only the final position and its neighbour.
+wide = dict(spec, reach=900)
+far_winner = (850, 0, 0, 0, 0, 0, 120)
+by_anchor = dict(earlier_station(10), at=(10, 0))
+yes('S13 a station by the anchor leaves the far winner alone but can change a failed search',
+    st.independent(wide, anchor, edge_ob, [by_anchor], far_winner)
+    and not st.independent(wide, anchor, edge_ob, [by_anchor], empty))
+yes('S14 previous stations are checked around the actual winner for spacing and nearest distance',
+    not st.independent(wide, anchor, edge_ob, [dict(earlier_station(1149), at=(1149, 0))], far_winner)
+    and not st.independent(wide, anchor, edge_ob, [earlier_station(959)], far_winner))
+
+# Reuse a rotated outline across both sides of a negative grid edge.
+# Neighbour order has to agree with an uncached search, even on a tie.
+overlap = [earlier_station(-256), dict(earlier_station(-255), edid='second'), earlier_station(258)]
+cached = st.Spot(spec, EdgeFloor(), overlap, 0, None, False)
+matches = True
+for a in (0.0, math.radians(37), -math.pi / 2):
+    for x in (-259.5, -255.0, -250.75, 0.0, 255.5, -257.0):
+        for shape in (edge_ob, (-4, -5, 0, 5, 8, 4)):
+            parts = [wb.rect(x, 0, a, box) for box in cached.boxes(shape)]
+            bounds = [st.box_of(part) for part in parts]
+            expected = cached.touching(overlap, parts, bounds, -40, 120)
+            result, why = cached.check(x, 0, a, shape)
+            matches = matches and (why if why.startswith('touches') else None) == expected
+            matches = matches and cached.near(bounds) == [overlap[i] for i in cached.ids(bounds)]
+yes('S15 moving and turning both footprints preserves the first collision at grid edges', matches)
+
+# Even a shared rejection at one outdoor centre counts once per turn.
+yard = FakeWorld()
+yard.cells = {}
+outside_anchor = dict(anchor, space=('world', 'unmapped'))
+without_cell = st.search({'kind': 'test'}, spec, outside_anchor, yard, FakeScan({}), FakeGate(),
+                         {}, {}, {}, edge_ob, set())
+yes('S16 every heading still counts when there is no cell under the centre',
+    without_cell == 'no clear spot within 8 units (104 in no cell)', without_cell)
+
 print('')
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)

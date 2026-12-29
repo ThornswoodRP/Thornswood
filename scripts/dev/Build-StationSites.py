@@ -857,6 +857,8 @@ class Spot(object):
         self.things = things
         self.probes = {}
         self.sample_offsets = {}
+        self.footprints = {}
+        self.neighbours = {}
         self.zref = anchor_z
         self.water = water
         self.storey = kind.get('shore') or STOREY
@@ -870,7 +872,12 @@ class Spot(object):
                     self.buckets.setdefault((bx, by), []).append(i)
 
     def near(self, boxes):
-        return [self.things[i] for i in self.ids(boxes)]
+        # Many adjacent tries cover exactly the same squares. Keep the
+        # original order of things, which decides the first refusal.
+        key = tuple(tuple(math.floor(v / self.BUCKET) for v in box) for box in boxes)
+        if key not in self.neighbours:
+            self.neighbours[key] = [self.things[i] for i in self.ids(boxes)]
+        return self.neighbours[key]
 
     def ids(self, boxes):
         """The places in things of every thing whose bounds may meet one of
@@ -960,8 +967,15 @@ class Spot(object):
         return True
 
     def check(self, x, y, a, ob):
-        mine = [wb.rect(x, y, a, bx) for bx in self.boxes(ob)]
-        boxes = [box_of(m) for m in mine]
+        # Rotate once per heading. Translation preserves the extrema
+        # and uses the same addition as wb.rect, even across a cell edge.
+        key = (a, tuple(ob))
+        if key not in self.footprints:
+            corners = [wb.rect(0, 0, a, bx) for bx in self.boxes(ob)]
+            self.footprints[key] = corners, [box_of(m) for m in corners]
+        corners, bounds = self.footprints[key]
+        mine = [[(x + dx, y + dy) for dx, dy in part] for part in corners]
+        boxes = [(x + l, y + b, x + r, y + t) for l, b, r, t in bounds]
         close = self.near(boxes)
         # A thing high and low enough to be in the way at any floor the spot
         # may have is looked at before the ground, which costs far more. The
@@ -1369,9 +1383,15 @@ def measure_sites(candidates, world, gate, bases, benches, boards, skip):
     count = min(8, len(jobs), cpus)
     if count < 2:
         return {}
-    # Start the multi-anchor searches first. Consume the results below
-    # in the original order so neither timing nor core count breaks ties.
-    sites = sorted(jobs, key=lambda site: -len(candidates[site]))
+    # Start the widest grids first so a large search at one anchor
+    # does not hold up the pool after the smaller ones finish. The caller
+    # still chooses stations in their original order.
+    def trials(site):
+        _, kind, anchors, _, _ = jobs[site]
+        turns = sum(len(turns_of(kind, r['space'][0] == 'cell')) for _, r in anchors)
+        return (1 + 2 * kind['reach'] // kind['step']) ** 2 * turns
+
+    sites = sorted(jobs, key=trials, reverse=True)
     inputs = (world.names, world.bases, world.cells, gate.order, gate.data, gate.scan,
               CROPS, benches, boards, skip)
     with ProcessPoolExecutor(count, initializer=start_worker, initargs=inputs) as pool:
@@ -1389,14 +1409,17 @@ def independent(kind, r, ob, prior, answer):
         return False
     boxes = ((ob[0], ob[1], ob[3], ob[4]), kind['user'])
     radius = max(math.hypot(x, y) for box in boxes for x in box[::2] for y in box[1::2])
-    gap = MARGIN if isinstance(answer, str) else max(MARGIN, answer[6])
-    limit = kind['reach'] + radius + gap + 1
-    ax, ay = r['pos'][:2]
+    # Adding a station can rule out a spot but cannot turn an earlier
+    # refusal into a winner. Only a failed search reports every refusal.
+    if isinstance(answer, str):
+        ax, ay = r['pos'][:2]
+        reach, gap = kind['reach'], MARGIN
+    else:
+        ax, ay = answer[:2]
+        reach, gap = 0, max(MARGIN, answer[6])
+    limit = reach + radius + gap + 1
     for t in prior:
-        # A small station can clear both footprints and still be too
-        # close to a candidate's centre. Include every possible offset,
-        # since a failed search records the reasons for all of them.
-        if 'at' in t and math.hypot(t['at'][0] - ax, t['at'][1] - ay) <= kind['reach'] + STATION_APART:
+        if 'at' in t and math.hypot(t['at'][0] - ax, t['at'][1] - ay) <= reach + STATION_APART:
             return False
         x0, y0, x1, y1 = t['box']
         if math.hypot(max(0, x0 - ax, ax - x1), max(0, y0 - ay, ay - y1)) <= limit:
@@ -2159,7 +2182,8 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
     stuff += taken.get(space, [])
     # Where the stations already chosen here stand (taken_but leaves out the
     # study desk a writing desk is set at).
-    others = [t['at'] for t in taken.get(space, []) if 'at' in t]
+    others = [t['at'] for t in taken.get(space, []) if 'at' in t and
+              (kind.get('at') or math.hypot(t['at'][0] - ax, t['at'][1] - ay) <= reach + STATION_APART + 1)]
     water = None
     if space[0] == 'world':
         water = scan.cellinfo.get((b'WRLD', space[1]), {}).get('water')
@@ -2172,28 +2196,37 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
     screen = screen and indoors and not kind.get('at')
     screened = False
     refused = {}
+    # For an outdoor anchor each heading tries the same centres. A
+    # refusal before the footprint check applies at every heading.
+    rejected = {}
+    headings = {t: fa + math.radians(t) for t in turns_of(kind, indoors)}
 
     def say_no(why):
         refused[why] = refused.get(why, 0) + 1
     for score, t, dx, dy in station_tries(kind, indoors):
+        if not indoors and (dx, dy) in rejected:
+            say_no(rejected[dx, dy])
+            continue
         ox, oy = wb.turn_xy(dx, dy, fa)
         x, y = ax + ox, ay + oy
-        a = fa + math.radians(t)
+        a = headings[t]
         if screen and not spot.floor_possible(x, y, a, ob):
             screened = True
             continue
         # The walled cities share Tamriel's coordinates, so every bench counts.
         if s['kind'] == 'kiln' and any(math.hypot(v['pos'][0] - x, v['pos'][1] - y) < KILN_FROM_BENCH
                                       for v in benches.values()):
-            say_no('within 1,000 units of a woodworking bench')
+            rejected[dx, dy] = 'within 1,000 units of a woodworking bench'
+            say_no(rejected[dx, dy])
             continue
-        if any(math.hypot(px - x, py - y) < STATION_APART for px, py in others):
+        if others and any(math.hypot(px - x, py - y) < STATION_APART for px, py in others):
             say_no('within 300 units of another station')
             continue
         if space[0] == 'world':
             ck = cell_at(world, space[1], x, y)
             if ck is None:
-                say_no('in no cell')
+                rejected[dx, dy] = 'in no cell'
+                say_no(rejected[dx, dy])
                 continue
             # The cell's own water over the world's.
             cw = scan.cellinfo.get((b'CELL', ck), {}).get('water')
@@ -2202,10 +2235,12 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
                 # A water bucket's water is its cell's: a river's, or inland a lake's.
                 wc = water_class(world.desc(ck), world.desc(space[1]))
                 if wc != 'river' and not (wc == 'deep' and s.get('lake')):
-                    say_no('not by river or lake water')
+                    rejected[dx, dy] = 'not by river or lake water'
+                    say_no(rejected[dx, dy])
                     continue
                 if spot.water is None:
-                    say_no('no water in its cell')
+                    rejected[dx, dy] = 'no water in its cell'
+                    say_no(rejected[dx, dy])
                     continue
                 spot.zref = spot.water + kind['shore']
         got, w = spot.check(x, y, a, ob)
