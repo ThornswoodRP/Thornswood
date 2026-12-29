@@ -4,12 +4,13 @@
   every page shares, thornswood-menu-world.js what Staff, World shares).
 
   Staff, Content, Dungeons: every dungeon people walk into, its hold and its
-  tiers, whether it is open, on its cooldown or waiting its turn, who is
-  inside and how many of its chests are opened. Staff go to the door of one.
+  tiers, whether it is open, on its cooldown, waiting its turn or claimed,
+  who is inside, how many of its chests are opened, its omen, and who a door
+  turned away and why. Staff go to the door of one.
   An admin closes or opens one or all of them at once, or shuts one or all of
   them down until staff open them; Reopen All lifts what Shut Down All shut and
-  leaves one that was shut down by itself. The server sends a page of places at
-  a time (dungeon-rest.ts, staff-world.ts).
+  leaves one that was shut down by itself. An admin also puts an omen on one.
+  The server sends a page of places at a time (dungeon-rest.ts, staff-world.ts).
   A dungeon staff built themselves says Custom Dungeon; the next tab, Dungeon
   builder, makes and changes them.
 */
@@ -29,6 +30,7 @@
     if (r.shut) return whole('bad', 'Shut Down');
     if (r.fault) return whole('bad', 'Stopped by a fault');
     if (r.active) return whole('ok', 'Open');
+    if (r.held) return whole('dim', 'Claimed');
     if (r.waiting) return whole('dim', r.inside ? 'Opens once empty' : 'Waits its turn');
     var b = whole('', 'Cooldown ');
     b.appendChild(K.left(r.until, r.inside ? 'over, opens once empty' : 'over'));
@@ -40,13 +42,38 @@
     buttons.style.cssText += 'display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end';
     if (r.go) buttons.appendChild(K.press('Teleport', turn('goto')));
     if (d.admin && !d.dungeons.off) {
-      if (!r.fault || r.shut) buttons.appendChild(!r.active || r.shut ? K.press('Open Now', turn('open'))
+      // Nobody opens one that somebody claimed, and it may be shut down like any other.
+      if ((!r.fault || r.shut) && (r.active || r.shut || !r.held)) buttons.appendChild(!r.active || r.shut ? K.press('Open Now', turn('open'))
         : r.inside ? K.twice('Close Now', 'Press again: ' + r.inside + ' inside', turn('cooldown'), '') : K.press('Close Now', turn('cooldown')));
       if (!r.shut) buttons.appendChild(K.twice('Shut Down', r.inside ? 'Press again: ' + r.inside + ' inside' : 'Press again', turn('shut')));
     }
+    // An omen (dungeon-omens.ts): what is over the place, and for an admin the ones that fit it. It changes with nobody inside.
+    var names = {}, omen = r.omen ? r.omen.what : '';
+    (d.dungeons.omens || []).forEach(function (o) { names[o[0]] = o[1]; });
+    var over = d.admin && !d.dungeons.off && !r.inside && (r.omens || []).length
+      ? K.pickList('Omen over ' + r.name, [['', 'None']].concat(r.omens.map(function (k) { return [k, names[k] + (omen === k && r.omen.week ? ', this week' : '')]; })), omen,
+        function (k) { if (k !== omen) me.send('omen', [r.key, k]); })
+      : names[omen] || '';
+    // It stands under how the place is: a column of its own leaves the buttons no room.
+    var stands = now(r);
+    if (over) {
+      var omens = el('div', '');
+      omens.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:4px';
+      omens.append(el('span', 'dim', 'Omen'), over);
+      stands = [stands, omens];
+    }
     var name = r.built ? el('div', '', r.name) : r.name;
     if (r.built) { name.appendChild(el('div', 'dim', 'Custom Dungeon')); name.lastChild.style.whiteSpace = 'nowrap'; }
-    return [name, r.hold, tiers(r), now(r), r.active || r.inside ? String(r.inside) : '', r.active && !r.built ? String(r.opened) : '', buttons];
+    return [name, r.hold, tiers(r), stands, r.active || r.inside ? String(r.inside) : '', r.active && !r.built ? String(r.opened) : '', buttons];
+  }
+
+  /* Who a dungeon's door turned away since the server came up, the newest first, and what they were told. */
+  function away(list) {
+    if (!list || !list.length) return null;
+    return [K.heading('Turned away at the door'), K.table(['When', 'Who', 'Place', 'Tier', 'Why'], list.map(function (r) {
+      return [whole('dim', K.day(r.at)), [r.who || 'No name', el('span', 'dim', ' ' + r.pid)], r.place, String(r.tier),
+        [el('span', 'dim', r.why), r.times > 1 ? whole('faint', ' ' + r.times + ' times') : null]];
+    }))];
   }
 
   K.worldPage('dungeons', function (d, me) {
@@ -68,6 +95,7 @@
       v.off ? el('div', 'bad', 'What the server kept about its dungeons could not be read, so none of them cools down.') : null,
       v.rows.length ? K.table(['Place', 'Hold', 'Tier', 'Now', 'Inside', 'Chests', ''], v.rows.map(function (r) { return row(r, d, me); })) : K.none(v.query ? 'Nothing by that' : 'None found yet'),
       v.total > v.size ? K.line(turn('Previous', v.offset - v.size), el('span', 'dim', (v.offset + 1) + ' to ' + (v.offset + v.rows.length) + ' of ' + K.number(v.total)), turn('More', v.offset + v.size)) : null,
+      away(v.refused),
       K.heading('Tiers'),
       K.beside(K.table(['Tier', {end: true, words: 'Places'}], Object.keys(v.tiers).map(function (t) { return [t === '5' ? '5 Legend' : t, K.number(v.tiers[t])]; })),
         K.pairs([['Active now', K.number(v.active) + ' of ' + K.number(v.of) + ', Legends aside'], ['Tier 1 runs, each character', K.number(v.runs)], ['Open until', 'Cleared and its end chest looted'],

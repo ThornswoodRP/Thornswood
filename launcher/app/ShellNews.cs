@@ -51,7 +51,7 @@ namespace Thornswood
             {
                 string got = null, why = null;
                 try { got = Updater.MainLauncherVersion(cfg); }
-                catch (Exception ex) { why = Failure.Why("ShellNews", ex, "thornswood.net"); }
+                catch (Exception ex) { why = Failure.Why("ShellNews", ex, "GitHub"); }
                 Dispatcher.UIThread.Post(delegate { MainVersionRead(got, why); });
             });
         }

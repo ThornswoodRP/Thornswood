@@ -17,6 +17,8 @@
     // ONE-TIME #10717: goes with shutCellsOnce, once Main has run it.
     property.shutCellsOnce();
     // END ONE-TIME #10717
+    // A cleared dungeon somebody holds has nothing fighting in it (dungeon-claims.ts).
+    globalThis.__thornswoodDungeonClaims.settle();
   } catch (e) { log('property: the claims could not be settled at the start:', e); }
 })();
 // ==== end thornswood property start ====

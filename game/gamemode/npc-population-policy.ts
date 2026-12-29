@@ -181,6 +181,34 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         throw new Error('Invalid World NPC rules');
       rules={...saved,habitats:saved.habitats||{}};
     }}catch(error){rulesBroken=true;if(options.log)options.log('World NPC rules are unreadable: '+error);}}
+  /*
+    ROUNDS IN A PLACE MADE FOR STEALTH (walkRound, in the runtime). In the rooms
+    options.quiet names (dungeon-tiers.json, a place's quiet), two of every
+    three enemies walk a round: from where they were placed to where up to
+    three others were, each the nearest one left, all inside their own home
+    range and ROUND_STEP apart. The third stays, as do a boss (row[11] 4),
+    whose chest it guards, an ambush (2) and a swimmer (1).
+  */
+  const ROUND_STEP=300,ROUND_MOST=4,quietRooms=options&&options.quiet||{},quietRows=new Map();
+  function quietIn(rule) {
+    const room=String(rule.row[2]).toLowerCase();
+    if(!allowed.has(rule.id) || !['enemy','animal'].includes(rule.row[6]) || !Object.prototype.hasOwnProperty.call(quietRooms,room)) return null;
+    if(!quietRows.has(room)) quietRows.set(room,Array.from(allowed.values()).filter(other=>
+      ['enemy','animal'].includes(other.row[6]) && String(other.row[2]).toLowerCase()===room).sort((a,b)=>a.id-b.id));
+    return quietRows.get(room);
+  }
+  function roundOf(rule,rows) {
+    if((rule.row[11]||0)&7 || rows.indexOf(rule)%3===2) return null;
+    const apart=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]),home=rule.row[3],round=[home.slice()];
+    let left=rows.filter(other=>other!==rule && !((other.row[11]||0)&3) && apart(other.row[3],home)<rule.row[4]).map(other=>other.row[3]);
+    while(round.length<ROUND_MOST) {
+      const last=round[round.length-1];
+      left=left.filter(p=>round.every(q=>apart(p,q)>=ROUND_STEP));
+      if(!left.length) break;
+      round.push(left.reduce((best,p)=>apart(p,last)<apart(best,last) ? p : best).slice());
+    }
+    return round.length>1 ? round : null;
+  }
   const kindOf=rule=>rule&&!rule.commanded&&!rule.patrol&&!rule.camp?worldNpcKind(rule.row):null;
   const overrideOf=rule=>{const key=kindOf(rule);return key&&rules.rows[key]||null;};
   const habitatOf=rule=>kindOf(rule)&&habitats.has(rule.bucket)&&Object.prototype.hasOwnProperty.call(rules.habitats,rule.bucket)?rules.habitats[rule.bucket]:null;
@@ -522,6 +550,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         throw new Error('Coach driver '+rule.row[0]+' has no seat in carriages.ts');
       policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
     }
+    const quiet=quietIn(rule);
+    const round=quiet && roundOf(rule,quiet);
+    if(round) policy.round=round;
     if(rule.pet) {policy.docile=true;policy.follow=rule.pet.owner;}
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});

@@ -91,7 +91,7 @@ const OUTSIDE = {
   '2801:Dawnguard.esm': [-101868, 4775], // Moldering Ruins
 };
 
-function world(hidden, refusal, open) {
+function world(hidden, refusal, open, resting) {
   const ids = {}, byId = {};
   let next = 0x100;
   function idOf(desc) {
@@ -117,6 +117,7 @@ function world(hidden, refusal, open) {
       const i = line.indexOf(name);
       return { state: i < 0 ? '' : (i < (open === undefined ? 10 : open) ? 'open' : 'waiting') };
     } } };
+  if (resting) g.__thornswoodDungeonRest = { isShut: function () { return false; }, isActive: function (cell) { return !resting(cell); } };
   if (refusal) g.__thornswoodDungeonQuests = { doorRefusal: refusal };
   const run = new Function('globalThis', 'mp', 'idOf', 'table', 'BUILDING_BY_DOOR', 'console',
     block + '\nreturn globalThis.__thornswoodDungeonRumours;');
@@ -150,6 +151,20 @@ if (block) {
         m[2] === (told.tiers.length === 1 ? 'Its door offers tier ' + told.tiers[0] + ' only.' :
           'Its door offers tiers ' + told.tiers.slice(0, -1).join(', ') + ' and ' + told.tiers[told.tiers.length - 1] + '.');
     })());
+  // The paper on a hold's board (Patrick, 27 Dec 2026).
+  const paper = world([], null, 10, function (cell) { return place('Bleak Falls Barrow').cells.includes(cell); });
+  const board = R.trouble('falkreath').map(function (r) { return r.name; });
+  yes('T1 Falkreath\'s board names every active place of its hold, by name, where it is and its tiers',
+    TIERS.places.every(function (p) { return p.tiers[0] === 5 || board.includes(p.name) === (p.hold === 'Falkreath'); }) &&
+    board.join() === board.slice().sort().join() && R.trouble('falkreath').every(function (r) { return r.where === R.whereIs(place(r.name)) && r.tiers.length > 0; }));
+  yes('T2 one that rests is not on it', place('Bleak Falls Barrow').hold === 'Falkreath' && board.includes('Bleak Falls Barrow') &&
+    paper.trouble('falkreath').every(function (r) { return r.name !== 'Bleak Falls Barrow'; }));
+  yes('T3 every hold in the tier table has a board that tells of it', Array.from(new Set(TIERS.places.map(function (p) { return p.hold; }))).every(function (hold) {
+    return ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm', 'falkreath', 'morthal', 'dawnstar', 'winterhold', 'ravenrock'].some(function (t) {
+      return world([], null, 99).trouble(t).some(function (r) { return place(r.name).hold === hold; }); });
+  }));
+  yes('T4 a town with no board tells of nothing', R.trouble('helgen').length === 0);
+
   const falkreath = {};
   const falkreathPlaces = TIERS.places.filter(function (p) { return p.hold === 'Falkreath'; }).map(function (p) { return p.name; });
   for (let d = 0; d < falkreathPlaces.length; d++) falkreath[R.rumour(refIn('Falkreath'), d * DAY).split(',')[0]] = true;
@@ -170,6 +185,19 @@ if (block) {
   })());
   yes('R6 a reference that is no guild trader tells nothing', R.rumour('1:Skyrim.esm', 0) === '');
   yes('R7 a tier 5 place says it offers tier 5 only', /tier 5 only\.$/.test(R.rumour(refIn('Winterhold'), DAY))); // Snow Veil Sanctum's turn
+
+  // Only a place that is active now is told of (Patrick's design, 6 Dec 2026).
+  const cellsOf = function (names) { return [].concat.apply([], names.map(function (n) { return place(n).cells; })); };
+  const but = function (up) { const on = cellsOf(up); return world([], null, undefined, function (c) { return on.indexOf(c) < 0; }); };
+  const oneUp = but([falkreathPlaces[1]]);
+  yes('R8 with one place of the hold active, every trader tells of that one every day', Object.keys(traders)
+    .filter(function (r) { return traders[r].hold === 'Falkreath'; }).every(function (r) {
+      return falkreathPlaces.every(function (n, d) { return oneUp.rumour(r, d * DAY).indexOf('Talk in the shop is of ' + falkreathPlaces[1] + ',') === 0; });
+    }));
+  yes('R9 a hold whose places all rest hears of the nearest that is active',
+    but(['Redbelly Mine']).rumour(refIn('Falkreath'), 0).indexOf('Talk in the shop is of Redbelly Mine,') === 0);
+  yes('R10 with every place at rest no rumour is told', but([]).rumour(refIn('Falkreath'), 0) === '');
+  yes('R11 a clue only points, so it may name a place that rests', but([]).clue('1382e:Skyrim.esm', 1) === R.clue('1382e:Skyrim.esm', 1));
 
   const first = R.clue('1382e:Skyrim.esm', 1);
   yes('C1 the chest that counts a tier 1 run holds a clue naming the nearest place that goes to tier 3 or deeper',

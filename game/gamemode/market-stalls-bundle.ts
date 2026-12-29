@@ -290,6 +290,21 @@ function lineOf(r, n) {
   return -1;
 }
 
+/*
+  The lines bought or taken back whole whose pack is not saved yet (#10989).
+  Each is off the stall but keeps its room: a pack that is not saved puts it
+  back as its own line (returnToStall), so a line laid out in that room would
+  leave the stall past MAX_LINES, and a book like that does not read.
+*/
+function onTheirWay(state, id, r) {
+  var n = {};
+  (state.debits || []).forEach(function (d) {
+    if ((d.kind === 'buy' || d.kind === 'back') && isObj(d.data) && d.data.id === id && isObj(d.data.line) &&
+        whole(d.data.line.n) && lineOf(r, d.data.line.n) < 0) { n[d.data.line.n] = true; }
+  });
+  return Object.keys(n).length;
+}
+
 /* A piece out of the keeper's pack, onto the stall at a price. Onto its own line, or the line of the same piece at the same price. */
 function lay(state, id, who, piece, price) {
   var r = mine(state, id, who);
@@ -309,7 +324,7 @@ function lay(state, id, who, piece, price) {
       return l.n;
     }
   }
-  if (r.lines.length >= MAX_LINES) { throw new Error('The stall holds ' + MAX_LINES + ' lines at most.'); }
+  if (r.lines.length + onTheirWay(state, id, r) >= MAX_LINES) { throw new Error('The stall holds ' + MAX_LINES + ' lines at most.'); }
   var n = state.next++;
   r.lines.push({ n: n, entry: entry, count: piece.count, price: p });
   return n;
@@ -480,6 +495,14 @@ function release(state, who) {
   state.debits.forEach(function(row){
     if(row.kind==='buy' && character(row.data.keeper) && row.data.recordRetired!==true) {
       row.data.recordRetired=true;counts.sales=(counts.sales||0)+1;
+    }
+    // A sale or a take back still on its way when its keeper goes lands
+    // after this release: the price is owed to nobody, the way a price owed
+    // before it goes with the character, and goods put back go to the box
+    // with the name off when the person is deleted (#10990). keeperGone says
+    // which, for landBuy and landBack.
+    if((row.kind==='buy' || row.kind==='back') && character(row.data.keeper) && !row.data.keeperGone) {
+      row.data.keeperGone = person(row.data.keeper) ? 'person' : 'character';
     }
   });
   return counts;
@@ -1134,15 +1157,23 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     }
   }
 
+  /*
+    Who goods put back go to: the keeper, or nobody by name once the person
+    was deleted while they were on their way (#10990), the way the release
+    takes the name off goods already on their way to the box.
+  */
+  function keeperNow(d) { return d.keeperGone === 'person' ? null : d.keeper; }
+
   /* A sale, once the buyer's pack is saved with the price out and the goods in: the price owed to the keeper. Not saved: the goods back on the stall. */
   function landBuy(row, landed, next) {
     var d = row.data;
     if (!landed) {
-      BOOK.returnToStall(next, d.id, d.hold, d.keeper, d.line, d.count);
+      BOOK.returnToStall(next, d.id, d.hold, keeperNow(d), d.line, d.count);
       return { line: 'Your pack was not saved with the sale, so nothing was bought and nothing was taken.', after: sendOut };
     }
     var due = lessTax(row.taken, d.tax || 0);
-    if (due.length) { BOOK.owePrice(next, newId(), d.keeper, due, ''); }
+    // A keeper released while the sale was on its way is owed nothing (#10990).
+    if (due.length && !d.keeperGone) { BOOK.owePrice(next, newId(), d.keeper, due, ''); }
     if (d.tax) { next.taxOut.push({ hold: d.hold, amount: d.tax, receipt: row.marker, what: 'Stall tax, ' + stalls[d.id].place }); }
     if(d.recordRetired!==true) {
       // The landed buyer receipt owns this sale; compute its exact saved price
@@ -1178,7 +1209,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function landBack(row, landed, next) {
     var d = row.data;
     if (landed) { return { line: 'Taken back.' }; }
-    BOOK.returnToStall(next, d.id, d.hold, d.keeper, d.line, d.count);
+    BOOK.returnToStall(next, d.id, d.hold, keeperNow(d), d.line, d.count);
     return { line: 'Your pack was not saved with it, so it is still on the stall.', after: sendOut };
   }
 
@@ -1464,7 +1495,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
 
   /* The panel's words. Answers a line for the chat, or ''. */
   function command(parts, actorId, profileId, cmd) {
-    // From the hold's list on the Steward's Door page in the Esc menu, wherever they stand: its rent, and who has it.
+    // From the hold's list on the Steward's Places page in the Esc menu, wherever they stand: its rent, and who has it.
     if (Array.isArray(parts) && (parts[1]==='rentby'||parts[1]==='giveby')) {
       var named=String(parts[2]||''), number=Number(parts[3]);
       if(parts.length!==4 || !Object.prototype.hasOwnProperty.call(stalls,named))return 'No such stall.';
@@ -1475,7 +1506,9 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
           change(function (next) { next.rents[named] = number; });
         } else {
           var them=(mp.get(0,'onlinePlayers')||[]).filter(function(a){return profileOf(a)===number;})[0];
-          if(!them||!number)return 'Pick somebody in the world.';
+          if(!them||!number)return 'Pick somebody near you.';
+          // Whoever is given a stall is there with the Steward, as for any other place (#9586).
+          if(!g.__thornswoodSocial.together(actorId,them))return nameOfActor(them)+' is not near you. Whoever you give a stall to has to be there with you.';
           change(function (next) { BOOK.claim(next, stalls[named], { actor: them, profile: number }, Date.now(), nameOfActor(actorId)); });
         }
         var redraw=g.__thornswoodCharacter;if(redraw&&redraw.stateOf&&redraw.writeState)redraw.writeState(actorId,redraw.stateOf(actorId),true);
@@ -1539,6 +1572,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         var resolver = g.__thornswoodStaff;
         var person = resolver && resolver.find ? resolver.find(w.name) : null;
         if (!person || !person.actorId || !person.pid || profileOf(person.actorId) !== person.pid) { throw new Error('No unique character by that name is here.'); }
+        if (!g.__thornswoodSocial.together(actorId, person.actorId)) { throw new Error(nameOfActor(person.actorId) + ' is not near you. Whoever you give a stall to has to be there with you.'); }
         change(function (next) { BOOK.claim(next, stalls[s.id], { actor: person.actorId, profile: person.pid }, Date.now(),nameOfActor(actorId)); });
         said = 'The stall was given to ' + nameOfActor(person.actorId) + '.';
       } else if (w.verb === 'rent') {
@@ -1598,7 +1632,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
           at:W&&W.spotOf?W.spotOf(st.world,st.pos,st.place):null,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due};
       }).filter(Boolean);
     },
-    /* Every stall of one hold, for its Steward's Door page. */
+    /* Every stall of one hold, for its Steward's Places page. */
     ofHold: function(hold) {
       return Object.keys(stalls).filter(function(id){return stalls[id].hold===hold;}).map(function(id){
         var k=BOOK.keeperOf(state,id),row=state.stalls[id];

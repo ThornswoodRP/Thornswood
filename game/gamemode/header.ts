@@ -733,6 +733,39 @@ const STAFF_DATA = {
     }
   ]
 },
+"dungeon-claims.json":{
+  "about": "Which dungeons and camps may be claimed, and by whom, from the designer's hold lists (#9586). A dungeon with no row here is claimed by nobody. hold: the hold it is in. rooms: the place's own rooms, the first its main one. area: its ground outdoors, a middle and a reach in game units; a place with ground and no rooms is claimed at a chest there. camp: the outdoor camp with tiers it is, by its id in dungeon-camps.json, whose enemies are the ones to clear. chest: only a chest there is claimed, as storage, never the place. clear: how many times it has to be cleared first, at which tier or higher (left out: any), and the hours to wait after that. people: how many of a party stand there. factions: the party is this faction's, or any one faction's. leader: only a Leader claims it. expert: one of them is an Expert of that trade. nobody: why nobody claims it. game/gamemode/dungeon-claims.ts reads it.",
+  "places": [
+    {"name": "Bleakwind Basin", "area": {"world": "3c:Skyrim.esm", "at": [917, 2351], "reach": 3840}, "hold": "whiterun"},
+    {"name": "Halted Stream Camp", "rooms": ["43fab:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [16100, 19048], "reach": 3584}, "clear": {"times": 1}, "people": 3, "factions": ["Bandits"], "hold": "whiterun"},
+    {"name": "Silent Moons Camp", "rooms": ["15211:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [2047, 15784], "reach": 4864}, "clear": {"times": 1}, "people": 4, "expert": "blacksmith", "hold": "whiterun"},
+    {"name": "Redoran's Retreat", "rooms": ["15224:Skyrim.esm"], "clear": {"tier": 4, "times": 10, "hours": 24}, "people": 5, "factions": ["Bandits"], "hold": "whiterun"},
+    {"name": "Fort Greymoor", "rooms": ["1527c:Skyrim.esm", "352c7:Skyrim.esm"], "nobody": "The Skyrim Army holds Fort Greymoor, so nobody claims it.", "hold": "whiterun"},
+    {"name": "Fellglow Keep", "rooms": ["3ff10:Skyrim.esm", "15283:Skyrim.esm", "c9dab:Skyrim.esm"], "clear": {"tier": 4, "times": 1, "hours": 24}, "people": 5, "factions": "any", "expert": "mage", "hold": "whiterun"},
+    {"name": "Fort Snowhawk", "rooms": ["15276:Skyrim.esm", "563e2:Skyrim.esm"], "factions": ["Skyrim Army"], "leader": true, "hold": "morthal"},
+    {"name": "Robber's Gorge", "camp": "robbers-gorge", "rooms": ["778f1:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-80515, 45382], "reach": 5632}, "clear": {"times": 1}, "hold": "morthal"},
+    {"name": "Kjenstag Ruins", "camp": "kjenstag-ruins", "chest": true, "area": {"world": "3c:Skyrim.esm", "at": [-18282, 72194], "reach": 2560}, "clear": {"times": 1}, "hold": "morthal"},
+    {"name": "Riverside Bandit Camp", "camp": "riverside-bandit-camp", "area": {"world": "3c:Skyrim.esm", "at": [-88370, 82980], "reach": 2560}, "clear": {"times": 1}, "factions": ["Bandits"], "hold": "morthal"},
+    {"name": "Talking Stone Camp", "camp": "talking-stone-camp", "area": {"world": "3c:Skyrim.esm", "at": [-69382, 23402], "reach": 5120}, "clear": {"times": 1}, "hold": "morthal"},
+    {"name": "Shrine of Mehrunes Dagon", "rooms": ["2529e:Skyrim.esm"], "clear": {"tier": 5, "times": 1, "hours": 24}, "people": 5, "factions": ["Daedric Cults"], "hold": "dawnstar"},
+    {"name": "Wreck of the Brinehammer", "rooms": ["94322:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-2483, 119159], "reach": 3072}, "clear": {"times": 5}, "people": 2, "hold": "dawnstar"},
+    {"name": "Rockwallow Mine", "rooms": ["2e760:Skyrim.esm"], "expert": "miner", "hold": "dawnstar"},
+    {"name": "Dawnstar Sanctuary", "rooms": ["193ee:Skyrim.esm"], "clear": {"tier": 5, "times": 3, "hours": 24}, "people": 5, "factions": ["Dark Brotherhood"], "hold": "dawnstar"},
+    {"name": "Nightcaller Temple", "rooms": ["9aa4a:Skyrim.esm"], "clear": {"tier": 4, "times": 5, "hours": 24}, "people": 5, "factions": ["Daedric Cults"], "hold": "dawnstar"},
+    {"name": "Fort Fellhammer", "rooms": ["15284:Skyrim.esm", "446bf:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [43548, 70434], "reach": 2816}, "clear": {"times": 1}, "people": 5, "hold": "dawnstar"},
+    {"name": "Fort Dunstad", "rooms": ["15282:Skyrim.esm", "52390:Skyrim.esm", "5258c:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [29566, 62600], "reach": 2304}, "clear": {"tier": 4, "times": 1, "hours": 24}, "people": 5, "factions": "any", "hold": "dawnstar"},
+    {"name": "Hela's Folly", "camp": "helas-folly", "area": {"world": "3c:Skyrim.esm", "at": [51503, 122473], "reach": 2560}, "clear": {"tier": 4, "times": 1}, "hold": "dawnstar"},
+    {"name": "Blizzard Rest", "camp": "blizzard-rest", "chest": true, "area": {"world": "3c:Skyrim.esm", "at": [39455, 38109], "reach": 3072}, "clear": {"times": 1}, "hold": "dawnstar"},
+    {"name": "Falkreath Watchtower", "camp": "falkreath-watchtower", "area": {"world": "3c:Skyrim.esm", "at": [-35219, -72845], "reach": 2560}, "clear": {"tier": 3, "times": 1}, "people": 2, "hold": "falkreath"},
+    {"name": "Fort Neugrad", "rooms": ["15277:Skyrim.esm", "1ce8a:Skyrim.esm"], "people": 5, "factions": ["Skyrim Army"], "hold": "falkreath"},
+    {"name": "Bloodlet Throne", "rooms": ["16ea1:Skyrim.esm"], "clear": {"tier": 4, "times": 5, "hours": 24}, "hold": "falkreath"},
+    {"name": "Embershard Mine", "rooms": ["b6be6:Skyrim.esm"], "clear": {"times": 1}, "expert": "miner", "hold": "falkreath"},
+    {"name": "Cracked Tusk Keep", "rooms": ["1526a:Skyrim.esm", "65ab6:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-54828, -87436], "reach": 3328}, "clear": {"tier": 4, "times": 3, "hours": 24}, "hold": "falkreath"},
+    {"name": "Dark Brotherhood Sanctuary", "rooms": ["ad5a1:Skyrim.esm"], "people": 5, "factions": ["Dark Brotherhood"], "hold": "falkreath"},
+    {"name": "Ilinalta's Deep", "rooms": ["15258:Skyrim.esm", "3fc8f:Skyrim.esm"], "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 2, "hold": "falkreath"},
+    {"name": "Knifepoint Ridge", "rooms": ["79f9f:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-70685, -67289], "reach": 3584}, "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 3, "hold": "falkreath"}
+  ]
+},
 "dungeon-people.json":{
   "about": "People a dungeon needs that Skyrim has no record of (#9578, scripts/mods/dungeon_copies.py, PEOPLE OF ITS OWN). A row's key is its record's editor id, which its form id is worked out from, so a key is never changed. as is one of Skyrim's own people or leveled lists: whose face, race, fighting, health and factions the game gives them, picked for each one that stands. name, outfit and carries (item, how many) are their own; a creature has neither outfit nor carries and keeps what it is made after has (#9579). dressedAs is the form id of an animal's own record, by which a Hunter dresses its body as they do the animal it is made after (game/gamemode/scripted-activators.ts). loot is what their body always holds besides its pile (game/gamemode/dungeon-loot.ts, PLACE_GOODS). outfits are sets of armour Skyrim has no outfit of. The tier table (dungeon-tiers.json) names a row by its key where it names a base of Skyrim's.",
   "outfits": {
@@ -934,13 +967,69 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock.",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock. quiet (Patrick, 6 Dec 2026: a few dungeons are made for stealth and escape): some of its enemies walk rounds, and none starts a fight before it sees or hears somebody (npc-server-runtime.ts, notices). solo (Patrick, 6 Dec 2026: a few tier 3 dungeons for lone wolves): the tiers of a place that take one person at a time (dungeon-entry.ts, soloTaken).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
     "activeMinutes": 60,
     "restMinutes": 30,
     "leftMinutes": 5
+  },
+  "omens": {
+    "about": "Patrick, 27 Dec 2026: each Sunday one active dungeon in each hold gets a change for a week, its end chest pays a little more and the traders talk about it, and staff can put a change on any dungeon. health: what share of its health each enemy keeps where there are twice as many. chestGold: how many times its gold the end chest pays, and chestThings: how many more things it holds. Read by game/gamemode/dungeon-omens.ts.",
+    "health": 0.6,
+    "chestGold": 1.25,
+    "chestThings": 1
+  },
+  "roadside": {
+    "about": "Patrick, 6 Dec 2026: beginners find something in somewhat hidden containers by the roads and the cities too, not only in dungeons. Each is one Skyrim stands outdoors with nobody hostile near it, unlocked or with a Novice or Apprentice lock. It pays each character a tier 1 chest once, and uses none of their tier 1 runs (dungeon-loot.ts, onRoadside). where is for people who read this file.",
+    "containers": {
+      "365d6:skyrim.esm": "near Brinewater Grotto, outside Solitude",
+      "c76c6:skyrim.esm": "on the shore by Dawnstar",
+      "c76b3:skyrim.esm": "on the slopes above Dawnstar",
+      "e93eb:skyrim.esm": "by the Abandoned Prison, in Eastmarch",
+      "fcb27:skyrim.esm": "in the pass near Fort Neugrad",
+      "99782:skyrim.esm": "by the road east of Falkreath",
+      "3e8a7:skyrim.esm": "by the road near Lost Valley Redoubt",
+      "993fb:skyrim.esm": "by the road near Halldir's Cairn",
+      "993a6:skyrim.esm": "in the woods north of Falkreath",
+      "643e1:skyrim.esm": "in the woods by Lakeview Manor",
+      "9790c:skyrim.esm": "near Bonechill Passage",
+      "99535:skyrim.esm": "by the road between Falkreath and Riverwood",
+      "231b8:skyrim.esm": "by the East Empire warehouse, under Solitude",
+      "d95e8:skyrim.esm": "near Chillwind Depths",
+      "60a8f:skyrim.esm": "by the road near Labyrinthian",
+      "60a57:skyrim.esm": "above the road near Labyrinthian",
+      "613f6:skyrim.esm": "by the road into Labyrinthian",
+      "61430:skyrim.esm": "on the rocks by Labyrinthian",
+      "6cd44:skyrim.esm": "near Ironbind Barrow",
+      "10e7d6:skyrim.esm": "by the road near Kolskeggr Mine",
+      "45a3d:skyrim.esm": "near Purewater Run, by Markarth",
+      "106900:skyrim.esm": "by the road near Old Hroldan",
+      "c260a:skyrim.esm": "in the marsh by Morthal",
+      "1068ed:skyrim.esm": "in the west of the plains of Whiterun",
+      "cd6df:skyrim.esm": "near Anga's Mill",
+      "a7362:skyrim.esm": "near Hillgrund's Tomb",
+      "476cc:skyrim.esm": "by Treva's Watch",
+      "4e1f4:skyrim.esm": "by the river at Treva's Watch",
+      "10689f:skyrim.esm": "near Stendarr's Beacon",
+      "8a81c:skyrim.esm": "by the road near Fort Greenwall",
+      "10e7ad:skyrim.esm": "near Angarvunde",
+      "cf306:skyrim.esm": "by the road south of Riften",
+      "6b4be:skyrim.esm": "on the arch over the bay at Solitude",
+      "988da:skyrim.esm": "by the road into Solitude",
+      "ef53b:skyrim.esm": "by the road near Fort Greymoor",
+      "10e7d0:skyrim.esm": "near Whitewatch Tower",
+      "10e5b9:skyrim.esm": "under the walls of Whiterun",
+      "dc579:skyrim.esm": "near Battle-Born Farm",
+      "db5a6:skyrim.esm": "by the road in the west of the plains of Whiterun",
+      "10e7cf:skyrim.esm": "by the road near Brittleshin Pass",
+      "f18d6:skyrim.esm": "by the road near Loreius Farm",
+      "c740c:skyrim.esm": "near Greenspring Hollow",
+      "10e77b:skyrim.esm": "by the road near Barleydark Farm",
+      "73fd3:skyrim.esm": "by the road west of Anga's Mill",
+      "ecabe:skyrim.esm": "near Mixwater Mill"
+    }
   },
   "copyIds": {
     "first": "200000",
@@ -1460,6 +1549,7 @@ const STAFF_DATA = {
     {
       "name": "Pinewatch",
       "hold": "Falkreath",
+      "quiet": true,
       "location": "1928a:Skyrim.esm",
       "tiers": [
         1,
@@ -1669,6 +1759,7 @@ const STAFF_DATA = {
     {
       "name": "Serpent's Bluff Redoubt",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "192c4:Skyrim.esm",
       "tiers": [
         1,
@@ -3083,6 +3174,7 @@ const STAFF_DATA = {
     {
       "name": "Redoran's Retreat",
       "hold": "Whiterun",
+      "quiet": true,
       "location": "19295:Skyrim.esm",
       "tiers": [
         1,
@@ -3164,6 +3256,7 @@ const STAFF_DATA = {
     {
       "name": "Broken Fang Cave",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "1914d:Skyrim.esm",
       "tiers": [
         1,
@@ -3245,6 +3338,7 @@ const STAFF_DATA = {
     {
       "name": "Brittleshin Pass",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "19197:Skyrim.esm",
       "tiers": [
         1,
@@ -3410,6 +3504,7 @@ const STAFF_DATA = {
     {
       "name": "Movarth's Lair",
       "hold": "Hjaalmarch",
+      "quiet": true,
       "location": "1bdfc:Skyrim.esm",
       "tiers": [
         1,

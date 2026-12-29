@@ -83,7 +83,7 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-college.js` | Office, The College: the Archmage, the Master Wizards, the members, the halls and the open lessons |
 | `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions, and Courts |
 | `thornswood-menu-court.js` | Office, a hold's court: Seats, Guards, Taxes, and its proclamations on Board |
-| `thornswood-menu-doors.js` | Office, Door in a hold's court: its buildings and stalls, their rent and who holds them |
+| `thornswood-menu-doors.js` | Office, Places in a hold's court: what a hold has to claim, its rent, who holds it, and giving it, taking it back or evicting |
 | `thornswood-menu-boards.js` | Office, Notice board in a hold's court: where it stands, turning it into place, and its fees |
 | `thornswood-menu-jail.js` | Office, Jails in a hold's court: who is in each cell and who locked it |
 | `thornswood-menu-company.js` | Staff, Trading company: its terms |

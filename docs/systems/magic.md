@@ -189,14 +189,15 @@ The College does not set prices, mint coin, or grant a profession.
 The study desks and the lessons are the only things the building adds
 to the numbers.
 
-The halls are claimable buildings. A claim on them is the College's
-problem and the court's, the same as any other hall.
+The halls are a guild's home: Winterhold's steward claims them and gives
+them to the Archmage (see
+[What only the steward claims](property.md#what-only-the-steward-claims)).
 
 ## The Archmage
 
 Whoever holds the doors of the Hall of the Elements is the Archmage.
-How they came to hold it is roleplay, and the same rules work whoever
-it is (issue 10546).
+Winterhold's steward gives it to them. Who that is and why is roleplay,
+and the same rules work whoever it is (issue 10546).
 
 The Archmage has a page, The College, under Office in the Esc menu,
 a tab in the College of Winterhold's own section. There they name up to five Master Wizards, one for each school, and
