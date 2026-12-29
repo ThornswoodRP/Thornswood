@@ -65,9 +65,15 @@
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'menu:' + what); }
     catch (e) { /* no plugin to tell, outside the game: nothing holds the keyboard for it */ }
   }
-  function net(line) {
+  function net(line, mustAccept) {
     try {
-      if (window.thornswoodNet && window.thornswoodNet.say) { window.thornswoodNet.say(line); return true; }
+      var chat = window.thornswoodNet;
+      if (!chat || !chat.say) return false;
+      // Only a caller about to give up a draft needs proof of acceptance.
+      // Chat answers false both for refusals and for lines held until reconnection.
+      var before = mustAccept === true && chat.state && chat.state().enqueued;
+      var sent = window.thornswoodNet.say(line);
+      return mustAccept !== true || sent === true || (typeof before === 'number' && chat.state().enqueued > before);
     } catch (e) { /* the line is not sent; false says so */ }
     return false;
   }

@@ -46,6 +46,10 @@ Release note:
 
 News area: 
 
+<!-- Only when it adds a line to a log: "New log lines: <who reads them and why
+they stay>". A line that is there to find a fault goes in a mark in the code
+instead (docs/guide/rules.md, "Temporary tests and logs"). -->
+
 ## Before you send it
 
 - [ ] It changes one thing.
