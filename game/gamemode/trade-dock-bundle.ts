@@ -509,8 +509,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -564,13 +563,27 @@ return module.exports;
   function nameOf(p) {
     try { var ap = mp.get(p.actor, 'appearance'); return ap && ap.name ? String(ap.name) : ''; } catch (e) { return ''; }
   }
+  /*
+    The name one person is told for another (#7476): theirs once they are
+    friends, Stranger until then, as social.ts knows it. '' when nothing can
+    say, so nobody is ever told a real name for want of the answer. nameOf
+    above is the real name, for lines that are the person's own, staff's,
+    and records like an address.
+  */
+  function seenBy(viewerActor, p) {
+    var soc = g.__thornswoodSocial;
+    try { return soc && soc.nameSeenBy ? String(soc.nameSeenBy(Number(viewerActor) >>> 0, p.actor) || '') : ''; } catch (e) { return ''; }
+  }
   function itemName(entry) {
     var prop = g.__thornswoodProperty;
     try { if (prop && typeof prop.itemName === 'function') { return String(prop.itemName(entry)); } } catch (e) { }
     return entry && typeof entry.name === 'string' && entry.name ? entry.name : 'Goods';
   }
 
-  /* What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
+  /*
+    What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark).
+    Every stack, however many (#10884): the dock's list is the only way to pick one, so a stack left off it could not be loaded.
+  */
   function packList(actorId) {
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return []; }
@@ -580,7 +593,7 @@ return module.exports;
       if (TRADE_DOCK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
       out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
-    return out.slice(0, 200);
+    return out;
   }
 
   /* The credit: a piece the manifest handed out, onto the stack it matches or as its own. */
@@ -597,15 +610,29 @@ return module.exports;
     mp.set(actorId, 'inventory', { entries: entries });
   }
 
+  /*
+    Who a load can be for: the viewer, then everybody else in the world, each
+    named as the viewer knows them (#7476): a friend by their name, anybody
+    else Stranger, as Near you and the P panel name them.
+  */
   function people(actorId) {
     var me = partyOf(actorId), out = [me], online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
     online.forEach(function (id) {
       if ((Number(id) >>> 0) === me.actor || out.length >= 60) { return; }
-      var p = partyOf(id), nm = nameOf(p);
-      if (nm) { p.name = nm; out.push(p); }
+      var p = partyOf(id);
+      if (nameOf(p)) { p.name = seenBy(me.actor, p) || 'Stranger'; out.push(p); }
     });
     return out;
+  }
+  /*
+    The names a panel shows one person, for the parties on it: as social.ts
+    knows them (seenBy), or the real name for staff, whose tools name
+    everybody.
+  */
+  function namesFor(actorId, staff) {
+    if (staff) { return nameOf; }
+    return function (p) { return seenBy(actorId, p) || 'Stranger'; };
   }
 
   // -- pack first (#4901), begin --
@@ -949,7 +976,7 @@ return module.exports;
   }
 
   g.__thornswoodCargoHands = {
-    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, itemName: itemName,
+    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, seenBy: seenBy, namesFor: namesFor, itemName: itemName,
     list: packList, give: packGive, people: people,
     loadOut: loadOut, loadsWaiting: loadsWaiting, landAboard: landAboard, landers: loadLanders,
     settleLoads: function () { loadPacks.settle(); }
@@ -1114,10 +1141,10 @@ return module.exports;
     }
     function pushDock(actorId, profileId, said) {
       var s = sessions[actorId];
-      var me = partyOf(actorId);
+      var me = partyOf(actorId), staff = hook('__thornswoodIsStaff', profileId);
       var v = TRADE_DOCK.dockView({
-        reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: hook('__thornswoodIsStaff', profileId),
-        pack: packList(actorId), people: people(actorId), nameOf: nameOf, itemName: itemName, now: Date.now(),
+        reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: staff,
+        pack: packList(actorId), people: people(actorId), nameOf: namesFor(actorId, staff), itemName: itemName, now: Date.now(),
         freight: freight()
       });
       v.note = said || '';

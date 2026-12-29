@@ -466,6 +466,8 @@ $script:CacheStamps = if ($Cache) { Read-HashStamps (Join-Path $Cache 'md5-passe
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray }
 function Die($m) {
+  # The message may quote a download link or the key: say it fit for the public log.
+  if (Get-Command Format-NexusPublicText -ErrorAction SilentlyContinue) { $m = Format-NexusPublicText ([string]$m) }
   Write-Host ''
   Write-Host "STOP. $m" -ForegroundColor Red
   if ($script:Done.Count) { Write-Host ('On Nexus from this run: ' + ($script:Done -join '; ') + '.') -ForegroundColor Yellow }
@@ -474,6 +476,12 @@ function Die($m) {
   exit 1
 }
 function Step([scriptblock]$b) { try { return (& $b) } catch { Die $_.Exception.Message } }
+# An error no Step caught still ends with its STOP line and the reason, as
+# every stop of this script does: Publish-CollectionRecord.ps1 puts only STOP
+# lines in the public log (the rest stays on the runner, gone once the run
+# ends), so an error that ended the script without one left no reason
+# anywhere. Revision 7's lay-out ended that way on 29 Dec (#9569).
+trap { $at = if ($_.InvocationInfo -and $_.InvocationInfo.ScriptLineNumber) { ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')' } else { '' }; Die ($_.Exception.Message + $at) }
 if (-not $Permissions) { $Permissions = Join-Path $Here '..\..\records\collection-permissions.json' }
 if (-not $CollectionRecord) { $CollectionRecord = Join-Path $Here '..\..\records\collection.json' }
 if (-not $PageRecord) { $PageRecord = Join-Path $Here '..\..\records\collection-page.json' }
@@ -1079,7 +1087,7 @@ for ($i = 0; $i -lt $Mod.Count; $i++) {
     if ($r.Code -ne 0) { Die ('7-Zip could not unpack ' + $Archive[$i] + ': ' + $r.Err.Trim()) }
     $crcs = [ordered]@{}
     foreach ($pp in $patched) {
-      $hit = @(Get-ChildItem -LiteralPath $look -Recurse -File | Where-Object { $_.FullName.Substring($look.Length + 1).Replace('/', '\') -ieq $pp.Replace('/', '\') }) | Select-Object -First 1
+      $hit = @(Get-ChildItem -LiteralPath $look -Recurse -File -Force | Where-Object { $_.FullName.Substring($look.Length + 1).Replace('/', '\') -ieq $pp.Replace('/', '\') }) | Select-Object -First 1
       $crcs[$pp] = if ($hit) { Step { Get-Crc32Hex $sz $hit.FullName } } else { $null }
       Say ('    patches ' + $pp + ' (CRC-32 ' + $entry.patches.$pp + '); the new archive ' + $(if ($hit) { 'holds it with CRC-32 ' + $crcs[$pp] } else { 'has no such file' })) 'DarkGray'
     }
@@ -1164,7 +1172,7 @@ foreach ($a in $adds) {
 
   # Only its md5 and size: this archive is the mod author's, read and never
   # uploaded, so its name is not held to what an upload header can carry.
-  $facts = Step { $it = Get-Item -LiteralPath $arc; [pscustomobject]@{ Name = $it.Name; Size = [long]$it.Length; Md5Hex = (Get-FileHash -LiteralPath $it.FullName -Algorithm MD5).Hash.ToLowerInvariant() } }
+  $facts = Step { $it = [IO.FileInfo]::new($arc); [pscustomobject]@{ Name = $it.Name; Size = [long]$it.Length; Md5Hex = (Get-FileHash -LiteralPath $it.FullName -Algorithm MD5).Hash.ToLowerInvariant() } }
   Say ('  mod ' + $m + ' (' + $modName + ' by ' + $author + ', ' + $category + '): file id ' + $fid + ', "' + $fileName + '" ' + (Get-NexusField $v 'version') + ', ' + $cat)
   Say ('    ' + $facts.Name + ', ' + $facts.Size.ToString('N0') + ' bytes, md5 ' + $facts.Md5Hex + ', ' + @($found).Count + ' plugin(s) by ' + $installer) 'DarkGray'
   Assert-ServedArchive $m $fid $arc $facts
@@ -1375,7 +1383,7 @@ if ($lights.Count) {
       if (-not $got.Cached) { [IO.File]::Delete($got.Path) }
       $unpacked[$fid] = $x
     }
-    $src = @(Get-ChildItem -LiteralPath $unpacked[$fid] -Recurse -File | Where-Object { $_.Length -eq $row.Size -and (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -eq $row.Sha256 }) | Select-Object -First 1
+    $src = @(Get-ChildItem -LiteralPath $unpacked[$fid] -Recurse -File -Force | Where-Object { $_.Length -eq $row.Size -and (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -eq $row.Sha256 }) | Select-Object -First 1
     if (-not $src) { Die ($e.name + '''s archive holds no file with the bytes revision ' + $BaseRevision + ' puts in Data as ' + $l.Name + ' (sha256 ' + $row.Sha256 + ').') }
     $old = [IO.File]::ReadAllBytes($src.FullName)
     if ($old.Length -lt 12 -or [Text.Encoding]::ASCII.GetString($old, 0, 4) -ne 'TES4') { Die ($l.Name + ' in ' + $e.name + ' has no TES4 header, so it is not a plugin.') }

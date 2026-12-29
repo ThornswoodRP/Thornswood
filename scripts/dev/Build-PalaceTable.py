@@ -41,6 +41,14 @@ into) are:
      until none is added: a room entered only from inside the palace is the
      palace's too, whatever location it carries (the Pelagius Wing).
 
+A HOLD'S JAIL IS NOT ITS PALACE (Patrick, 23 December 2026: the jail is a
+third kind of Steward's claim). Skyrim's own Windhelm Barracks is entered only
+from the Palace of the Kings, so rule 2 made it a palace room from the day the
+collection dropped Capital Windhelm, which gave it a street door: the hold's
+hall read "Windhelm Barracks" and the court's coffer went there. So the rooms
+of the JAIL_BUILDING table (Build-JailTable.py, earlier in the chain) are left
+out, and a room entered from one is not a room entered only from the palace.
+
 A palace is no exterior: no square of ground carries a palace's location,
 and a building is claimed from the door outside it, so the door in from the
 city is the palace's outside.
@@ -113,10 +121,11 @@ def key_of(d):
         return None
 
 
-def measure(plugins, doors):
+def measure(plugins, doors, jails=()):
     """The palaces of the load order over doors.json's buildings: each
     building to its hold and how it was found, each hold's palace locations
-    and the keyword that chose them, and the holds with none."""
+    and the keyword that chose them, and the holds with none. jails is every
+    building that is a hold's jail, and none of them is a palace's."""
     names = {pl.name.lower(): pl.name for pl in plugins}
     lctn, worlds, cells, _ = bh.read(plugins, set())
     kywd, kws = tc.keywords(plugins)
@@ -166,7 +175,7 @@ def measure(plugins, doors):
     for b in sorted(buildings):
         k = key_of(b)
         c = cells.get(k) if k else None
-        if not c or not c['interior']:
+        if not c or not c['interior'] or b in jails:
             continue
         for k in chain(c['loc']):
             if k in palace_of:
@@ -178,7 +187,7 @@ def measure(plugins, doors):
     while added:
         added = False
         for b in sorted(buildings):
-            if b in found or not buildings[b]:
+            if b in found or b in jails or not buildings[b]:
                 continue
             at = sorted(set(doors['doors'][d]['cell'] for d in buildings[b]))
             holds = set(found[c]['hold'] for c in at if c in found)
@@ -241,7 +250,7 @@ def main():
     with io.open(args.doors, encoding='utf-8-sig') as f:
         doors = json.load(f)
     building_hold = gamemode_tables.read('BUILDING_HOLD', args.tables)
-    found, seats = measure(plugins, doors)
+    found, seats = measure(plugins, doors, gamemode_tables.read('JAIL_BUILDING', args.tables))
 
     print('')
     print('Each hold\'s palace, by %s on a location, or %s where no location in the hold carries it:'
@@ -272,7 +281,7 @@ def main():
                      % (', '.join(wb.AFTER), ', '.join(wb.OURS), ', '.join(wb.AFTER))),
         'rule': ('A hold\'s palace is each location in it carrying %s, or %s in a hold where none carries the first. '
                  'Its buildings are each whose own location is the palace\'s or inside it, and each whose doors all '
-                 'stand in palace buildings. Only the Steward of the hold claims one, as a city entrance (#5969).'
+                 'stand in palace buildings; a hold\'s jail is none of them. Only the Steward of the hold claims one, as a city entrance (#5969).'
                  % (PALACE_KEYWORD, SEAT_KEYWORD)),
         'keywords': [PALACE_KEYWORD, SEAT_KEYWORD],
         'palaces': seats,

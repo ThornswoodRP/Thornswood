@@ -754,7 +754,9 @@
     var mineFull = !mine.friends[theirPid] && Object.keys(mine.friends).length >= SOCIAL.mostFriends;
     var theirsFull = !theirs.friends[myPid] && Object.keys(theirs.friends).length >= SOCIAL.mostFriends;
     if (mineFull) {
-      return { mine: 'Your friends list is full.', theirs: nameOfPerson(actorId) + '\'s friends list is full.' };
+      // Said to the asker, who learns the name only when they are friends
+      // (#7476), and this refusal makes them none (#10963).
+      return { mine: 'Your friends list is full.', theirs: nameInLine(otherActor, actorId, true) + '\'s friends list is full.' };
     }
     if (theirsFull) {
       return { mine: nameOfPerson(otherActor) + '\'s friends list is full.', theirs: 'Your friends list is full.' };
@@ -1530,8 +1532,11 @@
     }
     if (hits.length === 1) { return { pid: hits[0], why: '' }; }
     if (hits.length > 1) { return { pid: 0, why: 'More than one friend by that name.' }; }
+    // Everybody online is looked through by the names friends know, and only a
+    // friend found that way is an answer: a stranger is answered as nobody, or
+    // the answers would spell out strangers' names (#7476, #10967).
     var target = findPerson(want);
-    if (!target.actorId) { return { pid: 0, why: 'Nobody on your friends list by that name.' }; }
+    if (!target.actorId || !s.friends[profileOf(target.actorId)]) { return { pid: 0, why: 'Nobody on your friends list by that name.' }; }
     return { pid: profileOf(target.actorId), why: '' };
   }
 
@@ -1692,7 +1697,9 @@
       if (all[i] === actorId) { continue; }
       var theirs = read(all[i]);
       if (!theirs) { continue; }
-      var who = nameOfPerson(all[i]);
+      // The owner as this reader knows them: a share passed on by a delegate or
+      // made to an office reaches people who are not the owner's friends (#10967).
+      var who = nameSeenBy(actorId, all[i]);
       for (var j = 0; j < theirs.journals.length; j++) {
         var book = theirs.journals[j];
         var pages = [], others = 0;

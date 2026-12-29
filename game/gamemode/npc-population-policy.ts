@@ -181,10 +181,12 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         throw new Error('Invalid World NPC rules');
       rules={...saved,habitats:saved.habitats||{}};
     }}catch(error){rulesBroken=true;if(options.log)options.log('World NPC rules are unreadable: '+error);}}
-  const kindOf=rule=>rule&&!rule.commanded&&!rule.patrol?worldNpcKind(rule.row):null;
+  const kindOf=rule=>rule&&!rule.commanded&&!rule.patrol&&!rule.camp?worldNpcKind(rule.row):null;
   const overrideOf=rule=>{const key=kindOf(rule);return key&&rules.rows[key]||null;};
   const habitatOf=rule=>kindOf(rule)&&habitats.has(rule.bucket)&&Object.prototype.hasOwnProperty.call(rules.habitats,rule.bucket)?rules.habitats[rule.bucket]:null;
   const capOf=rule=>{const value=habitatOf(rule);return value&&value.cap!==null?Math.max(value.cap,habitats.get(rule.bucket).placed):rule.row[9]||4;};
+  // A camp's enemies take the tier it runs at now (#9587).
+  const tierOf=rule=>rule.camp ? options.camps().tier(rule.camp) : rule.row[8]||0;
   const returnOf=rule=>{const habitat=habitatOf(rule),value=overrideOf(rule);return habitat&&habitat.returnMinutes!==null?habitat.returnMinutes:value&&value.returnMinutes!==null?value.returnMinutes:rule.row[5];};
   function staffHabitatView(){
     return {revision:rules.revision,editable:!!ruleStore&&!rulesBroken,rows:Array.from(habitats.values(),row=>({
@@ -254,7 +256,23 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // a pet's policy names whom it follows. Staff's kill and despawn lists
   // leave it out: it is somebody's, or waiting to be.
   api.makeProperty('thornswoodNpcPet',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // An enemy of an outdoor camp (#9587) carries {camp, spot}, set by the camps
+  // block (dungeon-camps.ts) before admission.
+  api.makeProperty('thornswoodNpcCamp',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   const patrolSlots=new Map(carried ? carried.patrolSlots : []);
+  // The rule for a camp's enemy: its home is its spot, and it is one of no
+  // habitat. 'discard' takes it out of the world: its spot is gone from the
+  // data, is another NPC's now, or has somebody already. The 45 minutes are
+  // when the server asks whether it may stand up again, and dungeon-rest.ts
+  // answers no until its camp opens (holdsDown).
+  function campRule(id,mark,base,call) {
+    const spot=options && typeof options.camps==='function' && options.camps() ? options.camps().ruleOf(mark) : null;
+    if(!spot || resolve(spot.base,call)!==base) return 'discard';
+    const holder=patrolSlots.get('camp:'+spot.key);
+    if(holder!==undefined && holder!==id) return 'discard';
+    return {cell:resolve(spot.world,call),camp:spot.room,slot:'camp:'+spot.key,bucket:'camp:'+spot.room,
+      row:[null,spot.base,spot.world,spot.pos,spot.leash,45,'enemy','camp',null,null,'camp:'+spot.room,(spot.swims ? 1 : 0)|(spot.boss ? 4 : 0),spot.species]};
+  }
   // The rule for a patrol member, from the staff's road: its home is its own
   // point, its leash and return are the road's, its bucket is the road, capped
   // at the road's points, so there is only one group on a road. 'discard'
@@ -394,10 +412,20 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         }
         rule=verdict;
       }
+      const campMark=patrolled ? null : call('get',id,'thornswoodNpcCamp');
+      const camped=!!campMark && typeof campMark==='object' && typeof campMark.camp==='string';
+      if(camped) {
+        const verdict=campRule(id,campMark,base,call);
+        if(verdict==='discard') {
+          if(options && typeof options.discard==='function') options.discard(id);
+          return null;
+        }
+        rule=verdict;
+      }
       // The spawn command's marker (#2623): {keep:true} for one staff kept,
       // {run} for a temporary one, and plain true from before that split,
       // which nobody chose to keep.
-      const marker=patrolled ? null : call('get',id,'thornswoodNpcCommanded');
+      const marker=patrolled || camped ? null : call('get',id,'thornswoodNpcCommanded');
       const commanded=marker===true || (!!marker && typeof marker==='object' &&
         (marker.keep===true || typeof marker.run==='string'));
       const kept=commanded && marker!==true && marker.keep===true;
@@ -423,21 +451,22 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         } else if(summoned && typeof summoned==='object' && Number.isInteger(summoned.caster) && summoned.caster>0) {
           rule.summon=summoned.caster;rule.row[4]=SUMMON_LEASH;
         }
-      } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
+      } else if(!commanded && !patrolled && !camped) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
         (!saved || !saved.source || saved.source===r.row[0]) &&
         Math.hypot(...r.row[3].map((v,j)=>v-anchor[j]))<=r.row[4])
         .sort((a,b)=>Math.hypot(...a.row[3].map((v,j)=>v-anchor[j]))-
           Math.hypot(...b.row[3].map((v,j)=>v-anchor[j])))[0];
-      if(rule && !rule.commanded && !rule.patrol && (counts.get(rule.bucket)||0)>=capOf(rule)) rule=null;
+      if(rule && !rule.commanded && !rule.patrol && !rule.camp && (counts.get(rule.bucket)||0)>=capOf(rule)) rule=null;
       if(rule){const kind=kindOf(rule),value=overrideOf(rule);if(kind&&value&&value.extraCap!==null&&
         (kindCounts.get(kind)||0)>=value.extraCap)rule=null;}
       if(closed) return null;
       if(rule) {
         // A patrol member's home is always its road's point, so staff moving
         // a point moves the member's home at the next start.
-        home=rule.patrol ? rule.row[3].slice() : validHome ? saved.home.slice() : state.pos.slice();
+        // So is a camp's enemy's its spot.
+        home=rule.patrol || rule.camp ? rule.row[3].slice() : validHome ? saved.home.slice() : state.pos.slice();
         call('set',id,'thornswoodNpcHome',{home,cell:call('getDescFromId',rule.cell),
-          source:rule.commanded ? 'command' : rule.patrol ? rule.bucket : rule.row[0]});
+          source:rule.commanded ? 'command' : rule.patrol || rule.camp ? rule.bucket : rule.row[0]});
         if(closed) return null;
         call('set',id,'spawnPoint',{cellOrWorldDesc:rule.row[2],pos:home,rot:[0,0,0]});
         if(closed) return null;
@@ -462,7 +491,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // row[11]: 1 the race swims and cannot walk, 2 an ambush placement (#2067).
     const flags=rule.row[11] || 0;
     const policy={home:home || rule.row[3].slice(),cell:rule.cell,leash:rule.row[4],
-      swims:!!(flags&1),ambush:!!(flags&2)};
+      swims:!!(flags&1),ambush:!!(flags&2),
+      // What it is and whether it is its place's boss (4), for how it fights (#10552).
+      kind:rule.row[6],species:rule.row[12] || '',boss:!!(flags&4)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
     if(rule.side) policy.side=rule.side;
@@ -495,7 +526,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
     const kind=kindOf(rule);if(kind&&id>=0xff000000)kindCounts.set(kind,(kindCounts.get(kind)||0)+1);
-    if(rule.patrol) patrolSlots.set(rule.patrol,id);
+    if(rule.patrol || rule.camp) patrolSlots.set(rule.patrol || rule.slot,id);
     return policy;
   }
   function afterOwnership(id,owner) {
@@ -503,7 +534,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       if(!committed || closed) return;
       const entry=configured.get(id);
       if(entry && !kindOf(entry.rule) && api.setNpcDifficultyTier &&
-          !(entry.rule.commanded&&call('get',id,'private.thornswoodDungeonActor')))call('setNpcDifficultyTier',id,entry.rule.row[8]||0);
+          !(entry.rule.commanded&&call('get',id,'private.thornswoodDungeonActor')))call('setNpcDifficultyTier',id,tierOf(entry.rule));
       if(entry && kindOf(entry.rule))applyWorldRules(id,entry.rule,call);
       if(closed) return;
       if(entry && merchants) merchants.prepare(id,current);
@@ -532,7 +563,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     const entry=configured.get(id);
     if(id>=0xff000000 && entry) {
       if(!entry.rule.commanded) counts.set(entry.rule.bucket,Math.max(0,(counts.get(entry.rule.bucket)||0)-1));
-      if(entry.rule.patrol && patrolSlots.get(entry.rule.patrol)===id) patrolSlots.delete(entry.rule.patrol);
+      const slot=entry.rule.patrol || entry.rule.slot;
+      if(slot && patrolSlots.get(slot)===id) patrolSlots.delete(slot);
       const kind=kindOf(entry.rule);if(kind)kindCounts.set(kind,Math.max(0,(kindCounts.get(kind)||0)-1));
       configured.delete(id);appliedRules.delete(id);appliedReturns.delete(id);
     }
@@ -556,7 +588,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   function staffSpawnCounts(){
     const byBucket=new Map();
     for(const [id,entry] of configured){
-      if(!entry||entry.rule.commanded||entry.rule.patrol)continue;
+      if(!entry||entry.rule.commanded||entry.rule.patrol||entry.rule.camp)continue;
       const bucket=entry.rule.bucket;
       // Read only configured native references; never resolve a new form.
       try{const state=api.getNpcAIState(id);if(state&&typeof state.isDead==='boolean'&&typeof state.isDisabled==='boolean'){
@@ -591,7 +623,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // Hostile encounters and staff spawns only. Town residents, traders,
     // transport, farms and ambient creatures are never mass-kill targets.
     if(entry.rule.pet || entry.rule.row[6]==='giver') return false;
-    return entry.rule.commanded===true || typeof entry.rule.patrol==='string' ||
+    return entry.rule.commanded===true || typeof entry.rule.patrol==='string' || typeof entry.rule.camp==='string' ||
       (entry.rule.row[6]==='enemy' &&
         ['dungeon','wilderness','cave','bandit-camp','sewer','giant-camp'].includes(entry.rule.row[7]));
   },spawned:()=>{

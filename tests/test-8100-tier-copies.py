@@ -18,6 +18,7 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -1432,6 +1433,23 @@ class ThePeopleOfItsOwn(unittest.TestCase):
         named |= {n for n in self.doc['people'] if DC.content_ids.own_id(n) & 0xffffff in bases}
         self.assertEqual({n for n in named if n.startswith('Thornswood')}, set(self.doc['people']))
 
+    def test_an_outdoor_camp_skyrim_gave_no_chest_is_given_one(self):
+        # #9587: the plugin places it by the id the camp's own chests name it by.
+        rows = CONTENT.camp_chests()
+        self.assertEqual(list(rows), ['camp chest evergreen-grove'])
+        row = rows['camp chest evergreen-grove']
+        self.assertEqual(row['ref'], '%x:Thornswood-Content.esp' % (DC.content_ids.own_id('camp chest evergreen-grove') & 0xFFFFFF))
+        self.assertIn((CONTENT.local_fid(row['ref'], CONTENT.PLUGIN_MASTERS, CONTENT.PLUGIN), 'camp chest evergreen-grove'),
+                      CONTENT.claimed_ids())
+        doc = json.loads((ROOT / 'game/data/dungeon-camps.json').read_text(encoding='utf-8'))
+        for camp in doc['camps']:
+            camp['chests'] = {k: 'chest' for k in camp['chests']}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'camps.json'
+            path.write_text(json.dumps(doc), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'not the end chest Evergreen Grove names'):
+                CONTENT.camp_chests(str(path))
+
     def test_an_animal_of_our_own_is_dressed_by_its_records_id(self):
         # dressedAs is the base the server reads off its body (#9579).
         dressed = {e: r['dressedAs'] for e, r in self.doc['people'].items() if 'dressedAs' in r}
@@ -1851,7 +1869,11 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
         self.assertEqual(json.loads(said), [[DC.added_id(None, r, t), r['room']] for n, p in DC.load_added()['places'].items()
                                             for r in p['things'] for t in r['tiers'] if t == lowest[n]] +
                      # and the ways into the rooms of our own (own_rooms.py, #10494).
-                     [[way['ref'], way.get('cell') or way['world']] for way in DC.own_rooms.load()['ways']])
+                     [[way['ref'], way.get('cell') or way['world']] for way in DC.own_rooms.load()['ways']] +
+                     # and the end chest an outdoor camp is given (#9587).
+                     [[DC.content_ids.own_id('camp chest ' + c['id']), c['made']['cell']]
+                      for c in json.loads((ROOT / 'game/data/dungeon-camps.json').read_text(encoding='utf-8'))['camps']
+                      if 'made' in c])
 
     def test_the_plugins_harnesses_declare_labyrinthians_chasm_and_its_way_back(self):
         # A thing in a tier's copy of the Chasm stands in the copy worldspace's

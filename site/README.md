@@ -23,8 +23,9 @@ cannot be disambiguated after the fact; its original text remains intact.
 
 Discord errors are read by their JSON code. Unknown Member (10007) can prove
 that an account is absent, and Unknown Ban (10026) can prove it is not banned.
-Other 404s remain failed lookups. A complete member list can also prove
-absence; a page of 1000 members cannot. These checks keep linked character
+Other 404s remain failed lookups. The member list is read 1000 at a time
+until a page comes back short, and only that whole list can also prove
+absence; a list with a page that failed is no list. These checks keep linked character
 ownership intact when Discord cannot be read.
 
 These are what ask it for something other than a page, and each of them stops
@@ -378,6 +379,6 @@ the empty queue and reports files.
 
 The keyed Dev-only `POST /dev/api/staff/game/role-policy-copy` accepts `{byProfileId, revision}` from an eligible, freshly checked Council character. The request freezes the current Dev override set and Main revision for two minutes. The ordinary authenticated Main `/api/live` heartbeat carries `policyCopy` (`id`, `byId`, `sourceRevision`, `expectedRevision`, `overrides`, `expiresAt`), and Main independently checks Council membership, revision and expiry before applying. A `policyCopyDone` receipt (`id`, `ok`, `revision`, `why`) is accepted as successful only alongside a matching authoritative Main policy snapshot. Dev can check its receipt by sending `{byProfileId, id}` to the same keyed route. Bounded receipts are held on the server, and no public route or automatic promotion copies policy.
 
-The realm-keyed staff trade log POST accepts an eligible byProfileId, character/account/profile/item search q, days 1/7/30/90, kind trade/sale/take/drop/put/takeback or all, flagged and limit from 1 to 100. It returns ok, keepDays, rows and more with fresh trade permission and bounded reads.
+The realm-keyed staff trade log POST accepts an eligible byProfileId, character/account/profile/item search q, days 1/7/30/90, kind trade/sale/take/drop/put/takeback/staff/theft (every kind the log keeps, LEDGER_KINDS in lib/ledger.js) or all, flagged and limit from 1 to 100. It returns ok, keepDays, rows and more with fresh trade permission and bounded reads.
 
 The realm-authenticated game announcements POST accepts the current staff profile, an immutable request id, and queue, status, cancel or list actions. Main requests target the announcements channel and Dev requests target staff updates. Only an eligible staff account with current world permission may act. Send now queues delivery, and future requests can be cancelled before their due time. The bot's confirmed receipt supplies the sent status.
