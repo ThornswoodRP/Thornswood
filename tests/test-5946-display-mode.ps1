@@ -46,6 +46,8 @@ $cs = $cs -replace 'namespace Thornswood\b', 'namespace Thornswood5946'
 $failureCs = [IO.File]::ReadAllText((Join-Path $app 'Failure.cs')) -replace 'namespace Thornswood\b', 'namespace Thornswood5946'
 # and reads and writes the ini through IniFile (#5692, #5693).
 $iniCs = [IO.File]::ReadAllText((Join-Path $app 'IniFile.cs')) -replace 'namespace Thornswood\b', 'namespace Thornswood5946'
+# which writes it whole (#10960).
+$wholeCs = [IO.File]::ReadAllText((Join-Path $app 'WholeFile.cs')) -replace 'namespace Thornswood\b', 'namespace Thornswood5946'
 $stubs = @'
 namespace Thornswood5946
 {
@@ -63,7 +65,7 @@ namespace Thornswood5946
 }
 '@
 $compiled = $false
-try { $null = Add-LauncherType -Source $cs, $failureCs, $iniCs, $stubs; $compiled = $true }
+try { $null = Add-LauncherType -Source $cs, $failureCs, $iniCs, $wholeCs, $stubs; $compiled = $true }
 catch { Write-Host ('      ' + $_.Exception.Message) }
 Yes "Display.cs compiles with the .NET SDK the launcher builds with, C# $LauncherLangVersion" $compiled
 if (-not $compiled) { Write-Host ""; Write-Host "$($script:pass) passed, $($script:fail) failed"; exit 1 }

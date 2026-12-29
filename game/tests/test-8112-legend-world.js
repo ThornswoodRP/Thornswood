@@ -38,6 +38,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const makePage = require('../../tests/fixtures/panel-page');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
@@ -91,6 +92,7 @@ function box(priv, opts) {
   KEEP.forEach(row => { actors[parseInt(row[0], 16)] = { cell: row[2], dead: false }; });
   const props = {}, said = [], logs = [];
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: path.join(priv, 'data') }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -231,6 +233,7 @@ function doorWorld() {
   const sets = [], calls = [];
   const byId = { 0xd1: 'd1:Skyrim.esm', 0xd2: 'd2:Skyrim.esm', 0xd3: 'd3:Skyrim.esm' };
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     set(id, name, v) { sets.push({ id, name, v }); },
     getIdFromDesc(d) { return parseInt(String(d).split(':')[0], 16); },

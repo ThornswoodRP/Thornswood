@@ -31,6 +31,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -112,7 +113,7 @@ yes('W4 every /rest goes to the beds, and the typed word never reaches the meter
 yes('W6 the look prompt\'s near list carries the sleep mark from the beds',
     /s: \(beds && beds\.mark\) \? beds\.mark\(me\.pid, them\.pid, me\.cell\) : 0/.test(socialBlock));
 yes('W7 the property page carries each held place\'s guests and its building',
-    /keyed: W\.holdsKey\(actorId, b\), b: b,\s*\n\s*sleep: \(B && B\.guestsOf\) \? B\.guestsOf\(b\) : \[\] \}\);/.test(charBlock));
+    /keyed: W\.holdsKey\(actorId, b\), b: b,\s*\n\s*sleep: \(B && B\.guestsOf\) \? B\.guestsOf\(b, actorId\) : \[\] \}\);/.test(charBlock));
 
 // ------------------------------------------------------------ the world --
 
@@ -251,6 +252,7 @@ function needsRig() {
   const store = {};
   const g = {};
   const fake = standInEngine({
+    writeFileWhole: writeWhole,
     // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
     getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
@@ -270,6 +272,7 @@ function needsRig() {
 
 function boot(needs) {
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
     getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },

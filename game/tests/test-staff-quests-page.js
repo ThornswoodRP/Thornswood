@@ -61,7 +61,7 @@ require('../../tests/quest-eligibility-fixture')(box, gm);
 // The real books, with one price list in Whiterun.
 {
   const start = gm.indexOf('/* BOOKS-START */'), end = gm.indexOf('/* BOOKS-END */');
-  box.env = { fs, path, privDir: dir, now: () => Date.now(), roles: () => ({ business: true, leads: [], staff: false, account: 'a' }), silenced: () => false, nameOf: () => 'Ada',
+  box.env = { fs, path, privDir: dir, saveWhole: require('../../tests/fixtures/write-whole'), now: () => Date.now(), roles: () => ({ business: true, leads: [], staff: false, account: 'a' }), silenced: () => false, nameOf: () => 'Ada',
     find: () => ({ actorId: 0, pid: 0, name: '', why: 'no' }), offer: () => '', refresh() {}, online: () => ({}), atBox: () => 'whiterun', rewardPrices: table('COMMISSION_REWARD_PRICES') };
   vm.runInContext(require('../../tests/fixtures/character-number-source')(gm) + '\n' + gm.slice(start, end) + '\nthis.__thornswoodBooks = thornswoodBooks(env);', box);
 }

@@ -58,6 +58,9 @@
        the hold's drop box with no name on them, somebody else's stays
     T  the trade carts' manifest (#3158): the character off every line and
        off the cart they drive, which stays on the road with every piece
+    U  the furniture register (#10906): a room they held goes with its list
+       of who may arrange it, and they are off the list of a room somebody
+       else holds
     X  a wipe's list, every part but the merchants' marked done: only the
        merchant ledger lets go, and the list is gone
 
@@ -101,6 +104,8 @@ const parts = {
   social: slice('// ==== thornswood social:', '// ==== end thornswood social ====', true),
   // The contracts ledger (#10504), by profile.
   contracts: slice('// ==== thornswood contracts ====', '// ==== end thornswood contracts ===='),
+  // The furniture register (#10906): who may arrange each room, by profile.
+  furniture: slice('// ==== thornswood furniture ====', '// ==== end thornswood furniture ===='),
   // The staff block asks for the restraints part (#6845): freezes and
   // silences of a released character. It loads on the chat commands and the
   // actor placing helpers, as test-4932-no-self-lift.js loads it.
@@ -337,6 +342,12 @@ function registers(dir) {
     [P1]: { by: P1, name: 'Mine', at: NOW, cell: '3c:Skyrim.esm', x: 0, y: 0 },
     [PY]: { by: PY, name: 'Yours', at: NOW, cell: '3c:Skyrim.esm', x: 9000, y: 0 }
   }, seeded: { [P1]: NOW, [PY]: NOW } });
+  // The furniture register (#10906): a room they held, with the list of who
+  // may arrange it, and their place on the list of a room somebody else holds.
+  w('furniture.json', { pieces: {}, debits: {}, rooms: {
+    'b1:Skyrim.esm': { generation: P1 + ':' + NOW, grants: { [PY]: 'Yours' }, layouts: {}, undo: [], redo: [] },
+    'b2:Skyrim.esm': { generation: PY + ':' + NOW, grants: { [P1]: 'Mine', [PZ]: 'Theirs' }, layouts: {}, undo: [], redo: [] }
+  } });
   // The College (#10546): a deleted Master Wizard, and a member who stays.
   w('college.json', { version: 1, members: { [P1]: { name: 'Mine', at: NOW }, [PY]: { name: 'Yours', at: NOW } }, wizards: { restoration: P1, alteration: PY } });
   w('embassy.json', {
@@ -510,6 +521,8 @@ function start(dir, opt) {
     __thornswoodIsDev: function () { return false; }, __thornswoodIsAdmin: function () { return false; },
     __thornswoodIsAllowed: function () { return true; }, __thornswoodPassSeen: { passes: {}, online: {}, said: {} },
     __thornswoodSocial: { findPerson: function () { return { actorId: 0, why: 'Nobody here by that name.' }; } },
+    // The furniture block reads its catalog beside the gamemode (#10906).
+    __dirname: path.join(__dirname, '..'),
     // What the built gamemode carries for the dungeon block (Build-StaffData.js, #8101).
     STAFF_DATA: { 'dungeon-tiers.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-tiers.json'), 'utf8')),
       'dungeon-people.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-people.json'),'utf8')),
@@ -523,7 +536,7 @@ function start(dir, opt) {
   const was = process.cwd();
   process.chdir(dir);
   try {
-    for (const k of ['release', 'crops', 'farming', 'property', 'embassy', 'ledger', 'dungeon', 'ships', 'stalls', 'carts', 'books', 'social', 'contracts']) {
+    for (const k of ['release', 'crops', 'farming', 'property', 'embassy', 'ledger', 'dungeon', 'ships', 'stalls', 'carts', 'books', 'social', 'contracts', 'furniture']) {
       vm.runInContext(parts[k], box, { filename: 'gamemode.js (' + k + ')' });
     }
     vm.runInContext(parts.places + '\n' + parts.commands.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
@@ -597,8 +610,8 @@ try {
   // The line a part says, by its name.
   const part = function (name) { return L.filter(function (l) { return l.indexOf('release: ' + name + ': ') === 0; })[0] || ''; };
   yes('R5 the list is read once and every part is let go at this start (' + L.length + ' lines)',
-      L.length === 22 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
-  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'social', 'contracts', 'restraints', 'gifts', 'events', 'event yes', 'event prayers', 'event lich', 'merchants'].every(function (p, i) {
+      L.length === 23 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
+  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'social', 'contracts', 'furniture', 'restraints', 'gifts', 'events', 'event yes', 'event prayers', 'event lich', 'merchants'].every(function (p, i) {
     return new RegExp('^release: ' + p + ': ').test(L[i + 1]);
   }));
   yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[L.length - 1]) &&
@@ -615,6 +628,13 @@ try {
   const col = j(dir, 'college.json');
   yes('C0 the College lets go of their membership and title, and keeps somebody else\'s',
       !col.members[P1] && !!col.members[PY] && !col.wizards.restoration && col.wizards.alteration === PY && part('college') === 'release: college: members 1');
+
+  // ---- the furniture register (#10906)
+  const furn = j(dir, 'furniture.json');
+  yes('U1 the room they held goes with its list, and they are off the list of a room somebody else holds, who stays on it',
+      !!furn.rooms && !furn.rooms['b1:Skyrim.esm'] && !!furn.rooms['b2:Skyrim.esm'] &&
+      JSON.stringify(furn.rooms['b2:Skyrim.esm'].grants) === JSON.stringify({ [PZ]: 'Theirs' }) &&
+      part('furniture') === 'release: furniture: grants 1, rooms 1');
 
   // ---- G, the gifts waiting on the Council (#10493)
   const gifts = j(dir, 'staff-gifts.json');
@@ -777,7 +797,7 @@ try {
   const doneR = Object.keys(j(dirR, 'deleted-characters.taken.json').done);
   yes('M6 a refusal still stops the traders\' part, which waits on the list with every other part done',
       refused.logged.some(function (l) { return /^release: merchants/.test(l) && /is not an Actor/.test(l); }) &&
-      doneR.length === 20 && doneR.indexOf('merchants') < 0);
+      doneR.length === 21 && doneR.indexOf('merchants') < 0);
 
   // ---- V (#3160)
   const st = j(dir, 'market-stalls.json').state;
@@ -851,7 +871,7 @@ try {
       w1.logged.some(function (l) { return l === 'release: embassy could not write what it let go, so its part runs again on the next turn'; }) &&
       w1.logged.some(function (l) { return l === 'release: embassy did not let go at this start, so the list runs again on the next turn'; }));
   yes('W2 the list stays with every other part marked done',
-      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'college', 'contracts', 'courts', 'dungeon', 'event lich', 'event prayers', 'event yes', 'events', 'farms', 'gifts', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
+      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'college', 'contracts', 'courts', 'dungeon', 'event lich', 'event prayers', 'event yes', 'events', 'farms', 'furniture', 'gifts', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
       JSON.stringify(list1.profiles) === JSON.stringify([P1, P2]));
   // A claim made by a listed profile after the first start is not a released one.
   const p2 = j(dir2, 'property.json');
@@ -1036,7 +1056,7 @@ try {
 
   // ============================================================ X: a wipe's list (#2668)
   const x = charactersOnly('wipe-list', { profiles: [], actors: [A1],
-    done: { saves: NOW, farms: NOW, property: NOW, embassy: NOW, dungeon: NOW, cargo: NOW, stalls: NOW, carts: NOW, books: NOW, office: NOW, courts: NOW, college: NOW, contracts: NOW } });
+    done: { saves: NOW, farms: NOW, property: NOW, embassy: NOW, dungeon: NOW, cargo: NOW, stalls: NOW, carts: NOW, books: NOW, office: NOW, courts: NOW, college: NOW, contracts: NOW, furniture: NOW } });
   // Wipe-Saves.ps1 leaves restraints undone (#6845): its part runs and, with
   // no freeze or silence of the character's, writes nothing.
   // The social block's records are on the characters, in the world the wipe

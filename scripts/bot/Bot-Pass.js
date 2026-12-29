@@ -71,16 +71,16 @@
 //              door and looks at it (/doorlook, as a game asks at the
 //              crosshair), and the line there offers it the cell's lock. It turns
 //              the cell both ways (/lock and /unlock, as the lock key sends
-//              them): each is answered, the law register on disk
-//              (private/law.json) says so, the engine tells its game the
-//              cell's lock (isLocked), and the line follows. It leaves
+//              them): the engine tells its game the cell's lock
+//              (isLocked), the line follows, and then the law register on
+//              disk (private/law.json) says so. It leaves
 //              the cell in the opposite of how it found it (the engine's
 //              word on the cell's lock as it came in), so the restart has
 //              something to keep;
-//   saved      the world on disk holds the character with that name;
-//   restart    the server is asked to stop as the box asks it (stop.json,
-//              #9056), writes every save it holds and ends with 0, and is
-//              started again and loads again;
+//   saved      the server is asked to stop as the box asks it (stop.json,
+//              #9056), writes every save it holds and ends with 0, and the
+//              world on disk holds the character with that name;
+//   restart    it is started again and loads again;
 //   loads back a second bot logs in as the same profile and is sent the same
 //              character: its name, where it stood, and no race menu;
 //   kept       it joins the relay again, is still in the jail, still the
@@ -1103,11 +1103,18 @@ async function pass(opts) {
         const lineAt = first.inbox.length;
         log('the bot presses ' + word.slice(1) + ' at the cell');
         relay.say(word + ' ' + JAIL.cell.toString(16));
-        await first.until(() => cellOn(root, settings) === on, stepMs, 'the law register saying the cell is ' + (on ? 'locked' : 'unlocked'));
         await first.until(() => first.inbox.slice(lineAt).some((m) => m.message && lockOf(m.message, JAIL.cell) === on),
           stepMs, 'the engine telling its game the cell is ' + (on ? 'locked' : 'unlocked'));
         await first.until(() => first.inbox.slice(lineAt).some((m) => { const l = m.message && doorLineOf(m.message, me.idx); return l && l.x === x; }),
           stepMs, 'the line at the cell door offering ' + x);
+        // The register is opened only now, and once. The gamemode saves it and
+        // then draws that line (property.ts, /lock and /unlock at a cell), so the
+        // save is over; Windows refuses to replace a file somebody has open,
+        // and reading it from the press on lost the save it was read for
+        // (#10942).
+        if (cellOn(root, settings) !== on) {
+          throw new Error('the line at the cell door followed, without the law register saying the cell is ' + (on ? 'locked' : 'unlocked'));
+        }
       };
       if (jail.startsLocked) {
         await turn('/unlock', false, 'lock');
@@ -1124,27 +1131,20 @@ async function pass(opts) {
       }
     } catch (e) { say('jail', false, e.message + told(heardAt)); return result(); }
     relay.close();
-
-    let form = null;
-    log('waiting for the world on disk to hold ' + name);
-    const end = Date.now() + stepMs;
-    while (Date.now() < end) {
-      form = formOf(root, settings, profileId);
-      if (form && nameIn(form) === name) { break; }
-      await new Promise((r) => setTimeout(r, 200));
-    }
-    if (!say('saved', !!form && nameIn(form) === name, form
-      ? (nameIn(form) === name ? 'the world holds ' + name : 'the world holds the character as "' + nameIn(form) + '", not ' + name)
-      : 'the world holds no character for profile ' + profileId + ' after ' + Math.round(stepMs / 1000) + ' s')) {
-      return result();
-    }
     first.close();
 
+    // The world is read once the server has written every save and ended:
+    // the engine replaces those files too, and a file open here is one it
+    // cannot replace (#10942).
     log('the server is stopped');
     const stopped = await server.stop(stepMs);
     if (stopped) { say('restart', false, stopped); return result(); }
-    // What it was saved as, read once it has ended and written its last.
-    form = formOf(root, settings, profileId) || form;
+    const form = formOf(root, settings, profileId);
+    if (!say('saved', !!form && nameIn(form) === name, form
+      ? (nameIn(form) === name ? 'the world holds ' + name : 'the world holds the character as "' + nameIn(form) + '", not ' + name)
+      : 'the world holds no character for profile ' + profileId)) {
+      return result();
+    }
     server.start();
     log('the server started again; it has ' + Math.round(loadMs / 1000) + ' s to say gamemode.js loaded');
     why = await server.awaitLoad(blob, loadMs);
