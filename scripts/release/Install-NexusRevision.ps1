@@ -802,15 +802,21 @@ foreach ($key in $claims.Keys) {
     foreach ($x in $c) { if (@($c | Where-Object { $_.Entry -ne $x.Entry -and -not $before[$x.Entry].Contains($_.Entry) }).Count -eq 0) { $win = $x; break } }
     if (-not $win) {
       $pair = (@($c | ForEach-Object { $col.Entries[$_.Entry].Name } | Sort-Object -Unique) -join ' and ')
-      if (-not $unordered.ContainsKey($pair)) { $unordered[$pair] = 0 }
-      $unordered[$pair]++
+      # Each shared file is named with whether the copies are the same, so
+      # which mod should win is decided from what differs, not guessed: the
+      # stop on 29 Dec named only "Hunterborn SE - Hunterborn and Immersive
+      # Weapons (3 files)" (#9569). A file -Record measured and let go is
+      # read from its facts.
+      $shas = @($c | ForEach-Object { if ($script:Facts.ContainsKey($_.Staged.Full)) { $script:Facts[$_.Staged.Full].Sha256 } else { [Thornswood.Layout.NexusLayout]::Sha256Of($_.Staged.Full) } } | Sort-Object -Unique)
+      if (-not $unordered.ContainsKey($pair)) { $unordered[$pair] = New-Object System.Collections.Generic.List[string] }
+      $unordered[$pair].Add(($c[0].Rel + $(if ($shas.Count -eq 1) { ' (the same in each)' } else { ' (differs)' })))
       continue
     }
     $won += $c.Count - 1
   }
   $placed.Add([pscustomobject]@{ Rel = $win.Rel; Full = $win.Staged.Full; Entry = $win.Entry; Over = @($c | Where-Object { $_ -ne $win } | ForEach-Object { $_.Entry }); Size = 0; Sha256 = '' })
 }
-if ($unordered.Count) { Die ("No mod rule says which of these Vortex deploys last, and they share files, so which copy Vortex keeps depends on its own state:`n  " + (($unordered.Keys | Sort-Object | ForEach-Object { $_ + ' (' + $unordered[$_] + ' files)' }) -join "`n  ") + "`nGive the mod whose copies Vortex should keep a deployAfter with the fileId of the other in records\collection.json, as docs\COLLECTION-CHANGES.md says under Two mods that put the same file, and publish again.") }
+if ($unordered.Count) { Die ("No mod rule says which of these Vortex deploys last, and they share files, so which copy Vortex keeps depends on its own state:`n  " + (($unordered.Keys | Sort-Object | ForEach-Object { $_ + ' (' + $unordered[$_].Count + ' files):' + (@($unordered[$_] | Sort-Object | ForEach-Object { "`n    " + $_ }) -join '') }) -join "`n  ") + "`nGive the mod whose copies Vortex should keep a deployAfter with the fileId of the other in records\collection.json, as docs\COLLECTION-CHANGES.md says under Two mods that put the same file, and publish again.") }
 Say ('  ' + $placed.Count + ' files; ' + $won + ' copies lost to a mod the rules deploy later')
 
 # Plugins: the collection's list first, in its order (gamebryo.tsx, the
