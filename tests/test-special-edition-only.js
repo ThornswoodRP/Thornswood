@@ -138,6 +138,22 @@ yes('text, and a four byte value with another master\'s index, are not', uses.re
 yes('so exactly the two', uses.refs.length === 2);
 yes('it declares no Creation Club master', uses.masters.length === 0);
 
+// Dawnguard.esm places a door on a Creation Club base, and Thornswood-Last.esp
+// carries that door switched off (#10478). The same base on any other door is not the game's.
+const dawnguard = plugin(['Skyrim.esm', 'Update.esm'], [
+  group('REFR', [record('REFR', 0x0201534f, [sub('NAME', u32(0x01003057))])])
+]);
+const onTop = plugin(['Skyrim.esm', 'Update.esm', 'Dawnguard.esm'], [
+  group('REFR', [record('REFR', 0x0201534f, [sub('NAME', u32(0x01003057))]),
+                 record('REFR', 0x02015350, [sub('NAME', u32(0x01003057))]),
+                 record('REFR', 0x0301534f, [sub('NAME', u32(0x01003057))])])
+]);
+const dawnguardBase = C.baseReferences(dawnguard, cc, 'Dawnguard.esm');
+yes('what Dawnguard.esm itself points at is the base game\'s part too', dawnguardBase.has('1534f:dawnguard.esm|3057:update.esm'));
+yes('...so a door of its carried on is not found, and any other door on that base is',
+    C.pluginUses(onTop, cc, dawnguardBase, 'Mine.esp').refs.map(function (r) { return r.formId; }).join() === '2015350,301534f');
+yes('...and each of the game\'s own plugins that can name one is read', C.BASE_GAME.join() === 'Update.esm,Dawnguard.esm,HearthFires.esm,Dragonborn.esm');
+
 const paid = plugin(['Skyrim.esm', 'Update.esm', 'ccASVSSE001-ALMSIVI.esm'], []);
 yes('a plugin declaring a paid Creation Club master is found', JSON.stringify(C.pluginUses(paid, cc, base, 'Paid.esp').masters) === '["ccASVSSE001-ALMSIVI.esm"]');
 const free = plugin(['Skyrim.esm', 'Update.esm', 'ccBGSSSE001-Fish.esm', 'ccQDRSSE001-SurvivalMode.esl'], []);

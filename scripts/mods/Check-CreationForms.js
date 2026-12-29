@@ -46,8 +46,8 @@
 //      paid Creation Club file), and every record in it, compressed ones opened,
 //      for a form id that resolves to one of those Update.esm records. A
 //      record that is itself one of them (an override) is left alone: it
-//      changes something nobody places. So is a reference Update.esm's own
-//      copy of the same record already makes: that is the base game's.
+//      changes something nobody places. So is a reference the game's own
+//      copy of the same record already makes (BASE_GAME below).
 //   3. The gamemode (its parts in game\gamemode as the build has them, its
 //      tables in game\gamemode-tables,
 //      game\data\*.json, game\plugins\*.js):
@@ -214,26 +214,34 @@ function* pointsAt(buf, start, masters, self, cc) {
   }
 }
 
+/*
+  The game's own plugins that can point at one of those records: Update.esm
+  has them, and the three after it in the load order have it as a master.
+*/
+const BASE_GAME = Object.freeze(['Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm']);
+
 /**
- * What Update.esm's own records already point at: the base game's part of
- * every such reference. A plugin that copies one of those records whole (JK's
- * Skyrim carries the navmesh map, which names a Creation Club door Update.esm
- * itself places) adds nothing Special Edition does not already have.
+ * What one of the game's own plugins already points at: the base game's part
+ * of every such reference. A plugin that copies one of those records whole
+ * adds nothing Special Edition does not already have: JK's Skyrim carried the
+ * navmesh map, which names a Creation Club door Update.esm itself places, and
+ * Thornswood-Last.esp carries, switched off, a door Dawnguard.esm places on
+ * one (1534f, #10478).
  */
-function baseReferences(updateBuf, cc) {
-  const h = readHeader(updateBuf);
+function baseReferences(buf, cc, self) {
+  const h = readHeader(buf);
   const out = new Set();
   if (!h) { return out; }
-  const masters = h.masters.concat(['Update.esm']);
-  for (const p of pointsAt(updateBuf, h.start, masters, 'Update.esm', cc)) { out.add(p.key); }
+  const name = self || 'Update.esm';
+  for (const p of pointsAt(buf, h.start, h.masters.concat([name]), name, cc)) { out.add(p.key); }
   return out;
 }
 
 /**
  * What one plugin needs of the Creation Club: the paid Creation Club masters it
  * declares (a free one, FREE_CREATION, is allowed), and every record that points at one of Update.esm's Creation Club
- * records where Update.esm's own copy of that record does not already. cc is
- * what creationRecords returns, base what baseReferences returns.
+ * records where the game's own copy of that record does not already. cc is
+ * what creationRecords returns, base what baseReferences returns for each of BASE_GAME, in one set.
  */
 function pluginUses(buf, cc, base, self) {
   const h = readHeader(buf);
@@ -457,7 +465,7 @@ function enabledOf(text) {
 }
 
 module.exports = {
-  isCreation, isFreeCreation, isPaidCreation, FREE_CREATION, readHeader, subrecords, records, creationRecords, baseReferences, pluginUses,
+  isCreation, isFreeCreation, isPaidCreation, FREE_CREATION, readHeader, subrecords, records, creationRecords, baseReferences, BASE_GAME, pluginUses,
   gamemodeUses, enabledOf, DESCRIBE_ONLY, DESCRIBE_ONLY_FILES, LEFT_OUT_ROWS
 };
 
@@ -504,7 +512,12 @@ function main() {
 
   const updateBuf = fs.readFileSync(update);
   const cc = creationRecords(updateBuf);
-  const base = baseReferences(updateBuf, cc);
+  const base = new Set();
+  for (const n of BASE_GAME) {
+    const p = path.join(data, n);
+    if (!fs.existsSync(p)) { continue; }
+    for (const key of baseReferences(n === 'Update.esm' ? updateBuf : fs.readFileSync(p), cc, n)) { base.add(key); }
+  }
   console.log('');
   console.log('  Update.esm keeps ' + Object.keys(cc).length + ' Creation Club records of its own');
   if (write) {
