@@ -48,7 +48,7 @@ for i, role in enumerate(roles.ROLES):
     records[out] = records[part] = {'type': 'MISC', 'flags': 0, 'edid': '', 'winner': 'Skyrim.esm'}
     recipes['recipes']['%x:Skyrim.esm' % (0x300 + i)] = {
         'owner': role, 'fires': True, 'out': out, 'type': 'MISC', 'name': role + ' work',
-        'inputItems': [{'item': part, 'type': 'MISC', 'producedBy': 'carpenter'}]}
+        'inputItems': [{'item': part, 'type': 'MISC', 'producedBy': 'woodcutter'}]}
 active = {'skyrim.esm', 'kept.esp'}
 
 
