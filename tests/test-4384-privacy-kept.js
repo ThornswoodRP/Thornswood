@@ -129,6 +129,7 @@ const KEPT = {
   thornswoodNpcHome: { not: 'an NPC, its home (npc-population-policy.ts)' },
   thornswoodNpcCommanded: { not: 'an NPC staff spawned (npc-population-policy.ts)' },
   thornswoodNpcPatrol: { not: 'a patrol member, its road (npc-population-policy.ts)' },
+  thornswoodNpcCamp: { not: 'an enemy of an outdoor camp, its spot (npc-population-policy.ts)' },
   thornswoodNpcActivity: { not: 'an NPC, what it is doing (npc-server-runtime.ts)' },
   thornswoodDoor: { page: 'the last door and bench it used' },
   thornswoodBench: { page: 'the last door and bench it used' },

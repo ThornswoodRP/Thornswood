@@ -30,6 +30,699 @@
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
+"dungeon-camps.json":{
+  "issue": 9587,
+  "decided": "Patrick, 27 Dec 2026, on the designer's 16 outdoor camps: \"when you walk a certain distance to it than it bring up the same door menu popup, you can than choose the tier, this only comes up like the dungeons if the camp is active otherwise the camp is empty\"; active, inactive and cooldown are the dungeons', there are no copies, and a second party that comes while people are fighting fights at the same tier and shares the same loot. The easiest tier's enemies stand at an active camp, and a higher tier brings more and makes all of them tougher.",
+  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
+  "ask": 8400,
+  "leave": 14000,
+  "inside": 2400,
+  "leash": 1536,
+  "kinds": {
+    "bandit": {
+      "word": "bandits",
+      "base": [
+        "39cff:Skyrim.esm",
+        "37bfe:Skyrim.esm",
+        "3de6f:Skyrim.esm",
+        "39d03:Skyrim.esm",
+        "37c02:Skyrim.esm",
+        "1bcd8:Skyrim.esm",
+        "3de70:Skyrim.esm",
+        "39d33:Skyrim.esm"
+      ]
+    },
+    "argonian-bandit": {
+      "word": "Argonian bandits",
+      "base": [
+        "c3c9f:Skyrim.esm"
+      ]
+    },
+    "bandit-chief": {
+      "word": "bandits",
+      "base": [
+        "3dee2:Skyrim.esm"
+      ]
+    },
+    "skeleton": {
+      "word": "skeletons",
+      "base": [
+        "2d1de:Skyrim.esm",
+        "2d1fc:Skyrim.esm",
+        "2d1e0:Skyrim.esm",
+        "2d1fd:Skyrim.esm"
+      ]
+    },
+    "draugr": {
+      "word": "draugr",
+      "base": [
+        "5593b:Skyrim.esm",
+        "1ff2a:Skyrim.esm",
+        "387c7:Skyrim.esm",
+        "1fe8b:Skyrim.esm",
+        "22400:Skyrim.esm",
+        "38922:Skyrim.esm"
+      ]
+    },
+    "draugr-overlord": {
+      "word": "draugr",
+      "base": [
+        "ddd57:Skyrim.esm"
+      ]
+    },
+    "ghost": {
+      "word": "ghosts",
+      "base": [
+        "9cb62:Skyrim.esm",
+        "9cb62:Skyrim.esm",
+        "e77da:Skyrim.esm"
+      ]
+    },
+    "necromancer": {
+      "word": "necromancers",
+      "base": [
+        "551b0:Skyrim.esm",
+        "551b8:Skyrim.esm",
+        "551b1:Skyrim.esm",
+        "551bb:Skyrim.esm"
+      ]
+    },
+    "skeever": {
+      "word": "skeevers",
+      "base": [
+        "23ab7:Skyrim.esm"
+      ]
+    },
+    "spider": {
+      "word": "frostbite spiders",
+      "base": [
+        "41fb4:Skyrim.esm",
+        "23aaa:Skyrim.esm"
+      ]
+    },
+    "ice-wolf": {
+      "word": "ice wolves",
+      "base": [
+        "23abf:Skyrim.esm"
+      ]
+    },
+    "timber-wolf": {
+      "word": "wolves",
+      "base": [
+        "23abe:Skyrim.esm"
+      ]
+    },
+    "bear": {
+      "word": "bears",
+      "base": [
+        "23a8a:Skyrim.esm"
+      ]
+    },
+    "snow-bear": {
+      "word": "snow bears",
+      "base": [
+        "23a8c:Skyrim.esm"
+      ]
+    },
+    "snow-sabre-cat": {
+      "word": "snow sabre cats",
+      "base": [
+        "23ab6:Skyrim.esm"
+      ]
+    },
+    "frost-troll": {
+      "word": "frost trolls",
+      "base": [
+        "23abb:Skyrim.esm"
+      ]
+    },
+    "ice-wraith": {
+      "word": "ice wraiths",
+      "base": [
+        "23ab3:Skyrim.esm"
+      ]
+    },
+    "wisp": {
+      "word": "wisps",
+      "base": [
+        "2c3c7:Skyrim.esm"
+      ]
+    },
+    "wispmother": {
+      "word": "a wispmother",
+      "base": [
+        "23abd:Skyrim.esm"
+      ]
+    },
+    "giant": {
+      "word": "giants",
+      "base": [
+        "30437:Skyrim.esm",
+        "30438:Skyrim.esm"
+      ]
+    },
+    "mammoth": {
+      "word": "mammoths",
+      "base": [
+        "23ab4:Skyrim.esm"
+      ]
+    },
+    "mudcrab": {
+      "word": "mudcrabs",
+      "base": [
+        "e4010:Skyrim.esm",
+        "e4011:Skyrim.esm"
+      ]
+    },
+    "slaughterfish": {
+      "word": "slaughterfish",
+      "base": [
+        "23ab8:Skyrim.esm"
+      ],
+      "swims": true
+    },
+    "horker": {
+      "word": "horkers",
+      "base": [
+        "23ab1:Skyrim.esm"
+      ]
+    },
+    "spriggan": {
+      "word": "spriggans",
+      "base": [
+        "23ab9:Skyrim.esm"
+      ]
+    },
+    "spriggan-matron": {
+      "word": "spriggans",
+      "base": [
+        "f3905:Skyrim.esm"
+      ]
+    }
+  },
+  "camps": [
+    {
+      "id": "hamvirs-rest",
+      "name": "Hamvir's Rest",
+      "hold": "Whiterun",
+      "theme": "barrow",
+      "at": [-18800, 21700, -6860],
+      "reach": 2200,
+      "chests": {"ee601:Skyrim.esm": "end"},
+      "out": ["ee5fe:Skyrim.esm", "ee795:Skyrim.esm", "ee796:Skyrim.esm", "ee797:Skyrim.esm"],
+      "wants": {"1": {"skeever": 3, "skeleton": 3}, "2": {"draugr": 5, "skeleton": 6, "boss": "draugr-overlord"}, "3": {"draugr": 8, "spider": 7, "boss": "draugr-overlord"}, "4": {"draugr": 9, "spider": 5, "necromancer": 5, "boss": "draugr-overlord"}},
+      "seeds": [[-18399.4, 21582.9, -6878.0], [-18879.9, 21282.8, -6858.4], [-19257.8, 21672.5, -6872.0]],
+      "bossAt": [-18660.0, 22127.3, -6847.6],
+      "front": {"pos": [-18026.7, 12650.7, -7310.5], "rot": [0, 0, 356.2]},
+      "spots": [
+        {"key": "hamvirs-rest-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18660.0, 22127.3, -6848.3], "boss": true},
+        {"key": "hamvirs-rest-skeever-1", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-18399.4, 21582.9, -6876.2]},
+        {"key": "hamvirs-rest-skeever-2", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-18879.9, 21282.8, -6863.3]},
+        {"key": "hamvirs-rest-skeever-3", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-19257.8, 21672.5, -6870.8]},
+        {"key": "hamvirs-rest-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18704, 21892, -6858.6]},
+        {"key": "hamvirs-rest-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18896, 21892, -6859.7]},
+        {"key": "hamvirs-rest-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18512, 21796, -6876.1]},
+        {"key": "hamvirs-rest-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18399.4, 21582.9, -6876.2]},
+        {"key": "hamvirs-rest-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18879.9, 21282.8, -6863.3]},
+        {"key": "hamvirs-rest-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-19257.8, 21672.5, -6870.8]},
+        {"key": "hamvirs-rest-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18608, 21508, -6876.7]},
+        {"key": "hamvirs-rest-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-19088, 21220, -6871.5]},
+        {"key": "hamvirs-rest-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18800, 21508, -6858.8]},
+        {"key": "hamvirs-rest-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-19280, 21892, -6836.3]},
+        {"key": "hamvirs-rest-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-19088, 21508, -6872.3]},
+        {"key": "hamvirs-rest-draugr-6", "kind": "draugr", "base": "38922:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18896, 21700, -6875.1]},
+        {"key": "hamvirs-rest-draugr-7", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18992, 21988, -6848.1]},
+        {"key": "hamvirs-rest-draugr-8", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18704, 21892, -6858.6]},
+        {"key": "hamvirs-rest-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18992, 21508, -6864.5]},
+        {"key": "hamvirs-rest-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18800, 21508, -6858.8]},
+        {"key": "hamvirs-rest-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-19184, 21892, -6846.4]},
+        {"key": "hamvirs-rest-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18512, 21796, -6876.1]},
+        {"key": "hamvirs-rest-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-19184, 21412, -6878.5]},
+        {"key": "hamvirs-rest-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-18224, 21796, -6877.1]},
+        {"key": "hamvirs-rest-spider-7", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-18512, 21988, -6849.6]},
+        {"key": "hamvirs-rest-draugr-9", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [4], "pos": [-19376, 21508, -6882.3]},
+        {"key": "hamvirs-rest-necromancer-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18224, 21796, -6877.1]},
+        {"key": "hamvirs-rest-necromancer-2", "kind": "necromancer", "base": "551b8:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18608, 21220, -6871.9]},
+        {"key": "hamvirs-rest-necromancer-3", "kind": "necromancer", "base": "551b1:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-19376, 21220, -6872.7]},
+        {"key": "hamvirs-rest-necromancer-4", "kind": "necromancer", "base": "551bb:Skyrim.esm", "species": "darkelf", "tiers": [4], "pos": [-18416, 21220, -6877.6]},
+        {"key": "hamvirs-rest-necromancer-5", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18512, 21988, -6849.6]}
+      ]
+    },
+    {
+      "id": "kjenstag-ruins",
+      "name": "Kjenstag Ruins",
+      "hold": "Hjaalmarch",
+      "theme": "barrow",
+      "at": [-18316, 72100, -13089],
+      "reach": 2200,
+      "chests": {"10f13e:Skyrim.esm": "end"},
+      "out": [],
+      "wants": {"2": {"draugr": 5, "skeleton": 6, "boss": "draugr-overlord"}},
+      "seeds": [],
+      "bossBy": [-18486.4, 71788.4, -13088.8],
+      "front": {"pos": [-18154.7, 81237.3, -13965.8], "rot": [0, 0, 181.5]},
+      "spots": [
+        {"key": "kjenstag-ruins-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18412, 71716, -13096.0], "boss": true},
+        {"key": "kjenstag-ruins-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18220, 72292, -13097.7]},
+        {"key": "kjenstag-ruins-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18604, 72004, -13096.0]},
+        {"key": "kjenstag-ruins-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18412, 72196, -13095.0]},
+        {"key": "kjenstag-ruins-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18508, 72388, -13094.2]},
+        {"key": "kjenstag-ruins-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18028, 72004, -13094.6]},
+        {"key": "kjenstag-ruins-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-17836, 72292, -13096.1]},
+        {"key": "kjenstag-ruins-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18124, 72484, -13098.3]},
+        {"key": "kjenstag-ruins-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18412, 72676, -13091.5]},
+        {"key": "kjenstag-ruins-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18316, 72484, -13100.2]},
+        {"key": "kjenstag-ruins-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18316, 71524, -13096.0]},
+        {"key": "kjenstag-ruins-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-17836, 72100, -13095.5]}
+      ]
+    },
+    {
+      "id": "robbers-gorge",
+      "name": "Robber's Gorge",
+      "hold": "Hjaalmarch",
+      "theme": "bandit",
+      "at": [-80300, 46600, -11900],
+      "reach": 2200,
+      "chests": {"78aa5:Skyrim.esm": "end"},
+      "out": ["78af7:Skyrim.esm", "78af8:Skyrim.esm", "78b01:Skyrim.esm", "78b02:Skyrim.esm", "e1352:Skyrim.esm", "ee52c:Skyrim.esm"],
+      "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}, "3": {"bandit": 15, "boss": "bandit-chief"}},
+      "seeds": [[-80440.7, 46139.6, -11939.8], [-79957.9, 46477.4, -11647.1], [-80308.9, 48745.8, -12109.5], [-81409.9, 46571.2, -11966.3], [-81964.2, 47127.2, -12252.4]],
+      "bossAt": [-79065.2, 45424.6, -11752.6],
+      "front": {"pos": [-90517.3, 48640.0, -12318.7], "rot": [0, 0, 105.7]},
+      "spots": [
+        {"key": "robbers-gorge-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2, 3], "pos": [-79065.2, 45424.6, -11755.4], "boss": true},
+        {"key": "robbers-gorge-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-80440.7, 46139.6, -11939.8]},
+        {"key": "robbers-gorge-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-79957.9, 46477.4, -11647.1]},
+        {"key": "robbers-gorge-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2, 3], "pos": [-80308.9, 48745.8, -12109.5]},
+        {"key": "robbers-gorge-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2, 3], "pos": [-81409.9, 46571.2, -11966.3]},
+        {"key": "robbers-gorge-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-81964.2, 47127.2, -12254.8]},
+        {"key": "robbers-gorge-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2, 3], "pos": [-80204, 46600, -11894.9]},
+        {"key": "robbers-gorge-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2, 3], "pos": [-80684, 46408, -12422.0]},
+        {"key": "robbers-gorge-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2, 3], "pos": [-80684, 46696, -12433.0]},
+        {"key": "robbers-gorge-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2, 3], "pos": [-80876, 46792, -12436.4]},
+        {"key": "robbers-gorge-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2, 3], "pos": [-80780, 46984, -12428.8]},
+        {"key": "robbers-gorge-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2, 3], "pos": [-80300, 46792, -11886.8]},
+        {"key": "robbers-gorge-bandit-12", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [3], "pos": [-80780, 47272, -12435.6]},
+        {"key": "robbers-gorge-bandit-13", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [3], "pos": [-80972, 46600, -12422.5]},
+        {"key": "robbers-gorge-bandit-14", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [3], "pos": [-80876, 46312, -12425.4]},
+        {"key": "robbers-gorge-bandit-15", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [3], "pos": [-80108, 47080, -11814.6]}
+      ]
+    },
+    {
+      "id": "eldersblood-peak",
+      "name": "Eldersblood Peak",
+      "hold": "Hjaalmarch",
+      "theme": "den",
+      "at": [-41300, 35300, 2580],
+      "reach": 2200,
+      "chests": {"c791e:Skyrim.esm": "end"},
+      "out": ["64819:Skyrim.esm", "6481a:Skyrim.esm", "6481b:Skyrim.esm", "6481c:Skyrim.esm"],
+      "wants": {"2": {"skeleton": 7, "ice-wolf": 4, "boss": "draugr-overlord"}, "3": {"spider": 6, "frost-troll": 4, "ice-wolf": 5, "boss": "frost-troll"}},
+      "seeds": [],
+      "bossBy": [-42106.6, 35160.9, 2587.7],
+      "front": {"pos": [-32061.8, 34183.8, -2163.2], "rot": [0, 0, 276.5]},
+      "spots": [
+        {"key": "eldersblood-peak-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-41876, 35300, 2653.4], "boss": true},
+        {"key": "eldersblood-peak-frost-troll-boss-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41876, 35300, 2653.4], "boss": true},
+        {"key": "eldersblood-peak-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41300, 35300, 2638.6]},
+        {"key": "eldersblood-peak-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41492, 35300, 2653.4]},
+        {"key": "eldersblood-peak-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41012, 35108, 2606.8]},
+        {"key": "eldersblood-peak-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41204, 35492, 2522.8]},
+        {"key": "eldersblood-peak-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41492, 35012, 2655.2]},
+        {"key": "eldersblood-peak-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-40820, 35684, 2498.5]},
+        {"key": "eldersblood-peak-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41012, 35396, 2492.6]},
+        {"key": "eldersblood-peak-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41588, 35588, 2521.9]},
+        {"key": "eldersblood-peak-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41012, 35684, 2502.5]},
+        {"key": "eldersblood-peak-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41684, 35300, 2653.4]},
+        {"key": "eldersblood-peak-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41300, 35684, 2508.0]},
+        {"key": "eldersblood-peak-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41396, 35492, 2525.9]},
+        {"key": "eldersblood-peak-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41108, 35492, 2511.0]},
+        {"key": "eldersblood-peak-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41492, 35204, 2653.4]},
+        {"key": "eldersblood-peak-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41012, 35300, 2512.8]},
+        {"key": "eldersblood-peak-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41588, 35876, 2496.2]},
+        {"key": "eldersblood-peak-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41300, 35300, 2638.6]},
+        {"key": "eldersblood-peak-frost-troll-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41684, 35012, 2661.5]},
+        {"key": "eldersblood-peak-frost-troll-2", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41588, 34820, 2656.3]},
+        {"key": "eldersblood-peak-frost-troll-3", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41012, 35108, 2606.8]},
+        {"key": "eldersblood-peak-frost-troll-4", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41396, 35876, 2493.9]},
+        {"key": "eldersblood-peak-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [-40916, 35492, 2493.0]}
+      ]
+    },
+    {
+      "id": "skyborn-altar",
+      "name": "Skyborn Altar",
+      "hold": "Hjaalmarch",
+      "theme": "den",
+      "at": [-5100, 48100, 360],
+      "reach": 2200,
+      "chests": {"5fa40:Skyrim.esm": "end", "8adf6:Skyrim.esm": "chest"},
+      "out": ["e4072:Skyrim.esm", "e407b:Skyrim.esm", "e407c:Skyrim.esm", "e407d:Skyrim.esm"],
+      "wants": {"1": {"ice-wraith": 3, "wisp": 2, "boss": "wispmother"}, "2": {"ice-wraith": 6, "wisp": 5, "boss": "wispmother"}, "3": {"ice-wraith": 8, "wisp": 7, "boss": "wispmother"}, "4": {"ice-wraith": 10, "wisp": 9, "boss": "wispmother"}},
+      "seeds": [[-5324.0, 48238.9, 344.0], [-5838.9, 47094.2, 361.7], [-4120.7, 47920.3, 629.0]],
+      "bossAt": [-4981.5, 48096.3, 331.3],
+      "front": {"pos": [-8234.7, 38379.3, -2965.6], "rot": [0, 0, 18.5]},
+      "spots": [
+        {"key": "skyborn-altar-wispmother-boss-1", "kind": "wispmother", "base": "23abd:Skyrim.esm", "species": "wisp", "tiers": [1, 2, 3, 4], "pos": [-4981.5, 48096.3, 359.0], "boss": true},
+        {"key": "skyborn-altar-ice-wraith-1", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-5324.0, 48238.9, 375.6]},
+        {"key": "skyborn-altar-ice-wraith-2", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-5838.9, 47094.2, 361.7]},
+        {"key": "skyborn-altar-ice-wraith-3", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-4120.7, 47920.3, 629.0]},
+        {"key": "skyborn-altar-wisp-1", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [1, 2, 3, 4], "pos": [-5100, 48292, 368.6]},
+        {"key": "skyborn-altar-wisp-2", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [1, 2, 3, 4], "pos": [-5292, 48004, 355.8]},
+        {"key": "skyborn-altar-ice-wraith-4", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-5292, 48580, 350.8]},
+        {"key": "skyborn-altar-ice-wraith-5", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-5484, 48004, 346.1]},
+        {"key": "skyborn-altar-ice-wraith-6", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-4812, 48004, 363.5]},
+        {"key": "skyborn-altar-wisp-3", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5676, 48100, 344.7]},
+        {"key": "skyborn-altar-wisp-4", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5004, 48484, 373.9]},
+        {"key": "skyborn-altar-wisp-5", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5388, 47716, 351.1]},
+        {"key": "skyborn-altar-ice-wraith-7", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [3, 4], "pos": [-5004, 48772, 353.1]},
+        {"key": "skyborn-altar-ice-wraith-8", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [3, 4], "pos": [-5580, 48292, 371.9]},
+        {"key": "skyborn-altar-wisp-6", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [3, 4], "pos": [-5484, 48580, 356.6]},
+        {"key": "skyborn-altar-wisp-7", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [3, 4], "pos": [-5676, 47908, 343.8]},
+        {"key": "skyborn-altar-ice-wraith-9", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [4], "pos": [-5484, 47524, 354.0]},
+        {"key": "skyborn-altar-ice-wraith-10", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [4], "pos": [-5676, 47620, 355.4]},
+        {"key": "skyborn-altar-wisp-8", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [4], "pos": [-5580, 48868, 349.4]},
+        {"key": "skyborn-altar-wisp-9", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [4], "pos": [-5676, 48676, 347.0]}
+      ]
+    },
+    {
+      "id": "riverside-bandit-camp",
+      "name": "Riverside Bandit Camp",
+      "hold": "Hjaalmarch",
+      "theme": "bandit",
+      "at": [-88370, 82980, -13564],
+      "reach": 2200,
+      "chests": {"10eb0c:Skyrim.esm": "end"},
+      "out": ["10eb0a:Skyrim.esm", "10eb0b:Skyrim.esm"],
+      "wants": {"2": {"bandit": 11, "boss": "bandit-chief"}},
+      "seeds": [[-88433.8, 83020.0, -13561.2], [-88305.2, 82946.5, -13567.1]],
+      "bossBy": [-88250.1, 82775.6, -13581.9],
+      "front": {"pos": [-79270.0, 84594.1, -13863.1], "rot": [0, 0, 259.2]},
+      "spots": [
+        {"key": "riverside-bandit-camp-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [-88274, 82884, -13577.9], "boss": true},
+        {"key": "riverside-bandit-camp-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88433.8, 83020.0, -13568.3]},
+        {"key": "riverside-bandit-camp-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88178, 83172, -13643.5]},
+        {"key": "riverside-bandit-camp-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-88466, 83364, -13636.9]},
+        {"key": "riverside-bandit-camp-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [-88274, 83460, -13691.6]},
+        {"key": "riverside-bandit-camp-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88370, 82596, -13254.8]},
+        {"key": "riverside-bandit-camp-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-88562, 83172, -13580.6]},
+        {"key": "riverside-bandit-camp-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [-88178, 82692, -13238.7]},
+        {"key": "riverside-bandit-camp-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [-87986, 83172, -13673.5]},
+        {"key": "riverside-bandit-camp-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88274, 82404, -13260.5]},
+        {"key": "riverside-bandit-camp-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88082, 83460, -13727.0]},
+        {"key": "riverside-bandit-camp-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-87890, 83364, -13719.5]}
+      ]
+    },
+    {
+      "id": "talking-stone-camp",
+      "name": "Talking Stone Camp",
+      "hold": "Hjaalmarch",
+      "theme": "den",
+      "at": [-70776, 22400, -5900],
+      "reach": 4600,
+      "chests": {"b5f6e:Skyrim.esm": "end", "c4e5a:Skyrim.esm": "chest"},
+      "out": ["365ab:Skyrim.esm", "4bb23:Skyrim.esm", "4bb24:Skyrim.esm", "4bb31:Skyrim.esm"],
+      "wants": {"2": {"giant": 1, "mammoth": 3, "boss": "giant"}, "3": {"giant": 2, "mammoth": 4, "boss": "giant"}},
+      "seeds": [[-67199.7, 23631.9, -6672.0], [-68364.0, 24221.9, -6655.6], [-66479.6, 23548.3, -6718.5]],
+      "bossAt": [-72285.0, 22582.1, -5332.4],
+      "front": {"pos": [-71530.7, 13525.3, -5115.4], "rot": [0, 0, 355.2]},
+      "spots": [
+        {"key": "talking-stone-camp-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [2, 3], "pos": [-72285.0, 22582.1, -5317.9], "boss": true},
+        {"key": "talking-stone-camp-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [2, 3], "pos": [-67199.7, 23631.9, -6662.0]},
+        {"key": "talking-stone-camp-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-68364.0, 24221.9, -6655.6]},
+        {"key": "talking-stone-camp-mammoth-2", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-66479.6, 23548.3, -6705.4]},
+        {"key": "talking-stone-camp-mammoth-3", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-70872, 22112, -5491.9]},
+        {"key": "talking-stone-camp-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [-70776, 22496, -5482.1]},
+        {"key": "talking-stone-camp-mammoth-4", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [3], "pos": [-70968, 22304, -5471.2]}
+      ]
+    },
+    {
+      "id": "yorgrim-overlook",
+      "name": "Yorgrim Overlook",
+      "hold": "The Pale",
+      "theme": "barrow",
+      "at": [94400, 53300, -3546],
+      "reach": 2200,
+      "chests": {"c332e:Skyrim.esm": "end"},
+      "out": ["9db20:Skyrim.esm", "9db29:Skyrim.esm"],
+      "wants": {"1": {"skeleton": 6}, "2": {"skeleton": 11, "boss": "draugr-overlord"}},
+      "seeds": [[94843.0, 53404.5, -3545.9], [93926.3, 53420.7, -3545.9]],
+      "bossBy": [94424.8, 53799.3, -3546.2],
+      "front": {"pos": [85354.7, 49856.0, -6526.7], "rot": [0, 0, 68.1]},
+      "spots": [
+        {"key": "yorgrim-overlook-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [94400, 53492, -3535.9], "boss": true},
+        {"key": "yorgrim-overlook-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94843.0, 53404.5, -3486.9]},
+        {"key": "yorgrim-overlook-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [93926.3, 53420.7, -3544.2]},
+        {"key": "yorgrim-overlook-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94496, 53300, -3537.9]},
+        {"key": "yorgrim-overlook-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94592, 53012, -3554.0]},
+        {"key": "yorgrim-overlook-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94208, 53108, -3542.8]},
+        {"key": "yorgrim-overlook-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94208, 52628, -3620.5]},
+        {"key": "yorgrim-overlook-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94304, 53300, -3537.2]},
+        {"key": "yorgrim-overlook-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94112, 53300, -3539.7]},
+        {"key": "yorgrim-overlook-skeleton-9", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94208, 52820, -3602.5]},
+        {"key": "yorgrim-overlook-skeleton-10", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94016, 52724, -3611.4]},
+        {"key": "yorgrim-overlook-skeleton-11", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94688, 53300, -3542.7]}
+      ]
+    },
+    {
+      "id": "stonehill-bluff",
+      "name": "Stonehill Bluff",
+      "hold": "The Pale",
+      "theme": "den",
+      "at": [17300, 43900, -1700],
+      "reach": 3300,
+      "chests": {"88ff1:Skyrim.esm": "end", "88ff0:Skyrim.esm": "chest"},
+      "out": ["45d5d:Skyrim.esm", "88ff2:Skyrim.esm"],
+      "wants": {"3": {"giant": 3, "boss": "giant"}},
+      "seeds": [[18170.3, 40812.0, -2583.1]],
+      "bossAt": [17726.0, 44454.3, -1659.9],
+      "front": {"pos": [18410.7, 32234.7, -2501.3], "rot": [0, 0, 356.8]},
+      "spots": [
+        {"key": "stonehill-bluff-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17726.0, 44454.3, -1652.4], "boss": true},
+        {"key": "stonehill-bluff-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [18170.3, 40812.0, -2587.2]},
+        {"key": "stonehill-bluff-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17300, 43900, -1673.7]},
+        {"key": "stonehill-bluff-giant-3", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17492, 43804, -1682.0]}
+      ]
+    },
+    {
+      "id": "red-road-pass",
+      "name": "Red Road Pass",
+      "hold": "The Pale",
+      "theme": "bandit",
+      "at": [21305, 80094, -10229],
+      "reach": 2200,
+      "chests": {"79b1e:Skyrim.esm": "end"},
+      "out": ["458bd:Skyrim.esm", "458e9:Skyrim.esm"],
+      "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}},
+      "seeds": [[21304.6, 80094.3, -10229.1], [21158.7, 81366.6, -10293.6]],
+      "bossBy": [20659.1, 79721.0, -10283.5],
+      "front": {"pos": [12043.3, 81976.4, -10538.4], "rot": [0, 0, 103.0]},
+      "spots": [
+        {"key": "red-road-pass-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [20633, 79998, -10292.0], "boss": true},
+        {"key": "red-road-pass-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21304.6, 80094.3, -10236.3]},
+        {"key": "red-road-pass-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21158.7, 81366.6, -10270.4]},
+        {"key": "red-road-pass-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [21305, 80286, -10236.8]},
+        {"key": "red-road-pass-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2], "pos": [21017, 80094, -10260.3]},
+        {"key": "red-road-pass-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21017, 80286, -10256.4]},
+        {"key": "red-road-pass-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [21017, 79806, -10256.4]},
+        {"key": "red-road-pass-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [21497, 80190, -10226.9]},
+        {"key": "red-road-pass-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [21497, 80382, -10230.2]},
+        {"key": "red-road-pass-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [20825, 80094, -10274.7]},
+        {"key": "red-road-pass-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [21113, 80478, -10244.9]},
+        {"key": "red-road-pass-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [21977, 79902, -10195.7]}
+      ]
+    },
+    {
+      "id": "windward-ruins",
+      "name": "Windward Ruins",
+      "hold": "The Pale",
+      "theme": "bandit",
+      "at": [19350, 93300, -11843],
+      "reach": 2200,
+      "chests": {"6cf9d:Skyrim.esm": "end"},
+      "out": ["6cf9f:Skyrim.esm", "6cfa0:Skyrim.esm"],
+      "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}},
+      "seeds": [[19228.9, 93563.0, -11843.0], [19462.7, 93712.9, -11843.0]],
+      "bossBy": [19247.3, 93811.0, -11847.8],
+      "front": {"pos": [19328.6, 102485.3, -12901.3], "rot": [0, 0, 180.5]},
+      "spots": [
+        {"key": "windward-ruins-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [19254, 93876, -11722.2], "boss": true},
+        {"key": "windward-ruins-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19228.9, 93563.0, -11848.9]},
+        {"key": "windward-ruins-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19462.7, 93712.9, -11845.8]},
+        {"key": "windward-ruins-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [19542, 93492, -11524.2]},
+        {"key": "windward-ruins-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2], "pos": [19542, 93012, -11815.0]},
+        {"key": "windward-ruins-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19254, 93108, -11792.4]},
+        {"key": "windward-ruins-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [19734, 93492, -11543.4]},
+        {"key": "windward-ruins-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [19446, 93300, -11851.5]},
+        {"key": "windward-ruins-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [19638, 93684, -11612.0]},
+        {"key": "windward-ruins-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [19350, 93492, -11527.4]},
+        {"key": "windward-ruins-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [18966, 93588, -11647.1]},
+        {"key": "windward-ruins-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [19638, 93204, -11841.5]}
+      ]
+    },
+    {
+      "id": "helas-folly",
+      "name": "Hela's Folly",
+      "hold": "The Pale",
+      "theme": "den",
+      "at": [51458, 122100, -13911],
+      "reach": 4400,
+      "chests": {"54375:Skyrim.esm": "end", "5435d:Skyrim.esm": "chest"},
+      "out": [],
+      "wants": {"1": {"mudcrab": 5, "argonian-bandit": 1}, "2": {"slaughterfish": 5, "bandit": 1, "boss": "bandit-chief"}, "3": {"slaughterfish": 6, "bandit": 1, "horker": 6, "boss": "bandit-chief"}, "4": {"slaughterfish": 8, "bandit": 1, "horker": 9, "boss": "bandit-chief"}},
+      "seeds": [],
+      "bossBy": [51458.4, 121957.9, -13911.4],
+      "front": {"pos": [60458.7, 122112.0, -13942.2], "rot": [0, 0, 269.9]},
+      "spots": [
+        {"key": "helas-folly-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2, 3, 4], "pos": [51458, 122100, -13903.1], "boss": true},
+        {"key": "helas-folly-mudcrab-1", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51554, 122100, -13897.7]},
+        {"key": "helas-folly-mudcrab-2", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51554, 121716, -13961.0]},
+        {"key": "helas-folly-mudcrab-3", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51170, 121908, -13930.8]},
+        {"key": "helas-folly-mudcrab-4", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51362, 121716, -13978.1]},
+        {"key": "helas-folly-mudcrab-5", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51842, 122388, -13839.3]},
+        {"key": "helas-folly-argonian-bandit-1", "kind": "argonian-bandit", "base": "c3c9f:Skyrim.esm", "species": "argonian", "tiers": [1], "pos": [50978, 122292, -13930.2]},
+        {"key": "helas-folly-slaughterfish-1", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50114, 122100, -14120.0]},
+        {"key": "helas-folly-slaughterfish-2", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50978, 120852, -14120.0]},
+        {"key": "helas-folly-slaughterfish-3", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50210, 122484, -14120.0]},
+        {"key": "helas-folly-slaughterfish-4", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50498, 123060, -14120.0]},
+        {"key": "helas-folly-slaughterfish-5", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [51554, 123348, -14120.0]},
+        {"key": "helas-folly-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2, 3, 4], "pos": [51650, 122196, -13894.5]},
+        {"key": "helas-folly-slaughterfish-6", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [3, 4], "pos": [50306, 121620, -14120.0]},
+        {"key": "helas-folly-horker-1", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51746, 122484, -13872.3]},
+        {"key": "helas-folly-horker-2", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51266, 121812, -13954.5]},
+        {"key": "helas-folly-horker-3", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51170, 122580, -13945.8]},
+        {"key": "helas-folly-horker-4", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51458, 121812, -13939.6]},
+        {"key": "helas-folly-horker-5", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51362, 122676, -13926.9]},
+        {"key": "helas-folly-horker-6", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51554, 122484, -13902.0]},
+        {"key": "helas-folly-slaughterfish-7", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [4], "pos": [51266, 123444, -14120.0]},
+        {"key": "helas-folly-slaughterfish-8", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [4], "pos": [50210, 121332, -14120.0]},
+        {"key": "helas-folly-horker-7", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [50882, 121812, -14016.3]},
+        {"key": "helas-folly-horker-8", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [51074, 121908, -13949.4]},
+        {"key": "helas-folly-horker-9", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [50978, 122388, -13940.3]}
+      ]
+    },
+    {
+      "id": "tumble-arch-pass",
+      "name": "Tumble Arch Pass",
+      "hold": "The Pale",
+      "theme": "den",
+      "at": [67430, 30700, -7100],
+      "reach": 2800,
+      "chests": {"16421:Skyrim.esm": "end"},
+      "out": ["163ff:Skyrim.esm", "46731:Skyrim.esm"],
+      "wants": {"2": {"snow-sabre-cat": 3, "ice-wolf": 5, "snow-bear": 2, "boss": "snow-bear"}, "3": {"snow-sabre-cat": 5, "ice-wolf": 7, "snow-bear": 3, "boss": "snow-bear"}},
+      "seeds": [[67430, 30910, -7153]],
+      "bossBy": [68817.0, 29984.9, -7047.8],
+      "front": {"pos": [77342.5, 33981.0, -8265.0], "rot": [0, 0, 245.8]},
+      "spots": [
+        {"key": "tumble-arch-pass-snow-bear-boss-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [68774, 30124, -7056.1], "boss": true},
+        {"key": "tumble-arch-pass-snow-sabre-cat-1", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67430, 30910, -7148.2]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-2", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67622, 30316, -6995.8]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-3", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67334, 30700, -7104.4]},
+        {"key": "tumble-arch-pass-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67142, 30604, -7083.0]},
+        {"key": "tumble-arch-pass-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67430, 30412, -7010.6]},
+        {"key": "tumble-arch-pass-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [66950, 30412, -6982.6]},
+        {"key": "tumble-arch-pass-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67142, 30412, -6982.1]},
+        {"key": "tumble-arch-pass-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67430, 31180, -7180.1]},
+        {"key": "tumble-arch-pass-snow-bear-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [67238, 30988, -7138.5]},
+        {"key": "tumble-arch-pass-snow-bear-2", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [66950, 30892, -7112.5]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-4", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [3], "pos": [67622, 30988, -7160.0]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-5", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [3], "pos": [67142, 30796, -7111.3]},
+        {"key": "tumble-arch-pass-ice-wolf-6", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [67238, 31180, -7161.2]},
+        {"key": "tumble-arch-pass-ice-wolf-7", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [67526, 30604, -7057.5]},
+        {"key": "tumble-arch-pass-snow-bear-3", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [3], "pos": [66758, 30796, -7114.7]}
+      ]
+    },
+    {
+      "id": "blizzard-rest",
+      "name": "Blizzard Rest",
+      "hold": "The Pale",
+      "theme": "den",
+      "at": [38921, 38885, -8581],
+      "reach": 2800,
+      "chests": {"c899c:Skyrim.esm": "end"},
+      "out": ["34165:Skyrim.esm", "34167:Skyrim.esm", "34168:Skyrim.esm"],
+      "wants": {"3": {"giant": 2, "mammoth": 1, "boss": "giant"}},
+      "seeds": [[39199.4, 37333.4, -9298.8], [39988.8, 37792.4, -9302.0]],
+      "bossAt": [38920.6, 38885.2, -8581.1],
+      "front": {"pos": [40768.0, 47445.3, -8781.3], "rot": [0, 0, 192.2]},
+      "spots": [
+        {"key": "blizzard-rest-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [38920.6, 38885.2, -8581.5], "boss": true},
+        {"key": "blizzard-rest-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [39199.4, 37333.4, -9289.0]},
+        {"key": "blizzard-rest-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [39988.8, 37792.4, -9274.2]},
+        {"key": "blizzard-rest-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [3], "pos": [38633, 38885, -8550.2]}
+      ]
+    },
+    {
+      "id": "falkreath-watchtower",
+      "name": "Falkreath Watchtower",
+      "hold": "Falkreath",
+      "theme": "warlock",
+      "at": [-35219, -72845, 1461],
+      "reach": 2200,
+      "chests": {"9868d:Skyrim.esm": "end"},
+      "out": ["9868c:Skyrim.esm"],
+      "wants": {"1": {"skeleton": 6}, "2": {"skeleton": 7, "ghost": 4, "boss": "ghost"}, "3": {"skeleton": 8, "ghost": 7, "boss": "necromancer"}},
+      "seeds": [],
+      "bossBy": [-35249.2, -72989.6, 1449.8],
+      "front": {"pos": [-36787.8, -63852.9, 699.9], "rot": [0, 0, 169.7]},
+      "spots": [
+        {"key": "falkreath-watchtower-ghost-boss-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2], "pos": [-35123, -73037, 1471.5], "boss": true},
+        {"key": "falkreath-watchtower-necromancer-boss-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [3], "pos": [-35123, -73037, 1471.5], "boss": true},
+        {"key": "falkreath-watchtower-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35123, -72941, 1053.3]},
+        {"key": "falkreath-watchtower-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -72653, 731.6]},
+        {"key": "falkreath-watchtower-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35123, -72557, 1389.9]},
+        {"key": "falkreath-watchtower-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -72845, 1474.9]},
+        {"key": "falkreath-watchtower-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35315, -73037, 862.8]},
+        {"key": "falkreath-watchtower-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -73229, 461.0]},
+        {"key": "falkreath-watchtower-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2, 3], "pos": [-35507, -72845, 703.0]},
+        {"key": "falkreath-watchtower-ghost-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35027, -72749, 1143.9]},
+        {"key": "falkreath-watchtower-ghost-2", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35411, -72653, 723.6]},
+        {"key": "falkreath-watchtower-ghost-3", "kind": "ghost", "base": "e77da:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35507, -73229, 443.9]},
+        {"key": "falkreath-watchtower-ghost-4", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35411, -72557, 1499.8]},
+        {"key": "falkreath-watchtower-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [3], "pos": [-35507, -72461, 740.1]},
+        {"key": "falkreath-watchtower-ghost-5", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35795, -73229, 396.8]},
+        {"key": "falkreath-watchtower-ghost-6", "kind": "ghost", "base": "e77da:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35507, -73037, 724.6]},
+        {"key": "falkreath-watchtower-ghost-7", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35987, -72557, 678.7]}
+      ]
+    },
+    {
+      "id": "evergreen-grove",
+      "name": "Evergreen Grove",
+      "hold": "Falkreath",
+      "theme": "den",
+      "at": [-51000, -68100, -900],
+      "reach": 2200,
+      "chests": {"9460de:Thornswood-Content.esp": "end"},
+      "out": ["2c79d:Skyrim.esm", "2c79e:Skyrim.esm"],
+      "wants": {"1": {"timber-wolf": 6}, "2": {"timber-wolf": 10, "boss": "bear"}, "3": {"spriggan": 7, "boss": "spriggan-matron"}},
+      "seeds": [[-50074.9, -68564.9, -840.8]],
+      "bossAt": [-51799.0, -68364.7, -954.5],
+      "made": {"base": "20667:Skyrim.esm", "cell": "9be0:Skyrim.esm", "pos": [-51559, -68565, -957.5], "turn": 130},
+      "front": {"pos": [-60368.3, -67425.7, -452.2], "rot": [0, 0, 96.3]},
+      "spots": [
+        {"key": "evergreen-grove-bear-boss-1", "kind": "bear", "base": "23a8a:Skyrim.esm", "species": "bear", "tiers": [2], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
+        {"key": "evergreen-grove-spriggan-matron-boss-1", "kind": "spriggan-matron", "base": "f3905:Skyrim.esm", "species": "sprigganmatron", "tiers": [3], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
+        {"key": "evergreen-grove-timber-wolf-1", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50074.9, -68564.9, -835.2]},
+        {"key": "evergreen-grove-timber-wolf-2", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50904, -68196, -1007.0]},
+        {"key": "evergreen-grove-timber-wolf-3", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51096, -68004, -1009.0]},
+        {"key": "evergreen-grove-timber-wolf-4", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51096, -68196, -1002.9]},
+        {"key": "evergreen-grove-timber-wolf-5", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50904, -67716, -1023.9]},
+        {"key": "evergreen-grove-timber-wolf-6", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51288, -67908, -1008.7]},
+        {"key": "evergreen-grove-timber-wolf-7", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50712, -67908, -1030.7]},
+        {"key": "evergreen-grove-timber-wolf-8", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50712, -68100, -1031.2]},
+        {"key": "evergreen-grove-timber-wolf-9", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-51000, -68388, -983.5]},
+        {"key": "evergreen-grove-timber-wolf-10", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50904, -67908, -1022.0]},
+        {"key": "evergreen-grove-spriggan-1", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-50074.9, -68564.9, -835.2]},
+        {"key": "evergreen-grove-spriggan-2", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -68292, -994.6]},
+        {"key": "evergreen-grove-spriggan-3", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51192, -68388, -978.4]},
+        {"key": "evergreen-grove-spriggan-4", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -68100, -1008.7]},
+        {"key": "evergreen-grove-spriggan-5", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-50808, -68100, -1015.7]},
+        {"key": "evergreen-grove-spriggan-6", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51288, -67908, -1008.7]},
+        {"key": "evergreen-grove-spriggan-7", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -67812, -1018.9]}
+      ]
+    }
+  ]
+},
 "dungeon-people.json":{
   "about": "People a dungeon needs that Skyrim has no record of (#9578, scripts/mods/dungeon_copies.py, PEOPLE OF ITS OWN). A row's key is its record's editor id, which its form id is worked out from, so a key is never changed. as is one of Skyrim's own people or leveled lists: whose face, race, fighting, health and factions the game gives them, picked for each one that stands. name, outfit and carries (item, how many) are their own; a creature has neither outfit nor carries and keeps what it is made after has (#9579). dressedAs is the form id of an animal's own record, by which a Hunter dresses its body as they do the animal it is made after (game/gamemode/scripted-activators.ts). loot is what their body always holds besides its pile (game/gamemode/dungeon-loot.ts, PLACE_GOODS). outfits are sets of armour Skyrim has no outfit of. The tier table (dungeon-tiers.json) names a row by its key where it names a base of Skyrim's.",
   "outfits": {
@@ -64996,6 +65689,7 @@ module.exports = {
   // END ONE-TIME #10723
   // What world-events.ts names a member's body (bodyOf).
   var EVENT_CHEST = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}$/;
+  var CAMP_BODY = /^camp:[a-z0-9-]{1,80}$/;
   var EVENT_BODY = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]$/;
   var active=true,storage=null,ledger=null;
   try {
@@ -65051,8 +65745,10 @@ module.exports = {
           continue;
         }
         // A body is kept by its place in a plugin, or a world event's member by its slot (bodyKey). A chest
-        // that is one of an event's things is kept by its name there (world-events.ts, thingOf).
+        // that is one of an event's things is kept by its name there (world-events.ts, thingOf). A camp's body is
+        // kept by its spot (#9587).
         if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) && !(EVENT_BODY.test(key) && saved && saved.kind==='body') &&
+          !(CAMP_BODY.test(key) && saved && saved.kind==='body') &&
           !(EVENT_CHEST.test(key) && !(saved && saved.kind))) throw new Error('Invalid dungeon reward identity');
         if(saved && saved.kind==='body') {
           if(!Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.taken!=='boolean' ||
@@ -65762,8 +66458,11 @@ module.exports = {
     return tier;
   }
 
+  /* The outdoor camps (#9587, dungeon-camps.ts): each is one room, at the tier it runs at now. */
+  function campsHere() { return g.__thornswoodDungeonCamps || null; }
   function tierOf(desc) {
-    var key = String(desc || '').toLowerCase();
+    var key = String(desc || '').toLowerCase(), camps = campsHere();
+    if (camps && camps.has(key)) return camps.tier(key);
     if (Object.prototype.hasOwnProperty.call(TIER_ROOMS, key)) return TIER_ROOMS[key];
     return CELLS[key] || 0;
   }
@@ -65809,6 +66508,8 @@ module.exports = {
     });
   });
   function themeOf(cell) {
+    var camps = campsHere();
+    if (camps && camps.has(cell)) return camps.themeOf(cell);
     var data = populationData();
     var themes = (data && data.themes) || {};
     var key = String(cell || '').toLowerCase(), first = COPY_OF[key] || key;
@@ -66302,6 +67003,8 @@ module.exports = {
   var END_CHEST_SHUT = 'This is the end chest, and it stays shut until the boss of this room is beaten.';
   var bossRooms = null;
   function bossesIn(cell) {
+    var camps = campsHere();
+    if (camps && camps.has(cell)) return camps.bossesOf(cell);
     if (!bossRooms) {
       bossRooms = {};
       var keep = populationKeep();
@@ -66790,13 +67493,15 @@ module.exports = {
     if (own) return own.state ? own : null;
     // A chest that stands outside its rooms pays as its room (#8628).
     if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
+    var camps = campsHere(), camp = camps ? camps.roomOfChest(reference) : '';
+    if (camp) cell = camp;
     var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
-    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts), but to those who cleared it and are inside still.
     var resting=g.__thornswoodDungeonRest;
-    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
+    if (!managed && resting && resting.pays && !resting.pays(cell, actorId)) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     if (cabinReward) {
       if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
@@ -66804,9 +67509,9 @@ module.exports = {
       if (!banditId) return null;
       var bandit = mp.getNpcAIState(banditId);
       if (!bandit || bandit.isDead !== true) return null;
-    } else if (!isLootContainer(baseName)) return null;
+    } else if (!camp && !isLootContainer(baseName)) return null;
     var bronze = BRONZE_REWARDS[reference.toLowerCase()];
-    var boss = !!bronze || BOSS_WORD.test(baseName);
+    var boss = !!bronze || (camp ? camps.isEndChest(reference) : BOSS_WORD.test(baseName));
     var prior = ledger.entries[reference];
     // A cleared Legend's chests do not fill again (#8112, legends.ts).
     var legends = g.__thornswoodLegends;
@@ -67265,10 +67970,12 @@ module.exports = {
   function bodyKey(actorId, member) {
     var omens = g.__thornswoodDungeonOmens;
     if (omens && omens.isExtra(actorId)) return OMEN_BODY + (Number(actorId) >>> 0).toString(16);
-    var reference = '';
+    var reference = '', camps = campsHere();
     if (member === undefined) member = eventMember(actorId);
     // A world event's member has no place in a plugin: its slot names it (#10494).
     if (member) return member.key;
+    // A camp's enemy has none either: its spot names it (#9587).
+    if (camps && camps.roomOfActor(actorId)) return camps.bodyKey(actorId);
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
     if (typeof reference !== 'string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return '';
     return reference;
@@ -67288,7 +67995,7 @@ module.exports = {
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
     var deathCell = '';
-    try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
+    try { deathCell = campsHere() && campsHere().roomOfActor(actorId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
     var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = member && member.kind || kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random, member ? EVENT_LOOT[member.event] : ROOM_LOOT[deathCell.toLowerCase()])) || rollBody(camp, Math.random, placement && placement.tier, kind);
@@ -67351,8 +68058,8 @@ module.exports = {
     }
     if (!prior || prior.kind !== 'body') return null;
     var left = leftOf(prior);
-    // A second search of an emptied body is silence.
-    if (isEmpty(left)) return null;
+    // A second search of an emptied body is silence, and so is a body others won.
+    if (isEmpty(left) || othersWon(actorId, refrId)) return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
     var look = bodyLook(actorId, refrId, reference, prior);
@@ -67363,10 +68070,19 @@ module.exports = {
     return '';
   }
 
+  /* The room a body pays as: its outdoor camp's, else the one the person at it is in. */
+  function bodyRoom(actorId, refrId) {
+    try { return campsHere() && campsHere().roomOfActor(refrId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
+  }
+  /* The dead of a cleared dungeon are for those who cleared it (dungeon-rest.ts, pays). */
+  function othersWon(actorId, refrId) {
+    var cell = bodyRoom(actorId, refrId), director = g.__thornswoodDungeons, resting = g.__thornswoodDungeonRest;
+    if (director && director.entryState && director.entryState(cell)) return false;
+    return !!(resting && resting.pays) && !resting.pays(cell, actorId);
+  }
   /* What a take from this body is held to, or null when the place has no runs left for them. */
   function bodyLook(actorId, refrId, reference, prior) {
-    var bodyCell = '';
-    try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
+    var bodyCell = bodyRoom(actorId, refrId);
     var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
     var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
     var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
@@ -67419,6 +68135,7 @@ module.exports = {
       } catch (e) { return; } // a body the world no longer has
       if (!state || !state.isDead || state.isDisabled || !at || at.cellOrWorldDesc !== from.cellOrWorldDesc) return;
       if (Math.hypot(at.pos[0] - from.pos[0], at.pos[1] - from.pos[1], at.pos[2] - from.pos[2]) > GREED_REACH) return;
+      if (othersWon(casterId, refrId)) return;
       var look = bodyLook(casterId, refrId, reference, prior);
       if (!look) { spent = true; return; }
       var done = takeOut(casterId, look, 'all', '');
@@ -67540,7 +68257,7 @@ module.exports = {
     people.forEach(function (p) {
       here.add(p.id);
       var events = g.__thornswoodWorldEvents;
-      var refs = (tierOf(p.cell) || events && events.chestsIn && events.chestsIn(p.cell)) && Array.isArray(p.pos) ? chestsPaying(p) : [];
+      var refs = (tierOf(p.cell) || campsHere() && campsHere().roomAt(p.id) || events && events.chestsIn && events.chestsIn(p.cell)) && Array.isArray(p.pos) ? chestsPaying(p) : [];
       var said = refs.join(' ');
       // The first look at somebody after a start: what they were last sent may still be on them.
       if (!glowShown.has(p.id) ? !said && !((mp.get(p.id, GLOW_PROPERTY) || {}).refs || []).length : glowShown.get(p.id) === said) {
@@ -67903,6 +68620,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // many of the party stand at the door (within GROUP_REACH, same cell). The
 // leader's Enter (below) takes the ready party in, and at a tier with a
 // minimum it refuses, with the count, when fewer than that go in together.
+// While that many are fighting in the tier already, anybody may join them,
+// alone or in a smaller party (Patrick, 27 Dec 2026, A on q-9587-tier4-join).
 // A member who follows a leader already inside is not counted again. Every
 // door into a tier 4 place asks this. Tier 3 has no hard minimum: it recommends 2 to 4
 // and lets anybody in (Patrick's answer, 7 Dec 2026).
@@ -67940,6 +68659,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 // (Patrick, 20 Dec 2026), and Enter goes in as above: the door for the
 // lowest, the copy for the rest. Anywhere else its one run is the tier, and
 // Enter takes the door.
+//
+// AN OUTDOOR CAMP (#9587, dungeon-camps.ts) has no door: coming near it is the
+// press (approach), its end chest stands for the door, and being near is being
+// at it. Everything else is as at a door that offers a pick of tiers, except
+// that Enter moves nobody: the picked tier's enemies come to the camp, and
+// going up to it is going in. Its panel stays while the person does.
 // ---------------------------------------------------------------------------
 // ==== thornswood dungeon entry ====
 (function () {
@@ -67959,6 +68684,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   var SOLO_TAKEN = 'Somebody is in there on their own. One person goes in at a time.';
   var SOLO_LEADER = 'Your party\'s leader is in there alone. Only one person goes in at a time.';
   var ALONE_MS = 5 * 60000;
+  var CAMP_WORDS = 'Its tier {tier} enemies are there now. A higher tier brings more of them, and makes all of them tougher.';
   // A few steps from the door: where a party gathers before going in.
   var GROUP_REACH = 800;
   var TOP_TIER = 5;
@@ -67982,6 +68708,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   function prop() { return g.__thornswoodProperty || null; }
 
   function lower(s) { return String(s || '').toLowerCase(); }
+  function camps() { return g.__thornswoodDungeonCamps || null; }
+  /* Whether an ask still stands: a door's for a while, a camp's until they leave it. */
+  function fresh(ask) { return !!ask && (ask.camp === true || Date.now() - ask.at < ASK_MS); }
 
   function tierOfCell(cell) {
     var l = loot();
@@ -68046,6 +68775,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
   }
   function cellOfActor(actorId) {
+    var c = camps(), fighting = c ? c.roomIn(actorId) : '';
+    if (fighting) return fighting;
     try { return lower(mp.get(actorId, 'worldOrCellDesc')); } catch (e) { return ''; }
   }
 
@@ -68055,6 +68786,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   */
   var waysIn = null;
   function wayInOf(doorDesc) {
+    var c = camps(), camp = c && c.placeOf(doorDesc);
+    if (camp) return { place: camp, way: { room: lower(doorDesc) } };
     if (!waysIn) {
       waysIn = {};
       var l = loot();
@@ -68104,10 +68837,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     rooms is every room of it. Of several ways in, one in Skyrim or on
     Solstheim comes first, then one in another open world, then one in the
     building before it, and in each of those a door that asks for a tier.
-    null when no door of it can be stood at.
+    null when no door of it can be stood at. An outdoor camp has no door: its
+    spot is on the way to it, just before the panel opens.
   */
   function frontOf(rooms) {
-    var look = g.__thornswoodLookups, p = prop(), best = null;
+    var look = g.__thornswoodLookups, p = prop(), best = null, camp = camps() && camps().frontOf(rooms);
+    if (camp) return camp;
     if (!look || !look.doorAt) return null;
     Object.keys(rooms).sort().forEach(function (room) {
       doorsIntoCell(room).forEach(function (door) {
@@ -68125,6 +68860,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
   function roomsOfTier(place, tier) {
     var out = {};
+    if (place.camp) { if (camps().tier(place.cells[0]) === Number(tier)) out[place.cells[0]] = true; return out; }
     if (Number(tier) === Number(place.tiers[0])) {
       for (var i = 0; i < place.cells.length; i++) out[lower(place.cells[i])] = true;
       return out;
@@ -68204,6 +68940,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   function foesLine(place, tier) {
     var l = loot();
     var table = l && l.TIER_ENEMIES;
+    if (place && place.camp) return 'Possible enemies: ' + listed(place.words[tier]) + '.';
     if (!table || !place) return '';
     var kinds = (place.enemies || {})[tier] || [];
     var words = [];
@@ -68255,7 +68992,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var out = { leader: false, party: party, leaderActor: leaderActor || 0 };
     if (!leaderActor || !ask) return out;
     var leaderAsk = state.asked[leaderActor];
-    if (leaderAsk && leaderAsk.door === ask.door && Date.now() - leaderAsk.at < ASK_MS) out.leaderAsk = leaderAsk;
+    if (leaderAsk && leaderAsk.door === ask.door && fresh(leaderAsk)) out.leaderAsk = leaderAsk;
     var where = cellOfActor(leaderActor);
     var found = wayInOf(ask.desc || '');
     if (where && found && !engineState(lower(ask.building))) {
@@ -68271,6 +69008,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   var WAITING = 'Your party\'s leader picks the tier and takes the party in. Press Ready and wait for them at the door.';
+  var WAITING_CAMP = 'Your party\'s leader picks the tier for the party. Press Ready and wait for them here.';
   function followLine(tier) {
     return 'Your party chose ' + TIER_WORD[tier] + '. Press Enter to join.';
   }
@@ -68299,7 +69037,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   function isReady(actorId, ask) {
     var value = state.asked[actorId];
-    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS && near(actorId, ask.door));
+    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && fresh(value) && near(actorId, ask.door));
   }
 
   function refreshParty(actorId, ask) {
@@ -68426,6 +69164,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     (#8101), else the one tier of its cell.
   */
   function offeredAt(cell, found) {
+    if (found && found.place.camp) return { engine: null, tiers: camps().offered(cell) };
     var engine = engineState(cell);
     if (engine) return { engine: engine, tiers: engine.offered || [engine.tier] };
     if (found) return { engine: null, tiers: found.place.tiers.map(Number) };
@@ -68451,7 +69190,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
     if (member && choices.indexOf(shown) >= 0) tier = shown;
     var place = found && (!engine || engine.copies) ? found.place : null;
-    if (member) note = note || (!rule.follow ? WAITING : solo(place, rule.follow) ? SOLO_LEADER : followLine(rule.follow));
+    if (member) note = note || (!rule.follow ? (ask.camp ? WAITING_CAMP : WAITING) : solo(place, rule.follow) ? SOLO_LEADER : followLine(rule.follow));
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
     var members = partyAtDoor(actorId, ask);
@@ -68483,6 +69222,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       canPick: !member, canReady: member && !rule.follow && !solo(place, tier),
       canEnter: !selectedReason && (!member || !!rule.follow)
     };
+    if (found && found.place.camp) {
+      out.status = 'This camp is active';
+      out.access = CAMP_WORDS.replace('{tier}', camps().tier(cell));
+    }
     if (tier === TOP_TIER && !engine) {
       var legendHere = found ? String(found.place.name) : legendName(cell);
       standingOn(out, legendOf(legendHere, actorId));
@@ -68568,8 +69311,30 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return 'asked';
   }
 
+  /* Somebody has come near an outdoor camp that is active (dungeon-camps.ts): the panel comes up as at a door. */
+  function approach(actorId, room, chestId) {
+    state.asked[actorId] = { door: chestId, desc: room, building: room, at: Date.now(), tier: camps().offered(room)[0], camp: true };
+    show(actorId, view(room, actorId, '', room));
+    if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
+    dlog(Number(actorId).toString(16), 'came near', camps().placeOf(room).name);
+  }
+  /* What the camp offers changed while the panel is up. */
+  function campChanged(actorId, room) {
+    var ask = state.asked[actorId];
+    if (ask && ask.camp && ask.building === room) show(actorId, view(room, actorId, ''));
+  }
+  /* They walked off, or into the camp without picking: the panel goes. */
+  function leftCamp(actorId, room) {
+    var ask = state.asked[actorId];
+    if (!ask || !ask.camp || ask.building !== room) return;
+    delete state.asked[actorId];
+    show(actorId, { open: false });
+  }
+
   function near(actorId, refrId, reach) {
-    var r = reach || REACH;
+    var r = reach || REACH, c = camps(), camp = c ? c.roomOfChest(mp.getDescFromId(refrId)) : '';
+    // At a camp is near it: there is no door to stand at.
+    if (camp) return c.roomAt(actorId) === camp;
     try {
       if (lower(mp.get(actorId, 'worldOrCellDesc')) !== lower(mp.get(refrId, 'worldOrCellDesc'))) return false;
       var a = mp.get(actorId, 'pos'), b = mp.get(refrId, 'pos');
@@ -68667,10 +69432,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var ask = state.asked[actorId];
     delete state.asked[actorId];
     if (!ask) return { line: 'Press the door again to go in.', close: true };
-    if (Date.now() - ask.at > ASK_MS || !near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true, left: true };
+    if (!fresh(ask) || !near(actorId, ask.door)) return { line: ask.camp ? 'You are no longer at the camp.' : 'You are no longer at the door. Press it again to go in.', close: true, left: true };
     var found = wayInOf(ask.desc);
     var at = offeredAt(lower(ask.building), found);
     var tier = at.tiers.indexOf(ask.tier) >= 0 ? ask.tier : at.tiers[0];
+    if (ask.camp) return { line: camps().enter(actorId, ask.building, tier), close: true };
     var shut = tier === TOP_TIER && !at.engine ? legendShut(ask, actorId) : '';
     if (shut) return { line: shut, close: true };
     if (found && (!at.engine || at.engine.copies) && tier !== Number(found.place.tiers[0])) return enterCopy(actorId, ask, tier);
@@ -68711,6 +69477,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       var value = state.asked[them];
       if (!value || value.door !== leadAsk.door) return;
       if (near(them, leadAsk.door)) { show(them, view(value.building, them, '')); return; }
+      if (leadAsk.camp) return;
       toProfile(Number(pid), leadAsk.alone ? 'Your party\'s leader went into ' + name + ', ' + TIER_WORD[leadAsk.tier] + ', alone.' :
         'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[leadAsk.tier] + '. Press its door to join them.');
     });
@@ -68727,7 +69494,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       if (ask) show(actorId, view(ask.building, actorId, ''));
       return true;
     }
-    if(what==='tier' && ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
+    if(what==='tier' && ask && fresh(ask) && near(actorId,ask.door)) {
       var choice=Number(parts[2]);
       if(offeredAt(lower(ask.building), wayInOf(ask.desc)).tiers.indexOf(choice)>=0){
         ask.tier=choice;ask.ready=false;
@@ -68736,23 +69503,28 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       return true;
     }
     if (what === 'ready' && !member) return true;
-    if (what === 'ready' && ask && Date.now() - ask.at < ASK_MS && near(actorId, ask.door)) {
+    if (what === 'ready' && ask && fresh(ask) && near(actorId, ask.door)) {
       ask.ready = !ask.ready;
       refreshParty(actorId, ask);
       return true;
     }
-    if (what === 'refresh' && ask && near(actorId, ask.door) && Date.now() - ask.at < ASK_MS) {
+    if (what === 'refresh' && ask && near(actorId, ask.door) && fresh(ask)) {
       show(actorId, view(ask.building, actorId, ''));
       return true;
     }
     if (what === 'enter') {
       // Somebody in a party goes in only behind its leader (#8998).
       if (member && !rule.follow) {
-        toProfile(profileId, WAITING);
+        toProfile(profileId, ask && ask.camp ? WAITING_CAMP : WAITING);
         if (ask) show(actorId, view(ask.building, actorId, ''));
         return true;
       }
       if (member && ask) ask.tier = rule.follow;
+      // Somebody else took the camp on since this panel was drawn: it shows what is left to pick.
+      if (ask && ask.camp && camps().offered(ask.building).indexOf(ask.tier) < 0) {
+        show(actorId, view(ask.building, actorId, 'Somebody took this camp on before you, so it runs at their tier now.'));
+        return true;
+      }
       // The leader takes in every member at the door who is ready for the leader's tier.
       var group = [actorId];
       if (rule && rule.leader && ask) {
@@ -68812,13 +69584,13 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       if (need && !member && going + (rule ? fightingIn(lower(ask.building), way, pickedTier, rule.party) : 0) < need &&
           fightingIn(lower(ask.building), way, pickedTier) < need) {
         var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +
-          (going === 1 ? 'you are on your own' : 'only ' + going + ' of you are') + '. Gather your party at the door, each ready.';
+          (going === 1 ? 'you are on your own' : 'only ' + going + ' of you are') + '. Gather your party ' + (ask.camp ? 'here' : 'at the door') + ', each ready.';
         turnedAway(actorId, ask, pickedTier, refused);
         toProfile(profileId, refused);
         show(actorId, view(ask.building, actorId, refused));
         return true;
       }
-      if(ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
+      if(ask && !ask.camp && fresh(ask) && near(actorId,ask.door)) {
         var cell=lower(ask.building), director=g.__thornswoodDungeons, current=engineState(cell), l=loot();
         if(current && director && director.selectEntryTier) {
           var tier=ask.tier||current.tier;
@@ -68834,7 +69606,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
           }
         }
       }
-      var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier, alone: lone } : null;
+      var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier, alone: lone, camp: ask.camp } : null;
       group.forEach(function (id) {
         var at = state.asked[id], done = enter(id);
         if (done.line) toProfile(profileOf(id), done.line);
@@ -68854,13 +69626,423 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, show: show, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
+    pressed: pressed, show: show, approach: approach, campChanged: campChanged, leftCamp: leftCamp, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     refused: function () { return state.refused.slice(); },
     wentOut: wentOut, GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
 })();
 // ==== end thornswood dungeon entry ====
+// ==== thornswood dungeon camps ====
+/*
+  THE OUTDOOR CAMPS THAT HAVE TIERS (#9587). docs/systems/dungeon-loot.md,
+  Outdoor camps. Sixteen of the designer's dungeons are no cave but ground
+  under the open sky: a ruin, a gorge, a giants' camp. They have no door, no
+  room and no copy, so what a door and a room are to a cave is here.
+
+  Patrick, 27 Dec 2026: "when you walk a certain distance to it than it bring
+  up the same door menu popup, you can than choose the tier, this only comes
+  up like the dungeons if the camp is active otherwise the camp is empty".
+  Active, inactive and cooldown are the dungeons' (dungeon-rest.ts asks here
+  who fights in a camp and who is at it). There are no copies: a party that
+  comes while people are fighting fights at the same tier and shares the same
+  loot. The easiest tier's enemies stand at an active camp for whoever only
+  passes, and a higher tier brings more of them and makes all of them tougher.
+
+  A CAMP IS ONE ROOM to the other dungeon blocks, named by its end chest
+  (camp.room), whose tier is the one it runs at now. Everything about it is in
+  game/data/dungeon-camps.json, whose own about says what each field is.
+
+  WHO STANDS THERE is made once by this server and kept, as the Thalmor
+  patrols are: one actor for each spot, marked with its camp and spot and
+  admitted by the NPC population, which gives it its spot as its home. Which
+  actor fills which spot is private/dungeon-camps.json. Nobody is made again
+  while its actor is there; one whose NPC changed in the data is taken out and
+  made anew, and one whose spot moved has its home moved. An enemy of another tier, or of a camp that is inactive,
+  is switched off. An NPC's strength is its tier's, which the engine reads
+  each time it is asked, so raising a camp's tier makes those who stand there
+  already as tough as the rest.
+
+  WHO IS AT IT. Every second each person outdoors is measured against the
+  camps, from where the dungeons' own tick just read they are (dungeons.ts). Within ask of an enemy's spot along both axes they are at the camp:
+  the panel comes up (dungeon-entry.ts, approach), once, until they have been
+  past leave. That is farther than anybody is sent an NPC (two of the engine's
+  4,096 unit squares), so nobody sees a tier's enemies come. They are in it
+  once they pick a tier or come within inside of a spot. The tier can be
+  picked until somebody is in it or something there was killed; after that it
+  is the one it runs at.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var FILE = 'dungeon-camps.json';
+  var MARK = 'thornswoodNpcCamp';
+  var WORLD = '3c:Skyrim.esm';
+  var TICK_MS = 1000;
+  // Actors made a second the first time the camps are stood up.
+  var MADE_PER_TICK = 4;
+
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function clog() { console.log.apply(console, ['[dungeon camps]'].concat([].slice.call(arguments))); }
+
+  var DOC = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-camps.json']
+    ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-camps.json']))
+    : JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'dungeon-camps.json'), 'utf8'));
+
+  var byRoom = {}, byId = {}, roomOfChestRef = {};
+  DOC.camps.forEach(function (camp) {
+    var refs = Object.keys(camp.chests), end = refs.filter(function (r) { return camp.chests[r] === 'end'; });
+    if (end.length !== 1) throw new Error('dungeon-camps.json: ' + camp.id + ' needs one end chest');
+    var enemies = {}, tiers = Object.keys(camp.wants).map(Number).sort();
+    tiers.forEach(function (t) {
+      enemies[t] = [];
+      camp.spots.forEach(function (s) {
+        var word = DOC.kinds[s.kind].word;
+        if (s.tiers.indexOf(t) >= 0 && enemies[t].indexOf(word) < 0) enemies[t].push(word);
+      });
+    });
+    var room = lower(end[0]);
+    var c = { id: camp.id, room: room, end: end[0], theme: camp.theme, spots: camp.spots, tiers: tiers, front: camp.front,
+      // The same shape a dungeon of dungeon-tiers.json has, for the blocks that read one.
+      place: { name: camp.name, hold: camp.hold, tiers: tiers, cells: [room], copies: {}, enemies: {}, words: enemies, camp: true } };
+    byRoom[room] = c;
+    byId[camp.id] = c;
+    refs.forEach(function (r) { roomOfChestRef[lower(r)] = room; });
+  });
+  function campAt(room) { return byRoom[lower(room)] || null; }
+
+  // ------------------------------------------------------------ the file --
+  function privFile() {
+    var priv = 'private', st = mp.getServerSettings();
+    if (st && typeof st.privDir === 'string' && st.privDir) priv = st.privDir;
+    return priv.replace(/[\\/]+$/, '') + '/' + FILE;
+  }
+  // actors: { camp: { spot: form id in hex } }. live: { room: { tier, open, begun } }.
+  var ok = true, state = { version: 1, actors: {}, live: {} };
+  (function load() {
+    var raw = null;
+    try { raw = require('fs').readFileSync(privFile(), 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { ok = false; clog('could not read', privFile() + ', so no camp is offered until it is fixed:', String(e)); }
+      return;
+    }
+    try {
+      var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
+      if (!doc || doc.version !== 1 || !doc.actors || !doc.live) throw new Error('not version 1');
+      Object.keys(doc.actors).forEach(function (id) {
+        Object.keys(doc.actors[id]).forEach(function (key) {
+          if (!/^[0-9a-f]{1,8}$/.test(doc.actors[id][key])) throw new Error('the actor of ' + key + ' does not read');
+        });
+      });
+      Object.keys(doc.live).forEach(function (room) {
+        var l = doc.live[room];
+        if (!l || !Number.isInteger(l.tier) || typeof l.open !== 'boolean' || typeof l.begun !== 'boolean') throw new Error('the camp ' + room + ' does not read');
+      });
+      state = doc;
+    } catch (e2) { ok = false; clog(privFile(), 'is refused, so no camp is offered until it is fixed:', String(e2 && e2.message || e2)); }
+  })();
+  function save() {
+    var file = privFile(), dir = file.slice(0, file.lastIndexOf('/'));
+    if (dir) require('fs').mkdirSync(dir, { recursive: true });
+    mp.writeFileWhole(file, JSON.stringify(state));
+  }
+  function liveOf(camp) {
+    var l = state.live[camp.room];
+    if (!l || camp.tiers.indexOf(l.tier) < 0) l = state.live[camp.room] = { tier: camp.tiers[0], open: false, begun: false };
+    return l;
+  }
+
+  // ------------------------------------------------------------ the cast --
+  // Form id to its camp and spot, for everybody that is there.
+  var castById = {};
+  function idAt(camp, spot) {
+    var hex = (state.actors[camp.id] || {})[spot.key];
+    return hex ? parseInt(hex, 16) >>> 0 : 0;
+  }
+  function markOf(id) {
+    try { return mp.get(id, MARK) || null; } catch (e) { return null; }
+  }
+  /* The actor is there, is this spot's, and is the NPC the data names. */
+  function holds(id, camp, spot) {
+    var mark = id ? markOf(id) : null;
+    return !!mark && mark.camp === camp.id && mark.spot === spot.key &&
+      mp.getIdFromDesc(String(mp.get(id, 'baseDesc'))) === mp.getIdFromDesc(spot.base);
+  }
+  function make(camp, spot) {
+    var population = g.__thornswoodNpcPopulation, ref = 0;
+    try {
+      ref = mp.place(mp.getIdFromDesc(spot.base));
+      mp.set(ref, 'isDisabled', true);
+      mp.set(ref, 'locationalData', { cellOrWorldDesc: WORLD, pos: spot.pos.slice(), rot: [0, 0, 0] });
+      mp.set(ref, MARK, { camp: camp.id, spot: spot.key });
+      if (!population.admit(ref, mp.getNpcAIState(ref))) throw new Error('the NPC population did not admit it');
+      g.__thornswoodNpcRuntime.enroll(ref);
+      return ref >>> 0;
+    } catch (e) {
+      clog(spot.key, 'could not be stood up:', String(e && e.message || e));
+      if (ref) removeSpawned(ref);
+      return 0;
+    }
+  }
+  // Every spot to look at, camp by camp, once at each start. A camp is ready
+  // once each of its own is there.
+  var toKeep = null, ready = {};
+  function keep() {
+    if (!g.__thornswoodNpcPopulation || !g.__thornswoodNpcRuntime) return;
+    if (!toKeep) {
+      toKeep = DOC.camps.map(function (c) { return byId[c.id]; });
+      Object.keys(state.actors).forEach(function (id) {
+        var keys = byId[id] ? byId[id].spots.map(function (s) { return s.key; }) : [];
+        Object.keys(state.actors[id]).forEach(function (key) {
+          if (keys.indexOf(key) >= 0) return;
+          var gone = parseInt(state.actors[id][key], 16) >>> 0, mark = markOf(gone);
+          if (mark && mark.camp === id && mark.spot === key) removeSpawned(gone);
+          delete state.actors[id][key];
+        });
+        if (!byId[id]) delete state.actors[id];
+      });
+    }
+    var made = 0;
+    while (toKeep.length && made < MADE_PER_TICK) {
+      var camp = toKeep[0], slots = state.actors[camp.id] || (state.actors[camp.id] = {}), missing = null;
+      camp.spots.forEach(function (spot) {
+        if (missing) return;
+        var id = idAt(camp, spot);
+        if (castById[id]) return;
+        if (holds(id, camp, spot)) { castById[id] = { camp: camp, spot: spot }; return; }
+        var mark = id ? markOf(id) : null;
+        if (mark && mark.camp === camp.id && mark.spot === spot.key) removeSpawned(id);
+        missing = spot;
+      });
+      if (missing) {
+        made++;
+        var ref = make(camp, missing);
+        // What could not be made is said above; its camp is not offered until the next start.
+        if (!ref) { toKeep.shift(); continue; }
+        slots[missing.key] = ref.toString(16);
+        castById[ref] = { camp: camp, spot: missing };
+        continue;
+      }
+      toKeep.shift();
+      ready[camp.room] = true;
+      apply(camp);
+      var rest = g.__thornswoodDungeonRest;
+      if (rest && rest.campReady) rest.campReady(camp.room);
+    }
+    if (made) save();
+  }
+
+  /* Those who fight in the camp now, or in any of its tiers. */
+  function fighters(room, all) {
+    var camp = campAt(room), tier = camp ? liveOf(camp).tier : 0;
+    if (!camp || !ready[camp.room]) return [];
+    return camp.spots.filter(function (s) { return all || s.tiers.indexOf(tier) >= 0; }).map(function (s) {
+      var id = idAt(camp, s);
+      return { ref: mp.getDescFromId(id), id: id, cell: WORLD, pos: s.pos.slice(), boss: !!s.boss };
+    });
+  }
+
+  /*
+    Switches everybody of the camp on or off as its tier and whether it is
+    open say. Whoever comes on stands up at their spot, alive; whoever is on
+    already stays as they are, and fights at the new tier.
+  */
+  function apply(camp, fresh) {
+    var live = liveOf(camp);
+    camp.spots.forEach(function (spot) {
+      var id = idAt(camp, spot), on = live.open && spot.tiers.indexOf(live.tier) >= 0;
+      try {
+        var off = mp.get(id, 'isDisabled') === true;
+        if (on && (off || fresh)) {
+          if (mp.get(id, 'isDead') === true) mp.set(id, 'isDead', false);
+          mp.set(id, 'locationalData', { cellOrWorldDesc: WORLD, pos: spot.pos.slice(), rot: [0, 0, 0] });
+          mp.set(id, 'percentages', { health: 1, magicka: 1, stamina: 1 });
+        }
+        if (on) mp.setNpcDifficultyTier(id, live.tier);
+        if (on === off) mp.set(id, 'isDisabled', !on);
+      } catch (e) { clog(spot.key, 'could not be switched', on ? 'on:' : 'off:', String(e)); }
+    });
+  }
+  /* The lock its tier puts on the end chest, as the content build puts it on a cave's. */
+  function lock(camp) {
+    var l = g.__thornswoodDungeonLoot, levels = l && l.TIER_ENEMIES && l.TIER_ENEMIES.endChestLock || {};
+    var level = Number(levels[liveOf(camp).tier]) || 0;
+    try {
+      if (level) mp.callPapyrusFunction('method', 'ObjectReference', 'SetLockLevel', { type: 'form', desc: camp.end }, [level]);
+      mp.set(mp.getIdFromDesc(camp.end), 'isLocked', level > 0);
+    } catch (e) { clog('the end chest of', camp.id, 'could not be locked:', String(e)); }
+  }
+  /* The camp turns active: the easiest tier's enemies stand there, all of them alive. */
+  function open(room) {
+    var camp = campAt(room);
+    if (!camp || !ready[camp.room]) return;
+    state.live[camp.room] = { tier: camp.tiers[0], open: true, begun: false };
+    apply(camp, true);
+    lock(camp);
+    // Whoever stands there already (staff opened it) is asked like anybody who comes.
+    peopleAt(camp.room).forEach(function (id) { people[id].joined = false; people[id].asked = false; });
+    save();
+  }
+  /* The camp turns inactive. bodies leaves the dead lying, for whoever beat them. */
+  function shut(room, bodies) {
+    var camp = campAt(room);
+    if (!camp || !ready[camp.room]) return;
+    var live = liveOf(camp);
+    live.open = false;
+    fighters(camp.room, true).forEach(function (f) {
+      try { if (!(bodies && mp.get(f.id, 'isDead') === true)) mp.set(f.id, 'isDisabled', true); } catch (e) { clog('could not switch off', f.ref + ':', String(e)); }
+    });
+    // A panel that is up offers an empty camp now, so it goes.
+    var e = entry();
+    if (e && e.leftCamp) peopleAt(camp.room).forEach(function (id) { e.leftCamp(id, camp.room); });
+    save();
+  }
+
+  // -------------------------------------------------------- who is at it --
+  // Person to { room, joined, asked, offer }. Kept over a load of the gamemode.
+  var people = g.__thornswoodCampPeople || (g.__thornswoodCampPeople = {});
+  /* How far along the farther axis the nearest spot is, and how far as the crow flies. */
+  function reachOf(camp, pos) {
+    var axis = Infinity, flight = Infinity;
+    camp.spots.forEach(function (s) {
+      var dx = Math.abs(s.pos[0] - pos[0]), dy = Math.abs(s.pos[1] - pos[1]);
+      axis = Math.min(axis, Math.max(dx, dy));
+      flight = Math.min(flight, Math.hypot(dx, dy, s.pos[2] - pos[2]));
+    });
+    return { axis: axis, flight: flight };
+  }
+  var WORLD_LOWER = lower(WORLD);
+  /* The camp this person is at: the one they were at until they are past leave, or in another. */
+  function nearestCamp(pos, was) {
+    var best = null, at = null;
+    DOC.camps.forEach(function (c) {
+      var camp = byId[c.id];
+      // No camp is farther across than this, so most are passed over without a look at their spots.
+      if (Math.abs(c.at[0] - pos[0]) > c.reach + DOC.leave * 2 || Math.abs(c.at[1] - pos[1]) > c.reach + DOC.leave * 2) return;
+      var r = reachOf(camp, pos);
+      if (camp.room === was) at = r;
+      if (r.axis <= DOC.ask && (!best || r.flight < best.reach.flight)) best = { camp: camp, reach: r };
+    });
+    if (was && at && at.axis <= DOC.leave && !(best && best.camp.room !== was && best.reach.flight <= DOC.inside)) return { camp: byRoom[was], reach: at };
+    return best;
+  }
+  function entry() { return g.__thornswoodDungeonEntry || null; }
+  function isActive(room) {
+    var rest = g.__thornswoodDungeonRest;
+    return !!(ok && ready[lower(room)] && rest && rest.isActive(room));
+  }
+  function gone(actorId) {
+    var was = people[actorId];
+    delete people[actorId];
+    var e = entry();
+    if (was && e && e.leftCamp) e.leftCamp(Number(actorId), was.room);
+  }
+  /* online: everybody, as { id, cell, pos }. */
+  function look(online) {
+    if (!ok) return;
+    var here = {}, e = entry();
+    online.forEach(function (person) {
+      var id = person.id, was = people[id], at = lower(person.cell) === WORLD_LOWER ? nearestCamp(person.pos, was && was.room) : null;
+      here[id] = true;
+      if (!at) { if (was) gone(id); return; }
+      if (was && was.room !== at.camp.room) { gone(id); was = null; }
+      var p = was || (people[id] = { room: at.camp.room, joined: false, inside: false, asked: false, offer: '' });
+      p.inside = at.reach.flight <= DOC.inside;
+    });
+    Object.keys(people).forEach(function (id) { if (!here[id]) gone(id); });
+    online.forEach(function (person) {
+      var id = person.id, p = people[id];
+      if (!p || !isActive(p.room)) return;
+      if (p.inside && !p.joined) { p.joined = true; p.asked = true; if (e && e.leftCamp) e.leftCamp(id, p.room); return; }
+      if (p.joined || !e || !e.approach) return;
+      var offer = offered(p.room).join(' ');
+      if (!p.asked) { p.asked = true; p.offer = offer; e.approach(id, p.room, mp.getIdFromDesc(campAt(p.room).end)); }
+      // Somebody else picked meanwhile, or walked in: the panel says what is left to pick.
+      else if (p.offer !== offer) { p.offer = offer; if (e.campChanged) e.campChanged(id, p.room); }
+    });
+  }
+
+  /* The tiers a person at the camp may pick now. */
+  function offered(room) {
+    var camp = campAt(room);
+    if (!camp) return [];
+    var live = liveOf(camp);
+    var held = live.begun || Object.keys(people).some(function (id) { return people[id].room === camp.room && people[id].inside; });
+    return held ? [live.tier] : camp.tiers.slice();
+  }
+  /* A person takes the camp on at a tier. '' or why not. */
+  function enter(actorId, room, tier) {
+    var camp = campAt(room), p = people[actorId];
+    if (!camp || !p || p.room !== camp.room) return 'You are no longer at the camp.';
+    if (!isActive(camp.room)) return 'The camp is empty now.';
+    var live = liveOf(camp);
+    if (!p.joined && offered(camp.room).indexOf(tier) < 0) return 'The camp runs at tier ' + live.tier + ' now. Look again at what it offers.';
+    if (tier !== live.tier) {
+      live.tier = tier;
+      apply(camp);
+      lock(camp);
+    }
+    live.begun = true;
+    p.joined = true;
+    save();
+    clog(Number(actorId).toString(16), 'takes', camp.place.name, 'on at tier', tier);
+    return '';
+  }
+  /* Something of a camp was killed: whoever comes now fights at the tier it runs at. */
+  function noteDeath(actorId) {
+    var row = castById[Number(actorId) >>> 0];
+    if (!row) return;
+    var live = liveOf(row.camp);
+    if (live.begun || !peopleAt(row.camp.room).length) return;
+    live.begun = true;
+    save();
+  }
+  function peopleAt(room) {
+    room = lower(room);
+    return Object.keys(people).filter(function (id) { return people[id].room === room; }).map(Number);
+  }
+
+  if (g.__thornswoodCampTimer) clearInterval(g.__thornswoodCampTimer);
+  /* Stands the camps' enemies up, and ends once each camp has its own. */
+  g.__thornswoodCampTimer = ok ? setInterval(function () {
+    try { keep(); } catch (e) { clog('standing them up threw:', String(e && e.stack || e)); }
+    if (toKeep && !toKeep.length) { clearInterval(g.__thornswoodCampTimer); g.__thornswoodCampTimer = null; }
+  }, TICK_MS) : null;
+
+  g.__thornswoodDungeonCamps = {
+    DOC: DOC, MARK: MARK, look: look,
+    rooms: function () { return Object.keys(ready); },
+    has: function (room) { return !!campAt(room); },
+    placeOf: function (room) { var c = campAt(room); return c && c.place; },
+    themeOf: function (room) { var c = campAt(room); return c ? c.theme : ''; },
+    tier: function (room) { var c = campAt(room); return c ? liveOf(c).tier : 0; },
+    isOpen: function (room) { var c = campAt(room); return !!c && liveOf(c).open; },
+    begun: function (room) { var c = campAt(room); return !!c && liveOf(c).begun; },
+    /* Whether some camp's enemies are still being stood up, so it is on no list yet. */
+    coming: function () { return ok && (!toKeep || toKeep.length > 0); },
+    /* Where staff are put before a camp, as goToSpot of staff.ts wants a spot: rooms is a place's, { room: true }. Null for a place that is no camp. */
+    frontOf: function (rooms) {
+      var c = Object.keys(rooms || {}).map(campAt).filter(Boolean)[0];
+      return c ? { desc: WORLD, pos: c.front.pos.slice(), rot: c.front.rot.slice() } : null;
+    },
+    offered: offered, enter: enter, open: open, shut: shut, fighters: fighters, noteDeath: noteDeath, peopleAt: peopleAt,
+    /* The camp a person is at, and the one they are fighting in. */
+    roomAt: function (actorId) { var p = people[actorId]; return p ? p.room : ''; },
+    roomIn: function (actorId) { var p = people[actorId]; return p && p.joined ? p.room : ''; },
+    /* The camp an enemy is of, and the name its body is kept under. */
+    roomOfActor: function (actorId) { var row = castById[Number(actorId) >>> 0]; return row ? row.camp.room : ''; },
+    bodyKey: function (actorId) { var row = castById[Number(actorId) >>> 0]; return row ? 'camp:' + row.spot.key : ''; },
+    roomOfChest: function (reference) { return roomOfChestRef[lower(reference)] || ''; },
+    isEndChest: function (reference) { return !!campAt(reference); },
+    bossesOf: function (room) { return fighters(room).filter(function (f) { return f.boss; }).map(function (f) { return f.ref; }); },
+    /* The spot, camp and tier of an actor with this mark, for the NPC population. */
+    ruleOf: function (mark) {
+      var camp = mark && byId[mark.camp], spot = camp && camp.spots.filter(function (s) { return s.key === mark.spot; })[0];
+      if (!spot) return null;
+      return { room: camp.room, key: spot.key, base: spot.base, world: WORLD, pos: spot.pos.slice(), leash: DOC.leash, swims: DOC.kinds[spot.kind].swims === true, boss: spot.boss === true, species: spot.species };
+    }
+  };
+})();
+// ==== end thornswood dungeon camps ====
 // ==== thornswood dungeon rest ====
 /*
   A SET NUMBER OF DUNGEONS IS ACTIVE, THE REST ARE PLAIN CAVES (#9570, #10367).
@@ -68907,7 +70089,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   CLEARED. A tier of a place is cleared when everything that fights in that
   tier's rooms is dead. The place goes inactive at once when that tier's end
-  chest has paid too, and otherwise as the last person walks out. While
+  chest has paid too, and otherwise as the last person walks out. Whoever is
+  inside when it does keeps what they won until they leave: its chests and its
+  dead go on paying them (pays), and nothing stands up again round them. To
+  anybody who comes after it is an inactive dungeon (Patrick, 27 Dec 2026, A
+  on q-9587-loot-after-clear: until then every chest but the end one, and
+  every body not searched yet, was gone in the moment of the win). While
   somebody is in another of its tiers it waits for them. A place left
   uncleared goes inactive rest.leftMinutes after the last person leaves, and
   so does one whose last person lost their connection, so they can come back
@@ -68929,6 +70116,12 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   (Patrick, 27 Dec 2026: "the chests and enimes all refuill upon a dungeon
   reopening"). The
   rooms of a Legend that was cleared stay as the clear left them (#8112).
+
+  AN OUTDOOR CAMP (#9587, dungeon-camps.ts) is a place of one room that is no
+  room of the world: that block says who fights there, who is at it, and
+  switches its enemies. Whoever only passes a camp nobody has taken on keeps
+  its clock standing still and it from turning, as anybody does, and leaves it
+  as it was.
 
   A built dungeon an admin turned on (dungeons.ts) keeps its own cooldown,
   so a room it runs is left out here.
@@ -69008,6 +70201,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   function entry() { return g.__thornswoodDungeonEntry || null; }
   function loot() { return g.__thornswoodDungeonLoot || null; }
+  /* The camps block when the room is an outdoor camp, else null. */
+  function campOf(room) {
+    var c = g.__thornswoodDungeonCamps;
+    return c && c.has(room) ? c : null;
+  }
   /* Whether a room is in a Legend that was cleared, which stays as the clear left it. */
   function legendDone(room) {
     var l = g.__thornswoodLegends;
@@ -69018,6 +70216,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   var FIGHTS = { enemy: true, animal: true };
   var fightersByRoom = null;
   function fightersIn(room) {
+    var camps = campOf(room);
+    if (camps) return camps.fighters(room);
     if (!fightersByRoom) {
       fightersByRoom = {};
       var data = null;
@@ -69047,6 +70247,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   var placeOfRoom = {};
   var tierPlaceOf = null;
   function tierPlaceParts(room) {
+    if (campOf(room)) { var own = {}; own[lower(room)] = true; return [own]; }
     if (!tierPlaceOf) {
       tierPlaceOf = {};
       var l = loot(), places = (l && l.TIER_PLACES) || [];
@@ -69074,7 +70275,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     (parts || []).forEach(function (part) { Object.keys(part).forEach(function (c) { rooms[c] = true; }); });
     if (!Object.keys(rooms).length) { placeOfRoom[room] = null; return null; }
     var place = { key: keyOf(parts), rooms: rooms, parts: parts,
-      plain: !Object.keys(rooms).some(function (c) { return fightersIn(c).length > 0; }) };
+      camp: !!campOf(room), plain: !campOf(room) && !Object.keys(rooms).some(function (c) { return fightersIn(c).length > 0; }) };
     Object.keys(rooms).forEach(function (c) { placeOfRoom[c] = place; });
     return place;
   }
@@ -69113,7 +70314,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   function validPlace(p) {
     return p && typeof p.active === 'boolean' && Number.isSafeInteger(p.left) && p.left >= 0 &&
       Number.isSafeInteger(p.until) && p.until >= 0 && typeof p.visited === 'boolean' &&
-      Number.isSafeInteger(p.lastOut) && p.lastOut >= 0 && (p.held === undefined || Number.isSafeInteger(p.held) && p.held > 0);
+      Number.isSafeInteger(p.lastOut) && p.lastOut >= 0 && (p.held === undefined || Number.isSafeInteger(p.held) && p.held > 0) &&
+      (p.looters === undefined || Array.isArray(p.looters) && p.looters.every(function (n) { return Number.isSafeInteger(n) && n > 0; }));
   }
   (function load() {
     var fs = null;
@@ -69174,6 +70376,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       var cell = '';
       try { cell = lower(mp.get(id, 'worldOrCellDesc')); } catch (e2) { return; }
       if (cell) (by[cell] = by[cell] || []).push(id);
+      // Outdoors, the camp they are at is a room they are in too.
+      var camps = g.__thornswoodDungeonCamps, at = camps ? camps.roomAt(id) : '';
+      if (at) (by[at] = by[at] || []).push(id);
     });
     return by;
   }
@@ -69218,7 +70423,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (!endPaid[partKey(place, i)] || builtRuns(place) || !isDown(place.parts[i])) return;
     var where = whoIsWhere();
     var others = place.parts.some(function (part, n) { return n !== i && peopleIn(part, where).length > 0; });
-    if (!others) { stateOf(place).visited = true; rest(place, Date.now(), 'it was cleared'); }
+    if (!others) { stateOf(place).visited = true; rest(place, Date.now(), 'it was cleared', undefined, peopleIn(place.rooms, where)); }
   }
   /* A part whose end chest stands outside its rooms and has not paid (dungeon-loot.ts, CHEST_ROOMS): people walk out to open it. */
   function chestOutside(place, i) {
@@ -69249,15 +70454,18 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       });
     });
   }
+  function profileOf(id) { return Number(mp.get(id, 'profileId')) || 0; }
   /*
     Switches off everything that fights in a place, each with its mark. One
     that has its mark is off here already, and keeps it. One that ran from its
     last fight (npc-fight-world.ts) is off for that alone, and comes back on.
+    bodies leaves the dead lying: those who cleared the place are inside still.
   */
-  function switchOff(place) {
+  function switchOff(place, bodies) {
+    if (place.camp) { campOf(place.key).shut(place.key, bodies); return; }
     eachFighter(place.rooms, function (id) {
       try {
-        if (mp.get(id, MARK)) return;
+        if (mp.get(id, MARK) || bodies && mp.get(id, 'isDead') === true) return;
         var ran = g.__thornswoodNpcFight;
         mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true && !(ran && ran.isGone(id)) });
         mp.set(id, 'isDisabled', true);
@@ -69266,21 +70474,34 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
   /*
     Puts a place to rest for ms at least: rest.restMinutes, or nothing for one
-    put down only for its hold's share. Said only of a place somebody was in
+    put down only for its hold's share. winners: the people inside who cleared
+    it, whose loot stays until they leave. Said only of a place somebody was in
     (#10742): the rest take turns all day with nobody there to notice.
   */
-  function rest(place, now, why, ms) {
-    var s = stateOf(place), entered = s.visited;
-    switchOff(place);
+  function rest(place, now, why, ms, winners) {
+    var s = stateOf(place), entered = s.visited, looters = (winners || []).map(profileOf).filter(function (p) { return p > 0; });
+    if (looters.length) s.looters = looters;
+    switchOff(place, looters.length > 0);
     s.active = false; s.until = now + (ms === undefined ? SETTINGS.restMs : ms); s.left = 0; s.visited = false; s.lastOut = 0; delete s.held;
     forgetPaid(place);
     save(now);
     if (entered) dlog(place.key, 'rests:', why);
   }
+  /* Those who cleared the place and are inside still; the last of them out takes the rest of it with them. */
+  function lootersLeft(place, s, where) {
+    var here = peopleIn(place.rooms, where).map(profileOf);
+    var stay = s.looters.filter(function (p) { return here.indexOf(p) >= 0; });
+    if (stay.length === s.looters.length) return false;
+    if (stay.length) s.looters = stay;
+    else { delete s.looters; switchOff(place, false); }
+    return true;
+  }
   function wake(place, now) {
     var s = stateOf(place), fills = {};
+    if (s.looters) { delete s.looters; switchOff(place, false); }
     place.waking = true;
-    eachFighter(place.rooms, function (id, row) {
+    if (place.camp) campOf(place.key).open(place.key);
+    else eachFighter(place.rooms, function (id, row) {
       try {
         var mark = mp.get(id, MARK);
         if (!mark) return;
@@ -69298,8 +70519,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (l && typeof l.opened === 'function') l.opened(fills);
     s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held; delete s.down;
     forgetPaid(place);
-    s.puzzles = true;
-    puzzlesBack(place, s);
+    // An outdoor camp has no rooms to put back.
+    if (!place.camp) { s.puzzles = true; puzzlesBack(place, s); }
     save(now);
   }
   /*
@@ -69322,7 +70543,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   /* Whether this room's place puts it back as it opens again (a built dungeon as a run is made, dungeons.ts), so what is broken there waits for that (dungeon-loot.ts). */
   function putsBack(cell) {
     var place = ok ? placeFor(cell) : null;
-    return !!place && !place.plain;
+    return !!place && !place.plain && !place.camp;
   }
   /* The same for these rooms alone. Answers whether it was done. */
   function roomsBack(rooms) {
@@ -69426,9 +70647,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         place.looked = true;
         // Every one is shut down, and this one was not closed yet: new in a release, or the server stopped while they closed.
         if (s.active && isOff(place.key)) rest(place, now, 'staff shut every one down', 0);
-        else if (!s.active) switchOff(place);
+        else if (!s.active) switchOff(place, !!s.looters);
       }
+      if (s.looters && lootersLeft(place, s, where)) changed = true;
       if (!s.active) return;
+      if (people.length && place.camp && !campOf(place.key).begun(place.key)) return;
       if (people.length) {
         if (!s.visited || s.lastOut) changed = true;
         s.visited = true; s.lastOut = 0; place.people = people;
@@ -69490,9 +70713,27 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       if (ok && place && !place.plain && !isOff(place.key) && !stateOf(place).active) wake(place, Date.now());
     });
   }
-  /* The room of one that fights, as the catalogue places it, or '' for anybody else. */
+  /* Whether a room's chests and bodies pay this person: it is active, or they cleared it and have not left. */
+  function pays(cell, actorId) {
+    if (isActive(cell)) return true;
+    var place = ok ? placeFor(cell) : null, s = place && places[place.key];
+    return !!(s && s.looters && s.looters.indexOf(profileOf(actorId)) >= 0);
+  }
+  /* A camp's enemies are all there, once each start: they stand as its place does. */
+  function campReady(room) {
+    if (!ok) return;
+    delete placeOfRoom[lower(room)];
+    var place = placeFor(room), s = stateOf(place), camps = campOf(room);
+    if (s.active === camps.isOpen(room)) return;
+    place.waking = true;
+    if (s.active) camps.open(room); else camps.shut(room, !!s.looters);
+    place.waking = false;
+  }
+  /* The room of one that fights, as the catalogue or its camp places it, or '' for anybody else. */
   var roomOfRef = null;
   function roomOfFighter(actorId) {
+    var camps = g.__thornswoodDungeonCamps, camp = camps && camps.roomOfActor(actorId);
+    if (camp) return camp;
     if (!roomOfRef) {
       roomOfRef = {};
       fightersIn('');
@@ -69565,10 +70806,11 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   /* A death in a room: when it leaves the tier down and its end chest has paid, the place rests. */
   function onDeath(actorId) {
     try { openWayOut(actorId); } catch (e) { dlog('no way out opened:', String(e && e.message || e)); }
-    var work = g.__thornswoodMagicForOthers, casts = !!(work && work.castAnywhere());
+    var camps = g.__thornswoodDungeonCamps, work = g.__thornswoodMagicForOthers, casts = !!(work && work.castAnywhere());
+    if (camps) camps.noteDeath(actorId);
     if (!ok || (!casts && !Object.keys(endPaid).length)) return;
     var cell = '';
-    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return; }
+    try { cell = camps && camps.roomOfActor(actorId) || mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return; }
     var place = placeFor(cell);
     if (!place || place.plain || !stateOf(place).active) return;
     var i = partOf(place, cell);
@@ -69602,6 +70844,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
   /* The name and hold of a place: the tier table's for one with a pick of tiers, else its first room's that has one. */
   function wordsOf(place) {
+    if (place.camp) { var camp = campOf(place.key).placeOf(place.key); return { name: camp.name, hold: camp.hold.replace(/^the /, 'The ') }; }
     var l = loot(), named = ((l && l.TIER_PLACES) || []).filter(function (p) {
       return (p.cells || []).some(function (c) { return place.rooms[lower(c)]; });
     })[0];
@@ -69614,6 +70857,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return out;
   }
   function tiersOf(place) {
+    if (place.camp) return campOf(place.key).placeOf(place.key).tiers.slice();
     var l = loot(), tiers = {};
     Object.keys(place.rooms).forEach(function (c) { var t = l && l.tierOf ? Number(l.tierOf(c)) || 0 : 0; if (t) tiers[t] = true; });
     return Object.keys(tiers).map(Number).sort();
@@ -69646,7 +70890,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     many may be, Legends, built ones and shut ones left out of both.
   */
   function staffRows() {
-    var now = Date.now(), l = loot(), o = g.__thornswoodDungeonOmens, where = whoIsWhere(), active = 0, byHold = counted(foundPlaces());
+    var now = Date.now(), l = loot(), o = g.__thornswoodDungeonOmens, where = whoIsWhere(), active = 0, byHold = counted(foundPlaces()), camps = g.__thornswoodDungeonCamps;
     Object.keys(byHold).forEach(function (h) { active += byHold[h].filter(function (p) { return stateOf(p).active; }).length; });
     var rows = targets().map(function (t) {
       var place = t.place, name = targetName(t), open = isOpen(t), off = isOff(t.key), rooms = {}, until;
@@ -69659,7 +70903,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         omen: place && o ? o.omenOf(t.key) : null, omens: place && o && !t.built.length ? o.fits(place) : [] };
     });
     rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
-    return { rows: rows, finding: !toFind || toFind.length > 0, active: active, of: SETTINGS.activeAtOnce,
+    return { rows: rows, finding: !toFind || toFind.length > 0 || !!camps && camps.coming(), active: active, of: SETTINGS.activeAtOnce,
       activeMinutes: SETTINGS.activeMs / 60000, restMinutes: SETTINGS.restMs / 60000, leftMinutes: SETTINGS.leftMs / 60000,
       runs: l && l.TIER1_RUNS || 0, allShut: !!allShut, off: !ok, omens: o ? Object.keys(o.KINDS).map(function (k) { return [k, o.KINDS[k].name]; }) : [] };
   }
@@ -69807,7 +71051,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }, TICK_MS);
 
   g.__thornswoodDungeonRest = {
-    isActive: isActive, isAway: isAway, holdsDown: holdsDown, questsOf: questsOf, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier, roomsBack: roomsBack, putsBack: putsBack,
+    isActive: isActive, pays: pays, campReady: campReady, isAway: isAway, holdsDown: holdsDown, questsOf: questsOf, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier, roomsBack: roomsBack, putsBack: putsBack,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
     openPlaces: openPlaces, found: function () { return !!toFind && !toFind.length; },
     inside: function (cell) { var p = placeFor(cell); return !!p && peopleIn(p.rooms, whoIsWhere()).length > 0; },
@@ -72145,6 +73389,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       try { loot.uniquesTick(players.map(function (p) { return p.id; }), now); }
       catch (e) { dlog('could not look after the one-of-a-kind things:', String(e && e.message || e)); }
     }
+    // Who is at an outdoor camp (dungeon-camps.ts), before what glows for them.
+    var camps = g.__thornswoodDungeonCamps;
+    if (camps) camps.look(players);
     if (loot && loot.showGlow) loot.showGlow(players);
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
@@ -73486,7 +74733,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function firstOnes(what, rooms) {
     return rowsOf(rooms).filter(function (r) { return r.walks && r.boss === (what === 'bosses'); });
   }
+  /* The omens a place can have. An outdoor camp has none: it has no rooms to go dark, and its own enemies for each tier. */
   function fits(place) {
+    if (place.camp) return [];
     if (place.omenFits) return place.omenFits;
     var parts = partsOf(place);
     place.omenFits = Object.keys(KINDS).filter(function (what) {
@@ -73576,7 +74825,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var week = weekOf(now), holds = {};
     rest().openPlaces().forEach(function (p) {
       var hold = p.words.hold;
-      if (!hold || !p.words.name || p.inside || omens[p.place.key] || drawn[hold] && drawn[hold].week === week) return;
+      if (!hold || !p.words.name || p.place.camp || p.inside || omens[p.place.key] || drawn[hold] && drawn[hold].week === week) return;
       partsOf(p.place);
       if (p.place.omenLegend || set(p.place, 'quiet') || set(p.place, 'solo')) return;
       (holds[hold] = holds[hold] || []).push(p.place);
@@ -73785,6 +75034,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     and notice boards both know). It is nobody's paper: it changes as the
     places do, and nobody takes it down (property.ts boardPanel, trouble).
 
+  AN OUTDOOR CAMP (#9587, dungeon-camps.ts) has no door, and is told of by the
+  traders and stands on the paper as a place with a pick of tiers does, since
+  it follows the dungeon rules. The clues in the chests name places with halls
+  only.
+
   An OMEN over an active place of the hold (dungeon-omens.ts) is talked of by
   every trader there, on top of the day's rumour, and stands on the paper.
 
@@ -73816,6 +75070,16 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var loot = g.__thornswoodDungeonLoot;
     var all = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
     return all.filter(goesIn);
+  }
+  /* The outdoor camps, in the shape of the tier table's places. */
+  function campPlaces() {
+    var camps = g.__thornswoodDungeonCamps;
+    return !camps ? [] : camps.rooms().map(function (room) {
+      var p = camps.placeOf(room), only = {};
+      only[room] = true;
+      var at = camps.frontOf(only).pos;
+      return { name: p.name, hold: p.hold.replace(/^The /, 'the '), cells: p.cells, tiers: p.tiers, camp: { x: at[0], y: at[1] } };
+    }).filter(goesIn);
   }
   /*
     Whether a place is one to go to: a Legend (a place that is tier 5 only)
@@ -73877,6 +75141,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   // The outside door of each place, read once it can be read.
   var spots = {};
   function spotOf(place) {
+    if (place.camp) return place.camp;
     if (Object.prototype.hasOwnProperty.call(spots, place.name)) return spots[place.name];
     var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
     var rooms = {};
@@ -73916,9 +75181,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return 'far to the ' + way + ' of ' + town.place;
   }
   function tiersWords(place) {
-    var t = tiersNow(place);
-    if (t.length === 1) return 'Its door offers tier ' + t[0] + ' only.';
-    return 'Its door offers tiers ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
+    var t = tiersNow(place), offers = place.camp ? 'It can be taken on at tier' : 'Its door offers tier';
+    if (t.length === 1) return offers + ' ' + t[0] + ' only.';
+    return offers + 's ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
   }
   function placeOfRoom(cell) {
     var key = lower(cell), all = places();
@@ -73959,7 +75224,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function rumour(merchantRef, now) {
     var hold = traderHold(merchantRef);
     if (!hold) return '';
-    var all = places().filter(isActiveNow);
+    var all = places().concat(campPlaces()).filter(isActiveNow);
     var here = all.filter(function (p) { return p.hold === hold; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     // A hold with no active place hears of the two nearest its town.
     if (!here.length) here = byNearness(pointOf(townOf(hold)), all).slice(0, 2);
@@ -73987,7 +75252,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   function trouble(town) {
     var hold = BOARD_HOLDS[lower(town)];
     if (!hold) return [];
-    var over = {}, here = places().filter(function (p) { return p.hold === hold && isActiveNow(p); });
+    var over = {}, here = places().concat(campPlaces()).filter(function (p) { return p.hold === hold && isActiveNow(p); });
     // A place with an omen is on it whether or not its door has a pick of tiers.
     omened(hold).forEach(function (p) {
       over[p.name] = p.omen;
@@ -86511,7 +87776,9 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
   function cast(casterId, spellId) {
     var school = schoolOf(mp.getDescFromId(spellId));
     if (!school || !isPerson(casterId) || P.schoolsOf(char().stateOf(casterId)).indexOf(school) === -1) { return; }
-    var cell = mp.get(casterId, 'worldOrCellDesc'), D = g.__thornswoodDungeons, R = g.__thornswoodDungeonRest;
+    // At an outdoor camp the camp is the room they are in (dungeon-camps.ts).
+    var camps = g.__thornswoodDungeonCamps, D = g.__thornswoodDungeons, R = g.__thornswoodDungeonRest;
+    var cell = camps && camps.roomIn(casterId) || mp.get(casterId, 'worldOrCellDesc');
     var tier = (D && D.runIn && D.runIn(cell)) || (R && R.standingTier && R.standingTier(cell)) || '';
     if (!tier) { return; }
     var here = castAt[tier] = castAt[tier] || {};
@@ -123470,8 +124737,8 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     }
     for(const line of lines) {
       const {key,body,hash}=JSON.parse(line);
-      // A world event's enemy is named by its slot (#10494).
-      if(!/^([0-9a-f]{1,8}:[^:]+\.es[mpl]|event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7])$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
+      // A world event's enemy is named by its slot (#10494), an outdoor camp's by its spot (#9587).
+      if(!/^([0-9a-f]{1,8}:[^:]+\.es[mpl]|event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]|camp:[a-z0-9-]{1,80})$/i.test(key) || (body!==null && (!body || body.kind!=='body')) ||
          hash!==digest([tip || base,key,body])) throw new Error('Invalid dungeon journal');
       if(body===null) delete doc.entries[key];
       else doc.entries[key]=body;
@@ -124251,10 +125518,12 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     }
     return round.length>1 ? round : null;
   }
-  const kindOf=rule=>rule&&!rule.commanded&&!rule.patrol?worldNpcKind(rule.row):null;
+  const kindOf=rule=>rule&&!rule.commanded&&!rule.patrol&&!rule.camp?worldNpcKind(rule.row):null;
   const overrideOf=rule=>{const key=kindOf(rule);return key&&rules.rows[key]||null;};
   const habitatOf=rule=>kindOf(rule)&&habitats.has(rule.bucket)&&Object.prototype.hasOwnProperty.call(rules.habitats,rule.bucket)?rules.habitats[rule.bucket]:null;
   const capOf=rule=>{const value=habitatOf(rule);return value&&value.cap!==null?Math.max(value.cap,habitats.get(rule.bucket).placed):rule.row[9]||4;};
+  // A camp's enemies take the tier it runs at now (#9587).
+  const tierOf=rule=>rule.camp ? options.camps().tier(rule.camp) : rule.row[8]||0;
   const returnOf=rule=>{const habitat=habitatOf(rule),value=overrideOf(rule);return habitat&&habitat.returnMinutes!==null?habitat.returnMinutes:value&&value.returnMinutes!==null?value.returnMinutes:rule.row[5];};
   function staffHabitatView(){
     return {revision:rules.revision,editable:!!ruleStore&&!rulesBroken,rows:Array.from(habitats.values(),row=>({
@@ -124324,7 +125593,23 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // a pet's policy names whom it follows. Staff's kill and despawn lists
   // leave it out: it is somebody's, or waiting to be.
   api.makeProperty('thornswoodNpcPet',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // An enemy of an outdoor camp (#9587) carries {camp, spot}, set by the camps
+  // block (dungeon-camps.ts) before admission.
+  api.makeProperty('thornswoodNpcCamp',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   const patrolSlots=new Map(carried ? carried.patrolSlots : []);
+  // The rule for a camp's enemy: its home is its spot, and it is one of no
+  // habitat. 'discard' takes it out of the world: its spot is gone from the
+  // data, is another NPC's now, or has somebody already. The 45 minutes are
+  // when the server asks whether it may stand up again, and dungeon-rest.ts
+  // answers no until its camp opens (holdsDown).
+  function campRule(id,mark,base,call) {
+    const spot=options && typeof options.camps==='function' && options.camps() ? options.camps().ruleOf(mark) : null;
+    if(!spot || resolve(spot.base,call)!==base) return 'discard';
+    const holder=patrolSlots.get('camp:'+spot.key);
+    if(holder!==undefined && holder!==id) return 'discard';
+    return {cell:resolve(spot.world,call),camp:spot.room,slot:'camp:'+spot.key,bucket:'camp:'+spot.room,
+      row:[null,spot.base,spot.world,spot.pos,spot.leash,45,'enemy','camp',null,null,'camp:'+spot.room,(spot.swims ? 1 : 0)|(spot.boss ? 4 : 0),spot.species]};
+  }
   // The rule for a patrol member, from the staff's road: its home is its own
   // point, its leash and return are the road's, its bucket is the road, capped
   // at the road's points, so there is only one group on a road. 'discard'
@@ -124464,10 +125749,20 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         }
         rule=verdict;
       }
+      const campMark=patrolled ? null : call('get',id,'thornswoodNpcCamp');
+      const camped=!!campMark && typeof campMark==='object' && typeof campMark.camp==='string';
+      if(camped) {
+        const verdict=campRule(id,campMark,base,call);
+        if(verdict==='discard') {
+          if(options && typeof options.discard==='function') options.discard(id);
+          return null;
+        }
+        rule=verdict;
+      }
       // The spawn command's marker (#2623): {keep:true} for one staff kept,
       // {run} for a temporary one, and plain true from before that split,
       // which nobody chose to keep.
-      const marker=patrolled ? null : call('get',id,'thornswoodNpcCommanded');
+      const marker=patrolled || camped ? null : call('get',id,'thornswoodNpcCommanded');
       const commanded=marker===true || (!!marker && typeof marker==='object' &&
         (marker.keep===true || typeof marker.run==='string'));
       const kept=commanded && marker!==true && marker.keep===true;
@@ -124493,21 +125788,22 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         } else if(summoned && typeof summoned==='object' && Number.isInteger(summoned.caster) && summoned.caster>0) {
           rule.summon=summoned.caster;rule.row[4]=SUMMON_LEASH;
         }
-      } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
+      } else if(!commanded && !patrolled && !camped) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
         (!saved || !saved.source || saved.source===r.row[0]) &&
         Math.hypot(...r.row[3].map((v,j)=>v-anchor[j]))<=r.row[4])
         .sort((a,b)=>Math.hypot(...a.row[3].map((v,j)=>v-anchor[j]))-
           Math.hypot(...b.row[3].map((v,j)=>v-anchor[j])))[0];
-      if(rule && !rule.commanded && !rule.patrol && (counts.get(rule.bucket)||0)>=capOf(rule)) rule=null;
+      if(rule && !rule.commanded && !rule.patrol && !rule.camp && (counts.get(rule.bucket)||0)>=capOf(rule)) rule=null;
       if(rule){const kind=kindOf(rule),value=overrideOf(rule);if(kind&&value&&value.extraCap!==null&&
         (kindCounts.get(kind)||0)>=value.extraCap)rule=null;}
       if(closed) return null;
       if(rule) {
         // A patrol member's home is always its road's point, so staff moving
         // a point moves the member's home at the next start.
-        home=rule.patrol ? rule.row[3].slice() : validHome ? saved.home.slice() : state.pos.slice();
+        // So is a camp's enemy's its spot.
+        home=rule.patrol || rule.camp ? rule.row[3].slice() : validHome ? saved.home.slice() : state.pos.slice();
         call('set',id,'thornswoodNpcHome',{home,cell:call('getDescFromId',rule.cell),
-          source:rule.commanded ? 'command' : rule.patrol ? rule.bucket : rule.row[0]});
+          source:rule.commanded ? 'command' : rule.patrol || rule.camp ? rule.bucket : rule.row[0]});
         if(closed) return null;
         call('set',id,'spawnPoint',{cellOrWorldDesc:rule.row[2],pos:home,rot:[0,0,0]});
         if(closed) return null;
@@ -124570,7 +125866,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
     const kind=kindOf(rule);if(kind&&id>=0xff000000)kindCounts.set(kind,(kindCounts.get(kind)||0)+1);
-    if(rule.patrol) patrolSlots.set(rule.patrol,id);
+    if(rule.patrol || rule.camp) patrolSlots.set(rule.patrol || rule.slot,id);
     return policy;
   }
   function afterOwnership(id,owner) {
@@ -124578,7 +125874,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       if(!committed || closed) return;
       const entry=configured.get(id);
       if(entry && !kindOf(entry.rule) && api.setNpcDifficultyTier &&
-          !(entry.rule.commanded&&call('get',id,'private.thornswoodDungeonActor')))call('setNpcDifficultyTier',id,entry.rule.row[8]||0);
+          !(entry.rule.commanded&&call('get',id,'private.thornswoodDungeonActor')))call('setNpcDifficultyTier',id,tierOf(entry.rule));
       if(entry && kindOf(entry.rule))applyWorldRules(id,entry.rule,call);
       if(closed) return;
       if(entry && merchants) merchants.prepare(id,current);
@@ -124607,7 +125903,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     const entry=configured.get(id);
     if(id>=0xff000000 && entry) {
       if(!entry.rule.commanded) counts.set(entry.rule.bucket,Math.max(0,(counts.get(entry.rule.bucket)||0)-1));
-      if(entry.rule.patrol && patrolSlots.get(entry.rule.patrol)===id) patrolSlots.delete(entry.rule.patrol);
+      const slot=entry.rule.patrol || entry.rule.slot;
+      if(slot && patrolSlots.get(slot)===id) patrolSlots.delete(slot);
       const kind=kindOf(entry.rule);if(kind)kindCounts.set(kind,Math.max(0,(kindCounts.get(kind)||0)-1));
       configured.delete(id);appliedRules.delete(id);appliedReturns.delete(id);
     }
@@ -124631,7 +125928,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   function staffSpawnCounts(){
     const byBucket=new Map();
     for(const [id,entry] of configured){
-      if(!entry||entry.rule.commanded||entry.rule.patrol)continue;
+      if(!entry||entry.rule.commanded||entry.rule.patrol||entry.rule.camp)continue;
       const bucket=entry.rule.bucket;
       // Read only configured native references; never resolve a new form.
       try{const state=api.getNpcAIState(id);if(state&&typeof state.isDead==='boolean'&&typeof state.isDisabled==='boolean'){
@@ -124666,7 +125963,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // Hostile encounters and staff spawns only. Town residents, traders,
     // transport, farms and ambient creatures are never mass-kill targets.
     if(entry.rule.pet || entry.rule.row[6]==='giver') return false;
-    return entry.rule.commanded===true || typeof entry.rule.patrol==='string' ||
+    return entry.rule.commanded===true || typeof entry.rule.patrol==='string' || typeof entry.rule.camp==='string' ||
       (entry.rule.row[6]==='enemy' &&
         ['dungeon','wilderness','cave','bandit-camp','sewer','giant-camp'].includes(entry.rule.row[7]));
   },spawned:()=>{
@@ -134476,7 +135773,8 @@ function carryKey(populationData) {
   let patrolSettings='';
   try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).update(JSON.stringify(quietRooms)).update(patrolSettings).digest('hex');
+    .update(JSON.stringify(populationData)).update(JSON.stringify(quietRooms)).update(patrolSettings)
+    .update(JSON.stringify(globalThis.__thornswoodDungeonCamps && globalThis.__thornswoodDungeonCamps.DOC || null)).digest('hex');
 }
 // Every room of a dungeon made for stealth (dungeon-tiers.json, a place's
 // quiet), its tier copies' too: most of its enemies walk rounds (roundOf, in
@@ -134584,6 +135882,8 @@ try {
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
       // #9721: the world events switched on, as the world events block below read them.
       events:()=>globalThis.__thornswoodWorldEventTable,
+      // #9587: the outdoor camps, as the camps block below read them.
+      camps:()=>globalThis.__thornswoodDungeonCamps,
       // #6620: each coach driver's seat on his carriage, from the carriages block.
       seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.

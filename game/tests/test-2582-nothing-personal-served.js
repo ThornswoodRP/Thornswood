@@ -61,6 +61,7 @@ const SHIPPED = {
   'furniture.json': 'the furniture catalog and its staff numbers, from the repository (#2679)',
   'dungeon-quests.json': 'Skyrim\'s dungeon quests and their rooms (#10116), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'dungeon-tiers.json': 'the dungeons with a pick of tiers, their rooms and copies, from the repository (#8101), naming nobody',
+  'dungeon-camps.json': 'the outdoor camps with a pick of tiers and where their enemies stand (#9587), from the repository, naming nobody. On a server STAFF_DATA carries it',
   'dungeon-work.json': 'the work the guild gives in the tier 3 and 4 dungeons, from the repository (#10510), naming nobody',
   'dungeon-people.json': 'the kinds of enemy the server made for a dungeon, by kind and never a person\'s name (#9578), from the repository, naming nobody. On a server STAFF_DATA carries it',
   'quest-givers.json': 'who stands on a road to give a quest, by their rank (#9578), from the repository, naming nobody. On a server STAFF_DATA carries it',

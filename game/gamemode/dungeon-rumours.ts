@@ -33,6 +33,11 @@
     and notice boards both know). It is nobody's paper: it changes as the
     places do, and nobody takes it down (property.ts boardPanel, trouble).
 
+  AN OUTDOOR CAMP (#9587, dungeon-camps.ts) has no door, and is told of by the
+  traders and stands on the paper as a place with a pick of tiers does, since
+  it follows the dungeon rules. The clues in the chests name places with halls
+  only.
+
   An OMEN over an active place of the hold (dungeon-omens.ts) is talked of by
   every trader there, on top of the day's rumour, and stands on the paper.
 
@@ -64,6 +69,16 @@
     var loot = g.__thornswoodDungeonLoot;
     var all = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
     return all.filter(goesIn);
+  }
+  /* The outdoor camps, in the shape of the tier table's places. */
+  function campPlaces() {
+    var camps = g.__thornswoodDungeonCamps;
+    return !camps ? [] : camps.rooms().map(function (room) {
+      var p = camps.placeOf(room), only = {};
+      only[room] = true;
+      var at = camps.frontOf(only).pos;
+      return { name: p.name, hold: p.hold.replace(/^The /, 'the '), cells: p.cells, tiers: p.tiers, camp: { x: at[0], y: at[1] } };
+    }).filter(goesIn);
   }
   /*
     Whether a place is one to go to: a Legend (a place that is tier 5 only)
@@ -125,6 +140,7 @@
   // The outside door of each place, read once it can be read.
   var spots = {};
   function spotOf(place) {
+    if (place.camp) return place.camp;
     if (Object.prototype.hasOwnProperty.call(spots, place.name)) return spots[place.name];
     var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
     var rooms = {};
@@ -164,9 +180,9 @@
     return 'far to the ' + way + ' of ' + town.place;
   }
   function tiersWords(place) {
-    var t = tiersNow(place);
-    if (t.length === 1) return 'Its door offers tier ' + t[0] + ' only.';
-    return 'Its door offers tiers ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
+    var t = tiersNow(place), offers = place.camp ? 'It can be taken on at tier' : 'Its door offers tier';
+    if (t.length === 1) return offers + ' ' + t[0] + ' only.';
+    return offers + 's ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
   }
   function placeOfRoom(cell) {
     var key = lower(cell), all = places();
@@ -207,7 +223,7 @@
   function rumour(merchantRef, now) {
     var hold = traderHold(merchantRef);
     if (!hold) return '';
-    var all = places().filter(isActiveNow);
+    var all = places().concat(campPlaces()).filter(isActiveNow);
     var here = all.filter(function (p) { return p.hold === hold; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     // A hold with no active place hears of the two nearest its town.
     if (!here.length) here = byNearness(pointOf(townOf(hold)), all).slice(0, 2);
@@ -235,7 +251,7 @@
   function trouble(town) {
     var hold = BOARD_HOLDS[lower(town)];
     if (!hold) return [];
-    var over = {}, here = places().filter(function (p) { return p.hold === hold && isActiveNow(p); });
+    var over = {}, here = places().concat(campPlaces()).filter(function (p) { return p.hold === hold && isActiveNow(p); });
     // A place with an omen is on it whether or not its door has a pick of tiers.
     omened(hold).forEach(function (p) {
       over[p.name] = p.omen;

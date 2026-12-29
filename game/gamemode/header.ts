@@ -30,6 +30,699 @@
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
+"dungeon-camps.json":{
+  "issue": 9587,
+  "decided": "Patrick, 27 Dec 2026, on the designer's 16 outdoor camps: \"when you walk a certain distance to it than it bring up the same door menu popup, you can than choose the tier, this only comes up like the dungeons if the camp is active otherwise the camp is empty\"; active, inactive and cooldown are the dungeons', there are no copies, and a second party that comes while people are fighting fights at the same tier and shares the same loot. The easiest tier's enemies stand at an active camp, and a higher tier brings more and makes all of them tougher.",
+  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
+  "ask": 8400,
+  "leave": 14000,
+  "inside": 2400,
+  "leash": 1536,
+  "kinds": {
+    "bandit": {
+      "word": "bandits",
+      "base": [
+        "39cff:Skyrim.esm",
+        "37bfe:Skyrim.esm",
+        "3de6f:Skyrim.esm",
+        "39d03:Skyrim.esm",
+        "37c02:Skyrim.esm",
+        "1bcd8:Skyrim.esm",
+        "3de70:Skyrim.esm",
+        "39d33:Skyrim.esm"
+      ]
+    },
+    "argonian-bandit": {
+      "word": "Argonian bandits",
+      "base": [
+        "c3c9f:Skyrim.esm"
+      ]
+    },
+    "bandit-chief": {
+      "word": "bandits",
+      "base": [
+        "3dee2:Skyrim.esm"
+      ]
+    },
+    "skeleton": {
+      "word": "skeletons",
+      "base": [
+        "2d1de:Skyrim.esm",
+        "2d1fc:Skyrim.esm",
+        "2d1e0:Skyrim.esm",
+        "2d1fd:Skyrim.esm"
+      ]
+    },
+    "draugr": {
+      "word": "draugr",
+      "base": [
+        "5593b:Skyrim.esm",
+        "1ff2a:Skyrim.esm",
+        "387c7:Skyrim.esm",
+        "1fe8b:Skyrim.esm",
+        "22400:Skyrim.esm",
+        "38922:Skyrim.esm"
+      ]
+    },
+    "draugr-overlord": {
+      "word": "draugr",
+      "base": [
+        "ddd57:Skyrim.esm"
+      ]
+    },
+    "ghost": {
+      "word": "ghosts",
+      "base": [
+        "9cb62:Skyrim.esm",
+        "9cb62:Skyrim.esm",
+        "e77da:Skyrim.esm"
+      ]
+    },
+    "necromancer": {
+      "word": "necromancers",
+      "base": [
+        "551b0:Skyrim.esm",
+        "551b8:Skyrim.esm",
+        "551b1:Skyrim.esm",
+        "551bb:Skyrim.esm"
+      ]
+    },
+    "skeever": {
+      "word": "skeevers",
+      "base": [
+        "23ab7:Skyrim.esm"
+      ]
+    },
+    "spider": {
+      "word": "frostbite spiders",
+      "base": [
+        "41fb4:Skyrim.esm",
+        "23aaa:Skyrim.esm"
+      ]
+    },
+    "ice-wolf": {
+      "word": "ice wolves",
+      "base": [
+        "23abf:Skyrim.esm"
+      ]
+    },
+    "timber-wolf": {
+      "word": "wolves",
+      "base": [
+        "23abe:Skyrim.esm"
+      ]
+    },
+    "bear": {
+      "word": "bears",
+      "base": [
+        "23a8a:Skyrim.esm"
+      ]
+    },
+    "snow-bear": {
+      "word": "snow bears",
+      "base": [
+        "23a8c:Skyrim.esm"
+      ]
+    },
+    "snow-sabre-cat": {
+      "word": "snow sabre cats",
+      "base": [
+        "23ab6:Skyrim.esm"
+      ]
+    },
+    "frost-troll": {
+      "word": "frost trolls",
+      "base": [
+        "23abb:Skyrim.esm"
+      ]
+    },
+    "ice-wraith": {
+      "word": "ice wraiths",
+      "base": [
+        "23ab3:Skyrim.esm"
+      ]
+    },
+    "wisp": {
+      "word": "wisps",
+      "base": [
+        "2c3c7:Skyrim.esm"
+      ]
+    },
+    "wispmother": {
+      "word": "a wispmother",
+      "base": [
+        "23abd:Skyrim.esm"
+      ]
+    },
+    "giant": {
+      "word": "giants",
+      "base": [
+        "30437:Skyrim.esm",
+        "30438:Skyrim.esm"
+      ]
+    },
+    "mammoth": {
+      "word": "mammoths",
+      "base": [
+        "23ab4:Skyrim.esm"
+      ]
+    },
+    "mudcrab": {
+      "word": "mudcrabs",
+      "base": [
+        "e4010:Skyrim.esm",
+        "e4011:Skyrim.esm"
+      ]
+    },
+    "slaughterfish": {
+      "word": "slaughterfish",
+      "base": [
+        "23ab8:Skyrim.esm"
+      ],
+      "swims": true
+    },
+    "horker": {
+      "word": "horkers",
+      "base": [
+        "23ab1:Skyrim.esm"
+      ]
+    },
+    "spriggan": {
+      "word": "spriggans",
+      "base": [
+        "23ab9:Skyrim.esm"
+      ]
+    },
+    "spriggan-matron": {
+      "word": "spriggans",
+      "base": [
+        "f3905:Skyrim.esm"
+      ]
+    }
+  },
+  "camps": [
+    {
+      "id": "hamvirs-rest",
+      "name": "Hamvir's Rest",
+      "hold": "Whiterun",
+      "theme": "barrow",
+      "at": [-18800, 21700, -6860],
+      "reach": 2200,
+      "chests": {"ee601:Skyrim.esm": "end"},
+      "out": ["ee5fe:Skyrim.esm", "ee795:Skyrim.esm", "ee796:Skyrim.esm", "ee797:Skyrim.esm"],
+      "wants": {"1": {"skeever": 3, "skeleton": 3}, "2": {"draugr": 5, "skeleton": 6, "boss": "draugr-overlord"}, "3": {"draugr": 8, "spider": 7, "boss": "draugr-overlord"}, "4": {"draugr": 9, "spider": 5, "necromancer": 5, "boss": "draugr-overlord"}},
+      "seeds": [[-18399.4, 21582.9, -6878.0], [-18879.9, 21282.8, -6858.4], [-19257.8, 21672.5, -6872.0]],
+      "bossAt": [-18660.0, 22127.3, -6847.6],
+      "front": {"pos": [-18026.7, 12650.7, -7310.5], "rot": [0, 0, 356.2]},
+      "spots": [
+        {"key": "hamvirs-rest-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18660.0, 22127.3, -6848.3], "boss": true},
+        {"key": "hamvirs-rest-skeever-1", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-18399.4, 21582.9, -6876.2]},
+        {"key": "hamvirs-rest-skeever-2", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-18879.9, 21282.8, -6863.3]},
+        {"key": "hamvirs-rest-skeever-3", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-19257.8, 21672.5, -6870.8]},
+        {"key": "hamvirs-rest-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18704, 21892, -6858.6]},
+        {"key": "hamvirs-rest-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18896, 21892, -6859.7]},
+        {"key": "hamvirs-rest-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18512, 21796, -6876.1]},
+        {"key": "hamvirs-rest-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18399.4, 21582.9, -6876.2]},
+        {"key": "hamvirs-rest-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18879.9, 21282.8, -6863.3]},
+        {"key": "hamvirs-rest-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-19257.8, 21672.5, -6870.8]},
+        {"key": "hamvirs-rest-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18608, 21508, -6876.7]},
+        {"key": "hamvirs-rest-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-19088, 21220, -6871.5]},
+        {"key": "hamvirs-rest-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18800, 21508, -6858.8]},
+        {"key": "hamvirs-rest-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-19280, 21892, -6836.3]},
+        {"key": "hamvirs-rest-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-19088, 21508, -6872.3]},
+        {"key": "hamvirs-rest-draugr-6", "kind": "draugr", "base": "38922:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18896, 21700, -6875.1]},
+        {"key": "hamvirs-rest-draugr-7", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18992, 21988, -6848.1]},
+        {"key": "hamvirs-rest-draugr-8", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18704, 21892, -6858.6]},
+        {"key": "hamvirs-rest-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18992, 21508, -6864.5]},
+        {"key": "hamvirs-rest-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18800, 21508, -6858.8]},
+        {"key": "hamvirs-rest-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-19184, 21892, -6846.4]},
+        {"key": "hamvirs-rest-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18512, 21796, -6876.1]},
+        {"key": "hamvirs-rest-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-19184, 21412, -6878.5]},
+        {"key": "hamvirs-rest-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-18224, 21796, -6877.1]},
+        {"key": "hamvirs-rest-spider-7", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-18512, 21988, -6849.6]},
+        {"key": "hamvirs-rest-draugr-9", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [4], "pos": [-19376, 21508, -6882.3]},
+        {"key": "hamvirs-rest-necromancer-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18224, 21796, -6877.1]},
+        {"key": "hamvirs-rest-necromancer-2", "kind": "necromancer", "base": "551b8:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18608, 21220, -6871.9]},
+        {"key": "hamvirs-rest-necromancer-3", "kind": "necromancer", "base": "551b1:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-19376, 21220, -6872.7]},
+        {"key": "hamvirs-rest-necromancer-4", "kind": "necromancer", "base": "551bb:Skyrim.esm", "species": "darkelf", "tiers": [4], "pos": [-18416, 21220, -6877.6]},
+        {"key": "hamvirs-rest-necromancer-5", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18512, 21988, -6849.6]}
+      ]
+    },
+    {
+      "id": "kjenstag-ruins",
+      "name": "Kjenstag Ruins",
+      "hold": "Hjaalmarch",
+      "theme": "barrow",
+      "at": [-18316, 72100, -13089],
+      "reach": 2200,
+      "chests": {"10f13e:Skyrim.esm": "end"},
+      "out": [],
+      "wants": {"2": {"draugr": 5, "skeleton": 6, "boss": "draugr-overlord"}},
+      "seeds": [],
+      "bossBy": [-18486.4, 71788.4, -13088.8],
+      "front": {"pos": [-18154.7, 81237.3, -13965.8], "rot": [0, 0, 181.5]},
+      "spots": [
+        {"key": "kjenstag-ruins-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18412, 71716, -13096.0], "boss": true},
+        {"key": "kjenstag-ruins-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18220, 72292, -13097.7]},
+        {"key": "kjenstag-ruins-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18604, 72004, -13096.0]},
+        {"key": "kjenstag-ruins-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18412, 72196, -13095.0]},
+        {"key": "kjenstag-ruins-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18508, 72388, -13094.2]},
+        {"key": "kjenstag-ruins-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18028, 72004, -13094.6]},
+        {"key": "kjenstag-ruins-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-17836, 72292, -13096.1]},
+        {"key": "kjenstag-ruins-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18124, 72484, -13098.3]},
+        {"key": "kjenstag-ruins-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18412, 72676, -13091.5]},
+        {"key": "kjenstag-ruins-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18316, 72484, -13100.2]},
+        {"key": "kjenstag-ruins-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18316, 71524, -13096.0]},
+        {"key": "kjenstag-ruins-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-17836, 72100, -13095.5]}
+      ]
+    },
+    {
+      "id": "robbers-gorge",
+      "name": "Robber's Gorge",
+      "hold": "Hjaalmarch",
+      "theme": "bandit",
+      "at": [-80300, 46600, -11900],
+      "reach": 2200,
+      "chests": {"78aa5:Skyrim.esm": "end"},
+      "out": ["78af7:Skyrim.esm", "78af8:Skyrim.esm", "78b01:Skyrim.esm", "78b02:Skyrim.esm", "e1352:Skyrim.esm", "ee52c:Skyrim.esm"],
+      "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}, "3": {"bandit": 15, "boss": "bandit-chief"}},
+      "seeds": [[-80440.7, 46139.6, -11939.8], [-79957.9, 46477.4, -11647.1], [-80308.9, 48745.8, -12109.5], [-81409.9, 46571.2, -11966.3], [-81964.2, 47127.2, -12252.4]],
+      "bossAt": [-79065.2, 45424.6, -11752.6],
+      "front": {"pos": [-90517.3, 48640.0, -12318.7], "rot": [0, 0, 105.7]},
+      "spots": [
+        {"key": "robbers-gorge-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2, 3], "pos": [-79065.2, 45424.6, -11755.4], "boss": true},
+        {"key": "robbers-gorge-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-80440.7, 46139.6, -11939.8]},
+        {"key": "robbers-gorge-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-79957.9, 46477.4, -11647.1]},
+        {"key": "robbers-gorge-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2, 3], "pos": [-80308.9, 48745.8, -12109.5]},
+        {"key": "robbers-gorge-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2, 3], "pos": [-81409.9, 46571.2, -11966.3]},
+        {"key": "robbers-gorge-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-81964.2, 47127.2, -12254.8]},
+        {"key": "robbers-gorge-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2, 3], "pos": [-80204, 46600, -11894.9]},
+        {"key": "robbers-gorge-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2, 3], "pos": [-80684, 46408, -12422.0]},
+        {"key": "robbers-gorge-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2, 3], "pos": [-80684, 46696, -12433.0]},
+        {"key": "robbers-gorge-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2, 3], "pos": [-80876, 46792, -12436.4]},
+        {"key": "robbers-gorge-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2, 3], "pos": [-80780, 46984, -12428.8]},
+        {"key": "robbers-gorge-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2, 3], "pos": [-80300, 46792, -11886.8]},
+        {"key": "robbers-gorge-bandit-12", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [3], "pos": [-80780, 47272, -12435.6]},
+        {"key": "robbers-gorge-bandit-13", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [3], "pos": [-80972, 46600, -12422.5]},
+        {"key": "robbers-gorge-bandit-14", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [3], "pos": [-80876, 46312, -12425.4]},
+        {"key": "robbers-gorge-bandit-15", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [3], "pos": [-80108, 47080, -11814.6]}
+      ]
+    },
+    {
+      "id": "eldersblood-peak",
+      "name": "Eldersblood Peak",
+      "hold": "Hjaalmarch",
+      "theme": "den",
+      "at": [-41300, 35300, 2580],
+      "reach": 2200,
+      "chests": {"c791e:Skyrim.esm": "end"},
+      "out": ["64819:Skyrim.esm", "6481a:Skyrim.esm", "6481b:Skyrim.esm", "6481c:Skyrim.esm"],
+      "wants": {"2": {"skeleton": 7, "ice-wolf": 4, "boss": "draugr-overlord"}, "3": {"spider": 6, "frost-troll": 4, "ice-wolf": 5, "boss": "frost-troll"}},
+      "seeds": [],
+      "bossBy": [-42106.6, 35160.9, 2587.7],
+      "front": {"pos": [-32061.8, 34183.8, -2163.2], "rot": [0, 0, 276.5]},
+      "spots": [
+        {"key": "eldersblood-peak-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-41876, 35300, 2653.4], "boss": true},
+        {"key": "eldersblood-peak-frost-troll-boss-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41876, 35300, 2653.4], "boss": true},
+        {"key": "eldersblood-peak-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41300, 35300, 2638.6]},
+        {"key": "eldersblood-peak-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41492, 35300, 2653.4]},
+        {"key": "eldersblood-peak-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41012, 35108, 2606.8]},
+        {"key": "eldersblood-peak-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41204, 35492, 2522.8]},
+        {"key": "eldersblood-peak-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41492, 35012, 2655.2]},
+        {"key": "eldersblood-peak-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-40820, 35684, 2498.5]},
+        {"key": "eldersblood-peak-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41012, 35396, 2492.6]},
+        {"key": "eldersblood-peak-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41588, 35588, 2521.9]},
+        {"key": "eldersblood-peak-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41012, 35684, 2502.5]},
+        {"key": "eldersblood-peak-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41684, 35300, 2653.4]},
+        {"key": "eldersblood-peak-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41300, 35684, 2508.0]},
+        {"key": "eldersblood-peak-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41396, 35492, 2525.9]},
+        {"key": "eldersblood-peak-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41108, 35492, 2511.0]},
+        {"key": "eldersblood-peak-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41492, 35204, 2653.4]},
+        {"key": "eldersblood-peak-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41012, 35300, 2512.8]},
+        {"key": "eldersblood-peak-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41588, 35876, 2496.2]},
+        {"key": "eldersblood-peak-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41300, 35300, 2638.6]},
+        {"key": "eldersblood-peak-frost-troll-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41684, 35012, 2661.5]},
+        {"key": "eldersblood-peak-frost-troll-2", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41588, 34820, 2656.3]},
+        {"key": "eldersblood-peak-frost-troll-3", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41012, 35108, 2606.8]},
+        {"key": "eldersblood-peak-frost-troll-4", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41396, 35876, 2493.9]},
+        {"key": "eldersblood-peak-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [-40916, 35492, 2493.0]}
+      ]
+    },
+    {
+      "id": "skyborn-altar",
+      "name": "Skyborn Altar",
+      "hold": "Hjaalmarch",
+      "theme": "den",
+      "at": [-5100, 48100, 360],
+      "reach": 2200,
+      "chests": {"5fa40:Skyrim.esm": "end", "8adf6:Skyrim.esm": "chest"},
+      "out": ["e4072:Skyrim.esm", "e407b:Skyrim.esm", "e407c:Skyrim.esm", "e407d:Skyrim.esm"],
+      "wants": {"1": {"ice-wraith": 3, "wisp": 2, "boss": "wispmother"}, "2": {"ice-wraith": 6, "wisp": 5, "boss": "wispmother"}, "3": {"ice-wraith": 8, "wisp": 7, "boss": "wispmother"}, "4": {"ice-wraith": 10, "wisp": 9, "boss": "wispmother"}},
+      "seeds": [[-5324.0, 48238.9, 344.0], [-5838.9, 47094.2, 361.7], [-4120.7, 47920.3, 629.0]],
+      "bossAt": [-4981.5, 48096.3, 331.3],
+      "front": {"pos": [-8234.7, 38379.3, -2965.6], "rot": [0, 0, 18.5]},
+      "spots": [
+        {"key": "skyborn-altar-wispmother-boss-1", "kind": "wispmother", "base": "23abd:Skyrim.esm", "species": "wisp", "tiers": [1, 2, 3, 4], "pos": [-4981.5, 48096.3, 359.0], "boss": true},
+        {"key": "skyborn-altar-ice-wraith-1", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-5324.0, 48238.9, 375.6]},
+        {"key": "skyborn-altar-ice-wraith-2", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-5838.9, 47094.2, 361.7]},
+        {"key": "skyborn-altar-ice-wraith-3", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-4120.7, 47920.3, 629.0]},
+        {"key": "skyborn-altar-wisp-1", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [1, 2, 3, 4], "pos": [-5100, 48292, 368.6]},
+        {"key": "skyborn-altar-wisp-2", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [1, 2, 3, 4], "pos": [-5292, 48004, 355.8]},
+        {"key": "skyborn-altar-ice-wraith-4", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-5292, 48580, 350.8]},
+        {"key": "skyborn-altar-ice-wraith-5", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-5484, 48004, 346.1]},
+        {"key": "skyborn-altar-ice-wraith-6", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-4812, 48004, 363.5]},
+        {"key": "skyborn-altar-wisp-3", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5676, 48100, 344.7]},
+        {"key": "skyborn-altar-wisp-4", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5004, 48484, 373.9]},
+        {"key": "skyborn-altar-wisp-5", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5388, 47716, 351.1]},
+        {"key": "skyborn-altar-ice-wraith-7", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [3, 4], "pos": [-5004, 48772, 353.1]},
+        {"key": "skyborn-altar-ice-wraith-8", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [3, 4], "pos": [-5580, 48292, 371.9]},
+        {"key": "skyborn-altar-wisp-6", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [3, 4], "pos": [-5484, 48580, 356.6]},
+        {"key": "skyborn-altar-wisp-7", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [3, 4], "pos": [-5676, 47908, 343.8]},
+        {"key": "skyborn-altar-ice-wraith-9", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [4], "pos": [-5484, 47524, 354.0]},
+        {"key": "skyborn-altar-ice-wraith-10", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [4], "pos": [-5676, 47620, 355.4]},
+        {"key": "skyborn-altar-wisp-8", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [4], "pos": [-5580, 48868, 349.4]},
+        {"key": "skyborn-altar-wisp-9", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [4], "pos": [-5676, 48676, 347.0]}
+      ]
+    },
+    {
+      "id": "riverside-bandit-camp",
+      "name": "Riverside Bandit Camp",
+      "hold": "Hjaalmarch",
+      "theme": "bandit",
+      "at": [-88370, 82980, -13564],
+      "reach": 2200,
+      "chests": {"10eb0c:Skyrim.esm": "end"},
+      "out": ["10eb0a:Skyrim.esm", "10eb0b:Skyrim.esm"],
+      "wants": {"2": {"bandit": 11, "boss": "bandit-chief"}},
+      "seeds": [[-88433.8, 83020.0, -13561.2], [-88305.2, 82946.5, -13567.1]],
+      "bossBy": [-88250.1, 82775.6, -13581.9],
+      "front": {"pos": [-79270.0, 84594.1, -13863.1], "rot": [0, 0, 259.2]},
+      "spots": [
+        {"key": "riverside-bandit-camp-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [-88274, 82884, -13577.9], "boss": true},
+        {"key": "riverside-bandit-camp-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88433.8, 83020.0, -13568.3]},
+        {"key": "riverside-bandit-camp-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88178, 83172, -13643.5]},
+        {"key": "riverside-bandit-camp-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-88466, 83364, -13636.9]},
+        {"key": "riverside-bandit-camp-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [-88274, 83460, -13691.6]},
+        {"key": "riverside-bandit-camp-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88370, 82596, -13254.8]},
+        {"key": "riverside-bandit-camp-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-88562, 83172, -13580.6]},
+        {"key": "riverside-bandit-camp-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [-88178, 82692, -13238.7]},
+        {"key": "riverside-bandit-camp-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [-87986, 83172, -13673.5]},
+        {"key": "riverside-bandit-camp-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88274, 82404, -13260.5]},
+        {"key": "riverside-bandit-camp-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88082, 83460, -13727.0]},
+        {"key": "riverside-bandit-camp-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-87890, 83364, -13719.5]}
+      ]
+    },
+    {
+      "id": "talking-stone-camp",
+      "name": "Talking Stone Camp",
+      "hold": "Hjaalmarch",
+      "theme": "den",
+      "at": [-70776, 22400, -5900],
+      "reach": 4600,
+      "chests": {"b5f6e:Skyrim.esm": "end", "c4e5a:Skyrim.esm": "chest"},
+      "out": ["365ab:Skyrim.esm", "4bb23:Skyrim.esm", "4bb24:Skyrim.esm", "4bb31:Skyrim.esm"],
+      "wants": {"2": {"giant": 1, "mammoth": 3, "boss": "giant"}, "3": {"giant": 2, "mammoth": 4, "boss": "giant"}},
+      "seeds": [[-67199.7, 23631.9, -6672.0], [-68364.0, 24221.9, -6655.6], [-66479.6, 23548.3, -6718.5]],
+      "bossAt": [-72285.0, 22582.1, -5332.4],
+      "front": {"pos": [-71530.7, 13525.3, -5115.4], "rot": [0, 0, 355.2]},
+      "spots": [
+        {"key": "talking-stone-camp-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [2, 3], "pos": [-72285.0, 22582.1, -5317.9], "boss": true},
+        {"key": "talking-stone-camp-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [2, 3], "pos": [-67199.7, 23631.9, -6662.0]},
+        {"key": "talking-stone-camp-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-68364.0, 24221.9, -6655.6]},
+        {"key": "talking-stone-camp-mammoth-2", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-66479.6, 23548.3, -6705.4]},
+        {"key": "talking-stone-camp-mammoth-3", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-70872, 22112, -5491.9]},
+        {"key": "talking-stone-camp-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [-70776, 22496, -5482.1]},
+        {"key": "talking-stone-camp-mammoth-4", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [3], "pos": [-70968, 22304, -5471.2]}
+      ]
+    },
+    {
+      "id": "yorgrim-overlook",
+      "name": "Yorgrim Overlook",
+      "hold": "The Pale",
+      "theme": "barrow",
+      "at": [94400, 53300, -3546],
+      "reach": 2200,
+      "chests": {"c332e:Skyrim.esm": "end"},
+      "out": ["9db20:Skyrim.esm", "9db29:Skyrim.esm"],
+      "wants": {"1": {"skeleton": 6}, "2": {"skeleton": 11, "boss": "draugr-overlord"}},
+      "seeds": [[94843.0, 53404.5, -3545.9], [93926.3, 53420.7, -3545.9]],
+      "bossBy": [94424.8, 53799.3, -3546.2],
+      "front": {"pos": [85354.7, 49856.0, -6526.7], "rot": [0, 0, 68.1]},
+      "spots": [
+        {"key": "yorgrim-overlook-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [94400, 53492, -3535.9], "boss": true},
+        {"key": "yorgrim-overlook-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94843.0, 53404.5, -3486.9]},
+        {"key": "yorgrim-overlook-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [93926.3, 53420.7, -3544.2]},
+        {"key": "yorgrim-overlook-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94496, 53300, -3537.9]},
+        {"key": "yorgrim-overlook-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94592, 53012, -3554.0]},
+        {"key": "yorgrim-overlook-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94208, 53108, -3542.8]},
+        {"key": "yorgrim-overlook-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94208, 52628, -3620.5]},
+        {"key": "yorgrim-overlook-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94304, 53300, -3537.2]},
+        {"key": "yorgrim-overlook-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94112, 53300, -3539.7]},
+        {"key": "yorgrim-overlook-skeleton-9", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94208, 52820, -3602.5]},
+        {"key": "yorgrim-overlook-skeleton-10", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94016, 52724, -3611.4]},
+        {"key": "yorgrim-overlook-skeleton-11", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94688, 53300, -3542.7]}
+      ]
+    },
+    {
+      "id": "stonehill-bluff",
+      "name": "Stonehill Bluff",
+      "hold": "The Pale",
+      "theme": "den",
+      "at": [17300, 43900, -1700],
+      "reach": 3300,
+      "chests": {"88ff1:Skyrim.esm": "end", "88ff0:Skyrim.esm": "chest"},
+      "out": ["45d5d:Skyrim.esm", "88ff2:Skyrim.esm"],
+      "wants": {"3": {"giant": 3, "boss": "giant"}},
+      "seeds": [[18170.3, 40812.0, -2583.1]],
+      "bossAt": [17726.0, 44454.3, -1659.9],
+      "front": {"pos": [18410.7, 32234.7, -2501.3], "rot": [0, 0, 356.8]},
+      "spots": [
+        {"key": "stonehill-bluff-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17726.0, 44454.3, -1652.4], "boss": true},
+        {"key": "stonehill-bluff-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [18170.3, 40812.0, -2587.2]},
+        {"key": "stonehill-bluff-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17300, 43900, -1673.7]},
+        {"key": "stonehill-bluff-giant-3", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17492, 43804, -1682.0]}
+      ]
+    },
+    {
+      "id": "red-road-pass",
+      "name": "Red Road Pass",
+      "hold": "The Pale",
+      "theme": "bandit",
+      "at": [21305, 80094, -10229],
+      "reach": 2200,
+      "chests": {"79b1e:Skyrim.esm": "end"},
+      "out": ["458bd:Skyrim.esm", "458e9:Skyrim.esm"],
+      "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}},
+      "seeds": [[21304.6, 80094.3, -10229.1], [21158.7, 81366.6, -10293.6]],
+      "bossBy": [20659.1, 79721.0, -10283.5],
+      "front": {"pos": [12043.3, 81976.4, -10538.4], "rot": [0, 0, 103.0]},
+      "spots": [
+        {"key": "red-road-pass-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [20633, 79998, -10292.0], "boss": true},
+        {"key": "red-road-pass-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21304.6, 80094.3, -10236.3]},
+        {"key": "red-road-pass-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21158.7, 81366.6, -10270.4]},
+        {"key": "red-road-pass-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [21305, 80286, -10236.8]},
+        {"key": "red-road-pass-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2], "pos": [21017, 80094, -10260.3]},
+        {"key": "red-road-pass-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21017, 80286, -10256.4]},
+        {"key": "red-road-pass-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [21017, 79806, -10256.4]},
+        {"key": "red-road-pass-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [21497, 80190, -10226.9]},
+        {"key": "red-road-pass-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [21497, 80382, -10230.2]},
+        {"key": "red-road-pass-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [20825, 80094, -10274.7]},
+        {"key": "red-road-pass-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [21113, 80478, -10244.9]},
+        {"key": "red-road-pass-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [21977, 79902, -10195.7]}
+      ]
+    },
+    {
+      "id": "windward-ruins",
+      "name": "Windward Ruins",
+      "hold": "The Pale",
+      "theme": "bandit",
+      "at": [19350, 93300, -11843],
+      "reach": 2200,
+      "chests": {"6cf9d:Skyrim.esm": "end"},
+      "out": ["6cf9f:Skyrim.esm", "6cfa0:Skyrim.esm"],
+      "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}},
+      "seeds": [[19228.9, 93563.0, -11843.0], [19462.7, 93712.9, -11843.0]],
+      "bossBy": [19247.3, 93811.0, -11847.8],
+      "front": {"pos": [19328.6, 102485.3, -12901.3], "rot": [0, 0, 180.5]},
+      "spots": [
+        {"key": "windward-ruins-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [19254, 93876, -11722.2], "boss": true},
+        {"key": "windward-ruins-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19228.9, 93563.0, -11848.9]},
+        {"key": "windward-ruins-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19462.7, 93712.9, -11845.8]},
+        {"key": "windward-ruins-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [19542, 93492, -11524.2]},
+        {"key": "windward-ruins-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2], "pos": [19542, 93012, -11815.0]},
+        {"key": "windward-ruins-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19254, 93108, -11792.4]},
+        {"key": "windward-ruins-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [19734, 93492, -11543.4]},
+        {"key": "windward-ruins-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [19446, 93300, -11851.5]},
+        {"key": "windward-ruins-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [19638, 93684, -11612.0]},
+        {"key": "windward-ruins-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [19350, 93492, -11527.4]},
+        {"key": "windward-ruins-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [18966, 93588, -11647.1]},
+        {"key": "windward-ruins-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [19638, 93204, -11841.5]}
+      ]
+    },
+    {
+      "id": "helas-folly",
+      "name": "Hela's Folly",
+      "hold": "The Pale",
+      "theme": "den",
+      "at": [51458, 122100, -13911],
+      "reach": 4400,
+      "chests": {"54375:Skyrim.esm": "end", "5435d:Skyrim.esm": "chest"},
+      "out": [],
+      "wants": {"1": {"mudcrab": 5, "argonian-bandit": 1}, "2": {"slaughterfish": 5, "bandit": 1, "boss": "bandit-chief"}, "3": {"slaughterfish": 6, "bandit": 1, "horker": 6, "boss": "bandit-chief"}, "4": {"slaughterfish": 8, "bandit": 1, "horker": 9, "boss": "bandit-chief"}},
+      "seeds": [],
+      "bossBy": [51458.4, 121957.9, -13911.4],
+      "front": {"pos": [60458.7, 122112.0, -13942.2], "rot": [0, 0, 269.9]},
+      "spots": [
+        {"key": "helas-folly-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2, 3, 4], "pos": [51458, 122100, -13903.1], "boss": true},
+        {"key": "helas-folly-mudcrab-1", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51554, 122100, -13897.7]},
+        {"key": "helas-folly-mudcrab-2", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51554, 121716, -13961.0]},
+        {"key": "helas-folly-mudcrab-3", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51170, 121908, -13930.8]},
+        {"key": "helas-folly-mudcrab-4", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51362, 121716, -13978.1]},
+        {"key": "helas-folly-mudcrab-5", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51842, 122388, -13839.3]},
+        {"key": "helas-folly-argonian-bandit-1", "kind": "argonian-bandit", "base": "c3c9f:Skyrim.esm", "species": "argonian", "tiers": [1], "pos": [50978, 122292, -13930.2]},
+        {"key": "helas-folly-slaughterfish-1", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50114, 122100, -14120.0]},
+        {"key": "helas-folly-slaughterfish-2", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50978, 120852, -14120.0]},
+        {"key": "helas-folly-slaughterfish-3", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50210, 122484, -14120.0]},
+        {"key": "helas-folly-slaughterfish-4", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50498, 123060, -14120.0]},
+        {"key": "helas-folly-slaughterfish-5", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [51554, 123348, -14120.0]},
+        {"key": "helas-folly-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2, 3, 4], "pos": [51650, 122196, -13894.5]},
+        {"key": "helas-folly-slaughterfish-6", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [3, 4], "pos": [50306, 121620, -14120.0]},
+        {"key": "helas-folly-horker-1", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51746, 122484, -13872.3]},
+        {"key": "helas-folly-horker-2", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51266, 121812, -13954.5]},
+        {"key": "helas-folly-horker-3", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51170, 122580, -13945.8]},
+        {"key": "helas-folly-horker-4", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51458, 121812, -13939.6]},
+        {"key": "helas-folly-horker-5", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51362, 122676, -13926.9]},
+        {"key": "helas-folly-horker-6", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51554, 122484, -13902.0]},
+        {"key": "helas-folly-slaughterfish-7", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [4], "pos": [51266, 123444, -14120.0]},
+        {"key": "helas-folly-slaughterfish-8", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [4], "pos": [50210, 121332, -14120.0]},
+        {"key": "helas-folly-horker-7", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [50882, 121812, -14016.3]},
+        {"key": "helas-folly-horker-8", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [51074, 121908, -13949.4]},
+        {"key": "helas-folly-horker-9", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [50978, 122388, -13940.3]}
+      ]
+    },
+    {
+      "id": "tumble-arch-pass",
+      "name": "Tumble Arch Pass",
+      "hold": "The Pale",
+      "theme": "den",
+      "at": [67430, 30700, -7100],
+      "reach": 2800,
+      "chests": {"16421:Skyrim.esm": "end"},
+      "out": ["163ff:Skyrim.esm", "46731:Skyrim.esm"],
+      "wants": {"2": {"snow-sabre-cat": 3, "ice-wolf": 5, "snow-bear": 2, "boss": "snow-bear"}, "3": {"snow-sabre-cat": 5, "ice-wolf": 7, "snow-bear": 3, "boss": "snow-bear"}},
+      "seeds": [[67430, 30910, -7153]],
+      "bossBy": [68817.0, 29984.9, -7047.8],
+      "front": {"pos": [77342.5, 33981.0, -8265.0], "rot": [0, 0, 245.8]},
+      "spots": [
+        {"key": "tumble-arch-pass-snow-bear-boss-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [68774, 30124, -7056.1], "boss": true},
+        {"key": "tumble-arch-pass-snow-sabre-cat-1", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67430, 30910, -7148.2]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-2", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67622, 30316, -6995.8]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-3", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67334, 30700, -7104.4]},
+        {"key": "tumble-arch-pass-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67142, 30604, -7083.0]},
+        {"key": "tumble-arch-pass-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67430, 30412, -7010.6]},
+        {"key": "tumble-arch-pass-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [66950, 30412, -6982.6]},
+        {"key": "tumble-arch-pass-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67142, 30412, -6982.1]},
+        {"key": "tumble-arch-pass-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67430, 31180, -7180.1]},
+        {"key": "tumble-arch-pass-snow-bear-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [67238, 30988, -7138.5]},
+        {"key": "tumble-arch-pass-snow-bear-2", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [66950, 30892, -7112.5]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-4", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [3], "pos": [67622, 30988, -7160.0]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-5", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [3], "pos": [67142, 30796, -7111.3]},
+        {"key": "tumble-arch-pass-ice-wolf-6", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [67238, 31180, -7161.2]},
+        {"key": "tumble-arch-pass-ice-wolf-7", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [67526, 30604, -7057.5]},
+        {"key": "tumble-arch-pass-snow-bear-3", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [3], "pos": [66758, 30796, -7114.7]}
+      ]
+    },
+    {
+      "id": "blizzard-rest",
+      "name": "Blizzard Rest",
+      "hold": "The Pale",
+      "theme": "den",
+      "at": [38921, 38885, -8581],
+      "reach": 2800,
+      "chests": {"c899c:Skyrim.esm": "end"},
+      "out": ["34165:Skyrim.esm", "34167:Skyrim.esm", "34168:Skyrim.esm"],
+      "wants": {"3": {"giant": 2, "mammoth": 1, "boss": "giant"}},
+      "seeds": [[39199.4, 37333.4, -9298.8], [39988.8, 37792.4, -9302.0]],
+      "bossAt": [38920.6, 38885.2, -8581.1],
+      "front": {"pos": [40768.0, 47445.3, -8781.3], "rot": [0, 0, 192.2]},
+      "spots": [
+        {"key": "blizzard-rest-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [38920.6, 38885.2, -8581.5], "boss": true},
+        {"key": "blizzard-rest-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [39199.4, 37333.4, -9289.0]},
+        {"key": "blizzard-rest-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [39988.8, 37792.4, -9274.2]},
+        {"key": "blizzard-rest-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [3], "pos": [38633, 38885, -8550.2]}
+      ]
+    },
+    {
+      "id": "falkreath-watchtower",
+      "name": "Falkreath Watchtower",
+      "hold": "Falkreath",
+      "theme": "warlock",
+      "at": [-35219, -72845, 1461],
+      "reach": 2200,
+      "chests": {"9868d:Skyrim.esm": "end"},
+      "out": ["9868c:Skyrim.esm"],
+      "wants": {"1": {"skeleton": 6}, "2": {"skeleton": 7, "ghost": 4, "boss": "ghost"}, "3": {"skeleton": 8, "ghost": 7, "boss": "necromancer"}},
+      "seeds": [],
+      "bossBy": [-35249.2, -72989.6, 1449.8],
+      "front": {"pos": [-36787.8, -63852.9, 699.9], "rot": [0, 0, 169.7]},
+      "spots": [
+        {"key": "falkreath-watchtower-ghost-boss-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2], "pos": [-35123, -73037, 1471.5], "boss": true},
+        {"key": "falkreath-watchtower-necromancer-boss-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [3], "pos": [-35123, -73037, 1471.5], "boss": true},
+        {"key": "falkreath-watchtower-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35123, -72941, 1053.3]},
+        {"key": "falkreath-watchtower-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -72653, 731.6]},
+        {"key": "falkreath-watchtower-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35123, -72557, 1389.9]},
+        {"key": "falkreath-watchtower-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -72845, 1474.9]},
+        {"key": "falkreath-watchtower-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35315, -73037, 862.8]},
+        {"key": "falkreath-watchtower-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -73229, 461.0]},
+        {"key": "falkreath-watchtower-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2, 3], "pos": [-35507, -72845, 703.0]},
+        {"key": "falkreath-watchtower-ghost-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35027, -72749, 1143.9]},
+        {"key": "falkreath-watchtower-ghost-2", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35411, -72653, 723.6]},
+        {"key": "falkreath-watchtower-ghost-3", "kind": "ghost", "base": "e77da:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35507, -73229, 443.9]},
+        {"key": "falkreath-watchtower-ghost-4", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35411, -72557, 1499.8]},
+        {"key": "falkreath-watchtower-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [3], "pos": [-35507, -72461, 740.1]},
+        {"key": "falkreath-watchtower-ghost-5", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35795, -73229, 396.8]},
+        {"key": "falkreath-watchtower-ghost-6", "kind": "ghost", "base": "e77da:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35507, -73037, 724.6]},
+        {"key": "falkreath-watchtower-ghost-7", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35987, -72557, 678.7]}
+      ]
+    },
+    {
+      "id": "evergreen-grove",
+      "name": "Evergreen Grove",
+      "hold": "Falkreath",
+      "theme": "den",
+      "at": [-51000, -68100, -900],
+      "reach": 2200,
+      "chests": {"9460de:Thornswood-Content.esp": "end"},
+      "out": ["2c79d:Skyrim.esm", "2c79e:Skyrim.esm"],
+      "wants": {"1": {"timber-wolf": 6}, "2": {"timber-wolf": 10, "boss": "bear"}, "3": {"spriggan": 7, "boss": "spriggan-matron"}},
+      "seeds": [[-50074.9, -68564.9, -840.8]],
+      "bossAt": [-51799.0, -68364.7, -954.5],
+      "made": {"base": "20667:Skyrim.esm", "cell": "9be0:Skyrim.esm", "pos": [-51559, -68565, -957.5], "turn": 130},
+      "front": {"pos": [-60368.3, -67425.7, -452.2], "rot": [0, 0, 96.3]},
+      "spots": [
+        {"key": "evergreen-grove-bear-boss-1", "kind": "bear", "base": "23a8a:Skyrim.esm", "species": "bear", "tiers": [2], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
+        {"key": "evergreen-grove-spriggan-matron-boss-1", "kind": "spriggan-matron", "base": "f3905:Skyrim.esm", "species": "sprigganmatron", "tiers": [3], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
+        {"key": "evergreen-grove-timber-wolf-1", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50074.9, -68564.9, -835.2]},
+        {"key": "evergreen-grove-timber-wolf-2", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50904, -68196, -1007.0]},
+        {"key": "evergreen-grove-timber-wolf-3", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51096, -68004, -1009.0]},
+        {"key": "evergreen-grove-timber-wolf-4", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51096, -68196, -1002.9]},
+        {"key": "evergreen-grove-timber-wolf-5", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50904, -67716, -1023.9]},
+        {"key": "evergreen-grove-timber-wolf-6", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51288, -67908, -1008.7]},
+        {"key": "evergreen-grove-timber-wolf-7", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50712, -67908, -1030.7]},
+        {"key": "evergreen-grove-timber-wolf-8", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50712, -68100, -1031.2]},
+        {"key": "evergreen-grove-timber-wolf-9", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-51000, -68388, -983.5]},
+        {"key": "evergreen-grove-timber-wolf-10", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50904, -67908, -1022.0]},
+        {"key": "evergreen-grove-spriggan-1", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-50074.9, -68564.9, -835.2]},
+        {"key": "evergreen-grove-spriggan-2", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -68292, -994.6]},
+        {"key": "evergreen-grove-spriggan-3", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51192, -68388, -978.4]},
+        {"key": "evergreen-grove-spriggan-4", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -68100, -1008.7]},
+        {"key": "evergreen-grove-spriggan-5", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-50808, -68100, -1015.7]},
+        {"key": "evergreen-grove-spriggan-6", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51288, -67908, -1008.7]},
+        {"key": "evergreen-grove-spriggan-7", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -67812, -1018.9]}
+      ]
+    }
+  ]
+},
 "dungeon-people.json":{
   "about": "People a dungeon needs that Skyrim has no record of (#9578, scripts/mods/dungeon_copies.py, PEOPLE OF ITS OWN). A row's key is its record's editor id, which its form id is worked out from, so a key is never changed. as is one of Skyrim's own people or leveled lists: whose face, race, fighting, health and factions the game gives them, picked for each one that stands. name, outfit and carries (item, how many) are their own; a creature has neither outfit nor carries and keeps what it is made after has (#9579). dressedAs is the form id of an animal's own record, by which a Hunter dresses its body as they do the animal it is made after (game/gamemode/scripted-activators.ts). loot is what their body always holds besides its pile (game/gamemode/dungeon-loot.ts, PLACE_GOODS). outfits are sets of armour Skyrim has no outfit of. The tier table (dungeon-tiers.json) names a row by its key where it names a base of Skyrim's.",
   "outfits": {

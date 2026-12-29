@@ -2203,6 +2203,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       try { loot.uniquesTick(players.map(function (p) { return p.id; }), now); }
       catch (e) { dlog('could not look after the one-of-a-kind things:', String(e && e.message || e)); }
     }
+    // Who is at an outdoor camp (dungeon-camps.ts), before what glows for them.
+    var camps = g.__thornswoodDungeonCamps;
+    if (camps) camps.look(players);
     if (loot && loot.showGlow) loot.showGlow(players);
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;

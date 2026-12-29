@@ -1956,6 +1956,21 @@ issue where the card did.
   the Merchant's Guild traders and no new kind of NPC is added, for this
   quest only.** (q-9578-white-river-quest) 27 Dec 2026,
   [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
+- **An outdoor camp with tiers follows the dungeon rules on the real ground,
+  with no copies.** The dungeon panel comes up as you come near an active
+  camp, and you pick the tier there; a resting camp is empty. The easiest
+  tier's enemies stand there, and a higher tier brings more and makes all of
+  them tougher. A second party fights at the same tier and shares the loot;
+  after a clear the camp rests until its turn comes.
+  (q-9587-outdoor-tiers-2, q-9587-camp-passing) 27 Dec 2026,
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **The people inside a dungeon when it is cleared keep its loot until they
+  leave.** For anybody who comes after, it is resting.
+  (q-9587-loot-after-clear) 27 Dec 2026,
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **Anybody may join a tier 4 fight that has 3 or more people in it.**
+  Starting one still takes 3 or more of one party. (q-9587-tier4-join) 27
+  Dec 2026, [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
 
 ### Fallen cities, and the Legends in them
 

@@ -44,7 +44,12 @@
 
   CLEARED. A tier of a place is cleared when everything that fights in that
   tier's rooms is dead. The place goes inactive at once when that tier's end
-  chest has paid too, and otherwise as the last person walks out. While
+  chest has paid too, and otherwise as the last person walks out. Whoever is
+  inside when it does keeps what they won until they leave: its chests and its
+  dead go on paying them (pays), and nothing stands up again round them. To
+  anybody who comes after it is an inactive dungeon (Patrick, 27 Dec 2026, A
+  on q-9587-loot-after-clear: until then every chest but the end one, and
+  every body not searched yet, was gone in the moment of the win). While
   somebody is in another of its tiers it waits for them. A place left
   uncleared goes inactive rest.leftMinutes after the last person leaves, and
   so does one whose last person lost their connection, so they can come back
@@ -66,6 +71,12 @@
   (Patrick, 27 Dec 2026: "the chests and enimes all refuill upon a dungeon
   reopening"). The
   rooms of a Legend that was cleared stay as the clear left them (#8112).
+
+  AN OUTDOOR CAMP (#9587, dungeon-camps.ts) is a place of one room that is no
+  room of the world: that block says who fights there, who is at it, and
+  switches its enemies. Whoever only passes a camp nobody has taken on keeps
+  its clock standing still and it from turning, as anybody does, and leaves it
+  as it was.
 
   A built dungeon an admin turned on (dungeons.ts) keeps its own cooldown,
   so a room it runs is left out here.
@@ -145,6 +156,11 @@
 
   function entry() { return g.__thornswoodDungeonEntry || null; }
   function loot() { return g.__thornswoodDungeonLoot || null; }
+  /* The camps block when the room is an outdoor camp, else null. */
+  function campOf(room) {
+    var c = g.__thornswoodDungeonCamps;
+    return c && c.has(room) ? c : null;
+  }
   /* Whether a room is in a Legend that was cleared, which stays as the clear left it. */
   function legendDone(room) {
     var l = g.__thornswoodLegends;
@@ -155,6 +171,8 @@
   var FIGHTS = { enemy: true, animal: true };
   var fightersByRoom = null;
   function fightersIn(room) {
+    var camps = campOf(room);
+    if (camps) return camps.fighters(room);
     if (!fightersByRoom) {
       fightersByRoom = {};
       var data = null;
@@ -184,6 +202,7 @@
   var placeOfRoom = {};
   var tierPlaceOf = null;
   function tierPlaceParts(room) {
+    if (campOf(room)) { var own = {}; own[lower(room)] = true; return [own]; }
     if (!tierPlaceOf) {
       tierPlaceOf = {};
       var l = loot(), places = (l && l.TIER_PLACES) || [];
@@ -211,7 +230,7 @@
     (parts || []).forEach(function (part) { Object.keys(part).forEach(function (c) { rooms[c] = true; }); });
     if (!Object.keys(rooms).length) { placeOfRoom[room] = null; return null; }
     var place = { key: keyOf(parts), rooms: rooms, parts: parts,
-      plain: !Object.keys(rooms).some(function (c) { return fightersIn(c).length > 0; }) };
+      camp: !!campOf(room), plain: !campOf(room) && !Object.keys(rooms).some(function (c) { return fightersIn(c).length > 0; }) };
     Object.keys(rooms).forEach(function (c) { placeOfRoom[c] = place; });
     return place;
   }
@@ -250,7 +269,8 @@
   function validPlace(p) {
     return p && typeof p.active === 'boolean' && Number.isSafeInteger(p.left) && p.left >= 0 &&
       Number.isSafeInteger(p.until) && p.until >= 0 && typeof p.visited === 'boolean' &&
-      Number.isSafeInteger(p.lastOut) && p.lastOut >= 0 && (p.held === undefined || Number.isSafeInteger(p.held) && p.held > 0);
+      Number.isSafeInteger(p.lastOut) && p.lastOut >= 0 && (p.held === undefined || Number.isSafeInteger(p.held) && p.held > 0) &&
+      (p.looters === undefined || Array.isArray(p.looters) && p.looters.every(function (n) { return Number.isSafeInteger(n) && n > 0; }));
   }
   (function load() {
     var fs = null;
@@ -311,6 +331,9 @@
       var cell = '';
       try { cell = lower(mp.get(id, 'worldOrCellDesc')); } catch (e2) { return; }
       if (cell) (by[cell] = by[cell] || []).push(id);
+      // Outdoors, the camp they are at is a room they are in too.
+      var camps = g.__thornswoodDungeonCamps, at = camps ? camps.roomAt(id) : '';
+      if (at) (by[at] = by[at] || []).push(id);
     });
     return by;
   }
@@ -355,7 +378,7 @@
     if (!endPaid[partKey(place, i)] || builtRuns(place) || !isDown(place.parts[i])) return;
     var where = whoIsWhere();
     var others = place.parts.some(function (part, n) { return n !== i && peopleIn(part, where).length > 0; });
-    if (!others) { stateOf(place).visited = true; rest(place, Date.now(), 'it was cleared'); }
+    if (!others) { stateOf(place).visited = true; rest(place, Date.now(), 'it was cleared', undefined, peopleIn(place.rooms, where)); }
   }
   /* A part whose end chest stands outside its rooms and has not paid (dungeon-loot.ts, CHEST_ROOMS): people walk out to open it. */
   function chestOutside(place, i) {
@@ -386,15 +409,18 @@
       });
     });
   }
+  function profileOf(id) { return Number(mp.get(id, 'profileId')) || 0; }
   /*
     Switches off everything that fights in a place, each with its mark. One
     that has its mark is off here already, and keeps it. One that ran from its
     last fight (npc-fight-world.ts) is off for that alone, and comes back on.
+    bodies leaves the dead lying: those who cleared the place are inside still.
   */
-  function switchOff(place) {
+  function switchOff(place, bodies) {
+    if (place.camp) { campOf(place.key).shut(place.key, bodies); return; }
     eachFighter(place.rooms, function (id) {
       try {
-        if (mp.get(id, MARK)) return;
+        if (mp.get(id, MARK) || bodies && mp.get(id, 'isDead') === true) return;
         var ran = g.__thornswoodNpcFight;
         mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true && !(ran && ran.isGone(id)) });
         mp.set(id, 'isDisabled', true);
@@ -403,21 +429,34 @@
   }
   /*
     Puts a place to rest for ms at least: rest.restMinutes, or nothing for one
-    put down only for its hold's share. Said only of a place somebody was in
+    put down only for its hold's share. winners: the people inside who cleared
+    it, whose loot stays until they leave. Said only of a place somebody was in
     (#10742): the rest take turns all day with nobody there to notice.
   */
-  function rest(place, now, why, ms) {
-    var s = stateOf(place), entered = s.visited;
-    switchOff(place);
+  function rest(place, now, why, ms, winners) {
+    var s = stateOf(place), entered = s.visited, looters = (winners || []).map(profileOf).filter(function (p) { return p > 0; });
+    if (looters.length) s.looters = looters;
+    switchOff(place, looters.length > 0);
     s.active = false; s.until = now + (ms === undefined ? SETTINGS.restMs : ms); s.left = 0; s.visited = false; s.lastOut = 0; delete s.held;
     forgetPaid(place);
     save(now);
     if (entered) dlog(place.key, 'rests:', why);
   }
+  /* Those who cleared the place and are inside still; the last of them out takes the rest of it with them. */
+  function lootersLeft(place, s, where) {
+    var here = peopleIn(place.rooms, where).map(profileOf);
+    var stay = s.looters.filter(function (p) { return here.indexOf(p) >= 0; });
+    if (stay.length === s.looters.length) return false;
+    if (stay.length) s.looters = stay;
+    else { delete s.looters; switchOff(place, false); }
+    return true;
+  }
   function wake(place, now) {
     var s = stateOf(place), fills = {};
+    if (s.looters) { delete s.looters; switchOff(place, false); }
     place.waking = true;
-    eachFighter(place.rooms, function (id, row) {
+    if (place.camp) campOf(place.key).open(place.key);
+    else eachFighter(place.rooms, function (id, row) {
       try {
         var mark = mp.get(id, MARK);
         if (!mark) return;
@@ -435,8 +474,8 @@
     if (l && typeof l.opened === 'function') l.opened(fills);
     s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held; delete s.down;
     forgetPaid(place);
-    s.puzzles = true;
-    puzzlesBack(place, s);
+    // An outdoor camp has no rooms to put back.
+    if (!place.camp) { s.puzzles = true; puzzlesBack(place, s); }
     save(now);
   }
   /*
@@ -459,7 +498,7 @@
   /* Whether this room's place puts it back as it opens again (a built dungeon as a run is made, dungeons.ts), so what is broken there waits for that (dungeon-loot.ts). */
   function putsBack(cell) {
     var place = ok ? placeFor(cell) : null;
-    return !!place && !place.plain;
+    return !!place && !place.plain && !place.camp;
   }
   /* The same for these rooms alone. Answers whether it was done. */
   function roomsBack(rooms) {
@@ -563,9 +602,11 @@
         place.looked = true;
         // Every one is shut down, and this one was not closed yet: new in a release, or the server stopped while they closed.
         if (s.active && isOff(place.key)) rest(place, now, 'staff shut every one down', 0);
-        else if (!s.active) switchOff(place);
+        else if (!s.active) switchOff(place, !!s.looters);
       }
+      if (s.looters && lootersLeft(place, s, where)) changed = true;
       if (!s.active) return;
+      if (people.length && place.camp && !campOf(place.key).begun(place.key)) return;
       if (people.length) {
         if (!s.visited || s.lastOut) changed = true;
         s.visited = true; s.lastOut = 0; place.people = people;
@@ -627,9 +668,27 @@
       if (ok && place && !place.plain && !isOff(place.key) && !stateOf(place).active) wake(place, Date.now());
     });
   }
-  /* The room of one that fights, as the catalogue places it, or '' for anybody else. */
+  /* Whether a room's chests and bodies pay this person: it is active, or they cleared it and have not left. */
+  function pays(cell, actorId) {
+    if (isActive(cell)) return true;
+    var place = ok ? placeFor(cell) : null, s = place && places[place.key];
+    return !!(s && s.looters && s.looters.indexOf(profileOf(actorId)) >= 0);
+  }
+  /* A camp's enemies are all there, once each start: they stand as its place does. */
+  function campReady(room) {
+    if (!ok) return;
+    delete placeOfRoom[lower(room)];
+    var place = placeFor(room), s = stateOf(place), camps = campOf(room);
+    if (s.active === camps.isOpen(room)) return;
+    place.waking = true;
+    if (s.active) camps.open(room); else camps.shut(room, !!s.looters);
+    place.waking = false;
+  }
+  /* The room of one that fights, as the catalogue or its camp places it, or '' for anybody else. */
   var roomOfRef = null;
   function roomOfFighter(actorId) {
+    var camps = g.__thornswoodDungeonCamps, camp = camps && camps.roomOfActor(actorId);
+    if (camp) return camp;
     if (!roomOfRef) {
       roomOfRef = {};
       fightersIn('');
@@ -702,10 +761,11 @@
   /* A death in a room: when it leaves the tier down and its end chest has paid, the place rests. */
   function onDeath(actorId) {
     try { openWayOut(actorId); } catch (e) { dlog('no way out opened:', String(e && e.message || e)); }
-    var work = g.__thornswoodMagicForOthers, casts = !!(work && work.castAnywhere());
+    var camps = g.__thornswoodDungeonCamps, work = g.__thornswoodMagicForOthers, casts = !!(work && work.castAnywhere());
+    if (camps) camps.noteDeath(actorId);
     if (!ok || (!casts && !Object.keys(endPaid).length)) return;
     var cell = '';
-    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return; }
+    try { cell = camps && camps.roomOfActor(actorId) || mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return; }
     var place = placeFor(cell);
     if (!place || place.plain || !stateOf(place).active) return;
     var i = partOf(place, cell);
@@ -739,6 +799,7 @@
   }
   /* The name and hold of a place: the tier table's for one with a pick of tiers, else its first room's that has one. */
   function wordsOf(place) {
+    if (place.camp) { var camp = campOf(place.key).placeOf(place.key); return { name: camp.name, hold: camp.hold.replace(/^the /, 'The ') }; }
     var l = loot(), named = ((l && l.TIER_PLACES) || []).filter(function (p) {
       return (p.cells || []).some(function (c) { return place.rooms[lower(c)]; });
     })[0];
@@ -751,6 +812,7 @@
     return out;
   }
   function tiersOf(place) {
+    if (place.camp) return campOf(place.key).placeOf(place.key).tiers.slice();
     var l = loot(), tiers = {};
     Object.keys(place.rooms).forEach(function (c) { var t = l && l.tierOf ? Number(l.tierOf(c)) || 0 : 0; if (t) tiers[t] = true; });
     return Object.keys(tiers).map(Number).sort();
@@ -783,7 +845,7 @@
     many may be, Legends, built ones and shut ones left out of both.
   */
   function staffRows() {
-    var now = Date.now(), l = loot(), o = g.__thornswoodDungeonOmens, where = whoIsWhere(), active = 0, byHold = counted(foundPlaces());
+    var now = Date.now(), l = loot(), o = g.__thornswoodDungeonOmens, where = whoIsWhere(), active = 0, byHold = counted(foundPlaces()), camps = g.__thornswoodDungeonCamps;
     Object.keys(byHold).forEach(function (h) { active += byHold[h].filter(function (p) { return stateOf(p).active; }).length; });
     var rows = targets().map(function (t) {
       var place = t.place, name = targetName(t), open = isOpen(t), off = isOff(t.key), rooms = {}, until;
@@ -796,7 +858,7 @@
         omen: place && o ? o.omenOf(t.key) : null, omens: place && o && !t.built.length ? o.fits(place) : [] };
     });
     rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
-    return { rows: rows, finding: !toFind || toFind.length > 0, active: active, of: SETTINGS.activeAtOnce,
+    return { rows: rows, finding: !toFind || toFind.length > 0 || !!camps && camps.coming(), active: active, of: SETTINGS.activeAtOnce,
       activeMinutes: SETTINGS.activeMs / 60000, restMinutes: SETTINGS.restMs / 60000, leftMinutes: SETTINGS.leftMs / 60000,
       runs: l && l.TIER1_RUNS || 0, allShut: !!allShut, off: !ok, omens: o ? Object.keys(o.KINDS).map(function (k) { return [k, o.KINDS[k].name]; }) : [] };
   }
@@ -944,7 +1006,7 @@
   }, TICK_MS);
 
   g.__thornswoodDungeonRest = {
-    isActive: isActive, isAway: isAway, holdsDown: holdsDown, questsOf: questsOf, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier, roomsBack: roomsBack, putsBack: putsBack,
+    isActive: isActive, pays: pays, campReady: campReady, isAway: isAway, holdsDown: holdsDown, questsOf: questsOf, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier, roomsBack: roomsBack, putsBack: putsBack,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
     openPlaces: openPlaces, found: function () { return !!toFind && !toFind.length; },
     inside: function (cell) { var p = placeFor(cell); return !!p && peopleIn(p.rooms, whoIsWhere()).length > 0; },

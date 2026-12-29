@@ -19,6 +19,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [The door asks first](#the-door-asks-first)
 - [Active and resting](#active-and-resting)
 - [A pick of tiers](#a-pick-of-tiers)
+- [Outdoor camps](#outdoor-camps)
 - [Three tier 1 runs](#three-tier-1-runs)
 - [By the roads](#by-the-roads)
 - [How many go in](#how-many-go-in)
@@ -80,6 +81,10 @@ other door, with no panel.
   fights in that tier is dead. It does so at once when that tier's end chest
   has paid as well, and otherwise as the last person walks out. While
   somebody is in another of its tiers, it waits for them.
+- The people inside when it was cleared keep its loot until they leave: the
+  other chests and the bodies still pay them, and nothing stands up. For
+  anybody who comes in after, it is resting (Patrick, 27 December 2026,
+  #9587).
 - When people leave without clearing it, or the last one inside loses
   their connection, it rests five minutes later. Kilkreath's end chest
   stands outside on the balcony, so people who cleared it have those five
@@ -271,6 +276,43 @@ stood and guards the end chest behind him, and the Legend is cleared when
 nothing is left standing there either (Patrick's answer A on 13 December
 2026).
 
+## Outdoor camps
+
+Sixteen of the designer's places stand in the open, with no door: Hamvir's
+Rest, Kjenstag Ruins, Robber's Gorge, Eldersblood Peak, Skyborn Altar,
+Riverside Bandit Camp, Talking Stone Camp, Yorgrim Overlook, Stonehill
+Bluff, Red Road Pass, Windward Ruins, Hela's Folly, Tumble Arch Pass,
+Blizzard Rest, Falkreath Watchtower and Evergreen Grove. They follow the
+dungeon rules, on the real ground (Patrick, 27 December 2026, #9587):
+
+- A camp is active or resting as a dungeon is, and is one of its hold's
+  share of the 30. While it rests it is empty: nothing stands there and its
+  chests pay nothing.
+- About 120 m from an active camp the dungeon panel comes up by itself. The
+  tier is picked there, and Enter closes the panel: nobody is moved. Turn
+  back closes it too, and it comes up again only after going 200 m off and
+  coming back.
+- The easiest tier's enemies stand at an active camp before anybody picks.
+  Picking a higher tier brings more of them, and makes those already there
+  as tough as that tier. The tier can be raised only while nobody is in the
+  camp and no fight has begun.
+- A camp has no copies. Whoever comes while people are fighting is offered
+  the tier they fight at, and shares its loot. Whoever comes after it was
+  cleared finds it resting.
+- Somebody who walks past without a fight leaves the camp as it was.
+- Staff see the camps in Staff, Content, Dungeons with every other dungeon.
+  Inside counts everybody at the camp, the panel's distance and nearer.
+  Closing one empties it and takes the panel down for those who have it up.
+  Teleport puts staff on the nearest walk to the camp, just outside the
+  panel's distance.
+
+Its chests pay as the camp's tier does, the end chest once the boss is dead,
+and the bodies there hold a dungeon's loot. The list is
+game/data/dungeon-camps.json, and scripts/dev/Place-CampEnemies.py measures
+each spot on Skyrim's own ground. What Skyrim stood at the sixteen is out of
+the NPC catalogue. The server makes a camp's enemies once and keeps them, as
+it does a patrol's (`game/gamemode/dungeon-camps.ts`).
+
 ## Three tier 1 runs
 
 Tier 1 is for getting started. Each character gets three tier 1 runs,
@@ -320,7 +362,8 @@ and the Legend's 4 on 27 December 2026. Tier 3 has no hard minimum: 2 to 4 is
 what it recommends, and anybody may go in (Patrick, 7 December, #8107).
 
 While enough people are fighting in there, 3 at tier 4 and 4 in a Legend,
-anybody may go in and join them, in their party or not. A leader who fell
+anybody may go in and join them, in their party or not, alone too, and the
+panel says so (Patrick, 27 December 2026, #9587). A leader who fell
 counts those of the party still inside. A Legend that has been cleared has
 nothing left to fight, so anybody walks in alone. No place gets harder or
 pays more for a bigger group (Patrick, 27 December 2026).
@@ -387,8 +430,9 @@ Every hold's notice board has a paper, "Trouble in the hold". It names the
 places in that hold that are active now, where each one is and the tiers its
 door offers. It changes as places open and rest, and nobody pins it or takes
 it down. A place that rests, one staff shut down and a Legend that waits or
-was cleared are not on it. Decided by Patrick on 27 December 2026: the
-traders and the boards both know.
+was cleared are not on it. An [outdoor camp](#outdoor-camps) that is active is
+on it, and the traders tell of it too. Decided by Patrick on 27 December 2026:
+the traders and the boards both know.
 
 ## Omens
 
@@ -405,7 +449,8 @@ three:
 Each Sunday at midnight, Mountain Standard Time, one active dungeon with nobody
 inside in each hold gets one of them, for the week. The hold's place of the week
 before is passed over when there is another. The three places made for stealth,
-the three made for one person and a Legend are never drawn.
+the three made for one person and a Legend are never drawn. An outdoor camp
+has no omens.
 
 An admin puts any omen that fits on any dungeon, or takes one off, in the Esc
 menu under Staff, Content, Dungeons. It takes effect once nobody is inside. What
@@ -436,8 +481,8 @@ world. Kilkreath's end chest stands in Tamriel by the Ruins door, the way
 out of the Catacombs, and pays as the Catacombs, where its boss is: the
 place as Skyrim has it, tier 1, once each time it opens, whoever opens it
 (#8628, #8635). Like every tier 1 end chest it opens with no lockpick.
-Another chest of the same kind out in the world still pays nothing, save
-the ones [by the roads](#by-the-roads). A chest outdoors is one chest for
+The chests of an [outdoor camp](#outdoor-camps) pay as the camp. Any other
+chest out in the world pays nothing, save the ones [by the roads](#by-the-roads). A chest outdoors is one chest for
 every tier, so each of Kilkreath's tier copies has an end chest of its own
 instead, on the floor beside the pedestal at the end of its Catacombs, with
 its tier's lock, and it waits for Malkoran (`endChest` in the table).
@@ -1044,7 +1089,8 @@ perks' blows, and the mending is in `game/gamemode/werewolf-wounds.ts`.
 The roll, the rest, and the pay into the pack are in the server. The
 chest places are the interiors whose names match a dungeon, a cave,
 or a sewer in the population catalogue. A place the catalogue has not
-named does not pay a chest. A camp does not pay a chest.
+named does not pay a chest. Of the camps, only the
+[outdoor camps](#outdoor-camps) with tiers pay one.
 
 This reward service runs on both servers, Main and Dev. A living human must be within 400
 units. A chest's pile is saved in the private ledger, with what is left

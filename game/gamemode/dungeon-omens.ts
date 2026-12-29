@@ -147,7 +147,9 @@
   function firstOnes(what, rooms) {
     return rowsOf(rooms).filter(function (r) { return r.walks && r.boss === (what === 'bosses'); });
   }
+  /* The omens a place can have. An outdoor camp has none: it has no rooms to go dark, and its own enemies for each tier. */
   function fits(place) {
+    if (place.camp) return [];
     if (place.omenFits) return place.omenFits;
     var parts = partsOf(place);
     place.omenFits = Object.keys(KINDS).filter(function (what) {
@@ -237,7 +239,7 @@
     var week = weekOf(now), holds = {};
     rest().openPlaces().forEach(function (p) {
       var hold = p.words.hold;
-      if (!hold || !p.words.name || p.inside || omens[p.place.key] || drawn[hold] && drawn[hold].week === week) return;
+      if (!hold || !p.words.name || p.place.camp || p.inside || omens[p.place.key] || drawn[hold] && drawn[hold].week === week) return;
       partsOf(p.place);
       if (p.place.omenLegend || set(p.place, 'quiet') || set(p.place, 'solo')) return;
       (holds[hold] = holds[hold] || []).push(p.place);
