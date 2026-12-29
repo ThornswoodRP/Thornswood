@@ -1220,6 +1220,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python tests/test-merchant-roster.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & python tests/test-10822-cut-rows-dropped.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python scripts/dev/Build-MerchantRoleTables.py --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
