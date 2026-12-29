@@ -17,6 +17,11 @@ function clientLines(source) {
   for (const match of source.matchAll(/\bupdate(?:Owner|Neighbor)\s*:\s*['"]\(['"]\s*\+\s*(\w+)\.toString\(/g)) {
     builders.add(match[1]);
   }
+  // An event source can install a function on the client just as an
+  // owner update can. Check its platform calls against the same pin.
+  for (const match of source.matchAll(/\bmp\.makeEventSource\(\s*['"][^'"]+['"]\s*,\s*['"]\(['"]\s*\+\s*(\w+)\.toString\(/g)) {
+    builders.add(match[1]);
+  }
   const declarations = new Map();
   const rows = new Map();
   const pending = [];
@@ -131,11 +136,14 @@ const bad = [
   'mp.makeProperty("b", {updateNeighbor: ["ctx.sp.Actor?.getPlayer?.()"].join("")});',
   'sp.Game.notAClientCall();',
   'mp.makeProperty("c", {updateOwner: ["var pc = sp.Game.getPlayer(); pc.getActorBase();"].join("")});',
+  'function install(ctx) { ctx.sp.Game.absent(); }',
+  "mp.makeEventSource('_test', '(' + install.toString() + ')(ctx);');",
 ].join('\n');
 assert.deepEqual(missing(bad, sample), [
   'game/gamemode.js:5 build calls TESModPlatform.setCraftingInput',
   'game/gamemode.js:10 inline update calls Actor.getPlayer',
   'game/gamemode.js:12 inline update calls pc.getActorBase',
+  'game/gamemode.js:13 install calls Game.absent',
 ]);
 
 const record = require('../records/front-build.json');
@@ -158,6 +166,7 @@ for (const [i, line] of lines.entries()) {
 // Exercise the real property builders too. A new missing call must be
 // found in the string returned to the owner and in the shared form helper.
 for (const [original, absent] of [
+  ['sp.openBookWithText(', 'sp.missingBookReader('],
   ['sp.TESModPlatform.setCraftingInput(', 'sp.TESModPlatform.missingCraftingInput('],
   ['sp.Game.getLightModByName(', 'sp.Game.missingLightMod('],
   ['ctx.sp.browser.executeJavaScript(', 'ctx.sp.browser.missingExecute('],

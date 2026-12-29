@@ -236,6 +236,31 @@ function run() {
   yes('the private entry includes the exact saved words, without sharing rights, notes or pins',
       text && text.text === expected && text.name === written.name &&
       Object.keys(JSON.parse(fs.readFileSync(path.join(dir,id+'.json'),'utf8'))).sort().join() === 'id,text,title,version');
+  const bookFile = path.join(dir,id+'.json');
+  const storedWords = fs.readFileSync(bookFile, 'utf8');
+  const alternate = path.join(dir, 'alternate.json');
+  fs.writeFileSync(alternate, storedWords.replace('The end.', 'Other words.'));
+  const originalOpen = fs.openSync;
+  let opened;
+  try {
+    fs.openSync = function (file, flags, mode) {
+      if (path.resolve(file) === path.resolve(bookFile)) {
+        opened = originalOpen(alternate, flags, mode);
+        return opened;
+      }
+      return originalOpen(file, flags, mode);
+    };
+    yes('the reader refuses a different file opened under the same book number',
+        !read(author, written.name) && opened !== undefined);
+  } finally {
+    fs.openSync = originalOpen;
+  }
+  let released = false;
+  try { fs.fstatSync(opened); } catch (e) { released = e.code === 'EBADF'; }
+  yes('the reader releases a rejected file handle', released);
+  fs.writeFileSync(bookFile, storedWords + ' '.repeat(100001));
+  yes('a valid record over the storage limit is refused', !read(author, written.name));
+  fs.writeFileSync(bookFile, storedWords);
   const heldPass = w.box().__thornswoodPassHeld;
   w.box().__thornswoodPassHeld = pid => pid === 1020;
   yes('a character waiting for the join pass cannot read a book', !read(author,written.name));

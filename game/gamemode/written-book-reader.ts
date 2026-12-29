@@ -10,7 +10,7 @@
   // SkyMP runs this on the client. Its event source and the owner update
   // below have different contexts. Discard both old requests and listeners
   // if SkyMP sends a new set of scripts while the game is running.
-  function install(ctx, localId) {
+  function installWrittenBookReader(ctx, localId) {
     if (ctx._expired) { return; }
     const sp = ctx.sp, storage = sp.storage;
     const old = storage.thornswoodWrittenBookReader;
@@ -133,7 +133,7 @@
     }
   }
 
-  mp.makeEventSource('_twReadWrittenBook', '(' + install.toString() + ')(ctx, ' + clientIdOfDesc() + ');');
+  mp.makeEventSource('_twReadWrittenBook', '(' + installWrittenBookReader.toString() + ')(ctx, ' + clientIdOfDesc() + ');');
   mp.makeProperty('thornswoodWrittenBookRead', {
     isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
     updateOwner: 'var reader = ctx.sp.storage.thornswoodWrittenBookReader; if (reader && typeof reader.receive === "function") { reader.receive(ctx); }',

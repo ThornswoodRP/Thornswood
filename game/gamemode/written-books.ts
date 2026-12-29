@@ -56,9 +56,19 @@
     if (!/^[1-9][0-9]{11}$/.test(id)) return null;
     try {
       var file = path.join(bookFolder(), id + '.json');
-      var info = fs.lstatSync(file);
-      if (!info.isFile() || info.size > 100000) return null;
-      var row = JSON.parse(fs.readFileSync(file, 'utf8'));
+      // The book number identifies an immutable record. Check the open
+      // file and read that same handle even if its path changes.
+      var fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) |
+                           (fs.constants.O_NONBLOCK || 0));
+      try {
+        var info = fs.fstatSync(fd, {bigint:true});
+        var entry = fs.lstatSync(file, {bigint:true});
+        if (!info.isFile() || info.size > 100000 || !entry.isFile() ||
+            info.dev !== entry.dev || info.ino !== entry.ino) return null;
+        var row = JSON.parse(fs.readFileSync(fd, 'utf8'));
+      } finally {
+        fs.closeSync(fd);
+      }
       return row && row.version === 1 && row.id === id && titleOk(row.title) &&
         validText(row.text) && row.text.startsWith(row.title + '\n\n') && fits(row.text) ? row : null;
     } catch (e) { return null; }

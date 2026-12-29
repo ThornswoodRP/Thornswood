@@ -131511,9 +131511,19 @@ function questItemBlocked(baseId) {
     if (!/^[1-9][0-9]{11}$/.test(id)) return null;
     try {
       var file = path.join(bookFolder(), id + '.json');
-      var info = fs.lstatSync(file);
-      if (!info.isFile() || info.size > 100000) return null;
-      var row = JSON.parse(fs.readFileSync(file, 'utf8'));
+      // The book number identifies an immutable record. Check the open
+      // file and read that same handle even if its path changes.
+      var fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) |
+                           (fs.constants.O_NONBLOCK || 0));
+      try {
+        var info = fs.fstatSync(fd, {bigint:true});
+        var entry = fs.lstatSync(file, {bigint:true});
+        if (!info.isFile() || info.size > 100000 || !entry.isFile() ||
+            info.dev !== entry.dev || info.ino !== entry.ino) return null;
+        var row = JSON.parse(fs.readFileSync(fd, 'utf8'));
+      } finally {
+        fs.closeSync(fd);
+      }
       return row && row.version === 1 && row.id === id && titleOk(row.title) &&
         validText(row.text) && row.text.startsWith(row.title + '\n\n') && fits(row.text) ? row : null;
     } catch (e) { return null; }
@@ -131775,7 +131785,7 @@ function questItemBlocked(baseId) {
   // SkyMP runs this on the client. Its event source and the owner update
   // below have different contexts. Discard both old requests and listeners
   // if SkyMP sends a new set of scripts while the game is running.
-  function install(ctx, localId) {
+  function installWrittenBookReader(ctx, localId) {
     if (ctx._expired) { return; }
     const sp = ctx.sp, storage = sp.storage;
     const old = storage.thornswoodWrittenBookReader;
@@ -131898,7 +131908,7 @@ function questItemBlocked(baseId) {
     }
   }
 
-  mp.makeEventSource('_twReadWrittenBook', '(' + install.toString() + ')(ctx, ' + clientIdOfDesc() + ');');
+  mp.makeEventSource('_twReadWrittenBook', '(' + installWrittenBookReader.toString() + ')(ctx, ' + clientIdOfDesc() + ');');
   mp.makeProperty('thornswoodWrittenBookRead', {
     isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
     updateOwner: 'var reader = ctx.sp.storage.thornswoodWrittenBookReader; if (reader && typeof reader.receive === "function") { reader.receive(ctx); }',
