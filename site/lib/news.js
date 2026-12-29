@@ -158,10 +158,11 @@ function newsOf(releases, on) {
   builds.sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0));
   return out.concat(builds.map((b) => noteOf(b.r.body, b.r.published_at))).slice(0, NEWS_KEEP);
 }
-// The page: Main's launcher number and the notes.
-function publicNews(releases, mainTag, now) {
-  const on = String(mainTag || '').replace(/^main-/, '');
-  return { launcher: newsVersion(on), at: now.toISOString(), news: newsOf(releases, on) };
+// A server-only update can reuse an older installer. Keep its version
+// on the page, but start the notes at the build actually running on Main.
+function publicNews(releases, mainTag, now, deployed) {
+  const setup = String(mainTag || '').replace(/^main-/, '');
+  return { launcher: newsVersion(setup), at: now.toISOString(), news: newsOf(releases, deployed || setup) };
 }
 let newsWritten = '';    // the page last written, less its time
 let newsBusy = false;
@@ -178,12 +179,12 @@ async function refreshNews() {
     clientCommit('dev');
     const releases = await releaseNotes();
     if (!releases) return;
-    const page = publicNews(releases, main.tag, new Date());
+    const page = publicNews(releases, main.tag, new Date(), main.build);
     const same = JSON.stringify(Object.assign({}, page, { at: '' }));
     if (same === newsWritten) return;
     if (!putJson(NEWS, page)) { console.error('[thornswood-docs] news: could not write ' + NEWS); return; }
     newsWritten = same;
-    console.log('[thornswood-docs] news: ' + page.news.length + ' entries, main on ' + main.tag);
+    console.log('[thornswood-docs] news: ' + page.news.length + ' entries, main on ' + (main.build || main.tag));
   } catch (e) {
     console.error('[thornswood-docs] news: ' + (e && e.message));
   } finally {

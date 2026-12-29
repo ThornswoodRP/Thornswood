@@ -103,6 +103,9 @@ to find the matching Nexus collection. If the record is unavailable or
 the revisions disagree, the installer remains available and the page
 omits the collection link. An older installer can serve a newer Main
 build. Its version and the news cache never choose the collection.
+News shows the installer version and starts the notes at the deployed
+Main build. A server update can change those notes even when people
+can keep the installer they have.
 
 On Credits, each installer's build tag selects its own manifest. At
 that commit the site checks the client build record against the full

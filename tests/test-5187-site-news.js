@@ -185,6 +185,16 @@ async function main() {
   await t.api.refreshNews();
   yes('and so is a note edited on its Release', t.writes === 3 && t.page().news[0].details[0] === 'Edited on GitHub.');
 
+  t.releases = updates;
+  t.setup = { tag: 'main-build-1.3.26', build: 'build-1.3.30' };
+  await t.api.refreshNews();
+  yes('reusing an installer keeps its number and shows the deployed Main update, including the hotfix before it',
+      t.page().launcher === '1.3.26' && t.page().news.map((n) => n.title).join('|') === titles(updates, 'build-1.3.30'));
+  t.setup.build = 'build-1.3.26';
+  await t.api.refreshNews();
+  yes('rolling back with the same installer removes the later notes',
+      t.page().launcher === '1.3.26' && t.page().news.map((n) => n.title).join('|') === titles(updates, 'build-1.3.26'));
+
   yes('the block reads no update feed or feed news file and asks GitHub nothing of its own',
       !/feedFile|newsFile|askReleaseCopies|assetLocation|https\.get|releaseGitHub/.test(block.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
   const site = siteFiles.source();
