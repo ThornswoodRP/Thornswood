@@ -27,6 +27,10 @@
        leaves the one named Game-old-mine, and the farewell, run as the
        uninstall runs it with its message box swapped for printing, calls a
        kept parked folder Thornswood's and never "not Thornswood's".
+    6. The same choice applies to the launcher's Mod Organizer 2 install
+       (#11035). Exercise the real modlist writer, installer and archive
+       links with tiny files under this scratch folder. Never run Setup,
+       the uninstall itself or its handover script.
 
   HOW. The whole launcher and a driver are built into one program the way the
   project builds (the .NET 10 SDK, tests\Launcher-Csc.ps1) and run on a
@@ -82,6 +86,7 @@ $driver = @'
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Thornswood
@@ -106,12 +111,119 @@ namespace Thornswood
             return false;
         }
 
+        static void ModOrganizer(string t, bool windows)
+        {
+            string mods = OwnGame.ModsFolder;
+            string file = Path.Combine(mods, ModlistSetup.ModlistName);
+            string record = Path.Combine(mods, OwnGame.ModsRecordName);
+            string downloads = Path.Combine(mods, "downloads");
+            string archive = Path.Combine(downloads, "sample.zip");
+            string settings = Path.Combine(mods, "mods", "Sample", "sample.ini");
+            string source = Path.Combine(t, "Vortex", "sample.zip");
+            string steam = Path.Combine(t, "Steam");
+            string away = Path.Combine(t, "elsewhere");
+            Put(Path.Combine(steam, "SkyrimSE.exe"), "steam");
+            Put(source, "archive");
+            Paths.Game = Paths.SteamCopy = steam;
+            Paths.Collection = true;
+            Paths.OwnFirst = false;
+
+            string mine = Path.Combine(mods, "mods", "Private", "mine.txt");
+            Put(mine, "mine");
+            Yes("a Mods folder with another manager's mods is not ours", !Has(Uninstall.Targets(true), mods));
+            Put(record, "revision=18");
+            Put(file, "not a modlist");
+            Yes("an unreadable modlist and an incomplete record prove nothing", !Has(Uninstall.Targets(true), mods));
+            File.Delete(record);
+            File.Delete(mine);
+            Directory.Delete(Path.GetDirectoryName(mine));
+
+            var w = new Layout.Modlist { Name = "Other", Version = "18.0.0.0" };
+            w.Inline(Encoding.UTF8.GetBytes("+Sample\n"), @"profiles\Thornswood\modlist.txt", false);
+            w.Inline(Encoding.UTF8.GetBytes("default"), @"mods\Sample\sample.ini", false);
+            w.Inline(Encoding.UTF8.GetBytes("plugin"), @"mods\Sample\sample.esp", false);
+            w.Inline(Encoding.UTF8.GetBytes("{--||MO2_PATH_MAGIC_BACK||--}"), "ModOrganizer.ini", true);
+            w.AddNexusArchive("sample.zip", new FileInfo(source).Length, XxHash64.OfFile(source),
+                              "skyrimspecialedition", 1, 1, "Sample", "1.0");
+            w.Save(file);
+            Yes("another collection under the same file name is not ours", !Has(Uninstall.Targets(true), mods));
+            w.Name = "Thornswood";
+            w.Save(file);
+            CollectionModlist m = CollectionModlist.Read(file);
+            var places = new[] { new ModlistFetch.Place { Folder = Path.GetDirectoryName(source), Move = false } };
+            ModlistFetch.FromPlaces(m.Archives, places, downloads, null);
+            Yes("a download interrupted before the first deployment is still the launcher's",
+                File.Exists(archive) && Has(Uninstall.Targets(true), mods) && !Has(Uninstall.Targets(false), mods));
+            ModlistInstall.Install(m, downloads, mods, steam, ModlistInstall.UnpackZip, null, null);
+            string sha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
+            File.WriteAllLines(record, ModlistSetup.Deployment(m, sha));
+            var remove = Uninstall.Targets(true);
+            Yes("remove includes the modlist instance even before the game copy is made, never Steam",
+                Has(remove, mods) && !Has(remove, steam) && Has(Uninstall.OursInRoot(true), "Mods"));
+            Yes("keep leaves the entire instance and gives it its own reason",
+                !Has(Uninstall.Targets(false), mods) && File.ReadAllText(Uninstall.WriteFarewell(false)).Contains("$why['Mods']"));
+            Yes("the handover never gets a recursive delete of the modlist instance",
+                !Uninstall.Script(remove, 123, null).Contains("\"" + CmdFile.Literal(mods) + "\""));
+            if (!windows) return;
+
+            // Use only the Mods entry from the plan, leaving the other scratch fixtures alone.
+            void Apply(string[] plan)
+            {
+                if (Has(plan, mods)) Uninstall.RemoveNow(new[] { mods }, away);
+            }
+            Apply(Uninstall.Targets(false));
+            Yes("keep preserves the deployment, mods and downloads",
+                File.Exists(record) && File.Exists(settings) && File.Exists(archive));
+            File.Copy(Uninstall.WriteFarewell(false), Path.Combine(t, "kept.ps1"));
+            string moved = Path.Combine(t, "moved");
+            Directory.Move(mods, moved);
+            Yes("made a scratch junction to the same valid instance", Junction.Create(mods, moved, out _));
+            try
+            {
+                Yes("a linked Mods folder is never selected", !Has(Uninstall.Targets(true), mods));
+                Apply(remove);
+                Yes("replacing Mods after selection keeps the link and its destination",
+                    Junction.IsLink(mods) && File.Exists(Path.Combine(moved, OwnGame.ModsRecordName)));
+            }
+            finally { if (Junction.IsLink(mods)) Directory.Delete(mods); }
+            Directory.Move(moved, mods);
+
+            File.SetAttributes(source, FileAttributes.ReadOnly);
+            try
+            {
+                Yes("the scratch Vortex archive is linked", (File.GetAttributes(archive) & FileAttributes.ReadOnly) != 0);
+                Apply(remove);
+                Yes("remove takes the modlist instance and archives away", !Directory.Exists(mods));
+                Yes("Vortex's other name keeps its bytes and read-only mark, and Steam is untouched",
+                    File.ReadAllText(source) == "archive" && (File.GetAttributes(source) & FileAttributes.ReadOnly) != 0 &&
+                    File.ReadAllText(Path.Combine(steam, "SkyrimSE.exe")) == "steam");
+            }
+            finally { File.SetAttributes(source, FileAttributes.Normal); }
+
+            // An interrupted update, with a personal file, an edited setting and linked downloads.
+            Directory.CreateDirectory(mods);
+            w.Save(file);
+            Put(settings, "changed");
+            Put(mine, "personal");
+            File.WriteAllLines(Path.Combine(mods, ModlistSetup.LastRecordName), ModlistSetup.Deployment(m, sha));
+            Yes("made linked scratch downloads", Junction.Create(downloads, Path.GetDirectoryName(source), out _));
+            try
+            {
+                Apply(Uninstall.Targets(true));
+                Yes("a personal mod, an edited setting and linked downloads survive",
+                    File.ReadAllText(mine) == "personal" && File.ReadAllText(settings) == "changed" &&
+                    Junction.IsLink(downloads) && File.ReadAllText(source) == "archive");
+            }
+            finally { if (Junction.IsLink(downloads)) Directory.Delete(downloads); }
+        }
+
         static int Main(string[] args)
         {
             string t = args[0];
             bool windows = args.Length > 1 && args[1] == "windows";
             Environment.SetEnvironmentVariable("TMP", t);
             Environment.SetEnvironmentVariable("TEMP", t);
+            Environment.SetEnvironmentVariable("TMPDIR", t);
 
             string root = Path.Combine(t, "Thornswood");
             Directory.CreateDirectory(root);
@@ -165,9 +277,10 @@ namespace Thornswood
                 Yes("and leaves Game-old-mine, with what is in it", File.Exists(Path.Combine(mine, "notes.txt")));
 
                 Put(Path.Combine(parked, "SkyrimSE.exe"), "exe");
-                Console.WriteLine("farewell-kept: " + Uninstall.WriteFarewell(false));
             }
 
+            ModOrganizer(t, windows);
+            if (windows) Console.WriteLine("farewell-kept: " + Path.Combine(t, "kept.ps1"));
             Console.WriteLine("driver: done, " + fails + " failed");
             return fails == 0 ? 0 : 1;
         }
@@ -176,7 +289,7 @@ namespace Thornswood
 '@
 
 $dll = $null
-try { $dll = Build-LauncherCode -Launcher -Source $driver -Exe -Main 'Thornswood.ParkedGameTest' }
+try { $dll = Build-LauncherCode -Launcher -File (Join-Path $Repo 'scripts/release/WabbajackModlist.cs') -Source $driver -Exe -Main 'Thornswood.ParkedGameTest' }
 catch { ($_.Exception.Message -split "`n") | Where-Object { $_ -match 'error' } | Select-Object -First 20 | ForEach-Object { Write-Host "      $_" } }
 Yes 'the whole launcher and the driver build the way the project does' ($null -ne $dll)
 if ($null -eq $dll) { Done }
@@ -211,6 +324,7 @@ if ($farewell -and (Test-Path -LiteralPath $farewell)) {
     Yes 'it calls the kept parked folder Thornswood''s old game folder' ($said -match 'Game-old-20260917-1623  -  Thornswood''s old game folder')
     Yes 'and never "not Thornswood''s"' (-not ($said -match 'Game-old-20260917-1623  -  not Thornswood'))
     Yes 'Game-old-mine is still not Thornswood''s' ($said -match 'Game-old-mine  -  not Thornswood''s')
+    Yes 'the farewell says the Mod Organizer 2 mods were kept by choice' ($said -match 'Mods  -  .*Mod Organizer 2.*chose to keep')
 }
 
 try { Remove-Item -LiteralPath $T -Recurse -Force } catch { Write-Host "      (scratch left at $T)" }
