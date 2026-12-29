@@ -192,6 +192,43 @@ namespace Thornswood
                 Yes("legacy markers are adopted and a missing session is terminal", Discord.SessionId == new string('a', 32)
                     && Http.Bodies.Count == 2 && !File.Exists(marker) && Reports().Length == 0);
             }
+            if (args[1] == "marker")
+            {
+                Link("123456", "old");
+                // The profile is writable, but the atomic marker write fails.
+                var blocker = Directory.CreateDirectory(WholeFile.Next(marker));
+                string id = Start("unwritten");
+                Discord.SessionStart(id, 7);
+                var send = Discord.CaptureSessionLogs(id);
+                Yes("a marker write failure still allows the original start, end and protected capture",
+                    !File.Exists(marker) && Http.Bodies.Count == 1 && Http.Bodies[0].GetProperty("session").GetString() == id
+                    && Discord.SessionEndBody(7, 1, "crash").Length != 0 && send != null && Reports().Length == 1);
+                blocker.Delete();
+                Http.Bodies.Clear();
+                Link("987654", "other");
+                Discord.SessionStart(id, 7);
+                Discord.SessionEnd(Discord.SessionEndBody(7, 1, "crash"));
+                send?.Invoke();
+                Yes("no start, end or logs can switch accounts when the marker is absent", Http.Bodies.Count == 0);
+                Http.Bodies.Clear();
+                Link("123456", "renewed");
+                File.WriteAllText(gameLog, "replacement");
+                Discord.CapturePendingLogs()?.Invoke();
+                Yes("the original crash time and report survive independently of the marker",
+                    Original(id, "unwritten") && Reports().Length == 0);
+
+                string resumed = Start("resumed");
+                Discord.ResumePendingSession();
+                File.Delete(marker);
+                Link("987654", "other");
+                Yes("a resumed session keeps its original account after marker loss",
+                    Discord.SessionId == resumed && Discord.SessionEndBody(7, 1, "quit").Length == 0);
+                File.WriteAllText(marker, "../" + resumed);
+                Discord.ResumePendingSession();
+                Yes("a malformed restored id never becomes a report path",
+                    Discord.SessionId == "" && Discord.CaptureSessionLogs("../" + resumed) == null
+                    && Discord.CapturePendingLogs() == null && Reports().Length == 0);
+            }
             if (args[1] == "limits")
             {
                 Link("123456", "renewed");
@@ -261,7 +298,7 @@ $exe = Build-LauncherCode -Exe -Source $source -File $files
 $dir = [IO.Directory]::CreateTempSubdirectory('tw-session-retry-')
 $failed = 0
 try {
-    foreach ($stage in 'capture','other','retry','ownership','wide','damaged','limits') {
+    foreach ($stage in 'capture','other','retry','ownership','marker','wide','damaged','limits') {
         Invoke-LauncherExe $exe $dir.FullName $stage | ForEach-Object { Write-Host $_ }
         if ($LASTEXITCODE -ne 0) { $failed++ }
     }
