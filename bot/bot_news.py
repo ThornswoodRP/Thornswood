@@ -248,6 +248,25 @@ def bot_modules(folder=None):
         return set()
 
 
+def retired_bot_modules(changes):
+    """A removed module cannot be in today's imports (#11068). Only a
+       matching import removed from bot.py in that same change proves
+       the old name rode with the bot. A missing patch proves nothing."""
+    imports, removed = set(), set()
+    for item in changes:
+        path = item.get('filename')
+        if path == 'bot/bot.py':
+            for line in (item.get('patch') or '').splitlines():
+                match = BOT_MODULE.fullmatch(line[1:]) if line.startswith('-') else None
+                if match:
+                    imports.add(match.group(1) + '.py')
+        old = path if item.get('status') == 'removed' else (
+            item.get('previous_filename') if item.get('status') == 'renamed' else None)
+        if old and old.startswith('bot/'):
+            removed.add(old[len('bot/'):])
+    return removed & imports
+
+
 def deployment_of(path, modules=None):
     """'site' or 'discord' for a file that rides that Deployment, None for one
        nobody sees, NO_DEPLOYMENT for a file under the bot or the site that
@@ -722,9 +741,10 @@ def release_about(tag, get=None):
             continue
         number = int(pm.group(1))
         pr = get('%s/pulls/%d' % (repo, number)) or {}
-        files = []
+        changes, files = [], []
         for page in range(1, 31):
             got = get('%s/pulls/%d/files?per_page=100&page=%d' % (repo, number, page)) or []
+            changes.extend(got)
             for f in got:
                 files.append(f.get('filename'))
                 if f.get('previous_filename'):
@@ -732,7 +752,8 @@ def release_about(tag, get=None):
             if len(got) < 100:
                 break
         if is_main_server_change(files):
-            live.append((number, {'body': pr.get('body') or '', 'files': files}, areas_of(files), deployments_of(files, mods)))
+            rides = deployments_of(files, mods | retired_bot_modules(changes))
+            live.append((number, {'body': pr.get('body') or '', 'files': files}, areas_of(files), rides))
         else:
             areas.update(areas_of(files))
     notes = pr_release_notes([change['body'] for _n, change, _a, _r in live])
