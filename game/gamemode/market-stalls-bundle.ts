@@ -667,8 +667,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function serializeRegister(next) {

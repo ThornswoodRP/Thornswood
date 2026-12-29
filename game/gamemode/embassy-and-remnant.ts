@@ -179,8 +179,7 @@
     var file = privatePath(ROLL_FILE);
     try {
       fs.mkdirSync(require('path').dirname(file), { recursive: true });
-      fs.writeFileSync(file + '.tmp', JSON.stringify(next, null, 1));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify(next, null, 1));
     } catch (e) {
       elog('could not write', file + ':', e);
       return false;

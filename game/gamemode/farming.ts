@@ -639,8 +639,11 @@
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -675,8 +678,7 @@
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 

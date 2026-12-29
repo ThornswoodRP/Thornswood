@@ -187,10 +187,26 @@ function passOk(raw, key, profileId, server) {
   return '';
 }
 
+// What the pass opens while the server is replacing it (#10942). Windows
+// refuses to replace a file somebody has open, so the pass may open the law
+// register only once the server has saved it and drawn the line at the cell,
+// and the world's files only once the server has ended. The stand-in
+// reads its own files with readFileSync; watched is the one now running.
+let watched = null;
+const readFileSync = fs.readFileSync;
+fs.readFileSync = function (file) {
+  const w = watched;
+  if (w) {
+    if (path.basename(String(file)) === 'law.json') { w.state.lawReads.push(w.state.saving ? 'while it was saved' : 'after'); }
+    if (w.state.up && path.basename(path.dirname(String(file))) === 'changeForms') { w.state.worldReads++; }
+  }
+  return readFileSync.apply(fs, arguments);
+};
+
 // The stand-in. break_ names the one thing it gets wrong; shipsLocked, a
 // cell door the plugins place locked (the engine reads it, #9062).
 function standIn(root, break_, shipsLocked) {
-  const state = { up: false, runs: 0, moved: false, commands: [], current: null, firstPress: -1, moves: [], jailAt: null };
+  const state = { up: false, runs: 0, moved: false, commands: [], current: null, firstPress: -1, moves: [], jailAt: null, saving: false, lawReads: [], worldReads: 0 };
   // The property block's register and its door memory (property.ts save, here()).
   const register = path.join(root, 'private', 'property.json');
   const STABLES = '165a0:Skyrim.esm';
@@ -201,7 +217,7 @@ function standIn(root, break_, shipsLocked) {
   // office; a cell is as a guard left it, or as the game ships it (locked).
   const lawFile = path.join(root, 'private', 'law.json');
   const CELL = 'ef434:Skyrim.esm';
-  function law() { try { return JSON.parse(fs.readFileSync(lawFile, 'utf8')); } catch (e) { return { cells: {}, held: {} }; } }
+  function law() { try { return JSON.parse(readFileSync(lawFile, 'utf8')); } catch (e) { return { cells: {}, held: {} }; } }
   function setLaw(l) { fs.writeFileSync(lawFile, JSON.stringify(l)); }
   function roleOf(pid) {
     try { const o = JSON.parse(fs.readFileSync(path.join(root, 'private', 'allowed.json'), 'utf8')).offices[pid]; return !!(o && o.guard.indexOf('falkreath') !== -1); }
@@ -292,9 +308,13 @@ function standIn(root, break_, shipsLocked) {
     if ((parts[0] === '/lock' || parts[0] === '/unlock') && parts[1] === 'ef434') {
       const on = parts[0] === '/lock';
       if (!cur || !cur.atCell() || !isGuard(pid)) { await ask(vport(), 'POST', '/say', { profileId: pid, text: 'A cell is a guard\'s to lock.' }); return; }
-      // property.ts lockCell: the server's lock first, then the law register.
+      // property.ts lockCell: the server's lock first, then the law register,
+      // and the line at the door last. The save takes a while here.
+      state.saving = true;
       if (break_ !== 'cell unturned') { setLock('cell', on); cur.lockNews(0xef434, on); }
+      await new Promise((r) => setTimeout(r, 100));
       if (break_ !== 'cell unsaved') { const l = law(); l.cells[CELL] = on; setLaw(l); }
+      state.saving = false;
       cur.cellLine();
       return;
     }
@@ -485,7 +505,7 @@ function standIn(root, break_, shipsLocked) {
           state.started = (state.started || []).concat(town);
           at = WHITERUN.slice();
           let form = null;
-          try { form = JSON.parse(fs.readFileSync(formFile, 'utf8')); } catch (e) { form = null; }
+          try { form = JSON.parse(readFileSync(formFile, 'utf8')); } catch (e) { form = null; }
           if (form) { form.position = at.slice(); fs.writeFileSync(formFile, JSON.stringify(form)); }
           out.push({ type: 'message', message: { t: 7, idx: actor.idx, refrId: 0xff000801, propName: 'thornswoodChargen',
                                                 dataDump: JSON.stringify({ stage, at: 3 }) } });
@@ -522,7 +542,7 @@ function standIn(root, break_, shipsLocked) {
               return;
             }
             let form = null;
-            try { form = JSON.parse(fs.readFileSync(formFile, 'utf8')); } catch (e) { form = null; }
+            try { form = JSON.parse(readFileSync(formFile, 'utf8')); } catch (e) { form = null; }
             if (form && form.profileId === pid) {
               let pos = form.position.slice();
               if (break_ === 'moved') { pos[0] += 500; }
@@ -695,8 +715,10 @@ async function run(name, break_, settings) {
   const root = await folder(name, settings);
   const s = standIn(root, break_);
   const said = [];
+  watched = s;
   const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: (l) => said.push(l),
                                  voiceFrom: break_ === 'no voice' ? NO_VOICE : VOICE });
+  watched = null;
   const one = { name, r, s, said, root, voiceDir: path.join(path.dirname(root), 'voice') };
   ran.push(one);
   return one;
@@ -735,6 +757,9 @@ function failedAt(r, step) {
     (() => { const a = JSON.parse(fs.readFileSync(path.join(good.root, 'private', 'allowed.json'), 'utf8'));
       return a.enforce === false && JSON.stringify(a.profiles) === JSON.stringify([good.r.profileId]) &&
         JSON.stringify(a.offices) === JSON.stringify({ [good.r.profileId]: { guard: ['falkreath'] } }); })());
+  yes('  and the pass opened the law register once a turn, each after the server had saved it (#10942): ' + good.s.state.lawReads.join(', '),
+    good.s.state.lawReads.join(',') === 'after,after,after');
+  yes('  and none of the world\'s files while the server ran: ' + good.s.state.worldReads, good.s.state.worldReads === 0);
   yes('  and the law register holds the cell as the guard left it, locked', botPass.cellOn(good.root, {}) === true);
   yes('  and the kept line says the office and the cell came back with the claim',
     /cell door still offers its guard Unlock.*says it holds Whiterun Stables.*the office, the cell as it was left, the claim and its lock came back/.test((good.r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
@@ -775,8 +800,8 @@ function failedAt(r, step) {
     'the bot takes the office its role gives, Guard of Falkreath', 'the bot presses E on the barracks\' outside door, ef443',
     'the bot presses E on the door down into the jail, ef3a1', 'the bot steps up beside the cell door, at 1568,150,0',
     'the bot looks at the cell door, ef434', 'the bot presses lock at the cell',
-    'the bot presses unlock at the cell', 'PASS  jail', 'waiting for the world on disk', 'PASS  saved',
-    'the server is stopped', 'the server started again', 'PASS  restart', 'a second bot connects', 'PASS  loads back',
+    'the bot presses unlock at the cell', 'PASS  jail', 'the server is stopped', 'PASS  saved',
+    'the server started again', 'PASS  restart', 'a second bot connects', 'PASS  loads back',
     'the bot looks at the cell door, ef434', 'the bot presses E on the door up out of the jail, ef43a', 'the bot presses E on the barracks\' door out, ef3a2',
     'the bot presses E on the stables\' outside door, 1a81e', 'the bot asks what it holds', 'PASS  kept', 'the pass ends'];
   // Each looked for after the one before it: a door pressed twice is two lines.

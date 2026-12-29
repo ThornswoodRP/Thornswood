@@ -47,6 +47,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(process.env.GM || path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r').join('');
@@ -262,7 +263,7 @@ yes('G the books are in the built gamemode', !!BOOKS);
 const bdir = fs.mkdtempSync(path.join(os.tmpdir(), 'rename-10894-books-'));
 try {
   let pushes = 0;
-  const bbox = { env: { fs: fs, path: path, privDir: bdir, now: function () { return 1700000000000; },
+  const bbox = { env: { fs: fs, path: path, privDir: bdir, saveWhole: writeWhole, now: function () { return 1700000000000; },
     roles: function (pid) { return { business: true, leads: [], staff: false, account: 'discord-' + pid }; },
     silenced: function () { return false; },
     nameOf: function (actorId, pid) { return { 1: 'Ada', 4: 'Bjorn' }[pid] || 'M' + pid; },

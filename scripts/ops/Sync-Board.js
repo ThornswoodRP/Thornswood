@@ -104,7 +104,10 @@ function namedIn(text, repo, from) {
   const t = String(text || '');
   const self = !repo || !from || String(repo).toLowerCase() === String(from).toLowerCase();
   const ref = '(?:[\\w.-]+\\/[\\w.-]+)?#\\d+';
-  const kw = new RegExp('\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part\\s+of)\\b[\\s:]*(' + ref + '(?:\\s*(?:,|and|&|\\/)?\\s*' + ref + ')*)', 'gi');
+  // Between two numbers: a comma, and, &, a slash, or a comma and then and
+  // or & ("#1, #2, and #3"), which the bot's own check reads as a list too
+  // (#10651).
+  const kw = new RegExp('\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part\\s+of)\\b[\\s:]*(' + ref + '(?:\\s*(?:,\\s*(?:and\\b|&)?|and\\b|&|\\/)?\\s*' + ref + ')*)', 'gi');
   let m;
   while ((m = kw.exec(t)) !== null) {
     for (const one of m[1].match(new RegExp(ref, 'g')) || []) {

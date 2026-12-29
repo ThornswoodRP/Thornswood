@@ -47,7 +47,7 @@ function make(dir, extra) {
   const box = {
     globalThis: null,
     env: {
-      fs: fs,
+      fs: fs, saveWhole: require('../../tests/fixtures/write-whole'),
       path: path,
       privDir: dir,
       now: function () { return extra.now ? extra.now() : Date.now(); },
