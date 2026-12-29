@@ -42,8 +42,18 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def input_bundle():
-    contents = {name: (ROOT / name).read_bytes() for name in INPUTS}
+def built_from(name):
+    """Where the laid catalogue's own copy of an input is. A build of other
+    inputs leaves this checkout's cut decisions alone (#9974) and puts its own
+    under temp/content-decided (Get-ContentBuild.ps1). The catalogue was made
+    from those, so a check of it reads those: until #10368, a change to the cut
+    list stopped every pull request's tree checks as stale evidence."""
+    own = ROOT / 'temp/content-decided' / name
+    return own if own.is_file() else ROOT / name
+
+
+def input_bundle(where=lambda name: ROOT / name):
+    contents = {name: where(name).read_bytes() for name in INPUTS}
     return ([json.loads(contents[name].decode('utf-8')) for name in INPUTS],
             {name: hashlib.sha256(data).hexdigest() for name, data in contents.items()})
 
@@ -397,7 +407,7 @@ def main():
     parser.add_argument('--check', action='store_true', help='Validate committed data without reading installed files')
     parser.add_argument('--data', type=Path, default=Path('C:/Thornswood/Game/Data'))
     args = parser.parse_args()
-    inputs, input_hashes = input_bundle()
+    inputs, input_hashes = input_bundle(built_from) if args.check else input_bundle()
     if args.check:
         payload = load(OUT)
         data, hashes = pinned(payload.get('sources', {}), inputs, input_hashes)

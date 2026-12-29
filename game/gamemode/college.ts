@@ -817,6 +817,9 @@
 mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorId, equipment) {
   var college = globalThis.__thornswoodCollege;
   if (college && college.equipped) { college.equipped(actorId, equipment); }
+  // Something holy in the hands of somebody who has risen (#10494). See risen.ts.
+  var risenEq = globalThis.__thornswoodRisen;
+  if (risenEq) { risenEq.equipped(actorId, equipment); }
   // A pair of Prisoner's Cuffs put on facing somebody (#2573), on an engine
   // without onEquipItemAttempt. See the cuffs block.
   var cuffsEq = globalThis.__thornswoodCuffs;

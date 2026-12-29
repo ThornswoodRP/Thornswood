@@ -50,6 +50,13 @@ yes('a /do floats as what there is to see', scene && scene.head === 'The door is
 yes('an emote name is the line', heads.emoteHead('Wave') === 'Wave');
 yes('an empty emote name is not a line', heads.emoteHead('  ') === '');
 
+// Somebody of a world event says more than one line at once (#10494).
+const spoken = ['They came at night. ' + 'We ran for the trees and did not look back until the bells had stopped ringing. Go.', 'Find the hunter.'];
+const said = heads.pieces(spoken);
+yes('a long speech is cut into pieces that fit above a head', said.length > 2 && said.every((p) => p.length <= heads.FLOAT_CHARS));
+yes('and loses no word', said.join(' ') === spoken.join(' '));
+yes('short sentences share a piece and a new line starts its own', heads.pieces(['Go. Now.', 'Run.']).join('|') === 'Go. Now.|Run.');
+
 const here = { cell: 'Whiterun', pos: [0, 0, 0] };
 const close = { cell: 'Whiterun', pos: [3000, 0, 0] };
 const past = { cell: 'Whiterun', pos: [5000, 0, 0] };
