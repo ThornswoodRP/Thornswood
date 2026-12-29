@@ -107,7 +107,10 @@
   build of the checkout's own inputs started from these very decisions,
   whichever commit it was made of, so its copies are laid with its tables
   (#10503). A merge release's content checks lay such a build: the one it
-  takes, made of an earlier merge with the same key.
+  takes, made of an earlier merge with the same key. The build's own copy of
+  each file left as it is goes under temp\content-decided, which every lay
+  clears first: the build's tables were made from it, and a check that holds
+  one to its sources reads it there (Build-MerchantRoleTables.py --check).
 
   THE LAID RECORD. Every lay (TAKE, KEPT, NEWEST) writes temp\content-laid.json
   in this checkout: the build's server, key and commit, and each file it wrote
@@ -159,6 +162,19 @@
   instead when the box built nothing: a merge group with no build of its own
   inputs fails, as a red check does. .github/actions/lay-content does both
   with its input queued.
+
+  A merge that changes no content input has its base's key, so its build is
+  its base's, up already or on its way: the ask for it is answered with the
+  build the box keeps for that key (REUSED), not a second one. So the pick
+  waits for every merge the newest build is not of, not only for those that
+  change an input (#9629): over an older build it would leave out each
+  content check that reads an input changed since that build.
+
+  A build of the checkout's own key can be of a commit the checkout does not
+  hold: the queue makes its groups again when one ahead leaves it, and the
+  first group's build then serves the second. Its inputs are the checkout's
+  to the byte, so the laid record and commit= name the checkout's commit
+  instead, which every reader of it can ask git about.
 
       pwsh scripts/release/Get-ContentBuild.ps1 -Newest -Find -Queued <commit> -Minutes 50
       pwsh scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir <folder> -Queued <commit>
@@ -292,7 +308,10 @@ function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [stri
 # and every file in content.zip to the sha256 it names, none more and none
 # fewer, each at a repository path; then writes each over this checkout.
 # Writes nothing unless everything held. -Keep keeps the two files it took.
-function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]$Only = $null, [string]$FilesDir = '') {
+# -Mine and -Head are the checkout's own key and commit: a build of that key
+# whose commit the checkout does not hold is laid as the checkout's (A MERGE
+# THE QUEUE HOLDS, above).
+function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]$Only = $null, [string]$FilesDir = '', [string]$Mine = '', [string]$Head = '') {
     if ($Keep -and $FilesDir) { Stop-Take '-Keep keeps a draft''s two files; a build kept on the box is kept there already' }
     $recName = if ($FilesDir) { 'build.json' } else { 'content-build.json' }
     try { $rec = [IO.File]::ReadAllText((Join-Path $Work $recName)) | ConvertFrom-Json -AsHashtable } catch { Stop-Take "$recName in $From does not read: $($_.Exception.Message)" }
@@ -352,8 +371,17 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
     # still supplies the rows it decided, whichever commit it was made of.
     $keepSources = $Newest -and [string]$rec.key -cne $mine
     $decided = Show-DecidedSources $got $From ([string]$rec.commit) -KeepSources:$keepSources
+    # The build's own copy of each goes beside the laid record, for a check that
+    # holds a table to the sources it was made from (Build-MerchantRoleTables.py).
+    $own = Join-Path $Repo 'temp/content-decided'
+    if (Test-Path -LiteralPath $own) { Remove-Item -LiteralPath $own -Recurse -Force }
     if ($keepSources) {
-        foreach ($n in $decided) { $got.Remove($n) }
+        foreach ($n in $decided) {
+            $to = Join-Path $own $n
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+            [IO.File]::WriteAllBytes($to, $got[$n])
+            $got.Remove($n)
+        }
     }
     foreach ($n in $got.Keys) {
         $to = Join-Path $Repo $n
@@ -364,6 +392,16 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
     # LAID BUILD): a deploy sends these only while each is still its sha256.
     $laid = [ordered]@{}
     foreach ($n in $got.Keys) { $laid[$n] = [string]$want[$n] }
+    $of = [string]$rec.commit
+    if ($Mine -and [string]$rec.key -ceq $Mine -and $of -cne $Head) {
+        $null = & git -C $Repo cat-file -e ($of + '^{commit}') 2>$null
+        $held = $LASTEXITCODE -eq 0
+        if ($held) { $null = & git -C $Repo merge-base --is-ancestor $of $Head 2>$null; $held = $LASTEXITCODE -eq 0 }
+        if (-not $held) {
+            Write-Host "the build was made of $of, which this checkout does not hold, from the same content inputs as its own commit $Head, so it is laid as $Head's"
+            $rec.commit = $Head
+        }
+    }
     Save-ThornswoodLaidBuild -Repo $Repo -Server $Server -Key ([string]$rec.key) -Commit ([string]$rec.commit) -From $From -Files $laid
     if ($Keep) {
         New-Item -ItemType Directory -Force -Path $Keep | Out-Null
@@ -574,7 +612,7 @@ if ($Newest) {
             }
             $from = "artifact $($a.id) of run $($a.workflow_run.id)"
         }
-        $rec = Use-ContentFiles $work $BuildKey $from $writes
+        $rec = Use-ContentFiles $work $BuildKey $from $writes -Mine $mine -Head $sha
         Say-Output "key=$($rec.key)"
         Say-Output "commit=$($rec.commit)"
         if ($rec.key -ceq $mine) { Write-Host "SAME KEY: the build is of this checkout's content inputs"; Say-Output 'same=yes' }

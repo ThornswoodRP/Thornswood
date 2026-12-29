@@ -161,7 +161,7 @@ w.moveTo(bodies[3], CAVE, [0, 1400, 0]);
 w.die(bodies[4], MAEL, null);
 w.respawn(bodies[4]);
 const summon = bodies[5];
-w.box().__thornswoodSummonsByCaster.set(MAEL, { id: summon, creature: 1, until: w.now() + 100000, cell: CAVE });
+w.box().__thornswoodSummons.called.set(summon, { id: summon, caster: MAEL, creature: 1, until: w.now() + 100000, cell: CAVE });
 yes('D2 a summon\'s caster is known', w.box().__thornswoodSummons.casterOf(summon) === MAEL && w.box().__thornswoodSummons.casterOf(FREYA) === 0);
 w.dice(null);
 const loot = w.box().__thornswoodDungeonLoot;

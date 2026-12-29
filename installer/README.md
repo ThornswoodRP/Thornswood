@@ -96,6 +96,7 @@ is gone, or says another workflow than they give.
 | `launcher/tests/test-5272-setup-stop.ps1` | The install window's button is Stop for the whole install, worded for the copy, and the window's X asks the same stop; the real InstallSteps, run with Stop pressed, stop before the next step or the next file of the copy and leave no staging folder behind | Pull request and nightly |
 | `launcher/tests/test-4738-setup-words.ps1` | The install's checks and last lines are plain words with no [ok], [next] or [MISS] code, a failed check names what is missing, the last lines say what the mod collection is and that Vortex is a separate program, and the install's bookkeeping goes to the log only; the real InstallSteps run with the window's lines and the log's kept apart | Pull request and nightly |
 | `launcher/tests/test-4751-existing-install.ps1` | Setup run again starts on the install already on the PC, found from Thornswood's entries in Installed apps (Register.Installs, InstallPlace.Earlier), says so under the folder, and asks before a second install in another folder | Pull request and nightly |
+| `launcher/tests/test-10708-two-launchers.ps1` | Two launchers on one PC leave each other's shortcuts and uninstall entry alone: the real Icons.cs, Register.cs and the uninstall's choice of what its script does, run on stand-in folders and a scratch registry key, starting a second launcher and uninstalling either one | Pull request and nightly |
 | `launcher/tests/test-4750-install-folder.ps1` | The folder picker and Install turn away a network share or a mapped network drive by InstallPlace.FolderProblem before anything is written, and the drive buttons are the fixed drives and Skyrim's removable one (InstallPlace.Offered) | Pull request and nightly |
 | `launcher/tests/test-4704-no-steam-copy.ps1` | With no Steam copy of Skyrim found, Install stays off with every box ticked (InstallPlace.CanInstall), and the line under the drives says Thornswood needs Skyrim Special Edition from Steam and that copies from GOG, the Microsoft Store, Game Pass or Epic do not work | Pull request and nightly |
 | `launcher/tests/test-4753-any-build-words.js` | The setup window says the Steam copy of Skyrim can be on any build and the launcher's Downgrade button gets 1.6.1170 for Thornswood's own folder, as InstallSteps, Downgrade.cs and the join guide do | Pull request and nightly |
@@ -130,6 +131,7 @@ is gone, or says another workflow than they give.
 | `test-source-offer.ps1` | InstallSteps.cs copies `SOURCE CODE.txt` and the GPL, AGPL and voice library texts and replaces `licences\` whole, and Build-SetupFiles.ps1 packs the names InstallSteps.LicenceFiles lists | Pull request and nightly |
 | `test-third-party.js` | InstallSteps.LicenceFiles names every text in `licences\` and nothing else, Build-SetupFiles.ps1 packs them, and Uninstall.cs removes them | Pull request and nightly |
 | `test-voice-hrtf.js` | The voice's two HRTF licence texts are in `licences\` and on InstallSteps.LicenceFiles | Pull request and nightly |
+| `test-10643-picked-folder.js` | A picked install folder counts as the Thornswood folder only when its own name is Thornswood: the real InstallPlace.cs, compiled and given nine folders, puts the install in a new Thornswood folder inside one whose name only ends in Thornswood | Pull request and nightly |
 
 ### Named here, not installer tests
 
@@ -139,6 +141,7 @@ These name an install file or this read me without testing the install.
 - `test-4115-collection-revision-link.ps1`: names this read me in a comment.
 - `test-4415-clean-install-run.js`: names InstallWindow.cs and InstallAgreements.cs to say what the clean install list follows; it reads only that list.
 - `test-5197-real-client.js`: reads InstallPlace.cs for the record that says where the launcher is installed, so the real game run finds it; it tests that run, not the install.
+- `test-9863-dev-install-made.ps1`: reads InstallPlace.cs for the room the launcher asks for, which the separate Dev install for that run needs too; it tests that install's own script, not setup.
 - `launcher/tests/test-4329-accessible-names.ps1`: names InstallWindow.cs to say the setup window's names are read by `test-4693-setup-reader.ps1`.
 - `test-check-words.ps1`: writes a stand-in `installer/README.md` in its own scratch folder and never reads this one.
 - `test-3682-github-front.js`: names InstallWindow.cs to say where the install's log is written; it checks only that the crash form names that log.
@@ -289,7 +292,7 @@ Settings or from its entry in Windows' Installed apps.
 | The launcher, Velopack's `Update.exe` and the package it came from | `%LocalAppData%\Thornswood` (`current\`, `packages\`) | Velopack's Setup.exe, and Velopack again at each update | Velopack's own uninstall, which the launcher's Uninstall runs last, once it has exited (`Uninstall.AppUninstaller`) |
 | Which folder is the install folder | `%LocalAppData%\Thornswood\install-root.txt` | `InstallPlace.Record`, once Install has finished, or at the first start after an older launcher handed over (`InstallPlace.TakeHandover`) | The launcher's Uninstall, just before it runs Velopack's (`Uninstall.Script`), so Velopack's finds no install left to remove; Velopack's own uninstall, with its folder |
 | An older launcher's handover | `%LocalAppData%\Thornswood-moved-from.txt` | The last update of an older launcher, from before Velopack (`launcher\move`) | The first start, but only after it records the old install folder (`InstallPlace.TakeHandover`) |
-| Desktop and Start menu shortcuts | `Thornswood.lnk` on the Desktop and in `Start Menu\Programs` | Velopack's Setup.exe makes its own. At every start `Icons.Ensure` points every shortcut that runs the launcher at the current icon, renames one with an old name (`Icons.Rename`) and makes one where the Desktop or the Start menu has none (`Icons.Make`) | The launcher's Uninstall (`Icons.Drop`): every shortcut on the Desktop, the shared Desktop, the Start menu, the pinned taskbar and in the install folder whose target is the running launcher. Velopack's own uninstall takes the ones it made |
+| Desktop and Start menu shortcuts | `Thornswood.lnk` on the Desktop and in `Start Menu\Programs` | Velopack's Setup.exe makes its own. At every start `Icons.Ensure` points every shortcut that runs the launcher at the current icon, renames one with an old name (`Icons.Rename`) and makes one where the Desktop or the Start menu has none (`Icons.Make`). A name another install's shortcut has is left to it, and this one is `Thornswood (2).lnk` (`Icons.NameIn`, #10708) | The launcher's Uninstall (`Icons.Drop`): every shortcut on the Desktop, the shared Desktop, the Start menu, the pinned taskbar and in the install folder whose target is the running launcher. Velopack's own uninstall takes the ones it made |
 | The shortcuts' icon | `icon-<hash>.ico` in the install folder's `Launcher` folder, only when there is one (an install from before Velopack), and `Profile\icons.stamp` | `Icons.IconFile` and `Icons.Remember`, at every start | The launcher's Uninstall, with `Launcher` and with Profile |
 | Thornswood in Windows' Installed apps | `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Thornswood-<hash of the install folder>` | `Register.Ensure`, at every start, except from a folder inside the temp folder (`Register.Throwaway`) | The launcher's Uninstall (`Register.Forget`), which Velopack's own uninstall runs too (`Uninstall.FromVelopack`). A later launch also removes the entry if the install folder is gone and its drive is available (`Register.Prune`, #9103) |
 | The install folder and its `Profile` folder | The install folder | `InstallWindow.Work`, before anything is installed, and `InstallSteps.Run` | The launcher's Uninstall, last, and only once it is empty: anything still in it keeps it, and the farewell names each thing and why |
@@ -321,6 +324,13 @@ exited (`Uninstall.AppUninstaller`), and that takes Velopack's folder, its
 shortcuts and its entry. Velopack's own uninstall, run some other way, runs
 the launcher's first with nobody to ask (`Uninstall.FromVelopack`, through
 `Velo.Start`'s hook, #5932): everything goes, the mods too.
+
+With two Thornswood launchers on one PC, Velopack has one entry for both,
+named for the app id they share, and its uninstall deletes that entry whoever
+it belongs to. So when the entry is the other launcher's, the script deletes
+this launcher's Velopack folder itself and does not run Velopack's uninstall
+(`Uninstall.AppFolder`, #10708). Velopack's own uninstall run by hand in that
+launcher's folder still takes the entry.
 
 `tests\test-4431-install-leaves.js` reads every write in the setup and first
 start code (`InstallWindow.cs`, `InstallSteps.cs`, `InstallPlace.cs`,

@@ -3,8 +3,8 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Office, Steward, Notice board: where the hold's one board stands, moving it to
-  where the Steward does, and its fees (Patrick, 18 Dec, R144, R145, R209, R210).
+  Office, Notice board in a hold's court: where the hold's one board stands,
+  moving it to where the Steward does, and its fees (Patrick, 18 Dec, R144, R145, R209, R210).
   Turning the board before it is set down is staff's too, on World, Notice boards.
 
     K.placeBoard(hold, name, staff)  start placing a board; staff say why before it is set
@@ -57,8 +57,8 @@
     if (!placing) return null;
     var way = (stand && Number(stand.facing) || 0) + placing.rotation + 180;
     return K.box('card placer', [compass(way), K.box('col', [
-      el('div', 'sheet-name head', K.cap(placing.where) + ' board'),
-      K.pairs([['Where', stand && stand.near || 'where you stand'], ['Faces', facing(way)]]),
+      el('div', 'sheet-name head', K.cap(placing.where) + ' Board'),
+      K.pairs([['Where', stand && stand.near || 'Where you stand'], ['Faces', K.cap(facing(way))]]),
       K.line(key(K.press('\u21ba A little ', function () { turn(-5); }), 'Z'), key(K.press('Turn around ', function () { turn(180); }), 'X'), key(K.press('A little \u21bb ', function () { turn(5); }), 'C')),
       K.line(key(K.press('Set it here ', setDown, 'primary'), 'Enter'), key(K.press('Stop ', stop), 'Esc'))])]);
   }
@@ -81,13 +81,13 @@
       return [f[1], box, el('span', 'unit', 'gold')];
     })), K.line(K.press('Save the fees', save, 'primary'))];
   }
-  function page() {
-    var o = K.officePage() || {}, stand = o.stand || {};
-    K.show.apply(null, (o.boards || []).map(function (b) {
+  function page(t) {
+    var stand = (K.officePage() || {}).stand || {};
+    K.show.apply(null, K.officeOf(t, 'boards').map(function (b) {
       var name = K.cap(b.where);
       return [K.officeHead(b.hold, name + ' board', 'Steward of ' + name), K.beside([
         K.heading('Where it stands'),
-        K.pairs([['Now', [b.near, b.near ? ', ' : '', 'facing ' + facing(b.facing + 180)]], ['Moved', b.moved ? K.day(b.moved) + (b.movedBy ? ', ' + b.movedBy : '') : el('span', 'faint', 'never')], ['You stand', stand.near || '']]),
+        K.pairs([['Now', [b.near, b.near ? ', facing ' : 'Facing ', facing(b.facing + 180)]], ['Moved', b.moved ? K.day(b.moved) + (b.movedBy ? ', ' + b.movedBy : '') : el('span', 'faint', 'Never')], ['You stand', stand.near || '']]),
         placing && placing.hold === b.hold ? boardPlacer(stand) : K.line(K.press('Move it here', function () { placeBoard(b.hold, name, false); }, 'primary'))
       ], fees(b))];
     }));

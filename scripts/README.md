@@ -124,9 +124,11 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [dev/Launcher-Reach.ps1](dev/Launcher-Reach.ps1) | Says whether a pull request's change reaches the job "Launcher builds" (#5292): launcher=true or launcher=false, to the step's outputs. |
 | [dev/Leftovers.ps1](dev/Leftovers.ps1) | What Clean-Leftovers.ps1 -Go removes, in one place, for it and for Audit-Leftovers.ps1 (#4256). |
 | [dev/Lint.ps1](dev/Lint.ps1) | Reports ruff, eslint and PSScriptAnalyzer findings, warnings only, over the files it is given or the whole tree, with each pinned tool fetched once per machine. |
+| [dev/Measure-Main.ps1](dev/Measure-Main.ps1) | Runs, on the checkout it is started in, the harnesses a dropped pull request failed, and writes which passed (#10376). |
 | [dev/Measure-Reclaim.ps1](dev/Measure-Reclaim.ps1) | How much disk deleting a folder would ACTUALLY free. |
 | [dev/Measure-SshProxySpeed.ps1](dev/Measure-SshProxySpeed.ps1) | Times copies by Windows' own scp straight to a throwaway sshd, through a bare ProxyCommand pipe, and through the box bridge's connect.js and bridge.js, all on loopback, to say where a slow copy to the box loses its speed (#2932). |
 | [dev/Merge-HarnessReports.ps1](dev/Merge-HarnessReports.ps1) | Merges the JUnit reports of a run's harness shares into one report, and writes the failing checks, by name, to the run's summary (#5295). |
+| [dev/New-RealClientInstall.ps1](dev/New-RealClientInstall.ps1) | Lays out the separate Dev install Run-RealClient.ps1 needs, up to its first start (#9863). |
 | [dev/New-ScriptIndex.ps1](dev/New-ScriptIndex.ps1) | Writes scripts\README.md, the list of every PowerShell script under scripts\ and the one line that says what each one is for. |
 | [dev/New-WindowlessAction.ps1](dev/New-WindowlessAction.ps1) | The action of a scheduled task that runs PowerShell on somebody's own desktop and shows nothing there. |
 | [dev/Nightly-Harnesses.ps1](dev/Nightly-Harnesses.ps1) | Runs one share of the test harnesses for the nightly checks, or the ones it is named, one at a time or a few side by side, each on a clock, and always ends by naming every harness that failed and the ten slowest, inside the time it is given. |
@@ -134,7 +136,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [dev/Nightly-PlainIssues.ps1](dev/Nightly-PlainIssues.ps1) | Names every issue and issue comment made in the last day that is not written plain. |
 | [dev/Nightly-Stray.ps1](dev/Nightly-Stray.ps1) | Names every pull request open more than two days and every branch with no open pull request, in this repository and in the engine fork, reading every page GitHub has. |
 | [dev/OwnPlugins.ps1](dev/OwnPlugins.ps1) | Where a builder reads a plugin of the load order from (#2923). |
-| [dev/RealClientInstall.ps1](dev/RealClientInstall.ps1) | Read-only checks for the separate Dev install used by Run-RealClient.ps1. |
+| [dev/RealClientInstall.ps1](dev/RealClientInstall.ps1) | The separate Dev install used by Run-RealClient.ps1: its checks, and the making of it. |
 | [dev/Report-Clone.ps1](dev/Report-Clone.ps1) | Says what One's clone holds that only One can see: every worktree, with its branch, whether it has changes nobody committed and when it last changed; every stash; every local branch, with whether GitHub still has it and how far behind main it is; the folders in temp\ and worktrees\ that no worktree owns. |
 | [dev/Restore-HarnessPackages.ps1](dev/Restore-HarnessPackages.ps1) | Puts every NuGet package the harnesses' .NET builds use into NuGet's package folder before any harness runs, once, for the gate's shares and the nightly's (#9014). scripts\dev\Install-HarnessTools.ps1 runs it. |
 | [dev/Run-BotHarnesses.ps1](dev/Run-BotHarnesses.ps1) | Runs the complete bot harness suite for pull requests and nightly checks. |
@@ -143,6 +145,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [dev/Start-Thornswood.ps1](dev/Start-Thornswood.ps1) | Launches the game the way the launcher's Play() does, without the launcher. |
 | [dev/Trace-Gate-Box.ps1](dev/Trace-Gate-Box.ps1) | The part of a gate trace that runs as an administrator: an ETW session that sees every file each gate harness opens, and the reading of it into one list of paths a harness (#3114). |
 | [dev/Trace-Gate-Here.ps1](dev/Trace-Gate-Here.ps1) | Runs one step of a gate trace on this machine, as its administrator: the same scripts\dev\Trace-Gate-Box.ps1 the box ran, with no ssh (#5183). |
+| [dev/Trace-Gate-Linux.ps1](dev/Trace-Gate-Linux.ps1) | Runs one step of a gate trace on a Linux runner: the eBPF trace (scripts/dev/Trace-GateLinux.bt) of a Linux share of the gate, for the merge queue's gate map (#8975). |
 | [dev/Watch-Foreground.ps1](dev/Watch-Foreground.ps1) | Which window Windows is giving the keyboard to, sampled from outside the game. |
 | [dev/Watch-RealClient.ps1](dev/Watch-RealClient.ps1) | Starts the real game run (Run-RealClient.ps1, #5197) on One when somebody asks for one with -Now, and only then: the game starts on One only after Patrick's tick for that run (his answer A on q-one-standing-rule, 21 Dec). |
 | [mods/Audit-Mods.ps1](mods/Audit-Mods.ps1) | Measures the build and says which parts carry a plugin and which are pure assets, because only the second kind can ever be optional. |
@@ -197,6 +200,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [ops/Set-Ref.ps1](ops/Set-Ref.ps1) | Makes a release tag, or deletes a branch or a tag, on GitHub for a session whose git cannot write refs: a cloud Claude thread (#3107, #3314). |
 | [ops/Set-Server.ps1](ops/Set-Server.ps1) | Sets the server everyone connects to, in the two places that decide it, and sends the feed to the VPS (#907). |
 | [ops/Stage-MainGameplayPolicies.ps1](ops/Stage-MainGameplayPolicies.ps1) | Stages Main's audited Dev gameplay policies without restarting a process. |
+| [ops/Swap-ForgottenForms.ps1](ops/Swap-ForgottenForms.ps1) | The one-time swap of an item from a plugin the collection takes out for a kept one, in a server's saved world and its gamemode registers (#9569). |
 | [ops/Wipe-Saves.ps1](ops/Wipe-Saves.ps1) | Starts the world over. Everybody begins again, nothing is claimed, nothing has been looted, and every container in the province is holding what Bethesda put in it. |
 | [ops/WorkflowRun.ps1](ops/WorkflowRun.ps1) | Starts a workflow on main and reads the answer its runner left, for a script whose session cannot make the change itself: Set-Ref.ps1 (a ref write, which a cloud session's proxy refuses), Set-BuildRunners.ps1 (a runner label, which needs the box's GitHub App) and Set-RepoAbout.ps1 (the repository About box). |
 | [ops/World-Server.ps1](ops/World-Server.ps1) | Whether the game server whose change forms a folder holds is running (#4243). |
@@ -257,6 +261,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [release/New-CollectionRecord.ps1](release/New-CollectionRecord.ps1) | Writes records\collection.json, the collection as it should be (#5189), from a revision laid out by Install-NexusRevision.ps1 -Record -KeepPlugins. |
 | [release/New-FeedRoot.ps1](release/New-FeedRoot.ps1) | Stages the folder a release from the feed is built from: every file the channel's last release left installed, from the site, by its sha256. |
 | [release/New-Hotfix.ps1](release/New-Hotfix.ps1) | The first step of a hotfix (.github/workflows/hotfix.yml, #9810): finds the build Main runs, makes the commit of that build plus the fixes named, and takes the next build number for it by pushing its two tags. |
+| [release/New-MainNews.ps1](release/New-MainNews.ps1) | Writes the news of one Main update: everything the live server and Main's launchers got since Main's update before, as one note (#10489). |
 | [release/New-NexusRevision.ps1](release/New-NexusRevision.ps1) | Makes the next revision of the Thornswood collection on Nexus Mods (slug 7essxf), as a draft, from the revision published now with mods moved to a new Nexus file (-Mod), added (-Add), given new installer answers (-Answers), given fresh reference tags (-RefreshTag), given the list of files they install (-Replicate) or taken out (-Remove, or one entry by its file with -RemoveFile), plugins given a new load rule (-Rule) or their light flag set or cleared (-SetLight, -ClearLight); and publishes a checked draft (-Publish) or discards one (-Discard) (#2914). |
 | [release/New-PublishedRecords.ps1](release/New-PublishedRecords.ps1) | Moves every record that follows a publish to the published revision, from a collection-record folder (#9937). |
 | [release/New-ServerBuildRecord.ps1](release/New-ServerBuildRecord.ps1) | Records every server file the fork builds and the one commit they were built from, into records\server-build.json. |
@@ -334,7 +339,6 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [turn/Switch-DevTurnRelay.ps1](turn/Switch-DevTurnRelay.ps1) | Existing Dev issuer only. Never changes Main or a relay firewall/task. |
 | [turn/Switch-MainTurnRelay.ps1](turn/Switch-MainTurnRelay.ps1) | Requires -Version 7 |
 | [vps/admin/ShipAccess.ps1](vps/admin/ShipAccess.ps1) | Get-ThornswoodShipAccess: the box admin App's token for one release step through the deploy gate (#2841), from scripts\vps\admin\ship-access.js: Actions write on the engine fork and Thornswood, Contents read on Thornswood, ended by GitHub within the hour. |
-| [vps/Archive-RetiredBoards.ps1](vps/Archive-RetiredBoards.ps1) | Moves the hub's retired board files out of the live site's data folder into a locked archive folder on the box, and says each file it moved. |
 | [vps/Backup-Server.ps1](vps/Backup-Server.ps1) | Pulls everything off the server that could not be rebuilt from the repo, and puts it on this machine as a dated zip encrypted with the backup passphrase, thornswood-backup-<yyyyMMdd-HHmm>.zip.enc: in local\backups in the repository (Where.ps1 Backups), or the folder -Out names. |
 | [vps/Bootstrap-VPS.ps1](vps/Bootstrap-VPS.ps1) | Run this ON THE VPS, once, in PowerShell 7, which Setup-SshKey.ps1 -NewBox puts on a new box before anything else runs there (#5356). |
 | [vps/Bot-Service.ps1](vps/Bot-Service.ps1) | Runs the Thornswood bot as a Windows service under its own account, and stops and starts it by name (issue #465). |
@@ -372,17 +376,12 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [vps/Lock-VpsFolders.ps1](vps/Lock-VpsFolders.ps1) | Takes the rule that lets every account on the box read them off the game servers', the voice services' and the backups' folders, now rather than at each one's next install (issues #1105 and #1173). |
 | [vps/Profile-GameServer.ps1](vps/Profile-GameServer.ps1) | Where a game server's processor time goes (#3181). |
 | [vps/Protect-BackupZip.ps1](vps/Protect-BackupZip.ps1) | Protect-ThornswoodBackupZip encrypts a backup zip into the TSBK1 file the nightly backup writes (vps-nightly-backup.ps1, "encrypt"), the one format Restore-Backup.ps1 opens: "TSBK1", a 16 byte salt, a 16 byte IV, the zip in AES-256-CBC, then an HMAC-SHA256 over everything after the five letters. |
-| [vps/Prove-SecretOffCommandLines.ps1](vps/Prove-SecretOffCommandLines.ps1) | Proves, on one real run, that a secret-sending script keeps the value off every command line on the VPS (issue #1212, the person check of #451). |
 | [vps/Read-Availability.ps1](vps/Read-Availability.ps1) | Says how many minutes each service was down over a window, and what share of the window it was up, from the down and back lines the watchdog writes into availability.jsonl, kept for 120 days. |
-| [vps/Read-CheckInFails.ps1](vps/Read-CheckInFails.ps1) | Prints the lines of launcher.log that name a failed character check-in, from the games played on Dev in the last -Days, and nothing else from any log. |
-| [vps/Read-CursorLines.ps1](vps/Read-CursorLines.ps1) | Says where the cursor came up when the game's page took focus, in the sessions people really played. |
 | [vps/Read-LauncherStarts.ps1](vps/Read-LauncherStarts.ps1) | Says how long the launcher took to start on the machines of the people who played, per launcher version: the count, middle, nine in ten and slowest for the window and first status separately, plus the middle of the mod check times written with each. |
 | [vps/Read-Load.ps1](vps/Read-Load.ps1) | Says which service is using the box, from the record vps-load.ps1 keeps on it. |
 | [vps/Read-LogRules.ps1](vps/Read-LogRules.ps1) | Says who may change and delete each log in a game server's folder, read from the file's own rules, so why the log roller cannot delete one is a measurement and not a guess. |
-| [vps/Read-MiningLines.ps1](vps/Read-MiningLines.ps1) | Prints what thornswood-front.js wrote about mining in the sessions people really played. |
 | [vps/Read-Online.ps1](vps/Read-Online.ps1) | Says how many people are on each game server, live and dev, from the online.json each server announces on its resources port (3000 live, 7788 dev), the same file Restart-Server.ps1 and the launcher read. |
 | [vps/Read-PostFiles.ps1](vps/Read-PostFiles.ps1) | Brings down the pictures and files the Discord bot kept from the forum posts behind one issue. |
-| [vps/Read-RideLines.ps1](vps/Read-RideLines.ps1) | Prints what reached the box when people pressed E on a carriage or ferry driver in the games they really played. |
 | [vps/Read-ServerHolders.ps1](vps/Read-ServerHolders.ps1) | Says what has a game server's folder open right now, while the server runs, and every process of that server's task with it, so that what an install has to stop before it moves the folder aside is a measurement and not a guess. |
 | [vps/Read-SessionLogs.ps1](vps/Read-SessionLogs.ps1) | Brings down the log sets the launcher sent at game close for one session, or for every game one profile played on one day. |
 | [vps/Read-SshLog.ps1](vps/Read-SshLog.ps1) | Says what the box's ssh service wrote about the logins it took and turned away, and the limits it turns them away by. |

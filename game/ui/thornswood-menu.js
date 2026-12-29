@@ -45,7 +45,7 @@
   var elNav = null, groupsNav, sectionsNav;
   var searchBox, searchResults, heading, headingWho, inboxButton, inboxBadge, inboxBox;
   var officeText = 'null'; // the office as JSON, to tell a new view from the one drawn
-  var drawnKey = '';
+  var drawnKey = '', drawnTabs = ''; // what the page and the rows of tabs were last drawn from
   var opensAt = '';        // the tab Escape opens at, '' for the last one seen
   var hadTabs = null, lastTabKeys = '';
   var currentEmbedded = null, selectedGroup = 'You', selectedSection = '';
@@ -107,7 +107,10 @@
     S.elBody = el('div', 'body');
     S.elStatus = el('div', 'menu-status');
     S.elStatus.setAttribute('role', 'status');
-    [groupsNav, sectionsNav, elNav, S.elBody, S.elStatus].forEach(function (part) { panel.appendChild(part); });
+    var foot = el('div', 'menu-foot'), skyrim = el('button', 'tsbtn', 'Skyrim\'s Menu');
+    skyrim.onclick = function () { requestClose('skyrim'); };
+    foot.appendChild(skyrim);
+    [groupsNav, sectionsNav, elNav, S.elBody, foot, S.elStatus].forEach(function (part) { panel.appendChild(part); });
     S.root.appendChild(panel);
     document.body.appendChild(S.root);
     S.root.addEventListener('click', function (e) {
@@ -118,9 +121,10 @@
 
   /*
     THE INBOX, under its button: the requests waiting for an answer, each with
-    the time it has left, then the notices the server left for this character,
-    then the letters they were handed (both in thornswood-menu-letters.js). The
-    count on the button is the requests and the unread notices.
+    the time it has left, then what is about to be lost or waits for an answer,
+    the notices the server left and the letters they were handed (all in
+    thornswood-menu-letters.js). The count on the button is all of it but the
+    letters, which stay until they are deleted.
   */
   function requests() {
     var party = window.thornswoodParty;
@@ -138,14 +142,19 @@
   }
   function drawInbox() {
     var list = requests();
-    inboxBadge.textContent = (list.length + K.noticeCount()) || '';
+    var waiting = list.length + K.newsCount();
+    inboxBadge.textContent = waiting || '';
+    if (window.thornswoodThorns) window.thornswoodThorns.shine(S.root.querySelector('.panel'), grouped() && waiting > 0);
     inboxButton.style.display = grouped() ? '' : 'none';
     if (!inboxBox) return;
-    var drawn = list.map(function (r) { return r.id; }).join(' ') + K.noticesDrawnFrom() + K.lettersDrawnFrom();
+    var drawn = list.map(function (r) { return r.id; }).join(' ') + K.newsDrawnFrom();
     if (inboxBox.getAttribute('data-drawn') !== drawn) {
+      if (K.pressed(inboxBox, drawInbox)) return;
       inboxBox.setAttribute('data-drawn', drawn);
       inboxBox.textContent = '';
-      inboxBox.appendChild(el('div', 'menu-pop-head', 'Inbox'));
+      var head = el('div', 'menu-pop-head', 'Inbox');
+      if (K.noticeCount()) head.appendChild(K.press('Mark all read', K.readAll));
+      inboxBox.appendChild(head);
       var box = el('div', 'reqs');
       box.appendChild(el('div', 'lbl', 'Requests'));
       if (!list.length) box.appendChild(el('div', 'faint', 'No requests'));
@@ -163,10 +172,7 @@
         box.appendChild(row);
       });
       inboxBox.appendChild(box);
-      var notices = K.drawNotices();
-      if (notices) inboxBox.appendChild(notices);
-      var letters = K.drawLetters();
-      if (letters) inboxBox.appendChild(letters);
+      inboxBox.appendChild(K.drawNews());
     }
     var rows = inboxBox.querySelectorAll('.req');
     list.forEach(function (r, i) {
@@ -191,7 +197,7 @@
     if (!has && S.shown) close('');
   }
   function embeddedApi(source) {
-    var names = {party:'thornswoodParty',ledgers:'thornswoodJournal',
+    var names = {party:'thornswoodParty',
                  help:'thornswoodHelp',settings:'thornswoodSettings',dungeons:'thornswoodDungeons'};
     return window[names[source]];
   }
@@ -200,7 +206,7 @@
     currentEmbedded = null;
     S.elBody.className = 'body';
   }
-  function whenLeave(run) {
+  function whenLeave(run, deferDiscard) {
     if (currentEmbedded && currentEmbedded.api.beforeEscLeave) { currentEmbedded.api.beforeEscLeave(run); return; }
     if (!S.character || S.character.creating || !(S.typed[S.tab] && Object.keys(S.typed[S.tab]).length || K.each('dirty'))) { run(); return; }
     cancelLeave();
@@ -208,15 +214,16 @@
     var card = el('div','card');
     card.appendChild(el('div','name','Unsaved changes'));
     var row = el('div','row');
-    var keep = el('button','tsbtn','Keep editing'), discard = el('button','tsbtn primary','Discard and continue');
+    var keep = el('button','tsbtn','Keep Editing'), discard = el('button','tsbtn primary','Discard and Continue');
     keep.onclick = cancelLeave;
     var leaving = S.tab;
     discard.onclick = function () {
       if (S.tab !== leaving) { cancelLeave(); return; }
-      S.typed[leaving] = {}; K.each('discard', leaving); cancelLeave(); run();
+      // A new journal or page replaces the draft only when it arrives.
+      if (!deferDiscard) { S.typed[leaving] = {}; K.each('discard', leaving); }
+      cancelLeave(); run();
     };
-    row.appendChild(keep); row.appendChild(discard); card.appendChild(row); S.leaveChoice.appendChild(card);
-    S.root.appendChild(S.leaveChoice); keep.focus();
+    row.appendChild(keep); row.appendChild(discard); card.appendChild(row); K.over(S.leaveChoice, card); keep.focus();
   }
   function choose(key) {
     if (key === S.tab || !tabOf(key)) return;
@@ -280,14 +287,56 @@
   }
   /* The page that draws a tab. One nobody claims is a list of the server menu block's numbers. */
   function viewOf(t) {
-    return K.views['via:' + t.via] || K.views['from:' + t.source] || K.views[t.key] || K.views[t.ready ? 'numbers' : 'later'];
+    return K.views['via:' + t.via] || K.views['from:' + t.source] || K.views[t.view || t.key] || K.views[t.ready ? 'numbers' : 'later'];
   }
   function drawTool(tool) {
     var o = officePage();
     if (o && o.staff) K.tools[tool](o);
   }
+  /* The rows of tabs, made again only when a tab came, went or was picked. */
+  function drawTabs(list, t, whole) {
+    var from = JSON.stringify([whole, S.tab, list]);
+    if (from === drawnTabs) return;
+    drawnTabs = from;
+    groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
+    var beside = false, down = sectionsNav.scrollTop;
+    if (whole && t) {
+      selectedGroup = t.group; selectedSection = t.section;
+      var groups = [];
+      list.forEach(function (item) { if (groups.indexOf(item.group) < 0) groups.push(item.group); });
+      groups.forEach(function (group) {
+        var first = list.filter(function (item) { return item.group === group; })[0].key;
+        var b = navButton(groupsNav, group, selectedGroup === group, 'data-group', function () { choose(first); });
+        window.thornswoodIcons.into(b, group);
+      });
+      list = list.filter(function (item) { return item.group === selectedGroup; });
+      beside = K.staffNav(sectionsNav, list, choose);
+      if (beside || S.tab === K.STAFF_FRONT) list = [];
+      var sections = [];
+      list.forEach(function (item) { if (sections.indexOf(item.section) < 0) sections.push(item.section); });
+      if (sections.length > 1) sections.forEach(function (sectionName) {
+        var first = list.filter(function (item) { return item.section === sectionName; })[0].key;
+        navButton(sectionsNav, sectionName, selectedSection === sectionName, 'data-section', function () { choose(first); });
+      });
+      list = list.filter(function (item) { return item.section === selectedSection; });
+    }
+    S.elBody.parentNode.classList.toggle('beside-list', beside);
+    if (beside) sectionsNav.scrollTop = down;
+    var drawnFamilies = [];
+    list.forEach(function (item) {
+      var family = whole ? ruleFamily(item.key) : '';
+      if (family && drawnFamilies.indexOf(family) >= 0) return;
+      if (family) drawnFamilies.push(family);
+      var b = navButton(elNav, family || item.label, family ? ruleFamily(S.tab) === family : item.key === S.tab, 'data-tab', function () { if (!family || ruleFamily(S.tab) !== family) choose(item.key); });
+      b.setAttribute('data-tab', item.key);
+      if (!item.ready && !family) b.appendChild(el('span', 'later', 'later'));
+    });
+    if (whole && elNav.children.length === 1) elNav.textContent = '';
+  }
+  function drawAll() { if (S.shown) draw(true); }
+  function drawNew() { if (S.shown) draw(false); }
   function draw(force) {
-    if (!S.root) return;
+    if (!S.root || S.shown && K.pressed(S.root, force ? drawAll : drawNew)) return;
     var list = tabs();
     if (!tabOf(S.tab)) {
       cancelLeave();
@@ -301,34 +350,7 @@
     headingWho.textContent = whole && S.character.identity ? S.character.identity.name + ' \u00b7 ' + S.character.identity.profile : '';
     drawSearch();
     var key = JSON.stringify([S.tab, list, S.tab === 'settings' ? [S.character && S.character.firstStepsAvailable, !!(S.character && S.character.firstSteps)] : null, drawnFrom(t)]);
-    groupsNav.textContent = sectionsNav.textContent = elNav.textContent = '';
-    if (whole && t) {
-      selectedGroup = t.group; selectedSection = t.section;
-      var groups = [];
-      list.forEach(function (item) { if (groups.indexOf(item.group) < 0) groups.push(item.group); });
-      groups.forEach(function (group) {
-        var first = list.filter(function (item) { return item.group === group; })[0].key;
-        navButton(groupsNav, group, selectedGroup === group, 'data-group', function () { choose(first); });
-      });
-      list = list.filter(function (item) { return item.group === selectedGroup; });
-      var sections = [];
-      list.forEach(function (item) { if (sections.indexOf(item.section) < 0) sections.push(item.section); });
-      if (sections.length > 1) sections.forEach(function (sectionName) {
-        var first = list.filter(function (item) { return item.section === sectionName; })[0].key;
-        navButton(sectionsNav, sectionName, selectedSection === sectionName, 'data-section', function () { choose(first); });
-      });
-      list = list.filter(function (item) { return item.section === selectedSection; });
-    }
-    var drawnFamilies = [];
-    list.forEach(function (item) {
-      var family = whole ? ruleFamily(item.key) : '';
-      if (family && drawnFamilies.indexOf(family) >= 0) return;
-      if (family) drawnFamilies.push(family);
-      var b = navButton(elNav, family || item.label, family ? ruleFamily(S.tab) === family : item.key === S.tab, 'data-tab', function () { if (!family || ruleFamily(S.tab) !== family) choose(item.key); });
-      b.setAttribute('data-tab', item.key);
-      if (!item.ready && !family) b.appendChild(el('span', 'later', 'later'));
-    });
-    if (whole && elNav.children.length === 1) elNav.textContent = '';
+    drawTabs(list, t, whole);
     if (!force && (key === drawnKey || K.each('holds'))) { drawFoot(); return; }
     drawnKey = key;
     var api = t && embeddedApi(t.source);
@@ -343,7 +365,7 @@
       }
       if (api.attachEsc(S.elBody, t.sub)) {
         currentEmbedded = {api:api,key:t.key};
-        if (t.source === 'party' || t.source === 'ledgers') net('/party refresh');
+        if (t.source === 'party') net('/party refresh');
         if (t.source === 'settings') tell('settings');
         drawFoot(); return;
       }
@@ -442,7 +464,7 @@
       if (!grouped()) return false;
       if (key === 'inbox') { if (!S.shown) open(); showInbox(true); return true; }
       if (!tabOf(key)) return false;
-      if (S.shown) choose(key); else { S.tab = key; open(); }
+      if (S.shown) { if (inboxBox) showInbox(false); choose(key); } else { S.tab = key; open(); }
       return true;
     },
     firstStepsState: function () {

@@ -105,7 +105,11 @@ yes('A1 a plain swing with a sword takes health and opens nothing (' + hp(BRENNA
 w.hit(BRENNA, BANDIT, SWORD, { power: true, blocked: true, damage: 2 });
 w.run(500);
 yes('A2 a blocked power attack opens nothing', wounds(BRENNA).length === 0);
-w.hit(BRENNA, BANDIT, SWORD, { power: true, damage: 10 });
+w.hit(BRENNA, BANDIT, SWORD, { power: true, damage: 19 });
+w.run(500);
+yes('A2b a power attack that takes less than a fifth of their health opens nothing', wounds(BRENNA).length === 0);
+heal(BRENNA);
+w.hit(BRENNA, BANDIT, SWORD, { power: true, damage: 20 });
 w.run(200);
 answer = last(BRENNA);
 yes('A3 an unblocked power attack with a sword is a cut (' + answer + ')',
@@ -127,8 +131,9 @@ w.moveTo(CORVIN, AT_CAMP.cell, at(1));
 answer = say(CORVIN, '/treat ' + hex(BRENNA) + ' bandage');
 h0 = hp(BRENNA);
 w.run(5000);
+// Brenna and Corvin have not met, so each reads the other as a stranger (#10881).
 yes('B3 beside her, his bandage stops the bleeding and comes out of his pack (' + answer + ', ' + last(BRENNA) + ', ' + h0 + ' -> ' + hp(BRENNA) + ')',
-  answer === 'You bandage Brenna\'s cut. The bleeding stops.' && last(BRENNA) === 'Corvin bandages your cut. The bleeding stops.' &&
+  answer === 'You bandage Stranger\'s cut. The bleeding stops.' && last(BRENNA) === 'Stranger bandages your cut. The bleeding stops.' &&
   hp(BRENNA) === h0 && w.count(CORVIN, w.idOf(BANDAGE)) === 1);
 
 // ------------------------------------------------------------ C. fever --
@@ -142,7 +147,7 @@ yes('C1 at 10 minutes the bandaged cut catches wound fever on a roll of 8%, unde
   ills(BRENNA).indexOf('fever') !== -1 && wounds(BRENNA, 'cut').length === 0);
 say(EIRIK, '/hurt Brenna clear');
 heal(BRENNA);
-w.hit(BRENNA, BANDIT, SWORD, { sneak: true, damage: 10 });
+w.hit(BRENNA, BANDIT, SWORD, { sneak: true, damage: 20 });
 w.run(200);
 say(CORVIN, '/treat ' + hex(BRENNA) + ' bandage');
 answer = say(DAGNY, '/treat ' + hex(BRENNA) + ' poultice');
@@ -162,17 +167,22 @@ answer = last(BRENNA);
 yes('D1 a power attack with a mace breaks a limb (' + answer + ')',
   answer === 'Your arm is broken.' && wounds(BRENNA, 'break').length === 1 && wounds(BRENNA, 'break')[0].limb === 'arm');
 answer = say(CORVIN, '/treat ' + hex(BRENNA) + ' splint');
-yes('D2 Corvin splints it (' + answer + ')', /^You splint Brenna's/.test(answer) && wounds(BRENNA, 'break')[0].splint === true && w.count(CORVIN, w.idOf(SPLINT)) === 0);
+yes('D2 Corvin splints it (' + answer + ')', /^You splint Stranger's/.test(answer) && wounds(BRENNA, 'break')[0].splint === true && w.count(CORVIN, w.idOf(SPLINT)) === 0);
 answer = say(CORVIN, '/treat ' + hex(BRENNA) + ' set');
 yes('D3 he cannot set it (' + answer + ')', answer === 'Only a physicker sets a bone, or a shrine in a temple.' && !wounds(BRENNA, 'break')[0].set);
 answer = say(DAGNY, '/treat ' + hex(BRENNA) + ' set');
-yes('D4 Dagny the physicker sets it (' + answer + ')', /^You set the broken arm for Brenna\. A set break heals in 3 days\.$/.test(answer) && wounds(BRENNA, 'break')[0].set > 0);
+yes('D4 Dagny the physicker sets it (' + answer + ')', /^You set the broken arm for Stranger\. A set break heals in 3 days\.$/.test(answer) && wounds(BRENNA, 'break')[0].set > 0);
 
 // ------------------------------------------------------------- E. a bite --
 w.hit(BRENNA, WOLF, 0, { damage: 8 });
 w.run(200);
 answer = last(BRENNA);
-yes('E1 a wolf\'s bite is a bite, and bleeds (' + answer + ')', answer === 'You are bitten and bleeding.' && wounds(BRENNA, 'bite')[0].bleed === true);
+yes('E1 a wolf\'s light bite is a bite that does not bleed (' + answer + ')', answer === 'You are bitten.' && wounds(BRENNA, 'bite')[0].bleed === false);
+heal(BRENNA);
+w.hit(BRENNA, WOLF, 0, { damage: 20 });
+w.run(200);
+answer = last(BRENNA);
+yes('E2 one that takes a fifth of her health bleeds (' + answer + ')', answer === 'You are bitten and bleeding.' && wounds(BRENNA, 'bite')[1].bleed === true);
 
 // -------------------------------------------------------- F. bled down --
 function down(a) { return (w.prop(a, 'thornswoodDown') || {}).down === true; }
@@ -206,7 +216,7 @@ yes('G2 clearing her wounds leaves the scar (' + woundsBefore + ' -> ' + wounds(
 
 // -------------------------------------------------------- H. restart --
 w.moveTo(BRENNA, AT_CAMP.cell, at(0));
-w.hit(BRENNA, BANDIT, SWORD, { power: true, damage: 10 });
+w.hit(BRENNA, BANDIT, SWORD, { power: true, damage: 20 });
 w.run(200);
 answer = say(CORVIN, '/treat ' + hex(BRENNA) + ' bandage');
 yes('H1 with no bandage left, Corvin is told so and nothing is done (' + answer + ')',

@@ -140,6 +140,12 @@ yes('nor does one of a group taking out of its own coffer', lines.length === 2 &
 nctx.noteTheft('take', 2, 0x12eb7, 1, 80, 0);
 yes('anybody else taking out of it robs the group', lines.length === 3 && rows.length === 3 &&
     / from The Red Hand out of /.test(lines[2]) && rows[2][6] === 'The Red Hand');
+// A faction holds the place chest 90 stands in, and Aela is one of them (#9586).
+nctx.__thornswoodProperty = { robbedFaction: (id, pid) => (id === 90 && pid !== 101 ? 'the Companions' : '') };
+nctx.noteTheft('take', 1, 0x12eb7, 1, 90, 0);
+yes('nor does one of a faction taking from a chest in the place it holds', lines.length === 3);
+nctx.noteTheft('take', 2, 0x12eb7, 1, 90, 0);
+yes('anybody else taking from it robs the faction', lines.length === 4 && / from the Companions out of /.test(lines[3]));
 const TAKE = slice(GM, "mp.onTakeItem = guard('onTakeItem', function", '\n});');
 const PICK = slice(GM, "mp.onPickUpItem = guard('onPickUpItem', function", '\n});');
 yes('onTakeItem takes the owner as its 5th argument and hands it to noteTheft',
@@ -151,14 +157,19 @@ yes('onPickUpItem takes it as its 6th',
 
 // ---- whose a place's things are --------------------------------------------------
 const OWNER = slice(GM, '  function characterOf(profileId) {', '\n  }\n') + '\n' +
-  slice(GM, '  function ownerOfPlace(refrId) {', '\n  }\n');
+  slice(GM, '  function ownerOfPlace(refrId) {', '\n  }\n') + '\n' +
+  slice(GM, '  function claimAround(refrId) {', '\n  }\n');
 yes('the property block has ownerOfPlace', OWNER.indexOf('null') !== 0);
-const CELLS = { 60: 'breezehome:Skyrim.esm', 61: 'breezehome:Skyrim.esm', 62: 'banneredmare:Skyrim.esm', 63: 'farm:Skyrim.esm', 64: 'breezehome:Skyrim.esm' };
+const CELLS = { 60: 'breezehome:Skyrim.esm', 61: 'breezehome:Skyrim.esm', 62: 'banneredmare:Skyrim.esm', 63: 'farm:Skyrim.esm', 64: 'breezehome:Skyrim.esm',
+  65: 'cellar:Skyrim.esm', 66: '3c:Skyrim.esm', 67: '3c:Skyrim.esm' };
 const octx = {
   Number, String, Object,
   storage: { '3c:Chest.esp': { by: 102 } },
   storageHolder: (desc) => (desc === '3c:Chest.esp' ? { by: 102 } : null),
   holderOf: (cell) => (cell === 'breezehome:Skyrim.esm' ? { by: 101 } : null),
+  // The cellar is entered from the house, and 66 is the chest on its porch (#10371): test-10371-claim-rules.js.
+  heldAround: (cell) => (/^(breezehome|cellar):/.test(cell) ? 'breezehome:Skyrim.esm' : ''),
+  storageAt: (id) => (id === 66 ? { house: 'breezehome:Skyrim.esm' } : id === 60 ? { house: '' } : null),
   cofferOf: (desc) => (desc === 'x64' ? { key: 'company:1', name: 'The Red Hand' } : null),
   containerDesc: (id) => (id === 63 ? '3c:Chest.esp' : 'x' + id),
   mp: standInEngine({
@@ -169,6 +180,9 @@ const octx = {
 vm.runInNewContext(OWNER, octx);
 yes('a chest in a held building is its holder\'s character', octx.ownerOfPlace(60) === 0xff000300);
 yes('and so is an item lying there', octx.ownerOfPlace(61) === 0xff000300);
+yes('what is in its cellar, and the chest on its porch, are the same holder\'s',
+    octx.ownerOfPlace(65) === 0xff000300 && octx.ownerOfPlace(66) === 0xff000300);
+yes('a thing on the ground outside it is not', octx.ownerOfPlace(67) === null);
 yes('storage claimed at the chest is its holder\'s', octx.ownerOfPlace(63) === 0xff000301);
 yes('a group\'s coffer in it is nobody\'s own, so its members rob nobody', octx.ownerOfPlace(64) === 0);
 yes('no claim is null, and the plugins\' owner stands', octx.ownerOfPlace(62) === null);

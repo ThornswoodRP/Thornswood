@@ -17,7 +17,7 @@ personal rests nor target lives and returns.
 | Halted Stream bandits | Whiterun Smith | `1a67c:Skyrim.esm` |
 | Pinepeak bear | Rift Tailor | `4e0b3:Skyrim.esm` |
 | Bleak Falls draugr | Falkreath Smith | `3a19f:Skyrim.esm` |
-| Bleakwind giants | Whiterun Smith | `1a67c:Skyrim.esm` |
+| Guldun Rock giants | Whiterun Smith | `1a67c:Skyrim.esm` |
 
 Accepted work is seen, abandoned and turned in only at the specialist who
 offered it; another trader of the same trade does not list it. Kill turn-ins

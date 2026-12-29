@@ -35,7 +35,7 @@
     last.forEach(function (b) { b.classList.remove('small'); });
     K.show(K.beside(
       {wide: 1.4, parts: party.length ? [
-        K.heading(['Party \u00b7 ' + party.length + ' of ' + v.partyMost + ' \u00b7 ', el('span', v.together ? 'ok' : 'faint', '+' + v.bonus + '% experience')]),
+        K.heading(['Party \u00b7 ' + party.length + ' of ' + v.partyMost + ' \u00b7 ', el('span', v.together ? 'ok' : 'faint', '+' + v.bonus + '% Experience')]),
         K.table(['Name', 'Where', 'Health', {end: true}], rows), K.line(last)] : [K.heading('Party'), K.none('Not in a party')]},
       [K.heading('Map and compass'), K.pairs([
         ['Map markers', K.toggle('Map markers', shown('partyMarkers'), function (on) { setting('PartyMarkers', on); })],

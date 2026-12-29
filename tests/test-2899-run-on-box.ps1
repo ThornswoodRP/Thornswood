@@ -151,8 +151,9 @@ $left = @($need | Where-Object { $n = [string]$_; -not @($paths | Where-Object {
 Yes ('every file a builder of the chain reads, uses or writes goes up (' + $need.Count + ')' + $(if ($left.Count) { ': not ' + ($left -join ', ') } else { '' })) (
     $need.Count -gt 0 -and $left.Count -eq 0)
 # Since #5348 the builders read what the parts build, not game\gamemode.js,
-# so the parts go up and the built file does not.
-Yes '  the gamemode''s source, game\gamemode, among them' ($paths -contains 'game/gamemode')
+# so the parts go up and the built file does not. Since #11023 only the parts
+# the steps name, so a change to any other part asks for no new build.
+Yes '  the gamemode parts the builders read, game\gamemode\progression.ts among them, and not the whole folder' (($paths -contains 'game/gamemode/progression.ts') -and ($paths -notcontains 'game/gamemode'))
 Yes '  and the K panel''s book Build-SpellTable.ps1 reads, which until #3425 stopped the box run at the spell table' ($paths -contains 'game/ui/thornswood-skills.js')
 Yes '  and the game scripts Build-MerchantTables.js checks its tables with' (($paths -contains 'game/merchant-commissions.js') -and ($paths -contains 'game/quest-eligibility.js'))
 $writes = @($chain.steps | ForEach-Object { @($_.writes) } | Where-Object { $_ } | Sort-Object -Unique)
@@ -257,6 +258,13 @@ Yes 'from the record, the run lays the collection''s store over the server''s pl
 # one pack a PC made by hand, which no collection change remade (#10103).
 Yes 'from the record, the run links the script pack''s base part from the archive store and the revision''s part from its store' (
     $farRec.Contains("Join-Path `$store 'papyrus-scripts-base.zip'") -and $farRec.Contains("Join-Path `$collection 'scripts\papyrus-scripts-collection.zip'"))
+# The collection's store is in a place no service may read, and a hard link
+# keeps the store file's own rules, so the limited account could not open a
+# linked part: every queued build stopped at the crime table (#10613). The
+# part is copied, as the store's plugins are, and takes the run folder's rules.
+Yes 'and copies the revision''s part, never a link into the collection''s store, which the limited account may not read (#10613)' (
+    $farRec.Contains("Copy-Item -LiteralPath `$part -Destination (Join-Path `$data (Split-Path -Leaf `$part))") -and
+    -not ($farRec -match 'HardLink[^\r\n]*-Value \$(part|collection)') -and -not ($farRec -match 'HardLink[^\r\n]*Join-Path \$collection'))
 Yes 'on the server''s plugins, it copies the scripts the deploy agent laid for the server, and links no pack' (
     $far.Contains("Join-Path `$serverData 'game-scripts'") -and $far.Contains("ReadAllText('C:\Thornswood-Server-Dev\server-settings.json')") -and
     -not $far.Contains('papyrus-scripts.zip') -and -not $farRec.Contains('papyrus-scripts.zip'))
@@ -674,6 +682,10 @@ exit 0
             [IO.File]::ReadAllText((Join-Path $data3 'papyrus-scripts-base.zip')) -eq 'base part bytes' -and
             [IO.File]::ReadAllText((Join-Path $data3 'papyrus-scripts-collection.zip')) -eq 'revision 8''s part' -and
             -not (Test-Path -LiteralPath (Join-Path $data3 'Scripts')))
+        Yes 'and the revision''s part is a file of the run''s own, not a link that keeps the collection store''s rules (#10613)' (
+            [string](Get-Item -LiteralPath (Join-Path $data3 'papyrus-scripts-collection.zip')).LinkType -ne 'HardLink' -and
+            [string](Get-Item -LiteralPath (Join-Path $data3 'papyrus-scripts-base.zip')).LinkType -eq 'HardLink' -and
+            ($lines -match '^scripts\s+the collection''s, from .*, copied$').Count -eq 1)
         $gone = Stop-Keeper $runKeeper
         $run4 = Join-Path $work 'thornswood-onbox-da9876543210'
         $runKeeper = Start-Keeper $run4

@@ -11,7 +11,7 @@
   var K = window.thornswoodMenuKit;
   var el = K.el;
 
-  function nobody(name) { return name || el('span', 'faint', 'nobody'); }
+  function nobody(name) { return name || el('span', 'faint', 'Nobody'); }
   function owed(r) { return r.owing.reduce(function (sum, x) { return sum + x.owed; }, 0); }
   /* A stall as a row like a building's. */
   function stallRow(x) {
@@ -22,7 +22,7 @@
       K.reasonAction(title, function (why) { K.officeSay('/rent building ' + r.id + ' ' + (n || '-') + ' ' + why); });
     }
     return K.sheet(r.name, r.where, [
-      K.pairs([['Held by', nobody(r.by)], ['Rent', r.rent ? K.number(r.rent) + ' gold every 7 days' : el('span', 'faint', 'none')], r.rent && r.due ? ['Next due in', K.left(r.due, 'due now')] : null]),
+      K.pairs([['Held by', nobody(r.by)], ['Rent', r.rent ? K.number(r.rent) + ' gold every 7 days' : el('span', 'faint', 'None')], r.rent && r.due ? ['Next due in', K.left(r.due, 'Due now')] : null]),
       r.stall ? K.line(K.staffHas('claims') ? K.press('End it on Claims, Stalls', function () { K.staffOpen('claims', {kind: 'stalls', id: r.id.slice(6)}, {find: '', hold: ''}); }) : null) : null,
       r.mine ? el('span', 'dim', 'Another officer sets your rent.') : r.by && !r.stall ? K.line(me.field('rent', 'Gold', 80), el('span', 'dim', 'gold every 7 days'), K.press('Set rent', function () {
         var n = Number(me.typed.rent);
@@ -50,8 +50,8 @@
         me.choice('hold', 'Hold', K.holdsOf(all)), null, K.search('Find a place or holder', me.at.find, function (words) { me.set({find: words}); })),
       K.beside({wide: 1.3, parts: [rows.length ? K.table(['Place', 'Hold', 'Holder', 'Rent, 7 days', 'Due in', 'Owed'], rows.map(function (r) {
         var sum = owed(r);
-        return {on: r === pick, pick: function () { me.typed = {}; me.set({id: r.id}); }, cells: [r.name, K.holdName(r.hold), nobody(r.by), r.rent ? K.number(r.rent) + ' gold' : el('span', 'faint', 'none'),
-          r.rent && r.due ? K.left(r.due, 'due now') : '', sum ? el('span', 'bad', K.number(sum)) : '0']};
+        return {on: r === pick, pick: function () { me.typed = {}; me.set({id: r.id}); }, cells: [r.name, K.holdName(r.hold), nobody(r.by), r.rent ? K.number(r.rent) + ' gold' : el('span', 'faint', 'None'),
+          r.rent && r.due ? K.left(r.due, 'Due now') : '', sum ? el('span', 'bad', K.number(sum)) : '0']};
       })) : K.none(all.length ? 'Nothing here' : 'Nothing is claimed')]}, pick ? [card(pick, me)] : null));
   });
 })();

@@ -68,7 +68,7 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
         $sep = [IO.Path]::DirectorySeparatorChar
         $bin = Join-Path $work 'bin'
         $proj = Join-Path $repo (Join-Path 'launcher' (Join-Path 'move' 'Move.csproj'))
-        $said = & $LauncherDotnet build $proj -c Release ('-p:OutDir=' + $bin + $sep) ('-p:BaseIntermediateOutputPath=' + (Join-Path $work 'obj') + $sep) ('-p:BaseOutputPath=' + (Join-Path $work 'out') + $sep) -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | Out-String
+        $said = & $LauncherDotnet build $proj -c Release ('-p:OutDir=' + $bin + $sep) ('-p:BaseIntermediateOutputPath=' + (Join-Path $work 'obj') + $sep) ('-p:BaseOutputPath=' + (Join-Path $work 'out') + $sep) '-p:EnableSourceControlManagerQueries=false' -nologo -v:q '-clp:NoSummary;ErrorsOnly' --disable-build-servers 2>&1 | Out-String
         $exe = Join-Path $bin 'Thornswood.exe'
         $built = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $exe))
         if (-not $built) { Write-Host ('      ' + $said.Trim()) }

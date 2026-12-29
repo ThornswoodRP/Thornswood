@@ -69,12 +69,12 @@ const expression = C.readText + ';(' + (async function (sources) {
   yes('one Save sends the counts, the new goods and the prices, on the revision shown', JSON.stringify(sent('/staffguild save ')) === JSON.stringify([A, 7, [[1, 10]], [['Paralysis Draught', 2]], [['Cure Disease', 30, 60], ['Paralysis Draught', 90, 120]]]));
   guild.saved = A; guild.said = 'Saved.'; guild.ok = true; menu.setStaffGuild(clone(guild)); delete guild.saved; delete guild.said;
   yes('and the page is clean after it', named('Cure Disease sells at').value === '55' && button('Save').disabled);
-  type('How much gold', '50'); button('Take gold').click();
+  type('How much gold', '50'); button('Take Gold').click();
   yes('gold is taken as asked', JSON.stringify(sent('/staffguild gold ')) === JSON.stringify([A, 7, -50]));
   guild.edit = false; menu.setStaffGuild(clone(guild));
-  yes('without admin the purse and the counts are only read', !button('Add gold') && !named('Deathbell how many') && !!named('Deathbell buys at'));
+  yes('without admin the purse and the counts are only read', !button('Add Gold') && !named('Deathbell how many') && !!named('Deathbell buys at'));
   guild.edit = true; menu.setStaffGuild(clone(guild));
-  button('Guild work pay').click(); type('Iron Boots pays', '12'); button('Save').click();
+  button('Guild Work Pay').click(); type('Iron Boots pays', '12'); button('Save').click();
   yes('guild work pay is saved by the good\'s record', JSON.stringify(sent('/staffguild pay ')) === JSON.stringify([['x:Skyrim.esm', 12]]));
   guild.saved = 'pay'; menu.setStaffGuild(clone(guild)); delete guild.saved;
   button('Traders, 2').click();
@@ -96,7 +96,7 @@ const expression = C.readText + ';(' + (async function (sources) {
   button('Kill, 1').click();
   yes('a kind is picked by its chip', root.textContent.indexOf('Poultices') < 0);
   button('All, 2').click();
-  button('Everyone, live').click();
+  button('Everyone, Live').click();
   yes('Kill rewards is one press', JSON.stringify(sent('/staffquests set ')) === '["mode","live"]');
   type('Wait after leaving work', '1:30'); button('Save').click();
   yes('the wait after leaving is hours and minutes', JSON.stringify(sent('/staffquests set ')) === '["leave",5400]');
@@ -106,30 +106,30 @@ const expression = C.readText + ';(' + (async function (sources) {
   yes('all guild quests are turned off with one switch', JSON.stringify(sent('/staffquests set ')) === '["all","off"]');
 
   // ------------------------------------------------------------- the editor --
-  button('New quest').click();
+  button('New Quest').click();
   type('Name', 'A clear road'); type('Text', 'Kill the bandit chief.');
   pick('Choose a trader', 'Alchemist, Whiterun'); pick('For', 'Warrior');
   yes('a gate with ranks offers them', named('Standing').textContent === 'Novice and up');
-  button('Add a step').click();
+  button('Add a Step').click();
   type('Place, step 1', 'redo'); await wait(320);
   yes('a place is looked for on the server', JSON.stringify(sent('/staffquests find ')) === '["place","redo"]');
   menu.setStaffQuests({profile: 41, allowed: true, part: true, found: {what: 'place', q: 'redo', rows: [{id: 'redoran', name: 'Redoran\'s Retreat'}]}});
   all('.choice-list button')[0].click();
-  button('Add a step').click(); pick('Step 2', 'Kill');
+  button('Add a Step').click(); pick('Step 2', 'Kill');
   type('Creature, step 2', 'band'); await wait(320);
   menu.setStaffQuests({profile: 41, allowed: true, part: true, found: {what: 'creature', q: 'band', rows: [{id: 'Any Bandit', name: 'Any Bandit'}]}});
   all('.choice-list button')[0].click();
   type('How many, step 2', '4'); pick('Where, step 2', 'at Redoran\'s Retreat');
   view.leave = 5400; menu.setStaffQuests(clone(view));
   yes('a view that arrives meanwhile leaves the draft alone', named('Name').value === 'A clear road' && named('How many, step 2').value === '4');
-  button('Add a step').click();
-  all('.quest-step')[2].querySelectorAll('button').forEach(function (b) { if (b.textContent === 'Pick by looking') b.click(); });
+  button('Add a Step').click();
+  all('.quest-step')[2].querySelectorAll('button').forEach(function (b) { if (b.textContent === 'Pick by Looking') b.click(); });
   yes('"Pick by looking" shuts the menu and waits for the NPC', !menu.isOpen() && last('/staffquests') === '/staffquests look');
   menu.setStaffQuests(Object.assign({}, clone(view), {picked: {ref: 'a10', name: 'Ralof', trader: false}}));
   yes('the NPC picked opens the page again with the draft as it was', menu.isOpen() && named('Name').value === 'A clear road' && named('Who, step 3').textContent === 'Ralof');
   named('Marker, step 3').click(); named('Move step 3 up').click(); named('Move step 2 up').click();
   type('Gold', '15'); named('Compass').click();
-  button('Test it on me').click();
+  button('Test It on Me').click();
   yes('a draft is tested without saving it', sent('/staffquests test ').name === 'A clear road' && !last('/staffquests save'));
   button('Save').click();
   var out = sent('/staffquests save ');
@@ -147,12 +147,12 @@ const expression = C.readText + ';(' + (async function (sources) {
   var rich = Object.assign(clone(quest), {waits: true, gold: 5000});
   all('tr').filter(function (r) { return r.textContent.indexOf('Poultices') >= 0; })[0].querySelector('button').click();
   menu.setStaffQuests(Object.assign({}, clone(view), {quest: clone(rich)}));
-  yes('a quest over 1,000 gold says it waits, and only the Council has the button', root.textContent.indexOf('Waits for Council') >= 0 && !button('Council yes'));
-  menu.setStaffQuests(Object.assign({}, clone(view), {council: true, quest: clone(rich)})); button('Council yes').click();
+  yes('a quest over 1,000 gold says it waits, and only the Council has the button', root.textContent.indexOf('Waits for Council') >= 0 && !button('Council Yes'));
+  menu.setStaffQuests(Object.assign({}, clone(view), {council: true, quest: clone(rich)})); button('Council Yes').click();
   yes('the Council\'s yes names the save it is for', JSON.stringify(sent('/staffquests yes ')) === '["w-3",2]');
   button('Delete').click();
   yes('Delete takes two presses', !last('/staffquests remove'));
-  button('Press again to delete').click();
+  button('Press Again to Delete').click();
   yes('and then deletes', JSON.stringify(sent('/staffquests remove ')) === '["w-3",2]');
   menu.setStaffQuests(Object.assign({}, clone(view), {removed: true, said: 'Poultices is deleted.', ok: true}));
   all('tr').filter(function (r) { return r.textContent.indexOf('Wolves on the road') >= 0; })[0].querySelector('button').click();
@@ -164,7 +164,7 @@ const expression = C.readText + ';(' + (async function (sources) {
   yes('and is saved', JSON.stringify(sent('/staffquests pay ')) === '["cook-01",40]');
   named('Offered').click();
   yes('and it is turned on again', JSON.stringify(sent('/staffquests on ')) === '["cook-01",0,true]');
-  button('Copy to a new quest').click();
+  button('Copy to a New Quest').click();
   yes('its copy is a new quest to write', named('Name').value === 'Wolves on the road' && !button('Delete'));
   menu.setStaffQuests({profile: 41, allowed: false});
   yes('losing the permission takes the page away at once', !menu.availableTabs().some(function (t) { return t.key === 'staff-quests'; }) && !named('Name'));
@@ -186,7 +186,7 @@ const expression = C.readText + ';(' + (async function (sources) {
   yes('and goes on to where the next step is', JSON.stringify(marks().map(function (m) { return [m.on, m.pos[0], m.compass]; })) === '[[false,1,true],[true,9,true]]');
   menu.setQuestMarks([]);
   holding(Object.assign(clone(held), {noMap: true, noCompass: true}));
-  yes('a quest staff keep unmarked has neither button', !button('Map') && !button('Compass') && !!button('Hand it back'));
+  yes('a quest staff keep unmarked has neither button', !button('Map') && !button('Compass') && !!button('Hand It Back'));
   return JSON.stringify(results);
 }).toString() + ')(' + JSON.stringify(scripts) + ')';
 C.evaluate(browser, expression, 120000).then(function (raw) {

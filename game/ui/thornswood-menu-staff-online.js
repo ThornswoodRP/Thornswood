@@ -40,7 +40,7 @@
       ['Food', bar(d.food)], ['Drink', bar(d.drink)], ['Rest', bar(d.rest)], ['Temperature', bar(d.temp)],
       ['Class', d.cls ? d.cls + ', ' + K.cap(d.clsRank) : ''],
       ['Profession', d.prof ? d.prof + ': ' + d.halves.map(function (h) { return h.name + ', ' + K.cap(h.rank); }).join('; ') : ''],
-      d.god ? ['God mode', el('span', 'bad', 'on')] : null
+      d.god ? ['God mode', el('span', 'bad', 'On')] : null
     ])];
   }
 
@@ -53,7 +53,7 @@
       K.pairs([
         ['Where', [more.where || '', more.ping >= 0 ? ' \u00b7 ping ' + more.ping + ' ms' : '']],
         r.account ? ['Discord', [r.discordName ? r.discordName + ' ' : '', el('span', 'faint', r.account)]] : null,
-        ['Record', record.length ? el('span', 'bad', record.join(', ')) : el('span', 'faint', 'nothing open')]
+        ['Record', record.length ? el('span', 'bad', record.join(', ')) : el('span', 'faint', 'Nothing open')]
       ]),
       K.under('Move', [
         other && may.movement && K.press('TP to them', line('/goto')), other && may.movement && K.press('TP them to me', line('/bring')),
@@ -130,8 +130,8 @@
   }
   window.addEventListener('thornswoodObservationClosed', ended);
   K.css([
-    '{background:none;place-items:end center;padding:0 0 24px;box-sizing:border-box;pointer-events:none}',
-    '>.panel{display:block!important;width:auto!important;height:auto!important;max-width:88vw;pointer-events:auto}',
+    '{background:none;place-items:end center;place-content:end center;padding:0 0 24px;box-sizing:border-box;pointer-events:none}',
+    '>.panel{display:block!important;width:auto!important;height:auto!important;max-width:calc(var(--sw,100vw)*.88);pointer-events:auto}',
     '>.panel>*{display:none!important}',
     '>.panel>.watch-strip{display:flex!important;gap:24px;align-items:center;padding:12px 0}'
   ].map(function (rule) { return '#' + K.ID + '.observing' + rule; }).join('\n') + '\n#' + K.ID + ' .watch-strip{display:none}');

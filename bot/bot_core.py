@@ -689,11 +689,14 @@ def _state_read(path):
     try:
         with open(path, encoding='utf-8') as f:
             got = json.load(f)
-        return got if isinstance(got, dict) else {}
     except FileNotFoundError:
         return {}
     except Exception:
         return None
+    # A record that reads but is not an object (null, a list) will not read
+    # either: taken for an empty one, it said old news, notices and welcome
+    # posts again (#10954).
+    return got if isinstance(got, dict) else None
 
 
 def _state_write(path, data):

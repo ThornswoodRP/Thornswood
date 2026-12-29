@@ -103,9 +103,16 @@ and the Daedric staves ask for it (Patrick, 22 December 2026, issue
 
 ## How the schools climb
 
-Casting is not counted. Three things are.
+Casting at nothing is not counted. These are.
 
-A spell learned is 5 work in its school.
+A spell learned is 5 work in its school, and so is one you teach
+another mage.
+
+Healing somebody who is hurt is 2 work in Restoration, once a day for
+each person. Clearing a dungeon you cast in is 3 work in each school
+you used there. A lesson at the College is 5 work for each person who
+has their semester from it. [Magic and the College](../magic.md#what-counts-as-work)
+says how each one goes.
 
 A tome written, or a batch of scrolls, is one piece of work in its school.
 
@@ -114,6 +121,9 @@ A rank gained anywhere else, including another school or a class, is
 raise cannot raise itself.
 
 The count still resets at each rank: 100, then 250, then 600.
+
+A rank makes its school's spells cheaper, never stronger: 10% less
+magicka at Advanced, 20% at Expert, 30% at Master.
 
 ## What you are handed
 
@@ -136,6 +146,7 @@ more points once in 24 hours. The magic page
 says what that semester is.
 
 The tome and scroll recipes and the rule of who writes them are in the
-server too. The writing desk is in the content plugin and is not yet placed
-in the world. A Haberdasher makes the paper at the loom and a
+server too. A writing desk stands in each of the four halls of the College,
+beside the study desk, and a master Woodwright makes one for a house. A
+Haberdasher makes the paper at the loom and a
 Charburner the ink at the charcoal kiln (issue 8423).

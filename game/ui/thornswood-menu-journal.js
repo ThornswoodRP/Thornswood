@@ -185,24 +185,52 @@
     if (letters(text) > limits().chars) { trouble = 'Too long to save'; foot(); return false; }
     if (sent && sent.of === paperOf && sent.title === title && sent.text === text) return true;
     sent = {of: paperOf, title: title, text: text};
-    if (!net('/journal-write-v1 ' + JSON.stringify([at[0], at[1], title, text]))) { sent = null; trouble = 'Not saved'; foot(); return false; }
+    if (!net('/journal-write-v1 ' + JSON.stringify([at[0], at[1], title, text]), true)) { sent = null; trouble = 'Not saved'; foot(); return false; }
     // A pin rubbed out of the words goes from the page too.
     if (pin && text.indexOf(PIN) < 0 && books('mine').some(function (b) { return b.key === at[0]; })) net('/journal unpin ' + at[0] + ' ' + at[1]);
     trouble = ''; foot();
     return true;
   }
-  function soon() { clearTimeout(timer); timer = setTimeout(save, SAVE_AFTER); trouble = ''; foot(); }
+  function soon() {
+    if (wanted) wanted.stay = true;
+    clearTimeout(timer); timer = setTimeout(save, SAVE_AFTER); trouble = ''; foot();
+  }
   /* The server's answer to the last save, and what somebody else wrote on the page meanwhile. */
   function answered() {
     var a = facts() && facts().journalSave;
     if (!a || !sent || a.journalId + ' ' + a.pageId !== sent.of || a.title !== sent.title || a.text !== sent.text) return;
     if (a.status === 'saved') { saved = theirs = JSON.stringify([sent.title, sent.text]); trouble = ''; }
-    else { trouble = 'Not saved'; refused = JSON.stringify([sent.title, sent.text]); }
+    else {
+      if (wanted) wanted.stay = true;
+      trouble = 'Not saved'; refused = JSON.stringify([sent.title, sent.text]);
+    }
     sent = null;
   }
-  /* A new journal or page, once: it opens when the server's answer has it, and a second press before then asks for nothing. */
-  function ask(what, line) { if (!wanted && net(line)) wanted = what; }
-  function leave(run) { if (save()) run(); else K.whenLeave(run); }
+  function request(line) {
+    var failed = 'The journal request could not be sent. Try again.';
+    var accepted = net(line, true);
+    if (!accepted || S.status === failed) {
+      S.status = accepted ? '' : failed; S.statusKind = accepted ? '' : 'no'; K.drawFoot();
+    }
+    return accepted;
+  }
+  // Discard and Continue permits the next page to replace the draft. It must
+  // not detach the editor before that page exists (#10785).
+  function ask(what, line) {
+    if (wanted) return;
+    K.whenLeave(function () {
+      if (!request(line)) return;
+      what.list = list;
+      wanted = what;
+    }, true);
+  }
+  function leave(run) {
+    K.whenLeave(function () { if (wanted) wanted.stay = true; run(); });
+  }
+  function removeBook(line) {
+    if (!request(line)) return;
+    paper = titleBox = wanted = null; paperOf = bookId = pageId = '';
+  }
 
   // -- the tools
   function command(name, value) {
@@ -304,7 +332,7 @@
     popupNow = el('div', 'menu-leave');
     var card = K.box('card jpop', [el('div', 'name', title)].concat(parts));
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', title);
-    popupNow.appendChild(card); S.root.appendChild(popupNow);
+    K.over(popupNow, card);
     popupNow.onmousedown = function (ev) { if (ev.target === popupNow) shutPopup(); };
     var first = card.querySelector('button,select'); if (first) first.focus();
   }
@@ -352,7 +380,7 @@
     var b = el('button', on ? 'on' : '');
     Array.from(K.box('', words).childNodes).forEach(function (n) { b.appendChild(n); });
     if (small) b.appendChild(el('span', 'faint' + (small === ' shared' ? '' : ' under'), small));
-    b.onclick = function () { if (!on) leave(pick); };
+    b.onclick = function () { if (!on) pick(); };
     return b;
   }
   /* The name of what is open is written where it stands in the list. */
@@ -414,10 +442,22 @@
     var j = facts();
     if (!j) { K.show(K.none('Waiting for the server.')); return; }
     answered();
-    var all = books(), kept = withdrawn();
-    if (wanted && all.length > wanted.books) { bookId = all[all.length - 1].key; pageId = ''; wanted = null; }
+    var all = books();
+    if (wanted) {
+      var from = wanted.list === list ? all : books(wanted.list);
+      var target = wanted.book && from.find(function (b) { return b.key === wanted.book; });
+      var added = wanted.book ? target && target.pages.length > wanted.pages : from.length > wanted.books;
+      if (added) {
+        if (!wanted.stay) {
+          bookId = target ? target.key : from[from.length - 1].key;
+          pageId = target ? target.pages[target.pages.length - 1].id : '';
+          paper = titleBox = null; paperOf = '';
+        }
+        wanted = null;
+      }
+    }
+    var kept = withdrawn();
     var book = bookNow(), page;
-    if (wanted && book && book.key === wanted.book && book.pages.length > wanted.pages) { pageId = book.pages[book.pages.length - 1].id; wanted = null; }
     page = kept ? null : pageNow(book);
     bookId = book ? book.key : ''; pageId = page ? page.id : kept ? pageId : '';
     var can = !!book && !kept && mayWrite(book, page), write = can && !reading, max = limits();
@@ -428,16 +468,18 @@
       book && !kept && (book.mine || book.may === 'share') ? K.press('Share', function () { shareOf = 'book'; drawShare(); }) : null,
       !book || kept ? null : book.mine ? K.press('Delete', function () {
         K.ask('Delete: ' + book.title + '?', book.pages.length === 1 ? 'Its page goes with it.' : 'Its ' + book.pages.length + ' pages go with it.', 'Delete', function () {
-          paper = null; paperOf = ''; net('/journal drop ' + book.id); bookId = pageId = '';
+          removeBook('/journal drop ' + book.id);
         });
-      }, 'bad') : book.mayLeave ? K.twice('Leave this journal', 'Press again to leave', function () { net('/journal leave ' + book.owner + ' ' + book.id); bookId = pageId = ''; }) : null);
+      }, 'bad') : book.mayLeave ? K.twice('Leave this journal', 'Press again to leave', function () { removeBook('/journal leave ' + book.owner + ' ' + book.id); }) : null);
 
     var side = K.box('side', all.map(function (b) {
       var on = !kept && !!book && b.key === book.key;
       if (on && b.mine && !reading) return nameRow('', b.title, 'Journal name', function (box) {
         box.onchange = function () { if (box.value.trim() && box.value.trim() !== b.title) net('/journal title ' + b.id + ' ' + box.value.trim()); };
       });
-      return sideRow(b.title, on, function () { bookId = b.key; pageId = ''; reading = false; draw(true); }, b.mine ? isShared(b) ? ' shared' : '' : b.from + ', ' + wordsOf(b.may).toLowerCase());
+      return sideRow(b.title, on, function () {
+        leave(function () { bookId = b.key; pageId = ''; reading = false; draw(true); });
+      }, b.mine ? isShared(b) ? ' shared' : '' : b.from + ', ' + wordsOf(b.may).toLowerCase());
     }).concat(list === 'mine' && all.length < max.journals ? [sideRow('+ New journal', false, function () { ask({books: all.length}, '/journal new Journal'); })] : []));
     var bottom = el('span', 'faint'); bottom.setAttribute('data-jfoot', '');
     if (kept) trouble = 'Not saved';
@@ -448,7 +490,7 @@
       if (p === page && write) return nameRow((i + 1) + '. ', titleBox && titleBox.of === paperOf ? titleBox.value : p.title, 'Page name', function (box) {
         box.of = paperOf; titleBox = box; box.oninput = soon; box.onblur = function () { if (S.shown) save(); };
       });
-      return sideRow((i + 1) + '. ' + p.title, p === page, function () { pageId = p.id; draw(true); });
+      return sideRow((i + 1) + '. ' + p.title, p === page, function () { leave(function () { pageId = p.id; draw(true); }); });
     }).concat(book.others ? [el('div', 'lbl', book.others + (book.others === 1 ? ' page by others' : ' pages by others'))] : [],
       !kept && (book.mine || book.whole && mayWrite(book, null)) && book.pages.length + (book.others || 0) < max.pages ? [sideRow('+ New page', false, function () {
         ask({book: book.key, pages: book.pages.length}, '/journal-write-v1 ' + JSON.stringify([book.key, '', 'New page', '']));
@@ -468,19 +510,19 @@
   function pageFoot() { var d = K.line.apply(null, arguments); d.style.minHeight = '0'; return d; }
   K.css(['.side>button{overflow-wrap:anywhere}',
     '.side>label{display:flex;align-items:center;gap:4px;box-sizing:border-box;padding:8px 12px;border-radius:max(2px,calc(var(--round) - 2px));background:var(--accsoft);box-shadow:inset 2px 0 0 var(--acc);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font);cursor:text}',
-    '.side>label input{flex:1;width:0;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit}', '.side .faint{font-size:12px}', '.side .under{display:block}', '.side .lbl{padding:12px 12px 4px}',
+    '.side>label input{flex:1;width:0;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit}', '.side .faint{font-size:max(12px,calc(var(--size,15px) - 2px))}', '.side .under{display:block}', '.side .lbl{padding:12px 12px 4px}',
     '.jtools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel)}',
-    '.jt{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:26px;margin:0;padding:0 7px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 3px));background:none;color:var(--bright);font:12px var(--font);cursor:pointer}',
+    '.jt{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:26px;margin:0;padding:0 7px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 3px));background:none;color:var(--bright);font:max(12px,calc(var(--size,15px) - 2px)) var(--font);cursor:pointer}',
     '.jt.sw{min-width:18px;width:18px;height:18px;padding:0;border-radius:50%}', '.jsep{width:1px;height:20px;margin:0 4px;background:var(--line)}',
-    '.jbook{flex:1;align-items:stretch}', '.jpaper{flex:1;box-sizing:border-box;min-height:300px;padding:16px 18px;border:1px solid rgba(110,80,35,.4);border-radius:var(--round);background:#efe3c3;color:#2b2010;font:14px/1.65 Georgia,serif;white-space:pre-wrap;outline:none;overflow-wrap:anywhere}',
-    '.jpaper.ro{background:#e8dcbc;cursor:default}', '.jpaper p{margin:0 0 8px;color:inherit;font-size:inherit}', '.jpaper h2{margin:0 0 8px;color:inherit;font:400 20px/1.65 Georgia,serif}', '.jpaper h3{margin:0 0 6px;color:inherit;font:700 16px/1.65 Georgia,serif}',
+    '.jbook{flex:1;align-items:stretch}', '.jpaper{flex:1;box-sizing:border-box;min-height:300px;padding:16px 18px;border:1px solid rgba(110,80,35,.4);border-radius:var(--round);background:#efe3c3;color:#2b2010;font:var(--size,15px)/1.65 Georgia,serif;white-space:pre-wrap;outline:none;overflow-wrap:anywhere}',
+    '.jpaper.ro{background:#e8dcbc;cursor:default}', '.jpaper p{margin:0 0 8px;color:inherit;font-size:inherit}', '.jpaper h2{margin:0 0 8px;color:inherit;font:400 calc(var(--size,15px) + 6px)/1.65 Georgia,serif}', '.jpaper h3{margin:0 0 6px;color:inherit;font:700 calc(var(--size,15px) + 2px)/1.65 Georgia,serif}',
     '.jpaper ul,.jpaper ol{margin:0 0 8px 22px;padding:0}', '.jpaper li{display:list-item;margin:0;list-style:inherit}', '.jpaper ul{list-style:disc}', '.jpaper ol{list-style:decimal}',
     '.jpaper blockquote{margin:0 0 8px;padding-left:10px;border-left:3px solid #8a5a12;color:#5a4526}', '.jpaper hr{height:0;margin:8px 0;border:0;border-top:1px solid rgba(110,80,35,.4)}',
     '.jpaper b{font-weight:700}', '.jpaper i{font-style:italic}',
     '.pinref{padding:0 5px;border-radius:3px;background:rgba(138,90,18,.15);cursor:pointer}',
     '.jpop{width:480px;max-width:90%}', '.jpop select{width:auto}',
     '.pinmap{position:relative;height:220px;border:1px solid var(--line);border-radius:6px;background:#2c2a22;overflow:hidden}',
-    '.pinmap span{position:absolute;transform:translate(-50%,-50%);color:#c1b9a3;font:12px Georgia,serif;white-space:nowrap}', '.pinmap .here{color:#f6e9c8;font-size:14px}',
+    '.pinmap span{position:absolute;transform:translate(-50%,-50%);color:#c1b9a3;font:max(12px,calc(var(--size,15px) - 2px)) Georgia,serif;white-space:nowrap}', '.pinmap .here{color:#f6e9c8;font-size:var(--size,15px)}',
     '.pinmap span::before{content:"";display:block;width:8px;height:8px;margin:0 auto 3px;border-radius:50%;background:#8d7955}', '.pinmap .here::before{width:14px;height:14px;background:#e9d19b}'
   ].map(function (rule) {
     var at = rule.indexOf('{');

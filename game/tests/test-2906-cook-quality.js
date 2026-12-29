@@ -221,7 +221,7 @@ if (N && pieces.every(Boolean)) {
     const b1 = onCraftRig(novice, [], 0.1);
     const o1 = b1.craft(stewRow, stew, 1);
     yes('3 a novice\'s burnt stew: the craft gives the burnt meal, one', o1.baseId === burnt && o1.count === 1);
-    yes('3 and the cook is told', b1.said.some(function (t) { return /Burnt Meal/.test(t); }));
+    yes('3 and nothing is said, the pack shows a Burnt Meal (#10733)', b1.said.length === 0);
     const o2 = onCraftRig(novice, [], 0.22).craft(stewRow, stew, 1);
     yes('3 a novice\'s fine stew: the fine record', o2.baseId === fine && o2.count === 1);
     const r3 = onCraftRig(novice, [], 0.9);

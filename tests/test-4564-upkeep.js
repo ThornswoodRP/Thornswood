@@ -141,6 +141,7 @@ function makeBlock() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('./no-claim-rules'),
     __thornswoodOffices: function () { return { jarl: [], court: [], steward: [], guard: [] }; },
     __thornswoodIsStaff: function () { return false; },
     __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } }
@@ -300,13 +301,13 @@ yes('E3 read back after a restart', claim().by === BOB.pid && until() === mended
     lines.push(all);
     return all;
   };
-  const offers = function () { return m.buttons().filter(function (b) { return /^Keep up|^Mend$/.test(b); }); };
-  yes('F2 kept up, it says for how long and offers nothing to press', /Upkeepkept up for 4 days/.test(page({ missed: false, asks: false, hours: 100 })) && offers().length === 0);
-  yes('F3 when it asks, Keep up and Mend are there', /Upkeepdue in 30 h/.test(page({ missed: false, asks: true, hours: 30 })) && offers().join('|') === 'Keep up, 2 firewood|Mend');
-  m.press('Keep up, 2 firewood'); m.press('Mend');
+  const offers = function () { return m.buttons().filter(function (b) { return /^Keep Up|^Mend$/.test(b); }); };
+  yes('F2 kept up, it says for how long and offers nothing to press', /UpkeepKept up for 4 days/.test(page({ missed: false, asks: false, hours: 100 })) && offers().length === 0);
+  yes('F3 when it asks, Keep up and Mend are there', /UpkeepDue in 30 h/.test(page({ missed: false, asks: true, hours: 30 })) && offers().join('|') === 'Keep Up, 2 Firewood|Mend');
+  m.press('Keep Up, 2 Firewood'); m.press('Mend');
   yes('F4 and they send the upkeep lines for that building', m.lines.slice(-2).join('|') === '/upkeep wood ' + HOUSE + '|/upkeep mend ' + HOUSE);
-  yes('F5 missed, it says so and offers both', /Upkeepmissed/.test(page({ missed: true, asks: true, hours: 0 })) && offers().length === 2);
-  yes('F6 while mending it says so, and offers nothing to press twice', /Upkeepmending now/.test(page({ missed: true, asks: true, hours: 0, mending: true })) && offers().length === 0);
+  yes('F5 missed, it says so and offers both', /UpkeepMissed/.test(page({ missed: true, asks: true, hours: 0 })) && offers().length === 2);
+  yes('F6 while mending it says so, and offers nothing to press twice', /UpkeepMending now/.test(page({ missed: true, asks: true, hours: 0, mending: true })) && offers().length === 0);
 }
 
 // ------------------------------------------------- G. the writing

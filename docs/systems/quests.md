@@ -258,23 +258,65 @@ From tier 3 up a dungeon has work from the guild (Patrick, 6 December
 2026: tier 3 is the first tier with quest lines, short ones like
 fetching something, and tier 4 has bigger storied ones, some needing a
 key, a clue or an earlier quest to get in). A trader of the guild gives
-it, as any other work, and no new kind of NPC is added. Each is done
+it, as any other work, and no new kind of NPC is added; the broken oath
+below is the one exception. Each is done
 once per account, for a set gold, and turned in to the trader who gave
 it. The work is done when the character opens the end chest the work
-names, in that tier, while holding it. From tier 2 up an end chest stays
+names, in that tier, while holding it. In a party the chest counts for
+everybody of the party who holds the work and stands near, as a kill does. From tier 2 up an end chest stays
 shut until its room's boss is beaten ([Dungeon loot](dungeon-loot.md)),
-so opening it is beating the place. A chest that is still resting counts
-too; only its pay waits.
+so opening it is beating the place. A chest somebody already emptied counts
+too; only its pay waits for the dungeon to open again.
 
 | Work | Trader | Where | Gold |
 | --- | --- | --- | --- |
 | The carving in the sanctum | Whiterun Enchanter | Bleak Falls Barrow, tier 3: the end chest in the sanctum | 60 |
 | The deep barrow | Whiterun Enchanter | Bleak Falls Barrow, tier 4: the end chest in the sanctum | 150 |
+| The broken oath | Army Lieutenant, on the road below White River Watch | White River Watch, tier 3: the end chest in the upper chamber | 40 to 70, a steel or orcish weapon and a piece of armour |
+
+### Every tier 3 and 4 dungeon has work
+
+Every dungeon that offers tier 3 or tier 4 has one work of the guild for each
+of the two (#10510). They are rows of `game/data/dungeon-work.json`, each given
+by a trader in the town of the dungeon's own hold: 60 gold at tier 3 and 150 at
+tier 4, as Bleak Falls Barrow pays. A row says what the trader tells; what
+guards the end chest, the pay and where to return come from the tier table and
+the traders' list. The work is one of these:
+
+- beat what guards the end chest and open it;
+- defeat a number of the enemies there, in that tier, and at some tier 4
+  places open the end chest as well;
+- bring back what lies in the end chest: a guild satchel, ledger, signet,
+  locket, seal, case or dispatch. It goes into the pack as the chest opens and
+  is handed over at the turn-in. It cannot be dropped, sold or stored, and it
+  goes back when the work is left.
+
+While the work is not done, its mark on the map is the dungeon's door; once it
+is done, the mark is the trader. A dungeon that gets a tier 3 or 4 later needs
+a row in that file, and `game/tests/test-1621-quest-state.js` fails until it
+has one.
+
+### The Army's lieutenant
+
+The broken oath (#9578) is the Skyrim Army's own, about the soldiers who
+deserted. The Army Lieutenant stands on the road where the path up to White
+River Watch begins, and E on them opens the same panel a trader has with only
+the work on it: they trade nothing. They stay where they stand, take no part
+in a fight and cannot be killed, like a village's coach driver. Patrick
+allowed this one giver outside the guild, for this quest only (27 December
+2026); game/data/quest-givers.json holds them. The gold, the weapon and the
+piece of armour are drawn when the work is turned in. The deserter
+lieutenant's body holds the ledger they stole, and handing that in with the
+work pays 25 gold more.
+
+### In order
 
 The deep barrow follows the carving. It is not offered before the carving
 is finished on the account, and the door of Bleak Falls Barrow refuses
 tier 4 until then, saying which work comes first. The carving is the way
-in.
+in. The tier 4 of six other places waits for their tier 3 work the same way:
+Movarth's Lair, Volunruud, Fellglow Keep, Knifepoint Ridge, Mzinchaleft and
+Halldir's Cairn.
 
 ### The Golden Claw
 

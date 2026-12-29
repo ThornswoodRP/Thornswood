@@ -109,6 +109,9 @@ function rig(startAt, g) {
   };
   g.__thornswoodBeds = { off: function (id) { off.push(id); return ''; } };
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number).filter(function (id) { return !gone[id]; }); }
@@ -381,6 +384,9 @@ const needsNamed = {};
 const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
   'guard', 'notify', 'say', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
   needsG, standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -421,6 +427,7 @@ function boot() {
     clearInterval: function () { },
     log: function () { },
     __thornswoodNeeds: needs,
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } }
   };
   box.globalThis = box;

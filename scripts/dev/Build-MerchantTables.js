@@ -13,8 +13,16 @@ const opts = TABLES.options(process.argv.slice(2), ['--tables'], ['--check']);
 if (!opts) return;
 const tablesDir = opts['--tables'] || TABLES.DIR;
 const root = path.join(__dirname, '../..');
-const modePath = path.join(root, 'game/gamemode');
-const old = gamemodeSource.read(modePath).replace(/\r\n/g, '\n');
+// ONLY THESE PARTS of the gamemode (#11023): the progression block is in
+// progression.ts. content-tables.json names the same parts as this step's
+// uses, and the content key takes no other part, so a change to any other
+// part of the gamemode asks the box for no new build. A block that moves to
+// another part is not found here, and the step stops by name.
+const GAMEMODE_READ = ['progression.ts'];
+const old = gamemodeSource.buildParts(path.join(root, 'game/gamemode'), GAMEMODE_READ).replace(/\r\n/g, '\n');
+if (old.indexOf('// ==== thornswood progression ====') < 0 || old.indexOf('// ==== end thornswood progression ====') < 0) {
+  throw new Error('the progression block is not in ' + GAMEMODE_READ.join(', ') + ': name the part that holds it here and in content-tables.json');
+}
 // The progression block (read, never written) gives the quest gates SPELL_IDS
 // with the gamemode's table().
 const progression={table:name=>TABLES.read(name,tablesDir)};

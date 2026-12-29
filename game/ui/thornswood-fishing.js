@@ -77,45 +77,45 @@
   // ------------------------------------------------------------- the look --
   var CSS = [
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + '.waiting{place-items:end center;padding-bottom:9vh;box-sizing:border-box}',
-    '#' + ID + '.game,#' + ID + '.result{background:radial-gradient(ellipse at center,rgba(0,0,0,.30) 0%,rgba(0,0,0,.62) 100%)}',
-    '#' + ID + ' .panel{width:420px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);overflow:hidden;',
-    '  background:#17140f;border-radius:9px;border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;box-shadow:0 24px 80px rgba(0,0,0,.7)}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + '.waiting h2{border-bottom:0;padding:14px 24px;font-size:20px}',
-    '#' + ID + '.waiting .panel{display:flex;align-items:center;justify-content:space-between}',
+    '  font-family:var(--font);color:var(--text)}',
+    '#' + ID + '.on{display:grid;place-items:center;place-content:center}',
+    '#' + ID + '.waiting{place-items:end center;place-content:end center;padding-bottom:9vh;box-sizing:border-box}',
+    '#' + ID + '.game,#' + ID + '.result{background:var(--veil)}',
+    '#' + ID + ' .panel{position:relative;width:420px;max-width:calc(var(--sw,100vw) - 48px);max-height:calc(var(--sh,100vh) - 48px);',
+    '  background:var(--win);border-radius:calc(var(--round) + 4px);',
+    'box-shadow:0 24px 80px rgba(0,0,0,.7)}',
+    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:calc(var(--size,15px) + 12px);font-family:var(--head);font-weight:normal;line-height:1.1;',
+    '  color:var(--bright);border-bottom:1px solid var(--line)}',
+    '#' + ID + '.waiting h2{border-bottom:0;padding:14px 24px;font-size:calc(var(--size,15px) + 6px)}',
+    '#' + ID + '.waiting .panel{display:flex;font-family:var(--head);align-items:center;justify-content:space-between}',
     '#' + ID + '.waiting .foot{border-top:0}',
     '#' + ID + '.waiting .play,#' + ID + '.waiting .said,#' + ID + '.result .play,#' + ID + '.game .said{display:none}',
     '#' + ID + ' .play{display:flex;justify-content:center;gap:20px;padding:20px 24px;user-select:none;cursor:pointer}',
-    '#' + ID + ' .water{position:relative;width:84px;height:min(420px,50vh);overflow:hidden;border:1px solid rgba(198,170,109,.55);border-radius:6px;',
+    '#' + ID + ' .water{position:relative;width:84px;height:min(420px,calc(var(--sh,100vh)*.50));overflow:hidden;border:1px solid var(--edge);border-radius:6px;',
     '  background:linear-gradient(#417f91,#133b56 55%,#081d33)}',
     '#' + ID + ' .line{position:absolute;top:0;left:50%;width:1px;height:100%;background:rgba(210,222,203,.27)}',
     '#' + ID + ' .move{position:absolute;inset:0;pointer-events:none;will-change:transform}',
-    '#' + ID + ' .zone{position:absolute;top:0;left:3px;right:3px;box-sizing:border-box;border:2px solid #e9d19b;border-radius:4px;background:rgba(198,170,109,.42)}',
-    '#' + ID + ' .fish{position:absolute;left:18px;top:0;width:48px;height:30px;transform:translateY(-50%);fill:#f6e9c8}',
+    '#' + ID + ' .zone{position:absolute;top:0;left:3px;right:3px;box-sizing:border-box;border:2px solid var(--acc);border-radius:4px;background:var(--edge)}',
+    '#' + ID + ' .fish{position:absolute;left:18px;top:0;width:48px;height:30px;transform:translateY(-50%);fill:var(--bright)}',
     '#' + ID + ' .fish circle{fill:#17140f}',
     '#' + ID + ' .rare .fish{fill:#e9b54a}',
     '#' + ID + ' .chest{position:absolute;left:25px;width:34px;transform:translateY(-50%);display:none}',
     '#' + ID + ' .chest.up{display:block}',
-    '#' + ID + ' .chest svg{display:block;width:34px;height:28px;fill:#7a4a22;stroke:#e9d19b;stroke-width:2}',
-    '#' + ID + ' .chest.got svg{fill:#c6aa6d}',
-    '#' + ID + ' .chest i{display:block;height:4px;margin-top:2px;background:#e9d19b;transform-origin:left}',
-    '#' + ID + ' .meter{width:14px;border:1px solid rgba(198,170,109,.55);border-radius:7px;overflow:hidden;background:rgba(0,0,0,.30)}',
-    '#' + ID + ' .meter i{display:block;width:100%;height:100%;background:#c6aa6d;transform-origin:bottom;will-change:transform}',
+    '#' + ID + ' .chest svg{display:block;width:34px;height:28px;fill:#7a4a22;stroke:var(--acc);stroke-width:2}',
+    '#' + ID + ' .chest.got svg{fill:var(--acc)}',
+    '#' + ID + ' .chest i{display:block;height:4px;margin-top:2px;background:var(--acc);transform-origin:left}',
+    '#' + ID + ' .meter{width:14px;border:1px solid var(--edge);border-radius:7px;overflow:hidden;background:var(--tile)}',
+    '#' + ID + ' .meter i{display:block;width:100%;height:100%;background:var(--acc);transform-origin:bottom;will-change:transform}',
     '#' + ID + ' .side{width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}',
-    '#' + ID + ' .share{font-size:32px;color:#f6e9c8}',
-    '#' + ID + ' .key{font-size:15px;color:#e9d19b;border:1px solid rgba(198,170,109,.55);border-radius:4px;padding:8px 14px}',
-    '#' + ID + ' .key.down{background:#c6aa6d;color:#1b1205}',
-    '#' + ID + ' .said{padding:20px 24px;font-size:17px;line-height:1.45;color:#f6e9c8}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);display:flex;gap:10px;justify-content:flex-end}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + ' .share{font-size:calc(var(--size,15px) + 18px);color:var(--bright)}',
+    '#' + ID + ' .key{font-size:calc(var(--size,15px) + 1px);color:var(--acc);border:1px solid var(--edge);border-radius:4px;padding:8px 14px}',
+    '#' + ID + ' .key.down{background:var(--acc);color:var(--main-ink)}',
+    '#' + ID + ' .said{padding:20px 24px;font-size:calc(var(--size,15px) + 3px);line-height:1.45;color:var(--bright)}',
+    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end}',
+    '#' + ID + ' button{font:max(12px,calc(var(--size) - .5px))/1.45 var(--font);cursor:pointer;min-height:30px;padding:0 13px;',
+    '  border:1px solid var(--btnline);border-radius:var(--round);background:var(--btn);color:var(--bright);white-space:nowrap}',
+    '#' + ID + ' button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
+    '#' + ID + ' button.go{background:linear-gradient(180deg,var(--main1),var(--main2));border-color:var(--mainline);color:var(--main-ink);font-weight:600}',
     '#' + ID + ' [data-do="again"]{display:none}',
     '#' + ID + '.result [data-do="again"]{display:block}'
   ].join('\n');
@@ -136,7 +136,7 @@
       '<div class="meter"><i></i></div>' +
       '<div class="side"><span class="share"></span><span class="key">Space</span></div></div>' +
       '<div class="said" role="status"></div>' +
-      '<div class="foot"><button data-do="close">Close</button><button class="go" data-do="again">Cast again</button></div></div>';
+      '<div class="foot"><button data-do="close">Close</button><button class="go" data-do="again">Cast Again</button></div></div>';
     document.body.appendChild(root);
     at('.play').addEventListener('pointerdown', function (e) {
       if (e.button === 0 && play) { e.preventDefault(); hold(true); }
@@ -204,7 +204,7 @@
     end();
     var stage = data.stage === 'playing' ? 'game' : data.stage === 'result' ? 'result' : 'waiting';
     root.className = 'on ' + stage;
-    at('h2').textContent = stage === 'waiting' ? 'Line cast' : stage === 'result' ? (data.caught ? 'Caught' : 'Fishing') :
+    at('h2').textContent = stage === 'waiting' ? 'Line Cast' : stage === 'result' ? (data.caught ? 'Caught' : 'Fishing') :
       data.game.rare ? 'A rare fish' : 'A fish';
     at('.said').textContent = stage === 'result' ? String(data.text || '') : '';
     if (stage === 'game') { begin(); }

@@ -45,7 +45,7 @@ function cut(head) { return slice(gm, head, '\n}\n'); }
 const progression = slice(gm, '// ==== thornswood progression ====', '// ==== end thornswood progression ====');
 const maneuvers = slice(gm, '// ==== thornswood warrior maneuvers ====', '// ==== end thornswood warrior maneuvers ====');
 const killTable = slice(gm, 'const WARRIOR_KILL = {', '\n};');
-const kills = ['function warriorRaceBand(', 'function warriorPieces(', 'function raceEdidOf(', 'function killPieces('].map(cut);
+const kills = ['function warriorRaceBand(', 'function warriorPieces(', 'function raceEdidOf(', 'function killPieces(', 'function warriorsIn('].map(cut);
 const hunts = slice(gm, 'var HUNTS_BY_BASE = {', ';\n');
 const racesLine = require('./gamemode-tables.js').lineOf(gm, 'RACES');
 const onDeath = slice(gm, "mp.onDeath = guard('onDeath', function (actorId, killerId) {", '\n});');
@@ -110,14 +110,14 @@ Object.keys(RACE_OF).forEach(function (w) {
 });
 
 const chicken = '10929f:Skyrim.esm';
-const karhu = '291791:WindhelmSSE.esp';
+const mammoth = '101581:Skyrim.esm';
 function onList(name) {
   for (const k in K.HUNTS_BY_BASE) { if (K.HUNTS_BY_BASE[k].name === name) { return k; } }
   return null;
 }
-yes('the chicken and Karhu are rows on the hunter list',
+yes('the chicken and the mammoth are rows on the hunter list',
   K.HUNTS_BY_BASE[chicken] && K.HUNTS_BY_BASE[chicken].rank === 'novice' &&
-  K.HUNTS_BY_BASE[karhu] && K.HUNTS_BY_BASE[karhu].rank === 'master');
+  K.HUNTS_BY_BASE[mammoth] && K.HUNTS_BY_BASE[mammoth].rank === 'master');
 yes('a chicken is 1 piece', K.warriorPieces(chicken, 'ChickenRace') === 1);
 yes('a chicken and a dragon are not the same piece', K.warriorPieces(chicken, 'ChickenRace') !== K.warriorPieces('', 'DragonRace') &&
   K.warriorPieces('', 'DragonRace') === 16);
@@ -126,7 +126,7 @@ yes('a chicken and a dragon are not the same piece', K.warriorPieces(chicken, 'C
 const bull = onList('Bull Netch'), betty = onList('Betty Netch'), vale = onList('Vale Sabre Cat');
 const snowy = onList('Snowy Sabre Cat'), ice = onList('Ice Wolf');
 yes('the rows the two lists disagree on are on the hunter list (bull and betty netch advanced, vale sabre cat novice, ' +
-    'snowy sabre cat expert, ice wolf advanced, Karhu master)',
+    'snowy sabre cat expert, ice wolf advanced)',
   bull && K.HUNTS_BY_BASE[bull].rank === 'advanced' && betty && K.HUNTS_BY_BASE[betty].rank === 'advanced' &&
   vale && K.HUNTS_BY_BASE[vale].rank === 'novice' && snowy && K.HUNTS_BY_BASE[snowy].rank === 'expert' &&
   ice && K.HUNTS_BY_BASE[ice].rank === 'advanced');
@@ -136,9 +136,8 @@ yes('a sabre cat is 2, and a vale sabre cat is at least that: a sabre cat, 2, no
   K.warriorPieces('', 'SabreCatRace') === 2 && K.warriorPieces(vale, 'SabreCatRace') === 2);
 yes('a snowy sabre cat is a sabre cat, 2, and an ice wolf a wolf, 1',
   K.warriorPieces(snowy, 'SabreCatSnowyRace') === 2 && K.warriorPieces(ice, 'WolfRace') === 1);
-yes('Karhu is a bear, 4: the strength table wins over his master row', K.warriorPieces(karhu, 'BearBrownRace') === 4);
 yes('a body on the hunter list whose race no line names counts its hunter rank',
-  K.warriorPieces(karhu, 'SomeRaceNoPluginHasYet') === 8 && K.warriorPieces(karhu, '') === 8 &&
+  K.warriorPieces(mammoth, 'SomeRaceNoPluginHasYet') === 8 && K.warriorPieces(mammoth, '') === 8 &&
   K.warriorPieces(bull, '') === 2);
 yes('a race no line names, off the hunter list, is the novice line, 1, and so is a race nobody can read',
   K.warriorPieces('', 'SomeRaceNoPluginHasYet') === 1 && K.warriorPieces('', '') === 1);
@@ -232,11 +231,12 @@ function engine(base, raceAnswer) {
     dragon.pieces === 16 && dragon.asked.join() === 'Actor.GetRace');
   const padded = engine('x:Skyrim.esm', { type: 'espm', desc: '00' + raceDesc('DraugrRace') });
   yes('a race descriptor written with leading zeroes is still found (a draugr, 4)', padded.pieces === 4);
-  const bear = engine(karhu, { type: 'espm', desc: raceDesc('BearBrownRace') });
-  yes('a body on the hunter list asks the engine too, and its race wins: Karhu is 4',
-    bear.pieces === 4 && bear.asked.join() === 'Actor.GetRace');
-  const blind = engine(karhu, new Error('no race'));
-  yes('a body on the hunter list whose race the engine cannot give counts its row: Karhu 8', blind.pieces === 8);
+  const vale = onList('Vale Sabre Cat');
+  const cat = engine(vale, { type: 'espm', desc: raceDesc('SabreCatRace') });
+  yes('a body on the hunter list asks the engine too, and its race wins: a vale sabre cat is 2',
+    cat.pieces === 2 && cat.asked.join() === 'Actor.GetRace');
+  const blind = engine(mammoth, new Error('no race'));
+  yes('a body on the hunter list whose race the engine cannot give counts its row: a mammoth 8', blind.pieces === 8);
   const broken = engine('x:Skyrim.esm', new Error('no race'));
   yes('a body off the list whose race the engine cannot give is the novice line, 1', broken.pieces === 1);
 }
@@ -247,8 +247,8 @@ function deathBox(opts) {
   const states = new Map([
     [NPC, { profileId: -1, baseDesc: opts.base || 'dragonbase:Skyrim.esm', thornswoodNpcCommanded: opts.marker }],
     [BANDIT, { profileId: -1, baseDesc: 'bandit:Skyrim.esm' }],
-    [HUMAN, { profileId: 17, baseDesc: 'person:Skyrim.esm' }],
-    [OTHER, { profileId: 18, baseDesc: 'person:Skyrim.esm' }]
+    [HUMAN, { profileId: 17, isOnline: true, baseDesc: 'person:Skyrim.esm' }],
+    [OTHER, { profileId: 18, isOnline: !opts.away, baseDesc: 'person:Skyrim.esm' }]
   ]);
   const credits = [];
   const box = {
@@ -267,8 +267,8 @@ function deathBox(opts) {
     cameInOf: function () { return null; },
     resolveArrival: function () { return null; },
     setTimeout: function () {},
-    __thornswoodCharacter: { stateOf: function (id) { return id === HUMAN ? { prof: 'warrior', half: 'berserker' } : { prof: 'cook', half: 'hearthcook' }; } },
-    __thornswoodManeuvers: opts.blow ? { killerOf: function () { return opts.blow; } } : undefined
+    __thornswoodCharacter: { stateOf: function (id) { return id === HUMAN ? { prof: 'warrior', half: 'berserker' } : opts.two ? { prof: 'warrior', half: 'bulwark' } : { prof: 'cook', half: 'hearthcook' }; } },
+    __thornswoodBlows: { helpersOf: function () { return opts.helpers || []; } }
   };
   vm.createContext(box);
   vm.runInContext('const RACES = ' + racesLine[1] + ';\n' + hunts + '\n' + killTable + '\n' + kills.join('\n') + '\n' + onDeath, box);
@@ -294,13 +294,9 @@ function deathBox(opts) {
   const t = deathBox({});
   t.box.mp.onDeath(NPC, OTHER);
   yes('a killer who is not a warrior is credited nothing', t.credits.length === 0);
-  const b = deathBox({ blow: HUMAN });
-  b.box.mp.onDeath(NPC, 0);
-  yes('a body the server\'s own maneuver blow killed is still the warrior\'s kill',
-    b.credits.length === 1 && b.credits[0].id === HUMAN && b.credits[0].n === 16);
   const z = deathBox({});
   z.box.mp.onDeath(NPC, 0);
-  yes('a death with no killer and no maneuver blow is credited nothing', z.credits.length === 0);
+  yes('a death with no killer is credited nothing', z.credits.length === 0);
   // #4776: what staff made with /spawn pays nothing, kept or not; what the
   // world placed pays each time it is back.
   const tmp = deathBox({ marker: { run: 'r1', keep: false } });
@@ -310,9 +306,6 @@ function deathBox(opts) {
   kept.box.mp.onDeath(NPC, HUMAN);
   kept.box.mp.onDeath(NPC, HUMAN);
   yes('a kept spawn is credited nothing, the first time or when it is back', kept.credits.length === 0);
-  const blown = deathBox({ marker: { run: 'r1', keep: true }, blow: HUMAN });
-  blown.box.mp.onDeath(NPC, 0);
-  yes('a spawn the maneuver blow killed is credited nothing either', blown.credits.length === 0);
   const world = deathBox({});
   world.box.mp.onDeath(NPC, HUMAN);
   world.box.mp.onDeath(NPC, HUMAN);
@@ -321,6 +314,28 @@ function deathBox(opts) {
   const odd = deathBox({ marker: { keep: true } });
   odd.box.mp.onDeath(NPC, HUMAN);
   yes('a marker with no run, which no spawn writes, is not a spawn', odd.credits.length === 1);
+
+  // Patrick's A on bulwark-ranks, 27 Dec 2026: everybody in the fight shares.
+  const both = deathBox({ two: true, helpers: [HUMAN, OTHER] });
+  both.box.mp.onDeath(NPC, HUMAN);
+  yes('two warriors in the fight share the dragon, eight pieces each, each on their own half',
+    JSON.stringify(both.credits) === JSON.stringify([{ id: HUMAN, half: 'berserker', n: 8 }, { id: OTHER, half: 'bulwark', n: 8 }]));
+  const held = deathBox({ two: true, helpers: [OTHER], race: 'BearBrownRace' });
+  held.box.mp.onDeath(NPC, 0);
+  yes('a Bulwark is paid when somebody else, or nobody, lands the last blow',
+    held.credits.length === 1 && held.credits[0].id === OTHER && held.credits[0].n === 4);
+  const archers = deathBox({ helpers: [OTHER, HUMAN] });
+  archers.box.mp.onDeath(NPC, OTHER);
+  yes('somebody who is no warrior takes no share', archers.credits.length === 1 && archers.credits[0].id === HUMAN && archers.credits[0].n === 16);
+  const odd3 = deathBox({ two: true, helpers: [HUMAN, OTHER], base: chicken, race: 'ChickenRace' });
+  odd3.box.mp.onDeath(NPC, HUMAN);
+  yes('a share is never less than one piece', odd3.credits.length === 2 && odd3.credits.every(function (c) { return c.n === 1; }));
+  const gone = deathBox({ two: true, away: true, helpers: [OTHER, HUMAN] });
+  gone.box.mp.onDeath(NPC, HUMAN);
+  yes('somebody who has left takes no share', gone.credits.length === 1 && gone.credits[0].n === 16);
+  const pvp = deathBox({ two: true, helpers: [HUMAN, OTHER] });
+  pvp.box.mp.onDeath(OTHER, HUMAN);
+  yes('and a person killed by a person still pays nobody', pvp.credits.length === 0);
 }
 
 // ---------------------------------------------------------- creditWork n --
@@ -353,9 +368,7 @@ function creditBox(bonus) {
 // ------------------------------------------------- the maneuvers, pure part --
 const clock = { t: 1000000 };
 const world = { actors: new Map(), calls: [], staggers: [], writes: [], timers: [] };
-// An actor may carry its own descriptor, the way another character loaded at
-// the same ID has one (#2069).
-function desc(id) { const a = world.actors.get(id); return (a && a.desc) || id.toString(16) + ':run'; }
+function desc(id) { return id.toString(16) + ':run'; }
 function actor(id, o) {
   world.actors.set(id, Object.assign({ pid: id > 0xff000000 && id < 0xff001000 ? id - 0xff000000 : -1, dead: false,
     p: { health: 1, magicka: 1, stamina: 1 }, max: 100, pos: [0, 0, 0], cell: 'cell:Skyrim.esm', anim: null,
@@ -380,15 +393,6 @@ RECORDS[ZERO_BASE] = { type: 'NPC_', fields: [{ type: 'ACBS', data: acbs(0) }] }
 const effectsMaps = new Map();
 const mpFake = standInEngine({
   staggerNpc: function () { return true; },
-  getActorRuntimeIdentity: function(id) {
-    const a=world.actors.get(id);
-    if (!a) throw new Error('no actor');
-    return String(1+(a.runtime || 0));
-  },
-  getNpcAIState: function(id) {
-    const a=world.actors.get(id);
-    return a ? {isHuman:a.pid>0,profileId:a.pid,lifeGeneration:a.life || 0,runtimeLifeIdentity:String(1+(a.body || 0))} : null;
-  },
   get: function (id, prop) {
     if (id === 0 && prop === 'onlinePlayers') {
       return Array.from(world.actors.keys()).filter(function (k) { return world.actors.get(k).pid > 0; });
@@ -408,6 +412,11 @@ const mpFake = standInEngine({
   },
   set: function (id, prop, v) {
     const a = world.actors.get(id);
+    if (prop === 'blowDamage') {
+      if (!world.blow || world.blow.target !== id) { throw new Error('blowDamage outside its own onBlow'); }
+      world.blow.damage = v;
+      return;
+    }
     if (prop === 'percentages') {
       world.calls.push('set percentages ' + id.toString(16));
       a.p = { health: v.health, magicka: v.magicka, stamina: v.stamina };
@@ -466,8 +475,8 @@ vm.runInContext(progression, box);
 vm.runInContext(maneuvers, box);
 const P = box.__thornswoodProgression;
 const M = box.__thornswoodManeuvers;
-yes('the maneuvers block registered', !!M && !!M.use && !!M.hit && !!M.held);
-yes('and it registered the OnHit handler', typeof box.mp['onPapyrusEvent:OnHit'] === 'function');
+yes('the maneuvers block registered', !!M && !!M.use && !!M.blow && !!M.held);
+yes('and it registered the OnHit and onBlow handlers', typeof box.mp['onPapyrusEvent:OnHit'] === 'function' && typeof box.mp.onBlow === 'function');
 
 // The page's maneuver table, held against the block's.
 function secondsOf(text) {
@@ -542,15 +551,31 @@ function later(ms) {
   while (world.timers.length && world.timers[0].at <= clock.t) { world.timers.shift().fn(); }
   M.tick();
 }
+/*
+  One hit, the way the engine takes it (ActionListener::OnWeaponHit): OnHit,
+  then, unless a check throws the hit away (took 0 and nothing stopped),
+  onBlow with what it works out, and what blowDamage says then is what lands.
+  took is a share of the target's most, which is 100 health here; stopped is
+  in health points, what the target's block kept off the hit.
+*/
 function strike(by, target, took, opts) {
   opts = opts || {};
+  const source = opts.spell ? SPELL : 0x1f4;
   box.mp['onPapyrusEvent:OnHit'](target, { type: 'form', desc: desc(by) },
-    { type: 'espm', desc: (opts.spell ? SPELL : 0x1f4).toString(16) + ':Skyrim.esm' }, null,
+    { type: 'espm', desc: source.toString(16) + ':Skyrim.esm' }, null,
     !!opts.power, false, false, !!opts.blocked);
-  // The engine's own damage, after the event, the way OnWeaponHit runs.
+  const stopped = opts.stopped || 0;
+  if (!(took > 0) && !(stopped > 0)) { return; }
   const a = world.actors.get(target);
-  a.p.health = Math.max(0, a.p.health - took);
-  if (a.p.health === 0) { a.dead = true; }
+  world.blow = { target: target, damage: took * 100 };
+  box.mp.onBlow(target, by, source, {
+    damage: took * 100, stopped: stopped, health: a.p.health * 100, power: !!opts.power, bash: false,
+    sneak: false, blocked: !!opts.blocked, spell: !!opts.spell });
+  const lands = world.blow.damage / 100;
+  world.blow = null;
+  a.p.health = Math.max(0, a.p.health - lands);
+  // The float the engine keeps, not a sum of doubles a hair above nothing.
+  if (a.p.health < 1e-9) { a.p.health = 0; a.dead = true; }
 }
 function settle() { later(0); }
 function health(id) { return Math.round(world.actors.get(id).p.health * 10000) / 10000; }
@@ -697,10 +722,12 @@ later(120000);
 world.actors.get(BER).p.stamina = 1;
 M.use(BER, 'wreck');
 world.actors.get(WOLF).p.health = 0.3;
+const wreckCalls = world.calls.length;
 strike(BER, WOLF, 0.2, { power: true });
 settle();
 yes('a Wreck half again that takes health to nothing kills', world.actors.get(WOLF).dead === true && health(WOLF) === 0);
-yes('and mp.onDeath is told whose blow it was', M.killerOf(WOLF) === BER && M.killerOf(WOLF) === 0);
+yes('and it is one blow of the berserker\'s: the server writes no health of its own after it',
+  world.calls.slice(wreckCalls).indexOf('set percentages ' + WOLF.toString(16)) === -1);
 
 // Unshakeable (#1385): nothing staggers its holder while they block, the
 // server's own Break and Wreck included. The block is the IsBlocking their
@@ -734,7 +761,7 @@ yes('and mp.onDeath is told whose blow it was', M.killerOf(WOLF) === BER && M.ki
   yes('a Break on somebody who holds Unshakeable and is blocking sends no stagger', breakOn(STRANGER) === 0);
   yes('the engine was asked for IsBlocking, and the perks block logs it fired',
     asked.indexOf('ObjectReference.GetAnimationVariableBool IsBlocking') !== -1 &&
-    fired.length === 1 && /^unshakeable ff000004 \(a Break or Wreck, while blocking\)$/.test(fired[0]));
+    fired.length === 1 && /^unshakeable ff000004 \(while blocking\)$/.test(fired[0]));
   world.actors.get(STRANGER).blocking = false;
   yes('with the block down the Break staggers them', breakOn(STRANGER) === 1 && fired.length === 1);
   world.actors.get(FRIEND).blocking = true;
@@ -745,92 +772,6 @@ yes('and mp.onDeath is told whose blow it was', M.killerOf(WOLF) === BER && M.ki
   world.actors.get(FRIEND).blocking = false;
 }
 
-// ------------------------------------------- a replaced target (#2069) --
-// A queued Wreck, a Wall's reduction and a stagger belong to the body they
-// were queued on. A new life or another descriptor at the same ID before the
-// flush is left alone, and the Wreck it spent comes back.
-// The native life of whoever is at an ID (#2069). A replacement is a new
-// life, or another descriptor at the same ID.
-if (!mpFake.getNpcAIState) {
-  mpFake.getNpcAIState = function (id) {
-    const a = world.actors.get(id);
-    return a ? { isHuman: a.pid > 0, profileId: a.pid, lifeGeneration: a.life || 0 } : null;
-  };
-}
-function replaced(id, how) {
-  const a = world.actors.get(id);
-  if (how === 'life') { a.life = (a.life || 0) + 1; }
-  else if (how === 'body') { a.body = (a.body || 0) + 1; }
-  else { a.desc = 'other' + id.toString(16) + ':run'; }
-  // Its health is what the engine left at the ID, as in the issue: the
-  // queued effect is all that could still move it.
-}
-function restored(id) { const a = world.actors.get(id); delete a.desc; }
-{
-  const PERSON = actor(0xff000062, { pos: [9000, 100, 0] });
-  for (const [name, target] of [['person', PERSON], ['creature', WOLF]]) {
-    for (const how of ['life', 'desc', 'body']) {
-      later(200000);
-      const by = actor(0xff000063, { pos: [9000, 0, 0] });
-      states.set(by, warrior('berserker', 'master'));
-      world.actors.get(by).p.stamina = 1; M.use(by, 'wreck'); heal(target);
-      const staggers = world.staggers.length;
-      strike(by, target, 0.2, { power: true });
-      replaced(target, how);
-      settle();
-      yes('T1 a Wreck queued on a ' + name + ' does not land on a replacement (' + how + ')',
-          health(target) === 0.8 && world.staggers.length === staggers);
-      restored(target);
-      heal(target);
-      strike(by, target, 0.2, { power: true });
-      settle();
-      yes('T1 and the Wreck it spent comes back for the next power attack in its window', health(target) === 0.7);
-    }
-    later(200000);
-    const by = actor(0xff000064, { pos: [9000, 0, 0] });
-    states.set(by, warrior('berserker', 'master'));
-    world.actors.get(by).p.stamina = 1; M.use(by, 'wreck'); heal(target);
-    strike(by, target, 0.2, { power: true });
-    settle();
-    yes('T2 on the same ' + name + ' it still lands: 0.2 becomes 0.3', health(target) === 0.7);
-    for (const how of ['life','body']) {
-      later(200000);
-      world.actors.get(by).p.stamina = 1; M.use(by, 'wreck'); heal(target); world.actors.get(target).p.health = 0.22;
-      strike(by, target, 0.2, { power: true });
-      settle();
-      replaced(target, how);
-      yes('T3 the fallback killer of a ' + name + ' is not named for a replacement '+how, M.killerOf(target) === 0);
-    }
-    later(200000);
-    world.actors.get(by).p.stamina = 1; M.use(by, 'wreck'); heal(target); world.actors.get(target).p.health = 0.22;
-    strike(by, target, 0.2, { power: true });
-    settle();
-    yes('T3 and is named for the life it killed', world.actors.get(target).dead === true && M.killerOf(target) === by);
-    heal(target);
-  }
-  // A Wall's reduction is the defender's, and stays with the defender's life.
-  for (const how of ['life', 'desc', 'body']) {
-    later(200000);
-    const wall = actor(0xff000065, { pos: [9000, 0, 0] });
-    states.set(wall, warrior('bulwark', 'master'));
-    world.actors.get(wall).p.stamina = 1;
-    M.use(wall, 'wall');
-    strike(WOLF, wall, 0.5, {});
-    replaced(wall, how);
-    settle();
-    yes('T4 a Wall reduction queued for a defender is not given to a replacement (' + how + ')', health(wall) === 0.5);
-    restored(wall);
-    heal(wall);
-  }
-  later(200000);
-  const wall = actor(0xff000066, { pos: [9000, 0, 0] });
-  states.set(wall, warrior('bulwark', 'master'));
-  world.actors.get(wall).p.stamina = 1;
-  M.use(wall, 'wall');
-  strike(WOLF, wall, 0.5, {});
-  settle();
-  yes('T5 on the same defender the Wall still takes 20% off: 0.5 becomes 0.4', health(wall) === 0.6);
-}
 heal(WOLF);
 
 // Wall.
@@ -856,6 +797,30 @@ strike(WOLF, BUL, 0.5, {});
 settle();
 yes('after 10 seconds the Wall is down', health(BUL) === 0.5);
 heal(BUL);
+
+// The blow that would bring somebody down is softened like any other (#10530).
+later(200000);
+world.actors.get(BUL).p.stamina = 1;
+M.use(BUL, 'wall');
+world.actors.get(FRIEND).p.health = 0.45;
+strike(WOLF, FRIEND, 0.5, {});
+settle();
+yes('Wall keeps somebody standing that the whole blow would have brought down: 0.45 less 0.4',
+  health(FRIEND) === 0.05 && world.actors.get(FRIEND).dead === false);
+heal(FRIEND);
+later(11000);
+// And a stagger is not sent to somebody the blow brings down.
+world.actors.get(BER).p.stamina = 1;
+M.use(BER, 'wreck');
+{
+  const before = world.staggers.length;
+  world.actors.get(STRANGER).p.health = 0.25;
+  strike(BER, STRANGER, 0.2, { power: true });
+  settle();
+  yes('a Wreck that brings somebody down does not stagger them as well',
+    world.actors.get(STRANGER).dead === true && world.staggers.length === before);
+}
+heal(STRANGER);
 
 // Cover.
 later(200000);
@@ -921,17 +886,27 @@ party.members = [1, 3, 5];
 world.actors.get(FOE).pos = [90000, 0, 0];
 
 // A block costs stamina, and Set halves it (Patrick's A of 12 October). The
-// game's own rule: 0 plus 0.25 of what the block stopped, and the engine lets
-// a blocked hit through at a tenth, so 2 health through is 18 stopped and
-// 4.5 stamina. The person's most health and stamina are both 100 here.
+// game's own rule: 0 plus 0.25 of what the block stopped, which the engine
+// says (#10527), so 18 stopped is 4.5 stamina whatever came through. The
+// person's most health and stamina are both 100 here.
 function stamina(id) { return Math.round(world.actors.get(id).p.stamina * 100000) / 100000; }
-yes('the block rule is the game\'s: nothing to start, a quarter of what was stopped, a tenth through, Set halves',
-  M.BLOCK.base === 0 && M.BLOCK.perStopped === 0.25 && M.BLOCK.through === 0.1 && M.BLOCK.set === 0.5);
+yes('the block rule is the game\'s: nothing to start, a quarter of what was stopped, Set halves',
+  M.BLOCK.base === 0 && M.BLOCK.perStopped === 0.25 && M.BLOCK.set === 0.5);
 heal(BUL);
 world.actors.get(BUL).p.stamina = 1;
-strike(WOLF, BUL, 0.02, { blocked: true });
+strike(WOLF, BUL, 0.02, { blocked: true, stopped: 18 });
 settle();
-yes('a blocked hit that let 2 health through costs 4.5 stamina', stamina(BUL) === 0.955 && health(BUL) === 0.98);
+yes('a block that stopped 18 health costs 4.5 stamina', stamina(BUL) === 0.955 && health(BUL) === 0.98);
+heal(BUL);
+world.actors.get(BUL).p.stamina = 1;
+strike(WOLF, BUL, 0.18, { blocked: true, stopped: 18 });
+settle();
+yes('and the same 4.5 when as much came through, as with an iron shield (#10527)', stamina(BUL) === 0.955 && health(BUL) === 0.82);
+heal(BUL);
+world.actors.get(BUL).p.stamina = 1;
+strike(WOLF, BUL, 0, { blocked: true, stopped: 18 });
+settle();
+yes('a shot a Shield Wall stops whole costs its stamina too', stamina(BUL) === 0.955 && health(BUL) === 1);
 strike(WOLF, BUL, 0.02, {});
 settle();
 yes('the same hit not blocked costs no stamina', stamina(BUL) === 0.955);
@@ -945,7 +920,7 @@ settle();
 yes('a blocked spell costs no stamina: the engine\'s spell damage has no block in it', stamina(BUL) === 0.955);
 heal(WOLF);
 world.actors.get(WOLF).p.stamina = 1;
-strike(BUL, WOLF, 0.02, { blocked: true });
+strike(BUL, WOLF, 0.02, { blocked: true, stopped: 18 });
 settle();
 yes('a creature that blocks pays nothing: the answer was for a person', world.actors.get(WOLF).p.stamina === 1);
 heal(WOLF);
@@ -960,13 +935,13 @@ box.__thornswoodHurt = {
   limbsOf: function (rec) { return { arm: rec.id === BUL ? 1 : 0, leg: 0 }; }
 };
 world.actors.get(BUL).p.stamina = 1;
-strike(WOLF, BUL, 0.02, { blocked: true });
+strike(WOLF, BUL, 0.02, { blocked: true, stopped: 18 });
 settle();
 yes('with a broken arm the same blocked hit costs 9 stamina, twice the 4.5', stamina(BUL) === 0.91 && hurtSeen.indexOf(BUL) !== -1);
 box.__thornswoodHurt.limbsOf = function () { return { arm: 0, leg: 1 }; };
 heal(BUL);
 world.actors.get(BUL).p.stamina = 1;
-strike(WOLF, BUL, 0.02, { blocked: true });
+strike(WOLF, BUL, 0.02, { blocked: true, stopped: 18 });
 settle();
 yes('a broken leg leaves the block\'s charge as it was', stamina(BUL) === 0.955);
 delete box.__thornswoodHurt;
@@ -977,15 +952,15 @@ heal(BUL);
 world.actors.get(BUL).p.stamina = 1;
 yes('Set starts and says a block costs half the stamina',
   M.use(BUL, 'set') === 'Set, for 8 seconds. A block costs you half the stamina.' && stamina(BUL) === 0.85);
-strike(WOLF, BUL, 0.02, { blocked: true });
+strike(WOLF, BUL, 0.02, { blocked: true, stopped: 18 });
 settle();
 yes('while Set runs, the same blocked hit costs 2.25 stamina', stamina(BUL) === 0.8275);
-strike(WOLF, BUL, 0.04, { blocked: true });
-strike(WOLF, BUL, 0.02, { blocked: true });
+strike(WOLF, BUL, 0.04, { blocked: true, stopped: 36 });
+strike(WOLF, BUL, 0.02, { blocked: true, stopped: 18 });
 settle();
-yes('two blocked hits before the engine is done are each measured, and each is halved', stamina(BUL) === 0.76);
+yes('two blocked hits in one moment are each paid, and each is halved', stamina(BUL) === 0.76);
 later(8100);
-strike(WOLF, BUL, 0.02, { blocked: true });
+strike(WOLF, BUL, 0.02, { blocked: true, stopped: 18 });
 settle();
 yes('after 8 seconds Set is over and a block costs the whole 4.5 again', stamina(BUL) === 0.715);
 heal(BUL);
@@ -993,25 +968,25 @@ heal(BUL);
 // The real most: the skill tree's Endurance counts, and it stops at nothing.
 effectsMaps.set(BUL, { stamina: 100 });
 world.actors.get(BUL).p.stamina = 1;
-strike(WOLF, BUL, 0.02, { blocked: true });
+strike(WOLF, BUL, 0.02, { blocked: true, stopped: 18 });
 settle();
 yes('with 100 more stamina from the skill tree, 4.5 is a smaller share of the bar', stamina(BUL) === 0.9775);
 effectsMaps.delete(BUL);
 heal(BUL);
 world.actors.get(BUL).p.stamina = 0.01;
-strike(WOLF, BUL, 0.1, { blocked: true });
+strike(WOLF, BUL, 0.1, { blocked: true, stopped: 90 });
 settle();
-yes('a block with too little stamina left takes it to nothing, and the hit still came through at a tenth',
+yes('a block with too little stamina left takes it to nothing, and what the block let through still lands',
   stamina(BUL) === 0 && health(BUL) === 0.9);
 heal(BUL);
 world.actors.get(BUL).p.stamina = 1;
-// A blocked hit on somebody under a Wall still pays for the block, on what
-// the engine took, before the Wall gives its fifth back.
+// A blocked hit on somebody under a Wall pays for what the block stopped, and
+// the Wall takes its fifth off what the block let through.
 later(200000);
 yes('Wall starts again', /^Wall, for 10 seconds\./.test(M.use(BUL, 'wall')) && stamina(BUL) === 0.6);
-strike(WOLF, BUL, 0.02, { blocked: true });
+strike(WOLF, BUL, 0.02, { blocked: true, stopped: 18 });
 settle();
-yes('under a Wall the block is paid on what the engine took, and the fifth comes back',
+yes('under a Wall the block costs the same, and what came through is a fifth less',
   stamina(BUL) === 0.555 && health(BUL) === 0.984);
 later(11000);
 heal(BUL);
@@ -1289,9 +1264,9 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   W.setRows([{ key: 'set', name: 'Set', stamina: 15, cooldown: 45, seconds: 8, waitMs: 0, ready: true },
              { key: 'plant', name: 'Plant', stamina: 20, cooldown: 60, seconds: 8, waitMs: 5000, ready: false }], '9');
   W.open();
-  const box2 = doc.body.children[0];
+  const box2 = doc.body.children[0].children[0];
   yes('it opens and says so, and draws each row with its number, its stamina and whether it is ready',
-    W.isOpen() && told[1] === 'maneuvers:opened' && /<span class="key">1<\/span><span class="name">Set<\/span><span class="cost">15 stamina · 8 s<\/span><span data-countdown="0" class="ready">ready/.test(box2.innerHTML) &&
+    W.isOpen() && told[1] === 'maneuvers:opened' && /<span class="key">1<\/span><span class="name">Set<\/span><span class="cost">15 stamina · 8 s<\/span><span data-countdown="0" class="ready">Ready/.test(box2.innerHTML) &&
     /<span class="key">2<\/span><span class="name">Plant<\/span><span class="cost">20 stamina · 8 s<\/span><span data-countdown="1" class="wait">[1-5] s/.test(box2.innerHTML));
   yes('and explains nothing: no line about keys', !/closes this|starts one/.test(box2.innerHTML));
   let prevented = 0;
@@ -1311,7 +1286,7 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   W.open();
   const row = el('div'); row.attrs['data-n'] = '0'; row.parentNode = box2;
   const inner = el('span'); inner.parentNode = row;
-  box2.on.click({ target: inner });
+  doc.body.children[0].on.click({ target: inner });
   yes('a click on a row sends it', said.length === 2 && said[1] === '/maneuver set' && !W.isOpen());
   W.open();
   W.setRows([], '9');
@@ -1365,14 +1340,14 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   const body = slice(gm, "mp['onPapyrusEvent:OnHit'] = guard(", '\n});');
   yes('and it never answers false', !!body && !/\breturn\s+false\b/.test(body));
   // Each block's call is on its own (#4789): every call in the handler sits
-  // inside a try, and a maneuvers block that throws still lets the injury
+  // inside a try, and a perks block that throws still lets the injury
   // block see the hit.
-  const calls = (body || '').match(/\b(?:wear\.onHit|pk\.hit|college\.hit|mv\.hit|hurt\.hit|hurt\.blow)\(/g) || [];
-  const tried = (body || '').match(/try \{ (?:wear\.onHit|pk\.hit|college\.hit|mv\.hit|hurt\.hit|hurt\.blow)\(/g) || [];
-  yes('every block\'s call in the OnHit handler is wrapped on its own (#4789)', calls.length === 6 && tried.length === 6);
-  const realMv = box.__thornswoodManeuvers.hit, realHurt = box.__thornswoodHurt;
+  const calls = (body || '').match(/\b(?:wear\.onHit|pk\.hit|college\.hit|hurt\.hit|hurt\.blow)\(/g) || [];
+  const tried = (body || '').match(/try \{ (?:wear\.onHit|pk\.hit|college\.hit|hurt\.hit|hurt\.blow)\(/g) || [];
+  yes('every block\'s call in the OnHit handler is wrapped on its own (#4789)', calls.length === 5 && tried.length === 5);
+  const realPk = box.__thornswoodPerks, realHurt = box.__thornswoodHurt;
   const saw = [];
-  box.__thornswoodManeuvers.hit = function () { throw new Error('a maneuvers fault'); };
+  box.__thornswoodPerks = { hit: function () { throw new Error('a perks fault'); } };
   box.__thornswoodHurt = {
     hit: function (t) { saw.push('hit ' + t); },
     blow: function (t) { saw.push('blow ' + t); }
@@ -1384,13 +1359,13 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   try {
     box.mp['onPapyrusEvent:OnHit'](0xff000001, { type: 'form', desc: '14' }, { type: 'espm', desc: '1f4:Skyrim.esm' }, null, false, false, false, false);
   } catch (e) { threw = true; }
-  box.__thornswoodManeuvers.hit = realMv;
+  box.__thornswoodPerks = realPk;
   box.__thornswoodHurt = realHurt;
   box.log = realLog;
-  yes('a maneuvers block that throws still lets the injury block see the hit (#4789)',
+  yes('a perks block that throws still lets the injury block see the hit (#4789)',
     !threw && saw.join(',') === 'hit ' + 0xff000001 + ',blow ' + 0xff000001);
-  yes('and the throw is logged as the maneuvers\' own (#4789)',
-    logged.length === 1 && logged[0].indexOf('maneuvers: the hit threw:') === 0 && logged[0].indexOf('a maneuvers fault') !== -1);
+  yes('and the throw is logged as the perks\' own (#4789)',
+    logged.length === 1 && logged[0].indexOf('perks: the hit threw:') === 0 && logged[0].indexOf('a perks fault') !== -1);
 }
 
 // --------------------------------------- a restart while Rush runs (#1642) --
@@ -1430,51 +1405,6 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   yes('and clears its wait, as the page says', /Rush \(15 stamina, ready\)/.test(M2.use(RUSHER, '')));
 }
 
-for (const field of ['pid', 'life', 'runtime', 'unreadable']) {
-  later(200000);
-  const defender = actor(0xff000050);
-  const by = actor(0xff000051);
-  states.set(defender, warrior('bulwark', 'master'));
-  M.use(defender, 'wall');
-  const readIdentity = mpFake.getNpcAIState;
-  if (field === 'unreadable') {
-    mpFake.getNpcAIState = function (id) { return id === by ? null : readIdentity(id); };
-  }
-  strike(by, defender, 0.5, {});
-  if (field !== 'unreadable') { world.actors.get(by)[field] = (world.actors.get(by)[field] || 0) + 1; }
-  settle();
-  mpFake.getNpcAIState = readIdentity;
-  yes('Wall remains on the defender when attacker identity is ' + field, health(defender) === 0.6);
-}
-
-for (const field of ['pid','life','runtime']) {
-  const by=actor(0xff000040+['pid','life','runtime'].indexOf(field));
-  states.set(by,warrior('berserker','master'));
-  yes('Wreck is armed before the '+field+' damage regression',/^Wreck/.test(M.use(by,'wreck')));heal(WOLF);
-  strike(by,WOLF,0.2,{power:true});
-  world.actors.get(by)[field]=(world.actors.get(by)[field] || 0)+1;
-  settle();
-  yes('maneuver damage refuses attacker '+field+' replacement before flush',health(WOLF)===0.8);
-}
-for (const field of ['life','runtime']) {
-  const by=actor(0xff000044+['life','runtime'].indexOf(field));
-  states.set(by,warrior('berserker','master'));
-  yes('Wreck is armed before the '+field+' fallback regression',/^Wreck/.test(M.use(by,'wreck')));
-  heal(WOLF);world.actors.get(WOLF).p.health=0.22;
-  strike(by,WOLF,0.2,{power:true}); settle();
-  world.actors.get(by)[field]=1;
-  yes('maneuver fallback does not name a replacement character after '+field,M.killerOf(WOLF)===0);
-}
-{
-  const by=actor(0xff000033);
-  states.set(by,warrior('berserker','master'));
-  yes('Heavy is armed before the runtime rearm regression',/^Heavy/.test(M.use(by,'heavy')));heal(WOLF);
-  strike(by,WOLF,0,{power:true});
-  world.actors.get(by).runtime=1;
-  settle();
-  strike(by,WOLF,0.2,{power:true});settle();
-  yes('a discarded old-session hit cannot rearm Heavy for the new session',health(WOLF)===0.8);
-}
 // ----------------------------------------- Plant on the person's own machine --
 /*
   #1386. "You are not staggered for 8 seconds." The server refuses the

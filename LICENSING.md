@@ -63,7 +63,7 @@ with the lore).
    whose picture is the logo stay all rights reserved as a whole:
    `launcher/art/logo.png`, `launcher/logo.png`, `logo-dev.png`,
    `logo-192.png`, `app.ico` and `app-dev.ico`; `site/public/logo.png`,
-   `logo-28.webp`, `logo-56.webp`, `logo-84.webp`, `favicon.ico`,
+   `logo-44.webp`, `logo-88.webp`, `logo-132.webp`, `favicon.ico`,
    `icon-192.png` and `presence.png`;
    and `bot/thornswood-bot-1024.png`, `thornswood-bot-512.png`
    and `server-icon-512.png`.

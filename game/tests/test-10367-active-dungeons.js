@@ -29,7 +29,9 @@
        every place has its turn.
     H  A Legend cleared for good: what fell in it does not stand up when the
        rest of its place is active again.
-    I  A restart carries on.
+    I  A restart carries on. What a release brought into a place that rests
+       is off too once the server is up: Redbelly's skeevers stood in it,
+       with no mark, when animals began to count.
     J  Guild work that names an inactive dungeon may be taken, says that it
        waits, and has no last day to miss.
     Z  Nothing threw.
@@ -56,6 +58,14 @@ const w = standIn.world({ name: 'active-dungeons', settings: { thornswoodAdmins:
   // What the server kept before #10367 still reads: it says whether an end chest had paid.
   files: { 'private/dungeon-rest.json': { version: 1, places: { '1382e:skyrim.esm': { active: true, left: 50 * MIN, until: 0, visited: false, lastOut: 0, endPaid: false } } } } });
 const DOOR_REF = w.ref(w.idOf(DOOR), { base: '31897:Skyrim.esm', cell: OUTSIDE, pos: [5000, 5000, 0] });
+// The pedestals of the claws a gate waits for (#8492), which a place's waking sets back.
+const CLAWS = require('fs').readFileSync(require('path').join(__dirname, '..', 'gamemode', 'scripted-activators.ts'), 'utf8')
+  .match(/const DRAGON_CLAWS = (\{[\s\S]*?\n\});/)[1];
+const GATED = Object.values(new Function('return ' + CLAWS)()).filter(function (c) { return !!c.gate; });
+GATED.forEach(function (c) {
+  w.ref(w.idOf(c.pedestal), { base: '31897:Skyrim.esm', cell: c.cell, pos: c.pos });
+  w.record(c.pedestal, 'REFR', { fields: [{ type: 'NAME', data: { ref: '31897:Skyrim.esm' } }] });
+});
 const BOB = w.person(0xff001600, { profileId: 1100, name: 'Bob', cell: OUTSIDE, pos: [5040, 5000, 0], inventory: { entries: [] } });
 const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: OUTSIDE, pos: [5040, 5200, 0], inventory: { entries: [] } });
 
@@ -189,6 +199,13 @@ R().staffTurn(R().placeFor(lab.cells[0]).key, true);
 yes('H1 the Legend that was cleared stays down (' + fell.length + ')', fell.length > 0 && fell.every(function (id) { return w.row(id).isDead === true; }));
 yes('H2 and its other tiers stand', on(fighters(lab.cells)));
 legends.clearedAt = wasCleared;
+w.respawn(fell[0]);
+yes('H3 its dead stay down', w.row(fell[0]).isDead === true);
+const wasFilling = legends.isFilling;
+legends.isFilling = function (room) { return LAB5.some(function (c) { return lower(c) === lower(room); }); };
+w.respawn(fell[0]);
+yes('H4 but for a Legend that fills again after a clear, which stands them up', w.row(fell[0]).isDead !== true);
+legends.isFilling = wasFilling;
 
 // ----------------------------------------------------------------- I --
 const before = active().map(function (r) { return r.key; }).sort();
@@ -198,6 +215,15 @@ yes('I1 the server restarts', w.restart().loaded);
 w.run(20 * 1000);
 const kept = saved.filter(function (key) { return R().state(key).active; }).length;
 yes('I2 what was active is (' + kept + ' of ' + saved.length + ')', before.length > 0 && kept >= saved.length - 2);
+for (let m = 0; m < 60 && R().staffRows().finding; m++) { w.run(MIN); }
+if (row(MINE).active) { R().staffTurn(R().placeFor(MINE).key, false); }
+skeevers.forEach(function (id) { w.row(id)[R().MARK] = null; w.row(id).isDisabled = false; w.row(id).isDead = false; });
+w.run(6 * MIN);
+yes('I3 it restarts with Redbelly Mine inactive and its skeevers standing', w.restart().loaded && !row(MINE).active && on(skeevers));
+for (let m = 0; m < 10 && !off(skeevers); m++) { w.run(20 * 1000); }
+yes('I4 they are off once it is found, and it is still inactive', off(skeevers) && !row(MINE).active);
+open(MINE);
+yes('I5 and they stand again when its turn comes', on(skeevers));
 
 // ----------------------------------------------------------------- J --
 // The wolf of White River Watch (kill-contracts.js), which the Whiterun Tailor asks for.
@@ -211,6 +237,25 @@ R().staffTurn(R().placeFor(WATCH).key, false);
 yes('J2 inactive, it is on offer all the same and says it waits (' + work().state + ')', work().state === 'available' && QUIET.test(work().check));
 w.row(w.idOf('86a88:Skyrim.esm'))[R().MARK] = null;
 yes('J3 a wolf that is off for good is not on offer (' + work().state + ')', work().state === 'unavailable');
+
+// ----------------------------------------------------------------- K --
+// Patrick, 27 Dec 2026: chests and enemies come back when the dungeon opens again, and not before.
+w.arrive(BOB);
+open(MINE);
+go(BOB, MINE);
+w.run(MIN);
+const FELL = skeevers[0];
+w.die(FELL, BOB, null);
+w.run(3 * 60 * MIN);
+yes('K1 three hours with Bob inside: the mine is still active and the skeever he killed is still dead',
+    row(MINE).active === true && w.row(FELL).isDead === true);
+w.respawn(FELL);
+yes('K2 the engine asking to stand it up is refused', w.row(FELL).isDead === true && w.logged(/refused: it comes back when its dungeon opens again/).length > 0);
+out(BOB);
+R().staffTurn(R().placeFor(MINE).key, false);
+yes('K3 the mine rests, and it is off with the others', off(skeevers));
+open(MINE);
+yes('K4 the mine opens again, and it stands with the others', on(skeevers));
 
 // ----------------------------------------------------------------- Z --
 yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

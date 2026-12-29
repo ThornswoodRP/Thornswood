@@ -62,6 +62,8 @@
               (the books)
     courts    a title, a rank and the time on shift in a hold's court (the
               courts block)
+    college   a member of the College, and a Master Wizard's school (the
+              College's office block)
     social    their profile on every other character's friends, muted,
               textOff and namesOff, and every journal share with them (the
               social block, #7835)
@@ -75,6 +77,10 @@
               trade still waiting on the character, in the ledger and in
               each trader's own saved copy, retired traders' too (the purse
               service, at NPC startup, #2652)
+    furniture their place and name on every room's list of who may arrange
+              it, the rooms they held with their lists and saved layouts,
+              and their name on a bedroll they laid on the road (the
+              furniture block, #10906)
 
   A part that answers that it took is marked done in the taken list
   (deleted-characters.taken.json, thornswoodTakeReleaseList below), the time
@@ -186,7 +192,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'contracts', 'restraints', 'gifts', 'merchants', 'events'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'college', 'social', 'contracts', 'restraints', 'gifts', 'merchants', 'furniture', 'events', 'event yes', 'event prayers', 'event lich'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {

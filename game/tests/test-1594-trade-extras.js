@@ -318,7 +318,7 @@ attempt('mirrored trade exposes limits, safe details and private receipts', func
   yes('the 49th distinct offer refuses without changing the 48 existing lines', /as much/.test(w.trade.add(A, '#' + swords[47].p, 1)) && t.offerA.length === 48);
   const full = w.trade.view(t, A), other = w.trade.view(t, B);
   yes('fully offered and excess lines are disabled with a reason', full.pack.find(row => row.p === swords[0].p).unavailable === 'Already fully offered' && full.pack.find(row => row.p === swords[47].p).unavailable === 'Offer is full');
-  yes('only offered item details are shared, with correct engine charge percent', other.theirs.find(row => row.p === enchanted.p).details.includes('Charge: 63%') && other.pack.length === 0);
+  yes('only offered item details are shared, with the charge left in points', other.theirs.find(row => row.p === enchanted.p).details.includes('Charge left: 63') && other.pack.length === 0);
   yes('neither player has a receipt before a successful exchange', !w.store[A].thornswoodTradeReceipts && !w.store[B].thornswoodTradeReceipts);
   w.trade.gold(B, 10); w.trade.confirm(A, observedOfferVersion(w.trade, A));
   w.trade.gold(B, 11);

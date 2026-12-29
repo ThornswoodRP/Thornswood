@@ -502,6 +502,24 @@ yes('and leaves the forums the plan does not mark read alone',
     not [w for w in got if 'tales' in w] and any(w.endswith('Old laws"  12  https://discord.com/channels/1/12') for w in got))
 yes('the plan marks #lawspeakers-saga read', 'lawspeakers-saga' in B.read_forums())
 
+
+class Deep(object):
+    # A forum with 150 archived posts, newest first, which discord.py stops
+    # at 100 of unless it is asked for more (#10867).
+    name, position, threads = 'lawspeakers-log', 3, []
+
+    def archived_threads(self, limit=100, **kw):
+        posts = [Post('Post %d' % i, 100 + i, [Said(300 + i, 'Patrick', 'Text %d.' % i)]) for i in range(150)]
+        return Hist(posts if limit is None else posts[:limit])
+
+
+deep = types.SimpleNamespace(forums=[Deep()], text_channels=[])
+got = asyncio.run(B.picture_places(deep))
+yes('the audit lists all 150 archived posts of a forum with pictures and links, not the newest 100 (got %d)' % len(got),
+    len(got) == 150 and got[-1].startswith('#lawspeakers-log > "Post 149"  249'))
+got = [w for w in asyncio.run(B.post_texts(deep, {'lawspeakers-log'})) if w.startswith('#lawspeakers-log > ')]
+yes('and prints all 150 of a read forum in full (got %d)' % len(got), len(got) == 150)
+
 yes('nothing in any run asked Discord for anything', WRITES == [])
 
 print('')

@@ -95,7 +95,7 @@
     });
   }
   function points(n) { return n + ' skill point' + (n === 1 ? '' : 's'); }
-  function cost(n) { return n ? points(n) : el('span', 'ok', 'free'); }
+  function cost(n) { return n ? points(n) : el('span', 'ok', 'Free'); }
   /* Both changes, with what each costs: here, and under the skill tree's unlocks. */
   function changes() {
     var c = S.character, info = c.changeChoices || {}, have = Number(c.points) || 0;
@@ -112,8 +112,8 @@
   function view() {
     var have = Number(S.character.points) || 0;
     K.show(K.beside(
-      [K.heading('Class'), classCard(), K.heading('Profession'), professionCard()],
-      [secondaries(), changes(), have ? K.line(K.dot('gold', points(have) + ' to spend')) : null]));
+      { least: 31, parts: [K.heading('Class'), classCard(), K.heading('Profession'), professionCard()] },
+      { least: 31, parts: [secondaries(), changes(), have ? K.line(K.dot('gold', points(have) + ' to spend')) : null] }));
   }
 
   K.css('#ts-menu .choices{display:flex;flex-direction:column;gap:10px}#ts-menu .choices .chips{flex-wrap:wrap}');

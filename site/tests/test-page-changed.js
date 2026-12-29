@@ -19,8 +19,14 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGES = ['terms', 'privacy', 'rules'];
 const EXPECT = {
   terms: '2026-12-23',
-  rules: '2026-12-04'
+  rules: '2026-12-28'
 };
+
+// The site's own forMode, out of site/lib/config.js: what it answers is what
+// /api/page serves and hashes.
+const config = siteFiles.source();
+const from = config.indexOf('function forMode(md, open) {');
+const served = new Function(config.slice(from, config.indexOf('\n}\n', from) + 2) + '\nreturn forMode;')();
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -57,15 +63,17 @@ for (const name of PAGES) {
   const rows = list.pages[name] || [];
   const bySha = {};
   rows.forEach(function (row) { bySha[row.sha256] = row.changed; });
+  // Both line ends are made here, so a machine whose checkout has LF checks
+  // the CRLF copy too: 10696's page passed on Linux and failed on Windows.
+  const lf = raw.replace(/\r\n/g, '\n');
   [false, true].forEach(function (open) {
-    const lf = raw.replace(/\r\n/g, '\n');
-    [raw, lf].forEach(function (text) {
-      const digest = sha(forMode(text, open));
-      const which = open ? 'open' : 'alpha';
-      yes(name + ' as served (' + which + ') is listed as ' + day, bySha[digest] === day);
-      // The row a new wording needs, so whoever changed the page can add it.
-      if (bySha[digest] !== day) console.log('      add to page-versions.json under ' + name + ': { "sha256": "' + digest + '", "changed": "' + day + '" }');
-    });
+    const which = open ? 'open' : 'alpha';
+    const digest = sha(served(lf, open));
+    yes(name + ' as served (' + which + ') is listed as ' + day, bySha[digest] === day);
+    // The row a new wording needs, so whoever changed the page can add it.
+    if (bySha[digest] !== day) console.log('      add to page-versions.json under ' + name + ': { "sha256": "' + digest + '", "changed": "' + day + '" }');
+    yes('  and a copy with Windows line ends has the same hash', sha(served(lf.replace(/\n/g, '\r\n'), open)) === digest);
+    yes('  and so has what Check-PrivacyDay.js takes it from', sha(forMode(lf.replace(/\n/g, '\r\n'), open)) === digest);
   });
   const days = {};
   rows.forEach(function (row) { days[row.changed] = true; });

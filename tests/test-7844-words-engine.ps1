@@ -227,7 +227,7 @@ namespace Thornswood
 '@
 
 $exe = Build-LauncherCode -Launcher -Source $driver -Exe -Main 'Thornswood.WordsEngineTest'
-if (-not $OnWindows) { Write-Host 'NOT RUN  the words engine is a Windows build, so its calls happen only on Windows'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  the words engine is a Windows build, so its calls happen only on Windows'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $work = & (Join-Path $root 'scripts/release/Get-ScratchDir.ps1') ('words-engine-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Force -Path (Join-Path $work 'Profile')
 try {

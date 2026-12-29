@@ -79,7 +79,7 @@ function resolve(label) {
 function world(dir) {
   if (!dir) { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-4530-')); temps.push(dir); }
   const w = { dir: dir, at: 'whiterun' };
-  const env = { fs: fs, path: path, privDir: dir, atBox: function () { return w.at; },
+  const env = { fs: fs, path: path, privDir: dir, saveWhole: require('./fixtures/write-whole'), atBox: function () { return w.at; },
     roles: function (pid) { return { business: true, account: 'acct-' + pid }; },
     nameOf: function (pid) { return 'Person ' + pid; }, refresh: function () { },
     resolve: resolve };

@@ -167,7 +167,7 @@ const pieces = {
   // #3151: the quality a weapon or an armour piece comes out at.
   quality: [slice(gm, 'const CRAFT_QUALITY = {', '\n};'), lineOf(/^const QUALITY_WEAPON_FAMILIES = .*$/m),
             lineOf(/^const QUALITY_RANKS = .*$/m)].join('\n'),
-  fns: ['function idOf(descriptor)', 'function mintedEntry(entry)', 'function takeItem(actorId, itemDesc, count)', 'function addItem(actorId, itemDesc, count)',
+  fns: ['function idOf(descriptor)', 'function mintedEntry(entry)', 'function takeFromStacks(entries, baseId, count)', 'function takeItem(actorId, itemDesc, count)', 'function addItem(actorId, itemDesc, count)',
         'function recipeMetadataRefusal(desc)', 'function craftRow(recipeDesc)', 'function packCount(actorId, itemDesc)',
         'function holdsPerk(actorId, key)', 'function wovenMark(actorId)',
         'function wovenOutput(actorId, row)', 'function cookedOutput(actorId, row)',
@@ -456,6 +456,9 @@ function needsRig(states, spots) {
   let next = 0x10;
   function idOf(d) { if (!ids[d]) { ids[d] = next++; } return ids[d]; }
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock below,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     getDescFromId: function (id) { for (const d in ids) { if (ids[d] === id) { return d; } } return ''; },
     get: function (id, key) {

@@ -18,6 +18,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [The door asks first](#the-door-asks-first)
 - [Active and resting](#active-and-resting)
 - [A pick of tiers](#a-pick-of-tiers)
+- [Outdoor camps](#outdoor-camps)
 - [Three tier 1 runs](#three-tier-1-runs)
 - [How many go in](#how-many-go-in)
 - [How a place is found](#how-a-place-is-found)
@@ -42,7 +43,7 @@ E on a door into a dungeon, a cave, or a sewer that has a tier does not
 open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
 names the place and says it is active. It shows the tier, out of five,
 and what that tier means: how much tougher its enemies are, and how much
-gold its chests hold and how soon they fill again. It says how many other
+gold its chests hold. It says how many other
 people are inside now, and how many of them are in your party. Nobody is
 named. Enter goes in through that door. Turn back, or Escape, leaves the
 door shut.
@@ -74,6 +75,10 @@ other door, with no panel.
   fights in that tier is dead. It does so at once when that tier's end chest
   has paid as well, and otherwise as the last person walks out. While
   somebody is in another of its tiers, it waits for them.
+- The people inside when it was cleared keep its loot until they leave: the
+  other chests and the bodies still pay them, and nothing stands up. For
+  anybody who comes in after, it is resting (Patrick, 27 December 2026,
+  #9587).
 - When people leave without clearing it, or the last one inside loses
   their connection, it rests five minutes later. Kilkreath's end chest
   stands outside on the balcony, so people who cleared it have those five
@@ -83,16 +88,48 @@ other door, with no panel.
 - It rests for half an hour at least, and then until its turn comes and
   nobody is inside. Then its enemies are back where they stood, and its
   chests are full, ready to pay again.
+- Nothing comes back before that (Patrick, 27 December 2026). While a
+  dungeon is open, what was killed in it stays dead and a chest pays once,
+  however long somebody stays inside.
 - Guild work that names a resting dungeon can be taken all the same. It
   says the place is quiet now, has no last day, and waits for its turn.
+- One that somebody claimed (docs/systems/property.md, "Dungeons and camps that
+  may be claimed") rests for as long as they hold it. It is not one of the 30,
+  nobody on staff can open it, and no guild work or rumour sends anybody
+  there. Once the claim ends it waits for its turn like any other.
 
 All of a place's rooms rest together, its tier copies too. A place that is
 tier 5 only is not one of the 30: ten Legends are open at a time, and one
 that was cleared stays as it was left. A place where nothing fights is a
-plain cave always. A dungeon an admin built and turned on keeps its own
+plain cave always. When the server starts, a resting place is looked over
+once, so what a release added to it rests with the others. A dungeon an
+admin built and turned on keeps its own
 cooldown. The numbers are staff settings, "rest" in
 game/data/dungeon-tiers.json, and staff see how every dungeon stands in the
-Esc menu under Staff, Content, Dungeons.
+Esc menu under Staff, Content, Dungeons, the built ones too.
+
+An admin may close or open any of them there, built or not (Patrick,
+27 December 2026). It happens at once, whoever is inside: what fights is gone
+or back, and nobody is moved.
+
+- **Close Now** puts one to rest. A built one goes on its own cooldown, and a
+  reward nobody has taken yet goes with it.
+- **Open Now** opens one. For an hour no turn closes it to get back to 30.
+- **Shut Down** closes one until an admin opens that one again. No clock, no
+  turn, no Open All and no restart opens it. Another dungeon of its hold has
+  its place among the 30, and no guild work or rumour sends anybody there.
+  Work somebody already holds there waits. A Legend that is shut down gives
+  its place among the ten to the next in the line. Opened again, either is
+  open beside the others.
+- **Close All** closes every one, and none opens for half an hour. Then the
+  turns go on. A built one opens again after its own cooldown.
+- **Open All** opens every one that is not shut down, over the 30. After an
+  hour the turns bring it back to 30, a few at a time.
+- **Shut Down All** shuts every dungeon there is, and any that is built or
+  added while it is on. It holds over a restart. **Open Now** still opens one
+  of them. **Reopen All** ends it: the turns open 30 again within minutes, and
+  a built one after its own cooldown. One that was shut down by itself stays
+  shut.
 
 ## A pick of tiers
 
@@ -104,8 +141,13 @@ The places, the tiers each offers and its doors in are in
 tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
 Ysgramor's Tomb are tier 5 only, and Kolbjorn Barrow on Solstheim is
-tier 4 only (#9928). White River Watch starts at tier 1 inside the cave.
-The bandits outside belong to the camp and count separately (#9578).
+tier 4 only (#9928). White River Watch offers tiers 1 to 3 inside the
+cave. The bandits outside belong to the camp and count separately (#9578).
+Bloated Man's Grotto offers tiers 2 to 4 (#9579). It lies under the open
+sky, so its rooms are a worldspace, and each tier has a copy of all of it.
+Thirty-two more places offer the tiers of the designer's hold lists: seven
+in Whiterun (#9582), two in Hjaalmarch (#9583), fourteen in the Pale (#9584)
+and nine in Falkreath (#9585).
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
@@ -127,8 +169,16 @@ shows locked until it is ready. The way out of a copy leads to the place's own d
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 
-A place is every room with a tier joined to it by doors. A door between
-two rooms of one place never asks, and neither does the way out. A
+A place is every room with a tier joined to it by doors, and every room
+Skyrim puts in the same location that you can walk into and that is not
+another dungeon's. A door between two rooms of one place
+never asks, and neither does the way out. Kilkreath is two sets of rooms:
+the Temple opens onto the mountainside at both ends, and the Ruins, with
+the Catacombs beyond them, through a door of their own outside. Its pick
+is offered at all three doors from outside, so a tier picked at the
+Temple's front door is picked again at the Ruins door (Patrick's answer A
+on 13 December 2026, #8635). The Temple kept a tier 3 of its own before,
+which no pick led to. A
 locked door says it is locked and asks nothing. When you are no longer
 at the door by the time you press Enter, you are told to press it again.
 
@@ -144,8 +194,18 @@ Falls Barrow tables, the template for every dungeon: at most 14 at tier
 42 at tier 4 (4 to 6). Tier 5 takes the same step again: 49, 5 to 7 a
 chamber (Patrick, 13 December 2026). A room in Skyrim holds several
 chambers, so the cap is the whole place's, or each copy's own, shared
-over its rooms by how many enemies Skyrim put in each. A place never
-holds more than Skyrim placed there.
+over its rooms by how many enemies Skyrim put in each.
+
+Where Skyrim placed less than the template asks for, the place is given
+the rest (#10368): enemies until each chamber holds the middle of its
+tier's span, a boss where the tier has one, an end chest where there was
+none, and ordinary chests until at least four containers pay. Redbelly
+Mine at tier 1 had three skeevers and one knapsack, and now has eight
+enemies, an end chest and two more chests. They stand in rooms Skyrim
+made, on ground its own creatures walk, and are listed in
+`game/data/dungeon-added.json`, which
+`scripts/dev/Place-DungeonThings.py` measures. A place that already holds
+enough is given nothing.
 
 Who stands in each tier follows the same template (Patrick's answers A
 on 13 December 2026). Each tier holds only the kinds it names in the
@@ -172,9 +232,82 @@ opens with no lockpick, as the template has it. The door's panel says all
 three for each tier: who stands there, who guards the end chest, and its
 lock.
 
+A kind Skyrim has nobody of is made for the place. White River Watch holds
+deserters of the Skyrim Army (#9578), by the designer's list: in studded
+armour with iron weapons at tier 1, in scaled armour at tier 2, and in
+studded, scaled, leather, steel and nordic carved armour with iron, steel
+and ancient nord weapons at tier 3. Two deserter leaders guard its end chest
+at tier 2, and a lieutenant and a sergeant at tier 3; both must fall before it opens.
+Its tier 1 end chest has a Novice lock and opens with nobody beaten. Who
+they are is in `game/data/dungeon-people.json`.
+
+Bloated Man's Grotto is a hunting ground of Hircine's (#9579), by the
+designer's list. Tier 2 has five wolves and an alpha wolf. Tier 3 has four
+wolves, a spriggan and a hunting werewolf. Tier 4 has feral werewolves, one
+of them guarding the end chest with a spriggan. Only silver leaves a wound
+on a werewolf that does not heal ([Werewolves](#werewolves)). A Hunter
+dresses the alpha wolf as they dress any wolf.
+
+The people the designer's hold lists name and Skyrim has nobody of are made
+the same way: renegades and mercenaries in Silent Moons Camp, deserters and
+defectors of the Imperial army in Swindler's Den, Stormcloak renegades in
+Korvanjund and Fort Fellhammer, Mythic Dawn cultists and Dremora in the
+Shrine of Mehrunes Dagon with Mehrunes Dagon himself at tier 5, Boethiah
+cultists on Knifepoint Ridge, and rogue assassins, Imperial Legion soldiers
+and Thalmor Justiciars in the Dawnstar Sanctuary. The list has slaughterfish
+in the Wreck of the Brinehammer at tier 3 as well, but none of its rooms is
+under water, so it has mudcrabs, skeevers and horkers.
+
+Three doors Skyrim keeps shut for a quest of its own are open: the Shrine of
+Mehrunes Dagon's, Irkngthand's and the Dawnstar Sanctuary's Black Door.
+
 Labyrinthian's tier 5 takes out the ward before Morokei's chamber in the
-Tribune, which only a quest of Skyrim's would drop, so Morokei and the chest
-behind him can be reached.
+Tribune, which only a quest of Skyrim's would drop, so his chamber can be
+reached. Tier 5 is the only tier that gets in, so the Tribune is one of tier
+5's rooms: its enemies are tier 5's, a dragon priest stands where Morokei
+stood and guards the end chest behind him, and the Legend is cleared when
+nothing is left standing there either (Patrick's answer A on 13 December
+2026).
+
+## Outdoor camps
+
+Sixteen of the designer's places stand in the open, with no door: Hamvir's
+Rest, Kjenstag Ruins, Robber's Gorge, Eldersblood Peak, Skyborn Altar,
+Riverside Bandit Camp, Talking Stone Camp, Yorgrim Overlook, Stonehill
+Bluff, Red Road Pass, Windward Ruins, Hela's Folly, Tumble Arch Pass,
+Blizzard Rest, Falkreath Watchtower and Evergreen Grove. They follow the
+dungeon rules, on the real ground (Patrick, 27 December 2026, #9587):
+
+- A camp is active or resting as a dungeon is, and is one of its hold's
+  share of the 30. While it rests it is empty: nothing stands there and its
+  chests pay nothing.
+- About 120 m from an active camp the dungeon panel comes up by itself. The
+  tier is picked there, and Enter closes the panel: nobody is moved. Turn
+  back closes it too, and it comes up again only after going 200 m off and
+  coming back.
+- The easiest tier's enemies stand at an active camp before anybody picks.
+  Picking a higher tier brings more of them, and makes those already there
+  as tough as that tier. The tier can be raised only while nobody is in the
+  camp and no fight has begun.
+- A camp has no copies. Whoever comes while people are fighting is offered
+  the tier they fight at, and shares its loot. Whoever comes after it was
+  cleared finds it resting.
+- Somebody who walks past without a fight leaves the camp as it was.
+- Seven of them may be claimed once cleared (docs/systems/property.md,
+  "Dungeons and camps that may be claimed"). The panel says so, and a claimed
+  one stays empty.
+- Staff see the camps in Staff, Content, Dungeons with every other dungeon.
+  Inside counts everybody at the camp, the panel's distance and nearer.
+  Closing one empties it and takes the panel down for those who have it up.
+  Teleport puts staff on the nearest walk to the camp, just outside the
+  panel's distance.
+
+Its chests pay as the camp's tier does, the end chest once the boss is dead,
+and the bodies there hold a dungeon's loot. The list is
+game/data/dungeon-camps.json, and scripts/dev/Place-CampEnemies.py measures
+each spot on Skyrim's own ground. What Skyrim stood at the sixteen is out of
+the NPC catalogue. The server makes a camp's enemies once and keeps them, as
+it does a patrol's (`game/gamemode/dungeon-camps.ts`).
 
 ## Three tier 1 runs
 
@@ -183,13 +316,11 @@ then moves on (Patrick, 6 and 10 December 2026, #8103). It counts per
 character, because a second character needs the same start the first
 one did.
 
-A run is a visit to one tier 1 place that pays. The first take from a
-chest there starts it. Every take from a chest or body in that place keeps
-it going until 30 minutes pass with nothing paying you there. Inside a run
-each chest pays you from one filling only, so waiting for a chest to fill
-again is not more of the same run. A chest in another tier 1 place starts another run. Once your three are used, a tier 1 chest
-or body pays you nothing and says so, and stays as it was for whoever
-comes next. Tier 2 and up pay as before.
+A run is one opening of one tier 1 place that pays you. The first take
+from a chest there starts it, and it goes on until that dungeon rests, so
+walking out and back in is the same run. A chest in another tier 1 place
+starts another run. Once your three are used, a tier 1 chest or body pays
+you nothing and says so, and stays as it was for whoever comes next. Tier 2 and up pay as before.
 
 The door panel of a tier 1 place says how many runs you have left,
 whether your run there is still going, or that they are used. You can
@@ -203,8 +334,10 @@ people. Tier 4 needs 3 or more people from your party going in together,
 and the panel says how many of you stand at the door. The leader's Enter
 takes in the members at the door who are ready, so on tier 4 it is refused,
 and says how many are going in, when fewer than 3 would go in together;
-somebody at the door who is not in your party does not count. This holds at every door into a tier 4 place. Decided by Patrick on 6
-December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
+somebody at the door who is not in your party does not count. Once 3 or more
+people are fighting in there, anybody may join them, alone too, and the
+panel says so (Patrick, 27 December 2026, #9587). This holds at every door
+into a tier 4 place. Decided by Patrick on 6 December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
 recommends, and anybody may go in (Patrick, 7 December, #8107).
 
 ## How a place is found
@@ -217,7 +350,11 @@ the sea, tell of two on the mainland). Which one turns over each day, and
 the traders of one hold do not all tell the same thing. The chest that
 starts a tier 1 run holds a torn page of an expedition report naming a
 place that goes down to tier 3 or deeper, the nearest first, a different
-one each run.
+one each run. The end chest of a tier 3 holds an expedition report naming a
+place with a tier 4, and the end chest of a tier 4 a page naming a Legend
+that stands open, for whoever takes from it first: one of the three nearest,
+another each day. Where the guild must first be asked the way in, the report
+says so.
 
 Each says where the place is: which way from its hold's guild town and
 roughly how far ("a short way west of Solitude", "north-east of
@@ -232,35 +369,52 @@ traders'.
 
 A container pays by the room it belongs to: the room of the person who
 opens it, save a place's chest that Skyrim stands outside, out in the
-world. Kilkreath's end chest is on the balcony in Tamriel, reached through
-Kilkreath Temple's second door, and pays as the Temple, its tier and its
-rest the Temple's, whoever opens it (#8628). It paid nothing before,
-because Tamriel has no tier. Another chest of the same kind out in the
-world still pays nothing.
+world. Kilkreath's end chest stands in Tamriel by the Ruins door, the way
+out of the Catacombs, and pays as the Catacombs, where its boss is: the
+place as Skyrim has it, tier 1, once each time it opens, whoever opens it
+(#8628, #8635). Like every tier 1 end chest it opens with no lockpick.
+The chests of an [outdoor camp](#outdoor-camps) pay as the camp. Any
+other chest out in the world pays nothing. A
+chest outdoors is one chest for every tier, so each of Kilkreath's tier
+copies has an end chest of its own instead, on the floor beside the
+pedestal at the end of its Catacombs, with its tier's lock, and it waits
+for Malkoran (`endChest` in the table).
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
-safe, or a knapsack. A barrel, a sack, a cupboard, a dresser, a
+safe, or a knapsack. An urn pays even where Skyrim left it empty, in
+Kilkreath as everywhere: the designer's tables give every urn gold and
+ingredients (#8635). A barrel, a sack, a cupboard, a dresser, a
 shelf, or a crate does not pay. A burnt body left in the world is a
 person, not an urn, and does not pay. A container somebody placed does
 not pay. The world's copy of that container does.
 
 Pinewatch's cabin has one cupboard that pays five gold and a loaf of
-bread after the cabin bandit falls. The cupboard shares the usual reward
-cooldown with everyone who opens it.
+bread after the cabin bandit falls, once each time Pinewatch opens,
+whoever opens it.
+
+### The glow on a chest that pays
+
+A chest that would pay you glows gold (#10368), and only you see your
+glow. It goes dark once it is emptied, while its place rests, once your
+three tier 1 runs are used, and on an end chest whose boss still stands,
+which lights when the boss falls. What glows is decided by the same rule
+that opens the list, so a dark container has nothing for you.
 
 Opening a container shows what it holds as a list to take from: the
 gold, then each thing, each with its own Take, and Take all (Patrick, 13
 December 2026, #8989). What one person leaves stays in it for the next
-person until the place has rested. The pile is rolled the first time the
-container is opened after its rest, and kept on the server, not in the
-container; Skyrim's own container window does not open. Once the place
-has rested, the next person to open it gets a new pile, and whatever was
-left of the old one is gone. The rest is the population rest for that
-tier. A chest with nothing left in it says it is empty for now and how
-many minutes are left before it fills again (#8606). The end chest's
+person until the place rests. The pile is rolled the first time the
+container is opened after the place opened, and kept on the server, not in
+the container; Skyrim's own container window does not open. When the place
+opens again, the next person to open it gets a new pile, and whatever was
+left of the old one is gone. A chest has no time of its own. One with
+nothing left in it says it is empty and that it fills again the next time
+the dungeon opens (#8606). The end chest's
 list is headed End chest, and a take from it says it came from the end
 chest of the dungeon, so that it is never mistaken for an ordinary chest
 near it.
+
+### What each tier pays
 
 Every tier pays the designer's piles, from the Bleak Falls Barrow
 tables Patrick took as the baseline for every place on 10 December 2026
@@ -294,25 +448,54 @@ chest keeps the 100 to 250 gold tier 5 had before.
   urn or an ordinary chest (#8613). The tables keep the equipment for the
   final chest. A tier 5 end chest rolls the burial piece a second time.
 
-| Tier | Rest | Tome | Exclusive | Tomes |
-| --- | --- | --- | --- | --- |
-| 1 | 30 minutes | None | 5 in 100 | None |
-| 2 | 45 minutes | None | 9 in 100 | None |
-| 3 | 60 minutes | 8 in 100 | 14 in 100 | novice, rarely master |
-| 4 | 90 minutes | 13 in 100 | 22 in 100 | novice or master |
-| 5 | 120 minutes | 20 in 100 | 30 in 100 | novice or master, half each |
+| Tier | Tome | Exclusive | Tomes |
+| --- | --- | --- | --- |
+| 1 | None | 5 in 100 | None |
+| 2 | None | 9 in 100 | None |
+| 3 | 8 in 100 | 14 in 100 | novice, rarely master |
+| 4 | 13 in 100 | 22 in 100 | novice or master |
+| 5 | 20 in 100 | 30 in 100 | novice or master, half each |
+
+A place whose list from the designer has its own numbers pays by those
+instead (#9578): the gold of its urns, chests and end chest, what its end
+chest's weapon and armour are, and what its people carry. Its end chest
+gives those and no tome or burial piece. White River Watch is the first:
+
+| Tier | Urn gold | Chest gold | End chest gold | End chest gear | A deserter's body |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 to 3 | 3 to 7 | 6 to 10 | an iron weapon and studded armour | 1 to 5 gold and 1 thing |
+| 2 | 3 to 6 | 6 to 10 | 11 to 20 | an iron or steel weapon and a piece of scaled armour | 4 to 9 gold and 3 things |
+| 3 | 5 to 9 | 6 to 12 | 15 to 35 | an iron or steel weapon and a piece of any deserter's armour | 6 to 10 gold and 4 things |
+
+The things are a skull, an iron dagger, lockpicks and what that tier's
+deserters wear, no two alike on one body. The tier 3 lieutenant also
+carries the ledger [The broken oath](quests.md#dungeon-work) pays more for.
+
+Bloated Man's Grotto (#9579) pays like this, and half of what its chests
+hold is hunting goods: pelts, leather, arrows and, at tier 4, silver ingots:
+
+| Tier | Urn gold | Chest gold | End chest gold | End chest gear | A rare piece |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 2 to 4 | 5 to 10 | 11 to 25 | leather or scaled armour, or a steel weapon | 5 in 100, a silver weapon |
+| 3 | 4 to 6 | 5 to 10 | 25 to 50 | leather or scaled armour, or a silver weapon | None |
+| 4 | 10 to 25 | 30 to 60 | 70 to 150 | light or steel armour, and a silver weapon | 33 in 100: a spell tome, a silver ingot or a greater soul gem |
+
+A werewolf there has its pelt and a piece of hunting gear on it, and a
+spriggan its sap.
+
+### The end chest and its boss
 
 Only the end chest rolls for a tome and a dungeon exclusive, at its
 tier's chances, and it awards a dungeon exclusive if its rolls produce
 neither, which already gives tier 4 more than the designer's 1
-in 5 chance of a rare piece. An end chest uses the dungeon's own rest
-timer, just like every other chest there.
+in 5 chance of a rare piece. An end chest pays once each time the dungeon
+opens, just like every other chest there.
 
 From tier 2 up, the boss chest is the end chest, and it stays shut
 until the boss of its room is beaten. Whoever opens it is told so, and
-it pays nothing and starts no rest until the boss is down. How the boss
+it pays nothing until the boss is down. How the boss
 is beaten is up to them: by a fight, by stealth or by a trap. The boss
-comes back on its own return time, and once the chest has refilled it
+and the chest both come back when the dungeon opens again, and the chest
 waits for the boss again. The boss is the actor Skyrim marks as the
 place's boss, and the population cap never cuts it. A boss the world
 does not hold, such as one a quest would have switched on, does not
@@ -337,6 +520,8 @@ page. What is set is kept in
 `private/dungeon-loot-set.json`, with the most gold a chest was ever set
 to, so a pile reserved before a tier was cut is still good. If the file
 cannot be read, the rewards stop and the page says so.
+
+### What the kind of place adds
 
 The pile is themed by the place. Every chest keeps the common supplies,
 the soul gems, and the food and ingredients, so tier 1 still pays plenty
@@ -409,13 +594,26 @@ added to the table later waits its turn.
 - **Open.** Its door offers tier 5 as any other tier.
 - **Waiting.** Its door says its way in is sealed, and has no Enter. A
   death there clears nothing.
+- **Shut down.** Staff closed it for now, so the next in the line opens. It
+  is open again when they open it, beside the ten, and the next clear then
+  opens none in its place.
 - **Cleared.** It stays cleared, a restart too. Nothing that fights
-  stands up again in its tier 5 rooms, and a chest there that paid after
-  the clear does not fill again, so its champions still find what it
-  held, once. Its door still lets people in, and says when it was
+  stands up again in its tier 5 rooms, and its chests do not fill again.
+  One nobody had opened still pays, so its champions find what it held,
+  once. Its door still lets people in, and says when it was
   cleared.
 
 When a Legend is cleared or opens, everybody in the world is told.
+
+A Legend can take more than one clear (#9577). Its row in
+`game/data/dungeon-tiers.json` says how many and how many hours lie between
+them, under legend: clears and hours. After each clear but the last, its
+tier 5 is shut for those hours and then fills again, enemies and chests,
+once nobody is left inside. It keeps its place among the ten until the last
+clear, which closes it for good, and only the last one gives a faction's
+base. The door says how many clears are left. The row may also name its
+champions' title. Somebody who clears the same place twice keeps the one
+title and the 1 renown.
 
 The line today (page card q-8112-legend-line): Labyrinthian, Ysgramor's
 Tomb, Snow Veil Sanctum, Raldbthar, Mzinchaleft, Dead Men's Respite,
@@ -544,6 +742,7 @@ in a pack: it can be traded, sold or kept. If the character who holds it
 is deleted it goes with them, and it is not made again.
 
 - Wuuthrad, at Ysgramor's Tomb, tier 5
+- Morokei, the dragon priest's mask, at Labyrinthian, tier 5
 
 Nothing else in the world holds it, and no bench makes it. Decided by
 Patrick on 6 December 2026 (#8114).
@@ -648,41 +847,68 @@ and is not paid again here.
 
 ## Puzzles
 
-The claw doors and the pillar puzzles are run by the server (#8106), in
-the rooms Skyrim made and in every tier copy of them. Skyrim runs them
-with game scripts, which this server does not run, so before this each
-ring or pillar turned on the presser's own screen only, and no gate or
-claw door ever opened for anybody.
+Skyrim's own scripts run on the server and work its puzzles, in the rooms
+Skyrim made and in every tier copy of them (#8106, #9022). Each piece moves
+for everybody in the room, and stands the same for anybody who comes in
+later.
 
-- A ring of a claw door, or a puzzle pillar, turns one place each
-  press, for everybody in the room, and for anybody who comes in later.
+- A ring of a claw door, or a puzzle pillar, turns one place each press.
 - The pillar puzzle's lever opens its gate when every pillar stands the
   way the room's carvings show. Pulled while any is wrong, it opens
-  nothing and sets off the traps the room ties to it, as Skyrim does: in
-  Bleak Falls Barrow, the four dart traps in the walls (#8493).
+  nothing and sets off the traps the room ties to it: in Bleak Falls
+  Barrow, the four dart traps in the walls (#8493).
 - A claw door's keyhole needs the claw that fits it in the presser's
   pack, and opens the door when the three rings show the claw's
-  carving. Tried with the claw and the rings wrong, it sets off the
-  traps the room ties to it, if it has any. Without the claw it only
-  says so.
-- An open gate or door stays open, and its rings and pillars stop
-  turning. After a server restart every puzzle is shut again, as Skyrim
-  set it.
+  carving. Tried with the rings wrong, it sets off the traps the room
+  ties to it, if it has any. Without the claw it only says so.
+- The levers, chains, plates and pull bars of every other room work as
+  in Skyrim: Folgunthur's (#8994), the far gate in Ysgramor's Tomb
+  (#8631), the way out of Geirmund's Hall (#8607), and Harmugstahl's four
+  levers with the gate behind them (#8609).
+- A gate that Skyrim places open stands open, and a bridge it places
+  raised is raised until its lever is pulled (#8778).
 
-The server sets a trap off for everybody in the room, the way the
-game's own lever script does. What the trap then does is the trap's own
-game script, so the darts and flames fly once the game's scripts run on
-the server (#8193) and the engine has every call those scripts make.
+**A solved puzzle stays solved until its dungeon rests.** An open gate stays
+open and a turned pillar stays turned, after a server restart too. When the
+dungeon is active again, everything a script moved in its rooms is put back
+as Skyrim places it, so the next group finds the puzzles unsolved (#8994).
+The dungeon's own quest starts over with them (#10116): in Yngol Barrow the
+lights lead the way again. Which quest belongs to which rooms is in
+game/data/dungeon-quests.json.
+The gate out of Yngol's chamber opens as Yngol falls. In Skyrim taking the
+helmet beside Yngol opens it, and nothing lies loose here to take (#3077).
+It is never done while somebody is inside: it waits until they are out.
+Skyrim does the same when it resets a place.
 
-Where each piece starts, where it is right, which rings a keyhole asks
-and which claw it wants are read from the game's own records, so every
-claw door (17) and pillar puzzle (4) in the base game and its add-ons
-runs the same way.
+A script that Skyrim takes off one lever, gate or trap does not run on it
+(#8771). Those are the ones the room's own script works instead.
 
-Some single levers open a hidden way the same way, run by the server for
-everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and
-the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
-between the boss and the entrance, opens that wall, and it stays open.
+A claw lies where Skyrim puts it, and each character can take it once
+(#8492): iron in Valthume, ebony in Korvanjund, ruby in Dead Men's
+Respite, emerald in Reachwater Rock, glass in Forelhost, coral in Yngol
+Barrow, sapphire in Shroud Hearth Barrow, and ivory in Folgunthur
+(#8742). It lies there in every tier. A claw cannot be sold, dropped or
+stored, and stays with the character. The Golden Claw is the exception:
+a guild trader gives it ([Quests](quests.md)).
+
+Three of them lie on a pressure pedestal, and taking the claw sets it
+off, as in Skyrim. In Valthume four flamethrowers fire. In Dead Men's
+Respite and Forelhost the gate further on opens for everybody and stays
+open until the dungeon rests, after a server restart too.
+
+Some gates in Skyrim open only when a quest says so, and no quest of
+Skyrim's runs here. Those stand open for good (#9953): the door behind the
+boss in Geirmund's Hall and in Reachwater Rock, the door into Valthume, the
+pole gates into Potema's Catacombs, the door past the dig in Saarthal, the
+three gates in Ustengrav that ask for a shout, the carved front over the
+last door in Volunruud, the two gates past the last fight in High Gate
+Ruins, the wall behind the statue and the two barriers below it in
+Nightcaller Temple, the gate and boulders out of the first cave in Dimhollow
+Crypt, and the rocks where a door belongs between the two halves of
+Ilinalta's Deep.
+Two ways no longer shut behind whoever walks through first: the door to the
+last chamber in Kilkreath (#8628), and the gate behind the last fight in
+Halldir's Cairn.
 
 The round plate on the altar in Serpent's Bluff Redoubt holds the small
 gate behind it open (#8589). Skyrim's own script for the plate runs on the
@@ -691,57 +917,26 @@ somebody does, the plate sinks and the gate opens for everybody. Once the
 plate is clear again the gate shuts. After a restart the gate is shut until
 somebody steps on the plate.
 
-Folgunthur's puzzles are run by Skyrim's own scripts on the server (#8994,
-#9022): its claw keyholes, the bridge pedestal, the pillar room, the
-catacomb levers, the shaft's pull bars and the rotating doors. Each moves
-for everybody, as Skyrim has it. A keyhole needs the Ivory Dragon Claw
-in the pack, and the claw stays there. After a server restart Folgunthur
-stands as Skyrim places it again.
-
-A gate that Skyrim places open stands open (#8778). In Skyrim, a game
-script stands each gate in its start pose as the room loads, and that
-script never ran here, so these gates stood shut. Among them are gates
-of poles in Saarthal, Mzinchaleft and Japhet's Folly. The first time
-anybody comes near such a gate, the server stands it open for everybody.
-Bridges that Skyrim places raised stay lowered and walkable until their
-levers are run. A gate that one of the puzzles above moves keeps the
-puzzle's state.
-
-Harmugstahl's four levers (#8609) are run by the server too. Each lever
-flips a set of the four gate poles in front of them, as Skyrim's script
-does: the first flips poles one and two, the second one to three, the
-third two to four, and the fourth three and four. With all four open, the
-gate of twelve poles behind them sinks and the invisible wall in front of
-it goes, for everybody. Skyrim keeps that puzzle on a marker the server
-does not load, so before this nothing could take the wall away. Solved, it
-stays solved, across restarts too.
-
 ## Traps
 
 In BrittleShin Pass (tiers 2 and 3) and Labyrinthian's Chasm (tiers 2 to
 5), a frost or lightning rune waits where Skyrim put one in the original
 room (#10158). Each game draws the mark only when the room has loaded.
 The server checks how close people are and sets off one blast for the group
-at the feet of the first person within 150 units. Each copy keeps the time
-in the dungeon rewards file, under entries.runes, and uses the rest below.
+at the feet of the first person within 150 units. It is set again when the
+dungeon opens again. The dungeon rewards file keeps which went off, under
+entries.runes.
 The original rooms keep Skyrim's own traps.
 
-A trap that is used up comes back when its room has rested (#8918). An oil
-pool burns down and goes out, and a hanging oil lamp an arrow brings down is
-gone. The server keeps them that way for everybody (#8582), so without this
-the first group through Bleak Falls Barrow would use its traps up for
-everybody after them, for good.
+A trap that is used up is whole again when the dungeon opens again, with
+its puzzles, chests and enemies (#8918). An oil pool burns down and goes
+out, and a hanging oil lamp an arrow brings down is gone. The server keeps
+them that way for everybody (#8582) while the dungeon is open, after a
+restart too. The same goes for anything else the game breaks, such as a web
+somebody cut.
 
-The rest starts when the trap is set off, and it is the same rest the room's
-chests and enemies keep: 30 minutes in tier 1, 45 in tier 2, 60 in tier 3,
-90 in tier 4 and 120 in tier 5. A room with no tier rests as tier 1 does.
-When the rest has passed, the pool or the lamp is whole again where Skyrim
-placed it, everybody near sees it come back, and its game script is told it
-was reset, as Skyrim tells it when a room resets. A restart does not shorten
-or lengthen the rest: the time it comes back is saved with it.
-
-Anything else the game breaks the same way comes back by the same rest, such
-as a web somebody cut.
+In a room that is no dungeon, a broken thing comes back 30 minutes after it
+broke. A worked-out ore vein keeps its ore's own time everywhere.
 
 ## Werewolves
 
@@ -762,7 +957,8 @@ perks' blows, and the mending is in `game/gamemode/werewolf-wounds.ts`.
 The roll, the rest, and the pay into the pack are in the server. The
 chest places are the interiors whose names match a dungeon, a cave,
 or a sewer in the population catalogue. A place the catalogue has not
-named does not pay a chest. A camp does not pay a chest.
+named does not pay a chest. Of the camps, only the
+[outdoor camps](#outdoor-camps) with tiers pay one.
 
 This reward service runs on both servers, Main and Dev. A living human must be within 400
 units. A chest's pile is saved in the private ledger, with what is left

@@ -71,6 +71,7 @@ const STAFF_ONLY = [
   ['game/gamemode/market-stalls-bundle.ts', 'no staff press is taken', 'a staff press'],
   ['game/gamemode/property.ts', 'no staff press is taken', 'a staff press'],
   ['game/gamemode/world-stage.ts', 'no staff press is taken', 'a staff press'],
+  ['game/gamemode/staff-rename.ts', 'Tell the dev channel', '/rename, an admin command'],
   ['game/gamemode/property.ts', 'The world stage is not running', 'the world card on the Esc menu\'s Office tab, for staff'],
   ['game/gamemode/property.ts', 'terms are not running on this server', 'the company terms card on the Esc menu\'s Office tab, for staff']
 ];

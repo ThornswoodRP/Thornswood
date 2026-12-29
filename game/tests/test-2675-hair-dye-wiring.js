@@ -96,7 +96,7 @@ const needsFns = ['  function waterId(which) {', '  function nearFire(n) {', '  
   '  function fireSettle(actorId, n, keep) {', '  function boilSay(actorId, n) {'].map((h) => lift(h, '\n  }\n'))
   .concat([(() => { const one = '  function fireNear(actorId) { return nearFire(read(actorId)); }\n'; return gm.indexOf(one) >= 0 ? one : null; })()]);
 const topFns = ['function unfitToMake(actorId, workbenchId) {', 'function mintedBy(owner, test) {', 'function mintedEntry(entry) {', 'function addItem(actorId, itemDesc, count) {',
-  'function takeItem(', 'function takeItemById(', 'function bodyShapeGuard(appearance) {'].map((h) => lift(h, '\n}\n'));
+  'function takeFromStacks(', 'function takeItem(', 'function takeItemById(', 'function bodyShapeGuard(appearance) {'].map((h) => lift(h, '\n}\n'));
 const atomic = lift('function addItemsAtomic(', '\n}\n');
 const bodyConsts = lift('const BODY_APPEARANCE_FIELDS', "'name'];") + '\nconst BODY_WEIGHT_MIN = 0;\nconst BODY_WEIGHT_MAX = 100;\nconst BODY_WEIGHT_DEFAULT = 50;\n';
 const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+)[,} ]/.exec(gm);
@@ -530,17 +530,17 @@ const BOWL = idFor(DATA.item);
       !!m.show('skill-hairdye', {}) && m.tabs().indexOf('skill-hairdye') >= 0);
   const dye = require('../../tests/fixtures/esc-character')(Date.now()).hairDye.dyes[0];
   const dyeLines = () => m.lines.filter((l) => /^\/hairdye/.test(l));
-  m.press('Dye my hair', 0);
+  m.press('Dye My Hair', 0);
   yes('U2 Dye my hair asks first, naming what it costs', dyeLines().length === 0 && m.box().indexOf(dye.name + ' is used up') >= 0);
   m.answer();
   yes('U2 and sends /hairdye self (' + dyeLines().join(' | ') + ')', dyeLines().join() === '/hairdye self ' + dye.id);
-  yes('U2 with nobody in front of you there is nobody to offer it to', !m.button('Offer to dye'));
+  yes('U2 with nobody in front of you there is nobody to offer it to', !m.button('Offer to Dye'));
   m.lines.length = 0;
   m.menu.close();
   m.menu.inFront({ id: '7', name: 'Brenna', halves: [] }, 'skill-hairdye');
   yes('U3 the look prompt\'s Hair opens the page on the person in front of you', m.S.tab === 'skill-hairdye' && /In front of you: Brenna/.test(m.text()));
-  m.press('Offer to dye', 0);
-  yes('U3 and Offer to dye sends /hairdye offer, once', dyeLines().join() === '/hairdye offer 7 ' + dye.id && m.all('.dim').some((n) => n.textContent === 'offered'));
+  m.press('Offer to Dye', 0);
+  yes('U3 and Offer to dye sends /hairdye offer, once', dyeLines().join() === '/hairdye offer 7 ' + dye.id && m.all('.dim').some((n) => n.textContent === 'Offered'));
   yes('U4 P has Dye hair only with dyes, and its words', /dyeButtons\(nr\.id\)/.test(PA) && /verb === 'dye'\) \{ net\('\/hairdye offer '/.test(PA) &&
       /kind === 'dye'\) \{ return 'offers to dye your hair with '/.test(PA));
   yes('U5 the look prompt offers Offer hair dye independently of apprentice eligibility', /row\.hd \? keyRow\('Hair',/.test(FR) &&

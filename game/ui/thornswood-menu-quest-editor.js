@@ -61,7 +61,7 @@
     var showing = wait === null ? clockOf(data.leave) : wait;
     var rewards = K.box('card quest-rules', [K.line(el('span', '', 'Kill rewards'),
       K.chips([['new', 'New takers only'], ['live', 'Everyone, live']], data.mode, function (m) { if (m !== data.mode) send('set', ['mode', m]); }), null,
-      el('span', '', 'Wait after leaving work'), duration('Wait after leaving work', showing, function (v) { wait = v; }), el('span', 'faint', 'hours:minutes'),
+      el('span', '', 'Wait after leaving work'), duration('Wait after leaving work', showing, function (v) { wait = v; }), el('span', 'faint', 'Hours:minutes'),
       K.press('Save', function () {
         var seconds = secondsOf(wait === null ? showing : wait);
         if (seconds < 0 || seconds > 604800) return said('Write the wait as hours:minutes, up to 168:00.', 'no');
@@ -133,7 +133,7 @@
     }
     return [duration('Wait, ' + n, step.time !== undefined ? step.time : clockOf(step.minutes * 60), function (v) {
       step.time = v; step.minutes = Math.floor(secondsOf(v) / 60); wake();
-    }), ' ', el('span', 'faint', 'hours:minutes')];
+    }), ' ', el('span', 'faint', 'Hours:minutes')];
   }
   var BLANK = { talk: {who: '', name: ''}, send: {who: '', name: ''}, bring: {item: '', name: '', count: 1}, use: {item: '', name: ''}, kill: {name: '', count: 1, here: false}, go: {name: ''}, wait: {minutes: 60} };
   function blank(does) { var s = JSON.parse(JSON.stringify(BLANK[does])); s.do = does; s.mark = true; return s; }
@@ -258,7 +258,7 @@
     '.quest-fields td:first-child{width:110px;color:var(--dim)}', '.quest-fields td{height:auto;padding:5px 10px 5px 0;border:0}', '.quest-fields textarea{min-height:76px}',
     '.quest-fields input{width:100%}', '.quest-fields .choice input{width:calc(100% - 16px)}',
     '.quest-step{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line2)}',
-    '.quest-nth{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--panel2);color:var(--dim);font-size:12px}',
+    '.quest-nth{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--panel2);color:var(--dim);font-size:max(12px,calc(var(--size,15px) - 2px))}',
     '.quest-what{flex:1;min-width:0}', '.quest-reward{margin-bottom:6px}'
   ].map(function (rule) { return '#' + K.ID + ' ' + rule; }).join('\n'));
 

@@ -58,7 +58,12 @@ for (const [file, key] of JOBS) {
   yes('  and the step right after it runs however the checkout ended, and cannot fail the job',
     step.startsWith('        if: ${{ always() }}\n        continue-on-error: true\n        shell: pwsh\n        run: |\n') &&
     !/\n      - /.test(checkout.replace(/\n+$/, '')), step.slice(0, 160));
-  yes('  with the job\'s limit still five minutes', /\n    timeout-minutes: 5\n/.test(text));
+  // The fetch is held to five minutes: by the job's limit, or, where the
+  // merge queue lengthens the job to wait for the box's build of the merge
+  // (#6879), by the checkout step's own.
+  const stepLimit = /\n        timeout-minutes: 5\n/.test(checkout);
+  const queueLimit = /\n    timeout-minutes: \$\{\{ github\.event_name == 'merge_group' && 60 \|\| 5 \}\}\n/.test(text);
+  yes('  with the fetch\'s limit still five minutes', /\n    timeout-minutes: 5\n/.test(text) || (queueLimit && stepLimit));
   steps.push(step);
 }
 yes('the step is the same in all three', !!steps[0] && steps.every((s) => s === steps[0]));

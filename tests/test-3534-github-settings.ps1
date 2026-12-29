@@ -121,6 +121,15 @@ $r.environments['github-pages'] = [ordered]@{ deploy_from = @('any'); rules = @(
 $d = @(Compare-GitHubSettings $record $r)
 Yes 'an environment the record does not name: one line' ($d.Count -eq 1 -and $d[0] -eq 'environment github-pages is on GitHub and not in the record')
 $r = Matching
+$r.environments['release'] = [ordered]@{}
+$d = @(Compare-GitHubSettings $record $r)
+Yes 'a listed environment missing only its readings is still present' ($d.Count -eq 0)
+$r = Matching
+$r.environments['preview'] = [ordered]@{ listed = $true; rules = @('branch_policy') }
+$d = @(Compare-GitHubSettings $record $r)
+Yes 'a listed extra environment still counts when its policy could not be read' (
+    $d.Count -eq 1 -and $d[0] -eq 'environment preview is on GitHub and not in the record')
+$r = Matching
 $r.environments.Remove('desk')
 $d = @(Compare-GitHubSettings $record $r)
 Yes 'a recorded environment GitHub does not have: one line' ($d.Count -eq 1 -and $d[0] -eq 'environment desk is in the record and not on GitHub')
@@ -149,6 +158,7 @@ function Invoke-WebRequest {
     if ($u.StartsWith('https://api.test/repos/ThornswoodRP/Thornswood/environments?')) { return [pscustomobject]@{ StatusCode = $s.envCode; Content = $s.envs } }
     if ($u -match '^https://api\.test/repos/ThornswoodRP/Thornswood/environments/[^/]+/deployment-branch-policies\?') {
         $n = [uri]::UnescapeDataString(($u -split '/')[7])
+        if ($s.ContainsKey('policyReply') -and $n -eq 'release') { return $s.policyReply }
         return [pscustomobject]@{ StatusCode = 200; Content = (ConvertTo-Json -Compress -Depth 4 @{ total_count = 1; branch_policies = @($s.policies[$n]) }) }
     }
     return [pscustomobject]@{ StatusCode = 599; Content = '' }
@@ -194,6 +204,31 @@ Yes '  every reading is in the answer' ($r.Out -match 'read workflow_token: defa
 
 $r = OnGitHub @{} @{ content = (ConvertTo-Json -Compress -Depth 8 @{ ok = $true; unread = @('secrets: the App has no Secrets permission, so GitHub gives it none of these names'); lines = @(); readings = @{ actions = $record.actions; environments = @{ board = @{}; desk = @{}; 'engine-pin' = @{}; release = @{}; watch = @{} } } }) }
 Yes 'names the App may not read: exit 0, MATCHES UNREAD 1 with why' ($r.Code -eq 0 -and $r.Out -match 'Check-GitHubSettings::MATCHES UNREAD 1%0Anot read: secrets: the App has no Secrets permission')
+# The list proves the environment exists even if GitHub refuses the next read.
+$denied = @{ StatusCode = 403; Content = '{"message":"Resource not accessible by integration"}' }
+$r = OnGitHub @{} @{ policyReply = $denied }
+Yes 'a listed release with an unreadable policy still exists and keeps its other readings' (
+    $r.Code -eq 0 -and $r.Out -match 'Check-GitHubSettings::MATCHES UNREAD 1' -and
+    $r.Out -match 'not read: environment release deploy_from: GET deployment-branch-policies answered HTTP 403' -and
+    $r.Out -match 'read environment release: rules branch_policy' -and $r.Out -notmatch 'differs:')
+$r = OnGitHub @{} @{ policyReply = @{ StatusCode = 200; Content = '{}' } }
+Yes 'a response missing the policy list does not say the environment accepts no branches' (
+    $r.Out -match 'Check-GitHubSettings::MATCHES UNREAD 1' -and $r.Out -match 'not read: environment release deploy_from')
+$r = OnGitHub @{} @{ policyReply = @{ StatusCode = 200; Content = '{"total_count":1,"branch_policies":[]}' } }
+Yes 'incomplete policies cannot establish which branches may deploy' (
+    $r.Out -match 'Check-GitHubSettings::MATCHES UNREAD 1' -and $r.Out -match 'not read: environment release deploy_from')
+$r = OnGitHub @{} @{ policyReply = @{ StatusCode = 200; Content = '{"total_count":0,"branch_policies":[]}' } }
+Yes 'an empty policy list is a reading' (
+    $r.Out -match 'Check-GitHubSettings::DIFFERS 1%0A' -and $r.Out -match 'differs: environment release deploys from none')
+$withoutDesk = $envList | ConvertFrom-Json
+$withoutDesk.environments = @($withoutDesk.environments | Where-Object { $_.name -ne 'desk' })
+$r = OnGitHub @{} @{ envs = ($withoutDesk | ConvertTo-Json -Compress -Depth 6) }
+Yes 'an incomplete list cannot establish desk is missing' (
+    $r.Out -match 'Check-GitHubSettings::MATCHES UNREAD 1' -and $r.Out -match 'not read: environments:')
+$withoutDesk.total_count--
+$r = OnGitHub @{} @{ policyReply = $denied; envs = ($withoutDesk | ConvertTo-Json -Compress -Depth 6) }
+Yes 'the service still knows desk but it is missing from the complete list' (
+    $r.Out -match 'Check-GitHubSettings::DIFFERS 1 UNREAD 1' -and $r.Out -match 'differs: environment desk is in the record and not on GitHub')
 $anyBranch = ConvertTo-Json -Compress -Depth 6 @{ total_count = 5; environments = @(
         @{ name = 'board'; protection_rules = @(); deployment_branch_policy = $null },
         @{ name = 'desk'; protection_rules = @(); deployment_branch_policy = $null },
@@ -202,6 +237,9 @@ $anyBranch = ConvertTo-Json -Compress -Depth 6 @{ total_count = 5; environments 
         @{ name = 'watch'; protection_rules = @(); deployment_branch_policy = $null }) }
 $r = OnGitHub @{} @{ envs = $anyBranch }
 Yes 'environments any branch may use: DIFFERS with each' ($r.Code -eq 0 -and $r.Out -match 'Check-GitHubSettings::DIFFERS 5' -and $r.Out -match 'differs: environment board deploys from any, and the record says branch main')
+$r = OnGitHub @{} @{ envs = '{}' }
+Yes 'a response missing the environment list cannot establish that any environment is absent' (
+    $r.Out -match 'Check-GitHubSettings::MATCHES UNREAD 1' -and $r.Out -match 'not read: environments:')
 $r = OnGitHub @{} @{ envCode = 403; envs = '{"message":"Resource not accessible by integration"}' }
 Yes 'environments the run''s token may not list: said as not read, and no environment called missing' ($r.Out -match 'not read: environments: GET environments answered HTTP 403' -and $r.Out -notmatch 'is in the record and not on GitHub')
 $r = OnGitHub @{} @{ content = '{"ok":true,"lines":["records/pr-build-runners.json: GitHub matches it"],"changed":0,"differs":0}' }

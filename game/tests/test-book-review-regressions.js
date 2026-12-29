@@ -16,7 +16,7 @@ function test(name, run) {
   const io = Object.create(fs);
   io.renameSync = (...args) => { if (failSave) throw new Error('rename denied'); return fs.renameSync(...args); };
   function make() {
-    const ctx = { env: { fs: io, path, privDir: dir, atBox: () => 'whiterun',
+    const ctx = { env: { fs: io, path, privDir: dir, saveWhole: require('../../tests/fixtures/write-whole').through(io), atBox: () => 'whiterun',
       roles: () => ({ business: true, account: 'a' }), nameOf: () => 'Ada',
       find: () => ({ pid: 2, actorId: 2, name: 'Ben' }), offer: () => '', refresh: () => {} } };
     vm.createContext(ctx); vm.runInContext(block + '\nthis.api = thornswoodBooks(env);', ctx);

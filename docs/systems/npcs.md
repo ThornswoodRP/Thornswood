@@ -69,6 +69,9 @@ LCTN annotations in `records/npc-habitats.json`. Each annotation names a real
 record and explains its habitat. An optional shared location must be that
 room's actual location or one of its parents. The catalogue builder refuses
 missing records, duplicate annotations, invalid types and unrelated groups.
+A giant camp the dungeon designer's hold lists call abandoned has the habitat
+`abandoned` there: Bleakwind Basin and Secunda's Kiss hold no giants (#9582).
+Their animals stay.
 This input travels with the content build through its existing `records`
 input directory.
 
@@ -176,6 +179,12 @@ giant-camp baseline. A giant camp can be harder than a bandit camp, but
 neither kind has a ladder of tiers between its camps. Road ambushes have
 small limits and a shared wait before another can pay out.
 
+A place in the dungeon tier table is a dungeon whatever its location says,
+in every room and worldspace the table names. Dawnstar Sanctuary's location
+is a town, Ustengrav's a bandit camp and Ancestor Glade is open ground, and
+each holds as many enemies as its tier does anywhere else. The limit is the
+place's own, also where two places stand at one location (#10368).
+
 The caps count living actors and bodies waiting to return. They do not
 grow with each connection or create a second wave for each person. A
 return replaces a dead identity at its home; it does not stack another
@@ -258,6 +267,13 @@ judged by its quest: `Thornswood-Last.esp` stops the vanilla ones. The server
 runs some scripts too, and has none of the game's functions that add, report
 or pay off a crime (#8866). Escaping jail has no flag; the game adds
 it only to somebody it jailed, and with no NPC guard it jails nobody.
+The flags do not cover every crime: the game never asks them about trespass
+(breaking a lock in front of somebody is one) or murder (#10415). So the
+bounty itself is off in the engine: the fork's `NoBounty.cpp` makes the game
+skip the charge for everybody, as it always did for an NPC, and store no
+bounty for a script or the console. How the people around react to a crime is
+not changed by that. The bounties guards post on a notice board are people's
+own and have nothing to do with it.
 See [Shared NPC activity](../NPC-SERVER-ACTIVITY.md) for verification.
 The [population catalogue](../NPC-POPULATION.md) lists authored counts, locations,
 caps and return times. Its coordinate files and the server policy come from the

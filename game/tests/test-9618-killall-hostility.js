@@ -9,8 +9,9 @@
 // same judgment the runtime uses to start and keep a fight.
 //
 // This takes hostileTo() and what it calls (factionData, hostile,
-// validState) out of game/gamemode/npc-server-runtime.ts and runs them over
-// states shaped as getNpcAIState gives them.
+// validState, and oneSide with its own) out of
+// game/gamemode/npc-server-runtime.ts and runs them over states shaped as
+// getNpcAIState gives them.
 'use strict';
 
 const fs = require('fs');
@@ -28,8 +29,12 @@ const part = (re, what) => { const m = re.exec(source); yes('the runtime has ' +
 const pieces = [
   part(/  function factionData\(s\) \{[\s\S]*?\n  \}\n/, 'factionData(s)'),
   part(/  const SIGHT=\d+;\n  function hostile\(a,b,d,held\) \{[\s\S]*?\n  \}\n/, 'hostile(a,b,d,held)'),
+  part(/  function spares\(a,person\) \{[\s\S]*?\n  \}\n/, 'spares(a,person)'),
   part(/  function hostileTo\(id,person\) \{[\s\S]*?\n  \}\n/, 'hostileTo(id,person)'),
-  part(/  function validState\(s\) \{[\s\S]*?\n  \}\n/, 'validState(s)')
+  part(/  function validState\(s\) \{[\s\S]*?\n  \}\n/, 'validState(s)'),
+  part(/  const summonOf=.*\n/, 'summonOf(a)'),
+  part(/  function topOf\(id\) \{[\s\S]*?\n  \}\n/, 'topOf(id)'),
+  part(/  function oneSide\(a,id\) \{[\s\S]*?\n  \}\n/, 'oneSide(a,id)')
 ];
 yes('and hands hostileTo out with the runtime', /return \{stop,start,enroll,forget,handover,hostileTo,/.test(source));
 const staff = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'staff-tools.ts'), 'utf8');
@@ -47,7 +52,7 @@ function run() {
   const states = new Map(), actors = new Map();
   const base = {rot: [0, 0, 0], cellOrWorld: 60, confidence: 2, meleeReach: 128, meleeAllowance: 32,
     isDead: false, isDisabled: false, combatTarget: 0};
-  const put = (id, s, a) => { states.set(id, Object.assign({}, base, s)); if (a) actors.set(id, Object.assign({target: 0}, a)); };
+  const put = (id, s, a) => { states.set(id, Object.assign({}, base, s)); if (a) actors.set(id, Object.assign({id, target: 0}, a)); };
   const STAFF = 0x14, OTHER = 0x15;
   put(STAFF, {isHuman: true, pos: [0, 0, 0], aggression: 0, aggroRadius: [0, 0, 0], factions: [{id: PLAYER, rank: 0}]});
   put(OTHER, {isHuman: true, pos: [0, 0, 0], aggression: 0, aggroRadius: [0, 0, 0], factions: [{id: PLAYER, rank: 0}]});
@@ -61,6 +66,8 @@ function run() {
   put(0x55, {isHuman: false, pos: [500, 0, 0], aggression: 0, aggroRadius: [0, 0, 0], factions: []}, {});
   put(0x56, {isHuman: false, pos: [500, 0, 0], aggression: 2, aggroRadius: [0, 0, 0], factions: []});
   put(0x57, {isHuman: false, pos: [500, 0, 0], aggression: 2, aggroRadius: [0, 0, 0], factions: [], cellOrWorld: 61}, {});
+  // #10588: the same bandit, while a spell of OTHER's has it under command.
+  put(0x58, {isHuman: false, pos: [500, 0, 0], aggression: 1, aggroRadius: [0, 0, 0], factions: [{id: BANDIT, rank: 0}]}, {command: {caster: OTHER}});
   const calls = [];
   const nativeCall = (method, ...args) => {
     calls.push(method);
@@ -69,8 +76,8 @@ function run() {
     throw new Error('unexpected native ' + method);
   };
   const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
-  const hostileTo = new Function('actors', 'nativeCall', 'distance', 'reactions', 'knownFactions',
-    pieces.join('') + '\n  return hostileTo;')(actors, nativeCall, distance, new Map(), new Set());
+  const hostileTo = new Function('actors', 'nativeCall', 'distance', 'reactions', 'knownFactions', 'party',
+    pieces.join('') + '\n  return hostileTo;')(actors, nativeCall, distance, new Map(), new Set(), () => false);
 
   yes('the Unaggressive wolf 900 away, inside its warn or attack radius, is hostile to the staff member (the cause)',
       hostileTo(0x7a912, STAFF) === true);
@@ -83,6 +90,7 @@ function run() {
   yes('an Unaggressive NPC with no radius and no fight is not', hostileTo(0x55, STAFF) === false);
   yes('an NPC this runtime does not run is not, since nothing here chose a fight for it', hostileTo(0x56, STAFF) === false);
   yes('an NPC in another cell is not', hostileTo(0x57, STAFF) === false);
+  yes('a bandit under command is not hostile to who commands it, and is to anybody else', hostileTo(0x58, OTHER) === false && hostileTo(0x58, STAFF) === true);
   yes('and it reads the faction reactions it needs from the engine', calls.includes('getFactionReactions'));
 }
 if (pieces.every(Boolean)) { run(); }

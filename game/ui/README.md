@@ -17,7 +17,7 @@ overlays into that one page:
 - what a character is, for the pages that show it (`thornswood-skills.js`),
 - character creation, full screen, from the first time in until Confirm (`thornswood-creation.js`),
 - who is on, the party, friends and requests, for the Esc menu's People pages (`thornswood-party.js`),
-- journals and group books, for the Esc menu's Journal and Office pages (`thornswood-journal.js`),
+- the journals the server sent, for the Esc menu's Journal page (`thornswood-journal.js`),
 - the notice board (`thornswood-board.js`),
 - the trade panel (`thornswood-trade.js`),
 - the guild trader and merchant panel (`thornswood-merchant.js`),
@@ -38,7 +38,8 @@ overlays into that one page:
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
 - Help, a tab of the Esc menu, with the profession guides and Report a problem, and the shrine's window (`thornswood-help.js`),
-- the colours, letters and shared controls every panel draws with, and the four themes (`thornswood-theme.js`),
+- the colours, letters and shared controls every panel draws with, the themes, and the sizes picked in Settings; its `title(words)` writes a title, a tab, a button or a row's label as a book's title is written (`thornswood-theme.js`),
+- the small picture beside every page's name in the menus' lists, by its tab's key (`thornswood-icons.js`),
 - the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives. It is one file for each page, listed under [The Esc menu's files](#the-esc-menus-files),
 - Settings, a tab of the Esc menu: keys, panel keys, the look, chat, voice, the screen and the connection, all changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle, and the idle clock in the corner from five (`thornswood-afk.js`).
@@ -77,16 +78,18 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-guild.js` | Staff's Merchant's Guild: the traders, their purses, wares and prices, and what guild work pays |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
 | `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
-| `thornswood-menu-office.js` | Office: Your office and Drop box, and which office has which page |
+| `thornswood-menu-office.js` | Office: Your office and Drop box in a hold's court, and which office has which tab there |
 | `thornswood-menu-group.js` | Office, a group: Coffer, Board, Events and Chat, and what a business, a faction and a court share |
+| `thornswood-menu-college.js` | Office, The College: the Archmage, the Master Wizards, the members, the halls and the open lessons |
 | `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions, and Courts |
 | `thornswood-menu-court.js` | Office, a hold's court: Seats, Guards, Taxes, and its proclamations on Board |
-| `thornswood-menu-doors.js` | Office, Door: a hold's buildings and stalls, their rent and who holds them |
-| `thornswood-menu-boards.js` | Office, Notice board: where it stands, turning it into place, and its fees |
-| `thornswood-menu-jail.js` | Office, Jail cells |
+| `thornswood-menu-doors.js` | Office, Places in a hold's court: what a hold has to claim, its rent, who holds it, and giving it, taking it back or evicting |
+| `thornswood-menu-boards.js` | Office, Notice board in a hold's court: where it stands, turning it into place, and its fees |
+| `thornswood-menu-jail.js` | Office, Jails in a hold's court: who is in each cell and who locked it |
 | `thornswood-menu-company.js` | Staff, Trading company: its terms |
 | `thornswood-menu-transport.js` | Staff, Carriages and Routes and roads: the ships' ports, the carts' stops |
 | `thornswood-menu-war.js` | Staff, War stage |
+| `thornswood-menu-staff-front.js` | Staff: the page with all of theirs on it, and the list beside every staff page |
 | `thornswood-menu-staff-pages.js` | No page: what the staff pages below share, and how one asks the server (`staff-people.ts`) |
 | `thornswood-menu-staff-online.js` | Staff, People, Online, and the strip while staff watch somebody |
 | `thornswood-menu-down.js` | Who is down, and the down clock's length on Rules, Death |
@@ -97,7 +100,7 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-staff-contracts.js` | Contracts |
 | `thornswood-menu-staff-reports.js` | Reports |
 | `thornswood-menu-staff-record.js` | Record: the staff log, and any character's own record |
-| `thornswood-menu-staff-trades.js` | Trade log |
+| `thornswood-menu-staff-trades.js` | Trade log. Editing a search hides the previous entries. Committing the search asks the site for matching entries. Only the current search shows results or a failure. |
 | `thornswood-menu-staff-boards.js` | Staff, World, Notice boards |
 | `thornswood-menu-staff-loot.js` | Staff, World, Themes and loot |
 | `thornswood-menu-rules.js` | The number settings, and the Crafting and Combat rows |
@@ -166,8 +169,30 @@ runs along the box's edge; leave 26 pixels inside it for the thorns. Outside it
 wants 46, which the box says as `--over:46px` so `thornswood-scale.js` keeps them
 on the screen. Nothing is stretched, on a wide screen either: a longer side gets more
 vine, and the gems stay in the middle. The picture is
-`thornswood-thorns.webp`. The character choice has it, and the green colours
-that go with it are `window.thornswoodTheme.GREEN` in `thornswood-theme.js`.
+`thornswood-thorns.webp`. The character choice puts its own, and the
+green colours that go with it are `window.thornswoodTheme.GREEN` in
+`thornswood-theme.js`. `thornswood-scale.js` puts it on every other panel. A box over a menu gets it
+through `K.over(layer, card)`.
+
+### The size of a menu (#10372)
+
+`thornswood-scale.js` draws every panel as large as the screen asks for; its
+header is the rule. A panel's css is written for 1920 by 1080 and never with
+`vw` or `vh`: the page gives it `--sw` and `--sh`, the screen in the panel's own
+pixels, and `--wide`, `--big` and `--tall` for an ultrawide screen and the width
+and height picked in Settings. Words are `calc(var(--size) + Npx)`, inside
+`max(12px, ...)` where they are smaller than the usual ones, so the font size
+picked in Settings moves them all. What lies on the world itself is in `--hud`.
+`game/tests/test-10372-panels-in-the-game-browser.js` opens every menu and page
+in the page the game has, at every end of the four choices.
+
+### The words over the world
+
+The window is see-through, so its words are read over whatever is behind it.
+`thornswood-theme.js` works out the lightest the window can get over a white
+world and lifts the words of the theme until they stand out from it at 4.5 to 1
+(`readable`). The veil behind a menu counts in that, so change `VEIL` there and
+nowhere else.
 
 ### Updates change what changed (#4475)
 
