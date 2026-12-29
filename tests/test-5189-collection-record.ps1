@@ -511,7 +511,7 @@ try {
         $script:Step = 0
         $messages = [Collections.Generic.List[string]]::new()
         function Say($text, $colour) { $messages.Add([string]$text) }
-        $install = Join-Path $Here 'Install-NexusRevision.ps1'
+        $install = Join-Path $Work 'Install-NexusRevision.ps1'
         [IO.File]::WriteAllLines($install, [string[]]@(
             'param([string]$Marker)'
             '$ErrorActionPreference = "Stop"'
@@ -531,7 +531,7 @@ try {
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{}
         Yes 'D8 a successful layout prints nothing from the child' ($rc -eq 0 -and $messages.Count -eq 0)
         $messages.Clear()
-        [IO.File]::WriteAllText((Join-Path $Here 'New-NexusRevision.ps1'), 'Write-Host "STOP. draft refused"; exit 3', $utf8)
+        [IO.File]::WriteAllText((Join-Path $Work 'New-NexusRevision.ps1'), 'Write-Host "STOP. draft refused"; exit 3', $utf8)
         $rc = Invoke-RecordStep 'New-NexusRevision' @{}
         Yes 'D9 an explicit revision refusal still reaches the operator' ($rc -eq 3 -and $messages.Count -eq 1 -and $messages[0] -match 'New-NexusRevision: STOP\. draft refused')
 
@@ -541,7 +541,7 @@ try {
         $Here = Split-Path -Parent $pubPath
         $bad = Join-Path $tmp 'PRIVATE-MARK'
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{ Game = $bad; Record = $bad; NoPause = $true }
-        $at = (Select-String -LiteralPath (Join-Path $Here 'Install-NexusRevision.ps1') -SimpleMatch 'if ($Game -and $Record) { Die').LineNumber
+        $at = (Select-String -LiteralPath (Join-Path $Repo 'scripts/release/Install-NexusRevision.ps1') -SimpleMatch 'if ($Game -and $Record) { Die').LineNumber
         Yes 'D10 a real refusal identifies the failing line without printing the arguments' ($rc -eq 1 -and $at -gt 0 -and $messages.Count -eq 1 -and $messages[0].Trim() -eq "Install-NexusRevision: STOP. Reading the collection, line $at" -and -not (Test-Path -LiteralPath $bad)) ($messages -join ' | ')
     }
 }

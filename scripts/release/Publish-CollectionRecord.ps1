@@ -85,6 +85,7 @@
   stopped. THORNSWOOD_NEXUS_API_KEY comes from the job (the desk environment's
   NEXUS_API_KEY), or THORNSWOOD_NEXUS_STANDIN points at the harness's stand-in.
 #>
+#Requires -Version 7
 [CmdletBinding()]
 param(
     [string]$Out = '',
