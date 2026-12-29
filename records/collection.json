@@ -76,6 +76,7 @@
     { "modId": 83980, "fileId": 355184, "name": "Common Clothes and Armors -3BA- Bodyslide - Common Clothes and Armors 3BA Bodyslide 1.0", "plugins": [] },
     { "modId": 85260, "fileId": 808241, "name": "Native EditorID Fix", "plugins": [] },
     { "modId": 85702, "fileId": 796498, "name": "Inventory Interface Information Injector (SE)", "plugins": ["I4IconAddon.esp"] },
+    { "modId": 88781, "fileId": 413714, "name": "Hunter's Treehouse Player Home", "plugins": ["LittleForestTreehouseHome.esp"] },
     { "modId": 96876, "fileId": 767021, "name": "Gourmet - A Cooking Overhaul", "plugins": ["Gourmet.esp", "GourmetTables.esp"] },
     { "modId": 101315, "fileId": 428924, "name": "AW Bald and Shaven Hair", "plugins": ["AwBaldandShavedHair.esp"] },
     { "modId": 106659, "fileId": 810179, "name": "SkyPatcher - AE", "plugins": [] },
@@ -159,6 +160,7 @@
     { "name": "Improved Eyes Skyrim.esp", "master": false, "light": false, "masters": ["Skyrim.esm"], "after": ["KS_Hairdo's_Lite_NoNPCs.esp", "RaceMenuMorphsCBBE.esp"] },
     { "name": "Hunterborn.esp", "master": false, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"], "after": ["Improved Eyes Skyrim.esp"] },
     { "name": "Bowgasm.esp", "master": false, "light": true, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm"], "after": ["Hunterborn.esp"] },
+    { "name": "LittleForestTreehouseHome.esp", "master": false, "light": true, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"], "after": ["Bowgasm.esp"] },
     { "name": "CBBE.esp", "enabled": false, "master": false, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "Dragonborn.esm"], "after": ["RaceMenu.esp", "Hothtrooper44_ArmorCompilation.esp"] },
     { "name": "RaceMenuMorphsCBBE.esp", "enabled": false, "master": false, "light": false, "masters": ["Skyrim.esm"], "after": ["RaceMenuPlugin.esp", "CBBE.esp"] }
   ],

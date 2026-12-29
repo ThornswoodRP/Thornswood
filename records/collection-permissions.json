@@ -2660,6 +2660,42 @@
       }
     },
     {
+      "modId": 88781,
+      "name": "Hunter's Treehouse Player Home",
+      "author": "JJerem",
+      "files": [
+        {
+          "fileId": 413714,
+          "name": "Hunter's Treehouse Player Home ESL",
+          "version": "2.3"
+        }
+      ],
+      "plugins": [
+        "LittleForestTreehouseHome.esp"
+      ],
+      "page": "https://www.nexusmods.com/skyrimspecialedition/mods/88781?tab=description",
+      "reading": {
+        "read": "2026-12-28",
+        "by": "A Claude thread, from the page's Permissions and credits, #10801",
+        "collections": "not stated",
+        "terms": {
+          "Other user's assets": "All the assets in this file belong to the author, or are from free-to-use modder's resources",
+          "Upload permission": "You are not allowed to upload this file to other sites under any circumstances",
+          "Modification permission": "You are allowed to modify my files and release bug fixes or improve on the features so long as you credit me as the original creator",
+          "Conversion permission": "You are not allowed to convert this file to work on other games under any circumstances",
+          "Asset use permission": "You are allowed to use the assets in this file without permission as long as you credit me",
+          "Asset use permission in mods/files that are being sold": "You are not allowed to use assets from this file in any mods/files that are being sold, for money, on Steam Workshop or other platforms",
+          "Asset use permission in mods/files that earn donation points": "You are not allowed to earn Donation Points for your mods if they use my assets",
+          "AI Modification & Training permission": "You must ask me before modifying my files through the use of generative AI, or using my files in the training of generative AI models.",
+          "Forks/Parallel versions permission": "You must ask me before using my files to create forks/parallel versions. This applies to 'unofficial' versions, upgrades, updates, and other alternative versions, including mods produced with generative AI.",
+          "Author notes": "This author has not provided any additional notes regarding file permissions",
+          "File credits": "EvilEyedKyo, Leodoidao, QueenAcademe, CatPancake, Tamira and Incaendo, for providing mod resource meshes"
+        },
+        "version": "2.3",
+        "ruling": "Patrick, 27 Oct 2026 (card q-3649-no-upload-lines, A): a line against uploading or redistributing the files does not keep a mod out of the collection, which hands out no file of the author's; each person downloads it from the author's own page. The collection uses LittleForestTreehouseHome.esp as it is: making the house one home that staff give is the gamemode's own rule, which changes no file of the author's."
+      }
+    },
+    {
       "modId": 90864,
       "name": "JK's Riften Outskirts",
       "author": "Jkrojmal",

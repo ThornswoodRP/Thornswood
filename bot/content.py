@@ -692,6 +692,7 @@ CHANGES = {
         ('2026-12-22', 'The collection drops the towns, arenas and estates it added and the mods nothing in the game used, and adds Hunterborn and Bowgasm, bringing it to 86 files from 81 mods.', 'c2263281c120'),
         ('2026-12-22', 'Crash Logger moves to its newest version, which no longer freezes the game after a crash, and Skyrim\'s symbol files for your game\'s build join it so its crash logs name the game\'s own code, bringing the collection to 87 files from 81 mods.', 'ea9936a27557'),
         ('2026-12-22', 'Your rank, recipe book and skill tree are in the Esc menu now: press Escape, not K.', 'a3bc6e32c2df'),
+        ('2026-12-28', 'Hunter\'s Treehouse, a small home in the trees of Falkreath Hold, joins the collection, bringing it to 88 files from 82 mods.', '38536d4d70c5'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),
