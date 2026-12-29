@@ -207,8 +207,11 @@ nearly every one. While its target is within that range, further off than a
 blow reaches, and in a clear line, the archer stands, turns to them and
 shoots: `mp.serverNpcShoot` draws the bow, holds it for a moment and lets the
 arrow go, and answers how long that takes. Out of range or out of sight it
-walks up as any fighter does, and within reach of a blow it uses the bow for
-one.
+walks up as any fighter does. Within reach of a blow it puts the bow away for
+the best melee weapon it carries (`spareBlade`, `mp.serverNpcSwapWeapon`), or
+strikes with the bow when it has none. It takes the bow again once its target
+is further off than it could run while the bow comes out (1.5 seconds), or
+stands where it has no way to them, and when the fight is over.
 
 The server has no walls, only the navmesh, which ends at them. A clear line is
 one that runs over joined triangles all the way, past no shut gate, with no

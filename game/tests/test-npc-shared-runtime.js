@@ -77,7 +77,7 @@ function fixture(options = {}) {
   humanIds.forEach(id => states.set(id, actor(options.human && options.human[id])));
   let online = humanIds.slice();
   const originalIds = [...states.keys()], moved = new Set(), controlled = new Set();
-  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], teleports = [], sheathes = [], shots = [];
+  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], swaps = [], teleports = [], sheathes = [], shots = [];
   const meshes = options.meshes || new Map([[60, square()]]);
   const navLookedUp = new Set();
   const budgetViolations = [];
@@ -245,6 +245,18 @@ function fixture(options = {}) {
       shots.push({id,target,at:time,from:archer.pos.slice()});
       return 2500;
     },
+    // ActionListener::ServerNpcSwapWeapon (#10192): the bow for the blade in
+    // the pack, or back. An archer here carries both when it has spareBlade.
+    serverNpcSwapWeapon(id) {
+      assert.ok(controlled.has(id));
+      const archer = states.get(id), range = archer.shotRange;
+      if (!archer.spareBlade && !(archer.spareShotRange > 0)) return false;
+      archer.shotRange = archer.spareShotRange || 0;
+      archer.spareShotRange = archer.spareBlade ? range : 0;
+      archer.spareBlade = !archer.spareBlade;
+      swaps.push({id,at:time,to:archer.spareBlade ? 'bow' : 'blade'});
+      return true;
+    },
     place() { assert.fail('No new cast members'); },
     // The engine's Obstacle placements by place (#9536).
     ...(options.gates ? {getNavmeshObstacles(cell) { return plain(options.gates.filter(g => g.cell === cell)); }} : {}),
@@ -290,7 +302,7 @@ function fixture(options = {}) {
   }
   function taskName(name) { task = name; }
   function stop() { runtime.stop(); assert.equal(pending.size, 0, 'Stop cancels every timer'); }
-  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,sheathes,shots,
+  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,sheathes,shots,swaps,
     timers, policyEvents, loadedLookups:() => loadedLookups,
     addNpc(id, overrides = {}) {
       assert.ok(!states.has(id)); ids.push(id); states.set(id,actor(overrides));
@@ -1578,6 +1590,37 @@ test('Within reach of a blow an archer uses its bow for one, and without a bow n
   assert.equal(none.shots.length, 0);
   assert.ok(none.attacks.length > 0, 'it runs up to them as before');
   none.stop();
+});
+// #10192: with a blade in its pack it struck with the bow all the same.
+test('An archer in reach of its target takes its blade, and its bow again once they are away', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:archer({spareBlade:true,spareShotRange:0,walkSpeed:80,runSpeed:100})},
+    human:{100:{pos:[60,60,0]}}});
+  f.advance(3000);
+  assert.deepEqual(f.swaps.map(s => s.to), ['blade'], 'one swap');
+  assert.ok(f.attacks.length > 0 && f.attacks.every(a => a.at > f.swaps[0].at), 'and no blow with the bow before it');
+  // A step out of reach: it goes after them with the blade.
+  const [x,y] = f.states.get(1).pos;
+  f.states.get(100).pos = [x+200,y,0];
+  f.advance(500);
+  assert.equal(f.swaps.length, 1, 'no swap back for a step: ' + JSON.stringify(f.swaps));
+  assert.equal(f.shots.length, 0);
+  assert.ok(f.states.get(1).pos[0] > x, 'it follows');
+  // Away: further than it runs in the time the bow takes to come out.
+  f.states.get(100).pos = [f.states.get(1).pos[0]+500,y,0];
+  f.advance(3000);
+  assert.deepEqual(f.swaps.map(s => s.to), ['blade','bow']);
+  assert.ok(f.shots.length > 0, 'and it shoots');
+  f.stop();
+});
+test('An archer that took its blade has its bow in hand again after the fight', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:archer({spareBlade:true,spareShotRange:0})},human:{100:{pos:[60,60,0]}}});
+  f.advance(3000);
+  f.states.get(1).combatTarget = 0;
+  f.states.get(100).isDead = true;
+  f.advance(5000);
+  assert.deepEqual(f.swaps.map(s => s.to), ['blade','bow']);
+  assert.equal(f.shots.length, 0);
+  f.stop();
 });
 test('An archer whose target is out of its range walks until they are in it', () => {
   const f = fixture({count:1,humans:[100],npc:{1:archer({shotRange:300,walkSpeed:80,runSpeed:100})},human:{100:{pos:[500,10,0]}}});
