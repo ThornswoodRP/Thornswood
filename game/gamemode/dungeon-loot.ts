@@ -278,6 +278,7 @@
   // END ONE-TIME #10723
   // What world-events.ts names a member's body (bodyOf).
   var EVENT_CHEST = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}$/;
+  var CAMP_BODY = /^camp:[a-z0-9-]{1,80}$/;
   var EVENT_BODY = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]$/;
   var active=true,storage=null,ledger=null;
   try {
@@ -313,8 +314,10 @@
           continue;
         }
         // A body is kept by its place in a plugin, or a world event's member by its slot (bodyKey). A chest
-        // that is one of an event's things is kept by its name there (world-events.ts, thingOf).
+        // that is one of an event's things is kept by its name there (world-events.ts, thingOf). A camp's body is
+        // kept by its spot (#9587).
         if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) && !(EVENT_BODY.test(key) && saved && saved.kind==='body') &&
+          !(CAMP_BODY.test(key) && saved && saved.kind==='body') &&
           !(EVENT_CHEST.test(key) && !(saved && saved.kind))) throw new Error('Invalid dungeon reward identity');
         if(saved && saved.kind==='body') {
           if(!Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.taken!=='boolean' ||
@@ -446,7 +449,6 @@
     '1bbfb:dragonborn.esm': 1,
     '1be37:dragonborn.esm': 3,
     '1c080:dragonborn.esm': 2,
-    '1db4e:skyrim.esm': 1,
     '1db9:dawnguard.esm': 1,
     '1ede2:dragonborn.esm': 3,
     '21594:skyrim.esm': 1,
@@ -998,8 +1000,11 @@
     return tier;
   }
 
+  /* The outdoor camps (#9587, dungeon-camps.ts): each is one room, at the tier it runs at now. */
+  function campsHere() { return g.__thornswoodDungeonCamps || null; }
   function tierOf(desc) {
-    var key = String(desc || '').toLowerCase();
+    var key = String(desc || '').toLowerCase(), camps = campsHere();
+    if (camps && camps.has(key)) return camps.tier(key);
     if (Object.prototype.hasOwnProperty.call(TIER_ROOMS, key)) return TIER_ROOMS[key];
     return CELLS[key] || 0;
   }
@@ -1045,6 +1050,8 @@
     });
   });
   function themeOf(cell) {
+    var camps = campsHere();
+    if (camps && camps.has(cell)) return camps.themeOf(cell);
     var data = populationData();
     var themes = (data && data.themes) || {};
     var key = String(cell || '').toLowerCase(), first = COPY_OF[key] || key;
@@ -1505,6 +1512,8 @@
   var END_CHEST_SHUT = 'This is the end chest, and it stays shut until the boss of this room is beaten.';
   var bossRooms = null;
   function bossesIn(cell) {
+    var camps = campsHere();
+    if (camps && camps.has(cell)) return camps.bossesOf(cell);
     if (!bossRooms) {
       bossRooms = {};
       var keep = populationKeep();
@@ -1821,18 +1830,32 @@
       refills: '', state: state, event: ev };
   }
 
+  /*
+    The dungeon a chest out in the world is of, or '': an outdoor camp's
+    (#9587), or an end chest that stands outside its rooms and pays as one of
+    them (#8628). Whoever asks whether a chest is a dungeon's asks this too,
+    since the ground it stands on doesn't say.
+  */
+  function roomOfChestOutdoors(reference) {
+    var key = String(reference || '').toLowerCase(), camps = campsHere();
+    return camps && camps.roomOfChest(key) || (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, key) ? CHEST_ROOMS[key] : '');
+  }
+
   function chestFor(actorId, reference, baseName, cell) {
     var own = eventChest(reference, baseName, cell);
     if (own) return own.state ? own : null;
-    // A chest that stands outside its rooms pays as its room (#8628).
-    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
+    var camps = campsHere(), camp = camps ? camps.roomOfChest(reference) : '';
+    // Somebody's claimed storage pays nothing: what is in it is theirs (#9586).
+    var owned = g.__thornswoodProperty;
+    if (camp && owned && owned.storageHolder && owned.storageHolder(reference)) return null;
+    cell = roomOfChestOutdoors(reference) || cell;
     var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
-    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts), but to those who cleared it and are inside still.
     var resting=g.__thornswoodDungeonRest;
-    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
+    if (!managed && resting && resting.pays && !resting.pays(cell, actorId)) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     if (cabinReward) {
       if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
@@ -1840,9 +1863,9 @@
       if (!banditId) return null;
       var bandit = mp.getNpcAIState(banditId);
       if (!bandit || bandit.isDead !== true) return null;
-    } else if (!isLootContainer(baseName)) return null;
+    } else if (!camp && !isLootContainer(baseName)) return null;
     var bronze = BRONZE_REWARDS[reference.toLowerCase()];
-    var boss = !!bronze || BOSS_WORD.test(baseName);
+    var boss = !!bronze || (camp ? camps.isEndChest(reference) : BOSS_WORD.test(baseName));
     var prior = ledger.entries[reference];
     // A cleared Legend's chests do not fill again (#8112, legends.ts).
     var legends = g.__thornswoodLegends;
@@ -2276,10 +2299,12 @@
   }
 
   function bodyKey(actorId, member) {
-    var reference = '';
+    var reference = '', camps = campsHere();
     if (member === undefined) member = eventMember(actorId);
     // A world event's member has no place in a plugin: its slot names it (#10494).
     if (member) return member.key;
+    // A camp's enemy has none either: its spot names it (#9587).
+    if (camps && camps.roomOfActor(actorId)) return camps.bodyKey(actorId);
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
     if (typeof reference !== 'string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return '';
     return reference;
@@ -2299,7 +2324,7 @@
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
     var deathCell = '';
-    try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
+    try { deathCell = campsHere() && campsHere().roomOfActor(actorId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
     var dungeonTier = member ? member.tier : tierOf(deathCell);
     var kind = member && member.kind || kindOf(actorId, baseDesc);
     var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random, member ? EVENT_LOOT[member.event] : ROOM_LOOT[deathCell.toLowerCase()])) || rollBody(camp, Math.random, placement && placement.tier, kind);
@@ -2361,8 +2386,8 @@
     }
     if (!prior || prior.kind !== 'body') return null;
     var left = leftOf(prior);
-    // A second search of an emptied body is silence.
-    if (isEmpty(left)) return null;
+    // A second search of an emptied body is silence, and so is a body others won.
+    if (isEmpty(left) || othersWon(actorId, refrId)) return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
     var look = bodyLook(actorId, refrId, reference, prior);
@@ -2373,10 +2398,19 @@
     return '';
   }
 
+  /* The room a body pays as: its outdoor camp's, else the one the person at it is in. */
+  function bodyRoom(actorId, refrId) {
+    try { return campsHere() && campsHere().roomOfActor(refrId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
+  }
+  /* The dead of a cleared dungeon are for those who cleared it (dungeon-rest.ts, pays). */
+  function othersWon(actorId, refrId) {
+    var cell = bodyRoom(actorId, refrId), director = g.__thornswoodDungeons, resting = g.__thornswoodDungeonRest;
+    if (director && director.entryState && director.entryState(cell)) return false;
+    return !!(resting && resting.pays) && !resting.pays(cell, actorId);
+  }
   /* What a take from this body is held to, or null when the place has no runs left for them. */
   function bodyLook(actorId, refrId, reference, prior) {
-    var bodyCell = '';
-    try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
+    var bodyCell = bodyRoom(actorId, refrId);
     var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
     var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
     var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
@@ -2429,6 +2463,7 @@
       } catch (e) { return; } // a body the world no longer has
       if (!state || !state.isDead || state.isDisabled || !at || at.cellOrWorldDesc !== from.cellOrWorldDesc) return;
       if (Math.hypot(at.pos[0] - from.pos[0], at.pos[1] - from.pos[1], at.pos[2] - from.pos[2]) > GREED_REACH) return;
+      if (othersWon(casterId, refrId)) return;
       var look = bodyLook(casterId, refrId, reference, prior);
       if (!look) { spent = true; return; }
       var done = takeOut(casterId, look, 'all', '');
@@ -2543,6 +2578,11 @@
       return !!chest && (chest.state === 'left' || chest.state === 'roll');
     }).map(function (c) { return c.reference; });
   }
+  /* Whether this chest has loot in it that a press would give this person now. */
+  function holdsLoot(actorId, refrId) {
+    var desc = mp.getDescFromId(refrId), chest = chestFor(actorId, desc, edidOf(idOf(String(mp.get(refrId, 'baseDesc') || ''))), String(mp.get(actorId, 'worldOrCellDesc') || ''));
+    return !!chest && (chest.state === 'left' || chest.state === 'roll');
+  }
   var glowShown = new Map();
   function showGlow(people) {
     if (!active || !ledger) return;
@@ -2550,7 +2590,7 @@
     people.forEach(function (p) {
       here.add(p.id);
       var events = g.__thornswoodWorldEvents;
-      var refs = (tierOf(p.cell) || events && events.chestsIn && events.chestsIn(p.cell)) && Array.isArray(p.pos) ? chestsPaying(p) : [];
+      var refs = (tierOf(p.cell) || campsHere() && campsHere().roomAt(p.id) || events && events.chestsIn && events.chestsIn(p.cell)) && Array.isArray(p.pos) ? chestsPaying(p) : [];
       var said = refs.join(' ');
       // The first look at somebody after a start: what they were last sent may still be on them.
       if (!glowShown.has(p.id) ? !said && !((mp.get(p.id, GLOW_PROPERTY) || {}).refs || []).length : glowShown.get(p.id) === said) {
@@ -2796,10 +2836,11 @@
     onDestructionStage: onDestructionStage,
     checkRunes: checkRunes,
     showGlow: showGlow,
-    chestsPaying: chestsPaying,
+    chestsPaying: chestsPaying, holdsLoot: holdsLoot,
     roomLoot: function (cell) { return ROOM_LOOT[String(cell).toLowerCase()]; },
     GLOW_PROPERTY: GLOW_PROPERTY,
     tierOf: tierOf,
+    roomOfChestOutdoors: roomOfChestOutdoors,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,

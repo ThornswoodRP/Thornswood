@@ -479,15 +479,11 @@ function readLines() {
 // box, not of the repo, so a hand edit went stale with every deploy (the
 // source-offer test caught 720a5f7c that way). Deploy-Server.ps1 and
 // Publish-Server.ps1 write data/deployed-build.json after a server deploy on
-// either channel (scripts/deploy/DeployedBuild.ps1), and the feeds this site
-// serves carry the client commit. fillCreditsCommits puts both into the page
-// at serve time. The markdown keeps its hand text, which names no commit for
-// either server or either feed, and is what goes out when the record or a
-// feed cannot be read.
+// either channel (scripts/deploy/DeployedBuild.ps1). Each installer has its
+// own client build, which may be older. Fill only the records we know.
 // ==== thornswood credits fill ====
-function fillCreditsCommits(md, deployed, feeds) {
+function fillCreditsCommits(md, deployed, clients) {
   const FULL = /^[0-9a-f]{40}$/;
-  const SOME = /^[0-9a-f]{7,40}$/;
   const tree = 'https://github.com/ThornswoodRP/skymp/tree/';
   const link = function (c) { return '[`' + c.slice(0, 8) + '`](' + tree + c + ')'; };
   const pick = function (ch) {
@@ -524,12 +520,11 @@ function fillCreditsCommits(md, deployed, feeds) {
     out = out.replace(/(then to the main server\.\s+)(?:(?!\n\s*\n)[\s\S])+?(?=\n\s*\n|$)/,
                       function (m, lead) { return lead + said; });
   }
-  // A channel row's last cell is hand text that names no commit (#421: a
-  // hash typed there went stale with every Ship), and the feed's commit takes
-  // its place, whatever it says.
-  for (const row of [['Public', 'feed/version.json', 'public'], ['Dev', 'feed-dev/version.json', 'dev']]) {
-    const c = feeds && typeof feeds === 'object' ? String(feeds[row[2]] || '') : '';
-    if (!SOME.test(c)) continue;
+  // The source page contains no client hashes. Fill each installer row
+  // independently so missing data cannot put one channel's pin on the other.
+  for (const row of [['Public', 'Thornswood-Setup.exe', 'public'], ['Dev', 'Thornswood-Dev-Setup.exe', 'dev']]) {
+    const c = clients && clients[row[2]];
+    if (typeof c !== 'string' || !FULL.test(c)) continue;
     const re = new RegExp('(^|\\n)(\\|\\s*' + row[0] + '\\s*\\|\\s*`' + row[1].replace(/[./]/g, '\\$&') +
                           '`\\s*\\|[ \\t]*)[^|\\n]*?([ \\t]*\\|[ \\t\\r]*(?=\\n|$))');
     out = out.replace(re, function (m, a, b, end) { return a + b + link(c) + end; });

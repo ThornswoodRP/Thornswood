@@ -71,7 +71,7 @@ class World:
         self.sent, self.deleted, self.pinned = [], [], []
         self.comments, self.closed, self.saves = [], [], []
         self.send_ok = True
-        self.fail_pin = False
+        self.fail_pin = self.fail_close = False
         self.next_id = 1000
 
     async def send(self, channel, messages):
@@ -97,6 +97,8 @@ class World:
         self.comments.append((num, text))
 
     def close(self, num, reason):
+        if self.fail_close:
+            raise RuntimeError('close refused')
         self.closed.append((num, reason))
 
     def save(self, state):
@@ -261,6 +263,28 @@ state, w = {}, World()
 _, back, _ = run(state, w, {51: issue(51)}, {51: issue(51)})
 yes('one not said yet is withheld and closed not planned', back == [51] and not w.sent
     and w.closed == [(51, 'not_planned')])
+
+# A notice whose close failed, then taken back, is still closed once GitHub
+# takes it, and a take-back is answered once however long ago it was (#10957).
+state, w = {}, World()
+w.fail_close = True
+refused = False
+try:
+    run(state, w, {52: issue(52)})
+except RuntimeError:
+    refused = True
+yes('GitHub refusing the close stops that pass, as the stand-in makes it', refused)
+run(state, w, {52: issue(52)}, {52: issue(52)}, now=NOW + 60)
+yes('a said notice whose close failed, taken back while GitHub still refuses, waits to close',
+    not w.closed and state['to_close'] == {'52': 'completed'})
+w.fail_close = False
+run(state, w, {52: issue(52)}, {52: issue(52)}, now=NOW + 120)
+yes('  and is closed completed on the next pass, once',
+    w.closed == [(52, 'completed')] and state['said']['52']['closed'] and not state['to_close'])
+before = len(w.comments)
+run(state, w, {}, {52: issue(52)}, now=NOW + P.NOTICE_KEEP + 3600)
+yes('a month later the notice\'s record is gone, and the take-back is not answered again',
+    '52' not in state['said'] and len(w.comments) == before and w.closed == [(52, 'completed')])
 
 # ---- wiring ----------------------------------------------------------------
 src = harness_bot.source()

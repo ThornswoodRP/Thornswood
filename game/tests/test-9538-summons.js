@@ -17,6 +17,8 @@
 // #9889: and that what an effect's own script placed (Simulacrum's copy,
 // Exhume Wolf's body, the werewolf howl's wolves), which the engine reports
 // through mp.onEffectPlacedActor, is its caster's for the effect's time.
+// #10536: and that an enemy mage's creature is made the same way, at the
+// mage's tier, and goes when the mage falls.
 // #9919: and that a Banish (mp.onEffectBanish) sends either home.
 'use strict';
 
@@ -105,7 +107,12 @@ function world() {
       props.set(id + ':' + prop, JSON.parse(JSON.stringify(value)));
     },
     place(base) { const id = next++; actors.set(id, { base, cell: '3c:Skyrim.esm', pos: [0, 0, 0], angle: [0, 0, 0], dead: false }); return id; },
-    getNpcAIState(id) { return { id }; }
+    getNpcAIState(id) {
+      const a = actors.get(id);
+      if (!a) { throw new Error('no actor ' + id.toString(16)); }
+      return { id, isHuman: !a.tier, isDead: a.dead, isDisabled: false, difficultyTier: a.tier || 0 };
+    },
+    setNpcDifficultyTier(id, tier) { actors.get(id).tier = tier; }
   });
   const ctx = {
     mp, Map, Math, Number, String, Array, Date: { now: () => clock },
@@ -133,6 +140,19 @@ function world() {
 }
 
 const CASTER = 0xff000030;
+{
+  const w = world(), MAGE = 0x500;
+  w.actors.set(MAGE, { cell: '1a26f:Skyrim.esm', pos: [0, 0, 0], angle: [0, 0, 0], dead: false, tier: 4 });
+  w.summons.cast(MAGE, CONJURE_ATRONACH);
+  const s = w.summons.calledBy(MAGE)[0], made = s && w.actors.get(s.id);
+  yes('an enemy mage\'s cast makes its creature, marked with that mage and as strong',
+    made && made.base === ATRONACH && made.tier === 4 && w.props.get(s.id + ':thornswoodNpcSummon').caster === MAGE, w.logs.join(' | '));
+  w.tick(30000);
+  yes('it stays while the mage stands', w.actors.has(s.id));
+  w.actors.get(MAGE).dead = true;
+  w.tick(1000);
+  yes('and goes when the mage falls', !w.actors.has(s.id));
+}
 {
   const w = world();
   yes('the Sanguine Rose summons a dremora for its 60 seconds',

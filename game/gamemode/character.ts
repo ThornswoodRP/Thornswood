@@ -500,7 +500,7 @@
     var W = g.__thornswoodProperty;
     if (!W || !W.holderOf) { return null; }
     // Who may sleep in each place you hold tonight, with a Stop beside each
-    // name (#1603). See guestsOf in the beds, in the property block.
+    // name (#1603), as you know them (#10904). See guestsOf in the beds, in the property block.
     var B = g.__thornswoodBeds;
     var rows = [], seen = {};
     try {
@@ -525,7 +525,7 @@
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
                     upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
                     keyed: W.holdsKey(actorId, b), b: b,
-                    sleep: (B && B.guestsOf) ? B.guestsOf(b) : [] });
+                    sleep: (B && B.guestsOf) ? B.guestsOf(b, actorId) : [] });
       }
       // And the farm, one a person: ground with no building on it, which is
       // the farming block's own claim (#1637). See farmOf there.

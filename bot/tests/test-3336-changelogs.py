@@ -138,8 +138,10 @@ class Channel(object):
             if m.pinned:
                 yield m
 
-    async def archived_threads(self, limit=None):
-        for t in self.archived:
+    async def archived_threads(self, limit=100):
+        # Discord's way: newest first, and discord.py stops at 100 unless
+        # asked for more (#10867).
+        for t in self.archived if limit is None else self.archived[:limit]:
             yield t
 
     async def send(self, text, view=None):
@@ -194,6 +196,13 @@ arch.archived = [old]
 got = run(B.keep_changelog(arch, key))
 yes('an archived thread is found, not made again, and gets only its missing lines',
     got is old and not [x for x in arch.log if x[0] == 'create_thread'] and [m.content for m in old.msgs] == lines)
+deep = Channel('rules')
+buried = Thread(6, 'Changelog', deep.log)
+buried.msgs = [Msg(buried, BOT, line) for line in lines]
+deep.archived = [Thread(1000 + i, 'Question %d' % i, deep.log) for i in range(150)] + [buried]
+got = run(B.keep_changelog(deep, key))
+yes('a Changelog behind 150 newer archived threads is still found, not made again (#10867)',
+    got is buried and not [x for x in deep.log if x[0] == 'create_thread'])
 text = B.doc_with_footer(key, t)
 yes('the post ends on a link to the thread', text.rstrip().endswith('in the Changelog thread, %s.*' % t.mention))
 yes('and says the newest change', B.nice_date(B.C.CHANGES[key][-1][0]) in text and B.C.CHANGES[key][-1][1] in text)

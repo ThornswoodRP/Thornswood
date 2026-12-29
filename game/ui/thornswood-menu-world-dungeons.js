@@ -4,8 +4,8 @@
   every page shares, thornswood-menu-world.js what Staff, World shares).
 
   Staff, Content, Dungeons: every dungeon people walk into, its hold and its
-  tiers, whether it is open, on its cooldown or waiting its turn, who is
-  inside and how many of its chests are opened. Staff go to the door of one.
+  tiers, whether it is open, on its cooldown, waiting its turn or claimed,
+  who is inside and how many of its chests are opened. Staff go to the door of one.
   An admin closes or opens one or all of them at once, or shuts one or all of
   them down until staff open them; Reopen All lifts what Shut Down All shut and
   leaves one that was shut down by itself. The server sends a page of places at
@@ -29,6 +29,7 @@
     if (r.shut) return whole('bad', 'Shut Down');
     if (r.fault) return whole('bad', 'Stopped by a fault');
     if (r.active) return whole('ok', 'Open');
+    if (r.held) return whole('dim', 'Claimed');
     if (r.waiting) return whole('dim', r.inside ? 'Opens once empty' : 'Waits its turn');
     var b = whole('', 'Cooldown ');
     b.appendChild(K.left(r.until, r.inside ? 'over, opens once empty' : 'over'));
@@ -40,7 +41,8 @@
     buttons.style.cssText += 'display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end';
     if (r.go) buttons.appendChild(K.press('Teleport', turn('goto')));
     if (d.admin && !d.dungeons.off) {
-      if (!r.fault || r.shut) buttons.appendChild(!r.active || r.shut ? K.press('Open Now', turn('open'))
+      // Nobody opens one that somebody claimed, and it may be shut down like any other.
+      if ((!r.fault || r.shut) && (r.active || r.shut || !r.held)) buttons.appendChild(!r.active || r.shut ? K.press('Open Now', turn('open'))
         : r.inside ? K.twice('Close Now', 'Press again: ' + r.inside + ' inside', turn('cooldown'), '') : K.press('Close Now', turn('cooldown')));
       if (!r.shut) buttons.appendChild(K.twice('Shut Down', r.inside ? 'Press again: ' + r.inside + ' inside' : 'Press again', turn('shut')));
     }

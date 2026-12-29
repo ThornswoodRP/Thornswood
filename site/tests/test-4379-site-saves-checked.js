@@ -112,7 +112,7 @@ function stub() {
   function answer(where) {
     if (where === '/api/v10/guilds/' + GUILD) return { id: GUILD, name: 'Thornswood (harness)' };
     if (where === '/api/v10/guilds/' + GUILD + '/roles') return ROLES;
-    if (where === '/api/v10/guilds/' + GUILD + '/members?limit=1000') return MEMBERS;
+    if (where === '/api/v10/guilds/' + GUILD + '/members?limit=1000&after=0') return MEMBERS;
     if (where === '/api/oauth2/token') return { access_token: 'harness-token', token_type: 'Bearer' };
     if (where === '/api/users/@me') return { id: process.env.TS_STUB_TESTER, username: 'tester', global_name: 'Tester' };
     return null;

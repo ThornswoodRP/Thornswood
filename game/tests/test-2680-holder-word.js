@@ -38,6 +38,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 const front = fs.readFileSync(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(CR).join('');
@@ -168,6 +169,7 @@ function boot() {
   logged = [];
   timers = [];
   const mp = lastMp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -210,6 +212,7 @@ function boot() {
       for (const p of PEOPLE) { if (p.a === actorId) { return p.race.toLowerCase(); } }
       return '';
     },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: {
       stateOf: function () { return { v: 1, prof: 'farmer' }; },
       writeState: function () { }

@@ -19,17 +19,13 @@ const crypto = require('crypto');
 const { PUBLIC } = require('./base');
 const { BLURB, escAttr, pageHtml } = require('./pages');
 const { knownBody, roadmapBody, writtenBody } = require('./written');
-const { DEPLOYED_BUILD, feedFile, readJsonQuiet } = require('./feed');
+const { DEPLOYED_BUILD, clientCommit, readJsonQuiet } = require('./feed');
 const newsPictures = require('../public/news-pictures');
 function creditsFacts() {
-  const feeds = {};
-  for (const pair of [['public', 'feed'], ['dev', 'feed-dev']]) {
-    const f = feedFile(pair[1]);
-    const v = f ? readJsonQuiet(f) : null;
-    const c = v && v.clientRuntime && v.clientRuntime.forkCommit;
-    if (typeof c === 'string') feeds[pair[0]] = c;
-  }
-  return { deployed: readJsonQuiet(DEPLOYED_BUILD), feeds: feeds };
+  return {
+    deployed: readJsonQuiet(DEPLOYED_BUILD),
+    clients: { public: clientCommit('main'), dev: clientCommit('dev') }
+  };
 }
 
 // Public discovery uses the configured project domain, never a request's Host.

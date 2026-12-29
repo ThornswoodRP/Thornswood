@@ -258,6 +258,19 @@ if (social && trade && commands) {
     yes('N3 Refuse on the prompt turns it down, and nothing is written',
         !w.soc.standingOffer(103) && !w.soc.isFriend(A, 103));
 
+    // A book's invite goes to whoever the crosshair is on, so a stranger's no
+    // keeps them a stranger (#10882); a friend's no says their name.
+    const declined = [];
+    w.g.__thornswoodBooks = { decline: function (pid) { declined.push(pid); } };
+    w.soc.offer('book', A, C);
+    w.send(C, '/no');
+    yes('N3b a stranger who turns down a book\'s invite is a stranger in the no (' + w.last(A) + ')',
+        declined[0] === 103 && w.last(A) === 'A stranger said no.');
+    w.soc.offer('book', A, B);
+    w.send(B, '/no');
+    yes('N3b and a friend who turns it down is named (' + w.last(A) + ')', w.last(A) === 'Sera said no.');
+    delete w.g.__thornswoodBooks;
+
     // Text and Name for somebody who is not a friend: the gap on the issue.
     w.send(A, '/mute text 103');
     w.send(A, '/hidename 103');

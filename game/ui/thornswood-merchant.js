@@ -104,7 +104,7 @@
       return quest.have ? goodsOf(quest).map(function (good, i) { return Math.min(quest.have[i] || 0, good.count) + ' of ' + good.count + ' ' + good.name; }).join(', ') : '';
     }
     // A dungeon's work (#8108): how many of the room are down, or that they are off to it.
-    if (quest.delve && !quest.canReturn) { return quest.count ? Math.min(quest.kills || 0, quest.count) + ' of ' + quest.count : 'On the way'; }
+    if (quest.delve && !quest.canReturn) { return quest.count > (quest.kills || 0) ? (quest.kills || 0) + ' of ' + quest.count : 'On the way'; }
     if (quest.kind === 'bakery' || quest.kind === 'lesson') { return quest.canReturn ? 'Ready to turn in' : 'Under way'; }
     return 'Drawn ' + quest.drawn + ' of ' + quest.holds;
   }

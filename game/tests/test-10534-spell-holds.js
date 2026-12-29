@@ -146,8 +146,8 @@ function world(magic) {
     w.cast(MAGE, ENEMY_MAGE, 'frozen', 10, PARALYZE) === 0 && w.cast(BOSS, MAGE, 'frozen', 10, PARALYZE) === 2);
   const page = read('game', 'ui', 'thornswood-menu-rule-tables.js'), menu = read('game', 'gamemode', 'server-menu.ts');
   yes('each is on the XP tab and in the progression block',
-    ['freezePerson', 'freezeSafe', 'freezeByEnemy', 'freezeBoss'].every(k => page.includes("'magic." + k + "'") && menu.includes("'" + k + "'")) &&
-    /magic: \{ freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 \}/.test(read('game', 'gamemode', 'progression.ts')));
+    ['freezePerson', 'freezeSafe', 'freezeByEnemy', 'freezeBoss', 'enemyFreezeEvery'].every(k => page.includes("'magic." + k + "'") && menu.includes("'" + k + "'")) &&
+    /magic: \{ freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1, enemyFreezeEvery: 20 \}/.test(read('game', 'gamemode', 'progression.ts')));
 }
 {
   // A ward that a spell came at (#10535).

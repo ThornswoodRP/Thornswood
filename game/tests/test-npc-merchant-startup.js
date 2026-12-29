@@ -29,7 +29,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
       if(failure==='runtime')throw new Error('runtime failure');
       assert.equal(options.suspended,true);return {stop(){stopped=true;},start(){return true;}};
     },
-    require,setTimeout,clearTimeout,serverRunId:()=>"test-run",removeSpawned(){},mintedEntry:()=>false,log() {}};
+    __thornswoodNpcFight:{options:{}},require,setTimeout,clearTimeout,serverRunId:()=>"test-run",removeSpawned(){},mintedEntry:()=>false,log() {}};
   vm.createContext(ctx);vm.runInContext(manifest,ctx);vm.runInContext(startup,ctx);
   if(failure) {
     assert.equal(ctx.__thornswoodNpcMerchants,null,'Failed startup must not expose a merchant service');
@@ -56,7 +56,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
     STAFF_DATA:{'quest-givers.json':{givers:{}}},
     MERCHANT_TRADING:{prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading:()=>({shutdown(){},nativeReady:()=>true,start(){}})},
     startSharedNpcServerRuntime:()=>({stop(){},start:()=>true}),
-    require,setTimeout,clearTimeout,serverRunId:()=>"test-run",removeSpawned(){},mintedEntry:()=>false,log(){}};
+    __thornswoodNpcFight:{options:{}},require,setTimeout,clearTimeout,serverRunId:()=>"test-run",removeSpawned(){},mintedEntry:()=>false,log(){}};
   vm.createContext(ctx);vm.runInContext(manifest,ctx);vm.runInContext(startup,ctx);
   assert.deepEqual(Array.from(references),['1:Skyrim.esm','2:Skyrim.esm'],'startup retains the complete historical initialization manifest');
 }
@@ -88,7 +88,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
       populations.push(service);return service;},
     startSharedNpcServerRuntime(){const service={alive:true,started:false,stop(){this.alive=false;},
       start(){this.started=true;return true;}};runtimes.push(service);return service;},
-    require,setTimeout,clearTimeout,serverRunId:()=>"test-run",removeSpawned(){},mintedEntry:()=>false,log:line=>logs.push(line)};
+    __thornswoodNpcFight:{options:{}},require,setTimeout,clearTimeout,serverRunId:()=>"test-run",removeSpawned(){},mintedEntry:()=>false,log:line=>logs.push(line)};
   vm.createContext(ctx);vm.runInContext(manifest,ctx);vm.runInContext(startup,ctx);
   assert.equal(replaced,true,'native preflight callback reproduces a new startup');
   for(const [key,instances] of [['__thornswoodNpcMerchants',merchants],['__thornswoodMerchantTrade',trades],

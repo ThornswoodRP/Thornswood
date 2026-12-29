@@ -2,11 +2,19 @@
 
 Existing interior titles and their locks stay intact. New exterior gateways
 share a stable placed-reference identity; a standalone gate owns only itself.
-Until the catalogue proves an inside/outside boundary these new leaves remain
-passable, using the existing WAY_OUT contract rather than inventing a side.
+
+A gate is locked by whoever holds it (#9586; Patrick, 27 December 2026: "They
+should all be lockable"). The leaf inside a city, in a world of its own that
+its gate opens onto open country from, is a way out, as the inside of a front
+door is. A gate that swings, and a pair of doors with both leaves in one
+world, have no inside: neither leaf is a way out. A door inside a room stays
+one.
 """
 import hashlib
 import re
+
+# Open country: a leaf in any other world, whose partner is in one of these, is inside.
+OPEN = {'3c:Skyrim.esm', '800:Dragonborn.esm'}
 
 # Compatibility with the already released runtime town-gate overlay. These are
 # property identities and proved inside leaves, not default-lock exclusions.
@@ -98,10 +106,13 @@ def expand(cells, placed, buildings, by_door, names, way_out, policy, markers=()
                 labels = sorted({c['name'] for c in (cell, far_cell) if c and c.get('name')})
                 label = 'Gate at ' + ' / '.join(labels) if labels else 'A gate'
             names[site] = label
-        sites.setdefault(site, {'kind': kind, 'name': names[site], 'passageOnly': True})
+        sites.setdefault(site, {'kind': kind, 'name': names[site]})
         # All existing meaningful ingress locks retain their old WAY_OUT value.
-        # Newly admitted leaves must not acquire a trapping lock by accident.
-        way_out[ref] = 1
+        if kind == 'interior':
+            sites[site]['passageOnly'] = True
+            way_out[ref] = 1
+        elif kind == 'exterior-gateway' and cell.get('world') not in OPEN and far_cell.get('world') in OPEN:
+            way_out[ref] = 1
 
     # Keep the generation-chain contract: every served name has a real scope
     # with exact reference inputs for hold inference. Native cell sites retain

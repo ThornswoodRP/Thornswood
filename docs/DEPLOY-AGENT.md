@@ -423,11 +423,12 @@ a copy of dev that nobody plays on:
    `private\allowed.json` the way the site's answer lands, and the bot
    takes the office over the relay as Hold it here does; it goes through
    Falkreath Barracks down into the jail, the cell door offers it the
-   cell's lock, and Unlock, Lock and Unlock again are each answered,
-   written to `private\law.json` and followed by the line at the door),
-   **saved**
-   (the world on disk holds the character by name), **restart**
-   (the copy is stopped and started again and loads again), **loads
+   cell's lock, and Unlock, Lock and Unlock again are each followed by the
+   line at the door, with `private\law.json` saying so once that line is
+   there; Windows refuses to replace a file somebody has open, so it is not
+   read before, #10942), **saved** (the copy is stopped, and the world on
+   disk then holds the character by name), **restart**
+   (the copy is started again and loads again), **loads
    back** (a second bot logs in as the same profile and gets the same
    character, where it was saved, with no race menu), **kept** (still
    in the jail, the cell door offers it Lock, so the office and the cell as
@@ -609,6 +610,13 @@ release runs on GitHub, which has no game data, so it takes them from a
   `build.json`, zips it the same way every time, and puts it up. A draft
   already up whole is left as it is, and one cut short is taken down and
   made again.
+- Uploads get 100 seconds to connect and write the first block. Each
+  completed write gives the next block or the final reply another 100
+  seconds. A moving upload can therefore take longer than 100 seconds.
+  The deployment log names each asset and its size. A stall reports how
+  many bytes the agent wrote, which does not prove GitHub accepted them.
+  A metadata request still has a single 100-second deadline. On timeout
+  the log gives its HTTP method and path without query parameters.
 - When main moved past the Deployment's commit, the build is of main's
   newest, and its draft is named by what was built; the status says so.
 - The newest 16 drafts of each server are kept.
@@ -641,7 +649,8 @@ with `.github/actions/lay-content`, where GitHub's own download step takes
 it, never with the script's own download (#6359). A pull request
 whose content inputs are not that build's leaves out the content checks that
 read an input it changed, since they would hold its new sources to the old
-tables; the merge release runs them.
+tables; the merge queue's run of that pull request runs them over the box's
+build of the merge itself (A merge the queue holds, below).
 
 ### A merge the queue holds
 
@@ -716,6 +725,18 @@ one drops it from the queue.
   draft. It keeps the two files as the artifact
   `content-queue-dev-<merge commit>`, or `refused.txt` saying why there is
   no build.
+- Every merge the newest kept build is not of waits for its build, also one
+  that changes no content input itself (#9629): over an older build the
+  gate leaves out each content check that reads an input changed since.
+  Such a merge has its base's key, so its build is its base's: the draft is
+  there, or the ask is answered with the build the box keeps for that key.
+- The merge group's pick lays that artifact over the merge, held to the
+  merge's own content key (`.github/actions/lay-content` with `queued`), and
+  every content check runs over it: the pick adds each one the change does
+  not reach, since git holds nothing the build writes and so shows no change
+  in it (#9629). A `refused.txt`, or no artifact
+  within 50 minutes, fails the pick, so a merge the box built nothing for
+  drops from the queue like one with a red check.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
   how the limited run is measured on the box. The gate runs it as it runs a

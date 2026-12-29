@@ -69,7 +69,10 @@ while ($left.Count -gt 0) {
         foreach ($d in $left) {
             $s = Get-DeploymentState $Repo $d
             $now = if ($null -eq $s) { 'no status at all' } else { "only ""$($s.State)"" ($($s.Description))" }
-            Write-Host "::error::deployment ${d} has $now after $Minutes minutes: the box deploy agent is not looking after its environment (C:\Thornswood-Agent\agent.json), or it is not running. scripts\deploy\Install-DeployAgent.ps1 -Status says what the box sees."
+            # Not a failure of the Deployment: it did not end in time. The
+            # agent takes one at a time, so one behind others waits (#9130).
+            $state = if ($null -eq $s) { 'the box had not started it' } else { 'the box had not finished it' }
+            Write-Host "::error::deployment ${d} has $now after $Minutes minutes: $state. Either the box deploy agent was still busy with Deployments ahead of it, or it is not looking after its environment (C:\Thornswood-Agent\agent.json), or it is not running. scripts\deploy\Install-DeployAgent.ps1 -Status says what the box sees."
         }
         $bad += $left.Count
         break

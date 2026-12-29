@@ -1299,6 +1299,8 @@ def main():
     door_edits.update(ref for refs in (lo_doc.get('keptSwitchOffs') or {}).values() for ref in refs)
     # The gates only a stopped quest opens (#9953).
     door_edits.update(ref for refs in (lo_doc.get('questGates') or {}).values() for ref in refs)
+    # The doors into Creation Club rooms nobody uses (#10478).
+    door_edits.update((lo_doc.get('unusedDoors') or {}).get('disabled') or [])
     floor_off = int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
     ore_swaps = {row['ref'] for key in ('holdOnly', 'onePlace')
                  for row in (lo_doc.get(key) or {}).get('swapped', [])}

@@ -14,8 +14,10 @@
 // what the set means. scripts/dev/Build-WorldspaceTable.js reads them out of
 // the plugins and writes the list into worldspaces.json, nothing else; the
 // DATA table is data.json, written by hand, with the built parts after it
-// (DataTable.js, written by Build-WakeTable.js). MEASURED below is what it read that day, each with the editor id of
-// its record.
+// (DataTable.js, written by Build-WakeTable.js). MEASURED below is what it
+// reads in the collection's load order, each with the editor id of its record.
+// It was 77 until the collection's revision 7 took out WindhelmSSE.esp and
+// Solitude Arena.esp with their 16 (#9569); the load order has 61 now.
 //
 // The tier copies of a worldspace room join MEASURED from the dungeon table.
 //
@@ -54,10 +56,7 @@ const MEASURED = {
   "1691d:Skyrim.esm": "WindhelmWorld",
   "16bb4:Skyrim.esm": "RiftenWorld",
   "16d71:Skyrim.esm": "MarkarthWorld",
-  "16fd:Solitude Arena.esp": "AAALSDarencombSOLIDUPLICATE001",
   "1a26f:Skyrim.esm": "WhiterunWorld",
-  "1a651:Solitude Arena.esp": "aLSDQUET",
-  "1a654:Solitude Arena.esp": "AAALSDarencombSOLI",
   "1b44a:Skyrim.esm": "CWTestHold",
   "1c0b2:Dragonborn.esm": "DLC2ApocryphaWorld",
   "1cdd3:Skyrim.esm": "LabyrinthianWorld",
@@ -72,7 +71,6 @@ const MEASURED = {
   "21edb:Skyrim.esm": "LabyrinthianWorld04",
   "243de:Skyrim.esm": "FallowstoneCaveWorldStart",
   "278dd:Skyrim.esm": "SkuldafnWorld",
-  "291835:WindhelmSSE.esp": "0WHMiniBearQuestWorld",
   "293a:Update.esm": "TestSnow",
   "29ab7:Skyrim.esm": "DeepwoodRedoubtWorld",
   "2a9d8:Skyrim.esm": "ShadowgreenCavernWorld",
@@ -81,10 +79,8 @@ const MEASURED = {
   "2ee41:Skyrim.esm": "Sovngarde",
   "2f64:Dawnguard.esm": "DLC1ForebearsHoldout",
   "34240:Skyrim.esm": "BluePalaceWingWorld",
-  "351b:Solitude Arena.esp": "aaalsdarenedeso",
   "35699:Skyrim.esm": "KarthspireRedoubtWorld",
   "37edf:Skyrim.esm": "SolitudeWorld",
-  "38c22:WindhelmSSE.esp": "00WHThePitWorldspace",
   "3a9d6:Skyrim.esm": "EldergleamSanctuaryWorld",
   "3c:Skyrim.esm": "Tamriel",
   "419e1:Skyrim.esm": "CWSiegeTestWorld",
@@ -95,25 +91,15 @@ const MEASURED = {
   "4f838:Skyrim.esm": "EastEmpireWarehouse",
   "50015:Skyrim.esm": "BrinewaterGrottoWorld",
   "528d:Dawnguard.esm": "DLC01Boneyard",
-  "670f:Solitude Arena.esp": "aLSDQUETDUPLICATE001",
   "69857:Skyrim.esm": "AlftandWorld",
   "6ed38:Skyrim.esm": "FXLightWorldSpace",
   "7202:Dawnguard.esm": "DLC1VampireCastleCourtyard",
-  "7f00:Solitude Arena.esp": "ArnedeMorrowind",
   "800:Dragonborn.esm": "DLC2SolstheimWorld",
-  "8ba7:Solitude Arena.esp": "aLSDvalbois",
-  "931b:Solitude Arena.esp": "aBlackMARsh",
-  "93a7:Solitude Arena.esp": "ahighrock",
   "94b35:Skyrim.esm": "JaphetsFollyWorld",
-  "99b1:Solitude Arena.esp": "aLenclume",
-  "a7f3:Solitude Arena.esp": "LSDmerdesvainqueurs",
   "bb5:Dawnguard.esm": "DLC01FalmerValley",
   "c350d:Skyrim.esm": "KatariahWorld",
   "c97eb:Skyrim.esm": "FrostmereCryptWorld",
   "d45f0:Skyrim.esm": "WindhelmPitWorldspace",
-  "d7a:Solitude Arena.esp": "aaAWAconquest",
-  "dfd:Solitude Arena.esp": "AAALSDarencombSOLIDUPLICATE002",
-  "dff:Solitude Arena.esp": "aLSDQUETDUPLICATE002"
 };
 // A dungeon's tier copy of a worldspace room (game/data/dungeon-tiers.json,
 // Labyrinthian's Chasm since #9541) is a worldspace of Thornswood-Content.esp
@@ -146,9 +132,14 @@ yes('and every one of the ' + Object.keys(MEASURED).length + ' measured is liste
 const dawnguard = ['1408', 'bb5', '528d', '4bea', '48c7', '7202', '1db8', '2f64', '42c2'].map(function (x) { return x + ':Dawnguard.esm'; });
 yes('the nine Dawnguard.esm worldspaces the issue names, the Soul Cairn and the Forgotten Vale among them, are listed',
   dawnguard.every(function (d) { return ws.indexOf(d) >= 0; }));
-yes('WindhelmSSE.esp\'s two, Solitude Arena.esp\'s 14 and Update.esm\'s TestSnow are listed',
-  ['38c22:WindhelmSSE.esp', '291835:WindhelmSSE.esp', '293a:Update.esm'].every(function (d) { return ws.indexOf(d) >= 0; }) &&
-  ws.filter(function (d) { return /:Solitude Arena\.esp$/.test(d); }).length === 14);
+yes('Update.esm\'s TestSnow is listed', ws.indexOf('293a:Update.esm') >= 0);
+// Every worldspace is of a plugin the servers load (game/data/last-plugin.json),
+// so none is left of a plugin the collection took out.
+const loaded = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'last-plugin.json'), 'utf8')).loadOrder
+  .map(function (n) { return n.toLowerCase(); }));
+const notLoaded = ws.filter(function (d) { return !loaded.has(d.slice(d.indexOf(':') + 1).toLowerCase()); });
+yes('every worldspace listed is of a plugin the load order has' + (notLoaded.length ? ' (not: ' + notLoaded.join(', ') + ')' : ''),
+  notLoaded.length === 0);
 yes('the three Dragonborn.esm overrides #1007 took out stay out',
   ['3c', '1691d', '1b44a'].every(function (x) { return ws.indexOf(x + ':Dragonborn.esm') < 0 && ws.indexOf(x + ':Skyrim.esm') >= 0; }));
 
@@ -175,14 +166,13 @@ if (arrivalSrc && DATA) {
   const now = resolver(new Set(DATA.worldspaces));
   const without = resolver(new Set());
   // Spots where npc-population.json stands somebody, in the Soul Cairn, the
-  // Forgotten Vale, the Pit under Windhelm and one of the arena's floors. All
-  // four have coordinates of their own, so since #1909 they wake by their own
-  // worldspace (DATA.ownWorlds) before the set is asked at all, in it or out.
+  // Forgotten Vale and Blackreach. All three have coordinates of their own,
+  // so since #1909 they wake by their own worldspace (DATA.ownWorlds) before
+  // the set is asked at all, in it or out.
   const spots = [
     { desc: '1408:Dawnguard.esm', pos: [11694.0, -3113.3, 941.1] },
     { desc: 'bb5:Dawnguard.esm', pos: [-9689.1, -234.4, 3013.8] },
-    { desc: '38c22:WindhelmSSE.esp', pos: [137821.2, 43137.9, -12463.9] },
-    { desc: '1a654:Solitude Arena.esp', pos: [1576, 2038, 2304] }
+    { desc: '1ee62:Skyrim.esm', pos: [17659.9, 12135.7, 1652.4] }
   ];
   for (const s of spots) {
     const a = now(s), b = without(s);
