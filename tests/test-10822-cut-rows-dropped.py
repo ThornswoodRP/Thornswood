@@ -49,13 +49,13 @@ for i, role in enumerate(roles.ROLES):
     recipes['recipes']['%x:Skyrim.esm' % (0x300 + i)] = {
         'owner': role, 'fires': True, 'out': out, 'type': 'MISC', 'name': role + ' work',
         'inputItems': [{'item': part, 'type': 'MISC', 'producedBy': 'woodworker'}]}
-harvests, hunts, items, ores = {}, {}, {}, None
 active = {'skyrim.esm', 'kept.esp'}
 
 
 def derive(cut_items):
     cuts = {'items': cut_items, 'rieklingKept': []}
-    return roles.derive(recipes, harvests, hunts, items, cuts, ores, records, active=active)
+    # Nothing gathered, hunted or measured: the cut list is what is tried.
+    return roles.derive(recipes, {}, {}, {}, cuts, None, records, active=active)
 
 
 gone = {'id': '37664:ZIA_Complete Pack.esp', 'disposition': 'cut'}
