@@ -167,6 +167,7 @@ function world(extra) {
     BUILDING_NAME: { [TEMPLE]: 'Bleak Falls Temple', [BARROW]: 'Bleak Falls Barrow', [HOUSE]: 'Riverwood Trader' }
   };
   box.globalThis = box;
+  box.__thornswoodDungeonClaims = require('../../tests/no-claim-rules');
   box.__thornswoodDungeonLoot = loot;
   box.__thornswoodSocial = social;
   box.__thornswoodProperty = { wayOut: function (d) { return d === DOOR_OUT; } };

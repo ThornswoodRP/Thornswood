@@ -110,7 +110,7 @@ Who sees and takes what:
 - Records are the Jarl's and the Steward's: every deposit and every take,
   by character name, what, how much, and when, newest first, with the
   fares under one line a driver that opens. Rent a steward was handed in
-  person and marked paid on the Door page is in the same record (#3895).
+  person and marked paid on the Places page is in the same record (#3895).
 
 Paying rent through the box never moves the rent clock, and neither does
 taking the gold back (#3891): the next rent falls due when it would have.

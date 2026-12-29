@@ -209,6 +209,11 @@ function boot() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 0; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
+    // A Hall of the Dead is its hold's Steward's to claim (#9586), so Hulda is one Steward and Carol the other.
+    __thornswoodOffices: function (pid) {
+      return { jarl: [], court: [], guard: [], steward: pid === HULDA.pid ? ['whiterun'] : pid === CAROL.pid ? ['markarth'] : [] };
+    },
     __thornswoodCharacter: {
       stateOf: function (a) { return { v: 1, prof: a === ADRIAN.a ? 'smith' : 'farmer' }; },
       writeState: function () { }
@@ -283,6 +288,8 @@ function shutTo(p, door) { return W.lockedNow(door) && !W.mayPass(p.a, p.pid, W.
 yes('B0 a street door into each of two Halls of the Dead: ' + W_DOOR + ', ' + M_DOOR, !!W_DOOR && !!M_DOOR);
 if (!W_DOOR || !M_DOOR) { done(); } else {
 {
+  W.command('/office', ['/office', 'hold', 'steward', 'whiterun'], HULDA.a, HULDA.pid, to);
+  W.command('/office', ['/office', 'hold', 'steward', 'markarth'], CAROL.a, CAROL.pid, to);
   claim(HULDA, W_DOOR);
   claim(CAROL, M_DOOR);
   yes('B1 Hulda holds Whiterun\'s and Carol Markarth\'s', holder(WHITERUN_HALL) === HULDA.pid &&

@@ -193,6 +193,7 @@ const box = {
   log: function () { },
   // Alice holds her hammer (#3162); game/tests/test-3162-bench-tools.js asks the refusal.
   toolGate: function () { return null; }, wearTool: function () { return null; },
+  __thornswoodDungeonClaims: require('./no-claim-rules'),
   __thornswoodCharacter: {
     stateOf: function (actorId) { return { prof: actorId === ALICE.a ? 'smith' : 'cook' }; },
     writeState: function () { }

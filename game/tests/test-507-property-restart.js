@@ -217,6 +217,7 @@ function boot() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 0; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: {
       stateOf: function () { return { v: 1, prof: 'farmer' }; },
       writeState: function () { }
