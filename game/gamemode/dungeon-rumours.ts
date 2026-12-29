@@ -77,7 +77,7 @@
       var p = camps.placeOf(room), only = {};
       only[room] = true;
       var at = camps.frontOf(only).pos;
-      return { name: p.name, hold: p.hold.replace(/^The /, 'the '), cells: p.cells, tiers: p.tiers, camp: { x: at[0], y: at[1] } };
+      return { name: p.name, hold: p.hold, cells: p.cells, tiers: p.tiers, camp: { x: at[0], y: at[1] } };
     }).filter(goesIn);
   }
   /*

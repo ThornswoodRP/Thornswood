@@ -437,7 +437,7 @@ ask('/staffworld dungeons view');
 yes('K9 Open All opens every camp, each with its first tier there (' + answer.said + ' ' + [opened(), standing()] + ')', opened() === 16 && standing() === 16);
 // Traders and boards tell of what is active (Patrick, 27 Dec 2026), a camp too.
 const RUM = function () { return w.box().__thornswoodDungeonRumours; };
-const TOWN = { Hjaalmarch: 'morthal', 'The Pale': 'dawnstar', Falkreath: 'falkreath', Whiterun: 'whiterun' };
+const TOWN = { Hjaalmarch: 'morthal', 'the Pale': 'dawnstar', Falkreath: 'falkreath', Whiterun: 'whiterun' };
 const paper = function (c) { return RUM().trouble(TOWN[c.hold]).find(function (r) { return r.name === c.name; }); };
 const untold = DOC.camps.filter(function (c) { const r = paper(c); return !r || / hold$/.test(r.where) || r.tiers.join() !== Object.keys(c.wants).sort().join() || r.omen; });
 yes('K9b each hold\'s board names its camps, where they are and their tiers (' + untold.map(function (c) { return c.name + ' ' + JSON.stringify(paper(c)); }).join('; ') + ')', untold.length === 0);
