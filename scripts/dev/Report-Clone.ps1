@@ -552,6 +552,12 @@ function Remove-CleanWorktree([string]$root, [string]$here, [string]$gitDir, [st
         try { $published[$dir] = Get-ModuleRemote $dir }
         catch { throw "$dir kept. $($_.Exception.Message)" }
     }
+    foreach ($dir in $modules) {
+        try { Assert-ModulePublished $dir $published[$dir] }
+        catch { throw "$dir kept. $($_.Exception.Message)" }
+    }
+    # A file can change while Git walks the borrowed history. Inspect the
+    # current checkouts and their contents after that walk.
     if ((Get-CheckoutGitDir $here) -cne $gitDir) { throw 'Git directory changed' }
     $latest = @(Get-ModuleCheckouts $here $gitDir $cutoff)
     if (Compare-Object $modules $latest -CaseSensitive) { throw 'submodule checkouts changed during the check' }
@@ -559,10 +565,6 @@ function Remove-CleanWorktree([string]$root, [string]$here, [string]$gitDir, [st
         if (@(Invoke-Git $dir @('--no-optional-locks', 'status', '--porcelain', '--ignore-submodules=none', '--untracked-files=all')).Count) {
             throw "$dir has changes"
         }
-    }
-    foreach ($dir in $modules) {
-        try { Assert-ModulePublished $dir $published[$dir] }
-        catch { throw "$dir kept. $($_.Exception.Message)" }
     }
     if (@(Invoke-Git $here @('branch', '--show-current'))[0] -cne $branch -or @(Invoke-Git $here @('rev-parse', 'HEAD'))[0] -cne $tip) {
         throw 'the branch or tip changed during the check'

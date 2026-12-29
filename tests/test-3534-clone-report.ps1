@@ -404,6 +404,7 @@ try {
         $inlineBranch = 'topic/inline'
         $realGit = ${function:Invoke-Git}
         $reads = [Collections.Generic.List[string]]::new()
+        $lateWrite = @{ file = '' }
         function Invoke-Git([string]$dir, [string[]]$gitArgs) {
             if (($gitArgs -contains 'ls-remote' -or $gitArgs -contains 'fetch') -and $gitArgs -notcontains '--get-url') {
                 $targets = @($gitArgs | Where-Object { $_ -cmatch '^https://github\.com/microsoft/vcpkg(\.git)?$' })
@@ -412,6 +413,9 @@ try {
                 $gitArgs = @($gitArgs | ForEach-Object { if ($_ -ceq $targets[0]) { $fakeMicrosoft } else { $_ } })
             }
             & $realGit $dir $gitArgs
+            if ($lateWrite.file -and $dir -eq $inline -and $gitArgs -contains '--reflog') {
+                [IO.File]::WriteAllText($lateWrite.file, 'written during the history walk')
+            }
         }
         $protocol = $env:GIT_ALLOW_PROTOCOL
         $env:GIT_ALLOW_PROTOCOL = 'file'
@@ -487,6 +491,10 @@ try {
             G $inline worktree add -q --detach $otherTree HEAD | Out-Null
             Yes 'an inline repository with another checkout is kept' ((& $kept) -and [IO.File]::Exists((Join-Path $otherTree 'local.txt')))
             G $inline worktree remove $otherTree | Out-Null
+            $lateWrite.file = $extra
+            Yes 'a file written during history verification stays' ((& $kept) -and [IO.File]::Exists($extra))
+            $lateWrite.file = ''
+            [IO.File]::Delete($extra)
             $reads.Clear()
             $result = & $clean
             Yes ("published inline vcpkg goes with the finished engine " + ($result.Refused -join ' ')) (
