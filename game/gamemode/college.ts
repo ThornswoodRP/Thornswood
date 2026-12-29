@@ -505,7 +505,8 @@
       if (caster && personOf(caster)) { tell(caster, 'The Warding holds over this building, and the body stays down.'); }
       return true;
     }
-    var book = P.spellByDesc(source.desc);
+    var scrolls = g.__thornswoodScrolls;
+    var book = scrolls ? scrolls.bookSpell(source.desc) : P.spellByDesc(source.desc);
     var name = book ? book.name : 'That spell';
     try { mp.set(target, LAYDOWN_PROPERTY, { at: now() }); } catch (e) { clog('could not lay down', hex(target) + ':', e); }
     clog(caster ? hex(caster) : 'something', 'cast', name, '(' + source.desc + ') on the body of', hex(target), '- refused, a person');

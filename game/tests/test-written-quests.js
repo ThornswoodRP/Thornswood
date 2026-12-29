@@ -44,6 +44,7 @@ function boot() {
       forms[actor] = { rec: JSON.parse(JSON.stringify(next)), pack };
       return { ok: true };
     },
+    work: [], off: () => false, worth: () => 0,
     ready: () => true, kin: a => kin[a] || [], eligible: (a, gate) => eligible(a, gate), closed: () => closed, leaveSeconds: () => leave,
     descOf: id => refs[id] || '', isTrader: d => d === TAILOR || d === SMITH, same: (a, b) => a === b, goods: (a, item) => form(a).pack[item] || 0,
     at: a => where[a] || null, outdoors: cell => cell === FIELD, nameOfCell: cell => cell === CAVE ? 'Redoran\'s Retreat' : '',

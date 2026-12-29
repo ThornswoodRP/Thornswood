@@ -1280,6 +1280,51 @@ if (block) {
     r.said[r.said.length - 1] === 'This chest is empty, and it will not fill again: this Legend was cleared.');
 }
 
+// #10544: a lost spell has one tome, in the end chest of a tier 4 or 5 place.
+// The ten here are the gamemode's own (progression.ts, LOST).
+if (block) {
+  const LOST = new Function('return ' + /var LOST = (\[[\s\S]*?\]);/.exec(src)[1])();
+  const DAY = 86400000, TOMB = '15254:Skyrim.esm', DEEP = '142f0:Dragonborn.esm';
+  let roll = 0;
+  const world = seed => {
+    const r = rig(function () { return roll; }, seed);
+    r.box.__thornswoodProgression = { LOST: LOST };
+    r.putActor(1, DEEP); r.putActor(2, TOMB);
+    [0x1301, 0x1302, 0x1303].forEach(id => r.putChest(id, 'TreasureChestLargeBoss'));
+    return r;
+  };
+  const lostIn = pile => (pile && pile.items || []).filter(it => it.lost);
+  let r = world();
+  const tomes = r.lostTomes(), isLost = new Set(tomes.map(t => t.desc));
+  yes('#10544 the ten lost spells have a tome each', LOST.length === 10 && tomes.length === 10 && LOST.every(n => tomes.some(t => t.spell === n)));
+  yes('#10544 none of them is in any tier\'s pile', [1, 2, 3, 4, 5].every(t => r.tomesFor(t).every(x => !isLost.has(x.desc))) && r.tomesFor(5).length > 30);
+  const first = lostIn(r.openChest(1, 0x1301));
+  yes('#10544 a tier 4 end chest can hold one', first.length === 1 && isLost.has(first[0].desc));
+  yes('#10544 a common chest never does', (() => { const c = world(); c.putChest(0x1310, 'TreasureChestLarge'); return !lostIn(c.openChest(1, 0x1310)).length; })());
+  yes('#10544 nor an end chest below tier 4', (() => { const c = world(); c.putActor(1, '371de:Skyrim.esm'); return !lostIn(c.openChest(1, 0x1301)).length; })());
+  roll = 0.15;
+  yes('#10544 the chance is one in ten at tier 4 and one in five at tier 5', (() => { const c = world(); return !lostIn(c.openChest(1, 0x1301)).length && lostIn(c.openChest(2, 0x1302)).length === 1; })());
+  roll = 0;
+  const second = lostIn(r.openChest(1, 0x1302));
+  yes('#10544 while it lies there no other chest holds the same one', second.length === 1 && second[0].desc !== first[0].desc);
+  const took = r.take(1, 'all', '');
+  yes('#10544 taking one says what it is', /is a lost spell: no school teaches it/.test(took.line));
+  const again = world(r.ledger());
+  again.clock(r.clock());
+  yes('#10544 a restart remembers which are out', !again.lostHidden(first[0].desc, r.clock()) && !again.lostHidden(second[0].desc, r.clock()));
+  r.advance(59 * DAY);
+  yes('#10544 59 days later it is still out', !r.lostHidden(second[0].desc, r.clock()));
+  r.lostKnown([second[0].lost], r.clock());
+  r.advance(59 * DAY);
+  yes('#10544 somebody who knows it being in the world starts the 60 days again', !r.lostHidden(second[0].desc, r.clock()));
+  r.advance(2 * DAY);
+  yes('#10544 and 60 days without one put it back in the chests', r.lostHidden(second[0].desc, r.clock()));
+  // The one nobody took goes back when its place opens again.
+  r.reopen(DEEP);
+  const refilled = lostIn(r.openChest(1, 0x1301));
+  yes('#10544 one left lying is in the chests again when its place opens again', refilled.length === 1 && r.ledger().entries['lost:' + refilled[0].desc.toLowerCase()].chest !== '');
+}
+
 // #10368: a chest that would pay you glows, for you alone, and one that would
 // not is dark. Redbelly Mine's tier 1 room and its tier 2 copy.
 if (block) {

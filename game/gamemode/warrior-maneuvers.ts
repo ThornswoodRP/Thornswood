@@ -911,6 +911,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   if (college && college.hit) {
     try { college.hit(targetId, aggressor, source); } catch (e) { log('college: the hit threw:', e); }
   }
+  // The last blow a body took and a healing spell on somebody hurt, for the
+  // traders' work for mages (#10545).
+  var work = globalThis.__thornswoodMageWork;
+  if (work) {
+    try { work.hit(targetId, aggressor, source); } catch (e) { log('mage work: the hit threw:', e); }
+  }
   // A healing spell landing on somebody's wounds (#1383), in the injury and
   // disease block. On its own, so none of the calls above can stop it.
   var hurt = globalThis.__thornswoodHurt;

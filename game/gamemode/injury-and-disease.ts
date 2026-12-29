@@ -1218,11 +1218,12 @@
   }
 
   function spellRank(source) {
-    var P = g.__thornswoodProgression;
+    var P = g.__thornswoodProgression, S = g.__thornswoodScrolls;
     var desc = (source && typeof source === 'object') ? String(source.desc || '') : String(source || '');
     if (!P || !P.spellByDesc || !desc) { return null; }
+    // A healing scroll mends as its spell does (#10537).
     var sp = null;
-    try { sp = P.spellByDesc(desc); } catch (e) { sp = null; }
+    try { sp = S ? S.bookSpell(desc) : P.spellByDesc(desc); } catch (e) { sp = null; }
     if (!sp || !has(HEALING, sp.name)) { return null; }
     return { name: sp.name, rank: sp.rank, self: HEALING[sp.name].self };
   }
@@ -3100,7 +3101,7 @@
     stageOf: stageOf, lines: lines, page: page, chanceFor: chanceFor,
     forNeeds: forNeeds, burntWear: burntWear, wound: wound, burning: burning, settleQuietFires: settleQuietFires,
     clearFireExposure: clearFireExposure,
-    healed: healed, mend: mend, cast: cast, hit: hit, swallowed: swallowed, rite: rite, bless: bless,
+    healed: healed, mend: mend, spellRank: spellRank, cast: cast, hit: hit, swallowed: swallowed, rite: rite, bless: bless,
     PLAGUE: PLAGUE, infect: infect, plagueOf: plagueOf,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, fellAway: fellAway, staffHeal: staffHeal,

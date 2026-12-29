@@ -1015,18 +1015,23 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   var mult = 1;
   try { mult = (pk && pk.cast) ? pk.cast(casterId, spell, asked) : 1; } catch (e) { log('perks: the cast threw:', e); }
   if (mult !== 1) { mp.set(casterId, 'spellCastDurationMult', mult); }
+  // Off a scroll it is the scroll that is named; these go by the spell on it (scrolls.ts, #10537).
+  var own = globalThis.__thornswoodScrolls.castId(spell);
   // A summoning cast makes its creature on the server (summons.ts, #9538).
   var sm = globalThis.__thornswoodSummons;
-  if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
+  if (sm) { try { sm.cast(casterId, own); } catch (e) { log('summons: the cast threw:', e); } }
   // What a mage casts in a dungeon is work when the place comes down (#10541).
   var mo = globalThis.__thornswoodMagicForOthers;
   if (mo) { try { mo.cast(casterId, spell); } catch (e) { log('magic for others: the cast threw:', e); } }
   // Alter Body and Gonar's Greed are the server's (#10549).
-  try { globalThis.__thornswoodDisguise.cast(casterId, spell); } catch (e) { log('disguise: the cast threw:', e); }
-  try { globalThis.__thornswoodDungeonLoot.greedCast(casterId, spell); } catch (e) { log('greed: the cast threw:', e); }
+  try { globalThis.__thornswoodDisguise.cast(casterId, own); } catch (e) { log('disguise: the cast threw:', e); }
+  try { globalThis.__thornswoodDungeonLoot.greedCast(casterId, own); } catch (e) { log('greed: the cast threw:', e); }
   // An enemy's cast that was asked for has come (npc-casting.ts, #10536), and
   // whoever cast is somebody an enemy may ward against.
   var nc = globalThis.__thornswoodNpcCasting;
   if (nc) { try { nc.casts(casterId, spell); } catch (e) { log('npc casting: the cast threw:', e); } }
+  // A job a trader has for a mage may ask for this one (#10545, mage-work.ts).
+  var work = globalThis.__thornswoodMageWork;
+  if (work) { try { work.cast(casterId, Number(spell) || 0); } catch (e) { log('mage work: the cast threw:', e); } }
 });
 

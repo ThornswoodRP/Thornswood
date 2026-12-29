@@ -51,6 +51,7 @@ not one of these. It pays nothing and moves no goods, and it is on
 
 - [What they are for](#what-they-are-for)
 - [Quests staff write](#quests-staff-write)
+- [Work for mages](#work-for-mages)
 - [Dungeon work](#dungeon-work)
 - [Who may take one](#who-may-take-one)
 - [The cooldown](#the-cooldown)
@@ -212,6 +213,44 @@ What each person holds is on their character, with their pack in one
 save. The engine is `game/gamemode/written-quests.ts`, the page's half on
 the server `game/gamemode/staff-quests.ts`, and the page
 `game/ui/thornswood-menu-quest-editor.js`.
+
+## Work for mages
+
+The guild's traders have 60 jobs only a mage can do: three for each
+school at each rank, spread over all ten holds (Patrick, 28 December
+2026, issue 10545). Each is on its own trader's card, for a Mage who
+holds that school at that rank. The steps are ones no staff quest has:
+
+| Step | It is done when |
+| --- | --- |
+| Write | they make a tome or a scroll of the school and rank asked at a writing desk while holding the job; the very ones they wrote are then handed over |
+| Cast | they cast the spell asked at the place, within about 30 m of it outdoors or anywhere in the room indoors; a scroll counts too |
+| Kill with a spell | the last blow on the creature was a spell of that school |
+| Kill with a creature you called | the last blow was from something they called up or raised |
+| Heal | a healing spell of theirs lands on somebody else who is hurt; each person counts once a day |
+
+A creature a spell made counts for no kill.
+
+| Rank | Gold |
+| --- | --- |
+| Novice | 15 |
+| Advanced | 35 |
+| Expert | 60 |
+| Master | 100 |
+
+A job for a tome or a scroll also pays what each piece is worth: the
+good's reward price, which staff set with `/book reward`
+([Commission pay](merchant-quest-catalogue.md#commission-pay)). A tome starts
+at 15, 30, 60 and 120 gold by rank, a scroll at 8, 15, 30 and 60. A job
+comes back a day after it is paid, and one account earns at most 150
+gold a day from all of them, what is held but not finished included. The
+worth of what they wrote is not in that count.
+
+Staff see the jobs on the Quests page under Magic and can turn each one
+off there. The jobs are in `game/data/mage-work.json`;
+`scripts/dev/Build-MerchantTables.js` makes the gamemode's table of
+them. They took the place of the five Master parcels that asked a mage
+for helmets, shields, armour and robes.
 
 ## Dungeon work
 

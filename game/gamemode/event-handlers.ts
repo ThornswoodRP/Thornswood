@@ -436,6 +436,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var written = globalThis.__thornswoodWrittenQuests;
       if (written) written.killed(written.near(killerId, actorId), written.victim(actorId));
     } catch (eWritten) { log('a staff quest kill could not be counted:', String(eWritten)); }
+    // A mage's own, by spell or by something they called (#10545).
+    try {
+      var mageWork = globalThis.__thornswoodMageWork;
+      if (mageWork) mageWork.slain(killerId, actorId);
+    } catch (eMage) { log('a kill for mage work could not be counted:', String(eMage)); }
   }
 
   /*

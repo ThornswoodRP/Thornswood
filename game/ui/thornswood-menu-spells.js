@@ -84,13 +84,14 @@
   function order(rows) { return rows.sort(function (a, b) { return !!a.why - !!b.why || at(a.rank) - at(b.rank); }); }
   function spells() {
     var c = S.character, mine = known(), all = book(), from = c.spellFrom || {}, have = Number(c.spellPoints) || 0;
+    var lost = list(K.tables().spells.lost);
     var schools = list(c.schools).concat(all.map(function (s) { return s.school; }).filter(function (s, i, a) {
       return a.indexOf(s) === i && list(c.schools).indexOf(s) < 0 && (c.ranks || {})[s];
     }));
     function holds(school) { return function (rank) { return all.some(function (s) { return s.school === school && s.rank === rank && mine[s.name]; }); }; }
     var got = all.filter(function (s) { return mine[s.name] && matches(s.name + ' ' + s.school); });
     var open = c.profession !== 'mage' ? [] : order(all.filter(function (s) {
-      return !mine[s.name] && schools.indexOf(s.school) >= 0 && matches(s.name + ' ' + s.school);
+      return !mine[s.name] && lost.indexOf(s.name) < 0 && schools.indexOf(s.school) >= 0 && matches(s.name + ' ' + s.school);
     }).map(function (s) {
       s.why = waits(s.rank, (c.ranks || {})[s.school] || 'novice', holds(s.school));
       return s;

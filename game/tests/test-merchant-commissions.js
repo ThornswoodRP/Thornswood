@@ -15,7 +15,7 @@ vm.createContext(fixtureContext);
 vm.runInContext(fs.readFileSync(ffile,'utf8').split('const roleMarket=')[0]+';this.fixture={memoryPurses,worldOf};',fixtureContext);
 const fixture=fixtureContext.fixture,catalog=require('../../game/data/merchant-traders.json'),tables=require('../../game/data/merchant-role-tables.json');
 const raw=copy(bundle.commissionRows()),source=require('../../game/data/merchant-quests.json').quests.concat(require('../../game/data/merchant-ranked-quests.json').quests);
-assert.equal(raw.length,242);
+assert.equal(raw.length,237);
 for(const defect of ['missing','empty','hash','substitution','definition','grandfather']) {
  const damaged=copy(raw);if(defect==='missing')damaged.pop();if(defect==='empty')damaged.length=0;
  if(defect==='hash')damaged[0].sourceHash='0'.repeat(64);

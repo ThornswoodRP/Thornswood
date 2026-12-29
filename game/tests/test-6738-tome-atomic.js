@@ -18,6 +18,11 @@ if (w.loaded()) {
   w.record(book, 'BOOK', { fields: [{ type: 'DATA', data: {
     bytes: [4, 0, 0, 0, 0, 0, 0, 0, 0xee, 2, 0, 0, 0, 0, 128, 63], refs: { 4: flames }
   } }] });
+  // Known before anybody is: what a tome teaches is read once a server run.
+  const fireboltBook = 'a26fd:Skyrim.esm';
+  w.record(fireboltBook, 'BOOK', { fields: [{ type: 'DATA', data: {
+    bytes: [4, 0, 0, 0, 0, 0, 0, 0, 0xee, 2, 0, 0, 0, 0, 128, 63], refs: { 4: P.SPELL_IDS.Firebolt }
+  } }] });
   function student(n) {
     const actor = w.person(0xff006770 + n, { profileId: 1000 + n, name: 'Learner ' + n });
     let s = P.pickClass(P.fresh(), 'miner').state;
@@ -184,10 +189,7 @@ if (w.loaded()) {
   try { C.writeState(tenth, C.stateOf(tenth)); } catch (_) { missingListRefused = true; }
   finally { box.mp.getActorLearnedSpells = fullList; }
   yes('a missing full-list binding refuses without a Papyrus fallback', missingListRefused);
-  const eleventh = student(10), fireboltBook = 'a26fd:Skyrim.esm';
-  w.record(fireboltBook, 'BOOK', { fields: [{ type: 'DATA', data: {
-    bytes: [4, 0, 0, 0, 0, 0, 0, 0, 0xee, 2, 0, 0, 0, 0, 128, 63], refs: { 4: P.SPELL_IDS.Firebolt }
-  } }] });
+  const eleventh = student(10);
   let latent = P.clone(C.stateOf(eleventh));
   latent.work.destruction = P.workNeeded(latent, 'destruction') - 1;
   latent.spellHistory.spells.push('Firebolt');

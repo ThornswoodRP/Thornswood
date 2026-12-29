@@ -126,9 +126,9 @@ Across the catalogue, every profession and every class has at least two
 distinct quests that explicitly require it. Higher rank satisfies a lower
 rank gate. Each profession half has at least one Master quest requiring
 mastery in that named half. Class Master work requires Master rank in that
-class and no profession half. Mage Master work requires at least one known
-Master spell of the named school, not merely a school selection or a tome
-in the pack. Each of the five schools has such work.
+class and no profession half. Mage work requires the named school at
+the job's rank, and Master work at least one known Master spell of it, not
+merely a school selection or a tome in the pack. Each of the five schools has three jobs at each rank ([work for mages](quests.md#work-for-mages)).
 
 The coverage check enumerates Warrior, Mage, Alchemist, Cook, Smith,
 Enchanter, Tailor and Woodworker; Hunter, Fisher, Gatherer, Miner and Farmer;

@@ -108,7 +108,8 @@ vm.runInContext(block('thornswood written quests').replace("typeof mp === 'undef
   let disk = null;
   const make = box.__thornswoodWrittenQuestsCreate, tests = {};
   const theBook = make.book({ log() {}, read: () => disk, write: t => { disk = t; }, value: d => THINGS.filter(t => t.desc === d)[0].value });
-  const quests = make.quests({ book: theBook, log() {}, goldDesc: 'f:Skyrim.esm', now: () => 1, load: a => tests[a] || null, commit: (a, e, n) => { tests[a] = n; return { ok: true }; }, identity: a => 'who' + a, ready: () => true,
+  const quests = make.quests({ book: theBook, log() {}, goldDesc: 'f:Skyrim.esm', now: () => 1, off: () => false, worth: () => 0,
+    work: JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'gamemode-tables', 'MAGE_WORK.json'), 'utf8')), load: a => tests[a] || null, commit: (a, e, n) => { tests[a] = n; return { ok: true }; }, identity: a => 'who' + a, ready: () => true,
     kin: () => [], eligible: () => ({ ok: true }), closed: () => !set.on, leaveSeconds: () => 0, descOf: id => nameOfId[id] || '', isTrader: d => !!TRADERS[d], same: (a, b) => a === b, goods: () => 0, at: () => null,
     outdoors: () => false, nameOfCell: () => '', locationOf: () => null, mark: () => null, say() {}, changed() {} });
   quests.creatures = () => [{ name: 'Any Bandit', match: { any: 'Bandit', family: 'person' } }, { name: 'Bandit', match: { name: 'Bandit' } }];
@@ -175,10 +176,17 @@ yes('losing the permission shuts the page within a second', props['12thornswoodS
 
 // --------------------------------------------------------------- the quests --
 v = quests(102, 'view');
-yes('a Loremaster sees every guild quest', v.rows.length === 1 + table('MERCHANT_COMMISSION_ROWS').length && v.council === false && v.traders.length === 60);
+yes('a Loremaster sees every guild quest', v.rows.length === 1 + table('MERCHANT_COMMISSION_ROWS').length + table('MAGE_WORK').length && v.council === false && v.traders.length === 60);
 yes('each with who gives it and who it is for', v.rows.every(r => r.by && r.who && (r.gold === null || Number.isInteger(r.gold))));
 v = quests(102, 'edit', 'cook-01');
 yes('a job from the game\'s files opens to read', v.quest.own === false && v.quest.pay.max === 150 && v.quest.rank === 'novice' && v.quest.gateKey === 'prof:warrior');
+{
+  // A trader's work for a mage (#10545): read, and turned off, and never edited.
+  const id = 'm-destruction-expert-3', q = quests(102, 'edit', id).quest;
+  yes('a mage\'s job opens to read, with its steps in words and what it pays beside its gold', q.own === false && q.gateKey === 'school:destruction' && q.rank === 'expert' && !q.steps.length &&
+    q.does.join('|') === 'Write 1 Expert Destruction tome at a writing desk|Bring 1 Expert Destruction tome to the Enchanter, Dawnstar' && q.more === 'what the Expert Destruction tome is worth');
+  yes('and is turned off, and on', quests(102, 'on', [id, 0, false]).rows.filter(r => r.id === id)[0].state === 'off' && quests(102, 'on', [id, 0, true]).quest.on === true);
+}
 yes('its kill pay is set', quests(102, 'pay', ['cook-01', 35]).ok && pay['cook-01'] === 35 && !quests(102, 'pay', ['cook-01', 999]).ok);
 yes('and it is turned off, and on', quests(102, 'on', ['cook-01', 0, false]).rows.filter(r => r.id === 'cook-01')[0].state === 'off' && quests(102, 'on', ['cook-01', 0, true]).quest.on === true);
 quests(102, 'set', ['mode', 'live']); quests(102, 'set', ['leave', 5400]); v = quests(102, 'set', ['all', 'off']);

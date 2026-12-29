@@ -70,7 +70,7 @@ const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'ei
 const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 const inWords = (n) => n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? '-' + ones[n % 10] : '');
 check('3. every commission\'s work line gives each good\'s count in words', () => {
-  assert.equal(ranked.length, 232);
+  assert.equal(ranked.length, 227);
   const short = [];
   for (const row of ranked) {
     const text = row.text.toLowerCase();

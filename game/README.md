@@ -143,6 +143,8 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `mod-settings.json` | by hand |
 | `mod-goods.json` | by hand (the goods of a mod that are made here though it has no recipe for them) |
 | `mod-tomes.json` | by hand (the tomes of a mod's spells, read from its plugin on the box) |
+| `scrolls.json` | by hand (the scrolls of the College's spells, read from the plugins on the box) |
+| `mage-work.json` | by hand (the traders' work for mages, checked by `scripts\dev\MageWorkSources.js`) |
 | `pets.json` | by hand |
 | `property-word.json` | by hand |
 | `quest-content.json` | by hand |

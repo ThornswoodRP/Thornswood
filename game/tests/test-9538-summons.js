@@ -42,7 +42,7 @@ yes('summons.ts is built into the gamemode, after the NPC startup it uses',
   JSON.stringify(list.slice(-6)));
 const perks = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'skill-perks.ts'), 'utf8');
 yes('mp.onSpellCast hands every accepted cast to the summons block',
-  /mp\.onSpellCast = guard\('onSpellCast'[\s\S]*?__thornswoodSummons[\s\S]*?sm\.cast\(casterId, spell\)[\s\S]*?\n\}\);/.test(perks));
+  /mp\.onSpellCast = guard\('onSpellCast'[\s\S]*?__thornswoodSummons[\s\S]*?sm\.cast\(casterId, own\)[\s\S]*?\n\}\);/.test(perks));
 
 function u32(n) { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0, 0); return b; }
 function mgefData(archetype, assoc) {

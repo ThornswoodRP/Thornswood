@@ -67,8 +67,8 @@
         if (seconds < 0 || seconds > 604800) return said('Write the wait as hours:minutes, up to 168:00.', 'no');
         wait = null; send('set', ['leave', seconds]);
       }))]);
-    var kinds = [['all', 'All'], ['kill', 'Kill'], ['bring', 'Bring'], ['own', 'Written by staff'], ['waits', 'Waits for Council'], ['off', 'Off']];
-    var chips = K.chips(kinds.filter(function (k) { return ['own', 'waits'].indexOf(k[0]) < 0 || count(k[0]); }).map(function (k) { return [k[0], k[1] + ', ' + count(k[0])]; }), filter,
+    var kinds = [['all', 'All'], ['kill', 'Kill'], ['bring', 'Bring'], ['magic', 'Magic'], ['own', 'Written by staff'], ['waits', 'Waits for Council'], ['off', 'Off']];
+    var chips = K.chips(kinds.filter(function (k) { return ['magic', 'own', 'waits'].indexOf(k[0]) < 0 || count(k[0]); }).map(function (k) { return [k[0], k[1] + ', ' + count(k[0])]; }), filter,
       function (key) { filter = key; again(); });
     var q = words.trim().toLowerCase();
     var rows = data.rows.filter(function (r) { return fits(r, filter) && (!q || [r.name, r.by, r.who].join(' ').toLowerCase().indexOf(q) >= 0); });
@@ -216,15 +216,15 @@
       K.press('Copy to a new quest', function () { start(quest); })),
     K.beside({wide: 1.5, parts: [
       fields([['Text', quest.text], ['Given by', quest.giverName], ['For', (gate ? gate.label : '') + (quest.rank ? ', ' + (quest.rank === 'master' ? 'Master' : K.cap(quest.rank) + ' and up') : '')]]),
-      quest.steps.length ? [K.heading('Steps'), quest.steps.map(function (s, i) {
-        return K.box('quest-step', [el('span', 'quest-nth', String(i + 1)), 'Bring ' + K.number(s.count) + ' ' + s.name]);
+      quest.steps.length || quest.does ? [K.heading('Steps'), (quest.does || quest.steps.map(function (s) { return 'Bring ' + K.number(s.count) + ' ' + s.name; })).map(function (words, i) {
+        return K.box('quest-step', [el('span', 'quest-nth', String(i + 1)), words]);
       })] : ''
     ]}, [
       K.heading('Reward'),
       K.pairs([['Gold', quest.pay ? [numberBox('Gold', gold, function (v) { gold = v; }, 74), ' ', K.press('Save', function () {
         if (gold < quest.pay.min || gold > quest.pay.max) return said('This job pays ' + K.number(quest.pay.min) + ' to ' + K.number(quest.pay.max) + ' gold.', 'no');
         send('pay', [quest.id, gold]);
-      }, 'primary')] : quest.gold === null ? el('span', 'bad', 'No pay set') : K.number(quest.gold)], ['Again after', quest.hours ? quest.hours + ' hours' : 'Once']]),
+      }, 'primary')] : quest.gold === null ? el('span', 'bad', 'No pay set') : K.number(quest.gold) + (quest.more ? ', and ' + quest.more : '')], ['Again after', quest.hours ? quest.hours + ' hours' : 'Once']]),
       taken(quest)
     ]));
   }

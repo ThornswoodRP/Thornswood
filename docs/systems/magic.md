@@ -15,9 +15,11 @@ still has to be in this book.
 
 - [Who may cast](#who-may-cast)
 - [Learning a spell](#learning-a-spell)
+- [Lost spells](#lost-spells)
 - [What a rank takes off](#what-a-rank-takes-off)
 - [Summons, the raised dead and bound weapons](#summons-the-raised-dead-and-bound-weapons)
 - [What counts as work](#what-counts-as-work)
+- [Scrolls](#scrolls)
 - [Frost](#frost)
 - [Armour spells](#armour-spells)
 - [A semester](#a-semester)
@@ -78,6 +80,32 @@ spell is learned. Reading the tome is the other door. That book is
 already in hand, so reading it does not ask for a second copy. The
 spell one rank below is still required.
 
+## Lost spells
+
+Ten spells are in no school's list. The spell book in the Esc menu
+marks them as lost, and nobody learns one there, tome in the pack or
+not (Patrick, 27 December 2026, issue 10544):
+
+| School | Lost spells |
+| --- | --- |
+| Destruction | Black Winter, Lightning Fury |
+| Restoration | Splendor, Purifying Dawn |
+| Alteration | Mass Paralysis, Selyn's Mist Slippers |
+| Conjuration | Dead Thrall, Daedric Thrall |
+| Illusion | Death Howl, Shadow Weave |
+
+Each has one tome in the world. It turns up in the end chest of a tier
+4 or 5 place ([Dungeon loot](dungeon-loot.md)). Whoever finds it can
+keep it, sell it or read it. Reading it asks for what any tome asks for: a
+spell point, the rank, and a spell of that school one rank down. A
+mage who has learned a lost spell can write its tome and its scroll,
+where it has one, at the writing desk, and hand it on. A mage who has
+not learned it cannot.
+
+When nobody who knows the spell has been in the world for 60 days, its
+tome is in a chest again. Somebody who knew one of the ten before they
+were lost keeps it.
+
 ## What a rank takes off
 
 A rank in a school makes that school's spells cheaper and never
@@ -115,9 +143,28 @@ College part of Spells and recipes in the Esc menu. It lists the spells
 you know that they could learn now. They accept or refuse on the
 prompt, and it costs them a spell point like any other spell. A master
 spell is still learned from its tome, and so is every spell of somebody
-a master took on.
+a master took on. A [lost spell](#lost-spells) is not taught at all.
 
 Staff set all of these numbers on the XP page.
+
+## Scrolls
+
+A scroll does what its spell does, once, and is used up. It asks for no
+robe, no rank and no spell point. A Mage writes them at the writing
+desk ([Mage](professions/mage.md#writing-scrolls)) and anybody may
+carry, sell or give them (Patrick, 27 December 2026, issue 10537).
+
+Anybody can read a Novice or an Advanced scroll. Only a Mage reads an
+Expert or a Master one, of any school, their own or not. For somebody else
+it stays in the pack and a line says why.
+
+A scroll of a healing spell closes wounds as the spell does
+([Injury](injury.md)), and one that raises the dead leaves a person's body
+down.
+
+A spell with no scroll in the game's files or Odin's has none here:
+the streams, the healing spells you hold, the wards and the bound weapons
+among them.
 
 ## Frost
 
@@ -265,11 +312,14 @@ Apocalypse and Triumvirate left the collection on 20 December 2026, and
 22 of the lists' first 29 spells went with them. Patrick decided on 23
 December that 18 of Odin's spells move out of the College book into the
 three lists, picked by name and theme. Their tomes are not written at
-the writing desk and are not in the dungeon pile.
+the writing desk and are not in the dungeon pile. Two of the 18, Shadow
+Weave and Daedric Thrall, are on his later list of ten lost spells (27
+December), so they are [lost spells](#lost-spells) and in no faction's
+list. There are no scrolls of the other sixteen.
 
 The Volkihar Clan: Black Hand, Enervate, Conjure Boneman, Conjure
 Mistman, Conjure Wrathman, Energy Leech, Strength Leech, Soul Harvest,
-Shadow Weave, Conjure Dread Shade and Shadow Legion.
+Conjure Dread Shade and Shadow Legion.
 
 The Forsworn: Viperbolt, Spider Touch, Web, Exhume Wolf, Conjure Ursine
 Familiar, Troll's Blood, Poison Strikes and Poison Nova.
@@ -280,9 +330,8 @@ through the Faction Leader application as Other, with the Leader role
 Daedric Cults Leader. Until somebody holds that role nobody is a member,
 and their list is learned by nobody.
 
-The Daedric Cults: Conjure Clannfear, Conjure Daedroth, Daedric Thrall,
-Conjure Gloom Wraith, Conjure Houndmaster, Destroy Living and Soul
-Shroud.
+The Daedric Cults: Conjure Clannfear, Conjure Daedroth, Conjure Gloom
+Wraith, Conjure Houndmaster, Destroy Living and Soul Shroud.
 
 ## Two rituals
 

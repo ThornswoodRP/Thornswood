@@ -29379,6 +29379,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var written = globalThis.__thornswoodWrittenQuests;
       if (written) written.killed(written.near(killerId, actorId), written.victim(actorId));
     } catch (eWritten) { log('a staff quest kill could not be counted:', String(eWritten)); }
+    // A mage's own, by spell or by something they called (#10545).
+    try {
+      var mageWork = globalThis.__thornswoodMageWork;
+      if (mageWork) mageWork.slain(killerId, actorId);
+    } catch (eMage) { log('a kill for mage work could not be counted:', String(eMage)); }
   }
 
   /*
@@ -34993,7 +34998,8 @@ function craftAnswer(actorId, row) {
 
 
   /*
-    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672). Patrick, 26 October: a
+    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672), AND SO IS A SCROLL
+    (#10537). Patrick, 26 October: a
     Mage writes tomes of their own school at the writing desk, up to their rank
     in that school, and nobody else does. A tome row's half is its spell's
     school and its rank the spell's rank in the College's book. canWork alone
@@ -35010,8 +35016,8 @@ function craftAnswer(actorId, row) {
       return out;
     }
     if ((s.schools || []).indexOf(half) === -1) {
-      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes the tomes of their own ' +
-                    'schools only. ' + halfName + ' is not one of yours.';
+      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes only in their own ' +
+                    'schools. ' + halfName + ' is not one of yours.';
       return out;
     }
     if (!P.canWork(s, half, rank)) {
@@ -35019,6 +35025,13 @@ function craftAnswer(actorId, row) {
       out.refusal = made + ' is ' + word(rank) + ' ' + halfName + ' work' +
                     (have ? ', and you are ' + word(have) + ' in ' + halfName : '') +
                     '. Rank comes from doing the work.';
+      return out;
+    }
+    // A lost spell is written down only by a Mage who knows it (#10544).
+    const writings = globalThis.__thornswoodScrolls;
+    const unknown = P.LOST.length && writings ? P.lostRefusal(s, writings.spellWritten(row)) : '';
+    if (unknown) {
+      out.refusal = unknown;
       return out;
     }
     out.credit = half;
@@ -36410,7 +36423,7 @@ function recipeMetadataRefusal(desc) {
 */
 const CRAFT_WORK_MS = { small: 1000, medium: 5000, large: 15000 };
 const CRAFT_SIZE_BY_FAMILY = {
-  'Arrows and bolts': 'small', 'Ingots': 'small', 'Leather': 'small', 'Ingredients': 'small', 'Books': 'small',
+  'Arrows and bolts': 'small', 'Ingots': 'small', 'Leather': 'small', 'Ingredients': 'small', 'Books': 'small', 'Scrolls': 'small',
   'Bread': 'small', 'Cheese': 'small', 'Chowders': 'small', 'Crab dishes': 'small', 'Desserts': 'small',
   'Fish dishes': 'small', 'Meat dishes': 'small', 'Other food and drink': 'small', 'Soups': 'small',
   'Stews': 'small', 'Vegetable dishes': 'small',
@@ -36790,15 +36803,17 @@ mp.onCraft = guard('onCraft', function (actorId, craftedItemBaseId, count, recip
     const answer = asked.apply(this, arguments);
     if (answer === false) { return answer; }
     const e = globalThis.__thornswoodEconomy;
-    if (!e || typeof e.note !== 'function') { return answer; }
+    const work = globalThis.__thornswoodMageWork;
     try {
       let out = null;
       try { out = mp.get(actorId, 'craftOutput'); } catch (err) { out = null; }
       const base = out && out.baseId > 0 ? out.baseId : craftedItemBaseId;
       const made = out && out.count > 0 ? out.count : count;
-      e.note('crafted', actorId, Number(base) || 0, Number(made) || 0);
+      if (e && typeof e.note === 'function') { e.note('crafted', actorId, Number(base) || 0, Number(made) || 0); }
+      // A tome or a scroll may be what a trader asked a mage for (#10545).
+      if (work) { work.wrote(actorId, Number(base) || 0, Number(made) || 0); }
     } catch (err) {
-      log('the hold economy could not count a craft of', String(craftedItemBaseId) + ':', err);
+      log('the hold economy and the mage work could not count a craft of', String(craftedItemBaseId) + ':', err);
     }
     return answer;
   };
@@ -42412,13 +42427,13 @@ log('gamemode loaded:',
       novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
       advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Entropic Armor', 'Conjure Sanctified Wraith'],
       expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Entropic Power'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
     },
     illusion: {
       novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
       expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Wizard Rend'],
-      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty']
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
     }
   };
 
@@ -42437,6 +42452,34 @@ log('gamemode loaded:',
     treats a name that is not in it as "not yet".
   */
   var SPELL_IDS = table('SPELL_IDS');
+
+  /*
+    THE LOST SPELLS (#10544). Patrick, 27 December 2026, on his page: "Ten
+    strong ones leave the list. Each has one tome in the world, in a tier 4 or
+    5 chest. Whoever learns it can write more tomes of it, and decides who
+    gets one", and "If the last one who knows it leaves for 60 days, the tome
+    goes back into a chest."
+
+    A lost spell keeps its school and rank in SPELLS, so whoever knows it
+    keeps it and reading its tome asks the same three gates. What changes:
+      the panel      never offers it and pickSpell refuses it: only a tome
+                     teaches it
+      the desk       its tome and its scroll are written only by a Mage who
+                     knows it (lostRefusal, asked by craftAnswer)
+      the dungeons   its tome is in no pile; the one is placed, watched and
+                     put back by the dungeon loot block (lostFor, there)
+    None of them has a staff, or an Enchanter would unlock it with a point.
+    game/ui/thornswood-skills.js has the same names;
+    game/tests/test-10537-scrolls.js holds the two together.
+  */
+  var LOST = ['Black Winter', 'Lightning Fury', 'Splendor', 'Purifying Dawn', 'Mass Paralysis',
+    'Selyn\'s Mist Slippers', 'Dead Thrall', 'Daedric Thrall', 'Death Howl', 'Shadow Weave'];
+  function isLost(name) { return LOST.indexOf(name) >= 0; }
+  /** Why this character cannot write a tome or a scroll of a spell, or ''. */
+  function lostRefusal(state, name) {
+    if (!isLost(name) || knowsSpell(state, name)) { return ''; }
+    return name + ' is a lost spell, and only a Mage who knows it can write it down.';
+  }
 
   /*
     MAGIC OUTSIDE THE COLLEGE (#8583). Patrick, 13 December 2026, on his
@@ -42474,7 +42517,10 @@ log('gamemode loaded:',
     December 2026, on his page (q-9569-tradition-spells, A): 18 of Odin's
     spells move out of the College book into the three lists, picked by name
     and theme, and are taught only here: their tomes leave the writing desk
-    (game/data/mod-tomes.json) and the dungeon pile with them.
+    (game/data/mod-tomes.json) and the dungeon pile with them. Two of the 18,
+    Shadow Weave and Daedric Thrall, he then picked as lost spells (27
+    December 2026, q-mag-lost-ten, A), so they are in LOST above and in no
+    faction's list.
   */
   var TRADITIONS = {
     volkihar: {
@@ -42488,7 +42534,6 @@ log('gamemode loaded:',
         'Energy Leech': '261204:Odin - Skyrim Magic Overhaul.esp',
         'Strength Leech': '261205:Odin - Skyrim Magic Overhaul.esp',
         'Soul Harvest': '1afd1f:Odin - Skyrim Magic Overhaul.esp',
-        'Shadow Weave': '3e615:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Dread Shade': '1afd22:Odin - Skyrim Magic Overhaul.esp',
         'Shadow Legion': '21a2f8:Odin - Skyrim Magic Overhaul.esp'
       }
@@ -42511,7 +42556,6 @@ log('gamemode loaded:',
       tomes: {
         'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
-        'Daedric Thrall': '1afd1c:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Gloom Wraith': 'd4351:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Houndmaster': '1afd1b:Odin - Skyrim Magic Overhaul.esp',
         'Destroy Living': '3eb82:Odin - Skyrim Magic Overhaul.esp',
@@ -43172,7 +43216,7 @@ log('gamemode loaded:',
 
   var TABLE = { ranks: RANKS, classes: CLASSES, schools: SCHOOLS,
                 professions: PROFESSIONS, tree: TREE, limits: LIMITS,
-                spells: SPELLS, tuning: TUNING, rpOnly: RP_ONLY };
+                spells: SPELLS, lost: LOST, tuning: TUNING, rpOnly: RP_ONLY };
 
   var FISHING_OFF = 'The fishing plugin is not in this load order.';
   var UNLOCKS = {
@@ -44406,6 +44450,9 @@ log('gamemode loaded:',
       return no(spell.school + ' is not one of your schools');
     }
     if (knowsSpell(s, spell.name)) { return no('you already know that one'); }
+    if (isLost(spell.name)) {
+      return no(spell.name + ' is a lost spell: nobody teaches it, and only reading its tome does');
+    }
     if (spellPoints(s) <= 0) { return no('no spell point to spend'); }
 
     var have = rankOf(s, spell.school);
@@ -44991,7 +45038,7 @@ log('gamemode loaded:',
     nextRank: nextRank, rankOf: rankOf, treeApplies: treeApplies, cheaperOf: cheaperOf,
     has: own,
     pickSpell: pickSpell, teachSpell: teachSpell, teachable: teachable, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
-    knowsSpell: knowsSpell, schoolsOf: schoolsOf,
+    knowsSpell: knowsSpell, schoolsOf: schoolsOf, LOST: LOST, isLost: isLost, lostRefusal: lostRefusal,
     rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
     TRADITIONS: TRADITIONS, setTraditionReader: setTraditionReader, traditionSpell: traditionSpell,
     traditionSpells: traditionSpells, traditionName: traditionName,
@@ -66425,6 +66472,7 @@ module.exports = {
   var TIER1_RUNS = 3;
   var RUNS_KEY = /^runs:[0-9a-f]{1,8}$/;
   var UNIQUE_KEY = /^unique:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
+  var LOST_KEY = /^lost:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var GOLD_DESC = 'f:Skyrim.esm';
   var PINEWATCH_CABIN = '1522f:skyrim.esm';
   var PINEWATCH_CUPBOARD = '7861a:skyrim.esm';
@@ -66501,6 +66549,11 @@ module.exports = {
         if(UNIQUE_KEY.test(key)) {
           if(!saved || saved.kind!=='unique' || !Number.isInteger(saved.actor) || saved.actor<0 ||
             !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.place!=='string') throw new Error('Invalid one-of-a-kind holder');
+          continue;
+        }
+        // Where the tome of a lost spell is (#10544).
+        if(LOST_KEY.test(key)) {
+          if(!saved || saved.kind!=='lost' || !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.chest!=='string') throw new Error('Invalid lost tome');
           continue;
         }
         // A body is kept by its place in a plugin, or a world event's member by its slot (bodyKey). A chest
@@ -67132,8 +67185,10 @@ module.exports = {
       { desc: '261217:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Purifying Dawn' },
       { desc: '261214:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Splendor' },
       { desc: '89704:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Mass Haste' },
+      { desc: '1afd1c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Daedric Thrall' },
       { desc: '238980:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Death Howl' },
-      { desc: '3e610:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Elevram\'s Sty' }
+      { desc: '3e610:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Elevram\'s Sty' },
+      { desc: '3e615:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shadow Weave' }
     ]
   };
 
@@ -67334,11 +67389,94 @@ module.exports = {
     return out;
   }
 
+  /*
+    THE LOST TOMES (#10544). Patrick, 27 December 2026, on his page: "Ten
+    strong ones leave the list. Each has one tome in the world, in a tier 4 or
+    5 chest", and "If the last one who knows it leaves for 60 days, the tome
+    goes back into a chest." The ten are LOST in progression.ts, and their
+    tomes are in no pile: tomePile leaves them out.
+
+    WHICH CHEST. The end chest of a tier 4 or 5 place, at LOST_CHANCE each
+    time it fills, holds one of the lost tomes nobody has, any of them alike.
+    Which place that is, is settled when the chest fills and not before: the
+    places rest and wake by turns and a few have no end chest, so a tome put
+    down in a place by name could lie where nobody can get to it.
+
+    WHERE EACH TOME IS is one entry in this ledger, saved in the same write as
+    the chest that gives it: chest is the end chest it lies in and at when
+    that chest filled; once it is taken chest is '' and at is the last time
+    the tome changed hands here or somebody who knows the spell was in the
+    world (lostKnown). A tome is in the world's chests again when there is no
+    entry, when the place it lay in opened again without it being taken, and
+    LOST_DAYS after at.
+  */
+  var LOST_CHANCE = { 1: 0, 2: 0, 3: 0, 4: 0.10, 5: 0.20 };
+  var LOST_DAYS = 60;
+  function lostSpells() {
+    var P = g.__thornswoodProgression;
+    return (P && P.LOST) || [];
+  }
+  function lostName(tomeName) {
+    var name = String(tomeName).replace(/^Spell Tome: /, '');
+    return lostSpells().indexOf(name) >= 0 ? name : '';
+  }
+  function tomePile(rank) {
+    var list = TOMES[rank] || [];
+    return lostSpells().length ? list.filter(function (book) { return !lostName(book.name); }) : list;
+  }
+  /* The tomes of the lost spells: { desc, name, spell }. */
+  function lostTomes() {
+    var out = [];
+    Object.keys(TOMES).forEach(function (rank) {
+      TOMES[rank].forEach(function (book) {
+        var spell = lostName(book.name);
+        if (spell) out.push({ desc: book.desc, name: book.name, spell: spell });
+      });
+    });
+    return out;
+  }
+  function lostKey(desc) { return 'lost:' + String(desc).toLowerCase(); }
+  /* Whether a lost tome is still in the world's chests at now. */
+  function lostHidden(desc, now) {
+    var rec = ledger.entries[lostKey(desc)];
+    if (!rec) return true;
+    if (!rec.chest) return now - rec.at > LOST_DAYS * 86400000;
+    var pile = ledger.entries[rec.chest];
+    return !pile || pile.at !== rec.at;
+  }
+  /* The lost tome this end chest holds as it fills, or null. */
+  function lostFor(tier, now, rng) {
+    if (!lostSpells().length || !(rng() < LOST_CHANCE[tier])) return null;
+    var hidden = lostTomes().filter(function (book) { return lostHidden(book.desc, now); });
+    return hidden.length ? hidden[Math.floor(rng() * hidden.length)] : null;
+  }
+  /*
+    Who is in the world knows these spells (names): their tomes are not lost
+    while they are about. Written at most once an hour a tome.
+  */
+  function lostKnown(names, now) {
+    if (!active || !ledger) return;
+    var stale = lostTomes().filter(function (book) {
+      var rec = ledger.entries[lostKey(book.desc)];
+      return names.indexOf(book.spell) >= 0 && !(rec && !rec.chest && now - rec.at < 3600000);
+    });
+    if (!stale.length) return;
+    var next = JSON.parse(JSON.stringify(ledger));
+    stale.forEach(function (book) {
+      var rec = next.entries[lostKey(book.desc)];
+      // One lying in a chest stays there for whoever opens it.
+      if (rec && rec.chest && !lostHidden(book.desc, now)) return;
+      next.entries[lostKey(book.desc)] = { kind: 'lost', at: now, chest: '' };
+    });
+    storage.save(next);
+    ledger = next;
+  }
+
   function tomesFor(tier) {
     var ranks = ranksFor(tier);
     var out = [];
     for (var i = 0; i < ranks.length; i++) {
-      var list = TOMES[ranks[i]] || [];
+      var list = tomePile(ranks[i]);
       for (var j = 0; j < list.length; j++) {
         out.push({ desc: list[j].desc, name: list[j].name, rank: ranks[i] });
       }
@@ -67375,7 +67513,7 @@ module.exports = {
       return { weight: row[1], rank: row[0] };
     }), rng);
     if (!rank) return false;
-    var books = TOMES[rank.rank] || [];
+    var books = tomePile(rank.rank);
     if (!books.length) return false;
     var book = books[Math.floor(rng() * books.length)];
     items.push({
@@ -67946,6 +68084,12 @@ module.exports = {
       var held = next.entries[uniqueKey(it.desc)];
       if (held && held.kind === 'unique') held.actor = Number(actorId) >>> 0;
     });
+    var lost = null;
+    gone.forEach(function (it) {
+      if (!it.lost) return;
+      lost = it;
+      next.entries[lostKey(it.desc)] = { kind: 'lost', at: Date.now(), chest: '' };
+    });
     // Reserve durably before touching inventory: an uncertain write is never replayed.
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] take reservation failed: ' + error);
@@ -67970,9 +68114,11 @@ module.exports = {
       if (onward) line += ' ' + onward;
     }
     if (unique) line += ' There is only one ' + unique.name + ' in the world, and nobody will find another.';
+    if (lost) line += ' ' + lost.lost + ' is a lost spell: no school teaches it, and only a Mage who has learned it can write it down.';
     try {
       console.log('[dungeon] ' + Number(actorId).toString(16) + ' took ' + gold + ' gold and ' + gone.length + ' item(s) from ' + look.key +
-        (unique ? ', ' + unique.name + ' (' + unique.desc + ') among them' : ''));
+        (unique ? ', ' + unique.name + ' (' + unique.desc + ') among them' : '') +
+        (lost ? ', ' + lost.name + ' (' + lost.desc + ', a lost spell) among them' : ''));
     } catch (e9) { /* logging is not the pay */ }
     var after = leftOf(ledger.entries[look.key]);
     if (isEmpty(after)) return { line: line, close: true, gold: gold, items: gone };
@@ -68156,12 +68302,19 @@ module.exports = {
       rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
         exclusive: false, rank: '', unique: true, say: unique.say });
     }
+    // And, at tier 4 and 5, a lost spell's tome now and then (#10544).
+    var lost = boss && !cabinReward && !bronze && !chest.event ? lostFor(tier, now, Math.random) : null;
+    if (lost) {
+      rolled.items.push({ desc: lost.desc, name: lost.name, plural: lost.name, count: 1,
+        exclusive: false, rank: 'lost', lost: lost.spell });
+    }
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,
       left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},cell:cell.toLowerCase()};
     if (chest.event) next.entries[reference].event = chest.event.event;
     // Made, and nobody holds it until somebody takes it (actor 0).
     if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
+    if (lost) next.entries[lostKey(lost.desc)] = { kind: 'lost', at: now, chest: reference };
     // Reserve durably before anybody can take from it. The ledger is the
     // only record that a chest rolled, so a fault cannot roll it twice.
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
@@ -68173,7 +68326,8 @@ module.exports = {
     showList(actorId, look, leftOf(next.entries[reference]));
     if (chest.event && chest.event.last) g.__thornswoodWorldEvents.chestOpened(chest.event.event, actorId);
     try {
-      console.log('[dungeon] tier ' + tier + ' rolled ' + rolled.gold + ' gold in ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ')' : ''));
+      console.log('[dungeon] tier ' + tier + ' rolled ' + rolled.gold + ' gold in ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ')' : '') +
+        (lost ? ' and holds ' + lost.name + ' (' + lost.desc + '), a lost spell' : ''));
     } catch (e7) { /* logging is not the roll */ }
     return rolled;
   }
@@ -68309,7 +68463,7 @@ module.exports = {
       if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2 &&
         (fit ? fitsBody(GOODS[i], fit) : inTheme(GOODS[i], 'general'))) out.push(GOODS[i]);
     }
-    var books = includeTomes && (!fit || fit.books) ? TOMES.novice || [] : [];
+    var books = includeTomes && (!fit || fit.books) ? tomePile('novice') : [];
     for (i = 0; i < books.length; i++) {
       out.push({
         desc: books[i].desc, name: books[i].name, plural: books[i].name,
@@ -68322,7 +68476,7 @@ module.exports = {
   function rarePile(includeTomes, kind) {
     var fit = bodyGoods(kind);
     var out = [];
-    var books = includeTomes && (!fit || fit.books) ? TOMES.master || [] : [];
+    var books = includeTomes && (!fit || fit.books) ? tomePile('master') : [];
     var i;
     for (i = 0; i < books.length; i++) {
       out.push({
@@ -68949,7 +69103,7 @@ module.exports = {
         if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
         return;
       }
-      if (!e || key === 'runes' || e.kind === 'body') return;
+      if (!e || key === 'runes' || e.kind === 'body' || e.kind === 'lost') return;
       if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
     });
     if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
@@ -69016,6 +69170,11 @@ module.exports = {
     isBoss: isBoss,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
+    LOST_CHANCE: LOST_CHANCE,
+    LOST_DAYS: LOST_DAYS,
+    lostTomes: lostTomes,
+    lostHidden: lostHidden,
+    lostKnown: lostKnown,
     onDeath: onDeath,
     onBody: onBody,
     greed: greed, greedCast: greedCast,
@@ -84753,19 +84912,24 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   var mult = 1;
   try { mult = (pk && pk.cast) ? pk.cast(casterId, spell, asked) : 1; } catch (e) { log('perks: the cast threw:', e); }
   if (mult !== 1) { mp.set(casterId, 'spellCastDurationMult', mult); }
+  // Off a scroll it is the scroll that is named; these go by the spell on it (scrolls.ts, #10537).
+  var own = globalThis.__thornswoodScrolls.castId(spell);
   // A summoning cast makes its creature on the server (summons.ts, #9538).
   var sm = globalThis.__thornswoodSummons;
-  if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
+  if (sm) { try { sm.cast(casterId, own); } catch (e) { log('summons: the cast threw:', e); } }
   // What a mage casts in a dungeon is work when the place comes down (#10541).
   var mo = globalThis.__thornswoodMagicForOthers;
   if (mo) { try { mo.cast(casterId, spell); } catch (e) { log('magic for others: the cast threw:', e); } }
   // Alter Body and Gonar's Greed are the server's (#10549).
-  try { globalThis.__thornswoodDisguise.cast(casterId, spell); } catch (e) { log('disguise: the cast threw:', e); }
-  try { globalThis.__thornswoodDungeonLoot.greedCast(casterId, spell); } catch (e) { log('greed: the cast threw:', e); }
+  try { globalThis.__thornswoodDisguise.cast(casterId, own); } catch (e) { log('disguise: the cast threw:', e); }
+  try { globalThis.__thornswoodDungeonLoot.greedCast(casterId, own); } catch (e) { log('greed: the cast threw:', e); }
   // An enemy's cast that was asked for has come (npc-casting.ts, #10536), and
   // whoever cast is somebody an enemy may ward against.
   var nc = globalThis.__thornswoodNpcCasting;
   if (nc) { try { nc.casts(casterId, spell); } catch (e) { log('npc casting: the cast threw:', e); } }
+  // A job a trader has for a mage may ask for this one (#10545, mage-work.ts).
+  var work = globalThis.__thornswoodMageWork;
+  if (work) { try { work.cast(casterId, Number(spell) || 0); } catch (e) { log('mage work: the cast threw:', e); } }
 });
 
 // ==== thornswood warrior maneuvers ====
@@ -85680,6 +85844,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   var college = globalThis.__thornswoodCollege;
   if (college && college.hit) {
     try { college.hit(targetId, aggressor, source); } catch (e) { log('college: the hit threw:', e); }
+  }
+  // The last blow a body took and a healing spell on somebody hurt, for the
+  // traders' work for mages (#10545).
+  var work = globalThis.__thornswoodMageWork;
+  if (work) {
+    try { work.hit(targetId, aggressor, source); } catch (e) { log('mage work: the hit threw:', e); }
   }
   // A healing spell landing on somebody's wounds (#1383), in the injury and
   // disease block. On its own, so none of the calls above can stop it.
@@ -86640,6 +86810,214 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
 })();
 // ==== end thornswood spell tomes ====
 
+// ==== thornswood scrolls ====
+/*
+  A SCROLL IS A SPELL ANYBODY CAN READ (#10537). Patrick, 27 December 2026, on
+  his page: "Mages write them, anybody can read one. Made at the writing desk
+  from paper, ink and a soul gem, up to the writer's rank. Somebody who is no
+  mage can read Novice and Advanced ones. It is used up, and no robe is
+  needed."
+
+  Four parts of the server carry that:
+    who writes one   craftAnswer (the-benches.ts), the rule of the tomes: a
+                     Mage, of the spell's school, up to their rank in it.
+                     game/data/scrolls.json is the list of recipes
+    who reads one    mayRead below, asked by the gate every hand and body slot
+                     passes (mp.onEquipItemAttempt, strength-weapons.ts)
+    what it does     the engine: a cast from a scroll takes the scroll and
+                     asks for no robe and no known spell
+    which spell      spellOf below, for anything that goes by the spell cast:
+                     the caster is named on the wire with the scroll's id, not
+                     the spell's
+
+  A mage reads any scroll, of any school: the option names somebody who is no
+  mage, and a scroll is how a mage has a school that is not theirs. Somebody a
+  master taught is still not a mage. A character that cannot be read is no
+  decision, the same as for the heavy weapons beside this.
+
+  SCROLLS is the list's scrolls and the spell of each, by the names the book
+  has them under; game/tests/test-10537-scrolls.js holds it to the list. A
+  scroll that is not on it (one staff gave, or a mod's) is read by its own
+  record, as a tome's spell is: its half cost perk, then its effects.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var SCROLLS = {
+    // Destruction
+    '96598:Skyrim.esm': 'Firebolt', '96599:Skyrim.esm': 'Ice Spike', '9659a:Skyrim.esm': 'Lightning Bolt',
+    '965a8:Skyrim.esm': 'Fire Rune', '965a9:Skyrim.esm': 'Frost Rune', '965aa:Skyrim.esm': 'Lightning Rune',
+    'a44ae:Skyrim.esm': 'Fireball', 'a44af:Skyrim.esm': 'Ice Storm', 'a44b0:Skyrim.esm': 'Chain Lightning',
+    'a44ab:Skyrim.esm': 'Flame Cloak', 'a44ac:Skyrim.esm': 'Frost Cloak', 'a44ad:Skyrim.esm': 'Lightning Cloak',
+    '2a3058:Odin - Skyrim Magic Overhaul.esp': 'Firehand', '2a305a:Odin - Skyrim Magic Overhaul.esp': 'Frosthand',
+    '393fa:Odin - Skyrim Magic Overhaul.esp': 'Stormhand', '26b45d:Odin - Skyrim Magic Overhaul.esp': 'Incinerate',
+    '26b461:Odin - Skyrim Magic Overhaul.esp': 'Icy Spear', '26b45f:Odin - Skyrim Magic Overhaul.esp': 'Thunderbolt',
+    '26b457:Odin - Skyrim Magic Overhaul.esp': 'Firebloom', '26b459:Odin - Skyrim Magic Overhaul.esp': 'Frostbloom',
+    '26b45b:Odin - Skyrim Magic Overhaul.esp': 'Shockbloom', 'a44b1:Skyrim.esm': 'Fire Storm',
+    'a44b2:Skyrim.esm': 'Blizzard',
+    // Restoration
+    '965af:Skyrim.esm': 'Fast Healing',
+    'a44bf:Skyrim.esm': 'Turn Lesser Undead', '965b0:Skyrim.esm': 'Turn Undead', 'b64b3:Skyrim.esm': 'Close Wounds',
+    'a44c1:Skyrim.esm': 'Heal Other', '2611fd:Odin - Skyrim Magic Overhaul.esp': 'Shield of Daybreak',
+    'a44c2:Skyrim.esm': 'Viperblast',
+    'a44c3:Skyrim.esm': 'Circle of Protection', 'a44c6:Skyrim.esm': 'Turn Greater Undead',
+    '3b4b8:Odin - Skyrim Magic Overhaul.esp': 'Circle of Ash', 'a44c4:Skyrim.esm': 'Shield of Sanctuary',
+    '218f2:Skyrim.esm': 'Bane of the Undead',
+    '261212:Odin - Skyrim Magic Overhaul.esp': 'Splendor',
+    // Alteration
+    '9659b:Skyrim.esm': 'Candlelight', '9659c:Skyrim.esm': 'Oakflesh',
+    '1b82a4:Odin - Skyrim Magic Overhaul.esp': 'Feet of Notorgo', '965a2:Skyrim.esm': 'Magelight',
+    '965a3:Skyrim.esm': 'Stoneflesh', '1019ae:Skyrim.esm': 'Detect Life', 'a449b:Skyrim.esm': 'Ironflesh',
+    'a449c:Skyrim.esm': 'Waterbreathing', '275689:Odin - Skyrim Magic Overhaul.esp': 'Alter Body',
+    '27a7b6:Odin - Skyrim Magic Overhaul.esp': 'Ease Burden',
+    '298e33:Odin - Skyrim Magic Overhaul.esp': 'Gonar\'s Greed',
+    '298e35:Odin - Skyrim Magic Overhaul.esp': 'Haste Mount', '3a9c1:Odin - Skyrim Magic Overhaul.esp': 'Latch Crack',
+    '27568d:Odin - Skyrim Magic Overhaul.esp': 'Slowfall', '27f8ba:Odin - Skyrim Magic Overhaul.esp': 'Barricade',
+    '293d1b:Odin - Skyrim Magic Overhaul.esp': 'Corrosion', '3a449:Odin - Skyrim Magic Overhaul.esp': 'Early Warning',
+    '1b82b7:Odin - Skyrim Magic Overhaul.esp': 'Haste', '1b82c9:Odin - Skyrim Magic Overhaul.esp': 'Lighten Load',
+    '27f8d0:Odin - Skyrim Magic Overhaul.esp': 'Resist Elements',
+    '275693:Odin - Skyrim Magic Overhaul.esp': 'Vulnerability', '27a7ac:Odin - Skyrim Magic Overhaul.esp': 'Enfeeble',
+    'a449e:Skyrim.esm': 'Ebonyflesh', 'a449d:Skyrim.esm': 'Paralyze',
+    '1b82c4:Odin - Skyrim Magic Overhaul.esp': 'Daynar\'s Relief',
+    '2849dd:Odin - Skyrim Magic Overhaul.esp': 'Ekash\'s Locksplitter',
+    '1b82bd:Odin - Skyrim Magic Overhaul.esp': 'Greater Haste',
+    '3a451:Odin - Skyrim Magic Overhaul.esp': 'Selyn\'s Mist Slippers',
+    '275695:Odin - Skyrim Magic Overhaul.esp': 'Dazzling Flash',
+    '293d1d:Odin - Skyrim Magic Overhaul.esp': 'Dire Corrosion',
+    '293d10:Odin - Skyrim Magic Overhaul.esp': 'Dire Vulnerability', 'e0cd6:Skyrim.esm': 'Dragonhide',
+    '21876:Skyrim.esm': 'Mass Paralysis', '85572:Odin - Skyrim Magic Overhaul.esp': 'Mass Haste',
+    // Conjuration
+    '9659f:Skyrim.esm': 'Conjure Familiar', '9659e:Skyrim.esm': 'Raise Zombie',
+    '965a5:Skyrim.esm': 'Conjure Flame Atronach', '965a4:Skyrim.esm': 'Reanimate Corpse',
+    '965a7:Skyrim.esm': 'Soul Trap', 'a44a0:Skyrim.esm': 'Conjure Frost Atronach',
+    'a449f:Skyrim.esm': 'Banish Daedra', 'a44a3:Skyrim.esm': 'Revenant',
+    '1afd12:Odin - Skyrim Magic Overhaul.esp': 'Conjure Feline Familiar',
+    'a44a1:Skyrim.esm': 'Conjure Storm Atronach',
+    'a44a5:Skyrim.esm': 'Dread Zombie', 'a44a6:Skyrim.esm': 'Expel Daedra', 'a44a4:Skyrim.esm': 'Command Daedra',
+    'a44a7:Skyrim.esm': 'Dead Thrall',
+    'a44a8:Skyrim.esm': 'Flame Thrall', 'a44a9:Skyrim.esm': 'Frost Thrall', 'a44aa:Skyrim.esm': 'Storm Thrall',
+    '1afd0a:Odin - Skyrim Magic Overhaul.esp': 'Daedric Thrall',
+    // Illusion
+    '965a0:Skyrim.esm': 'Courage', '965a1:Skyrim.esm': 'Fury',
+    '229636:Odin - Skyrim Magic Overhaul.esp': 'Crying Eye', '965ad:Skyrim.esm': 'Calm', '965ae:Skyrim.esm': 'Fear',
+    '965ab:Skyrim.esm': 'Muffle', 'a44b6:Skyrim.esm': 'Frenzy', 'a44b5:Skyrim.esm': 'Rally',
+    'a44b7:Skyrim.esm': 'Invisibility', '2c16a1:Odin - Skyrim Magic Overhaul.esp': 'Hush',
+    '21a2ed:Odin - Skyrim Magic Overhaul.esp': 'Simulacrum',
+    '238972:Odin - Skyrim Magic Overhaul.esp': 'Discordant Wail',
+    '2c67b7:Odin - Skyrim Magic Overhaul.esp': 'Expose Weakness',
+    '233867:Odin - Skyrim Magic Overhaul.esp': 'Greater Simulacrum',
+    '21f3ff:Odin - Skyrim Magic Overhaul.esp': 'Mute', '17b5cb:Odin - Skyrim Magic Overhaul.esp': 'Panic',
+    '17b5c6:Odin - Skyrim Magic Overhaul.esp': 'Soothe',
+    '2cb8c2:Odin - Skyrim Magic Overhaul.esp': 'Tevral\'s Sensor', 'a44b9:Skyrim.esm': 'Pacify',
+    'a44ba:Skyrim.esm': 'Rout', 'a44be:Skyrim.esm': 'Call to Arms',
+    '17b5bd:Odin - Skyrim Magic Overhaul.esp': 'Bravery', '22452d:Odin - Skyrim Magic Overhaul.esp': 'Cloak Other',
+    '238974:Odin - Skyrim Magic Overhaul.esp': 'Dirge', '2cb8c8:Odin - Skyrim Magic Overhaul.esp': 'Expose Spirit',
+    '293d16:Odin - Skyrim Magic Overhaul.esp': 'Purge Magic', '17b5b5:Odin - Skyrim Magic Overhaul.esp': 'Rage',
+    '21f408:Odin - Skyrim Magic Overhaul.esp': 'Wizard Rend', 'a44bc:Skyrim.esm': 'Harmony',
+    'a44bd:Skyrim.esm': 'Hysteria', 'a44bb:Skyrim.esm': 'Mayhem',
+    '23897c:Odin - Skyrim Magic Overhaul.esp': 'Death Howl',
+    '38915:Odin - Skyrim Magic Overhaul.esp': 'Elevram\'s Sty',
+    '38e81:Odin - Skyrim Magic Overhaul.esp': 'Shadow Weave'
+  };
+  var ANYBODY = ['novice', 'advanced'];
+
+  function slog() {
+    var a = Array.prototype.slice.call(arguments);
+    a.unshift('[scrolls]');
+    console.log(a.join(' '));
+  }
+  function word(key) { return String(key).charAt(0).toUpperCase() + String(key).slice(1); }
+
+  // By base id: a record never changes under a running server.
+  var byId = {};
+  /** What a scroll holds: { desc, name, spell, school, rank }, or null for anything that is no scroll. */
+  function scrollOf(baseId) {
+    var key = String(Number(baseId) || 0);
+    if (Object.prototype.hasOwnProperty.call(byId, key)) { return byId[key]; }
+    var P = g.__thornswoodProgression, T = g.__thornswoodTomes;
+    var desc = '';
+    try { desc = String(mp.getDescFromId(Number(baseId)) || ''); } catch (e) { desc = ''; }
+    var out = null;
+    if (Object.prototype.hasOwnProperty.call(SCROLLS, desc)) {
+      var at = P.spellAt(SCROLLS[desc]);
+      out = { desc: desc, name: 'Scroll of ' + SCROLLS[desc], spell: SCROLLS[desc], school: at.school, rank: at.rank };
+    } else {
+      var res = T.record.lookup(Number(baseId));
+      if (res && res.record && String(res.record.type) === 'SCRL') {
+        var sr = T.schoolAndRank(res);
+        out = { desc: desc, name: T.nameOf(res, desc), spell: '', school: sr ? sr.school : '', rank: sr ? sr.rank : '' };
+      }
+    }
+    byId[key] = out;
+    return out;
+  }
+
+  /** The book's name of the spell a scroll casts, or '' for a scroll of none of them and for anything that is no scroll. */
+  function spellOf(baseId) { var s = scrollOf(baseId); return s ? s.spell : ''; }
+
+  /** The book's spell of a cast or a hit told by its desc, the scroll's own spell when it came off one, or null. */
+  function bookSpell(desc) {
+    var P = g.__thornswoodProgression;
+    return Object.prototype.hasOwnProperty.call(SCROLLS, desc) ? P.spellAt(SCROLLS[desc]) : P.spellByDesc(desc);
+  }
+
+  /** The id of the spell a cast is of: for a scroll of the book, the spell's own; for anything else, the id it came with. */
+  function castId(spellId) {
+    var name = spellOf(spellId), desc = name ? g.__thornswoodProgression.spellDesc(name) : '';
+    return desc ? idOf(desc) : spellId;
+  }
+
+  /** The book's name of the spell a writing desk row writes down, a tome's or a scroll's, or ''. */
+  function spellWritten(row) {
+    var out = String((row && row.out) || '');
+    if (Object.prototype.hasOwnProperty.call(SCROLLS, out)) { return SCROLLS[out]; }
+    var tome = out ? g.__thornswoodTomes.tomeSpell(idOf(out)) : null;
+    return tome ? tome.name : '';
+  }
+
+  /*
+    The answer for the equip gate: false keeps the scroll in the pack and says
+    why, anything else leaves it to the other gates.
+  */
+  function mayRead(actorId, baseId) {
+    var scroll = scrollOf(baseId);
+    if (!scroll || !scroll.rank || ANYBODY.indexOf(scroll.rank) >= 0) { return undefined; }
+    var C = g.__thornswoodCharacter;
+    var held = C && C.PROPERTY ? mp.get(actorId, C.PROPERTY) : null;
+    if (!held || held.v !== 1) { return undefined; }
+    if (C.stateOf(actorId).prof === 'mage') { return undefined; }
+    slog(Number(actorId).toString(16), 'is no mage, so', scroll.name, '(' + scroll.rank + ') stays in the pack');
+    say(actorId, 'You cannot read ' + scroll.name + '. It is ' + word(scroll.rank) + ' magic, and only a Mage reads ' +
+        'Expert and Master scrolls. Anybody can read a Novice or an Advanced one.');
+    return false;
+  }
+
+  /*
+    THE LOST SPELLS SOMEBODY HERE KNOWS (#10544), told to the dungeon loot
+    block, which puts a lost tome back in a chest 60 days after the last of
+    them was in the world (lostKnown, dungeon-loot.ts). Asked every ten
+    minutes, so a visit shorter than that may not count.
+  */
+  var LOOK_MS = 10 * 60 * 1000;
+  function lookForLost(now) {
+    var P = g.__thornswoodProgression, C = g.__thornswoodCharacter, L = g.__thornswoodDungeonLoot;
+    if (!P.LOST.length || !C || !L) { return; }
+    var states = (mp.get(0, 'onlinePlayers') || []).map(function (id) { return mp.get(id, C.PROPERTY); });
+    var known = P.LOST.filter(function (name) {
+      return states.some(function (s) { return !!s && s.v === 1 && P.knowsSpell(s, name); });
+    });
+    if (known.length) { L.lostKnown(known, now); }
+  }
+  if (g.__thornswoodLostTimer) { clearInterval(g.__thornswoodLostTimer); }
+  g.__thornswoodLostTimer = setInterval(function () {
+    try { lookForLost(Date.now()); } catch (e) { slog('could not tell who knows the lost spells:', e); }
+  }, LOOK_MS);
+
+  g.__thornswoodScrolls = { SCROLLS: SCROLLS, ANYBODY: ANYBODY, scrollOf: scrollOf, spellOf: spellOf, bookSpell: bookSpell, castId: castId, spellWritten: spellWritten, mayRead: mayRead,
+                             lookForLost: lookForLost };
+  slog('ready:', Object.keys(SCROLLS).length, 'scrolls');
+})();
+// ==== end thornswood scrolls ====
 // ==== thornswood college ====
 /*
   THE COLLEGE, THE BOOK, A THRALL OF A PERSON, AND RESTORATION STRAIN (#1387).
@@ -87147,7 +87525,8 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       if (caster && personOf(caster)) { tell(caster, 'The Warding holds over this building, and the body stays down.'); }
       return true;
     }
-    var book = P.spellByDesc(source.desc);
+    var scrolls = g.__thornswoodScrolls;
+    var book = scrolls ? scrolls.bookSpell(source.desc) : P.spellByDesc(source.desc);
     var name = book ? book.name : 'That spell';
     try { mp.set(target, LAYDOWN_PROPERTY, { at: now() }); } catch (e) { clog('could not lay down', hex(target) + ':', e); }
     clog(caster ? hex(caster) : 'something', 'cast', name, '(' + source.desc + ') on the body of', hex(target), '- refused, a person');
@@ -88077,6 +88456,8 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
   if (typeof before !== 'function') { before = null; }
   var gate = guard('onEquipItemAttempt', function (actorId, baseId) {
     if (before && before(actorId, baseId) === false) { return false; }
+    // An Expert or Master scroll opens only for a Mage (scrolls.ts, #10537).
+    if (g.__thornswoodScrolls && g.__thornswoodScrolls.mayRead(actorId, baseId) === false) { return false; }
     return allow(actorId, baseId);
   });
   gate[HELD] = before;
@@ -110346,11 +110727,12 @@ module.exports = {
   }
 
   function spellRank(source) {
-    var P = g.__thornswoodProgression;
+    var P = g.__thornswoodProgression, S = g.__thornswoodScrolls;
     var desc = (source && typeof source === 'object') ? String(source.desc || '') : String(source || '');
     if (!P || !P.spellByDesc || !desc) { return null; }
+    // A healing scroll mends as its spell does (#10537).
     var sp = null;
-    try { sp = P.spellByDesc(desc); } catch (e) { sp = null; }
+    try { sp = S ? S.bookSpell(desc) : P.spellByDesc(desc); } catch (e) { sp = null; }
     if (!sp || !has(HEALING, sp.name)) { return null; }
     return { name: sp.name, rank: sp.rank, self: HEALING[sp.name].self };
   }
@@ -112228,7 +112610,7 @@ module.exports = {
     stageOf: stageOf, lines: lines, page: page, chanceFor: chanceFor,
     forNeeds: forNeeds, burntWear: burntWear, wound: wound, burning: burning, settleQuietFires: settleQuietFires,
     clearFireExposure: clearFireExposure,
-    healed: healed, mend: mend, cast: cast, hit: hit, swallowed: swallowed, rite: rite, bless: bless,
+    healed: healed, mend: mend, spellRank: spellRank, cast: cast, hit: hit, swallowed: swallowed, rite: rite, bless: bless,
     PLAGUE: PLAGUE, infect: infect, plagueOf: plagueOf,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, fellAway: fellAway, staffHeal: staffHeal,
@@ -129522,7 +129904,6 @@ const publication=Object.freeze({
  'q-whiterun-smith-ebony-seam-account':'bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1',
  'q-whiterun-woodworker-outfitter-reserve':'194eefb930b53d316435bef423d346bc41b59067fb9a852d98e261ebb1cb0396',
  'q-whiterun-tailor-winter-vestments':'68f0406f1fe3db80d3b820d13413c0419a960da038eef3a54ac103091d9af2e0',
- 'q-whiterun-enchanter-ward-demonstration':'8f19b0da990fc2102dd312016717dc92a48f23d6bcfdec622aaf3adc621d169e',
  'q-whiterun-cook-mammoth-supper':'d8731860a77c3864c7b01ab6fa45c5311e0dfc1b68e8fbfec91e7b2b34fab5d4',
  'q-whiterun-alchemist-ash-expedition':'75d2ee9fbfc5902fe6b9d200feeb7ede1b0773d57c1dbad4e6b14db5b11479df',
  'q-whiterun-alchemist-travelling-case':'7131990508cefa6f7c7601227b888ed4f4c70c28990dda2a863b37436760a9da',
@@ -129576,7 +129957,6 @@ const publication=Object.freeze({
  'q-riften-enchanter-novice-pack-trade':'d28066c7ec8bd388a07dd5d79bd13fce43e8ed83f2e750d6f58cd122a0d33129',
  'q-riften-enchanter-advanced-pack':'b94f4b366d32f2ff6cb95eeb778af567220860720521cce33f17c17ae681435c',
  'q-riften-enchanter-expert-pack':'55f196282a1ab221f13e2a9777f4358814d5371804a378b0ae0c0a7f4732a10b',
- 'q-riften-enchanter-master-pack':'c1b8ed16db43d1c9c7aa796f26b2bc1a79dbc9e2b35e3711d599bef0e71a4dd6',
  'q-riften-cook-novice-pack':'d90bb66057950afd79ba77824a6cb9e933ae72b24263fe4a39d786ebf9cb7a80',
  'q-riften-cook-advanced-pack':'6346f9731a7d9e3dc49c1fe0bdbb443fcdec53d915d942d5c5754de089d87fd9',
  'q-riften-cook-expert-pack':'7e1841b128b6d4f14cc27fd538e0b86ba398e5a6a91e276140f770105a5c89c9',
@@ -129600,7 +129980,6 @@ const publication=Object.freeze({
  'q-markarth-enchanter-novice-pack':'7b0e0bdd4ace558e647a4fa1e86078a58698f9c8ca4a495099ece7d9070b0973',
  'q-markarth-enchanter-advanced-pack':'944914188c3920df58f311761601348e747e40ad2f97a1c4fb63541645c722d4',
  'q-markarth-enchanter-expert-pack-trade':'a843431c36fb539d72c4b49fad6b04901dc184d2f3225c4c3d244b4903039926',
- 'q-markarth-enchanter-master-pack':'db6457cdd67b6a1f586e0e38eebc6b6c6fcff389b6707b9742224b9af53a41de',
  'q-markarth-cook-novice-pack':'23eded2742c443a8c3dec9b88fc821a8d8151ee1748c578ad46257e8108a6dbd',
  'q-markarth-cook-advanced-pack':'c4bbfa633029712074f935f9a4994f5de2e8091b01245c6f5b261f0749d6835a',
  'q-markarth-cook-expert-pack':'259c1e6abf575eaf4cba4dd6482f95c3be449325044d82bcb495781f2a09f69f',
@@ -129694,7 +130073,6 @@ const publication=Object.freeze({
  'q-winterhold-tailor-master-pack':'06e29bbf62ae227975e12eea67d0847e8b8f13ef881b3415b0d6d95e753f23ac',
  'q-winterhold-enchanter-advanced-pack':'f31b32a54a98503b7215d7a95fcd16ef1d3d6e3f6ecfe6941ced6840b8a7724e',
  'q-winterhold-enchanter-expert-pack':'1520f678c4a1d36879361d1e8686a05469fb5f95da3dea1c9cf96d581fae28c4',
- 'q-winterhold-enchanter-master-pack-trade':'ebd8cb9eeb224bd74501bd3e08ce056d388dc01f7f237e73ed0f15f28d14efc0',
  'q-winterhold-cook-novice-pack':'4b9231bfde8cd98aefff58a27a69b07eae2d9b59300e1dd0aa6bf2af72210d31',
  'q-winterhold-cook-advanced-pack':'6c755a1e33179b35b18130cd9346e44f368489284b31ad76a4011177e05d8de7',
  'q-winterhold-cook-expert-pack':'bf9f8b538bbbfe9b0bc559b5527dfcf7b49ea8c04667de5f828465ec1db47432',
@@ -129741,7 +130119,6 @@ const publication=Object.freeze({
  'q-ravenrock-enchanter-novice-pack-trade':'d75a2062781558e4ce4498ba38f8d80f0ceb2a1364c6809d64bd990565812d7c',
  'q-ravenrock-enchanter-advanced-pack':'e74192de82e7d08ec916c7e5f811f4f89ac7276926acc8f7f09a3462500f5ce3',
  'q-ravenrock-enchanter-expert-pack':'899bf31506fdf53c095821bfc849b8c19c6bacbdc5307c48dcc1f20a5d07f33d',
- 'q-ravenrock-enchanter-master-pack':'81b109b69748d5295a7caca0de6b217d26feb9927b5eaa294454564a5d9b5a01',
  'q-ravenrock-cook-novice-pack':'c3cd3f8f963a33db6516610c0f383e6acb443d39fb536dd185bfea5cad4246bc',
  'q-ravenrock-cook-advanced-pack':'500455dc18ac1905a4d74ab2c9240063417e1cb0fa450bc6b624f9052f25c2b3',
  'q-ravenrock-cook-expert-pack':'80427103dd4d638e5a6a143b404bc27b871fad6972572ccbb2307cf6b8086cea',
@@ -139465,6 +139842,23 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   worth what its record in the game's files says; that number is only for this
   check and nobody is shown it as a price.
 
+  THE TRADERS' WORK FOR MAGES (#10545) is done here too. Its jobs are written in
+  the game's files (game/data/mage-work.json, the MAGE_WORK table) and never
+  change in the game, so they are no part of the staff's book. They have three
+  kinds of step nobody can put in a staff quest:
+
+    write  tomes or scrolls at a writing desk; the "bring" step after it takes
+           the very ones the person wrote
+    cast   a spell, by its name or by its school and rank, at the place the
+           last "go" step named
+    heal   people who are hurt, each of them counted once a day
+
+  and a kill step with "by": the last blow was a spell of one school, or came
+  from a creature the person called. mage-work.ts says what happened (did
+  below). A job for what somebody wrote pays its own gold and the reward price
+  staff set for each piece (#6180). All of them together pay at most
+  WORK_GOLD in a day.
+
   custom-quests.ts is the one way in for the rest of the server: its describe,
   act, activeView, abandonFromJournal and noteKill ask here too. The staff page
   is staff-quests.ts.
@@ -139477,6 +139871,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   var NAME = 60, TEXT = 600, STEPS = 12, REWARDS = 8, KEPT = 20, KEPT_MS = 30 * 86400000;
   // How close counts: to a place outdoors, and to a body for a party's kill.
   var REACH = 2048, PARTY_NEAR = 4096, KILL_NEAR = 8192;
+  var DAY = 86400000, WORK_GOLD = 150;
 
   function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
@@ -139510,7 +139905,10 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   }
 
   var KINDS = { talk: 'talk', bring: 'bring', go: 'go to', kill: 'kill', send: 'errand', use: 'use', wait: 'wait' };
+  // The steps whose count is said while they are under way.
+  var COUNTED = ['kill', 'write', 'cast', 'heal'];
   function kindOf(quest) {
+    if (quest.work) { return 'magic'; }
     var does = quest.steps.map(function (s) { return s.do; });
     return ['kill', 'bring', 'use', 'send', 'go', 'talk', 'wait'].filter(function (k) { return does.indexOf(k) >= 0; })
       .map(function (k) { return KINDS[k]; })[0];
@@ -139531,14 +139929,22 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     if (!s) { return ''; }
     if (s.do === 'talk') { return 'Talk to ' + s.name; }
     if (s.do === 'send') { return 'Go and see ' + s.name; }
+    if (s.do === 'write') { return 'Write ' + s.count + ' ' + s.name + ' at a writing desk'; }
+    if (s.do === 'cast') { return 'Cast ' + s.name + ' at ' + placeOf(quest, at).name; }
+    if (s.do === 'heal') { return 'Heal ' + s.name; }
     if (s.do === 'bring') { return 'Bring ' + s.count + ' ' + s.name + ' to ' + keeperOf(quest, at).name; }
     if (s.do === 'go') { return 'Go to ' + s.name; }
     if (s.do === 'kill') {
       var there = s.here && placeOf(quest, at);
-      return 'Kill ' + s.count + ' ' + s.name + (there ? ' at ' + there.name : '');
+      return 'Kill ' + s.count + ' ' + s.name + (there ? ' at ' + there.name : '') + (s.by ? ' with ' + s.by.name : '');
     }
     if (s.do === 'use') { return 'Use ' + s.name; }
     return 'Wait';
+  }
+
+  /* What a job pays beside its gold: the price of what was written for it. */
+  function givesFor(q) {
+    return q.work && q.steps.some(function (s) { return s.written; }) ? 'what the ' + q.steps[0].name + (q.steps[0].count > 1 ? ' are' : ' is') + ' worth' : '';
   }
 
   /* Why this is not a quest, or ''. The shape only: who, what and where are looked up when it is saved. */
@@ -139709,6 +140115,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       else if (test) { delete tests[actor]; }
       return list;
     }
+    function find(id) { return book.get(id) || deps.work.filter(function (q) { return q.id === id; })[0] || null; }
     function reward(id, open) {
       var now = book.get(id);
       return now && now.liveRev > open.q.rev && !book.waits(now) ? now : open.q;
@@ -139744,6 +140151,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       }
       if (over) {
         pays = reward(job.id, open);
+        if (open.wrote) { pays = Object.assign({}, pays, { gold: pays.gold + open.wrote.reduce(function (sum, w) { return sum + deps.worth(w.item) * w.count; }, 0) }); }
         if (pays.gold) { changes.push({ item: deps.goldDesc, count: pays.gold }); }
         pays.items.forEach(function (r) { changes.push({ item: r.item, count: r.count }); });
         delete rec.open[job.id];
@@ -139759,7 +140167,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     }
     function now(open) {
       var s = open.q.steps[open.step];
-      return stepWords(open.q, open.step) + (s.do === 'kill' && s.count > 1 ? ' (' + open.have + ' of ' + s.count + ')' : '') + '.';
+      return stepWords(open.q, open.step) + (COUNTED.indexOf(s.do) >= 0 && s.count > 1 ? ' (' + open.have + ' of ' + s.count + ')' : '') + '.';
     }
     function stepOf(job) { return job.open.q.steps[job.open.step]; }
 
@@ -139767,6 +140175,10 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     function delivery(actor, job) {
       var s = stepOf(job);
       if (job.test) { return []; }
+      if (s.written) {
+        return job.open.wrote.every(function (w) { return deps.goods(actor, w.item) >= w.count; }) ?
+          job.open.wrote.map(function (w) { return { item: w.item, count: -w.count }; }) : null;
+      }
       return deps.goods(actor, s.item) >= s.count ? [{ item: s.item, count: -s.count }] : null;
     }
 
@@ -139796,9 +140208,37 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       killers.forEach(function (actor) {
         jobs(actor).forEach(function (job) {
           var s = stepOf(job);
-          if (s.do !== 'kill' || !isCreature(s.match, victim.name, victim.family)) { return; }
+          if (s.do !== 'kill' || s.by || !isCreature(s.match, victim.name, victim.family)) { return; }
           if (s.here && !atPlace(placeOf(job.open.q, job.open.step), victim.at, KILL_NEAR)) { return; }
           act(actor, job, function (open) { open.have++; return open.have >= s.count ? 'next' : 'more'; });
+        });
+      });
+    }
+    /*
+      What a mage did, as mage-work.ts saw it, for the steps only their own work
+      has. what is one of
+        { do: 'write', what: 'tome' | 'scroll', item, count, spell, school, rank }
+        { do: 'cast', spell, school, rank }
+        { do: 'heal', who }
+        { do: 'kill', creatures: ['wolf'], school | called }
+    */
+    function did(actor, what) {
+      if (!active) { return; }
+      jobs(actor).forEach(function (job) {
+        var s = stepOf(job), count = 1;
+        if (s.do !== what.do) { return; }
+        if (s.do === 'write' || s.do === 'cast') {
+          if (s.what !== what.what || !(s.spells ? s.spells.indexOf(what.spell) >= 0 : s.school === what.school && s.rank === what.rank)) { return; }
+        }
+        if (s.do === 'cast' && !atPlace(placeOf(job.open.q, job.open.step), deps.at(actor), REACH)) { return; }
+        if (s.do === 'write') { count = Math.min(what.count, s.count - job.open.have); }
+        if (s.do === 'heal' && job.open.healed && job.open.healed[what.who] > deps.now() - DAY) { return; }
+        if (s.do === 'kill' && (!s.by || what.creatures.indexOf(s.creature) < 0 || !(s.by.called ? what.called : s.by.school === what.school))) { return; }
+        act(actor, job, function (open) {
+          if (s.do === 'write') { (open.wrote = open.wrote || []).push({ item: what.item, count: count }); }
+          if (s.do === 'heal') { (open.healed = open.healed || {})[what.who] = deps.now(); }
+          open.have += count;
+          return open.have >= s.count ? 'next' : 'more';
         });
       });
     }
@@ -139835,7 +140275,18 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       var mine = rec.cool[id] || 0, theirs = rest.cool[id] || 0, until = Math.max(mine, theirs);
       return { until: until > deps.now() ? until : 0, left: until > 0 && (mine >= theirs ? rec.left[id] : rest.left[id]) === until };
     }
-    function offered(q) { return !deps.closed() && book.live(q); }
+    function offered(q) { return q.work ? !deps.off(q.id) : !deps.closed() && book.live(q); }
+    /*
+      The gold a day of mage work leaves this account: what its characters hold,
+      and what they finished in the last day. Each job rests a day once it is
+      paid, so a wait that is not from leaving one is a job paid today.
+    */
+    function workLeft(rec, rest) {
+      return deps.work.reduce(function (left, q) {
+        var wait = waitOf(rec, rest, q.id);
+        return own(rec.open, q.id) || own(rest.open, q.id) || wait.until && !wait.left ? left - q.gold : left;
+      }, WORK_GOLD);
+    }
 
     /* The rows for one trader's panel (game/ui/thornswood-merchant.js). */
     function describe(actor, ref) {
@@ -139850,10 +140301,10 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
           waitUntil: s.do === 'wait' ? job.open.until : 0, left: false, waitMinutes: 0,
           canTake: false, canReturn: ready && here && !!delivery(actor, job), canAbandon: ready }));
       });
-      book.all().forEach(function (q) {
+      book.all().concat(deps.work).forEach(function (q) {
         if (q.giver !== who || own(rec.open, q.id) || !offered(q)) { return; }
         var wait = waitOf(rec, rest, q.id), gate = deps.eligible(actor, q.gate), elsewhere = own(rest.open, q.id);
-        var state = elsewhere ? 'unavailable' : wait.until ? 'cooldown' : gate.ok ? 'available' : 'locked';
+        var state = elsewhere ? 'unavailable' : wait.until ? 'cooldown' : !gate.ok ? 'locked' : q.work && workLeft(rec, rest) < q.gold ? 'unavailable' : 'available';
         rows.push(Object.assign(face(q.id, q, q), { state: state, step: 0, steps: q.steps.length, now: stepWords(q, 0) + '.',
           waitUntil: wait.until, left: wait.left, waitMinutes: wait.until ? Math.ceil((wait.until - deps.now()) / 60000) : 0,
           canTake: ready && state === 'available', canReturn: false, canAbandon: false }));
@@ -139862,16 +140313,17 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     }
     function face(id, q, pays) {
       return { id: id, name: (id === 'test' ? 'Test: ' : '') + q.name, kind: 'written', does: kindOf(q), who: q.who || 'Anybody', check: q.text, text: q.text,
-        locations: 'The ' + q.giverName, gold: pays.gold, items: pays.items.map(function (r) { return { name: r.name, count: r.count }; }), hours: q.hours, token: null };
+        locations: 'The ' + q.giverName, gold: pays.gold, items: pays.items.map(function (r) { return { name: r.name, count: r.count }; }), hours: q.hours,
+        gives: givesFor(q), token: null };
     }
 
-    function has(id) { return id === 'test' || /^w-\d+$/.test(String(id)); }
+    function has(id) { return id === 'test' || /^w-\d+$/.test(String(id)) || deps.work.some(function (q) { return q.id === id; }); }
     function jobOf(actor, id) { return jobs(actor).filter(function (j) { return j.id === id; })[0] || null; }
     function perform(actor, verb, id, ref, admission) {
       if (!active || !deps.ready(actor)) { return { ok: false, why: 'unavailable' }; }
       var who = deps.descOf(ref), job = jobOf(actor, id);
       if (verb === 'take') {
-        var q = book.get(id), rec = read(actor), rest = rec && others(actor);
+        var q = find(id), rec = read(actor), rest = rec && others(actor);
         if (!rest) { return { ok: false, why: 'unread' }; }
         if (own(rec.open, id) || own(rest.open, id)) { return { ok: false, why: 'open' }; }
         if (!q || !offered(q)) { return { ok: false, why: 'retired' }; }
@@ -139880,8 +140332,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         if (wait.until) { return { ok: false, why: 'cooldown', waitMinutes: Math.ceil((wait.until - deps.now()) / 60000) }; }
         var gate = deps.eligible(actor, q.gate);
         if (!gate.ok) { return gate; }
+        if (q.work && workLeft(rec, rest) < q.gold) { return { ok: false, why: 'allowance' }; }
         var taken = {};
-        ['rev', 'name', 'text', 'giver', 'giverName', 'who', 'steps', 'gold', 'items', 'hours', 'map', 'compass'].forEach(function (k) { taken[k] = q[k]; });
+        ['work', 'rev', 'name', 'text', 'giver', 'giverName', 'who', 'steps', 'gold', 'items', 'hours', 'map', 'compass'].forEach(function (k) { if (q[k] !== undefined) { taken[k] = q[k]; } });
         rec.open[id] = { q: copy(taken), step: 0, have: 0, until: 0 };
         begin(rec.open[id]);
         return write(actor, rec, [], admission);
@@ -139910,7 +140363,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       var q = job.open.q, s = stepOf(job);
       if (s.mark === false) { return null; }
       if (s.do === 'go') { return deps.mark(actor, { cell: s.cell, position: s.pos }); }
-      if (s.do === 'kill') { var p = placeOf(q, job.open.step); return p ? deps.mark(actor, { cell: p.cell, position: p.pos }) : null; }
+      if (s.do === 'kill' || s.do === 'cast') { var p = placeOf(q, job.open.step); return p ? deps.mark(actor, { cell: p.cell, position: p.pos }) : null; }
       var ref = s.do === 'talk' || s.do === 'send' ? s.who : s.do === 'bring' ? keeperOf(q, job.open.step).who : '';
       var at = ref ? deps.locationOf(ref) : null;
       return at ? deps.mark(actor, at) : null;
@@ -139928,7 +140381,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
           noMap: !q.map, noCompass: !q.compass, canLeave: true };
       });
       Object.keys(rec.cool).forEach(function (id) {
-        var q = book.get(id);
+        var q = find(id);
         if (!q || rec.cool[id] <= deps.now() || own(rec.open, id)) { return; }
         rows.push({ id: id, title: q.name, kind: kindOf(q), source: 'Guild', from: q.giverName, active: false, check: q.text, progress: '', gold: q.gold,
           items: q.items.map(function (r) { return { name: r.name, count: r.count }; }), location: q.giverName, waitUntil: rec.cool[id], token: '', canLeave: false });
@@ -139951,12 +140404,12 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       return '';
     }
 
-    return { book: book, has: has, describe: describe, act: perform, abandon: leave, activeView: activeView, finishedView: finishedView, press: press, used: used, killed: killed,
+    return { book: book, has: has, describe: describe, act: perform, abandon: leave, activeView: activeView, finishedView: finishedView, press: press, used: used, killed: killed, did: did, work: deps.work,
       tick: tick, test: test, testing: function (actor) { return jobOf(actor, 'test'); }, shutdown: function () { active = false; } };
   }
 
   g.__thornswoodWrittenQuestsCreate = { quests: createWrittenQuests, book: createBook };
-  g.__thornswoodWrittenQuestsParts = { wrongShape: wrongShape, kindOf: kindOf, stepWords: stepWords, family: family, isCreature: isCreature, COUNCIL_OVER: COUNCIL_OVER };
+  g.__thornswoodWrittenQuestsParts = { WORK_GOLD: WORK_GOLD, wrongShape: wrongShape, kindOf: kindOf, stepWords: stepWords, givesFor: givesFor, family: family, isCreature: isCreature, COUNCIL_OVER: COUNCIL_OVER };
 
   if (typeof mp === 'undefined' || !mp || typeof MERCHANT_TRADING === 'undefined') { return; }
 
@@ -140115,6 +140568,13 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         return eligibility.check(gate, mp.get(actor, character.PROPERTY));
       },
       closed: function () { return !guild() || guild().isOff(''); },
+      work: table('MAGE_WORK'),
+      off: function (id) { return !guild() || guild().isOff(id); },
+      worth: function (item) {
+        var price = g.__thornswoodBooks && g.__thornswoodBooks.rewardPrice(item);
+        if (!price) { log('there is no reward price for', item, 'so mage work pays nothing for it'); }
+        return price ? price.gold : 0;
+      },
       leaveSeconds: function () { return guild() ? guild().leaveSeconds() : 0; },
       descOf: function (id) { try { return mp.getDescFromId(id); } catch (error) { return ''; } },
       isTrader: function (d) { return own(TRADERS, d); },
@@ -140166,6 +140626,136 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   } catch (error) { log('the staff quests failed to start:', String(error && error.stack || error)); }
 })();
 // ==== end thornswood written quests ====
+// ==== thornswood mage work ====
+/*
+  WHAT A MAGE DOES, TOLD TO THE TRADERS' WORK FOR MAGES (#10545). Patrick, 27
+  December 2026, on his page: three jobs for each school at each rank that only
+  a mage can do. game/data/mage-work.json is the list, written-quests.ts carries
+  the jobs out, and this says when one of their steps happened:
+
+    write   a tome or a scroll the writing desk let somebody make
+            (the-benches.ts, countCrafts)
+    cast    a spell or a scroll of the book (mp.onSpellCast, skill-perks.ts)
+    kill    a death whose last blow was a spell, or whose killer was called up
+            by somebody: the job asks for one or the other (event-handlers.ts)
+    heal    a healing spell that lands on somebody else who is hurt
+            (mp OnHit, warrior-maneuvers.ts, and healed below for the engine's
+            own word that health was given back)
+
+  A creature a spell made is nobody's kill: it can be cast again.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  // The creatures the jobs name, by the race lines of WARRIOR_KILL
+  // (event-handlers.ts). Vampires of the people's races and bandits are told
+  // below: a bandit has no race of their own, so their name says it.
+  var LINES = { wolf: ['wolf'], skeever: ['skeever'], bear: ['bear'], troll: ['troll'], spider: ['spider'],
+                undead: ['skeleton', 'draugr', 'dragon priest', 'boneman', 'keeper', 'vampire lord'] };
+  var CREATURES = Object.keys(LINES).concat('bandit');
+  var RACES_OF = {};
+  WARRIOR_KILL.kinds.concat(WARRIOR_KILL.unnamed).forEach(function (line) {
+    Object.keys(LINES).forEach(function (kind) {
+      if (LINES[kind].indexOf(line[0]) >= 0) { line[2].forEach(function (race) { RACES_OF[race.toLowerCase()] = kind; }); }
+    });
+  });
+
+  function mlog() {
+    var a = Array.prototype.slice.call(arguments);
+    a.unshift('[mage work]');
+    console.log(a.join(' '));
+  }
+  function written() { return g.__thornswoodWrittenQuests || null; }
+  function personal(id) {
+    try { return Number(mp.get(id, 'profileId')) > 0; } catch (e) { return false; /* gone from the world */ }
+  }
+  function idIn(form) { return form && form.desc ? idOf(form.desc) : Number(form) || 0; }
+
+  // By record id: a record never changes under a running server.
+  var spells = {};
+  /** The spell an id casts, its own or a scroll's: { name, school, rank }, or null. */
+  function spellOf(id) {
+    var key = String(Number(id) || 0);
+    if (Object.prototype.hasOwnProperty.call(spells, key)) { return spells[key]; }
+    var P = g.__thornswoodProgression, T = g.__thornswoodTomes, scroll = g.__thornswoodScrolls.scrollOf(Number(id)), out = null;
+    if (scroll) { out = { name: scroll.spell, school: scroll.school, rank: scroll.rank }; }
+    else {
+      var desc = '';
+      try { desc = String(mp.getDescFromId(Number(id)) || ''); } catch (e) { desc = ''; /* no such record */ }
+      var listed = P.spellByDesc(desc), res = listed ? null : T.record.lookup(Number(id));
+      if (listed) { out = { name: listed.name, school: listed.school, rank: listed.rank }; }
+      else if (res && res.record && String(res.record.type) === 'SPEL') {
+        var at = T.schoolAndRank(res);
+        out = at ? { name: '', school: at.school, rank: at.rank } : null;
+      }
+    }
+    spells[key] = out;
+    return out;
+  }
+
+  function creaturesOf(raceEdid, name) {
+    var race = String(raceEdid || '').toLowerCase(), out = [];
+    if (Object.prototype.hasOwnProperty.call(RACES_OF, race)) { out.push(RACES_OF[race]); }
+    else if (/^(?!falmer).*racevampire$/.test(race)) { out.push('undead'); }
+    if (/^Bandit\b/.test(String(name || ''))) { out.push('bandit'); }
+    return out;
+  }
+
+  function cast(casterId, spellId) {
+    var w = written();
+    if (!w || !personal(casterId)) { return; }
+    var spell = spellOf(spellId);
+    if (spell) { w.did(casterId, { do: 'cast', spell: spell.name, school: spell.school, rank: spell.rank }); }
+  }
+
+  /** The desk let somebody write count of a book or a scroll. */
+  function wrote(actorId, baseId, count) {
+    var w = written();
+    if (!w || !(count > 0)) { return; }
+    var scroll = g.__thornswoodScrolls.scrollOf(baseId), tome = scroll ? null : g.__thornswoodTomes.tomeSpell(baseId);
+    if (!scroll && !tome) { return; }
+    w.did(actorId, { do: 'write', what: scroll ? 'scroll' : 'tome', item: String(mp.getDescFromId(baseId)), count: count,
+      spell: scroll ? scroll.spell : tome.name, school: (scroll || tome).school, rank: (scroll || tome).rank });
+  }
+
+  /** Somebody gave health back to somebody else with a spell. */
+  function healed(casterId, targetId) {
+    var w = written();
+    if (!w || casterId === targetId || !personal(casterId) || !personal(targetId)) { return; }
+    w.did(casterId, { do: 'heal', who: Number(mp.get(targetId, 'profileId')) });
+  }
+
+  // The last blow each body took: { by, school }. A blow comes before the
+  // health it takes, so at a death this is the one that killed.
+  var blows = new Map();
+  function hit(targetId, aggressor, source) {
+    var by = idIn(aggressor), from = idIn(source);
+    if (!by || !from) { return; }
+    if (personal(targetId)) {
+      var H = g.__thornswoodHurt, life = H && H.spellRank(source) ? mp.get(targetId, 'percentages') : null;
+      if (life && life.health < 1) { healed(by, targetId); }
+      return;
+    }
+    var spell = spellOf(from);
+    blows.set(targetId, { by: by, school: spell ? spell.school : '' });
+  }
+
+  function slain(killerId, victimId) {
+    var blow = blows.get(victimId), w = written(), S = g.__thornswoodSummons;
+    blows.delete(victimId);
+    if (!w || !killerId || !S || S.isSummon(victimId)) { return; }
+    var caller = S.casterOf(killerId), actor = caller || killerId;
+    if (!personal(actor)) { return; }
+    var victim = w.victim(victimId), creatures = creaturesOf(raceEdidOf(victimId), victim && victim.name);
+    if (!creatures.length) { return; }
+    w.did(actor, { do: 'kill', creatures: creatures, called: !!caller, school: !caller && blow && blow.by === killerId ? blow.school : '' });
+  }
+
+  g.__thornswoodMageWork = { CREATURES: CREATURES, spellOf: spellOf, creaturesOf: creaturesOf, cast: cast, wrote: wrote, healed: healed, hit: hit, slain: slain };
+  mlog('ready:', table('MAGE_WORK').length, 'jobs');
+})();
+// ==== end thornswood mage work ====
 // ==== thornswood staff guild page ====
 /*
   THE MERCHANT'S GUILD PAGE (Esc, Staff, Economy) and what every staff page
@@ -140507,6 +141097,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     (q ? q.catalogue() : []).forEach(function (row) {
       out.push({ id: row.id, name: row.name, giver: row.giver, by: guild.label(row.giver), kind: row.kind, who: row.who, gold: row.gold, items: 0, hours: row.hours, state: row.off ? 'off' : 'on' });
     });
+    (w ? w.work : []).forEach(function (row) {
+      out.push({ id: row.id, name: row.name, giver: row.giver, by: row.giverName, kind: 'magic', who: row.who, gold: row.gold, items: 0, hours: row.hours, state: q && q.isJobOff(row.id) ? 'off' : 'on' });
+    });
     DELIVERIES.forEach(function (row) {
       out.push({ id: row.id, name: row.name, giver: row.giver, by: guild.label(row.giver), kind: 'bring', who: row.who, gold: deliveryPay(row), items: 0, hours: row.hours,
         state: q && q.isJobOff(row.id) ? 'off' : 'on' });
@@ -140524,7 +141117,14 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       delete full.yes; delete full.liveRev;
       return full;
     }
-    var q = jobs(), row = (q ? q.catalogue() : []).filter(function (r) { return r.id === id; })[0], delivery = row ? null : DELIVERIES.filter(function (r) { return r.id === id; })[0];
+    var q = jobs(), work = (w ? w.work : []).filter(function (r) { return r.id === id; })[0];
+    // A trader's work for a mage (#10545): its steps are its own kinds, so the page is sent their words.
+    if (work) {
+      return { id: id, own: false, name: work.name, text: work.text, giver: work.giver, giverName: work.giverName, gateKey: keyOf(work.gate), rank: work.gate.rank, gold: work.gold, pay: null,
+        more: parts.givesFor(work), hours: work.hours, on: !(q && q.isJobOff(id)), kind: 'magic', steps: [], does: work.steps.map(function (s, i) { return parts.stepWords(work, i); }),
+        items: [], map: true, compass: true, holders: w.holdersOf(id) };
+    }
+    var row = (q ? q.catalogue() : []).filter(function (r) { return r.id === id; })[0], delivery = row ? null : DELIVERIES.filter(function (r) { return r.id === id; })[0];
     if (!row && !delivery) { return null; }
     var from = row || delivery;
     return { id: id, own: false, name: from.name, text: from.text, giver: from.giver, giverName: guild.label(from.giver), gateKey: keyOf(from.gate), rank: from.gate.rank || '',
