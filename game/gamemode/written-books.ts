@@ -246,6 +246,12 @@
       }
       view.result.ok = !!(result && result.ok);
       view.result.message = result && result.message || (view.result.ok ? '' : WAIT);
+      // A rejection (including a lost receipt) is not a new authorisation.
+      // Only an explicit desk check can replace an expired or stale preview.
+      if (!view.result.ok) {
+        views.set(actor, snapshot);
+        return '';
+      }
       view.near = nearDesk(actor);
       var items = pack(actor);
       view.ink = items.supplies.ink;
@@ -253,10 +259,16 @@
       for (var held of items.held.values()) {
         view.books.push({id:held.row.id, title:held.row.title, count:held.count});
       }
-      var state = g.__thornswoodSocial.read(actor);
-      if (!state) throw new Error('The journals could not be read');
-      for (var journal of state.journals) {
-        snapshot.editions.set(journal.id, edition(journal));
+      if (desk) {
+        var state = g.__thornswoodSocial.read(actor);
+        if (!state) throw new Error('The journals could not be read');
+        for (var journal of state.journals) {
+          snapshot.editions.set(journal.id, edition(journal));
+        }
+      } else {
+        // A completed copy refreshes the pack, not the pages the author
+        // reviewed. A changed journal still needs a new desk check.
+        snapshot.editions = previous.editions;
       }
       view.token = crypto.randomBytes(16).toString('hex');
     } catch (e) {

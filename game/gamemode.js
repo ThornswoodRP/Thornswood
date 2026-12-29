@@ -92335,9 +92335,8 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       var desk = g.__thornswoodWrittenBooks;
       return desk ? desk.command(actorId, parts) : 'The writing desk is unavailable.';
     }
-    var s = soc.stateOf(actorId);
-
     if (!verb || verb === 'list') {
+      var s = soc.stateOf(actorId);
       if (!s.journals.length) { return 'No journals yet. New journal, on Journal in the Esc menu, starts one.'; }
       var names = [];
       for (var i = 0; i < s.journals.length; i++) {
@@ -92396,13 +92395,18 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     }
 
     if (verb === 'title') {
-      var s3 = soc.stateOf(actorId);
-      var b3 = soc.findJournal(s3, String(parts[2] || ''));
-      if (!b3) { return 'No such journal.'; }
       var want = parts.slice(3).join(' ').trim();
       if (!want) { return 'Call it what?'; }
-      b3.title = want.slice(0, 60);
-      soc.write(actorId, s3);
+      var current = soc.read(actorId);
+      if (!current) { return 'The journal could not be read. Check its name before binding.'; }
+      var bookToName = soc.findJournal(current, String(parts[2] || ''));
+      if (!bookToName) { return 'No such journal.'; }
+      // Keep the current snapshot intact if the property setter refuses.
+      var journals = current.journals.slice();
+      journals[journals.indexOf(bookToName)] = Object.assign({}, bookToName, {title: want.slice(0, 60)});
+      if (!soc.write(actorId, Object.assign({}, current, {journals: journals}))) {
+        return 'The journal name could not be saved. Check it before binding.';
+      }
       return '';
     }
 
@@ -93153,7 +93157,9 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (word === '/journal') {
         var jr = journalCommand(soc, actorId, profileId, parts, String(cmd.text || ''));
         if (jr) { toProfile(profileId, jr); }
-        soc.push(actorId);
+        if (arg === 'desk' || arg === 'bind' || arg === 'copy' || arg === 'title') {
+          soc.pushJournalSave(actorId);
+        } else { soc.push(actorId); }
         return true;
       }
 
@@ -110266,8 +110272,12 @@ module.exports = {
 
   function readNow(actorId) {
     var v = null;
-    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { v = null; }
-    if (!v || typeof v !== 'object') { return null; }
+    // Only a successful read of an empty slot means first use. A failing
+    // read during a desk request or the following panel push must never
+    // replace someone's journals, friends and other settings with fresh().
+    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { return undefined; }
+    if (v == null) { return null; }
+    if (typeof v !== 'object' || Array.isArray(v)) { return undefined; }
     /*
       Rebuilt field by field rather than handed back, the same as the needs
       block. That one learned the hard way that this is also where fields get
@@ -110312,7 +110322,8 @@ module.exports = {
 
   function stateOf(actorId) {
     var s = read(actorId);
-    if (!s) { s = fresh(); write(actorId, s); }
+    if (s === undefined) { throw new Error('The social record could not be read'); }
+    if (s === null) { s = fresh(); write(actorId, s); }
     return s;
   }
 
@@ -111904,7 +111915,7 @@ module.exports = {
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       writingDesk: g.__thornswoodWrittenBooks ? g.__thornswoodWrittenBooks.view(actorId) : null,
-      journalSave: save ? save.result : null
+      journalSave: save && save.result ? Object.assign({ seq: save.seq }, save.result) : null
     };
   }
 
@@ -131622,6 +131633,12 @@ function questItemBlocked(baseId) {
       }
       view.result.ok = !!(result && result.ok);
       view.result.message = result && result.message || (view.result.ok ? '' : WAIT);
+      // A rejection (including a lost receipt) is not a new authorisation.
+      // Only an explicit desk check can replace an expired or stale preview.
+      if (!view.result.ok) {
+        views.set(actor, snapshot);
+        return '';
+      }
       view.near = nearDesk(actor);
       var items = pack(actor);
       view.ink = items.supplies.ink;
@@ -131629,10 +131646,16 @@ function questItemBlocked(baseId) {
       for (var held of items.held.values()) {
         view.books.push({id:held.row.id, title:held.row.title, count:held.count});
       }
-      var state = g.__thornswoodSocial.read(actor);
-      if (!state) throw new Error('The journals could not be read');
-      for (var journal of state.journals) {
-        snapshot.editions.set(journal.id, edition(journal));
+      if (desk) {
+        var state = g.__thornswoodSocial.read(actor);
+        if (!state) throw new Error('The journals could not be read');
+        for (var journal of state.journals) {
+          snapshot.editions.set(journal.id, edition(journal));
+        }
+      } else {
+        // A completed copy refreshes the pack, not the pages the author
+        // reviewed. A changed journal still needs a new desk check.
+        snapshot.editions = previous.editions;
       }
       view.token = crypto.randomBytes(16).toString('hex');
     } catch (e) {
@@ -131699,7 +131722,7 @@ function questItemBlocked(baseId) {
     }
     function holds(actor, name) {
       if (!actor || actor.getFormID() !== 0x14 || !actor.is3DLoaded() ||
-          storage.ownerInventorySettling || sp.Ui.isMenuOpen('Loading Menu') ||
+          storage.ownerInventorySettling === true || sp.Ui.isMenuOpen('Loading Menu') ||
           sp.Ui.isMenuOpen('Book Menu')) { return false; }
       const changes = sp.getExtraContainerChanges(0x14) || [];
       return changes.some(function (entry) {
@@ -131740,8 +131763,12 @@ function questItemBlocked(baseId) {
       if (event.refId !== 0 || now < openingUntil || !title) { return; }
       try {
         const actorId = ctx.getMyFormIdInServerFormat();
-        if (!(actorId > 0) || !storage.ownerModel || !holds(sp.Game.getPlayer(), event.name)) { return; }
-        const seq = storage.thornswoodWrittenBookSeq = (storage.thornswoodWrittenBookSeq || 0) + 1;
+        if (!(actorId > 0) || !storage.ownerModel || typeof storage.ownerModel !== 'object' ||
+            !holds(sp.Game.getPlayer(), event.name)) { return; }
+        // Unset keys on the platform storage proxy return callable placeholders.
+        const last = storage.thornswoodWrittenBookSeq;
+        const seq = storage.thornswoodWrittenBookSeq =
+          Number.isSafeInteger(last) && last > 0 && last < Number.MAX_SAFE_INTEGER ? last + 1 : 1;
         const requestId = now.toString(36) + '_' + seq.toString(36);
         pending = { requestId, name: event.name, title, actorId, model: storage.ownerModel, at: now };
         ctx.sendEvent(requestId, event.name);
@@ -131803,7 +131830,7 @@ function questItemBlocked(baseId) {
   mp.makeEventSource('_twReadWrittenBook', '(' + install.toString() + ')(ctx, ' + clientIdOfDesc() + ');');
   mp.makeProperty('thornswoodWrittenBookRead', {
     isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
-    updateOwner: 'var reader = ctx.sp.storage.thornswoodWrittenBookReader; if (reader) { reader.receive(ctx); }',
+    updateOwner: 'var reader = ctx.sp.storage.thornswoodWrittenBookReader; if (reader && typeof reader.receive === "function") { reader.receive(ctx); }',
     updateNeighbor: ''
   });
 })();

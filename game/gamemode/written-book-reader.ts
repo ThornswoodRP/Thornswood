@@ -28,7 +28,7 @@
     }
     function holds(actor, name) {
       if (!actor || actor.getFormID() !== 0x14 || !actor.is3DLoaded() ||
-          storage.ownerInventorySettling || sp.Ui.isMenuOpen('Loading Menu') ||
+          storage.ownerInventorySettling === true || sp.Ui.isMenuOpen('Loading Menu') ||
           sp.Ui.isMenuOpen('Book Menu')) { return false; }
       const changes = sp.getExtraContainerChanges(0x14) || [];
       return changes.some(function (entry) {
@@ -69,8 +69,12 @@
       if (event.refId !== 0 || now < openingUntil || !title) { return; }
       try {
         const actorId = ctx.getMyFormIdInServerFormat();
-        if (!(actorId > 0) || !storage.ownerModel || !holds(sp.Game.getPlayer(), event.name)) { return; }
-        const seq = storage.thornswoodWrittenBookSeq = (storage.thornswoodWrittenBookSeq || 0) + 1;
+        if (!(actorId > 0) || !storage.ownerModel || typeof storage.ownerModel !== 'object' ||
+            !holds(sp.Game.getPlayer(), event.name)) { return; }
+        // Unset keys on the platform storage proxy return callable placeholders.
+        const last = storage.thornswoodWrittenBookSeq;
+        const seq = storage.thornswoodWrittenBookSeq =
+          Number.isSafeInteger(last) && last > 0 && last < Number.MAX_SAFE_INTEGER ? last + 1 : 1;
         const requestId = now.toString(36) + '_' + seq.toString(36);
         pending = { requestId, name: event.name, title, actorId, model: storage.ownerModel, at: now };
         ctx.sendEvent(requestId, event.name);
@@ -132,7 +136,7 @@
   mp.makeEventSource('_twReadWrittenBook', '(' + install.toString() + ')(ctx, ' + clientIdOfDesc() + ');');
   mp.makeProperty('thornswoodWrittenBookRead', {
     isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
-    updateOwner: 'var reader = ctx.sp.storage.thornswoodWrittenBookReader; if (reader) { reader.receive(ctx); }',
+    updateOwner: 'var reader = ctx.sp.storage.thornswoodWrittenBookReader; if (reader && typeof reader.receive === "function") { reader.receive(ctx); }',
     updateNeighbor: ''
   });
 })();

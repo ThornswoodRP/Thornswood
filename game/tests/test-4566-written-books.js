@@ -89,9 +89,34 @@ function run() {
       !command(author,'bind '+j.id+' stale '+previousUser.token).result.ok && JSON.stringify(rows(author)) === before);
   const old = open(author);
   social().writePage(author, j.id, first.id, 'First', page + '!');
+  const changed = command(author,'bind '+j.id+' changed '+old.token);
   yes('a page changed after preview must be reviewed before binding',
-      !command(author,'bind '+j.id+' changed '+old.token).result.ok && JSON.stringify(rows(author)) === before);
+      changed.result.request === 'changed' && !changed.result.ok && !changed.token &&
+      /refresh/i.test(changed.result.message) && JSON.stringify(rows(author)) === before);
+  const again = command(author,'bind '+j.id+' again '+(changed.token || old.token));
+  yes('neither the failed order nor its replay signs off on the changed pages',
+      again.result.request === 'again' && !again.result.ok && !again.token &&
+      JSON.stringify(rows(author)) === before && !fs.existsSync(dir));
   social().writePage(author, j.id, first.id, 'First', '\uE101'+page+'\uE111\uE150');
+  const named = open(author);
+  const heard = w.heard(author).length;
+  const originalSet = w.mp().set;
+  w.mp().set = function (actor, key, value) {
+    if (actor === author && key === 'thornswoodSocial') throw Error('rename refused');
+    return originalSet.call(this, actor, key, value);
+  };
+  try { command(author, 'title '+j.id+' Unconfirmed'); }
+  finally { w.mp().set = originalSet; }
+  yes('a rejected name change is reported and leaves the old title in the book and the panel',
+      w.heardSince(author, heard).some(line => /journal name could not be saved/i.test(line)) &&
+      w.prop(author,'thornswoodSocial').journals[0].title === 'Sky & sea' &&
+      journal(author).journals[0].title === 'Sky & sea');
+  command(author, 'title '+j.id+' New   name');
+  const renamed = command(author, 'bind '+j.id+' renamed '+named.token);
+  yes('a confirmed new title needs its own review even when the pages are unchanged',
+      journal(author).journals[0].title === 'New name' && !renamed.result.ok && !renamed.token &&
+      JSON.stringify(rows(author)) === before && !fs.existsSync(dir));
+  command(author, 'title '+j.id+' Sky & sea');
   const blank = social().newJournal(author, 'Blank').journal;
   yes('blank journals are refused without consuming anything',
       !action(author,'bind',blank.id).result.ok && JSON.stringify(rows(author)) === before);
@@ -141,6 +166,37 @@ function run() {
   yes('an unavailable journal cannot be initialized or bound from the desk',
       !unavailable.result.ok && !unavailable.token && JSON.stringify(w.prop(author,'thornswoodSocial')) === saved &&
       !fs.existsSync(dir) && receipt(author) === unspent && JSON.stringify(rows(author)) === before);
+  // Exercise the real reader, including the private read inside the panel push.
+  // A failing getter must never make a working setter write a fresh record.
+  const checked = open(author), get = w.mp().get;
+  let failedReads = 0, socialWrites = 0;
+  w.mp().get = function (actor, key) {
+    if (actor === author && key === 'thornswoodSocial') {
+      failedReads++;
+      throw Error('journal unavailable');
+    }
+    return get.apply(this, arguments);
+  };
+  w.mp().set = function (actor, key) {
+    if (actor === author && key === 'thornswoodSocial') socialWrites++;
+    return originalSet.apply(this, arguments);
+  };
+  try {
+    command(author, 'bind '+j.id+' failedRead '+checked.token);
+    const failed = w.box().__thornswoodWrittenBooks.view(author);
+    yes('an unreadable social record invalidates the order even when no panel can be sent',
+        failed?.result.request === 'failedRead' && !failed.result.ok && !failed.token);
+    command(author, 'desk failedCheck');
+    command(author, 'title '+j.id+' Unreadable');
+    social().push(author, true);
+  } finally { w.mp().get = get; w.mp().set = originalSet; }
+  yes('failed engine reads cannot reset journals or friends, publish a book or spend supplies',
+      failedReads > 0 && !socialWrites && JSON.stringify(w.prop(author,'thornswoodSocial')) === saved &&
+      !fs.existsSync(dir) && receipt(author) === unspent && JSON.stringify(rows(author)) === before);
+  const recovered = open(author);
+  yes('a fresh check after an outage recovers the saved pages',
+      recovered.result.ok && recovered.token && recovered.token !== checked.token &&
+      journal(author).journals[0].pages[0].text === first.text);
   const reserved = open(author);
   yes('a desk request belongs to one character',
       !command(reader,'bind '+j.id+' wrong '+reserved.token).result.ok);
@@ -204,11 +260,21 @@ function run() {
   yes('the new owner can read, the former holder no longer can',
       read(reader,written.name)?.text === expected && !read(author,written.name));
   const fileCount = fs.readdirSync(dir).length;
-  const copy = action(reader,'copy',id);
+  const notes = social().newJournal(reader, 'Notes').journal;
+  social().writePage(reader, notes.id, '', 'Old', 'Reviewed');
+  const copying = open(reader);
+  social().writePage(reader, notes.id, '', 'New', 'Not yet reviewed');
+  const copy = command(reader, 'copy '+id+' copying '+copying.token);
   yes('copying takes one of each and stacks the same numbered book without another file',
       copy.result.ok && copy.books.find(b => b.id === id)?.count === 2 &&
       !w.count(reader,paper) && !w.count(reader,ink) && fs.readdirSync(dir).length === fileCount);
   w.give(reader, paper, 1);
+  w.give(reader, ink, 1);
+  const changedWhileCopying = command(reader, 'bind '+notes.id+' afterCopy '+copy.token);
+  yes('a completed copy refreshes the pack without approving other changed pages',
+      copy.token && !changedWhileCopying.result.ok && /saved pages/i.test(changedWhileCopying.result.message) &&
+      !changedWhileCopying.token && w.count(reader, paper) === 1 && w.count(reader, ink) === 1);
+  w.row(reader).inventory.entries = rows(reader).filter(e => e.baseId !== ink);
   yes('missing ink leaves the paper in the pack', !action(reader,'copy',id).result.ok && w.count(reader,paper) === 1);
   w.row(reader).inventory.entries = rows(reader).filter(e => e.baseId !== paper);
   w.give(reader, ink, 1);
@@ -246,11 +312,44 @@ function run() {
   yes('failed binding storage leaves the pack untouched',
       !action(author,'bind',j.id).result.ok && JSON.stringify(rows(author)) === carry);
   w.mp().writeFileWhole = write;
+  // The setter may throw after the atomic inventory edit. When the next
+  // receipt read also fails, neither a retry nor a refund is justified.
+  const last = open(author), receiptReader = w.mp().getInventoryReceipt;
+  const lostOrder = 'bind '+j.id+' lostReceipt '+last.token;
+  const booksBefore = w.count(author, book), inkBefore = w.count(author, ink), paperBefore = w.count(author, paper);
+  let hideReceipt = false, commits = 0, lost;
+  w.mp().getInventoryReceipt = function (actor) {
+    if (actor === author && hideReceipt) { hideReceipt = false; throw Error('receipt unavailable'); }
+    return receiptReader.apply(this, arguments);
+  };
+  w.mp().compareAndSetInventory = function (...args) {
+    if (args[0] !== author || !cas.apply(this, args)) return false;
+    commits++;
+    hideReceipt = true;
+    throw Error('after binding');
+  };
+  try {
+    lost = command(author, lostOrder);
+    command(author, lostOrder);
+  } finally {
+    w.mp().compareAndSetInventory = cas;
+    w.mp().getInventoryReceipt = receiptReader;
+  }
+  yes('an unreadable receipt cannot authorize another bind or spend twice on replay',
+      lost.result.request === 'lostReceipt' && !lost.result.ok && !lost.token &&
+      /check your pack/i.test(lost.result.message) && commits === 1 && !hideReceipt &&
+      w.count(author, book) === booksBefore + 1 && w.count(author, ink) === inkBefore - 1 &&
+      w.count(author, paper) === paperBefore - 1);
+  const beforeRestart = open(reader);
   yes('the server can restart',w.restart().loaded);
   w.arrive(reader); w.run(30000);
   yes('the physical book still reads after restart', read(reader,written.name)?.text === expected);
-  fs.writeFileSync(path.join(dir, id+'.json'), '{bad');
   w.give(reader, paper, 1); w.give(reader, ink, 1);
+  const expired = command(reader, 'copy '+id+' oldSession '+beforeRestart.token);
+  yes('a preview from before the restart cannot spend or issue a new token',
+      beforeRestart.token && !expired.result.ok && !expired.token &&
+      w.count(reader, paper) === 1 && w.count(reader, ink) === 1);
+  fs.writeFileSync(path.join(dir, id+'.json'), '{bad');
   yes('corrupt words never show a different book or cost supplies',
       !read(reader,written.name) && !action(reader,'copy',id).result.ok && w.count(reader,paper) === 1);
 }

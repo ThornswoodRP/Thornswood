@@ -94,6 +94,26 @@ function test(label, run) {
   console.log('PASS  ' + label);
   passed++;
 }
+test('an unset platform key can be a function instead of undefined', () => {
+  const storage = new Proxy({ownerModel: {}}, {
+    get: (target, key) => key in target ? target[key] : function unset() {}
+  });
+  const c = client({storage});
+  const first = c.read(a);
+  assert.ok(first);
+  assert.match(first.requestId, /^[A-Za-z0-9_-]{1,80}$/);
+  c.reply(first, 'First read');
+  assert.deepEqual(c.opens, [[base, shown + 'First read']]);
+  c.fire('menuClose', {name: 'Book Menu'});
+  storage.ownerInventorySettling = true;
+  assert.equal(c.read(a), undefined);
+  delete storage.ownerInventorySettling;
+  delete storage.ownerModel;
+  assert.equal(c.read(a), undefined);
+});
+test('a property update before the reader exists is harmless', () => {
+  update.runInNewContext({ctx: {sp: {storage: {thornswoodWrittenBookReader: function unset() {}}}}});
+});
 test('refuse only the local BOOK. World references, wrong bases and unheld copies stay out', () => {
   const c = client();
   assert.deepEqual(c.refused, [[base, true]]);

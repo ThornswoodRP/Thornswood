@@ -1188,9 +1188,8 @@
       var desk = g.__thornswoodWrittenBooks;
       return desk ? desk.command(actorId, parts) : 'The writing desk is unavailable.';
     }
-    var s = soc.stateOf(actorId);
-
     if (!verb || verb === 'list') {
+      var s = soc.stateOf(actorId);
       if (!s.journals.length) { return 'No journals yet. New journal, on Journal in the Esc menu, starts one.'; }
       var names = [];
       for (var i = 0; i < s.journals.length; i++) {
@@ -1249,13 +1248,18 @@
     }
 
     if (verb === 'title') {
-      var s3 = soc.stateOf(actorId);
-      var b3 = soc.findJournal(s3, String(parts[2] || ''));
-      if (!b3) { return 'No such journal.'; }
       var want = parts.slice(3).join(' ').trim();
       if (!want) { return 'Call it what?'; }
-      b3.title = want.slice(0, 60);
-      soc.write(actorId, s3);
+      var current = soc.read(actorId);
+      if (!current) { return 'The journal could not be read. Check its name before binding.'; }
+      var bookToName = soc.findJournal(current, String(parts[2] || ''));
+      if (!bookToName) { return 'No such journal.'; }
+      // Keep the current snapshot intact if the property setter refuses.
+      var journals = current.journals.slice();
+      journals[journals.indexOf(bookToName)] = Object.assign({}, bookToName, {title: want.slice(0, 60)});
+      if (!soc.write(actorId, Object.assign({}, current, {journals: journals}))) {
+        return 'The journal name could not be saved. Check it before binding.';
+      }
       return '';
     }
 
@@ -2006,7 +2010,9 @@
       if (word === '/journal') {
         var jr = journalCommand(soc, actorId, profileId, parts, String(cmd.text || ''));
         if (jr) { toProfile(profileId, jr); }
-        soc.push(actorId);
+        if (arg === 'desk' || arg === 'bind' || arg === 'copy' || arg === 'title') {
+          soc.pushJournalSave(actorId);
+        } else { soc.push(actorId); }
         return true;
       }
 

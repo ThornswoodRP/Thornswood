@@ -193,4 +193,122 @@ const books = [{id: '11', title: '<b>Letter</b>', count: 1}, {id: '17', title: '
   p.feed();
   yes('servers without desk support do not get a dead button', !p.button('Writing Desk'));
 }
+{
+  const p = menu();
+  const start = p.openDesk();
+  p.at(p.win.__now() + 15000);
+  yes('a lost pack reply offers a fresh check', p.button('Refresh') && !p.button('Refresh').disabled);
+  p.receive(start, {books});
+  yes('a late pack answer does not unlock an expired order', !p.press('Bind Journal') && !p.press('Copy'));
+  p.press('Refresh');
+  const next = p.lines.at(-1).split(' ')[2];
+  p.receive(next, {books});
+  yes('a fresh answer enables a new order', p.press('Bind Journal'));
+  const bind = p.lines.at(-1).split(' ')[3];
+  const before = p.lines.length;
+  p.at(p.win.__now() + 15000);
+  yes('a lost receipt never spends twice and says to check the pack',
+      p.lines.length === before && /check your pack/i.test(p.popupText()) && !p.press('Bind Journal'));
+  p.receive(bind, {books});
+  yes('a late receipt cannot repeat or unlock the order', !p.press('Copy') && p.press('Refresh'));
+  const refresh = p.lines.at(-1).split(' ')[2];
+  p.press('Done');
+  const reopened = p.openDesk();
+  p.receive(refresh, {books});
+  yes('an old desk reply cannot unlock a new visit', !p.press('Bind Journal'));
+  p.receive(reopened, {books});
+  p.at(p.win.__now() + 15000);
+  yes('an earlier timeout cannot cancel a fresh receipt', p.press('Copy') &&
+      p.lines.filter(line => line.startsWith('/journal bind ')).length === 1);
+}
+for (const create of ['+ New journal', '+ New page']) {
+  const p = menu();
+  yes('request ' + create, p.go(create));
+  const desk = p.openDesk();
+  if (create === '+ New journal') p.data.journals.push({id: 'j2', title: 'New', pages: []});
+  else p.data.journals[0].pages.push({id: 'p3', title: 'New page', text: ''});
+  p.receive(desk);
+  yes('opening the desk preserves the selected page after ' + create,
+      p.title() === 'Day one' && p.text() === 'Snow.' && p.popupText().includes('Field notes'));
+  p.data.journals.shift();
+  p.feed();
+  yes('the order closes when that journal disappears after ' + create, !p.dialog());
+}
+// A server reply can arrive after the author has selected another page.
+for (const leave of ['next page', 'reopen']) {
+  const p = menu();
+  p.type('Fresh title', 'Fresh words');
+  if (leave === 'next page') p.go('Day two');
+  else { p.menu.close(); p.open('journal'); }
+  const req = p.openDesk();
+  p.receive(req, {books});
+  yes(leave + ' cannot print the previous version while the save is pending',
+      !p.press('Bind Journal') && p.button('Copy') && !p.button('Copy').disabled);
+  p.data.journalSave = {journalId:'j1', pageId:'p1', title:'Fresh title', text:'Fresh words', status:'refused'};
+  p.feed();
+  yes(leave + ' cannot print after the earlier save was refused', !p.press('Bind Journal'));
+  p.press('Done');
+  if (leave === 'next page') p.go('Day one');
+  yes(leave + ' keeps refused words beside the right page',
+    p.text() === 'Fresh words' && p.title() === 'Fresh title' && /Not saved/.test(p.foot()));
+  p.go('Day two');
+  yes(leave + ' asks before discarding the restored draft', /Unsaved changes/.test(p.box()));
+  p.answer();
+  p.go('Day one');
+  yes(leave + ' discards just those words on request', p.text() === 'Snow.' && p.title() === 'Day one');
+  p.receive(p.openDesk());
+  yes(leave + ' allows the saved edition after an explicit discard', p.press('Bind Journal'));
+}
+{
+  const p = menu();
+  p.data.journalSave = {journalId:'j1', pageId:'p1', title:'Old receipt', text:'Earlier words', status:'saved', seq:1};
+  p.feed();
+  p.type('Old receipt', 'Earlier words');
+  const req = p.openDesk();
+  p.receive(req);
+  yes('an earlier receipt cannot hide a different saved page', !p.press('Bind Journal'));
+  Object.assign(p.data.journals[0].pages[0], {title:'Old receipt', text:'Earlier words'});
+  p.feed();
+  yes('an unchanged old receipt cannot authorize the new save', !p.press('Bind Journal'));
+  p.data.journalSave.seq++;
+  p.feed();
+  yes('current receipt and matching words permit binding', p.press('Bind Journal'));
+}
+{
+  const p = menu();
+  p.type('Fresh title', 'Fresh words');
+  p.go('Day two');
+  const req = p.openDesk();
+  p.receive(req);
+  p.data.journalSave = {journalId:'j1', pageId:'p1', title:'Fresh title', text:'Fresh words', status:'saved'};
+  Object.assign(p.data.journals[0].pages[0], {title:'Fresh title', text:'Fresh words'});
+  p.feed();
+  yes('a late matching save allows binding without switching pages', p.title() === 'Day two' && p.press('Bind Journal'));
+}
+function rename(p, name) {
+  const box = p.all('input').find(el => el.getAttribute('aria-label') === 'Journal name');
+  box.value = name;
+  box.onchange();
+}
+{
+  const p = menu();
+  rename(p, ' New    journal   name ');
+  yes('the saved name uses the command spacing', p.lines.at(-1) === '/journal title j1 New journal name');
+  p.receive(p.openDesk(), {books});
+  yes('a title-only change cannot print the previous title', /name/i.test(p.popupText()) &&
+      !p.press('Bind Journal') && !p.button('Copy').disabled);
+  p.data.journals[0].title = 'New journal name';
+  p.feed();
+  yes('the author sees the confirmed title before binding', p.popupText().includes('New journal name') && p.press('Bind Journal'));
+}
+{
+  const p = menu();
+  const net = p.win.thornswoodNet;
+  p.win.thornswoodNet = null;
+  rename(p, 'Unsent');
+  p.win.thornswoodNet = net;
+  p.receive(p.openDesk(), {books});
+  yes('a failed rename cannot silently print the saved name', !p.press('Bind Journal') && /Unsent/.test(p.popupText()));
+  yes('a writer can deliberately choose the saved name', p.press('Use Saved Name') && p.press('Bind Journal'));
+}
 console.log('\n' + pass + ' passed, 0 failed');
