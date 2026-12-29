@@ -127,6 +127,12 @@ try {
         (Get-Content -LiteralPath $sum -Raw) -match 'kept the checkout')
     $laid = Get-Content -LiteralPath (Join-Path $repo 'temp/content-laid.json') -Raw | ConvertFrom-Json -AsHashtable
     Check '2b the receipt names only the bytes actually laid' ($laid.files.Contains($esp) -and -not $laid.files.Contains($kept))
+    $aside = Join-Path $repo 'temp/content-decided'
+    $names = @(Get-ChildItem -LiteralPath $aside -Recurse -File | ForEach-Object { [IO.Path]::GetRelativePath($aside, $_.FullName).Replace('\', '/') })
+    Check '2b the build''s own copy is kept aside, for a check that holds a table to it' (
+        ($names -join ',') -ceq $kept -and (Sha ([IO.File]::ReadAllBytes((Join-Path $aside $kept)))) -eq (Sha $more[$kept]))
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (Plant $base), '-Output', '') ''
+    Check '2b and the next lay clears it' ($r.Code -eq 0 -and -not (Test-Path -LiteralPath $aside))
     Reset-Repo
 
     # The build a merge release takes, made of an earlier merge with the same

@@ -125,6 +125,9 @@
     "staff-people.ts",
     "staff-world.ts",
     "events-register.ts",
+    "event-for-good.ts",
+    "risen.ts",
+    "event-crash-prayer.ts",
     "npc-server-startup.ts",
     "summons.ts",
     "spell-holds.ts",
@@ -137,6 +140,11 @@
     "thalmor-patrols.ts",
     "pets.ts",
     "property-start.ts",
-    "world-events.ts"
+    "own-rooms.ts",
+    "world-events.ts",
+    "plague.ts",
+    "event-story.ts",
+    "event-rules.ts",
+    "lich.ts"
   ]
 }

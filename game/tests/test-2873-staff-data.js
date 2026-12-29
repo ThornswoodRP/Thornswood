@@ -115,7 +115,7 @@ gm.replace(/'data',\s*'([^']+\.json)'/g, function (m, name) { reads.add(name); r
 const loose = [...reads].filter(n => BUILD.FILES.indexOf(n) < 0 && !CARRIED_ELSEWHERE[n]);
 yes('S5 every game/data file the gamemode opens at run time is carried inside it', loose.length === 0, 'not carried: ' + loose.join(', '));
 BUILD.FILES.forEach(function (name) {
-  const re = new RegExp("STAFF_DATA\\['" + name.replace('.', '\\.') + "'\\]\\)\\)\\s*:\\s*JSON\\.parse\\(fs\\.readFileSync\\(path\\.join\\([^)]*'data', '" + name.replace('.', '\\.') + "'");
+  const re = new RegExp("STAFF_DATA\\['" + name.replace('.', '\\.') + "'\\]\\)\\)\\s*:\\s*JSON\\.parse\\((?:fs|require\\('fs'\\))\\.readFileSync\\((?:path|require\\('path'\\))\\.join\\([^)]*'data', '" + name.replace('.', '\\.') + "'");
   yes('S6 the ' + name + ' reader looks at STAFF_DATA before game/data', re.test(gm));
 });
 

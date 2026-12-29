@@ -374,6 +374,16 @@ async function adminRoleOnly() {
                       { profileId: 8203, why: 'made by mistake', byProfileId: 8002, byName: 'Gamemaster' });
     yes('and so does the game\'s /unpk route, asking Discord itself',
         r.status === 403 && r.j.message === 'Only an admin can undo a PK.' && !pk2()['8203'].undone);
+    // Given back from the game's World events page (#9581): what an event ended, by whoever may /pk.
+    const back = (row, by) => request(port2, 'POST', '/api/staff/game/unpk', { 'X-Thornswood-Key': key2 },
+      { characterProfileId: row, why: 'Dropped out, and a friend prayed', byProfileId: by, byName: 'Gamemaster', event: true });
+    r = await back(8203, 8002);
+    yes('a Gamemaster cannot give back that way what staff ended', r.status === 403 && /^No event ended that character/.test(r.j.message) && !pk2()['8203'].undone);
+    r = await request(port2, 'POST', '/api/staff/game/pk', { 'X-Thornswood-Key': key2 }, { profileId: 8999, name: 'Kesh', event: 'A held city', why: 'Died in A held city' });
+    r = await back(8999, 8203);
+    yes('nor can somebody who is no staff give back what an event ended', r.status === 403 && !pk2()['8999'].undone);
+    r = await back(8999, 8002);
+    yes('a Gamemaster can, with who and why on the record', r.status === 200 && r.j.was === true && pk2()['8999'].undone.by === 'Gamemaster' && /friend prayed/.test(pk2()['8999'].undone.why));
     r = await request(port2, 'GET', '/api/all', ownC);
     yes('the Owner is an admin', r.status === 200 && r.j.me.admin === true);
     r = await request(port2, 'POST', '/api/staff/unpk', ownC, { id: ids.tova, profileId: 8103, why: 'made by mistake' });
@@ -1239,6 +1249,18 @@ async function adminRoleOnly() {
     staffLine(w, '/unpk 5006 wrong one too');
     yes('and by profile number', await until(() => !!(readData('pk.json', {})['5006'] || {}).undone) &&
         readData('pk.json', {})['5006'].undone.why === 'wrong one too');
+    // A world event's death for good (#9581): the event stands where staff do.
+    r = await game('pk', { profileId: 5006, name: 'Ulfric Other', event: 'A held city', why: 'A held city' });
+    const byEvent = readData('pk.json', {})['5006'];
+    yes('a world event ends a character with no staff member behind it, and is named for it',
+        r.status === 200 && r.j.was === false && byEvent.by === 'A held city' && byEvent.byId === '' && !byEvent.undone);
+    r = await game('pk', { profileId: 5006, name: 'Ulfric Other', event: 'A held city', why: 'A held city' });
+    yes('sent twice it ends once', r.status === 200 && r.j.was === true && r.j.at === byEvent.at);
+    r = await game('ban', { profileId: 5005, name: 'Ulfric Ghost', event: 'A held city', why: 'x', minutes: 0 });
+    yes('and an event can do nothing else in a staff member\'s place', r.status === 400 && !readData('bans.json', {})['p:5005']);
+    staffLine(w, '/unpk 5006 the event was wrong');
+    yes('and an admin undoes it the same way', await until(() => readData('pk.json', {})['5006'].undone &&
+        readData('pk.json', {})['5006'].undone.why === 'the event was wrong'));
     staffLine(w, '/unpk 5006');
     yes('/unpk with a profile number and no reason asks for one', /^Say why: \/unpk 5006 made by mistake\./.test(w.to(1001).slice(-1)[0] || ''));
 

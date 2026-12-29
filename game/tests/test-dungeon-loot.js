@@ -38,7 +38,15 @@ const block = (a >= 0 && b >= 0) ? src.slice(a, b) : null;
 yes('the dungeon loot block is in the gamemode', block !== null);
 // What the built gamemode carries for the block (Build-StaffData.js).
 const TIERS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-tiers.json'), 'utf8'));
-const STAFF = { 'dungeon-tiers.json': TIERS };
+const SMALL = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'small-helpers.ts'), 'utf8');
+// The client's half of a descriptor, which the glow's script carries (#6245).
+const CLIENT_FORMS = ['clientIdOfDesc', 'clientFormOfDesc'].map(function (name) {
+  const at = SMALL.indexOf('function ' + name + '() {');
+  return SMALL.slice(at, SMALL.indexOf('\n}', at) + 2);
+}).join('\n');
+const PEOPLE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-people.json'), 'utf8'));
+const STAFF = { 'dungeon-tiers.json': TIERS, 'dungeon-people.json': PEOPLE,
+  'world-events.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'world-events.json'), 'utf8')) };
 
 function edidRecord(text) {
   const data = [];
@@ -69,7 +77,11 @@ function rig(random, seed, extraKeep, themes, rumours) {
     return ids[desc];
   }
   const blasts = [];
+  const near = [], props = {};
+  let looks = 0;
   const mp = standInEngine({
+    makeProperty: (name, how) => { props[name] = how; },
+    getNeighborsByPosition: () => { looks++; return near.slice(); },
     callPapyrusFunction: (...args) => blasts.push(args),
     getServerSettings:()=>({thornswoodServer:'dev'}),
     getNpcAIState: function (id) {
@@ -105,6 +117,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     'const ORES_BY_BASE = {"10db60:Skyrim.esm":{name:"Iron Ore"}};\n' +
     'function isVein(base) { return Object.prototype.hasOwnProperty.call(ORES_BY_BASE,base); }\n' +
     'function depositBackMs(name) { return name === "Iron Ore" ? 900000 : 1800000; }\n' +
+    CLIENT_FORMS + '\n' +
     'function isCarcass(desc){ return String(desc).indexOf("wolf")>=0; }\n' +
     'function raceEdidOf(id){ return (globalThis.__races || {})[id] || ""; }\n' +
     block + '\nreturn globalThis.__thornswoodDungeonLoot;');
@@ -149,6 +162,9 @@ function rig(random, seed, extraKeep, themes, rumours) {
   api.box = g;
   api.lists = function (id) { return ((store[id] || {}).thornswoodLootView) || null; };
   api.idOf = idOf;
+  api.near = near;
+  api.props = props;
+  api.looks = () => looks;
   api.clock = function (n) { if (n !== undefined) clock = n; return clock; }
   api.advance = function (ms) { clock += ms; };
   // The place opens again, after a day of its chests paying nothing.
@@ -412,6 +428,19 @@ if (block) {
     !!reloaded.onChest(1, 0x2002));
   yes('the reloaded ledger keeps the boss chest resting',
     reloaded.onChest(1, 0x2000) === null);
+  // An event's chest that is one of its things, and a body of its own, go by a name and not a place in a plugin (#10494).
+  const opens = extra => {
+    const book = bossRig.ledger();
+    Object.assign(book.entries, extra);
+    const r = rig(function () { return 0; }, book);
+    r.putActor(1, '371de:Skyrim.esm'); r.putChest(0x2003, 'TreasureChestLarge');
+    return !!r.onChest(1, 0x2003);
+  };
+  const chestRow = bossRig.ledger().entries['2000:Skyrim.esm'], bodyRow = { kind: 'body', at: 1, taken: false, gold: 0, items: [] };
+  yes('a ledger with an event\'s own chest and body in it loads after a restart',
+    opens({ 'event:falkreath-cleansing/a-chest': chestRow, 'event:falkreath-cleansing/farm#0': bodyRow }));
+  yes('and a name an event never gives turns the rewards off',
+    !opens({ 'event:falkreath-cleansing/farm#0': chestRow }) && !opens({ 'event:falkreath-cleansing/a-chest': bodyRow }) && !opens({ 'somewhere': chestRow }));
 
   // #9580: both end chests use TreasDwarvenChestSmall. The placed
   // reference distinguishes them from another chest of the same make.
@@ -1220,6 +1249,121 @@ if (block) {
   yes('#8112 and then neither pays again, and it says why (' + r.said[r.said.length - 1] + ')',
     shut === null && r.given.length === given &&
     r.said[r.said.length - 1] === 'This chest is empty, and it will not fill again: this Legend was cleared.');
+}
+
+// #10368: a chest that would pay you glows, for you alone, and one that would
+// not is dark. Redbelly Mine's tier 1 room and its tier 2 copy.
+if (block) {
+  const red = TIERS.places.find((p) => p.name === 'Redbelly Mine');
+  const ONE = red.cells[0], TWO = red.copies['2'].cells[red.cells[0]];
+  const bossRow = ['40aaaa:Thornswood-Content.esp', '23aab:Skyrim.esm', TWO, [0, 0, 0], 1536, 45, 'animal', 'cave', 2, 12, 'x', 4, 'spider'];
+  const g = rig(() => 0.5, null, [bossRow]);
+  const who = (id, cell, x) => ({ id: id, cell: cell, pos: [x || 0, 0, 0] });
+  const lit = (id) => (g.store(id)[g.GLOW_PROPERTY] || { refs: [] }).refs.join();
+  g.putActor(1, ONE); g.putActor(2, ONE); g.putActor(3, TWO);
+  g.putChest(0x3001, 'TreasureChestLarge');
+  g.putChest(0x3002, 'TreasBanditChestBoss');
+  g.putChest(0x3003, 'BarrelFood01');
+  g.near.push(0x3001, 0x3002, 0x3003, 1, 0xff000abc);
+  const at = () => [who(1, ONE), who(2, ONE), who(3, TWO)];
+  g.setAi(g.idOf(bossRow[0]), { isHuman: false, isDead: false, isDisabled: false });
+  g.showGlow(at());
+  yes('#10368 at tier 1 the chest and the end chest glow, and scenery does not', lit(1) === '3001:Skyrim.esm,3002:Skyrim.esm');
+  yes('#10368 at tier 2 the end chest stays dark while its boss stands', lit(3) === '3001:Skyrim.esm');
+  g.setAi(g.idOf(bossRow[0]), { isHuman: false, isDead: true, isDisabled: false });
+  g.showGlow(at());
+  yes('#10368 and lights when the boss falls', lit(3) === '3001:Skyrim.esm,3002:Skyrim.esm');
+  const looked = g.looks();
+  g.showGlow(at());
+  yes('#10368 a room\'s containers are read once', looked === 2 && g.looks() === looked);
+  g.openChest(1, 0x3001);
+  g.showGlow(at());
+  yes('#10368 a chest that is open with goods left in it still glows, for others too',
+    /^3001:/.test(lit(1)) && /^3001:/.test(lit(2)));
+  g.take(1, 'all', '');
+  g.showGlow(at());
+  yes('#10368 and goes dark for everybody once it is emptied', lit(1) === '3002:Skyrim.esm' && lit(2) === '3002:Skyrim.esm');
+  // Out of a dungeon there is nothing to light, and what was lit is put out.
+  g.showGlow([who(1, '165a7:Skyrim.esm')]);
+  yes('#10368 leaving the dungeon puts the glow out', lit(1) === '');
+  // What the press answers is what the glow said, chest by chest.
+  const same = [0x3001, 0x3002].every((id) => {
+    const says = g.chestsPaying(who(2, ONE)).indexOf(id.toString(16) + ':Skyrim.esm') >= 0;
+    return says === !!g.openChest(2, id);
+  });
+  yes('#10368 a chest glows exactly when a press opens its list', same);
+
+  const how = g.props[g.GLOW_PROPERTY];
+  yes('#10368 only its own person is sent the glow', how.isVisibleByOwner === true && how.isVisibleByNeighbors === false && !how.updateNeighbor);
+  // The owner's half, run the way the front runs it.
+  const played = [], stopped = [], state = {};
+  let loaded = true, clock = 1e12;
+  const sp = {
+    // This game has a plugin in front of the content plugin, so its forms are not the server's numbers.
+    Game: { getFormEx: (id) => ({ id: id }), getModByName: (f) => ({ 'Skyrim.esm': 0, 'Thornswood-Content.esp': 9 })[f] ?? 255 },
+    EffectShader: { from: (f) => f.id === 0x10272e ? { play: (c, t) => played.push(c.id + ' ' + t), stop: (c) => stopped.push(c.id) } : null },
+    ObjectReference: { from: (f) => ({ id: f.id, is3DLoaded: () => loaded }) },
+    printConsole: (t) => { throw new Error(t); }
+  };
+  const tick = (refs) => { clock += 600; new Function('ctx', 'Date', how.updateOwner)({ sp: sp, state: state, value: { refs: refs } }, { now: () => clock }); };
+  const seven = '7:Skyrim.esm', eight = '8:Thornswood-Content.esp', EIGHT = 0x09000008;
+  tick([seven, eight]); tick([seven, eight]);
+  yes('#10368 each chest is lit once, found by its plugin in this game\'s own load order', played.join() === '7 -1,' + EIGHT + ' -1' && !stopped.length);
+  tick([eight]);
+  yes('#10368 one that no longer pays goes dark', stopped.join() === '7');
+  loaded = false; tick([eight]); loaded = true; tick([eight]);
+  yes('#10368 a chest that comes back into sight is lit again', played.join() === '7 -1,' + EIGHT + ' -1,' + EIGHT + ' -1');
+  tick([]);
+  yes('#10368 and nothing is left lit', stopped.join() === '7,' + EIGHT);
+}
+
+{
+  // A PLACE WITH PILES OF ITS OWN (#9578): White River Watch, by the designer's list.
+  const place = TIERS.places.find(p => p.name === 'White River Watch');
+  const own = {}, half = () => 0.5;
+  Object.keys(place.loot).forEach(function (t) { own[t] = t === '1' ? place.cells[0] : place.copies[t].cells[place.cells[0]]; });
+  const g = rig(Math.random);
+  const lists = g.roomLoot;
+  const spans = { 1: [[3, 7], [6, 10], [1, 5], 2], 2: [[6, 10], [11, 20], [4, 9], 4], 3: [[6, 12], [15, 35], [6, 10], 5] };
+  const within = (n, s) => n >= s[0] && n <= s[1];
+  Object.keys(spans).forEach(function (t) {
+    const list = lists(own[t]), want = spans[t];
+    let chests = true, ends = true, bodies = true;
+    for (let i = 0; i < 300; i++) {
+      const chest = g.rollPile(+t, 'chest', Math.random, 'bandit', list), end = g.rollPile(+t, 'end', Math.random, 'bandit', list);
+      const body = g.rollDrop('', +t, Math.random, list);
+      chests = chests && within(chest.gold, want[0]);
+      ends = ends && within(end.gold, want[1]) && !end.items.some(it => it.rank || it.exclusive) &&
+        list.gear.every(l => end.items.some(it => l.some(r => r.desc === it.desc)));
+      bodies = bodies && within(body.gold, want[2]) && body.items.length === want[3] - 1 &&
+        new Set(body.items.map(it => it.desc)).size === body.items.length;
+    }
+    yes('#9578 tier ' + t + ': a chest holds ' + want[0].join(' to ') + ' gold', chests);
+    yes('#9578 tier ' + t + ': the end chest holds ' + want[1].join(' to ') + ' gold, a weapon and a piece of armor, and no rare piece', ends);
+    yes('#9578 tier ' + t + ': a body holds ' + want[3] + ' things, ' + want[2].join(' to ') + ' gold one of them', bodies);
+  });
+  yes('#9578 a wolf there still carries what a beast does', !g.rollDrop('beast', 1, half, lists(own[1])).items.some(it => /studded/.test(it.name)));
+  // Bloated Man's Grotto (#9579): half of what a chest holds is hunting goods,
+  // a rare piece by its chance, and each kind of body its own.
+  const grotto = TIERS.places.find(p => p.name === "Bloated Man's Grotto");
+  const hunt = t => lists(t === 2 ? grotto.cells[0] : grotto.copies[t].cells[grotto.cells[0]]);
+  const all = (n, roll) => Array.from({ length: n }, roll);
+  const share = (rolls, test) => rolls.filter(r => r.items.some(test)).length / rolls.length;
+  const silver = it => /^silver (great)?sword$/.test(it.name);
+  const ends2 = all(4000, () => g.rollPile(2, 'end', Math.random, 'den', hunt(2)));
+  yes('#9579 tier 2: 5 in 100 end chests hold a silver weapon', Math.abs(share(ends2, silver) - 0.05) < 0.02);
+  const ends4 = all(2000, () => g.rollPile(4, 'end', Math.random, 'den', hunt(4)));
+  yes('#9579 tier 4: every end chest holds a silver weapon and 70 to 150 gold', share(ends4, silver) === 1 && ends4.every(r => within(r.gold, [70, 150])));
+  const tomes = share(ends4, it => !!it.rank);
+  yes('#9579 tier 4: a spell tome is a third of the 33 in 100 rare pieces', tomes > 0.07 && tomes < 0.15);
+  const common = new Set(hunt(3).common.map(it => it.desc));
+  yes('#9579 half of what a chest holds or more is hunting goods',
+      share(all(2000, () => ({ items: g.rollPile(3, 'chest', Math.random, 'den', hunt(3)).items })), it => common.has(it.desc)) > 0.85);
+  yes('#9579 an urn holds none of them', !all(500, () => g.rollPile(3, 'urn', Math.random, 'den', hunt(3))).some(r => r.items.some(it => /pelt|leather/.test(it.name))));
+  yes('#9579 a spriggan carries sap, and a werewolf hunting gear',
+      g.rollDrop('spriggan', 3, half, hunt(3)).items[0].name === 'spriggan sap' && hunt(4).bodies.beast.some(it => it.desc === g.rollDrop('beast', 4, half, hunt(4)).items[0].desc));
+  yes('#9579 no person\'s heart or flesh is among its loot (Patrick, 22 Dec 2026, #9760)', !/heart|flesh/i.test(JSON.stringify(grotto.loot)));
+  yes('#9578 a place with no list pays its tier', !lists('371dd:Skyrim.esm') && g.rollPile(1, 'chest', () => 0.999, 'barrow').gold === 5);
 }
 
 // ONE SHOT, 27 Dec 2026, deleted in the next release with dropOldClocks: the

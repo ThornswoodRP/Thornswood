@@ -1379,6 +1379,14 @@ issue where the card did.
   runners, a comments and docs change held by a test.**
   (dec_myE98wj5D9SY7lcMzgMO3Q) 12 Nov 2026,
   [#4157](https://github.com/ThornswoodRP/Thornswood/issues/4157#issuecomment-6830936876).
+- **A measurement on the box (a station trial or a limited build) gets a sure
+  turn at the gate: it lets the content builds already waiting go first, then
+  runs to its end, and builds asked after that wait behind it, about 20
+  minutes at most.** It replaces the 22 Dec rule that a measurement gave way
+  to every release's and merge group's build, newer ones included, which on
+  28 Dec kept one that a Dev release needed from starting for over half an
+  hour (q-10833-measurement-turn: A). 28 Dec 2026,
+  [#10833](https://github.com/ThornswoodRP/Thornswood/issues/10833).
 - **A Dev release uses the content build the merge queue already made when
   its key is the same, and builds its own when it is not.**
   (dec_lxzmc0XFokLjC5bJSpg_kA) 27 Dec 2026,
@@ -1893,6 +1901,29 @@ issue where the card did.
   back to where they were taken from.**
   (q-9767-realm-sentence) 21 Dec 2026,
   [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
+- **The broken oath, White River Watch's quest, is given by a lieutenant of
+  the Skyrim Army who stands on the road outside it, as the designer wrote
+  it. That is an exception to the 6 Dec rule that dungeon quests come from
+  the Merchant's Guild traders and no new kind of NPC is added, for this
+  quest only.** (q-9578-white-river-quest) 27 Dec 2026,
+  [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
+
+### Fallen cities, and the Legends in them
+
+- **Dying inside the walls in the Siege of Markarth ends the character for
+  good, the way the designer wrote it** (Patrick: "change the seaige of
+  markarth one and you can die here too"). It replaces the answer of earlier
+  that day, that they wake in a temple. As for every character that ends, the
+  person has said yes before they go in. (q-10494-falk-1-undead, which
+  replaces q-9581-siege-death) 27 Dec 2026,
+  [#9581](https://github.com/ThornswoodRP/Thornswood/issues/9581).
+- **Dying inside fallen Falkreath ends the character for good.** They rise as
+  undead until the fight is over, and then they are dead.
+  (q-10494-falk-1-undead) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **Somebody who comes near fallen Falkreath without the right party gets
+  sick, and never dies of it.** (q-10494-falk-2-nearby) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
 - **When Falkreath falls, everybody loses their property and storage there,
   and nothing there can be claimed until it is over.** Each owner gets a
   notice that says to speak with staff to reclaim what they had and lists the
@@ -1900,9 +1931,51 @@ issue where the card did.
   come back to them. It is the same in every city an event takes, every
   time. (q-10494-falk-3-homes, q-10494-falk-9-cities) 27 Dec 2026,
   [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **What an NPC of an event says goes in the text chat and above their head,**
+  the way people's lines do. No dialogue boxes and no voice acting. (#10494)
+  28 Dec 2026, [docs/systems/world-events.md](systems/world-events.md).
+- **No two events keep each other off a city:** the story of a city takes it
+  over from the plain hold in one press. Patrick, on events that cannot be on
+  together: "thats a problem and you will fix it". (#10494) 28 Dec 2026,
+  [docs/systems/world-events.md](systems/world-events.md).
+- **While an event holds a city, its houses are locked and nothing there can
+  be claimed.** Patrick: "go ahead and lock the doors, start the events over
+  the places make them all unclaimble". The halls the event uses, the city's
+  gates and the dungeons under it stay open, and anybody inside a locked house
+  can walk out. (#10494) 28 Dec 2026,
+  [docs/systems/world-events.md](systems/world-events.md).
 - **When a character dies for good, what they carried stays where they fell,
   and their home is free at once,** with everything in it for whoever comes
   first. (q-10494-falk-8-belongings) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **The two women on the road give the Falkreath quest, and staff playing a
+  character can hand it over too.** Staff only switch on Falkreath's fall. When
+  a party loses, the women are back 24 hours later.
+  (q-10494-falk-10) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **The Vigilants of Stendarr and the Dawnguard always count as fighting the
+  undead and the plague, and staff can tick any other faction for it.**
+  (q-10494-falk-11) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **No whole mod for one armor if it can be helped.** The dungeon's designer
+  chooses for the Armor of Arkay between a mod of its own and the Paladin set
+  the server already has. (q-10494-falk-12) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **Falkreath's last chests hold the Dawnguard's gear:** the Dawnguard Rune
+  Axe, the Dawnguard Rune Hammer, one heavy and one light armor, one of each.
+  (q-10494-falk-13) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **The Vampire Master of Falkreath trades Tansing's whereabouts for a good
+  death.** (q-10494-falk-14) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **When somebody drops out of a place where dying is for good and dies from
+  it, a friend can pray at a shrine of Arkay and staff decide if they come
+  back.** Only for somebody who dropped out, in Falkreath and in the Siege of
+  Markarth. (q-10494-falk-15) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **Start Over brings back the place and not the people,** and staff can
+  choose to bring back everybody who died in that try as well.
+  (q-10494-falk-16) 27 Dec 2026,
   [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
 
 ## Kept, after being asked
