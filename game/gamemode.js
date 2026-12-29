@@ -28229,7 +28229,7 @@ startChargenTimer();
   October: where the two disagree, the strength table is the one that counts.
   So a bull netch is a grown netch, 8, though the hunter list calls it
   advanced; a vale sabre cat and a snowy one are sabre cats, 2; an ice wolf is
-  a wolf, 1; and Karhu is a bear, 4. The hunter list's own rank (novice 1,
+  a wolf, 1. The hunter list's own rank (novice 1,
   advanced 2, expert 4, master 8) counts only for a body on it whose race no
   line here names, which today is none: every race in the load order has a
   line, and the harness holds that.
@@ -28249,17 +28249,16 @@ const WARRIOR_KILL = {
   byRank: { novice: 1, advanced: 2, expert: 4, master: 8 },
   kinds: [
     // The strength table: novice, advanced, expert, master animal.
-    ['chicken', 1, ['ChickenRace', 'EE_ChickenAnimalRace01', 'OR_ChickenRace']],
+    ['chicken', 1, ['ChickenRace']],
     ['rabbit', 1, ['HareRace']],
     ['fox', 1, ['FoxRace']],
     ['deer', 1, ['DeerRace', 'DLC1DeerGlowRace', 'ElkRace', 'WhiteStagRace']],
     ['wolf', 1, ['WolfRace', 'C06WolfSpiritRace', 'ccBGSSSE036_BoneWolfCompanionRace']],
     ['skeever', 1, ['SkeeverRace', 'SkeeverWhiteRace']],
-    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ZWJ_Polymorph68_GiantMudcrabRace',
-                    'ccBGSSSE001_MudcrabRaceFlamingPot', 'ccBGSSSE001_MudcrabRaceFrenzied',
+    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ccBGSSSE001_MudcrabRaceFlamingPot', 'ccBGSSSE001_MudcrabRaceFrenzied',
                     'ccBGSSSE001_ViriyaMudcrabPetRace']],
-    ['goat', 1, ['GoatRace', 'GoatDomesticsRace', 'EE_GoatAnimalRace01']],
-    ['cow', 1, ['CowRace', 'EE_CowAnimalRace01']],
+    ['goat', 1, ['GoatRace', 'GoatDomesticsRace']],
+    ['cow', 1, ['CowRace']],
     ['dog', 1, ['DogRace', 'DogCompanionRace', 'MG07DogRace', 'DA03BarbasDogRace', 'DLC1HuskyBareRace',
                 'DLC1HuskyArmoredRace', 'DLC1HuskyBareCompanionRace', 'DLC1HuskyArmoredCompanionRace']],
     ['sabre cat', 2, ['SabreCatRace', 'SabreCatSnowyRace', 'DLC1SabreCatGlowRace']],
@@ -28292,7 +28291,7 @@ const WARRIOR_KILL = {
     ['centurion', 8, ['DwarvenCenturionRace', 'DLC1LD_ForgemasterRace']],
     ['lurker', 8, ['DLC2LurkerRace']],
     ['dragon', 16, ['AlduinRace', 'DragonRace', 'DragonBlackRace', 'DLC2DragonBlackRace', 'UndeadDragonRace',
-      'DLC1UndeadDragonRace', 'dlc2SpectralDragonRace', 'DragonRaceLokjun']]
+      'DLC1UndeadDragonRace', 'dlc2SpectralDragonRace']]
   ],
   unnamed: [
     // With the novice line.
@@ -28309,16 +28308,7 @@ const WARRIOR_KILL = {
       'ODN_Con_Daedra_Race_ConjureClannfear', 'ODN_Con_Daedra_Race_ConjureClannroth',
       'ODN_Con_Daedra_Race_ConjureDaedroth', 'ODN_Con_Daedra_Race_ConjureXivilai',
       'ODN_Con_Undead_Race_ConjureDreadShade', 'ODN_Con_Undead_Race_ConjureGloomWraith',
-      'ODN_Con_Undead_Race_ConjureSanctifiedWraith', 'TVR_Demon_Race_ConjureGremlin',
-      'TVR_Demon_Race_ConjureLeviathan', 'TVR_Demon_Race_ConjureOathbreaker', 'TVR_Demon_Race_ConjureRavagor',
-      'TVR_Demon_Race_ConjureTempleGrim', 'TVR_Primal_Race_CallHoundOfHircine', 'TVR_Primal_Race_CallRaven',
-      'TVR_Primal_Race_CallSnakes', 'TVR_Primal_Race_CallSnowLeopard', 'TVR_Primal_Race_CallWolf',
-      'TVR_Totem_Race_EyesInTheSky', 'TVR_Totem_Race_Totem', 'TVR_Verdant_Race_ForceOfNature',
-      'TVR_Verdant_Race_Wildshape', 'TVR_Warrior_Race_Fylgja', 'TVR_Warrior_Race_FylgjaStorm',
-      'WB_ConjureBearTotem_Race', 'WB_ConjureCatTotem_Race', 'WB_ConjureCraftlord_Race',
-      'WB_ConjureDeadeyeCaptain_Race', 'WB_ConjureKyrkrim_Race', 'WB_FeralSpirit_Race', 'WB_Lich_Race',
-      'WB_NetherLich_Race', 'WB_Skinwalker_Race', '0_CombatBlue', '0_JarBOMBA', '0_PuppetmanRace',
-      '0_SkeleGiantRace']],
+      'ODN_Con_Undead_Race_ConjureSanctifiedWraith']],
     ['a race that is not a creature', 1, ['DefaultRace', 'TestRace', 'InvisibleRace', 'dunMiddenEmptyRace',
       'DLC2FakeCoffinRace', 'DLC2dunInstrumentsRace']],
     // With the advanced line and the people's line.
@@ -32199,16 +32189,16 @@ function createCarcassWork(env) {
     are people's races, put with the bull elk at 3.
   */
   const SIZE_BY_RACE = {
-    ChickenRace: 1, OR_ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
+    ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
     SlaughterfishRace: 1, FrostbiteSpiderRace: 1, DLC2AshHopperRace: 1,
     ccBGSSSE001_MudcrabRaceFlamingPot: 1, ccBGSSSE001_MudcrabRaceFrenzied: 1,
-    DeerRace: 2, DLC1DeerGlowRace: 2, WolfRace: 2, FoxRace: 2, GoatRace: 2, EE_GoatAnimalRace01: 2,
+    DeerRace: 2, DLC1DeerGlowRace: 2, WolfRace: 2, FoxRace: 2, GoatRace: 2,
     DogRace: 2, DogCompanionRace: 2, DLC1HuskyBareRace: 2, DLC1HuskyArmoredRace: 2,
     DLC1HuskyBareCompanionRace: 2, DLC1HuskyArmoredCompanionRace: 2, FrostbiteSpiderRaceLarge: 2,
     DLC1ChaurusHunterRace: 2, DLC2NetchCalfRace: 2, DLC2BoarRace: 2,
     BearBrownRace: 3, ElkRace: 3, WhiteStagRace: 3, HorseRace: 3, CartHorseRace: 3, SabreCatRace: 3,
     SabreCatSnowyRace: 3, DLC1SabreCatGlowRace: 3, ChaurusRace: 3, ChaurusReaperRace: 3,
-    DLC1_BF_ChaurusRace: 3, DLC2ExpSpiderBaseRace: 3, ZWJ_Polymorph68_GiantMudcrabRace: 3,
+    DLC1_BF_ChaurusRace: 3, DLC2ExpSpiderBaseRace: 3,
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
     BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, ccBGSSSE001_HorkerRaceVampire: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
