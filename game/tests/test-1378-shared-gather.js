@@ -112,7 +112,9 @@ unrankedPage.split('\n').forEach(function (line) {
   const cells = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
   if (cells[0]) unrankedNames.push(cells[0]);
 });
-yes('unranked.md was read and still lists the filed records', unrankedNames.length === 45);
+// The page says how many rows it has; the number moves with the plugins.
+yes('unranked.md was read and still lists the filed records', unrankedNames.length > 0 &&
+  unrankedNames.length === Number((/ (\d+) rows, /.exec(unrankedPage) || [])[1]));
 
 const byGatherName = {};
 if (GATHER_UNRANKED) {

@@ -1836,21 +1836,6 @@ test('A member that starts a fight with a person says so once', () => {
   assert.equal(seen.length, 1, 'nobody but a member, and only about a person');
   f.stop();
 });
-test('A fight ends when the target leaves the cell, or stands where no route leads', () => {
-  for (const [npc,leave] of [[{aggression:2},t => { t.cellOrWorld = 61; }],
-    [{combatTarget:100},(t,n) => { n.combatTarget = 0; t.pos = [5000,5000,0]; }]]) {
-    const f = fixture({count:1,humans:[100],npc:{1:npc},human:{100:{pos:[500,500,0]}}});
-    f.advance(3000);
-    assert.ok(f.moves.some(m => m.id === 1), 'the fight started');
-    leave(f.states.get(100),f.states.get(1));
-    f.advance(3000);
-    const attacks = f.attackAttempts.length;
-    f.advance(10000);
-    assert.equal(f.attackAttempts.length, attacks, 'and nothing is swung at after it');
-    f.stop();
-  }
-});
-
 /*
   SIGHT AND HEARING (#10552).
   A hall 3000 long, its floor in strips of 200, with or without a wall across.
@@ -2469,6 +2454,21 @@ test('A boss of tier 3 has none of them', () => {
   f.advance(15000);
   assert.deepEqual(thrown, []);
   f.stop();
+});
+
+test('A fight ends when the target leaves the cell, or stands where no route leads', () => {
+  for (const [npc,leave] of [[{aggression:2},t => { t.cellOrWorld = 61; }],
+    [{combatTarget:100},(t,n) => { n.combatTarget = 0; t.pos = [5000,5000,0]; }]]) {
+    const f = fixture({count:1,humans:[100],npc:{1:npc},human:{100:{pos:[500,500,0]}}});
+    f.advance(3000);
+    assert.ok(f.moves.some(m => m.id === 1), 'the fight started');
+    leave(f.states.get(100),f.states.get(1));
+    f.advance(3000);
+    const attacks = f.attackAttempts.length;
+    f.advance(10000);
+    assert.equal(f.attackAttempts.length, attacks, 'and nothing is swung at after it');
+    f.stop();
+  }
 });
 
 console.log(JSON.stringify({passed,failed}));

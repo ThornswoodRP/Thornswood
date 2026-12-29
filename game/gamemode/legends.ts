@@ -11,7 +11,7 @@
 
   WHICH PLACES. Every place in game/data/dungeon-tiers.json that has a tier 5:
   the place itself when its own tier is 5 (Labyrinthian and Ysgramor's Tomb
-  today), or its tier 5 copy's rooms. Read through the dungeon loot block's
+  today), or its tier 5 copy's rooms, Morokei's chamber among them (#9540). Read through the dungeon loot block's
   TIER_PLACES, the same table the door panel and the chests read, so the three
   cannot disagree about where tier 5 is.
 
@@ -94,9 +94,9 @@
       no chest fills, and a death there clears nothing. Its door lets nobody
       in, so nobody is there when it fills.
     - It fills at the first look (FILL_MS) after its hours are over with
-      nobody in its rooms: its fighters stand where the catalogue puts them
-      and its chests fill. A restart in between changes nothing, since the
-      record says when.
+      nobody in its rooms: its fighters stand where the catalogue puts them,
+      its chests fill and its puzzles are shut again. A restart in between
+      changes nothing, since the record says when.
     - The last clear is the clear above, for good.
   A row may name the title its champions get (legend.title), in place of
   Champion of <place>. A title is had once: whoever clears the same place
@@ -153,6 +153,8 @@
         for (var c in copy.cells) {
           if (Object.prototype.hasOwnProperty.call(copy.cells, c)) { rooms.push(copy.cells[c]); }
         }
+        // A worldspace that tier has to itself: Morokei's chamber (#9540).
+        rooms = rooms.concat(Object.keys(copy.shared || {}));
       }
       if (!rooms.length) { continue; }
       if (PLACES[p.name]) { continue; }
@@ -722,6 +724,9 @@
     for (var place in record.runs) {
       if (!Object.prototype.hasOwnProperty.call(record.runs, place) || !PLACES[place] || !resting(place) || shutDown(place)) { continue; }
       if (now < record.runs[place].at + PLACES[place].restMs || peopleIn(place).length) { continue; }
+      // Its puzzles first: a room somebody is still near is not put back, and then it fills at a later look.
+      var rest = g.__thornswoodDungeonRest;
+      if (rest && rest.roomsBack && !rest.roomsBack(Object.keys(PLACES[place].rooms))) { continue; }
       var next = JSON.parse(JSON.stringify(record));
       next.runs[place].filled = true;
       if (!writeRecord(next)) { continue; }

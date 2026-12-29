@@ -192,7 +192,11 @@ check('the orchard is expert', CROPS[APPLE].rank, 'expert');
 ['1045e', '1045f', '10460', '110b9', '110ba', '110cd'].forEach(function (id) {
   check('the Hearthfires planter ' + id + ' is a crop (#3141)', own(CROPS, id + ':HearthFires.esm'), 'true');
 });
-check('crop count', Object.keys(CROPS).length, '20');
+// The crops the pass read out of the load order, and the six planters. The
+// number moves with the plugins, so it is read from the table.
+var beyondThePass = Object.keys(CROPS).filter(function (d) { return !own(CROPS_BY_BASE, d); });
+check('the crops are the pass\'s ' + Object.keys(CROPS_BY_BASE).length + ' and the planters', beyondThePass.length, '6');
+check('and every crop of the pass is one', Object.keys(CROPS_BY_BASE).every(function (d) { return own(CROPS, d); }), 'true');
 check('tundra cotton is not a farm crop (#626)', own(CROPS, 'bb947:Skyrim.esm'), 'false');
 
 // 2. The rank gate is live (findings 8 and 14).
