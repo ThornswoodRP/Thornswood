@@ -68,7 +68,8 @@ if not shutil.which('pwsh'):
     sys.exit(0)
 
 paths = content_paths(ROOT)
-chain = json.load(open(os.path.join(ROOT, 'scripts', 'mods', 'content-tables.json'), encoding='utf-8'))
+with open(os.path.join(ROOT, 'scripts', 'mods', 'content-tables.json'), encoding='utf-8') as f:
+    chain = json.load(f)
 tools = ['scripts/mods/Add-ContentRecords.py']
 for s in chain['steps']:
     for t in [s['tool']] + list(s.get('uses', [])):
