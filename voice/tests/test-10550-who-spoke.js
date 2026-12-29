@@ -46,17 +46,34 @@ const srv = spawn(process.execPath, ['voice-server.js'], {
     THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_SITE: '', THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
   })
 });
-let printed = '';
-const listening = new Promise((ok, bad) => {
-  const more = (d) => {
-    printed += d;
-    const m = /\[voice\] listening on \S+:(\d+)/.exec(printed);
-    if (m) { ok(Number(m[1])); }
-  };
-  srv.stdout.on('data', more);
-  srv.stderr.on('data', more);
-  srv.on('exit', (code) => bad(new Error('the voice service stopped (exit ' + code + '):\n' + printed)));
-});
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
+function listening(srv, port) {
+  return new Promise((ok, bad) => {
+    let out = '';
+    const said = (d) => {
+      out += d;
+      const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
+    };
+    const more = (d) => { out += d; };
+    const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
+                                         'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
+    function end(err, got) {
+      srv.stdout.removeListener('data', said);
+      srv.stderr.removeListener('data', more);
+      srv.removeListener('exit', gone);
+      if (err) { bad(err); } else { ok(got); }
+    }
+    srv.stdout.on('data', said);
+    srv.stderr.on('data', more);
+    srv.on('exit', gone);
+  });
+}
 
 let port = 0;
 const sockets = [];
@@ -87,7 +104,7 @@ async function after(c) {
 const is = (got, want) => JSON.stringify(got) === JSON.stringify(want);
 
 (async function () {
-  port = await listening;
+  port = await listening(srv, 0);
   const aela = await join(101, 'Aela'), brand = await join(102, 'Brand');
   yes('nobody has spoken yet, and a command is not speech', is(await after(aela), []));
   for (const line of ['Hello there.', '/w Come closer.', '/s Over here!']) {
@@ -118,7 +135,6 @@ const is = (got, want) => JSON.stringify(got) === JSON.stringify(want);
 })().catch((e) => { fail++; console.log('FAIL  the harness threw: ' + (e && e.stack || e)); })
   .then(() => {
     for (const ws of sockets) { ws.close(); }
-    srv.removeAllListeners('exit');
     srv.on('exit', () => { fs.rmSync(dir, { recursive: true, force: true }); });
     srv.kill();
     console.log('\n' + pass + ' passed, ' + fail + ' failed');
