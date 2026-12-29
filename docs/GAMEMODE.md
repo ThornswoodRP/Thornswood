@@ -158,7 +158,14 @@ twice, by the strength gate (`strength-weapons.ts`) and then by the cuffs gate
 injury and disease (`injury-and-disease.ts`), which hears a potion of cure
 disease and anything eaten or drunk for the needs; and `mp.onWeaponPoisoned`
 beside it, which counts a poison put on a weapon for the needs and quests as
-one that is drunk. Which tests drive each handler is in
+one that is drunk.
+
+In `injury-and-disease.ts`, `mp.onFallDamage` receives the share of maximum
+health the server took for one fall, before the downed health floor applies.
+A loss of half or more breaks a leg. Separate falls and other sources of
+damage never add to that amount. See [Injury](systems/injury.md#the-wounds).
+
+Which tests drive each handler is in
 [GAMEMODE-COVERAGE.md](GAMEMODE-COVERAGE.md).
 
 ## Startup and settings
@@ -423,7 +430,7 @@ because each reads the one before.
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
 | `RACES` | `Build-RaceTable.js` | `races.json` | `Build-RaceTable.js:install` |
-| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it. A reader that takes a file out of `STAFF_DATA` by name has it carried | `dungeon-tiers.json`, `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `mod-settings.json` (#9209), `pets.json`, `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
+| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it. A reader that takes a file out of `STAFF_DATA` by name has it carried | `dungeon-quests.json` (#10116), `dungeon-tiers.json`, `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `mod-settings.json` (#9209), `pets.json`, `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
 | `ORES_BY_BASE` | `Build-OreTable.ps1` | `ores.json` | `Build-OreTable.ps1:Write-GamemodeTable 'ORES_BY_BASE'` |
 | `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE` | `Build-HarvestTable.ps1` | `harvests.json` | `Build-HarvestTable.ps1:Write-GamemodeTable 'HARVESTS_BY_BASE'`, one file for each of the four |
 | `HUNTS_BY_BASE` | `Build-HuntTable.ps1` | `hunts.json` | `Build-HuntTable.ps1:Write-GamemodeTable 'HUNTS_BY_BASE'` |
@@ -433,7 +440,7 @@ because each reads the one before.
 | `TOWN_CELLS` | `Build-TownCells.py`: by worldspace, whether its ground is a town's and the squares that say otherwise, from the LocTypeCity and LocTypeTown keywords on each exterior cell's location (#8129) | `town-cells.json` | `Build-TownCells.py:gamemode_tables.write('TOWN_CELLS'` |
 | `CLIMATE_CELLS` | `Build-ClimateCells.py`: for Tamriel and Solstheim, the squares of the map whose land is mostly above the gamemode's HIGH, the high mountains' climate; every other square is its nearest capital's (#8984) | `climate-cells.json` | `Build-ClimateCells.py:gamemode_tables.write('CLIMATE_CELLS'` |
 | `PLACES` | `Build-PlaceTable.py`: what the game calls each place and which hold it is in, by the 4096 unit square of ground outdoors and by the room, from each cell's location (#10246) | `places.json` | `Build-PlaceTable.py:gamemode_tables.write('PLACES'` |
-| `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
+| `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it, a hold's jail aside; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
 | `DUNGEON_PLACE` | `Build-DungeonPlaces.py`: every room, gate, world and outdoor square that is a dungeon's, from the dungeon keywords on its location, the hand-written habitats and the population's dungeon rooms, leaving out working mines and rooms people live in; nobody claims one or storage in it (#10371) | `dungeon-places.json` | `Build-DungeonPlaces.py:gamemode_tables.write('DUNGEON_PLACE'` |
 | `BENCH_BY_BASE`, `BENCH_ACCESS` | `Build-BenchTable.py`, from `recipes.json` | none | `Build-BenchTable.py:gamemode_tables.write('BENCH_BY_BASE'` |
 | `SPELL_IDS` | `Build-SpellTable.ps1` | `spells.json` | `Build-SpellTable.ps1:Write-GamemodeTable 'SPELL_IDS'` |

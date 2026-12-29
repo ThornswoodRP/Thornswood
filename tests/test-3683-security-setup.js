@@ -40,7 +40,7 @@
        it, and uploads with CodeQL's upload-sarif at the SHA codeql.yml runs.
     D. Dependabot watches every manifest this repository has, and only those:
        every entry's directory holds the manifest its ecosystem reads, and a
-       package.json or a pip requirements file anywhere means an entry for
+       go.mod, package.json or pip requirements file means an entry for
        its folder is owed (#4161: the linter's pin in
        .github/ruff-requirements.txt was not watched). The npm lockfiles
        that ship are the engine's, watched in the fork (#2759). Every entry
@@ -200,36 +200,35 @@ yes('C  and the reader fails the text it replaced',
 
 // ---- D. Dependabot ----------------------------------------------------------
 // The manifest each ecosystem reads, by the names this repository could have.
-const MANIFEST = { 'github-actions': null, pip: /requirements[^/]*\.(txt|in)$|^pyproject\.toml$/, npm: /^package\.json$/ };
+// The grouped NuGet directories are checked by test-4161-package-notices.ps1.
+const MANIFEST = { 'github-actions': null, pip: /requirements[^/]*\.(txt|in)$|^pyproject\.toml$/, npm: /^package\.json$/, gomod: /^go\.mod$/ };
 function entries(t) {
-  const out = [];
-  const re = /- package-ecosystem: "?([a-z-]+)"?\n\s*directory: "?([^"\n]+)"?/g;
-  let m;
-  while ((m = re.exec(t))) { out.push({ eco: m[1], dir: m[2].trim() }); }
-  return out;
+  return entryBlocks(t).flatMap(({ eco, text }) => {
+    const dir = /^    directory: "?([^"\n]+)"?$/m.exec(text);
+    return dir ? [{ eco, dir: dir[1].trim() }] : [];
+  });
 }
 function dependabotFaults(list, files) {
   const bad = [];
+  const folder = (e) => e.dir.replace(/^\/+|\/+$/g, '') || '.';
   for (const e of list) {
-    const dir = e.dir.replace(/^\/+|\/+$/g, '');
+    const dir = folder(e);
     if (!(e.eco in MANIFEST)) { bad.push(e.eco + ' is an ecosystem this reader does not know'); continue; }
     if (e.eco === 'github-actions') {
       if (!files.some((f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f))) { bad.push('github-actions has no workflows to watch'); }
       continue;
     }
-    const here = files.filter((f) => path.posix.dirname(f) === (dir || '.') && MANIFEST[e.eco].test(path.posix.basename(f)));
+    const here = files.filter((f) => path.posix.dirname(f) === dir && MANIFEST[e.eco].test(path.posix.basename(f)));
     if (!here.length) { bad.push(e.eco + ' ' + e.dir + ' holds no manifest'); }
   }
-  for (const f of files.filter((x) => /(^|\/)package\.json$/.test(x) && !/(^|\/)node_modules\//.test(x))) {
-    const d = '/' + path.posix.dirname(f).replace(/^\.$/, '');
-    if (!list.some((e) => e.eco === 'npm' && e.dir.replace(/\/+$/, '') === d.replace(/\/+$/, ''))) { bad.push(f + ' has no npm entry'); }
-  }
-  // A pip manifest anywhere is owed a pip entry for its folder (#4161): the
-  // linter's pinned version in .github/ruff-requirements.txt went unwatched,
-  // so its updates were never raised.
-  for (const f of files.filter((x) => MANIFEST.pip.test(path.posix.basename(x)))) {
-    const d = '/' + path.posix.dirname(f).replace(/^\.$/, '');
-    if (!list.some((e) => e.eco === 'pip' && e.dir.replace(/\/+$/, '') === d.replace(/\/+$/, ''))) { bad.push(f + ' has no pip entry'); }
+  // Start from tracked files too, so a missing ecosystem cannot pass (#4161).
+  for (const [eco, manifest] of Object.entries(MANIFEST)) {
+    if (!manifest) { continue; }
+    for (const f of files) {
+      if (!manifest.test(path.posix.basename(f)) || (eco === 'npm' && /(^|\/)node_modules\//.test(f))) { continue; }
+      const dir = path.posix.dirname(f);
+      if (!list.some((e) => e.eco === eco && folder(e) === dir)) { bad.push(f + ' has no ' + eco + ' entry'); }
+    }
   }
   return bad;
 }
@@ -243,11 +242,18 @@ yes('D  git lists the tracked files (' + tracked.length + ')', tracked.length > 
 const dep = entries(read('.github/dependabot.yml'));
 yes('D  dependabot.yml has entries to read (' + dep.map((e) => e.eco + ' ' + e.dir).join(', ') + ')', dep.length >= 2);
 const depBad = dependabotFaults(dep, tracked);
-yes('D  every entry watches a manifest that is here, and every package.json is watched' + (depBad.length ? ' (' + depBad.join('; ') + ')' : ''), depBad.length === 0);
+yes('D  tracked manifests and their update directories match' + (depBad.length ? ' (' + depBad.join('; ') + ')' : ''), depBad.length === 0);
 yes('D  and the reader fails an npm entry with no package.json and a package.json with no entry',
     dependabotFaults([{ eco: 'npm', dir: '/site' }], ['site/server.js', 'voice/package.json']).length === 2);
 yes('D  and a pip manifest with no entry for its folder, the linter\'s among them (#4161)',
     dependabotFaults([{ eco: 'pip', dir: '/bot' }], ['bot/requirements.txt', '.github/ruff-requirements.txt']).length === 1);
+yes('D  moving a Go module leaves the old directory empty and the new one unwatched (#4161)',
+    dependabotFaults([{ eco: 'gomod', dir: '/old' }], ['old/go.sum', 'new/go.mod']).length === 2);
+const relay = entryBlocks(read('.github/dependabot.yml')).filter((b) => b.eco === 'gomod' && /^    directory: \/tools\/turn-relay$/m.test(b.text));
+yes('D  the relay gets one grouped weekly update away from the other checks',
+    relay.length === 1 && /^    schedule:\n      interval: weekly\n      day: thursday\n      time: "15:32"\n      timezone: "Etc\/UTC"$/m.test(relay[0].text) &&
+    /^    groups:\n      [a-z-]+:\n        patterns: \["\*"\]$/m.test(relay[0].text) && /^    open-pull-requests-limit: 1$/m.test(relay[0].text));
+yes('D  the relay uses its existing Voice label', relay.length === 1 && /^    labels:\n      - "area: Voice"\n(?!      -)/m.test(relay[0].text));
 yes('D  the npm lockfiles that ship are named as watched in the fork',
     ['skymp5-server', 'skymp5-client', 'skymp5-front', 'thornswood/engine-changes'].every((w) => read('.github/dependabot.yml').indexOf(w) >= 0));
 // Each entry, as its own block of text, from its "- package-ecosystem:" line

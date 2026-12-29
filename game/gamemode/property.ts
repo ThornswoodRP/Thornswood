@@ -7429,8 +7429,9 @@
     of the drop box. Deleting one takes its words out of the register.
 
     The social view carries letters: { list, open }. list is every one, newest
-    first: { id, from, by, at, parcel }, by being the courier's name, or ''
-    for one collected at a drop box, and parcel what came with it, or ''. open
+    first: { id, from, by, at, parcel }, by being the courier's name, "a
+    stranger" while the reader does not know it (#7476), or '' for one
+    collected at a drop box, and parcel what came with it, or ''. open
     is the one being read, { id, text }, so no words are sent until they are
     asked for. /board letter <id> opens one, with no id it closes, and
     /board forget <id> deletes one. Nobody types either.
@@ -7447,7 +7448,8 @@
         (notices[hold] || []).forEach(function (n, i) {
           if (!n || !n.letter || !n.delivered || !n.deliveredTo || !n.text) { return; }
           (keptLetters[n.deliveredTo] || (keptLetters[n.deliveredTo] = [])).push({
-            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '', at: n.delivered,
+            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '',
+            byPid: Number(n.taken) || 0, at: n.delivered,
             parcel: n.parcel ? (Number(n.parcel.count) > 1 ? n.parcel.count + ' ' : '') + (n.parcel.what || 'a parcel') : '' });
         });
       });
@@ -7461,9 +7463,14 @@
     var at = String(id).split(':');
     return notices[at[0]][Number(at[1]) - 1];
   }
-  function lettersView(profileId) {
+  function lettersView(profileId, actorId) {
     var id = letterReads[profileId], n = id ? letterKept(profileId, id) : null;
-    return { list: lettersOf(profileId), open: n ? { id: id, text: n.text } : null };
+    var soc = g.__thornswoodSocial;
+    var list = lettersOf(profileId).map(function (l) {
+      return { id: l.id, from: l.from, at: l.at, parcel: l.parcel,
+               by: l.byPid && !(soc && soc.knowsProfile && soc.knowsProfile(actorId, l.byPid)) ? 'a stranger' : l.by };
+    });
+    return { list: list, open: n ? { id: id, text: n.text } : null };
   }
   function letterCmd(verb, id, actorId, profileId, toProfile) {
     var n = id ? letterKept(profileId, id) : null;
@@ -9677,7 +9684,7 @@
     out: the stack is the one its notice holds, which landParcel took off the
     sender's pack. Answers the courier's line.
   */
-  function handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier) {
+  function handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier, seen) {
     var c = null;
     for (var i = 0; i < parcels.length && !c; i++) {
       if (!parcelBusy(parcels[i].hold, parcels[i].at, parcels[i].n)) { c = parcels[i]; }
@@ -9694,7 +9701,7 @@
       entries.push(give);
       return { entries: entries, taken: [] };
     }, 'parcel-hand', { hold: c.hold, at: c.at, stamp: c.n.at, courier: profileId, courierName: courier,
-                       toPid: theirPid, toName: theirName });
+                       courierIs: seen.first, courierBy: seen.mid, toPid: theirPid, toName: theirName });
     if (r.why) {
       plog('a parcel from', c.n.name, 'could not go into', theirName + '\'s pack:', r.why);
       return 'The parcel could not go into ' + theirName + '\'s pack just now. You still have it.';
@@ -9719,7 +9726,7 @@
     var right = !!n && !!n.parcel && typeof n.parcel === 'object' && Number(n.at) === Number(d.stamp);
     if (!landed) {
       return 'The parcel ' + (right ? 'from ' + n.name + ' ' : '') + 'did not go into your pack. ' +
-             d.courierName + ' still has it.';
+             d.courierIs + ' still has it.';
     }
     if (!right || n.delivered) {
       plog('a parcel went into', d.toName + '\'s pack and its notice is not on', d.hold + '\'s board as it was:', d.at + 1);
@@ -9740,7 +9747,7 @@
       n.owedFor = 'carried';
     }
     plog(d.courierName, 'handed', d.toName, 'a parcel from', n.name, 'off the board in', d.hold + ':', count, what);
-    return 'A parcel from ' + n.name + ', handed to you by ' + d.courierName + '. ' +
+    return 'A parcel from ' + n.name + ', handed to you by ' + d.courierBy + '. ' +
            (count > 1 ? count + ' ' : '') + what + ' is in your pack.' + (n.text ? ' With it:\n' + n.text : '');
   }
 
@@ -9785,7 +9792,7 @@
       return true;
     }
     var soc = g.__thornswoodSocial;
-    if (!soc || !soc.findPerson || !soc.nameOfPerson || !soc.profileOf) {
+    if (!soc || !soc.findPerson || !soc.nameOfPerson || !soc.profileOf || !soc.nameInLine) {
       toProfile(profileId, 'That is not running on this server.');
       return true;
     }
@@ -9816,12 +9823,14 @@
     }
     if (!mine.length) {
       // Their name only if the courier knows it (#7476): a refusal is not a way to learn a stranger's.
-      var seen = soc.nameInLine ? soc.nameInLine(actorId, them, true) : 'They';
-      toProfile(profileId, seen + (seen === 'They' ? ' are' : ' is') + ' not who it is for. What you carry is for ' +
+      var seen = soc.nameInLine(actorId, them, true);
+      toProfile(profileId, seen + ' is not who it is for. What you carry is for ' +
                 fors.join(', ') + '. Nothing was handed over.');
       return true;
     }
     var courier = soc.nameOfPerson(actorId);
+    // What the one handed it reads the courier as: their name only if they know it (#7476).
+    var courierSeen = { first: soc.nameInLine(them, actorId, true), mid: soc.nameInLine(them, actorId, false) };
     var paid = 0;
     var handed = 0;
     var parcels = [];
@@ -9841,14 +9850,14 @@
       handed++;
       plog(courier, 'handed', theirName, 'a letter from', c.n.name, 'off the board in', c.hold,
            'and was paid', got);
-      toProfile(theirPid, 'A letter from ' + c.n.name + ', handed to you by ' + courier + ':\n' + c.n.text);
+      toProfile(theirPid, 'A letter from ' + c.n.name + ', handed to you by ' + courierSeen.mid + ':\n' + c.n.text);
     }
     if (handed) {
       toProfile(profileId, 'You hand ' + theirName + (handed === 1 ? ' the letter. ' : ' ' + handed +
                 ' letters. ') + paid + ' gold is yours.');
     }
     if (parcels.length) {
-      toProfile(profileId, handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier));
+      toProfile(profileId, handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier, courierSeen));
     }
     if (handed || parcels.length) {
       refreshPanel(actorId);
@@ -11429,25 +11438,56 @@
   }
 
   /*
-    The rooms that had a tier in the build Main ran before these rules
-    (1.3.288) and that isDungeonRoom does not name. The step below reads it
-    and takes it along when it goes.
+    The rooms the dungeon rule had opened to everybody in the build Main ran
+    before these rules (1.3.288): every room of its tier table, and every
+    dungeon room of its population table. They are written out because both
+    tables name more rooms now (#10823), and what lies in one of those is
+    still somebody's. Dev opened one room more, White River Watch, and its
+    own step has ended the storage there. The step below reads this and takes
+    it along when it goes.
   */
   var OPEN_BEFORE = {
-    '15224:skyrim.esm': 1, '15233:skyrim.esm': 1, '1526a:skyrim.esm': 1, '15275:skyrim.esm': 1,
-    '15284:skyrim.esm': 1, '1ab5f:skyrim.esm': 1, '1ab60:skyrim.esm': 1, '1cdd9:skyrim.esm': 1,
-    '1db4e:skyrim.esm': 1, '1db9:dawnguard.esm': 1, '240000:thornswood-content.esp': 1,
-    '244000:thornswood-content.esp': 1, '248000:thornswood-content.esp': 1,
-    '298000:thornswood-content.esp': 1, '29c000:thornswood-content.esp': 1,
-    '2a0000:thornswood-content.esp': 1, '2c8000:thornswood-content.esp': 1,
-    '2c8001:thornswood-content.esp': 1, '2cc000:thornswood-content.esp': 1,
-    '2cc001:thornswood-content.esp': 1, '2d0000:thornswood-content.esp': 1,
-    '2d0001:thornswood-content.esp': 1, '2ec002:thornswood-content.esp': 1,
-    '2f0002:thornswood-content.esp': 1, '2f4002:thornswood-content.esp': 1,
-    '2f8002:thornswood-content.esp': 1, '308000:thornswood-content.esp': 1, '34864:skyrim.esm': 1,
-    '3486e:skyrim.esm': 1, '362d8:skyrim.esm': 1, '37d7:dawnguard.esm': 1, '5b88b:skyrim.esm': 1,
-    '65ab6:skyrim.esm': 1, '6daa0:skyrim.esm': 1
+    'dawnguard.esm':
+      'eb7 eb8 140a 285a 285b 285d 3bf0 4346 5734 5eaa 5eab 6429 7066 8995 8e52 a903 10a8b',
+    'dragonborn.esm':
+      '142e2 142ed 142ee 142ef 142f0 142f1 142f3 142f4 142f6 142f7 142f8 142f9 142fa 142fb ' +
+      '142fc 173b2 173b3 184f0 19cd7 1a7a8 1bbfb 1be37 1c080 1d502 1dd03 1dd04 1e8cc 1ede2 ' +
+      '24cad 26e93 3109d 3377b 34fd2 35a22 36798 3929e 39eac 3b065 3c7f5',
+    'skyrim.esm':
+      '1382e 13901 13909 13978 13a8a 151f2 151f3 151f4 151f5 151f6 151fa 151fb 151fc 15201 ' +
+      '15206 15208 1520a 15210 15215 1521b 1521c 15220 15223 15224 15226 15227 15229 1522a ' +
+      '1522f 15230 15231 15233 15235 15237 15239 1523c 1523d 1523f 15251 15253 15254 15255 ' +
+      '15257 15258 1525d 1525f 15261 15262 15265 15267 15268 15269 1526a 1526b 1526c 1526d ' +
+      '1526e 1526f 15274 1527e 1527f 15280 15281 15282 15283 15284 15288 1528a 1528c 15290 ' +
+      '15294 15295 15296 1529c 1529d 1529f 152a0 152a1 152a2 152a5 152a7 152a8 152ad 152ae ' +
+      '152af 152b1 152b7 152ba 152bb 152be 152c0 152c1 152c3 161e7 161f5 161f6 16200 16ea1 ' +
+      '198dd 1aec3 1b147 1b7c0 1cdd9 1d09a 1f358 1f359 1fc66 2031a 21594 216bb 227b9 22f52 ' +
+      '22f53 2471a 25195 25e24 261c6 263ef 275d8 275d9 27d1c 27f1a 28edf 2954c 2954d 2a03a ' +
+      '2bcd7 2c778 2c779 2d4e3 2d524 2d525 2d5d1 2e760 2f83d 2f83e 2fd85 30442 317e7 336fb ' +
+      '33779 33d68 35299 3538d 35604 361f9 361fa 371dd 371de 37b76 3b696 3b698 3cbcb 3dd34 ' +
+      '3e908 3fc8f 3ff10 41777 4401b 446bf 4624f 466cb 471dc 47817 4b8fb 4c6dd 52390 5258c ' +
+      '527f2 52cb5 52feb 54226 54b6f 54b70 54d0e 55215 56c1b 571b4 58663 58b4c 58b4d 5912d ' +
+      '59398 597d4 5a01a 5a856 5a857 5f536 65ab6 67f2a 681dd 68b99 69858 6ccbb 6e2ac 7144c ' +
+      '7284e 75669 7614c 78124 79f9f 7bc27 7bef7 7bef8 7fcdd 81972 81dec 83559 8b84d 8cdee ' +
+      '91872 94322 94bab 9aa4a a013b a0877 a1a61 a1bfd a5a71 a73f4 a87c5 a9194 aa20c ab531 ' +
+      'abd31 ac5d2 ae783 af227 b29d4 b29d5 b29d6 b6be6 bbb2f be46a c9dab d9dc7 dbf12 dd216 ' +
+      'ddf7c ed8e0 eec53 eec55 f2cab',
+    'thornswood-content.esp':
+      '200000 204000 204001 208000 208001 20c000 210000 214000 218000 218001 21c000 220000 ' +
+      '224000 224001 228000 228001 22c000 22c001 230000 230001 234000 234001 238000 23c000 ' +
+      '240000 244000 248000 24c000 250000 254000 258000 258001 25c000 25c001 260000 264000 ' +
+      '268000 26c000 270000 274000 278000 27c000 280000 284000 288000 28c000 290000 294000 ' +
+      '298000 29c000 2a0000 2a4000 2a4001 2a8000 2ac000 2b0000 2b4000 2b8000 2bc000 2c0000 ' +
+      '2c4000 2c8000 2c8001 2cc000 2cc001 2d0000 2d0001 2d4000 2d8000 2dc000 2e0000 2e0001 ' +
+      '2e4000 2e4001 2e8000 2e8001 2ec000 2ec001 2ec002 2f0000 2f0001 2f0002 2f4000 2f4001 ' +
+      '2f4002 2f8000 2f8001 2f8002 2fc000 2fc001 2fc002 2fc003 300000 300001 300002 300003 ' +
+      '304000 304001 304002 304003 308000 308001 30c000 30c001 310000 310001 314000 314001 ' +
+      '318000 31c000 31c001 320000 324000 328000 328001'
   };
+  function openBefore(cell) {
+    var at = String(cell).toLowerCase().split(':');
+    return (' ' + (OPEN_BEFORE[at[1]] || '') + ' ').indexOf(' ' + at[0] + ' ') >= 0;
+  }
 
   /*
     THE CLAIMS THAT STOOD BEFORE THESE RULES, once, at the first start with
@@ -11460,9 +11500,9 @@
       - a chest claimed in a dungeon ends. One that was somebody's until now
         is given back what is in it; one the dungeon rule already opened to
         everybody holds the dungeon's own loot, which stays. Which rooms that
-        rule had opened is read from OPEN_BEFORE and isDungeonRoom, never
-        from today's tier table: a room that got its tier after these rules
-        was still somebody's storage when they came;
+        rule had opened is read from OPEN_BEFORE, never from today's tables:
+        a room that became a dungeon's after these rules was still
+        somebody's storage when they came;
       - a chest in or on the porch of a building somebody holds goes with the
         building, and what is in it goes back (houseTakesStorage).
     A jail somebody holds without being its Steward stays theirs until it
@@ -11482,7 +11522,7 @@
     Object.keys(storage).forEach(function (desc) {
       var c = storageHolder(desc);
       if (!c || !idOf(desc) || !inDungeon(idOf(desc), c.cell)) { return; }
-      if (!OPEN_BEFORE[c.cell.toLowerCase()] && !isDungeonRoom(c.cell)) {
+      if (!openBefore(c.cell)) {
         storageBack(desc, c.label + ' is in a dungeon, which nobody claims now. What was in it is in your pack.');
         return;
       }
@@ -12755,6 +12795,15 @@
              (no ? ' has the new master key.' : ' is handed the new master key at its door.'),
              who: held.by, whoName: held.name, note: settleWhere(building) };
   }
+  /*
+    Who a place went to, as the holder it was taken from knows them: the name
+    of a friend, and a stranger's never (#7476). A handover is not a way to
+    learn somebody's name (#10846).
+  */
+  function nameToHolder(pid, them) {
+    var soc = g.__thornswoodSocial, reader = onlineActorOf(pid);
+    return reader && soc && soc.nameInLine ? soc.nameInLine(reader, them, false) : 'a stranger';
+  }
   /* The claim goes to somebody else in the world, with a new deed. What the last holder owed stays theirs. */
   function staffAssign(building, pid, by, byName) {
     var held = holderOf(building), them = onlineActorOf(pid);
@@ -12776,7 +12825,7 @@
     }
     pushAll();
     var handed = giveDeed(them, building), no = handed ? issueMaster(them, building, claims[building]) : 0;
-    tellPid(held.by, 'Staff gave your claim on ' + nameOf(building) + ' to ' + name + '.' + (held.rent ? ' Rent you owed on it stays owed.' : ''));
+    tellPid(held.by, 'Staff gave your claim on ' + nameOf(building) + ' to ' + nameToHolder(held.by, them) + '.' + (held.rent ? ' Rent you owed on it stays owed.' : ''));
     tellPid(pid, 'Staff gave you ' + nameOf(building) + '. ' + (handed ? 'The deed is in your pack. ' : 'The deed could not be handed over: tell staff. ') +
             (no ? masterHandedLine(building) : ''));
     return { ok: true, said: nameOf(building) + ' is ' + name + '\'s now.' + (handed ? '' : ' The deed could not be put in their pack.'),
@@ -12819,7 +12868,7 @@
     var now = Date.now(), name = personName(them);
     storage[desc] = { by: pid, name: name, at: now, touched: now, cell: c.cell, label: c.label };
     if (!save()) { storage[desc] = c; return { ok: false, said: NOT_SAVED }; }
-    tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + name + '.');
+    tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + nameToHolder(c.by, them) + '.');
     tellPid(pid, 'Staff gave you the storage ' + c.label + ', ' + storagePlace(c.cell, containerPos(desc)) + '.');
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }

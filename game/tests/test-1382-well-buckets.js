@@ -50,8 +50,11 @@ yes('wearing Skyrim\'s wooden bucket, and the crosshair says Draw Water', !!acti
 
 const rows = Object.keys(sites.sites).filter(function (k) { return sites.sites[k].kind === 'well'; }).map(function (k) { return sites.sites[k]; });
 const left = Object.keys(sites.skipped).filter(function (k) { return sites.skipped[k].kind === 'well'; });
+// A dungeon's copy (Thornswood-Content.esp) holds its original's well too. The
+// stations are measured where the game's own wells stand, never in a copy.
+const standing = Object.keys(wells.placed).filter(function (k) { return wells.placed[k].from !== 'Thornswood-Content.esp'; });
 yes('every placed well is either given a bucket or left out with why (' + rows.length + ' + ' + left.length + ' of ' +
-  Object.keys(wells.placed).length + ')', rows.length + left.length === Object.keys(wells.placed).length);
+  standing.length + ')', rows.length + left.length === standing.length);
 yes('each left out well says why', left.every(function (k) {
   const v = sites.skipped[k]; return !!v.why || (v.triedAnchors || []).every(function (a) { return !!a.why; });
 }));

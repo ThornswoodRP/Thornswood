@@ -184,6 +184,10 @@ try {
     Yes '  the failed one is named where it failed' ($r.Said -match '::error file=.*?test-2-fail\.ps1::harness failed \(exit 1\)')
     Yes '  the one past its clock is killed and named, on the clock its header gives' ($r.Said -match '::error file=.*?test-3-hang\.js::harness timed out after 3s and was killed' -and $r.Said -match '--- test-3-hang\.js  \([0-9.]+s, on a 3 s clock it names[,)]')
     Yes '  what one left running is killed and named, as a failure (#6056)' ($r.Said -match '::error file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
+    # #10868: a name alone does not say what started it.
+    $what = '  and what it was started as is said, with what started it (#10868)'
+    if ($OnWindows) { Yes $what ($r.Said -match '(?m)^left running by test-4-leaves\.js: \d+ node\.exe, started by \d+, which has ended \(.*setInterval') }
+    else { Write-Host "SKIP$what`: Windows only, where the runner asks Windows for it" }
     $left = $(if (Test-Path -LiteralPath $leftPid) { [int]([IO.File]::ReadAllText($leftPid)) } else { 0 })
     # Off Windows a killed process whose parent ended stays in /proc as a
     # zombie (state Z) until init collects it, so that counts as ended.

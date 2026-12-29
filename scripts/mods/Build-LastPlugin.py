@@ -296,13 +296,6 @@ WHAT IT PUTS IN THE PLUGIN
       stands raised behind the lever that opens its hatch. The draugr
       stand under those markers, so the catalogue is told of them too.
 
-  10g. The Dawnstar Sanctuary is open to everyone (#9516; Patrick, 20 Dec
-      2026, page answer B). Its black door starts switched off behind a
-      talking door that asks for the Dark Brotherhood's passphrase, and only
-      their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
-      switches the black door on and the talking door off, as those quests
-      leave them.
-
   10i. The pine growing through the paving outside Solitude (#9520).
       kept_switch_offs.py switches off only Update.esm's fcc and checks
       both it and the road it grew through before doing so.
@@ -551,7 +544,6 @@ import claimable_doors  # noqa: E402 (three individually reviewed XLOC-only over
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import kolbjorn_dig  # noqa: E402 (Kolbjorn Barrow as its dig leaves it, #9740)
-import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
 import kept_switch_offs  # noqa: E402 (what a city mod took away stays away, #9524)
 import quest_gates  # noqa: E402 (the gates only a stopped quest opens, #9953)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
@@ -572,12 +564,6 @@ HARMUGSTAHL_CHEST = ('skyrim.esm', 0x0C89B6)
 HARMUGSTAHL_CHEST_BASE = ('skyrim.esm', 0x02065D)
 HARMUGSTAHL_CHEST_LIGHT = ('skyrim.esm', 0x0668F2)  # DefaultCandleLight01_Desat
 HARMUGSTAHL_CHEST_LIGHT_ID = 0xFF0
-# The collision box before Harmugstahl's last gate, and the gate's activator
-# the server disables when the four-lever puzzle is solved (#8609).
-HARMUGSTAHL_COLLISION = ('skyrim.esm', 0x0D45E7)
-HARMUGSTAHL_COLLISION_BASE = ('skyrim.esm', 0x000021)  # CollisionMarker
-HARMUGSTAHL_LAST_GATE = ('skyrim.esm', 0x08C3F1)
-HARMUGSTAHL_LAST_GATE_BASE = ('skyrim.esm', 0x079986)  # TrapLinker
 FOLGUNTHUR = ('skyrim.esm', 0x015280)
 DAYNAS_BODY = ('skyrim.esm', 0x0861A1)
 DAYNAS_BASE = ('skyrim.esm', 0x04CEDF)
@@ -3511,33 +3497,6 @@ def harmugstahl_light_ref(base, pos):
                             (b'DATA', struct.pack('<6f', *pos, 0, 0, 0))])
 
 
-def harmugstahl_collision_source(plugins, win):
-    """The collision box in front of Harmugstahl's last gate (#8609). In Skyrim
-    the four-lever puzzle's script disables it. That script sits on a static
-    marker the server never loads, so here the box takes the gate's activator
-    as its enable parent, and the server disables that activator instead."""
-    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
-    gate = win.get((b'REFR', HARMUGSTAHL_LAST_GATE))
-    for e, base, digest in ((box, HARMUGSTAHL_COLLISION_BASE,
-                             '8ac10187156a9850574009f9ccf39d2fe82b40ef71a4d195e05aa6fd1791413f'),
-                            (gate, HARMUGSTAHL_LAST_GATE_BASE,
-                             '19dc428cd87e0cee7f20446ba13002435dedce9d06de3d8f947cefb54d662d94')):
-        source = plugins[e.pi] if e else None
-        if (not e or source.name.lower() != 'skyrim.esm' or e.flags & ~COMPRESSED != 0x400 or
-                e.ctx[0] is not None or not e.ctx[1] or source.gid(e.ctx[1]) != HARMUGSTAHL or e.ctx[2] != 8 or
-                source.gid(struct.unpack('<I', dict(subrecords(source.data(e)))[b'NAME'])[0]) != base or
-                hashlib.sha256(source.data(e)).hexdigest() != digest):
-            raise SystemExit('STOP. Harmugstahl’s last gate or its collision box has changed. Nothing was written.')
-    return box
-
-
-def harmugstahl_collision_data(source, box, gate):
-    fields = list(subrecords(source.data(box)))
-    if [tag for tag, _ in fields] != [b'NAME', b'XPRM', b'DATA']:
-        raise SystemExit('STOP. Harmugstahl’s collision box has changed. Nothing was written.')
-    return pack_subrecords([fields[0], fields[1], (b'XESP', struct.pack('<II', gate, 0)), fields[2]])
-
-
 def ivory_claw_source(plugins, win):
     body = win.get((b'ACHR', DAYNAS_BODY))
     cell = win.get((b'CELL', FOLGUNTHUR))
@@ -3604,7 +3563,6 @@ def build(data_dir, tables_dir=None):
     # 16. The spells a tome teaches (#10542).
     learned = learned_spells(plugins, win, race_records, strings)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
-    harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
     # 2. The quests.
     kept_ids = {ref_key(q['quest']): q for q in policy['questsKept']}
@@ -3733,7 +3691,6 @@ def build(data_dir, tables_dir=None):
     cistern_entries = [e for e, _ in cistern_copies]
     kolbjorn_dig.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
-    sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
     kept_off_copies = kept_switch_offs.entries(plugins, win, policy, subrecords)
     quest_gates.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     quest_gate_copies = quest_gates.entries(plugins, win, policy, subrecords)
@@ -4208,9 +4165,7 @@ def build(data_dir, tables_dir=None):
             kept.append(e)
     placed_overrides = actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries
     placed_overrides.append(ysgramor_gate)
-    placed_overrides.append(harmugstahl_box)
     placed_overrides += [e for e, _ in kolbjorn_copies]
-    placed_overrides += [e for e, _ in sanctuary_copies]
     placed_overrides += kept_off_copies
     placed_overrides += [e for e, _ in quest_gate_copies]
     for e in placed_overrides:
@@ -4423,10 +4378,6 @@ def build(data_dir, tables_dir=None):
         gate_flags = (ysgramor_gate.flags & ~COMPRESSED) | DISABLED
         gate_data = ysgramor_entrance_data(source, ysgramor_gate, rn.gid(YSGRAMOR_ENTRANCE_BASE))
         out['refr'].append((rn.gid(YSGRAMOR_ENTRANCE_GATE), gate_flags, gate_data, ysgramor_gate))
-        box_data = harmugstahl_collision_data(plugins[harmugstahl_box.pi], harmugstahl_box,
-                                              rn.gid(HARMUGSTAHL_LAST_GATE))
-        out['refr'].append((rn.gid(HARMUGSTAHL_COLLISION), harmugstahl_box.flags & ~COMPRESSED, box_data,
-                            harmugstahl_box))
         for e, kind in riftweald_copies:
             src = plugins[e.pi]
             pairs = riftweald.copy_pairs(src, subrecords(src.data(e)), rn, kind)
@@ -4444,11 +4395,6 @@ def build(data_dir, tables_dir=None):
             what = 'Kolbjorn Barrow %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
                                 pack_subrecords(kolbjorn_dig.fields_of(copy_record(src, e, rn, strings, what), mode, rn.gid)), e))
-        for e, mode in sanctuary_copies:
-            src = plugins[e.pi]
-            what = 'Dawnstar Sanctuary %x' % e.fid
-            out['refr'].append((rn.one(src, e.fid, what), dawnstar_sanctuary.flags(e, mode),
-                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in kept_off_copies:
             src = plugins[e.pi]
             what = 'kept switched off %x' % e.fid
@@ -4743,7 +4689,6 @@ def build(data_dir, tables_dir=None):
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
         'kolbjornDig': kolbjorn_dig.receipt(policy),
-        'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
         'keptSwitchOffs': kept_switch_offs.receipt(policy),
         'questGates': quest_gates.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
@@ -4874,10 +4819,6 @@ def build(data_dir, tables_dir=None):
         'ref': '%x:%s' % (HARMUGSTAHL_CHEST_LIGHT_ID, PLUGIN),
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),
         'pos': list(chest_light_pos),
-    }
-    manifest['harmugstahlCollision'] = {
-        'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
-        'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon),
     }
     manifest['folgunthurIvoryClaw'] = {
         'base': '%x:%s' % (IVORY_CLAW_SOURCE_BASE, PLUGIN),
@@ -5848,21 +5789,10 @@ def verify(data_dir, plugin_bytes, manifest):
             not gate.ctx[1] or last.gid(gate.ctx[1]) != YSGRAMOR_TOMB or gate.ctx[2] != 8 or
             last.data(gate) != gate_data):
         fails.append('Ysgramor’s entrance gate must stay disabled in its original chamber without the quest script')
-    source_box = harmugstahl_collision_source(source_plugins, source_win)
-    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
-    box_data = harmugstahl_collision_data(source_plugins[source_box.pi], source_box, rn.gid(HARMUGSTAHL_LAST_GATE))
-    if (manifest.get('harmugstahlCollision') != {'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
-                                                 'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon)} or
-            not box or box.pi != last.index or box.flags != source_box.flags & ~COMPRESSED or
-            box.ctx[0] is not None or not box.ctx[1] or last.gid(box.ctx[1]) != HARMUGSTAHL or box.ctx[2] != 8 or
-            last.data(box) != box_data):
-        fails.append('Harmugstahl’s collision box must stand where it was, enabled by its last gate')
     fails.extend(cistern_passage.verify(plugins, source_win, win, last, manifest, policy,
                                        subrecords, vmad_parse, rn))
     fails.extend(kolbjorn_dig.verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse,
                                      lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow'), rn.gid))
-    fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
-                                           lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(kept_switch_offs.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                          lambda e: copy_record(plugins[e.pi], e, rn, None, 'kept switched off')))
     fails.extend(quest_gates.verify(plugins, source_win, win, last, manifest, policy, subrecords,

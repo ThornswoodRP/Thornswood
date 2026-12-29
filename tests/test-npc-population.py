@@ -560,6 +560,24 @@ class PopulationTests(unittest.TestCase):
         # Mehrunes Dagon kept none of its Dremora and no Dremora lord (#9584).
         self.assertTrue(self.population.ENEMY_FACTIONS.search("DremoraFaction"))
 
+    def test_the_faction_somebody_sells_through_is_no_side_they_fight_on(self):
+        # The Dremora Merchant (1eeb1:Dragonborn.esm) is in this vendor faction
+        # and in no Dremora one. Reading its name as a side cut that trader,
+        # whom the roster's history names, and stopped main's content build
+        # on 28 Dec 2026 (#10494).
+        cat = self.catalogue
+        shop, side = desc(0x4f0), desc(0x4f1)
+        cat.tables[b"FACT"][shop] = {"edid": "DLC2DremoraMerchantFaction", "flags": CAST.VENDOR, "sells": desc(0x900)}
+        cat.tables[b"FACT"][side] = {"edid": "DremoraFaction", "flags": 0, "sells": None}
+        ref, actor = cat.placement("vendor", "city", 0x3710)
+        person = cat.tables[b"NPC_"][actor["base"]]
+        for sides, role in (({shop: 0}, "trader"), ({shop: 0, side: 0}, "cut")):
+            person["factions"] = list(sides.items())
+            context = CAST.Cast(cat.tables)
+            context.habitat_annotations = {}
+            result = self.population.classify(context, ref, actor)
+            self.assertEqual((result["role"], result["keep"]), (role, role == "trader"), result["reason"])
+
     def test_white_river_watch_cave_does_not_share_the_camp_budget(self):
         # Seven enemies in the cave and three on the road share Skyrim's
         # location. The hunters' wolf is a published target in the cave.
@@ -1101,6 +1119,28 @@ class PopulationTests(unittest.TestCase):
     def test_the_boss_mark_is_read_from_the_placed_actor(self):
         # Skyrim's Boss location ref type, the one the masters put on a boss.
         self.assertEqual(self.population.BOSS_TYPES, {"130f7:Skyrim.esm"})
+
+    def test_a_worldspace_room_has_its_tier_its_cap_and_its_theme(self):
+        # #9540: the actors of Labyrinthian's Chasm and of Morokei's chamber
+        # stand in exterior cells, so they took the tier their levels made.
+        rooms, _ = self.population.dungeon_tier_rooms()
+        self.assertEqual(rooms["21edb:skyrim.esm"], 5)
+        self.assertEqual(self.population.dungeon_boss_kinds()["21edb:skyrim.esm"][0], "dragonpriest")
+        at = lambda world, cell: self.population.tier_room({"world": world, "cell": cell}, rooms)
+        self.assertEqual(at("21edb:Skyrim.esm", "21eee:Skyrim.esm"), "21edb:skyrim.esm")
+        self.assertEqual(at(None, "2F8001:Thornswood-Content.esp"), "2f8001:thornswood-content.esp")
+        self.assertIsNone(at("3c:Skyrim.esm", "945e:Skyrim.esm"))
+        row = {"habitat": "dungeon", "role": "animal", "species": "slaughterfish", "location": "19262:Skyrim.esm",
+               "world": "21edb:Skyrim.esm", "cell": "21eee:Skyrim.esm", "pos": [0, 0, 0], "tier": 5, "dungeonTier": 5,
+               "dungeonPlace": self.population.dungeon_room_places()["21edb:skyrim.esm"][0]}
+        self.assertEqual(self.population.cap_bucket(row), ((("Labyrinthian", "tier", 5), "encounter"), 49))
+        cat = self.catalogue
+        cat.location("crypt", "LabyrinthianLocation", "LocTypeDraugrCrypt", "hold")
+        enemy = {"keep": True, "role": "enemy", "species": "troll", "tier": 5, "cell": "21eee:Skyrim.esm",
+                 "location": cat.locations["crypt"]}
+        rows = [dict(enemy, world="21edb:Skyrim.esm"), dict(enemy, world="3c:Skyrim.esm", cell="945e:Skyrim.esm")]
+        self.assertEqual(self.population.dungeon_themes(CAST.Cast(cat.tables), rows, {"21edb:skyrim.esm": 5}),
+                         {"21edb:skyrim.esm": "barrow"})
 
     def test_each_tiered_room_takes_its_loot_theme_from_its_place(self):
         # #8104: the nearest location with a theme keyword wins; a room with
