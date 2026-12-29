@@ -8174,7 +8174,10 @@
       for (var site in tables[t]) {
         if (!Object.prototype.hasOwnProperty.call(tables[t], site)) { continue; }
         var id = Number(raw[site]) >>> 0;
-        if (id) { out[site] = id; }
+        // The engine can drop a saved station when its plugin leaves (#9569).
+        // Ask whether it survived before reading its base. Placement still
+        // checks the base in case a different object now holds the same ID.
+        if (id && mp.hasForm(id)) { out[site] = id; }
       }
     }
     // The dragon claws (dragon-claws.ts, #8492) and a world event's things
