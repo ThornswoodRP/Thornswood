@@ -395,7 +395,9 @@ $answer = switch ($ask.what) {
     'builds' { [Thornswood.ReleaseNotes.NewsPost]::OfBuilds($bodies, $false) }
     default { throw "no such question: $($ask.what)" }
 }
-ConvertTo-Json -InputObject $answer -Depth 4 -Compress
+# #11069. Match json.dumps on the way in. JSON escapes preserve the exact
+# text even when the service's PowerShell output uses a legacy code page.
+ConvertTo-Json -InputObject $answer -Depth 4 -Compress -EscapeHandling EscapeNonAscii
 """
 
 
