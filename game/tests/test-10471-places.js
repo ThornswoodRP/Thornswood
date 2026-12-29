@@ -91,12 +91,24 @@ const P = function () { return w.box().__thornswoodProperty; }, R = function () 
 function party() { const p = [].slice.call(arguments); p.forEach(function (x) { S().leaveParty(x); }); p.slice(1).forEach(function (x) { S().joinParty(p[0], x); }); }
 function go(a, id, by) { const r = w.row(id); w.moveTo(a, r.worldOrCellDesc, [r.pos[0] + (by || 0), r.pos[1], r.pos[2]]); }
 function away(a) { w.moveTo(a, TAMRIEL, [500000, 0, 0]); }
-function last(a) { return w.heard(a).slice(-1)[0] || ''; }
+/*
+  What somebody heard since the step began: a claim, an answer to staff, or a
+  stretch of time. Their needs speak in the same chat, and the weather, which is
+  rolled by chance, sets how fast they thirst, so a needs line can come after
+  the one a check is about (#11131). D11 and G2 each have one come after it.
+*/
+const from = {};
+function step() { Object.keys(A).forEach(function (p) { from[A[p]] = w.heard(A[p]).length; }); }
+function pass(ms) { step(); w.run(ms); }
+function lines(a) { return w.heardSince(a, from[a]); }
+function said(a) { return lines(a).join(' '); }
+function heard(a, what) { return lines(a).some(function (s) { return typeof what === 'string' ? s === what : what.test(s); }); }
+function needsLine(a, text) { w.said.push({ profileId: w.row(a).profileId, text: text }); }
 function look(a, id) { w.say(a, '/doorlook ' + (id >>> 0).toString(16)); return w.row(a).thornswoodDoorLine; }
-function claim(a, id) { go(a, id); look(a, id); w.say(a, '/claim'); return last(a); }
+function claim(a, id) { go(a, id); look(a, id); step(); w.say(a, '/claim'); return said(a); }
 function cleared(slug, times) { R().state()[slug] = { times: times, open: 0, down: {} }; }
 function holder(b) { return P().holderOf(b); }
-function send(a) { const n = w.heard(a).length; w.say(a, '/group-v1 ' + JSON.stringify([].slice.call(arguments, 1))); return w.heardSince(a, n).join(' '); }
+function send(a) { step(); w.say(a, '/group-v1 ' + JSON.stringify([].slice.call(arguments, 1))); return said(a); }
 function asks() { w.run(6000); return (w.prop(SAM, 'thornswoodOfficeView') || {}).asks || []; }
 function kept() { return w.readPrivate('books.json').asks || []; }
 
@@ -104,20 +116,20 @@ function kept() { return w.readPrivate('books.json').asks || []; }
 cleared('halted-stream-camp', 1);
 party(1021, 1022, 1023);
 [ORA, A[1022], A[1023]].forEach(function (a) { go(a, D.halted, 40); });
-yes('A1 a cult is no bandit gang (' + claim(ORA, D.halted) + ')', last(ORA) === 'Halted Stream Camp is claimed by the leader of a party of 3 or more of one bandit gang, and you are not of one.' && !holder(HALTED));
+yes('A1 a cult is no bandit gang (' + claim(ORA, D.halted) + ')', heard(ORA, 'Halted Stream Camp is claimed by the leader of a party of 3 or more of one bandit gang, and you are not of one.') && !holder(HALTED));
 party(1001, 1002, 1011, 1012);
 [BOR, VEX, WIL].forEach(function (a) { go(a, D.halted, 40); });
-yes('A2 two of one gang and two of another are not three of one (' + claim(ADA, D.halted) + ')', /2 of you are here from The Red Lantern Band\.$/.test(last(ADA)) && !holder(HALTED));
+yes('A2 two of one gang and two of another are not three of one (' + claim(ADA, D.halted) + ')', heard(ADA, /2 of you are here from The Red Lantern Band\.$/) && !holder(HALTED));
 party(1002, 1001, 1003);
 go(CID, D.halted, 40);
 yes('A3 three of one gang claim it at once, whoever leads the party (' + claim(BOR, D.halted) + ')',
-    /^You claim Halted Stream Camp for The Red Lantern Band\./.test(last(BOR)) && holder(HALTED).faction === BAND && kept().length === 0);
+    heard(BOR, /^You claim Halted Stream Camp for The Red Lantern Band\./) && holder(HALTED).faction === BAND && kept().length === 0);
 yes('A4 its owner holds it', holder(HALTED).by === 1001);
 
 // ------------------------------------------------------------ B. held --
 yes('B1 its people pass its doors, and nobody else', P().mayPass(A[1005], 1005, HALTED) && !P().mayPass(VEX, 1011, HALTED));
-yes('B2 one of its own is told (' + claim(CID, D.halted) + ')', last(CID) === 'Halted Stream Camp is held by The Red Lantern Band, and you are one of them.');
-yes('B3 anybody else is not told whose it is (' + claim(ORA, D.halted) + ')', last(ORA) === 'Halted Stream Camp is held by a bandit gang. Take it up with them, or with the court.');
+yes('B2 one of its own is told (' + claim(CID, D.halted) + ')', heard(CID, 'Halted Stream Camp is held by The Red Lantern Band, and you are one of them.'));
+yes('B3 anybody else is not told whose it is (' + claim(ORA, D.halted) + ')', heard(ORA, 'Halted Stream Camp is held by a bandit gang. Take it up with them, or with the court.'));
 yes('B4 nor is the name in what is saved', w.readPrivate('property.json').claims[HALTED].name === 'a bandit gang');
 yes('B5 staff read it', P().factionHolder(holder(HALTED), 'staff') === 'The Red Lantern Band');
 
@@ -125,70 +137,71 @@ yes('B5 staff read it', P().factionHolder(holder(HALTED), 'staff') === 'The Red 
 cleared('fort-dunstad', 1);
 party(1001, 1002, 1003, 1004, 1005);
 [BOR, CID, A[1004], A[1005]].forEach(function (a) { go(a, D.dunstad, 40); });
-yes('C1 a fort goes to staff (' + claim(ADA, D.dunstad) + ')', last(ADA) === 'Your request for Fort Dunstad is with staff.' && !holder(DUNSTAD));
-yes('C2 Sam hears of it (' + last(SAM) + ')', last(SAM) === 'Ada asks for Fort Dunstad for The Red Lantern Band. It is on Businesses and Factions, under Staff.');
-yes('C3 it is asked for once (' + claim(ADA, D.dunstad) + ')', last(ADA) === 'Your request for Fort Dunstad is with staff.' && kept().length === 1);
+yes('C1 a fort goes to staff (' + claim(ADA, D.dunstad) + ')', heard(ADA, 'Your request for Fort Dunstad is with staff.') && !holder(DUNSTAD));
+yes('C2 Sam hears of it (' + said(SAM) + ')', heard(SAM, 'Ada asks for Fort Dunstad for The Red Lantern Band. It is on Businesses and Factions, under Staff.'));
+yes('C3 it is asked for once (' + claim(ADA, D.dunstad) + ')', heard(ADA, 'Your request for Fort Dunstad is with staff.') && kept().length === 1);
 let ask = asks()[0];
 yes('C4 the staff page has the place, the faction, its kind and what they did', ask.what === 'place' && ask.name === 'Fort Dunstad' && ask.was === 'The Red Lantern Band' && ask.kindName === 'Bandit Gang' &&
     ask.holder === '' && ask.about === 'They cleared it, and nobody holds it.' && ask.may === true && ask.stops === '');
-yes('C5 a Gamemaster of the Band does not answer it (' + send(ROOK, 'approve', ask.id) + ')', /You are part of that request/.test(last(ROOK)) && !holder(DUNSTAD));
-yes('C6 a refusal needs a reason, ends it and is told', send(SAM, 'refuse', ask.id, '') === 'Say why, so they can change it.' && send(SAM, 'refuse', ask.id, 'The Army is on its way.') === '' &&
-    last(ADA) === 'Staff refused Fort Dunstad for The Red Lantern Band: The Army is on its way.' && kept().length === 0);
+yes('C5 a Gamemaster of the Band does not answer it (' + send(ROOK, 'approve', ask.id) + ')', heard(ROOK, /You are part of that request/) && !holder(DUNSTAD));
+yes('C6 a refusal needs a reason, ends it and is told', (send(SAM, 'refuse', ask.id, ''), heard(SAM, 'Say why, so they can change it.')) && (send(SAM, 'refuse', ask.id, 'The Army is on its way.'), true) &&
+    heard(ADA, 'Staff refused Fort Dunstad for The Red Lantern Band: The Army is on its way.') && kept().length === 0);
 claim(ADA, D.dunstad);
 yes('C7 its owner takes a request back on the faction\'s page', (function () {
   w.run(6000);
   const row = w.prop(ADA, 'thornswoodOfficeView').rows.find(function (r) { return r.key === BAND; });
-  return row.places.length === 1 && row.places[0].name === 'Fort Dunstad' && send(ADA, 'takeback', row.places[0].id) === '' && kept().length === 0;
+  return row.places.length === 1 && row.places[0].name === 'Fort Dunstad' && (send(ADA, 'takeback', row.places[0].id), kept().length === 0);
 })());
 claim(ADA, D.dunstad);
 ask = asks()[0];
-yes('C8 approved, it is theirs (' + send(SAM, 'approve', ask.id) + ')', holder(DUNSTAD).faction === BAND && holder(DUNSTAD).by === 1001 && last(A[1005]) === 'Staff approved it: Fort Dunstad is held for The Red Lantern Band.' && kept().length === 0);
+yes('C8 approved, it is theirs (' + send(SAM, 'approve', ask.id) + ')', holder(DUNSTAD).faction === BAND && holder(DUNSTAD).by === 1001 && heard(A[1005], 'Staff approved it: Fort Dunstad is held for The Red Lantern Band.') && kept().length === 0);
 yes('C9 and it has to be cleared anew before the next claim', !R().state()['fort-dunstad']);
 
 // ---------------------------------------------------- D. taking a camp --
 party(1011, 1012, 1013);
 party(1031, 1032, 1033);
-yes('D1 a faction of another kind does not take a bandit camp (' + claim(QUILL, D.halted) + ')', /^Halted Stream Camp is held by a bandit gang\. Take it up/.test(last(QUILL)));
+yes('D1 a faction of another kind does not take a bandit camp (' + claim(QUILL, D.halted) + ')', heard(QUILL, /^Halted Stream Camp is held by a bandit gang\. Take it up/));
 [WIL, XAN].forEach(function (a) { go(a, D.halted, 40); });
 away(VEX); look(VEX, D.halted);
 yes('D2 a rival standing in it is offered it', (function () { go(VEX, D.halted); return look(VEX, D.halted).x === 'claim' && look(QUILL, D.halted).x === ''; })());
 go(CID, D.halted, 60);
-yes('D3 not while a holder is in it (' + claim(VEX, D.halted) + ')', last(VEX) === 'Its holders are in Halted Stream Camp.');
+yes('D3 not while a holder is in it (' + claim(VEX, D.halted) + ')', heard(VEX, 'Its holders are in Halted Stream Camp.'));
 [ADA, BOR, CID, A[1004], A[1005], ROOK].forEach(away);
 away(XAN);
-yes('D4 nor with too few (' + claim(VEX, D.halted) + ')', /2 of you are here from The Black Reeds\.$/.test(last(VEX)));
+yes('D4 nor with too few (' + claim(VEX, D.halted) + ')', heard(VEX, /2 of you are here from The Black Reeds\.$/));
 go(XAN, D.halted, 40);
-yes('D5 with three it begins (' + claim(VEX, D.halted) + ')', last(VEX) === 'You are taking Halted Stream Camp. Keep 3 of you in it, and its holders out, for 30 minutes. Then it goes to staff.' && holder(HALTED).faction === BAND);
-yes('D6 the holders are told at once, and not by whom (' + last(BOR) + ')', [ADA, BOR, CID].every(function (a) { return last(a) === 'Somebody is taking Halted Stream Camp from you. If they keep it for 30 minutes, they ask staff for it.'; }));
-yes('D7 the others there are told too (' + last(XAN) + ')', /^You are taking Halted Stream Camp\./.test(last(XAN)));
+yes('D5 with three it begins (' + claim(VEX, D.halted) + ')', heard(VEX, 'You are taking Halted Stream Camp. Keep 3 of you in it, and its holders out, for 30 minutes. Then it goes to staff.') && holder(HALTED).faction === BAND);
+yes('D6 the holders are told at once, and not by whom (' + said(BOR) + ')', [ADA, BOR, CID].every(function (a) { return heard(a, 'Somebody is taking Halted Stream Camp from you. If they keep it for 30 minutes, they ask staff for it.'); }));
+yes('D7 the others there are told too (' + said(XAN) + ')', heard(XAN, /^You are taking Halted Stream Camp\./));
 w.run(10 * MINUTE + 5000);
-yes('D8 ten minutes on (' + claim(VEX, D.halted) + ')', last(VEX) === 'You are taking Halted Stream Camp. 20 minutes left.');
+yes('D8 ten minutes on (' + claim(VEX, D.halted) + ')', heard(VEX, 'You are taking Halted Stream Camp. 20 minutes left.'));
 go(CID, D.halted, 500);
-w.run(MINUTE);
-yes('D9 a holder in it stops the clock (' + last(VEX) + ')', /^One of its holders is in Halted Stream Camp\. 20 minutes left once they are out\.$/.test(last(VEX)));
+pass(MINUTE);
+yes('D9 a holder in it stops the clock (' + said(VEX) + ')', heard(VEX, /^One of its holders is in Halted Stream Camp\. 20 minutes left once they are out\.$/));
 w.run(40 * MINUTE);
 yes('D10 however long', kept().length === 0 && holder(HALTED).faction === BAND);
 away(CID);
-w.run(MINUTE);
-yes('D11 it goes on when they are out (' + last(WIL) + ')', last(WIL) === 'Its holders are out of Halted Stream Camp. 20 minutes left.');
+pass(MINUTE);
+needsLine(WIL, 'You are thirsty.');
+yes('D11 it goes on when they are out (' + said(WIL) + ')', heard(WIL, 'Its holders are out of Halted Stream Camp. 20 minutes left.'));
 w.row(XAN).isDead = true;
-w.run(10000);
-yes('D12 one of the three falls, and it is over (' + last(VEX) + ')', last(VEX) === 'Fewer than 3 of you are in Halted Stream Camp, so you are not taking it any more.' && last(ADA) === 'Nobody is taking Halted Stream Camp from you any more.');
+pass(10000);
+yes('D12 one of the three falls, and it is over (' + said(VEX) + ')', heard(VEX, 'Fewer than 3 of you are in Halted Stream Camp, so you are not taking it any more.') && heard(ADA, 'Nobody is taking Halted Stream Camp from you any more.'));
 w.row(XAN).isDead = false;
 
 // ------------------------------------------------------- E. it is kept --
 claim(VEX, D.halted);
 w.run(29 * MINUTE);
 yes('E1 a minute short of thirty nothing is asked', kept().length === 0);
-w.run(MINUTE + 10000);
-yes('E2 kept for thirty, it goes to staff (' + last(VEX) + ')', last(VEX) === 'You kept Halted Stream Camp for 30 minutes. Your request for Halted Stream Camp is with staff.' && kept().length === 1);
-yes('E3 and is its holders\' until then (' + last(ADA) + ')', holder(HALTED).faction === BAND && /It is yours until they answer\.$/.test(last(ADA)));
-yes('E4 it is not taken twice (' + claim(VEX, D.halted) + ')', last(VEX) === 'Your request for Halted Stream Camp is with staff.');
+pass(MINUTE + 10000);
+yes('E2 kept for thirty, it goes to staff (' + said(VEX) + ')', heard(VEX, 'You kept Halted Stream Camp for 30 minutes. Your request for Halted Stream Camp is with staff.') && kept().length === 1);
+yes('E3 and is its holders\' until then (' + said(ADA) + ')', holder(HALTED).faction === BAND && heard(ADA, /It is yours until they answer\.$/));
+yes('E4 it is not taken twice (' + claim(VEX, D.halted) + ')', heard(VEX, 'Your request for Halted Stream Camp is with staff.'));
 ask = asks()[0];
 yes('E5 staff see who holds it and who was there (' + ask.about + ')', ask.holder === 'The Red Lantern Band' && ask.was === 'The Black Reeds' && ask.about === 'They kept it for 30 minutes. 6 of its holders were in the world.');
-yes('E6 a Gamemaster of the holders does not answer it (' + send(ROOK, 'refuse', ask.id, 'No.') + ')', /You are part of that request/.test(last(ROOK)));
+yes('E6 a Gamemaster of the holders does not answer it (' + send(ROOK, 'refuse', ask.id, 'No.') + ')', heard(ROOK, /You are part of that request/));
 yes('E7 approved, it is the Reeds\' (' + send(SAM, 'approve', ask.id) + ')', holder(HALTED).faction === REEDS && holder(HALTED).by === 1011 && !P().mayPass(CID, 1003, HALTED) && P().mayPass(XAN, 1013, HALTED));
-yes('E8 the Band is told (' + last(CID) + ')', last(CID) === 'You do not hold Halted Stream Camp any more: staff approved it for whoever took it. What is inside stays inside.');
+yes('E8 the Band is told (' + said(CID) + ')', heard(CID, 'You do not hold Halted Stream Camp any more: staff approved it for whoever took it. What is inside stays inside.'));
 w.run(10 * MINUTE);
 const cast = require('../gamemode-tables/NPC_POPULATION_DATA.json').keep.filter(function (r) { return (r[6] === 'enemy' || r[6] === 'animal') && r[2] === HALTED; }).map(function (r) { return w.idOf(r[0]); });
 yes('E9 and nothing fights there (' + cast.length + ')', cast.length > 0 && cast.every(function (id) { return w.row(id).isDisabled === true; }));
@@ -198,9 +211,10 @@ yes('E9 and nothing fights there (' + cast.length + ')', cast.length > 0 && cast
 party(1001, 1002, 1003);
 [BOR, CID].forEach(function (a) { go(a, D.halted, 40); });
 claim(ADA, D.halted);
+step();
 w.say(VEX, '/giveup property ' + HALTED);
 w.run(10000);
-yes('F1 given up meanwhile (' + last(ADA) + ')', !holder(HALTED) && last(ADA) === 'Whoever held Halted Stream Camp does not any more, so there is nobody to take it from.');
+yes('F1 given up meanwhile (' + said(ADA) + ')', !holder(HALTED) && heard(ADA, 'Whoever held Halted Stream Camp does not any more, so there is nobody to take it from.'));
 
 // ------------------------------------------- G. somebody else has it by now --
 cleared('halted-stream-camp', 1);
@@ -215,7 +229,7 @@ cleared('halted-stream-camp', 1);
 [BOR, CID].forEach(function (a) { go(a, D.halted, 40); });
 claim(ADA, D.halted);
 ask = asks()[0];
-yes('G2 the Band gave it up and claimed it anew, so it is not approved (' + send(SAM, 'approve', ask.id) + ')', last(SAM) === 'The Red Lantern Band holds it now.' && ask.stops === 'The Red Lantern Band holds it now.' && holder(HALTED).faction === BAND);
+yes('G2 the Band gave it up and claimed it anew, so it is not approved (' + send(SAM, 'approve', ask.id) + ')', (needsLine(SAM, 'You are starving.'), heard(SAM, 'The Red Lantern Band holds it now.')) && ask.stops === 'The Red Lantern Band holds it now.' && holder(HALTED).faction === BAND);
 
 // -------------------------------------------------- R. a restart --
 [ADA, BOR, CID].forEach(away);
@@ -230,14 +244,14 @@ yes('R2 keeps the places', holder(HALTED).faction === BAND && holder(DUNSTAD).fa
 yes('R3 and ends the taking', !R().take(R().placeOf(HALTED), VEX, 1011).match(/minutes left/));
 
 // ------------------------------------------------- I. one bandit's own camp --
-function open(a) { go(a, box); w.say(a, '/storagelook ' + (box >>> 0).toString(16)); w.say(a, '/storage claim ' + (box >>> 0).toString(16)); return last(a); }
+function open(a) { go(a, box); w.say(a, '/storagelook ' + (box >>> 0).toString(16)); step(); w.say(a, '/storage claim ' + (box >>> 0).toString(16)); return said(a); }
 cleared('riverside-bandit-camp', 1);
-yes('I1 not a cult\'s (' + open(ORA) + ')', last(ORA) === 'Riverside Bandit Camp is claimed by anybody in a bandit gang, and you are in none.');
-yes('I2 one of a gang claims it alone, with no request (' + open(XAN) + ')', holder(RIVER).by === 1013 && !holder(RIVER).faction && /^You claim Riverside Bandit Camp/.test(last(XAN)) && kept().length === 0);
+yes('I1 not a cult\'s (' + open(ORA) + ')', heard(ORA, 'Riverside Bandit Camp is claimed by anybody in a bandit gang, and you are in none.'));
+yes('I2 one of a gang claims it alone, with no request (' + open(XAN) + ')', holder(RIVER).by === 1013 && !holder(RIVER).faction && heard(XAN, /^You claim Riverside Bandit Camp/) && kept().length === 0);
 away(XAN);
 party(1002, 1001, 1003);
 [ADA, CID].forEach(function (a) { go(a, box, 40); });
-yes('I3 and nobody takes it from them (' + open(BOR) + ')', holder(RIVER).by === 1013 && !/taking/.test(last(BOR)) && kept().length === 0);
+yes('I3 and nobody takes it from them (' + open(BOR) + ')', holder(RIVER).by === 1013 && !heard(BOR, /taking/) && kept().length === 0);
 
 // ------------------------------------------ H. handed on, and over --
 yes('H1 staff hand the Band to Bor (' + send(SAM, 'hand', BAND, 1002) + ')', holder(HALTED).by === 1002 && holder(DUNSTAD).by === 1002);
