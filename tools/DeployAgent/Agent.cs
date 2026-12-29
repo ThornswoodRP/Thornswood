@@ -423,6 +423,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 var vzip = AppKinds.ZipName(AppKinds.Voice);
                 if (voicePart.Count != 1 || voicePart[0].Name != vzip || !f.Files.TryGetValue(vzip, out var vpath))
                     return new Outcome("failure", $"not applied: the Release's voice part is not the one file {vzip}");
+                // A hold can arrive while we fetch and try a release. Check
+                // before changing voice as well as before touching the server.
+                var held = srv.MainSaveHold();
+                if (held != "") return new Outcome("error", held);
                 logf($"voice first, into {voice.Env.Root}");
                 var vo = await voice.Apply(vpath, rel.TagName, m.Commit, $"deploy agent {version} on {Host}", logf, ct);
                 if (vo.State != "success") return vo with { Summary = "voice: " + vo.Summary + "; the gamemode was not touched" };

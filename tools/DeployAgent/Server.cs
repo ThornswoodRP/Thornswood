@@ -327,7 +327,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
 
     // Main has no automatic put-back. After a lost reply a second approved
     // Deployment must not replace the hold and start either build (#10775).
-    string MainSaveHold()
+    internal string MainSaveHold()
     {
         if (!env.Approved || env.Watch == "") return "";
         var file = Hold.FileFor(env.Watch, env.Task);
