@@ -61959,6 +61959,15 @@ module.exports = {
              (no ? ' has the new master key.' : ' is handed the new master key at its door.'),
              who: held.by, whoName: held.name, note: settleWhere(building) };
   }
+  /*
+    Who a place went to, as the holder it was taken from knows them: the name
+    of a friend, and a stranger's never (#7476). A handover is not a way to
+    learn somebody's name (#10846).
+  */
+  function nameToHolder(pid, them) {
+    var soc = g.__thornswoodSocial, reader = onlineActorOf(pid);
+    return reader && soc && soc.nameInLine ? soc.nameInLine(reader, them, false) : 'a stranger';
+  }
   /* The claim goes to somebody else in the world, with a new deed. What the last holder owed stays theirs. */
   function staffAssign(building, pid, by, byName) {
     var held = holderOf(building), them = onlineActorOf(pid);
@@ -61980,7 +61989,7 @@ module.exports = {
     }
     pushAll();
     var handed = giveDeed(them, building), no = handed ? issueMaster(them, building, claims[building]) : 0;
-    tellPid(held.by, 'Staff gave your claim on ' + nameOf(building) + ' to ' + name + '.' + (held.rent ? ' Rent you owed on it stays owed.' : ''));
+    tellPid(held.by, 'Staff gave your claim on ' + nameOf(building) + ' to ' + nameToHolder(held.by, them) + '.' + (held.rent ? ' Rent you owed on it stays owed.' : ''));
     tellPid(pid, 'Staff gave you ' + nameOf(building) + '. ' + (handed ? 'The deed is in your pack. ' : 'The deed could not be handed over: tell staff. ') +
             (no ? masterHandedLine(building) : ''));
     return { ok: true, said: nameOf(building) + ' is ' + name + '\'s now.' + (handed ? '' : ' The deed could not be put in their pack.'),
@@ -62023,7 +62032,7 @@ module.exports = {
     var now = Date.now(), name = personName(them);
     storage[desc] = { by: pid, name: name, at: now, touched: now, cell: c.cell, label: c.label };
     if (!save()) { storage[desc] = c; return { ok: false, said: NOT_SAVED }; }
-    tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + name + '.');
+    tellPid(c.by, 'Staff gave your storage ' + c.label + ' to ' + nameToHolder(c.by, them) + '.');
     tellPid(pid, 'Staff gave you the storage ' + c.label + ', ' + storagePlace(c.cell, containerPos(desc)) + '.');
     return { ok: true, said: c.label + ' is ' + name + '\'s now.', who: pid, whoName: name, note: c.label + ', from ' + c.name };
   }
@@ -130359,7 +130368,12 @@ function questItemBlocked(baseId) {
       if (a.kind === 'storage') { return W().storageAssign(text(a.id, 100), to); }
       if (!them) { return { ok: false, said: 'Pick somebody in the world.' }; }
       r = F().assign(was, to, nameOf(them));
-      if (r.ok) { tellPid(was, 'Staff gave your farm to ' + nameOf(them) + '.'); tellPid(to, 'Staff gave you ' + r.name + '\'s farm.'); }
+      // Each is named to the other only if they know each other (#7476, #10846).
+      if (r.ok) {
+        var soc = g.__thornswoodSocial, from = actorOf(was), known = !!(from && soc && soc.knowsName && soc.knowsName(from, them));
+        tellPid(was, 'Staff gave your farm to ' + (known ? nameOf(them) : 'a stranger') + '.');
+        tellPid(to, 'Staff gave you ' + (from && soc && soc.knowsName && soc.knowsName(them, from) ? r.name + '\'s farm.' : 'a farm.'));
+      }
       return { ok: r.ok, said: r.said, who: to, whoName: nameOf(them), note: 'the farm of ' + r.name };
     } },
     days: { needs: 'claims', did: 'extend claim', run: function (a) { return W().addDays(text(a.id, 100), Number(a.n)); } },
