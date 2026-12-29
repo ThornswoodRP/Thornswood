@@ -216,7 +216,8 @@ requires a migration that preserves existing characters and saved data.
 Where two mods put the same file, Vortex keeps the copy of the one that
 deploys last, and a mod rule says which that is. Without one, which copy is
 kept depends on Vortex's own state, so the lay-out of the draft stops and
-names each pair. Give the mod whose copies should be kept a `deployAfter`
+names each pair, with each file they share and whether its copies are the
+same in each mod or differ. Give the mod whose copies should be kept a `deployAfter`
 with the other's fileId. A mod meant to patch another deploys after it, as
 its page says; for a pair where either copy would do something different,
 the choice is Patrick's. The publish adds the rule to the revision
