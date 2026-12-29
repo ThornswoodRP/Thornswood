@@ -1637,9 +1637,31 @@ function thornswoodBooks(env) {
     return { counts: c, saved: true };
   }
 
+  /*
+    A STAFF RENAME IN THE BOOKS (#10894). Their place in every book carries
+    their new name, the one its pages, its owner line and the Discord ask
+    for a faction rank read, as a door does (property.ts, A STAFF RENAME).
+    A save that fails puts the books back, as release does.
+  */
+  function renamed(pid, name) {
+    var c = { members: 0 }, p = Number(pid) || 0, n = String(name || '');
+    if (!active) { return { counts: c, saved: false }; }
+    if (!(p > 0) || !n) { return { counts: c, saved: true }; }
+    var before = JSON.parse(JSON.stringify(store));
+    store.forEach(function (book) {
+      book.members.forEach(function (m) { if (m.pid === p && m.name !== n) { m.name = n; c.members++; } });
+    });
+    if (!c.members) { return { counts: c, saved: true }; }
+    try { save(); }
+    catch (e) { store = before; return { counts: c, saved: false }; }
+    refresh();
+    return { counts: c, saved: true };
+  }
+
   return {
     provider: provider,
     release: release,
+    renamed: renamed,
     command: function (ctx) { return mutate(function () { return command(ctx); }, false); },
     accept: function (pid, name) { return mutate(function () { return accept(pid, name); }, true); },
     decline: function (pid) { if (active) { decline(pid); } },
@@ -1754,6 +1776,7 @@ function thornswoodBooks(env) {
     });
     g.__thornswoodBooks = api;
     if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('books', api.release); }
+    (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).books = api.renamed;
     g.__thornswoodBooksTimer = setInterval(function () {
       try { api.noteTick(); } catch (e3) { }
     }, 5000);

@@ -21,6 +21,37 @@
     return { name: name, why: '' };
   }
 
+  /*
+    WHAT THEY HOLD NOW TAKES THE NEW NAME (#10894). A claim, a storage claim,
+    a farm, an office, a seat at court, a place in the College or a group, an
+    event they host or joined, a row on the embassy rolls and a place on a
+    room's furniture list each copied the
+    holder's name when it was made, so a rename that wrote only the
+    appearance left a door saying it was held by the old name. Each block
+    that keeps such a copy puts its part in g.__thornswoodRenamed as it
+    loads, a function of (profile, new name, character) answering
+    { counts, saved }, and every part is asked once the appearance is
+    written. What was written at the time keeps the name it was written
+    under: a signed contract, a notice board post, a letter, the drop box and
+    the staff log. Answers the parts whose write did not take, by name; a
+    part that stops is one of them, and its error is logged.
+  */
+  var PART_NAME = { property: 'their claims and offices', farms: 'their farm', courts: 'their seat at court',
+                    college: 'their place in the College', embassy: 'the embassy rolls',
+                    books: 'their place in their groups', events: 'their events',
+                    furniture: 'the room lists they are on' };
+  function carryName(pid, name, actorId) {
+    var parts = g.__thornswoodRenamed || {};
+    var failed = [];
+    Object.keys(parts).forEach(function (part) {
+      var r = null;
+      try { r = parts[part](pid, name, actorId); }
+      catch (e) { console.log('[rename] ' + part + ' stopped: ' + ((e && e.stack) || e)); }
+      if (!r || !r.saved) { failed.push(PART_NAME[part] || part); }
+    });
+    return failed;
+  }
+
   function command(cmd, word, parts, pid, actorId) {
     if (word !== '/rename') { return false; }
     var staff = g.__thornswoodStaff;
@@ -63,21 +94,24 @@
     var next = Object.assign({}, saved, { name: named.name });
     try { mp.set(target.actorId, 'appearance', next); }
     catch (eWrite) { staff.tell(pid, 'The server could not rename that character. Nothing was confirmed; try again later.'); return true; }
+    var notWritten = carryName(target.pid, named.name, target.actorId);
     staff.record('rename', pid, byName, target.pid, oldName,
-      'Renamed to ' + named.name + '.', 0,
-      { character: target.actorId.toString(16), oldName: oldName, newName: named.name });
+      'Renamed to ' + named.name + '.' + (notWritten.length ? ' Not written: ' + notWritten.join(', ') + '.' : ''), 0,
+      { character: target.actorId.toString(16), oldName: oldName, newName: named.name, notWritten: notWritten });
     // Publish from the same saved appearance used by the normal roster and
     // nearby views, including when somebody disconnects before their timer.
     if (g.__thornswoodRefreshRoster) { g.__thornswoodRefreshRoster(); }
     var social = g.__thornswoodSocial;
     if (social && social.nearTick) { social.nearTick(); }
     staff.tell(pid, 'Renamed ' + (target.actorId === actorId ? 'your character' : oldName) +
-      ' to ' + named.name + '. This is logged for staff.');
+      ' to ' + named.name + '. This is logged for staff.' +
+      (notWritten.length ? ' The server could not write the new name on ' + notWritten.join(', ') +
+        ', so those still say ' + oldName + '. Tell the dev channel.' : ''));
     if (target.pid !== pid) { staff.tell(target.pid, 'An admin renamed your character to ' + named.name + '. This is logged for staff.'); }
     return true;
   }
 
-  g.__thornswoodRename = { command: command, validateName: validateName };
+  g.__thornswoodRename = { command: command, validateName: validateName, carryName: carryName };
   if (g.__thornswoodCommandTools) {
     g.__thornswoodCommandTools.register('rename', {
       command: command,

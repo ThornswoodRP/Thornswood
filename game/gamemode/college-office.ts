@@ -205,7 +205,17 @@ function thornswoodCollegeOffice(env) {
     return { saved: !edit(function (next) { gone.forEach(function (p) { drop(next, Number(p)); }); }), counts: { members: gone.length } };
   }
 
-  return { KEY: KEY, provider: provider, isMember: inBook, isArchmage: isArchmage, opens: opens, accept: accept, release: release };
+  /* A staff rename (#10894): their place in the College carries their new name (property.ts, A STAFF RENAME). */
+  function renamed(pid, name) {
+    var p = String(Number(pid) || ''), n = String(name || '');
+    if (error) { return { saved: false, counts: { members: 0 } }; }
+    if (!n || !Object.prototype.hasOwnProperty.call(book.members, p) || book.members[p].name === n) { return { saved: true, counts: { members: 0 } }; }
+    var no = edit(function (next) { next.members[p].name = n; });
+    if (!no) { env.refresh(KEY); }
+    return { saved: !no, counts: { members: 1 } };
+  }
+
+  return { KEY: KEY, provider: provider, isMember: inBook, isArchmage: isArchmage, opens: opens, accept: accept, release: release, renamed: renamed };
 }
 /* COLLEGE-OFFICE-END */
 
@@ -247,4 +257,5 @@ function thornswoodCollegeOffice(env) {
   };
   office.provide('college', api.provider);
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('college', api.release); }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).college = api.renamed;
 })();
