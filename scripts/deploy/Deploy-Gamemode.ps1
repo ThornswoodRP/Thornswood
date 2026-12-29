@@ -354,9 +354,27 @@ try {
         # pointing at game would overwrite the local file and then remove
         # its own source tables when the build's tables are replaced.
         $tablesTo = Join-Path $Dist 'gamemode-tables'
-        if ((Test-Path -LiteralPath $tablesTo) -and
-            (Resolve-Path -LiteralPath $tablesTo).ProviderPath -eq (Resolve-Path -LiteralPath $tablesFrom).ProviderPath) {
-            throw "Choose a different -Dist. $tablesTo is the source of the gamemode tables. Nothing was written."
+        # Resolve-Path leaves parent junctions intact. Compare the physical
+        # directories before copying the program or clearing the build tables.
+        # A linked output file could also overwrite the original in place.
+        $checkOutput = @'
+const fs = require('fs'), path = require('path');
+const real = fs.realpathSync.native;
+const [from, dist] = process.argv.slice(1).map(real);
+const to = path.join(dist, 'gamemode-tables');
+function within(parent, child) {
+    const rel = path.relative(parent, child);
+    return rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+}
+if (within(from, to) || within(to, from)) process.exitCode = 2;
+for (const name of ['gamemode.js', 'thornswood-build.json', 'gamemode-tables']) {
+    const item = fs.lstatSync(path.join(dist, name), { throwIfNoEntry: false });
+    if (item && (item.isSymbolicLink() || (item.isFile() && item.nlink > 1))) process.exitCode = 2;
+}
+'@
+        & node -e $checkOutput -- (Resolve-Path -LiteralPath $tablesFrom).ProviderPath (Resolve-Path -LiteralPath $Dist).ProviderPath
+        if ($LASTEXITCODE -ne 0) {
+            throw "Choose a different -Dist. The build must have its own program, stamp and tables. Nothing was written."
         }
         Copy-Item -LiteralPath $Gamemode -Destination (Join-Path $Dist 'gamemode.js') -Force
         $kb = [math]::Round((Get-Item (Join-Path $Dist 'gamemode.js')).Length / 1KB)

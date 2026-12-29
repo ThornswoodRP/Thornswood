@@ -398,6 +398,23 @@ function Get-CollectionState([string]$Url) { [pscustomobject]@{ Slug = 'tslight'
     Yes 'a mistaken -Dist pointing at the source leaves the original program and tables alone' (
         $r.Code -ne 0 -and [IO.File]::ReadAllText($joined) -ceq '// stale' -and
         (Test-Path -LiteralPath (Join-Path $t 'game\gamemode-tables\WAY_OUT.json')))
+    $link = if ($IsWindows) { 'Junction' } else { 'SymbolicLink' }
+    $alias = Join-Path $t 'alias of game'
+    New-Item -ItemType $link -Path $alias -Target (Join-Path $t 'game') | Out-Null
+    $r = Invoke-Copy $t -Gamemode '' -Dist $alias
+    Yes 'a linked -Dist cannot overwrite the source or clear its tables' (
+        $r.Code -ne 0 -and $r.Text -match 'Choose a different -Dist' -and
+        [IO.File]::ReadAllText($joined) -ceq '// stale' -and
+        (Test-Path -LiteralPath (Join-Path $t 'game\gamemode-tables\WAY_OUT.json')) -and
+        -not (Test-Path -LiteralPath (Join-Path $t 'game\thornswood-build.json')))
+    $aliasBuild = Join-Path $t 'linked tables'
+    New-Item -ItemType Directory -Path $aliasBuild | Out-Null
+    New-Item -ItemType $link -Path (Join-Path $aliasBuild 'gamemode-tables') -Target (Join-Path $t 'game\gamemode-tables') | Out-Null
+    $r = Invoke-Copy $t -Gamemode '' -Dist $aliasBuild
+    Yes 'a linked table destination is refused before writing the program' (
+        $r.Code -ne 0 -and $r.Text -match 'Choose a different -Dist' -and
+        -not (Test-Path -LiteralPath (Join-Path $aliasBuild 'gamemode.js')) -and
+        (Test-Path -LiteralPath (Join-Path $t 'game\gamemode-tables\WAY_OUT.json')))
     Put (Join-Path $source 'end.ts') "const count: number = 12;`n"
     $r = Invoke-Copy $t -Gamemode ''
     Yes 'two valid parts whose joined program fails syntax checks do not replace the build' (
