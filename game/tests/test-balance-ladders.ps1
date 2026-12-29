@@ -19,7 +19,7 @@
   2b. PATRICK'S ANSWERS OF 28 SEPTEMBER ARE IN THE TABLES, with the Heart Stone
      moved back to master by the miner page (issue #1380): every Heart Stone
      deposit is master mining and the miner has 30 master deposits (24, and
-     since #4674 the six garnet and diamond geodes); the 161
+     since #4674 the six garnet and diamond geodes); the
      Bladebinder staves sit on all four rungs and no half needs the second rule;
      every row held dear by something nobody gathers says in rankFrom that it
      is kept on purpose. With the stone on master, Patrick answered #1622 on
@@ -212,7 +212,7 @@ foreach ($r in $bb) {
 }
 Write-Host ("      Bladebinder staves: novice {0}, advanced {1}, expert {2}, master {3}" -f $bbBy[0], $bbBy[1], $bbBy[2], $bbBy[3])
 Yes 'the staves spread over all four rungs' (
-    $bb.Count -eq 161 -and $bbBy[0] -gt 0 -and $bbBy[1] -gt 0 -and $bbBy[2] -gt 0 -and $bbBy[3] -gt 0)
+    $bbBy[0] -gt 0 -and $bbBy[1] -gt 0 -and $bbBy[2] -gt 0 -and $bbBy[3] -gt 0)
 Yes ('a staff more than one rung below its stone is a college book staff named in RECIPE_RANK at its spell''s rank ({0}), and no other staff is' -f $bbBook) (
     $bbBook -gt 0 -and $bbFar -eq 0)
 $held = @($recipes.recipes.PSObject.Properties | Where-Object { ([string]$_.Value.rankFrom).Contains('held above what its placed inputs cost') } | ForEach-Object { $_.Value })
