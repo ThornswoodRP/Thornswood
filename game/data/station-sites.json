@@ -4251,7 +4251,7 @@
    "triedAnchors": [
     {
      "anchor": "f1d9b:Skyrim.esm",
-     "why": "no clear spot within 1600 units (6917 off the navmesh; 3152 within 1,000 units of a woodworking bench; 2325 touches TreeThicket01; 1644 touches Ivy02)"
+     "why": "no clear spot within 1600 units (7592 within 1,000 units of a woodworking bench; 7180 off the navmesh; 2325 touches TreeThicket01; 1644 touches Ivy02)"
     },
     {
      "anchor": "d6c2b:Skyrim.esm",
