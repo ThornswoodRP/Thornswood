@@ -90,6 +90,13 @@ recorded at the Release commit. It stages changed files from that revision's
 store. If the store is missing a replacement or its hash differs, the agent
 stops before touching the running server.
 
+A listed file can also be missing. If the settings point to the server's
+`plugins` folder, the agent restores a missing collection plugin from the
+verified store even when the order stays the same. A missing Creation and
+its archive come from the matching game files. Bare names still refer to
+`dataDir`. The two Thornswood plugins travel with the Release. If the swap
+fails, a file that was absent before the swap is absent again.
+
 On Dev the bot pass runs against the staged plugins. Both servers install
 them with the Release in one restart and restore the previous files if the
 Release fails to load. One of the game's own files, by the Release
