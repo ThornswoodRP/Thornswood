@@ -1127,6 +1127,8 @@ namespace Thornswood
                 ps.AppendLine("$why['Mods'] = 'Personal files, edits and linked folders stay. If cleanup stopped early or a file was busy, review the remaining Mod Organizer 2 files here. Remove only those you no longer need.'");
             else if (ModlistUninstall.Ours())
                 ps.AppendLine("$why['Mods'] = 'Thornswood''s Mod Organizer 2 files and downloads. You chose to keep them.'");
+            else if (Directory.Exists(OwnGame.ModsFolder))
+                ps.AppendLine("$why['Mods'] = 'You chose to keep mods, so this folder was left untouched.'");
             if (!deleteMods)
             {
                 ps.AppendLine("$why['Game'] = 'Thornswood''s copy of the game. You chose to keep it, so a reinstall can reuse it.'");

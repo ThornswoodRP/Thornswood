@@ -154,6 +154,24 @@ namespace Thornswood
             w.Inline(Encoding.UTF8.GetBytes(template), "ModOrganizer.ini", true);
             w.AddNexusArchive("sample.zip", new FileInfo(source).Length, XxHash64.OfFile(source),
                               "skyrimspecialedition", 1, 1, "Sample", "1.0");
+            // Use the revision writer's portable MO2 layout. A tiny local
+            // ZIP stands in for the 7z, so this never runs a tool or fetches
+            // the URL in the archive descriptor, even on Linux.
+            const string package = "Mod.Organizer-2.5.2.7z";
+            string app = Path.Combine(t, "mo2");
+            Put(Path.Combine(app, "ModOrganizer.exe"), "organizer");
+            Put(Path.Combine(app, "plugins", "installer_fomod.dll"), "fomod plugin");
+            Directory.CreateDirectory(downloads);
+            string local = Path.Combine(downloads, package);
+            System.IO.Compression.ZipFile.CreateFromDirectory(app, local);
+            ulong packageHash = XxHash64.OfFile(local);
+            w.AddHttpArchive(package, new FileInfo(local).Length, packageHash,
+                "https://github.com/ModOrganizer2/modorganizer/releases/download/v2.5.2/" + package);
+            foreach (string path in Directory.EnumerateFiles(app, "*", SearchOption.AllDirectories))
+            {
+                string relative = Path.GetRelativePath(app, path).Replace('/', '\\');
+                w.FromArchive(packageHash, relative, XxHash64.OfFile(path), new FileInfo(path).Length, relative);
+            }
             w.Save(file);
             Yes("another collection under the same file name is not ours", !Has(Uninstall.Targets(true), mods));
             w.Name = "Thornswood";
@@ -164,6 +182,9 @@ namespace Thornswood
             Yes("a download interrupted before the first deployment is still the launcher's",
                 File.Exists(archive) && Has(Uninstall.Targets(true), mods) && !Has(Uninstall.Targets(false), mods));
             ModlistInstall.Install(m, downloads, mods, steam, ModlistInstall.UnpackZip, null, null);
+            Yes("the modlist unpacked both portable Mod Organizer 2 files",
+                File.ReadAllText(Path.Combine(mods, "ModOrganizer.exe")) == "organizer" &&
+                File.ReadAllText(Path.Combine(mods, "plugins", "installer_fomod.dll")) == "fomod plugin");
             string sha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
             File.WriteAllLines(record, ModlistSetup.Deployment(m, sha));
             var remove = Uninstall.Targets(true);
@@ -186,6 +207,8 @@ namespace Thornswood
             File.Copy(Uninstall.WriteFarewell(false), Path.Combine(t, "kept.ps1"));
             Put(record, "modlist=" + new string('0', 64) + " revision=18");
             Yes("a list contradicting the active deployment is never selected", !Has(Uninstall.Targets(true), mods));
+            Yes("keep explains the choice even between collection revisions",
+                File.ReadAllText(Uninstall.WriteFarewell(false)).Contains("$why['Mods'] = 'You chose to keep"));
             Apply(remove);
             Yes("replacing the record after selection leaves the instance alone",
                 File.Exists(file) && File.Exists(archive) && File.Exists(settings) && File.Exists(record));
@@ -203,17 +226,31 @@ namespace Thornswood
             finally { if (Junction.IsLink(mods)) Directory.Delete(mods); }
             Directory.Move(moved, mods);
 
+            // The unpacker's two production names, pinned to private text
+            // fixtures. No executable in this fixture is ever started.
+            string tools = Path.Combine(mods, "tools", SevenZip.Folder);
+            var pins = SevenZip.Kept;
+            SevenZip.Kept = Array.ConvertAll(pins, pin =>
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes("test " + pin.Name);
+                Put(Path.Combine(tools, pin.Name), "test " + pin.Name);
+                return new SevenZip.Pin { Name = pin.Name, Size = bytes.Length,
+                    Sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() };
+            });
             File.SetAttributes(source, FileAttributes.ReadOnly);
             try
             {
                 Yes("the scratch Vortex archive is linked", (File.GetAttributes(archive) & FileAttributes.ReadOnly) != 0);
                 Apply(remove);
                 Yes("remove takes the modlist instance and archives away", !Directory.Exists(mods));
+                Yes("the verified unpacker and portable application files go with it",
+                    !Directory.Exists(tools) && !File.Exists(Path.Combine(mods, "ModOrganizer.exe")) &&
+                    !Directory.Exists(Path.Combine(mods, "plugins")));
                 Yes("Vortex's other name keeps its bytes and read-only mark, and Steam is untouched",
                     File.ReadAllText(source) == "archive" && (File.GetAttributes(source) & FileAttributes.ReadOnly) != 0 &&
                     File.ReadAllText(Path.Combine(steam, "SkyrimSE.exe")) == "steam");
             }
-            finally { File.SetAttributes(source, FileAttributes.Normal); }
+            finally { SevenZip.Kept = pins; File.SetAttributes(source, FileAttributes.Normal); }
 
             // A locked file must not be queued for a blanket delete. The
             // remaining list and record let a later attempt verify it again.
@@ -254,12 +291,14 @@ namespace Thornswood
             string unchanged = Path.Combine(mods, "mods", "Sample", "sample.esp");
             Put(unchanged, "plugin");
             Put(mine, "personal");
+            Put(Path.Combine(tools, "7z.exe"), "unknown");
             File.WriteAllLines(Path.Combine(mods, ModlistSetup.LastRecordName), ModlistSetup.Deployment(m, sha));
             Yes("made linked scratch downloads", Junction.Create(downloads, Path.GetDirectoryName(source), out _));
             try
             {
                 Apply(Uninstall.Targets(true));
                 Yes("an interrupted update still removes an unchanged listed file", !File.Exists(unchanged));
+                Yes("an unverified tool survives", File.ReadAllText(Path.Combine(tools, "7z.exe")) == "unknown");
                 Yes("a personal mod, an edited setting and linked downloads survive",
                     File.ReadAllText(mine) == "personal" && File.ReadAllText(settings) == "changed" &&
                     Junction.IsLink(downloads) && File.ReadAllText(source) == "archive");
