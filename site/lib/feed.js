@@ -11,7 +11,7 @@
 // file).
 module.exports = { askReleaseCopies, assetLocation, feedFile, feedReleaseTag, feedSettings,
   feedMove, feedMoveVersion, feedView, launcherStanding, nativePublished, nativeTag, newestSetup, readJsonQuiet, releaseAsset, releaseCopy,
-  releaseList, releaseNotes, serverRevision, setupChannel };
+  releaseList, releaseNotes, serverCollection, setupChannel };
 
 const https  = require('https');
 const fs     = require('fs');
@@ -479,9 +479,11 @@ async function deployedBuild(environment) {
 async function lookSetups() {
   const out = { main: null, dev: null };
   const top = {};
+  const builds = {};
   for (const ch of Object.keys(SETUP_KINDS)) {
     const on = await deployedBuild(SETUP_ENVIRONMENTS[ch]);
     if (on.why) return { found: false, why: on.why };
+    builds[ch] = on.tag;
     top[ch] = buildOrder(on.tag);
   }
   for (let page = 1; !((out.main || !top.main) && (out.dev || !top.dev)); page++) {
@@ -500,7 +502,7 @@ async function lookSetups() {
         const m = /^sha256:([0-9a-f]{64})$/.exec(String(a.digest || ''));
         if (!Number.isInteger(a.id) || a.id <= 0 || !m || !Number.isInteger(a.size) || a.size <= 0) continue;
         out[ch] = { name: k.name, id: a.id, size: a.size, sha256: m[1], tag: r.tag_name, at: Date.parse(r.published_at || '') || 0,
-                    move: setupMove(r, k.move) };
+                    build: builds[ch], move: setupMove(r, k.move) };
       }
     }
     if (list.body.length < 100) break;
@@ -548,7 +550,7 @@ function setupChannel(name) {
   return '';
 }
 // The newest setup program of a channel, 'main' or 'dev', as GitHub last said
-// it, or null: { name, id, size, sha256, tag, at, move }.
+// it, or null. The server's build can be newer than the installer's tag.
 function newestSetup(channel) {
   askSetups();
   return setups[channel] || null;
@@ -872,35 +874,34 @@ async function launcherStanding(channel, said) {
   if (c.tag && c.tag === tag) return { is: 'on' };
   return known ? { is: 'off', need: c.tag.replace(/^(?:main-)?build-/, '') } : { is: 'unknown' };
 }
-/* THE SERVERS' COLLECTION REVISION (#5767). The revision a channel's servers
-   run is the one in the signed manifest of the Release that channel is on
-   (New-SignedManifest.ps1 writes collectionRevision from the commit's
-   records/collection-plugins.json): main's promoted build, by the tag of
-   main's setup program (main-build-1.3.<n> is build-1.3.<n>), and dev's newest
-   build. Until 11 Nov the Downloads page took it from the feed, which only a
-   Ship writes, and releases stopped going through a Ship: revision 8 sat
-   behind 7 from 8 to 11 Nov. A manifest never changes, so each is read once;
-   0 until it has been, or for a record from before the field. The page reads
-   only the number; launchers hold the record to its signature (VeloRecord.cs). */
-const revisionOf = {};   // build tag -> the collectionRevision its manifest names
-const revisionBusy = {};
-function serverRevision(channel) {
-  const st = newestSetup(channel);
-  if (!st || typeof st.tag !== 'string') return 0;
-  const tag = st.tag.replace(/^main-/, '');
-  if (Object.prototype.hasOwnProperty.call(revisionOf, tag)) return revisionOf[tag];
-  if (!revisionBusy[tag]) {
-    revisionBusy[tag] = true;
-    readManifestRevision(tag).then((n) => {
-      revisionOf[tag] = n;
-      console.log('[thornswood-docs] ' + channel + ' runs ' + tag + ', collection revision ' + n);
-    }, (e) => {
-      console.error('[thornswood-docs] the collection revision of ' + tag + ': ' + (e && e.message));
-    }).then(() => { revisionBusy[tag] = false; });
-  }
-  return 0;
+/* THE SERVERS' COLLECTION (#5767, #7877). The Main collection number and
+   the commit that names it come from the deployed build's signed manifest.
+   New-SignedManifest.ps1 reads both the collection and its revision from
+   records/collection-plugins.json but writes only the revision for Main.
+   The launcher checks the signature (VeloRecord.cs). For the Downloads
+   link, read the same record at that exact commit, even when Main reuses
+   an older installer. Never take a slug from Dev, the feed or the news. */
+const collections = new Map();
+function serverCollection() {
+  const setup = newestSetup('main');
+  if (!setup || !setup.build) return null;
+  const tag = setup.build;
+  const cached = collections.get(tag);
+  if (cached && (!cached.retryAt || Date.now() < cached.retryAt)) return cached.value;
+  const entry = { value: null };
+  collections.set(tag, entry);
+  readManifestCollection(tag).then((value) => {
+    entry.value = value;
+    console.log('[thornswood-docs] main runs ' + tag + ', collection revision ' + (value ? value.revision : 0));
+  }, (e) => {
+    // An unavailable GitHub record must not strand the page, or let each
+    // visitor spend a call. Reuse the site's normal GitHub refresh interval.
+    entry.retryAt = Date.now() + (githubSigned ? LIST_SIGNED_MS : RELEASE_LOOK_MS);
+    console.error('[thornswood-docs] the collection revision of ' + tag + ': ' + (e && e.message));
+  });
+  return null;
 }
-async function readManifestRevision(tag) {
+async function readManifestCollection(tag) {
   const where = await releaseAsset(tag, 'manifest.json');
   if (!where.url) throw new Error(where.missing ? 'it has no manifest.json' : (where.why || 'its manifest.json could not be found'));
   const text = await new Promise((resolve, reject) => {
@@ -916,9 +917,26 @@ async function readManifestRevision(tag) {
     req.on('error', reject);
   });
   const doc = JSON.parse(text);
-  if (!doc || doc.tag !== tag) throw new Error('its manifest.json names another Release');
-  const n = Number(doc.collectionRevision);
-  return Number.isInteger(n) && n > 0 ? n : 0;
+  if (!doc || doc.tag !== tag || doc.schema !== 1 || doc.repo !== RELEASE_REPO ||
+      typeof doc.commit !== 'string' || !/^[0-9a-f]{40}$/.test(doc.commit)) {
+    throw new Error('its manifest.json does not identify this Release and commit');
+  }
+  const revision = doc.collectionRevision;
+  if (revision === undefined) return null; // Releases from before #5767.
+  if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('invalid collection revision');
+  const path = 'records/collection-plugins.json';
+  const answer = await releaseGitHub('/contents/' + path + '?ref=' + doc.commit);
+  const file = answer.body;
+  if (answer.status !== 200 || !file || file.path !== path || file.type !== 'file' ||
+      file.encoding !== 'base64' || typeof file.content !== 'string') {
+    throw new Error(answer.why || 'the collection record could not be read');
+  }
+  const record = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
+  if (!record || record.version !== 1 || record.revision !== revision ||
+      typeof record.collection !== 'string' || !/^[A-Za-z0-9]+$/.test(record.collection)) {
+    throw new Error('the collection record does not match the manifest');
+  }
+  return { slug: record.collection, revision };
 }
 /* ---- end release copies ---- */
 

@@ -96,6 +96,14 @@ exe and payload zip, which `Publish-Installer` left in the folder, are never
 served or listed, whatever `files.json` still says. `/api/payload`, which the
 old setup program asked for its zip, is gone with it.
 
+The Downloads page and `/api/public` use the collection revision in the
+signed manifest of the last successful Main deployment. The site reads
+`records/collection-plugins.json` at the commit named in that manifest
+to find the matching Nexus collection. If the record is unavailable or
+the revisions disagree, the installer remains available and the page
+omits the collection link. An older installer can serve a newer Main
+build. Its version and the news cache never choose the collection.
+
 Every request that is not a GET has to come from this site (#1367). A
 browser names the page that sent it in `Origin`, or in `Referer` when an old
 one leaves `Origin` off, and either has to be this site's own address, the

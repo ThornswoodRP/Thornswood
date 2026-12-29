@@ -43,15 +43,10 @@ function fill(root, fixture, now) {
       { title: 'Bedroll rest rate shows the bed rate', text: 'The rate shown is the bed\'s. What you rest is right.', where: ['Main'] }
     ]
   });
-  // The collection's address comes from the main feed, and the News page from
-  // the notes of the releases below (github).
-  write(path.join(root, 'feed', 'version', '00000001.json'), {
-    collectionUrl: 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf', collectionRevision: 9
-  });
   // The page as the site last wrote it, which it writes again from those notes
   // a minute after it starts.
   write(path.join(data, 'news.json'), {
-    launcher: '1.3.250', collection: 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf/revisions/9',
+    launcher: '1.3.250',
     news: NOTES.map((n) => {
       const said = n[2].split('\n'), at = new Date(n[1]);
       return { date: at.toLocaleDateString('en-US', { timeZone: 'America/Denver' }).replace(/\//g, '-') + ' ' +
@@ -209,7 +204,14 @@ function github(p) {
     assets: [file(1, 'Thornswood-Setup.exe', 88080384)] }].concat(NOTES.map((n) => ({ id: n[0], tag_name: 'build-1.3.' + n[0], name: 'Release build-1.3.' + n[0],
     draft: false, published_at: n[1], body: n[2], assets: n[0] === 250 ? [file(2, 'manifest.json', 100)] : [] })));
   if (/\/releases\/assets\/2$/.test(p)) return { moved: MANIFEST };
-  if (p === new URL(MANIFEST).pathname) return { tag: 'build-1.3.250', collectionRevision: 9 };
+  const commit = 'a'.repeat(40);
+  if (p === new URL(MANIFEST).pathname) return { schema: 1, repo: 'ThornswoodRP/Thornswood',
+    tag: 'build-1.3.250', commit, collectionRevision: 9 };
+  const record = 'records/collection-plugins.json';
+  if (p.endsWith('/contents/' + record + '?ref=' + commit)) return {
+    type: 'file', path: record, encoding: 'base64',
+    content: Buffer.from(JSON.stringify({ version: 1, collection: '7essxf', revision: 9 })).toString('base64')
+  };
   return null;
 }
 
