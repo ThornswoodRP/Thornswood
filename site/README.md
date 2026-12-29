@@ -23,8 +23,9 @@ cannot be disambiguated after the fact; its original text remains intact.
 
 Discord errors are read by their JSON code. Unknown Member (10007) can prove
 that an account is absent, and Unknown Ban (10026) can prove it is not banned.
-Other 404s remain failed lookups. A complete member list can also prove
-absence; a page of 1000 members cannot. These checks keep linked character
+Other 404s remain failed lookups. The member list is read 1000 at a time
+until a page comes back short, and only that whole list can also prove
+absence; a list with a page that failed is no list. These checks keep linked character
 ownership intact when Discord cannot be read.
 
 These are what ask it for something other than a page, and each of them stops
