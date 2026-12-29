@@ -551,6 +551,40 @@ yes('the entire batch survives a stop while preparing the first release',
     not w.posts and run(w.restart(), w, []) == [('dev', d['tag'], 'post') for d in (earlier, later)])
 
 
+# The same release can supply a Dev update and a change for the day's
+# website and Discord post. Restart after committing the Dev post too.
+w = World()
+try:
+    asyncio.run(bot.news_once({}, [earlier], w.send, w.save, now=NOW, ranges=interrupted))
+except RuntimeError:
+    pass
+
+
+def stop_after_dev(state):
+    w.save(state)
+    if earlier['tag'] in state.get('said', {}).get('dev', {}):
+        raise RuntimeError('the Dev post was saved')
+
+
+lookup = about_of({earlier['tag']: MANY, later['tag']: {'areas': [], 'live': []}})
+try:
+    asyncio.run(bot.news_once(w.restart(), [later], w.send, stop_after_dev, now=NOW, about=lookup, day=day))
+except RuntimeError as ex:
+    if str(ex) != 'the Dev post was saved':
+        raise
+yes('saving the recovered Dev post also keeps its pending website and Discord lookup',
+    earlier['tag'] in w.restart()['said'].get('live-wait', {}) and len(w.posts) == 1)
+asyncio.run(bot.news_once(w.restart(), [later], w.send, w.save, now=EVENING, about=lookup, day=day))
+yes('a recovered Dev post alone never proves an app is live',
+    not w.restart()['said'].get('live-pr') and [c for c, _ in w.posts] == ['dev', 'dev'])
+apps = [doc(env, later['tag'], at=EVENING - 10) for env in ('site', 'discord')]
+for _ in range(2):
+    asyncio.run(bot.news_once(w.restart(), apps, w.send, w.save, now=EVENING, about=lookup, day=day))
+yes('after both apps deploy, the earlier changes go out once with one staff copy',
+    set(w.restart()['said']['live-pr']) == {'5934', '5935'}
+    and [c for c, _ in w.posts] == ['dev', 'dev', 'dev', 'main'])
+
+
 def cannot_save(_state):
     raise OSError('record not writable')
 
@@ -582,7 +616,9 @@ yes('a full queue keeps the oldest failed release and its followers, without blo
     and [c for c, _p in w.posts] == ['main'])
 
 for broken in ({'pending': None}, {'pending': {}}, {'pending': [None]}, {'pending': [doc('site', 'other')]},
-               {'pending': [dict(earlier, deployedUtc='bad')]}, {'said': {'main-staff': []}}):
+               {'pending': [dict(earlier, deployedUtc='bad')]}, {'said': {'main-staff': []}},
+               {'said': {'main-staff': {earlier['tag']: {}}}},
+               {'said': {'live-wait': {earlier['tag']: {'at': NOW, 'told': None}}}}):
     w = World()
     before = json.dumps(broken)
     try:
