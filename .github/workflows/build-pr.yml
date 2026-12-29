@@ -1005,6 +1005,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python tests/test-merchant-roster.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & python tests/test-10822-cut-rows-dropped.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check the bot's keeping times
         shell: pwsh
@@ -1079,6 +1081,15 @@ jobs:
           # Issue #6712: scripts/dev/List-CellFlags.py, which names the cells
           # whose record stops sleeping, read against small plugins it builds.
           & python tests/test-6712-cell-flags.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the plugin places reader
+        shell: pwsh
+        run: |
+          # Issue #10801: scripts/dev/List-PluginPlaces.py, which says what a
+          # mod's plugin places before it is published, read against a small
+          # plugin it builds.
+          & python tests/test-10801-plugin-places.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check the model node reader

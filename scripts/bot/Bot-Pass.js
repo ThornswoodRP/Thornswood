@@ -994,8 +994,8 @@ async function pass(opts) {
       const lineAt = first.inbox.length;
       log('the bot presses Lock');
       relay.say('/lock ' + STABLES.inside.toString(16));
-      const answer = await relay.until(() => relay.said(heardAt).find((t) => t.indexOf('You lock ' + stables.name + '.') === 0),
-        stepMs, 'an answer to /lock over the relay');
+      // A turned lock is not said in the chat (property.ts, SAID IN THE CHAT,
+      // OR SEEN AT THE DOOR): the engine and the line at the door show it.
       // The engine tells the games that have a door's cell when its lock
       // turns (SendLockProperty, to that door's listeners), so a game that
       // has just come out of the stables hears of the outside door it stands
@@ -1004,8 +1004,8 @@ async function pass(opts) {
         stepMs, 'the engine telling its game the stables\' outside door is locked');
       await first.until(() => first.inbox.slice(lineAt).some((x) => { const l = x.message && doorLineOf(x.message, me.idx); return l && l.x === 'unlock'; }),
         stepMs, 'the line at the door offering Unlock');
-      say('keys', true, 'the master key came with the deed; Lock at the inside door was answered (' + answer.slice(0, 80) +
-        '), the engine says the door is locked and it now offers Unlock');
+      say('keys', true, 'the master key came with the deed; Lock was pressed at the inside door' +
+        ', the engine says the door is locked and it now offers Unlock');
     } catch (e) { say('keys', false, e.message + told(heardAt)); return result(); }
 
     // A station: shut to somebody with no trade, open once they have one.
@@ -1096,31 +1096,28 @@ async function pass(opts) {
         throw new Error('the line at the cell door offers ' + JSON.stringify(line.x) + ' at ' + JSON.stringify(line.n) +
                         ', not ' + firstX + ' at the cell, to a guard of the hold');
       }
-      const turn = async (word, answer, on, x) => {
-        const from = relay.heard.length;
+      const turn = async (word, on, x) => {
         const lineAt = first.inbox.length;
         log('the bot presses ' + word.slice(1) + ' at the cell');
         relay.say(word + ' ' + JAIL.cell.toString(16));
-        const a = await relay.until(() => relay.said(from).find((t) => t.indexOf(answer) === 0), stepMs, 'an answer to ' + word + ' over the relay');
         await first.until(() => cellOn(root, settings) === on, stepMs, 'the law register saying the cell is ' + (on ? 'locked' : 'unlocked'));
         await first.until(() => first.inbox.slice(lineAt).some((m) => m.message && lockOf(m.message, JAIL.cell) === on),
           stepMs, 'the engine telling its game the cell is ' + (on ? 'locked' : 'unlocked'));
         await first.until(() => first.inbox.slice(lineAt).some((m) => { const l = m.message && doorLineOf(m.message, me.idx); return l && l.x === x; }),
           stepMs, 'the line at the cell door offering ' + x);
-        return a;
       };
       if (jail.startsLocked) {
-        await turn('/unlock', 'You unlock the cell.', false, 'lock');
-        const locked = await turn('/lock', 'You lock the cell, for everyone.', true, 'unlock');
-        await turn('/unlock', 'You unlock the cell.', false, 'lock');
+        await turn('/unlock', false, 'lock');
+        await turn('/lock', true, 'unlock');
+        await turn('/unlock', false, 'lock');
         say('jail', true, 'it holds ' + JAIL.role + ' (' + held.slice(0, 60) + '), went down into Falkreath Jail, and the cell door ' +
-          'unlocked, locked (' + locked.slice(0, 60) + ') and unlocked again for it, the law register and the line at the door following each');
+          'unlocked, locked and unlocked again for it, the law register and the line at the door following each');
       } else {
-        const locked = await turn('/lock', 'You lock the cell, for everyone.', true, 'unlock');
-        await turn('/unlock', 'You unlock the cell.', false, 'lock');
-        await turn('/lock', 'You lock the cell, for everyone.', true, 'unlock');
+        await turn('/lock', true, 'unlock');
+        await turn('/unlock', false, 'lock');
+        await turn('/lock', true, 'unlock');
         say('jail', true, 'it holds ' + JAIL.role + ' (' + held.slice(0, 60) + '), went down into Falkreath Jail, and the cell door ' +
-          'locked (' + locked.slice(0, 60) + '), unlocked and locked again for it, the law register and the line at the door following each');
+          'locked, unlocked and locked again for it, the law register and the line at the door following each');
       }
     } catch (e) { say('jail', false, e.message + told(heardAt)); return result(); }
     relay.close();

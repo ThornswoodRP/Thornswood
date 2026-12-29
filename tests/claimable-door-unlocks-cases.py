@@ -1,4 +1,4 @@
-"""Exact four-door policy, synthetic plugins and real compiler paths only."""
+"""Exact three-door policy, synthetic plugins and real compiler paths only."""
 import copy
 import hashlib
 import importlib.util
@@ -17,16 +17,15 @@ def module(name, path):
     spec.loader.exec_module(value)
     return value
 R = module('rift_fixture_helpers', 'tests/riftweald-unlock-cases.py')
-L = module('last_four_door_fixture', 'scripts/mods/Build-LastPlugin.py')
+L = module('last_three_door_fixture', 'scripts/mods/Build-LastPlugin.py')
 sub, record, group, plugin = R.sub, R.record, R.group, R.plugin
 PLAN = {
     '5a7ea:Skyrim.esm': ('2834e:Skyrim.esm', '52a40:Skyrim.esm', '5ad3c:Skyrim.esm', 'd74:Skyrim.esm', '529dd:Skyrim.esm', 50),
     '501a7:Skyrim.esm': ('2834e:Skyrim.esm', '501a9:Skyrim.esm', '2834e:Skyrim.esm', 'd74:Skyrim.esm', '5015d:Skyrim.esm', 50),
     'cb8b9:Skyrim.esm': ('252c7:Skyrim.esm', 'cb8b8:Skyrim.esm', '252c7:Skyrim.esm', '1a270:Skyrim.esm', '165af:Skyrim.esm', 25),
-    '24201:JKs Skyrim.esp': ('e9e08:Skyrim.esm', '241ef:JKs Skyrim.esp', 'e9e07:Skyrim.esm', 'd74:Skyrim.esm', '241f2:JKs Skyrim.esp', 50),
 }
 OWNERS = {'529dd:Skyrim.esm': None, '5015d:Skyrim.esm': '2c006:Skyrim.esm',
-          '165af:Skyrim.esm': '93b1b:Skyrim.esm', '241f2:JKs Skyrim.esp': '135e9:Skyrim.esm',
+          '165af:Skyrim.esm': '93b1b:Skyrim.esm',
           'd74:Skyrim.esm': None, '1a270:Skyrim.esm': None}
 WANT = {b'REFR', b'DOOR', b'CELL', b'WRLD', b'ACTI', b'ACHR', b'QUST'}
 
@@ -35,7 +34,7 @@ def key(desc):
     return name.lower(), int(fid, 16)
 
 def fixture():
-    names = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm', 'JKs Skyrim.esp']
+    names = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm', 'Other.esp']
     def make(name):
         def fid(desc):
             value, owner = desc.split(':', 1)
@@ -50,8 +49,6 @@ def fixture():
                 if lock is not None:
                     pairs += [(b'XLOC', struct.pack('<B3xI', lock, 0) + bytes(12))]
                 pairs += [(b'XNDP', bytes(8))]
-                if name == 'JKs Skyrim.esp':
-                    pairs += [(b'XSCL', struct.pack('<f', 0.8))]
                 pairs += [(b'DATA', bytes(24))]
                 placed.setdefault(cell, []).append(record(b'REFR', fid(desc), pairs, 0x400))
         if name == 'Skyrim.esm':
@@ -73,7 +70,7 @@ def fixture():
             else:
                 interior.append(group(struct.pack('<i', 0), 2, group(struct.pack('<i', 0), 3, body)))
         groups = []
-        base_ids = [0x2834e, 0x5ad3c, 0x252c7, 0xe9e08, 0xe9e07] if name == 'Skyrim.esm' else [0xe9e07] if name == 'HearthFires.esm' else []
+        base_ids = [0x2834e, 0x5ad3c, 0x252c7] if name == 'Skyrim.esm' else []
         if base_ids:
             groups.append(group(b'DOOR', 0, b''.join(record(b'DOOR', value,
                 [(b'EDID', b'FixtureBase\0'), (b'FNAM', b'\0')]) for value in base_ids)))
@@ -97,15 +94,15 @@ def fixture():
 
 
 class TableTests(unittest.TestCase):
-    def test_real_table_opens_exactly_four_and_preserves_staff_lock(self):
+    def test_real_table_opens_exactly_three_and_preserves_staff_lock(self):
         plugins, _, policy = fixture()
-        with tempfile.TemporaryDirectory(prefix='tw-four-doors-') as tmp:
+        with tempfile.TemporaryDirectory(prefix='tw-three-doors-') as tmp:
             path = pathlib.Path(tmp)
             data = path / 'Data'
             data.mkdir()
             for source in plugins:
                 (data / source.name).write_bytes(source.buf)
-            (path / 'plugins.txt').write_text('*JKs Skyrim.esp\n')
+            (path / 'plugins.txt').write_text('*Other.esp\n')
             (path / 'policy.json').write_text(json.dumps(policy))
             args = [sys.executable, str(ROOT / 'scripts/dev/Build-DoorTable.py'), '--data', str(data),
                     '--plugins', str(path / 'plugins.txt'), '--policy', str(path / 'policy.json'),
@@ -118,7 +115,7 @@ class TableTests(unittest.TestCase):
                 self.assertEqual(rows[ref]['to'], expected[1])
             self.assertEqual(rows['40fa0:Skyrim.esm']['lock']['level'], 255)
             before = (path / 'doors.json').read_bytes()
-            (path / 'plugins.txt').write_text('*JKs Skyrim.esp\n*Thornswood-Last.esp\n')
+            (path / 'plugins.txt').write_text('*Other.esp\n*Thornswood-Last.esp\n')
             run = subprocess.run(args, capture_output=True, text=True, timeout=20)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertEqual(before, (path / 'doors.json').read_bytes())
@@ -128,17 +125,17 @@ class RecordTests(unittest.TestCase):
     def select(self, plugins, win, policy):
         return L.claimable_doors.entries(plugins, win, policy, L.subrecords, L.vmad_parse)
 
-    def test_real_policy_has_only_the_reviewed_refs_and_thirteen_guards(self):
+    def test_real_policy_has_only_the_reviewed_refs_and_nine_guards(self):
         policy = json.loads((ROOT / 'game/data/last-plugin-policy.json').read_text())
         self.assertEqual(L.claimable_doors.policy_refs(policy), tuple(PLAN))
-        self.assertEqual(len(policy['claimableDoorsUnlocked']['records']), 13)
+        self.assertEqual(len(policy['claimableDoorsUnlocked']['records']), 9)
         for bad in ('40fa0:Skyrim.esm', '100:Thornswood-Content.esp'):
             changed = copy.deepcopy(policy)
             changed['claimableDoorsUnlocked']['doors'][0] = bad
             with self.assertRaises(SystemExit):
                 L.claimable_doors.policy_refs(changed)
 
-    def test_all_four_exact_source_records_are_selected(self):
+    def test_all_three_exact_source_records_are_selected(self):
         plugins, win, policy = fixture()
         chosen = self.select(plugins, win, policy)
         self.assertEqual([plugins[e.pi].gid(e.fid) for e in chosen], [key(ref) for ref in PLAN])
@@ -162,7 +159,7 @@ class RecordTests(unittest.TestCase):
             self.select(plugins, win, policy)
 
     def overlay(self, plugins, groups):
-        extra = L.read_plugin(plugin(groups, ['Skyrim.esm', 'JKs Skyrim.esp']), 'ReviewOverlay.esp', len(plugins))
+        extra = L.read_plugin(plugin(groups, ['Skyrim.esm']), 'ReviewOverlay.esp', len(plugins))
         sources = plugins + [extra]
         return sources, L.winners(sources, WANT)
 

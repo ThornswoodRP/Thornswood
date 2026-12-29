@@ -73,7 +73,7 @@
 
   function toProfile(profileId, text, channel) {
     var msg = { profileId: profileId, text: text };
-    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll') msg.channel = channel;
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll' || channel === 'needs') msg.channel = channel;
     post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
@@ -1981,6 +1981,20 @@
           var tookOn = chAp.acceptApprentice(actorId, themActor, o);
           toProfile(profileId, tookOn.learner);
           if (tookOn.master) { say(themActor, tookOn.master); }
+        } else if (o.kind === 'college') {
+          /* The Archmage asked this person into the College (#10546). */
+          var coYes = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodCollegeOffice;
+          if (!coYes) { toProfile(profileId, 'That is not running on this server.'); return true; }
+          var joinedCollege = coYes.accept(mine, o.from, soc.nameOfPerson(actorId));
+          toProfile(profileId, joinedCollege.text);
+          if (joinedCollege.ok) { say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined the College.'); }
+        } else if (o.kind === 'teach') {
+          /* A mage offered to teach this person a spell (#10541). */
+          var moYes = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMagicForOthers;
+          if (!moYes) { toProfile(profileId, 'That is not running on this server.'); return true; }
+          var lesson = moYes.accept(actorId, themActor, o);
+          toProfile(profileId, lesson.learner);
+          if (lesson.teacher) { say(themActor, lesson.teacher); }
         }
         soc.push(actorId);
         if (themActor) { soc.push(themActor); }
@@ -2338,13 +2352,9 @@
       var where = String(parts[1] || '').toLowerCase();
       var beds = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBeds;
       if (where === 'up' || where === 'stop') {
-        var was = String(needs.settle(actorId).resting || '');
-        var off = (beds && beds.off) ? beds.off(actorId) : '';
+        needs.settle(actorId);
+        if (beds && beds.off) { beds.off(actorId); }
         needs.resting(actorId, '');
-        // Said only when there was a rest to get up from, and not off a
-        // seat: the plugin sends this at every piece of furniture it gets
-        // off, and people sit at every table (#1603).
-        if (was && off !== 'seat') { toProfile(profileId, 'You get up.'); }
         return true;
       }
       /*

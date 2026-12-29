@@ -247,8 +247,9 @@
       Object.keys(doc.places).forEach(function (k) {
         if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
       });
-      // ONCE, the first start after 27 Dec 2026: the file has no list of what is shut down yet. Out in the next release.
+      // ONE-TIME #10723: at the first start after 27 Dec 2026 the file has no list of what is shut down yet. Main has not run it yet.
       if (doc.shut === undefined) { doc.shut = []; doc.allShut = null; }
+      // END ONE-TIME #10723
       var keys = function (list) { return Array.isArray(list) && list.every(function (k) { return typeof k === 'string' && k; }); };
       if (!keys(doc.shut) || doc.allShut !== null && !(doc.allShut && keys(doc.allShut.open))) throw new Error('its list of what is shut down does not read');
       places = doc.places;
@@ -306,7 +307,13 @@
     return 0;
   }
   function partKey(place, i) { return place.key + ' ' + i; }
-  function forgetPaid(place) { place.parts.forEach(function (part, i) { delete endPaid[partKey(place, i)]; }); }
+  function forgetPaid(place) {
+    var work = g.__thornswoodMagicForOthers;
+    place.parts.forEach(function (part, i) {
+      delete endPaid[partKey(place, i)];
+      if (work) work.forget(partKey(place, i));
+    });
+  }
   /*
     One tier is down: somebody was beaten there and nobody is left standing.
     A cleared Legend's rooms stay down for good, so they say nothing of now.
@@ -399,7 +406,7 @@
     Object.keys(place.rooms).forEach(function (c) { if (!legendDone(c)) fills[c] = true; });
     var l = loot();
     if (l && typeof l.opened === 'function') l.opened(fills);
-    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held;
+    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held; delete s.down;
     forgetPaid(place);
     save(now);
     dlog(place.key, 'is active again');
@@ -589,13 +596,41 @@
       return mark ? mark.off !== true : mp.get(id, 'isDead') === true && holdsDown(id);
     } catch (e) { return false; }
   }
+  /*
+    WORK FOR WHAT SOMEBODY CAST IN A TIER (#10541), which is counted once when
+    that tier comes down (magic-for-others.ts). s.down lists the tiers that
+    came down since the place last turned active, so a body raised there and
+    beaten again brings nothing down a second time.
+  */
+  function cameDown(place, i) {
+    var s = stateOf(place);
+    if ((s.down || []).indexOf(i) >= 0) return true;
+    if (!isDown(place.parts[i])) return false;
+    s.down = (s.down || []).concat(i);
+    save(Date.now());
+    return true;
+  }
+  /* The tier a room is in while it is active and not down, by name, or ''. */
+  function standingTier(cell) {
+    var place = ok ? placeFor(cell) : null;
+    if (!place || place.plain || !stateOf(place).active) return '';
+    var i = partOf(place, cell);
+    return cameDown(place, i) ? '' : partKey(place, i);
+  }
   /* A death in a room: when it leaves the tier down and its end chest has paid, the place rests. */
   function onDeath(actorId) {
-    if (!ok || !Object.keys(endPaid).length) return;
+    var work = g.__thornswoodMagicForOthers, casts = !!(work && work.castAnywhere());
+    if (!ok || (!casts && !Object.keys(endPaid).length)) return;
     var cell = '';
     try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return; }
     var place = placeFor(cell);
-    if (place && !place.plain && stateOf(place).active) cleared(place, partOf(place, cell));
+    if (!place || place.plain || !stateOf(place).active) return;
+    var i = partOf(place, cell);
+    if (casts && work.castIn(partKey(place, i)) && cameDown(place, i)) {
+      if (!place.words) place.words = wordsOf(place);
+      work.down(partKey(place, i), place.words.name, peopleIn(place.parts[i], whoIsWhere()));
+    }
+    cleared(place, i);
   }
   /* The loot block paid a chest in a room; boss says it was the end chest. */
   function notePaid(cell, boss) {
@@ -816,7 +851,7 @@
   }, TICK_MS);
 
   g.__thornswoodDungeonRest = {
-    isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
+    isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
     isShut: isShut, isShutFor: isShutFor, builtShut: builtShut, builtOpened: builtOpened,
     staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll,

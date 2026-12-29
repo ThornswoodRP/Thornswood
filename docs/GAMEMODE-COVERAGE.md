@@ -22,6 +22,7 @@ that has no row here, or a row names a part that does not set it.
 | mp.onCraft | the-benches.ts (twice: the handler, and the craft count wrapper) | 12 files: test-1389-lists, test-1390-embassy, test-1398-fuel, test-1400-smith-tan, test-1676-rest-gate, and more. Left alone in this sweep: #1648 lands here |
 | mp.onThornswoodLogin | join-pass.ts | test-join-pass-game, stand-in-server |
 | mp.onSpellCast | skill-perks.ts | test-audit-handlers |
+| mp.onSpellHealed | magic-for-others.ts | test-10540-mage-ranks (drives it) |
 | mp.onEffectPlacedActor | summons.ts | test-9538-summons (drives it) |
 | mp.onEffectBanish | summons.ts | test-9538-summons (drives it) |
 | mp.onSpellHold | spell-holds.ts | test-10534-spell-holds (drives it) |

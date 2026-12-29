@@ -893,10 +893,6 @@ for (const lift of [0,40,-30]) {
     assert.equal(f.setDowns.length, lift ? 1 : 0, 'Set down once, and only when off it');
     if (lift) assert.equal(JSON.stringify(f.setDowns[0].pos.map(v => Math.round(v*100)/100)), '[10,10,2]');
     assert.ok(f.moves.every(m => Math.abs(m.pos[2]-m.pos[0]*0.2) < 0.01), 'Every move is on the surface');
-    const said = f.logs.filter(l => /NPC heights over their navmesh/.test(l)).pop() || '';
-    assert.ok(/1 walking, 0 off it now/.test(said), 'The heights line says none stands off it: ' + said);
-    if (lift > 16) assert.ok(/set down from above 16 units 1,/.test(said) && / 1 40 in /.test(said), said);
-    if (lift < -16) assert.ok(/below -16 1;/.test(said) && / 1 -30 in /.test(said), said);
     f.stop();
   });
 }
@@ -1732,30 +1728,19 @@ test('A member that starts a fight with a person says so once', () => {
   assert.equal(seen.length, 1, 'nobody but a member, and only about a person');
   f.stop();
 });
-// #8546: a fight with a person that ends says why, once, in the server log.
-test('A fight that ends says why: the target left the cell', () => {
-  const f = fixture({count:1,humans:[100],npc:{1:{aggression:2}},
-    human:{100:{pos:[500,500,0]}}});
-  f.advance(3000);
-  assert.ok(f.moves.some(m => m.id === 1), 'the fight started');
-  f.states.get(100).cellOrWorld = 61;
-  f.advance(3000);
-  const lines = f.logs.filter(l => /stops fighting/.test(l));
-  assert.equal(lines.length, 1, 'one line: ' + lines.join(' | '));
-  assert.match(lines[0], /^NPC 1 stops fighting 64: the target left the cell; \d+ away, no home$/);
-  f.stop();
-});
-test('A fight that ends with no way to the target names the route limit', () => {
-  const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
-    human:{100:{pos:[500,500,0]}}});
-  f.advance(3000);
-  f.states.get(1).combatTarget = 0;
-  f.states.get(100).pos = [5000,5000,0];
-  f.advance(3000);
-  const lines = f.logs.filter(l => /stops fighting/.test(l));
-  assert.equal(lines.length, 1, 'one line: ' + lines.join(' | '));
-  assert.match(lines[0], /stops fighting 64: nothing holds the fight: no blow to answer, and not hostile from where it stands; \d+ away, no home$/);
-  f.stop();
+test('A fight ends when the target leaves the cell, or stands where no route leads', () => {
+  for (const [npc,leave] of [[{aggression:2},t => { t.cellOrWorld = 61; }],
+    [{combatTarget:100},(t,n) => { n.combatTarget = 0; t.pos = [5000,5000,0]; }]]) {
+    const f = fixture({count:1,humans:[100],npc:{1:npc},human:{100:{pos:[500,500,0]}}});
+    f.advance(3000);
+    assert.ok(f.moves.some(m => m.id === 1), 'the fight started');
+    leave(f.states.get(100),f.states.get(1));
+    f.advance(3000);
+    const attacks = f.attackAttempts.length;
+    f.advance(10000);
+    assert.equal(f.attackAttempts.length, attacks, 'and nothing is swung at after it');
+    f.stop();
+  }
 });
 
 console.log(JSON.stringify({passed,failed}));

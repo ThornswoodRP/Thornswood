@@ -982,7 +982,7 @@
         // Down past the clock, and nobody came (#4607).
         // A clock staff hold (#6409) does not run out.
         if (rec.down && !rec.down.held && now >= rec.down.until) {
-          if (rec.down.ko) { tell(who, standUp(who, 'came to', DOWN.ko.health)); } else { wake(who); }
+          if (rec.down.ko) { standUp(who, 'came to', DOWN.ko.health); } else { wake(who); }
           continue;
         }
         var was = rec.show.join('|');
@@ -1220,7 +1220,7 @@
     if (g.__thornswoodRisen && g.__thornswoodRisen.burnt(targetId)) { return; }
     tell(targetId, healed(targetId, s.rank));
     // Any healing spell from somebody else stands them back up (#4607).
-    tell(targetId, standUp(targetId, 'a healing spell'));
+    standUp(targetId, 'a healing spell');
   }
 
   // ----------------------------------------------- the blow that opens one --
@@ -1443,9 +1443,8 @@
     var brew = baseId >= RUNTIME ? brewOf(read(actorId), baseId) : null;
     var heals = brew ? brew.heal : healsHealth(baseId);
     if (heals && isRisen(actorId)) { return 'It burns you.'; }
-    var up = heals ? standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion') : '';
-    var cured = cureSwallowed(actorId, baseId);
-    return [up, cured].filter(function (s) { return !!s; }).join(' ');
+    if (heals) { standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion'); }
+    return cureSwallowed(actorId, baseId);
   }
 
   function cureSwallowed(actorId, baseId) {
@@ -1822,16 +1821,17 @@
   }
 
   /* Stood up by a healing spell or a potion, or come to after a brawl, at
-     that share of their most (DOWN.stable when none is given). Answers the
-     line to tell them, or ''. */
+     that share of their most (DOWN.stable when none is given). Answers
+     whether they stand. Nobody is told: they are up, and their health bar
+     says how hurt they are (#10733). */
   function standUp(actorId, how, share) {
     var rec = read(actorId);
-    if (!rec.down || !stabilize(actorId, share)) { return ''; }
+    if (!rec.down || !stabilize(actorId, share)) { return false; }
     rec.down = null;
-    if (!write(actorId, rec)) { return ''; }
+    if (!write(actorId, rec)) { return false; }
     redraw(actorId);
     rise(actorId, how);
-    return 'You are back on your feet, still hurt.';
+    return true;
   }
 
   /*

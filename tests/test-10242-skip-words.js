@@ -86,7 +86,7 @@ async function ask(api, env) {
     && /run: node scripts\/dev\/Skip-Words\.js/.test(step) && !/\n        if:/.test(step) && /\n  merge_group:/.test(wf) && /\n  pull_request:/.test(wf));
   yes("  with the queue's own commit message, through the environment", step.includes('QUEUE_MESSAGE: ${{ github.event.merge_group.head_commit.message }}')
     && step.includes("QUEUED: ${{ github.event_name == 'merge_group' }}") && step.includes('PR_NUMBER: ${{ github.event.pull_request.number }}'));
-  yes('  and has the script checked out', /sparse-checkout: \|[\s\S]*?\/scripts\/dev\/Skip-Words\.js\n/.test(job));
+  yes('  and has the script checked out', /sparse-checkout: \|[\s\S]*?\n {12}\/scripts\/\n/.test(job));
 
   console.log('');
   console.log(`${passed} passed, ${failed} failed`);

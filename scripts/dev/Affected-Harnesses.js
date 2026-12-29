@@ -634,10 +634,23 @@ function harnessFile(name) { return name.indexOf('/') >= 0 ? path.join(REPO, nam
 // 30 Nov 2026: following it held 131 more of the 1073 .js harnesses). A
 // path is a path.join of __dirname and string parts, or one string, from the
 // file's folder. Only a .js file that is there counts.
+// A PowerShell harness names the one it runs as Join-Path $PSScriptRoot and
+// one string (#9569): test-4233-tests-cannot-pass-blind.ps1 runs
+// test-collection-revision-2.ps1, which reads the tables, and names nothing
+// the build writes itself. Until 28 Dec 2026 only JavaScript was followed, so
+// with no read of it in the map it ran over a build that still had Elysium
+// Estate, which the change (PR 10823) had taken out, and stopped the queue.
 function namedCode(file, text) {
   const dir = path.dirname(file), out = [];
-  const add = (to) => { if (/\.(c|m)?js$/i.test(to) && out.indexOf(to) < 0) { out.push(to); } };
+  const add = (to) => { if (/\.(?:(c|m)?js|ps1)$/i.test(to) && out.indexOf(to) < 0) { out.push(to); } };
   const testCode = (to) => /(^|[\\/])tests[\\/][^\\/]+$/.test(path.relative(REPO, to));
+  if (/\.ps1$/i.test(file)) {
+    for (const m of text.matchAll(/Join-Path\s+\$PSScriptRoot\s+(?:'([^'\n]*)'|"([^"$\n]*)")/gi)) {
+      const to = path.resolve(dir, (m[1] !== undefined ? m[1] : m[2]).split('\\').join('/'));
+      if (testCode(to)) { add(to); }
+    }
+    return out.filter(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
+  }
   const re = /require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
   let r;
   while ((r = re.exec(text))) {
@@ -666,7 +679,7 @@ function requiredFiles(file) {
     let text;
     try { text = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
     seen.push(f);
-    if (!/\.(c|m)?js$/i.test(f)) { continue; }
+    if (!/\.(?:(c|m)?js|ps1)$/i.test(f)) { continue; }
     // Code only: a data file a harness requires is what it reads, not what
     // says where it reads, and plugin names stand in its rows.
     for (const hit of namedCode(f, text)) {
