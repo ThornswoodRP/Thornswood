@@ -73,6 +73,7 @@ function Lift([string]$sig) {
 $want = [ordered]@{
   Escape        = 'static string Escape('
   PendingSince  = 'static DateTime PendingSince('
+  PendingMarker = 'static string PendingMarker('
   PendingSession = 'static string PendingSession('
   ClearPending  = 'static void ClearPending('
   CrashLogSince = 'static string CrashLogSince('
@@ -430,8 +431,9 @@ console.log(f ? (f.level + '|' + f.why + '|' + f.line) : 'NONE');
   $diag = [IO.File]::ReadAllText((Join-Path $Here 'launcher\app\Diag.cs'))
   Yes 'the report zip''s summary names neither the Windows account nor the PC (#3627)' (
     ($diag.IndexOf('Environment.UserName') -lt 0) -and ($diag.IndexOf('Environment.MachineName') -lt 0))
-  Yes 'the crash log is picked from the SKSE folder by the session start' `
-    ($body.Contains('CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, id))'))
+  Yes 'the SKSE crash uses the current game start or the matching recovery marker' (
+    $body.Contains('since = id == session ? sessionStartedUtc : PendingSince(PendingFile, id);') -and
+    $body.Contains('CrashLogSince(Files.SkseLogDir, since)'))
   Yes 'skyrim-platform.log is read from the SKSE folder' `
     ($body.Contains('Path.Combine(Files.SkseLogDir, "skyrim-platform.log")'))
   Yes 'a log that would take the body past what the site reads is left out' ($src.Contains('> LogBodyMax) continue;'))

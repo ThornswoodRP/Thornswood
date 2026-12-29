@@ -714,7 +714,9 @@ old still lets the person in. Discord.cs also
 sends both ends of every session and its logs (`/api/play/start`, `/end`,
 `/logs`). `Profile\logs-pending.txt` identifies the running session, its
 account by a per-session hash, and its start time by the file's time.
-Earlier markers hold just the session id and still work. Before another
+The launcher also keeps these in memory so the same account can still
+send its report if the marker write fails. Earlier markers hold just
+the session id and still work. Before another
 Play can replace the logs, the launcher saves the scrubbed files and
 local checks together in `Profile\logs-retry-<session>.dat`. Windows
 protects each copy for the current user. It holds no ticket. At the next
