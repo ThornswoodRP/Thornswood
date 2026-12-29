@@ -17,6 +17,8 @@ const cp = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { doorReferenceOverrides, declaredReferenceEdits } = require('./last-plugin-made.js');
+let passed = 0;
+function pass(line) { passed++; console.log(line); }
 
 const ROOT = path.join(__dirname, '..');
 let result;
@@ -29,17 +31,17 @@ if (result.stderr) { process.stderr.write(result.stderr); }
 assert(!result.error, String(result.error));
 assert.equal(result.status, 0, 'the unused door cases must pass');
 assert.match(result.stderr, /Ran [1-9][0-9]* tests?/);
-console.log('PASS 1 the ways in are found, switched off and left out of the table, and a house is not');
+pass('PASS 1 the ways in are found, switched off and left out of the table, and a house is not');
 
 const policy = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'last-plugin-policy.json'), 'utf8'));
 assert.deepEqual(policy.unusedDoors, { enabled: true });
-console.log('PASS 2 the policy has it on');
+pass('PASS 2 the policy has it on');
 
 const manifest = { unusedDoors: { disabled: ['3154:Update.esm'], rooms: ['30e2:Update.esm'] } };
 for (const refs of [doorReferenceOverrides(manifest), declaredReferenceEdits(manifest)]) {
   assert.deepEqual([...refs], ['3154:Update.esm']);
 }
-console.log('PASS 3 the harnesses that count the last plugin\'s placed records count the doors, not the rooms');
+pass('PASS 3 the harnesses that count the last plugin\'s placed records count the doors, not the rooms');
 
 // Built content is laid beside the source, and a clone without it has none.
 const laid = path.join(ROOT, 'game', 'gamemode-tables', 'BUILDING_NAME.json');
@@ -47,7 +49,9 @@ if (fs.existsSync(laid)) {
   const names = JSON.parse(fs.readFileSync(laid, 'utf8'));
   const left = Object.keys(names).filter((id) => names[id] === 'Creation Club Cell' || id === 'b1783:Skyrim.esm');
   assert.deepEqual(left, [], 'rooms of unused content are still buildings');
-  console.log('PASS 4 none of them is a building anybody can claim');
+  pass('PASS 4 none of them is a building anybody can claim');
 } else {
   console.log('SKIP 4 no door table is laid here');
 }
+// A failed check throws before this line, so the count names only passes (#10531).
+console.log(passed + ' passed, 0 failed');
