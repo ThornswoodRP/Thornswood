@@ -113,6 +113,18 @@
     } catch (e) { /* no appearance yet: the name stays empty and the profile still says who */ }
     return '';
   }
+  /*
+    The name a person's own Purse page gives the other side of a trade or
+    the body gold was taken from (#10657): theirs once they are friends, and
+    Stranger until then (#7476), as the trade receipts on the same page say.
+    The log's rows keep the real names, for staff. Something that is not a
+    person keeps whatever the world names it.
+  */
+  function seenName(viewer, other) {
+    if (!profileOf(other)) { return nameOf(other); }
+    var soc = g.__thornswoodSocial;
+    return (soc && soc.nameSeenBy) ? soc.nameSeenBy(viewer, other) : 'somebody';
+  }
   function cellOf(actorId) {
     try { return String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
   }
@@ -185,8 +197,8 @@
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
     var purse = g.__thornswoodPurse;
     if (purse) {
-      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b), gb - ga);
-      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a), ga - gb);
+      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', seenName(a, b), gb - ga);
+      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', seenName(b, a), ga - gb);
     }
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
@@ -225,7 +237,7 @@
     var purse = g.__thornswoodPurse;
     if (purse && me) {
       if (how === 'pickup') { purse.done(actorId, 'Picked up', '', n); }
-      else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? owner.name : ''); }
+      else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? seenName(actorId, src) : ''); }
     }
     if (how === 'take') {
       var stashed = !owner && me && state.putBy[src] === me.pid;
