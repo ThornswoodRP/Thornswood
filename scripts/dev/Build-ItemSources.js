@@ -80,6 +80,10 @@ const ROOT = path.resolve(arg('--root', path.join(__dirname, '..', '..')));
 const OUT = path.join(ROOT, 'game', 'data', 'item-sources.json');
 const CHECK = args.indexOf('--check') >= 0;
 
+// The parts of game/gamemode this step reads, in order.json's order: the
+// dungeon loot and custom quests blocks, TOOLS, WARRIOR_SPOILS, RACKS_BY_HAND,
+// FISHING_CATCHES and FISHING_PLUGIN, startingSeeds and waterItems.
+const GAMEMODE_READ = ['the-three-starting-tools.ts', 'event-handlers.ts', 'scripted-activators.ts', 'fishing.ts', 'progression.ts', 'dungeon-loot.ts', 'needs.ts', 'custom-quests.ts'];
 const INPUTS = [
   'game/data/recipes.json',
   'game/data/cut-items.json',
@@ -101,9 +105,8 @@ const INPUTS = [
   'game/data/merchant-role-tables.json',
   'game/gamemode-tables/ITEM_NAMES.json',
   'game/gamemode-tables/ADMIN_ITEMS.json',
-  'game/gamemode-tables/ADMIN_ACTORS.json',
-  'game/gamemode'
-];
+  'game/gamemode-tables/ADMIN_ACTORS.json'
+].concat(GAMEMODE_READ.map(function (p) { return 'game/gamemode/' + p; }));
 const KINDS = ['crafted', 'race', 'company', 'faction', 'quest', 'gathered', 'found', 'start'];
 const GOLD = 'f:skyrim.esm';
 
@@ -123,7 +126,12 @@ function main() {
   // The text is what the parts in game/gamemode build, the file the server
   // runs, made in memory: no game/gamemode.js on disk is needed (#5348).
   const SOURCE = require(path.join(ROOT, 'scripts', 'dev', 'gamemode-source.js'));
-  const GM = SOURCE.build(path.join(ROOT, 'game', 'gamemode')).split('\r').join('');
+  // ONLY THESE PARTS (#11023), in order.json's order, so a search from the
+  // dungeon loot or custom quests marker finds what it found in the whole
+  // gamemode. content-tables.json names the same parts as this step's uses,
+  // and the content key takes no other part. A table that moves to another
+  // part is not found, and the step stops by name.
+  const GM = SOURCE.buildParts(path.join(ROOT, 'game', 'gamemode'), GAMEMODE_READ).split('\r').join('');
 
   function literalAfter(marker, from, scope) {
     const at = GM.indexOf(marker, from || 0);
