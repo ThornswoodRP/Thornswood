@@ -45,7 +45,7 @@ const lower = function (s) { return String(s).toLowerCase(); };
 const place = function (name) { return table.places.find(function (p) { return p.name === name; }); };
 const keep = require('../gamemode-tables/NPC_POPULATION_DATA.json').keep;
 
-const w = standIn.world({ name: 'dungeon-omens', settings: { thornswoodAdmins: [1101] } });
+const w = standIn.world({ name: 'dungeon-omens', omens: true, settings: { thornswoodAdmins: [1101] } });
 const BOB = w.person(0xff001600, { profileId: 1100, name: 'Bob', cell: OUTSIDE, pos: [5040, 5000, 0], inventory: { entries: [] } });
 const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: OUTSIDE, pos: [5040, 5200, 0], inventory: { entries: [] } });
 yes('0 the whole gamemode loads over the stand-in', w.boot());
