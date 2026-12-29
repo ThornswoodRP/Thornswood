@@ -168,6 +168,12 @@ function readHead(file) {
   } finally { fs.closeSync(fd); }
 }
 
+// All of buf, from a place in the file on: one write may take only a part.
+function writeAt(fd, buf, at) {
+  let done = 0;
+  while (done < buf.length) done += fs.writeSync(fd, buf, done, buf.length - done, at + done);
+}
+
 /*
   One rolled file brought inside the window. Returns what happened:
   'kept', 'cut' or 'deleted'. Throws on a file it could not change, and the
@@ -198,17 +204,20 @@ function trimFile(file, cutoff) {
   }
   if (cut < 0) { fs.unlinkSync(file); return 'deleted'; }
   if (cut === 0) return 'kept';
-  const tmp = file + '.cut-' + process.pid;
+  // Cut in the file itself, never by putting a new one in its place (#6219).
+  // An install gives the server's task its rule on every log and then runs
+  // --roll as an administrator, so a new file was the administrators', with
+  // no rule for the task, and the task could never cut or delete it again.
+  // The old lines are blanked first and the rest is then moved down over
+  // them, front to back, so a stop part way leaves no old line on disk and
+  // loses none of the others.
+  const fd = fs.openSync(file, 'r+');
   try {
-    fs.writeFileSync(tmp, buf.subarray(cut));
-    fs.utimesSync(tmp, st.atime, st.mtime);
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    if (fs.existsSync(tmp)) {
-      try { fs.unlinkSync(tmp); } catch (e2) { e.message += '; and its part copy ' + path.basename(tmp) + ' is left: ' + e2.code; }
-    }
-    throw e;
-  }
+    writeAt(fd, Buffer.alloc(cut, 10), 0);
+    writeAt(fd, buf.subarray(cut), 0);
+    fs.ftruncateSync(fd, buf.length - cut);
+    fs.futimesSync(fd, st.atime, st.mtime);
+  } finally { fs.closeSync(fd); }
   return 'cut';
 }
 
