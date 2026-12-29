@@ -1,7 +1,9 @@
 """
-test-11023-content-inputs.py
+content-inputs-cases.py
 
-    python tests/test-11023-content-inputs.py
+    python tests/content-inputs-cases.py
+
+Run by tests/test-11023-content-inputs.js, which the gate starts.
 
 #11023: the content key is the sha256 of every input of the box's content
 build (scripts/mods/ContentPaths.ps1, Get-ThornswoodContentPaths), and a

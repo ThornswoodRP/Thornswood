@@ -100,7 +100,7 @@ function Get-ThornswoodContentPaths {
     # scripts\dev a loaded script names inside a quoted string, the way a
     # builder runs another (node, python, & or a path it joins) or reads a
     # list kept beside it. A name in a comment loads nothing and is no input.
-    # tests\test-11023-content-inputs.py holds this to what Python's own
+    # tests\content-inputs-cases.py holds this to what Python's own
     # modulefinder says the builders import.
     $devByName = @{}
     $devDir = Join-Path $Repo 'scripts/dev'
