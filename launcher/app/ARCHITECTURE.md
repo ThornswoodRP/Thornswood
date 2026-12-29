@@ -1232,6 +1232,12 @@ warning if that session ran some other Skyrim), and `Shell.cs:2648 Verify.Run`
 on a pool thread. A game closed for an update then fetches and installs it
 (`Shell.cs:2684 CheckUpdatesBackground`).
 
+`Discord.SendSessionLogs` counts UTF-8 bytes in the complete JSON request,
+including the scan results, escaped log text and punctuation. It keeps the
+launcher log and crash report first, skips a file that would take the request
+over 1 MiB and tries the remaining files in order. This keeps a large log with
+non-ASCII text from causing the site to reject the whole report (#9556).
+
 The window then comes back to the front (`win.Activate`) with the keyboard
 on its frame rather than on Play: the game's start moved it there
 (`MainWindow.FocusOffButtons`), because the window gives the keyboard back

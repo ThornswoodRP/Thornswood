@@ -1135,13 +1135,18 @@ namespace Thornswood
                 sb.Append(",\"issues\":").Append(IssuesJson());
                 sb.Append(",\"checks\":").Append(ChecksJson());
                 sb.Append(",\"logs\":{");
+                // Send writes UTF-8 and the site limits the bytes it receives.
+                // Count the escaped fields and reserve the two closing braces.
+                int bytes = Encoding.UTF8.GetByteCount(sb.ToString()) + 2;
                 int n = 0;
                 foreach (string one in logs)
                 {
                     // Keep the other logs when this one would exceed the upload limit.
-                    if (sb.Length + one.Length + 3 > LogBodyMax) continue;
+                    int cost = Encoding.UTF8.GetByteCount(one) + (n > 0 ? 1 : 0);
+                    if (bytes + cost > LogBodyMax) continue;
                     if (n > 0) sb.Append(",");
                     sb.Append(one);
+                    bytes += cost;
                     n++;
                 }
                 sb.Append("}}");
@@ -1303,10 +1308,9 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The most one set of logs may come to. The site reads a body of at
-        /// most 1 MB and 64 KB (server.js, /api/play/logs: SLOG_ALL plus
-        /// 64 KB) and drops the connection past that, and it keeps no more
-        /// than 1 MB of logs from a set anyway.
+        /// The launcher's limit for the full JSON request in UTF-8 bytes.
+        /// /api/play/logs in site/lib/serve.js allows another 64 KiB for
+        /// metadata. Beyond that the site rejects the entire set (#9556).
         /// </summary>
         const int LogBodyMax = 1024 * 1024;
 
