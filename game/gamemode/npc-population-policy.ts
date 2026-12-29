@@ -182,7 +182,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       rules={...saved,habitats:saved.habitats||{}};
     }}catch(error){rulesBroken=true;if(options.log)options.log('World NPC rules are unreadable: '+error);}}
   /*
-    ROUNDS IN A QUIET PLACE (notices, in the runtime). In the rooms
+    ROUNDS IN A PLACE MADE FOR STEALTH (walkRound, in the runtime). In the rooms
     options.quiet names (dungeon-tiers.json, a place's quiet), two of every
     three enemies walk a round: from where they were placed to where up to
     three others were, each the nearest one left, all inside their own home
@@ -490,7 +490,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // row[11]: 1 the race swims and cannot walk, 2 an ambush placement (#2067).
     const flags=rule.row[11] || 0;
     const policy={home:home || rule.row[3].slice(),cell:rule.cell,leash:rule.row[4],
-      swims:!!(flags&1),ambush:!!(flags&2)};
+      swims:!!(flags&1),ambush:!!(flags&2),
+      // What it is and whether it is its place's boss (4), for how it fights (#10552).
+      kind:rule.row[6],species:rule.row[12] || '',boss:!!(flags&4)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
     if(rule.side) policy.side=rule.side;
@@ -520,7 +522,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
     }
     const quiet=quietIn(rule);
-    if(quiet) {policy.quiet=true;const round=roundOf(rule,quiet);if(round) policy.round=round;}
+    const round=quiet && roundOf(rule,quiet);
+    if(round) policy.round=round;
     if(rule.pet) {policy.docile=true;policy.follow=rule.pet.owner;}
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});

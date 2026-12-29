@@ -21856,7 +21856,10 @@ function counted(name, fn) {
               script on the server and was counted as the engine's)
     loop      how late the event loop ran, p50, p99 and worst. The engine's
               tick runs on this loop, so a slow tick shows up here as delay
-    and the five costliest handlers, with their worst single call.
+    and the five costliest handlers, with their worst single call, then the
+    server's own NPCs: how they stand, and what they did since the last line
+    (activity() in npc-server-runtime.ts, a line a minute of its own until
+    #10742).
 
   READ IT AS a before and after in one place: stand in the same spot with the
   NPCs on and off, and the busy and loop figures say whether the server
@@ -21940,7 +21943,12 @@ try { (function () {
         ', ' + lag + ', ' + rss + ' MB; costliest: ' +
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
-        }).join('; ') || 'nothing ran'));
+        }).join('; ') || 'nothing ran') + npcsNow());
+  }
+  function npcsNow() {
+    const npcs = g.__thornswoodNpcRuntime;
+    try { return npcs && npcs.activity ? '; NPCs: ' + npcs.activity() : ''; }
+    catch (e) { return '; NPCs: not read, ' + e; }
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {
@@ -28731,6 +28739,12 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     Then removeSpawned takes it out of the world, on the next turn of the
     event loop because the engine is still inside the event here.
   */
+  // One a boss raises in its fight stands up at once, its body's loot kept (npc-fight-world.ts).
+  const fight = globalThis.__thornswoodNpcFight;
+  if (fight && fight.isRaising(actorId)) {
+    log('respawn', actorId, 'raised by its boss');
+    return;
+  }
   /*
     A WORLD EVENT'S MEMBER KILLED STAYS GONE FOR ITS RUN (#9721). The world
     events block puts its slot on the dead list and takes it out of the world,
@@ -28780,6 +28794,8 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
   const sp = mp.get(actorId, 'spawnPoint');
   log('respawn', actorId, 'at', sp && sp.cellOrWorldDesc);
   if (!(Number(mp.get(actorId, 'profileId')) > 0)) {
+    // One that ran from its last fight was switched off with it.
+    if (fight) { fight.stood(actorId); }
     try {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onStand) bodyLoot.onStand(actorId);
@@ -38296,9 +38312,14 @@ log('gamemode loaded:',
             }, null, 2));
             readAt = 0;                       // make the next tick re-read it
             listAt = Date.now();
-            note('list refreshed from the site, ' + doc.profiles.length + ' profiles, ' +
-                 (Array.isArray(doc.devProfiles) ? doc.devProfiles.length : 0) + ' dev, ' +
-                 (Array.isArray(doc.adminProfiles) ? doc.adminProfiles.length : 0) + ' admin');
+            // Said when the numbers are not what they were (#10742), not every
+            // five minutes. A refresh that fails says so where it fails.
+            var size = function (list) { return Array.isArray(list) ? list.length : 0; };
+            var counts = [size(doc.profiles), size(doc.devProfiles), size(doc.adminProfiles)].join('/');
+            if (counts !== [size(had.profiles), size(had.devProfiles), size(had.adminProfiles)].join('/')) {
+              note('list refreshed from the site, ' + size(doc.profiles) + ' profiles, ' +
+                   size(doc.devProfiles) + ' dev, ' + size(doc.adminProfiles) + ' admin');
+            }
             /*
               The roles may have changed, so whoever keeps which character
               holds an office (the property block, #2551) reads them now: a
@@ -38726,6 +38747,18 @@ log('gamemode loaded:',
     } catch (e) { /* no appearance yet: the name stays empty and the profile still says who */ }
     return '';
   }
+  /*
+    The name a person's own Purse page gives the other side of a trade or
+    the body gold was taken from (#10657): theirs once they are friends, and
+    Stranger until then (#7476), as the trade receipts on the same page say.
+    The log's rows keep the real names, for staff. Something that is not a
+    person keeps whatever the world names it.
+  */
+  function seenName(viewer, other) {
+    if (!profileOf(other)) { return nameOf(other); }
+    var soc = g.__thornswoodSocial;
+    return (soc && soc.nameSeenBy) ? soc.nameSeenBy(viewer, other) : 'somebody';
+  }
   function cellOf(actorId) {
     try { return String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
   }
@@ -38798,8 +38831,8 @@ log('gamemode loaded:',
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
     var purse = g.__thornswoodPurse;
     if (purse) {
-      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b), gb - ga);
-      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a), ga - gb);
+      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', seenName(a, b), gb - ga);
+      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', seenName(b, a), ga - gb);
     }
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
@@ -38838,7 +38871,7 @@ log('gamemode loaded:',
     var purse = g.__thornswoodPurse;
     if (purse && me) {
       if (how === 'pickup') { purse.done(actorId, 'Picked up', '', n); }
-      else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? owner.name : ''); }
+      else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? seenName(actorId, src) : ''); }
     }
     if (how === 'take') {
       var stashed = !owner && me && state.putBy[src] === me.pid;
@@ -41456,13 +41489,13 @@ log('gamemode loaded:',
       unarmed:     { name: 'Unarmed',      perk: 'ironfist' },
       mounted:     { name: 'Mounted',      perk: 'charge',    unlock: 'saddle' } } },
     schools: { name: 'Schools', branch: 'Magic', skills: {
-      destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
-      restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
-      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration' },
-      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration' },
-      illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
+      destruction: { name: 'Destruction',  perk: 'overload',  school: 'destruction' },
+      restoration: { name: 'Restoration',  perk: 'mender',    school: 'restoration' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', school: 'alteration' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    school: 'conjuration' },
+      illusion:    { name: 'Illusion',     perk: 'quietcasting', school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
-      sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
+      sneak:       { name: 'Sneak',        perk: 'lightstep' },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
       pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
@@ -42168,6 +42201,7 @@ log('gamemode loaded:',
         assassin           a sneak attack with a dagger deals triple, on top
                            of the game's own sneak attack: three times three
         juggernaut         all heavy pieces: 10% less damage taken
+        stoneskin          an armour spell adds 20 more
         shieldwall         blocking stops arrows and bolts entirely
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
@@ -42222,6 +42256,7 @@ log('gamemode loaded:',
       deadeye:    { fullDrawMult: 1.25 },
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
+      stoneskin:  { armourSpellAdd: 20 },
       shieldwall: { blockStopsShots: 1 },
       riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 },
       lightfingers: { pickpocketWornJewellery: 1 }
@@ -67976,8 +68011,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (words.length < 2) return words.join('');
     return words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
   }
-  // A place made for stealth (npc-server-runtime.ts, notices).
-  var QUIET_LINE = ' Some walk a round here, and none fights you until it sees or hears you: crouch, and keep behind them.';
+  // A place made for stealth (npc-population-policy.ts, roundOf).
+  var QUIET_LINE = ' Most of them walk a round here, so you can slip past: crouch, and keep behind them.';
   /* What an omen does to a tier (dungeon-omens.ts), read in any room of it. */
   function omenLine(room) {
     var omens = g.__thornswoodDungeonOmens, o = omens && room ? omens.over(room) : null;
@@ -68980,7 +69015,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (!endPaid[partKey(place, i)] || builtRuns(place) || !isDown(place.parts[i])) return;
     var where = whoIsWhere();
     var others = place.parts.some(function (part, n) { return n !== i && peopleIn(part, where).length > 0; });
-    if (!others) rest(place, Date.now(), 'it was cleared');
+    if (!others) { stateOf(place).visited = true; rest(place, Date.now(), 'it was cleared'); }
   }
   /* A part whose end chest stands outside its rooms and has not paid (dungeon-loot.ts, CHEST_ROOMS): people walk out to open it. */
   function chestOutside(place, i) {
@@ -69013,25 +69048,31 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
   /*
     Switches off everything that fights in a place, each with its mark. One
-    that has its mark is off here already, and keeps it.
+    that has its mark is off here already, and keeps it. One that ran from its
+    last fight (npc-fight-world.ts) is off for that alone, and comes back on.
   */
   function switchOff(place) {
     eachFighter(place.rooms, function (id) {
       try {
         if (mp.get(id, MARK)) return;
-        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true });
+        var ran = g.__thornswoodNpcFight;
+        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true && !(ran && ran.isGone(id)) });
         mp.set(id, 'isDisabled', true);
       } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
     });
   }
-  /* Puts a place to rest for ms at least: rest.restMinutes, or nothing for one put down only for its hold's share. */
+  /*
+    Puts a place to rest for ms at least: rest.restMinutes, or nothing for one
+    put down only for its hold's share. Said only of a place somebody was in
+    (#10742): the rest take turns all day with nobody there to notice.
+  */
   function rest(place, now, why, ms) {
-    var s = stateOf(place);
+    var s = stateOf(place), entered = s.visited;
     switchOff(place);
     s.active = false; s.until = now + (ms === undefined ? SETTINGS.restMs : ms); s.left = 0; s.visited = false; s.lastOut = 0; delete s.held;
     forgetPaid(place);
     save(now);
-    dlog(place.key, 'rests:', why);
+    if (entered) dlog(place.key, 'rests:', why);
   }
   function wake(place, now) {
     var s = stateOf(place), fills = {};
@@ -69055,7 +69096,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held; delete s.down;
     forgetPaid(place);
     save(now);
-    dlog(place.key, 'is active again');
   }
 
   // ------------------------------------------------------ whose turn it is --
@@ -80913,6 +80953,8 @@ return module.exports;
       // like valueAdds, so it is written with every write too.
       try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
       catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
+      // And Quiet Casting, which every game near has to know of (skill-perks.ts).
+      if (g.__thornswoodPerks) { g.__thornswoodPerks.tellQuiet(actorId, s); }
     }
     return s;
   }
@@ -83549,6 +83591,77 @@ return module.exports;
   }
 
   /*
+    THE MAGIC PERKS OF THE TREE (#9823). Stoneskin is a hit mod the engine
+    adds to an armour spell (progression.ts, hitMods), and Binder is how many
+    creatures summons.ts keeps for one caster. The other three are here.
+  */
+  var MAGIC = { overloadOneIn: 5, menderShare: 0.25 };
+  // What resists fire, shock and frost, as MGEF DATA names it at 0x10.
+  var ELEMENTS = [41, 42, 43];
+  var elementCache = {};
+  /** Whether a spell takes health by fire, frost or shock. */
+  function elemental(id) {
+    if (has(elementCache, id)) { return elementCache[id]; }
+    var r = lookup(id);
+    var found = false;
+    var fields = (typeOf(r) === 'SPEL' && r.record.fields) || [];
+    for (var i = 0; i < fields.length && !found; i++) {
+      var f = fields[i];
+      if (!f || String(f.type) !== 'EFID') { continue; }
+      var data = fieldOf(lookup(globalOf(r, u32(f.data, 0))), 'DATA');
+      found = !!((u32(data, 0) || 0) & DETRIMENTAL) && u32(data, 0x44) === HEALTH && ELEMENTS.indexOf(u32(data, 0x10)) >= 0;
+    }
+    elementCache[id] = found;
+    return found;
+  }
+
+  /*
+    OVERLOAD. One hit in five of a fire, frost or shock spell staggers
+    (Patrick, 22 Dec 2026, q-tree-perk-readings, A). A stream like Flames
+    lands a hit every moment it is held, so it counts once a second, as
+    Spellbreaker counts it. combat-blows.ts asks, and does the staggering.
+  */
+  function overloads(by, spellId) {
+    if (!personOf(by) || !heldOf(by, now()).overload || !elemental(spellId)) { return false; }
+    if (spellOf(spellId).concentration) {
+      var t = now(), key = 'overload:' + by + ':' + spellId;
+      if (t - (ST.sb[key] || 0) < SECOND) { return false; }
+      ST.sb[key] = t;
+    }
+    return Math.random() * MAGIC.overloadOneIn < 1;
+  }
+
+  /*
+    MENDER. A spell of theirs gave somebody else health back, from
+    mp.onSpellHealed: a quarter of what it gave comes back to them.
+  */
+  function healed(targetId, casterId, spellId, amount) {
+    var by = Number(casterId) || 0;
+    var given = Number(amount) || 0;
+    if (!by || by === Number(targetId) || !(given > 0) || !personOf(by) || deadOf(by) || !heldOf(by, now()).mender) { return; }
+    if (restore(by, 'Health', given * MAGIC.menderShare)) {
+      plog('Mender gave', hex(by), given * MAGIC.menderShare, 'health for healing', hex(targetId), 'with', hex(spellId));
+    }
+  }
+
+  /*
+    QUIET CASTING. Every game near plays the sounds of the spells it sees
+    cast, so each is told whose make none, and the engine fork's client plays
+    none (castsQuietly, QuietCasters.h). Said when it changes, with the
+    character that is saved.
+  */
+  var QUIET_PROPERTY = 'castsQuietly';
+  try {
+    mp.makeProperty(QUIET_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: true, updateOwner: '', updateNeighbor: '' });
+  } catch (e) { /* made by an earlier load. harmless. */ }
+  function tellQuiet(actorId, s) {
+    var quiet = !!heldIn(s).quietcasting;
+    try {
+      if ((mp.get(actorId, QUIET_PROPERTY) === true) !== quiet) { mp.set(actorId, QUIET_PROPERTY, quiet); }
+    } catch (e) { plog('could not say whether the spells of', hex(actorId), 'make a sound:', e); }
+  }
+
+  /*
     Every hit, from mp['onPapyrusEvent:OnHit'], whatever it goes on to take:
     who is in a fight, and Spellbreaker, which is on the one hit, now.
   */
@@ -83834,7 +83947,8 @@ return module.exports;
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
     holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, blow: blow, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects,
-    readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf, state: ST
+    readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf,
+    overloads: overloads, healed: healed, tellQuiet: tellQuiet, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();
@@ -84936,7 +85050,11 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   /* What the blow itself does to the balance of who took it, or of who
      struck it when the block was a perfect one. */
   function balance(target, by, source, kind, info, kills) {
-    if (info.spell) { return; }
+    if (info.spell) {
+      // Overload, the tree's (#9823).
+      if (!kills && info.damage > 0 && g.__thornswoodPerks.overloads(by, source)) { stagger(target, by, '(Overload)'); }
+      return;
+    }
     if (info.perfect) {
       if (kind !== 'bow') { stagger(by, target, '(a perfect block)'); }
       return;
@@ -86788,6 +86906,9 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
 mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId, amount) {
   var others = globalThis.__thornswoodMagicForOthers;
   if (others) { others.healed(targetId, casterId, spellId, Number(amount) || 0); }
+  // Mender gives the caster a share of it back (#9823).
+  var perks = globalThis.__thornswoodPerks;
+  if (perks) { perks.healed(targetId, casterId, spellId, Number(amount) || 0); }
 });
 // ==== end thornswood magic for others ====
 // ==== thornswood college lessons ====
@@ -94972,19 +95093,13 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         total += v;
       }
 
-      var rwho = '';
-      try {
-        var rap = mp.get(actorId, 'appearance');
-        rwho = String((rap && rap.name) || '');
-      } catch (e) { }
-      if (!rwho) { rwho = 'Somebody'; }
-
+      // What follows the roller's name, which each listener reads their own way (below).
       var rline;
-      if (rcount === 1) { rline = rwho + ' rolls ' + rsides + ': ' + total; }
+      if (rcount === 1) { rline = ' rolls ' + rsides + ': ' + total; }
       else if (rcount <= 12) {
-        rline = rwho + ' rolls ' + rcount + 'x' + rsides + ': ' + rolls.join(' + ') + ' = ' + total;
+        rline = ' rolls ' + rcount + 'x' + rsides + ': ' + rolls.join(' + ') + ' = ' + total;
       } else {
-        rline = rwho + ' rolls ' + rcount + 'x' + rsides + ': ' + total;
+        rline = ' rolls ' + rcount + 'x' + rsides + ': ' + total;
       }
 
       var rPos = [0, 0, 0], rCell = '';
@@ -95020,7 +95135,13 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
           var rSaved = rSocial && rSocial.read ? rSocial.read(rid) : null;
           if (rSaved && rSaved.textOff && rSaved.textOff[profileId]) { continue; }
         }
-        toProfile(rpid, rline, 'roll');
+        /*
+          Each listener reads the roller the way they know them (#10662):
+          by name once they are friends, "A stranger" until then (#7476),
+          as /me and /ooc say it. The roller reads their own name.
+        */
+        var rName = rSocial && rSocial.nameInLine ? rSocial.nameInLine(rid, actorId, true) : 'Somebody';
+        toProfile(rpid, rName + rline, 'roll');
         rHeard++;
       }
       log('command: /roll', actorId.toString(16), spec, '=', total, 'heard by', rHeard);
@@ -124395,7 +124516,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       rules={...saved,habitats:saved.habitats||{}};
     }}catch(error){rulesBroken=true;if(options.log)options.log('World NPC rules are unreadable: '+error);}}
   /*
-    ROUNDS IN A QUIET PLACE (notices, in the runtime). In the rooms
+    ROUNDS IN A PLACE MADE FOR STEALTH (walkRound, in the runtime). In the rooms
     options.quiet names (dungeon-tiers.json, a place's quiet), two of every
     three enemies walk a round: from where they were placed to where up to
     three others were, each the nearest one left, all inside their own home
@@ -124703,7 +124824,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // row[11]: 1 the race swims and cannot walk, 2 an ambush placement (#2067).
     const flags=rule.row[11] || 0;
     const policy={home:home || rule.row[3].slice(),cell:rule.cell,leash:rule.row[4],
-      swims:!!(flags&1),ambush:!!(flags&2)};
+      swims:!!(flags&1),ambush:!!(flags&2),
+      // What it is and whether it is its place's boss (4), for how it fights (#10552).
+      kind:rule.row[6],species:rule.row[12] || '',boss:!!(flags&4)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
     if(rule.side) policy.side=rule.side;
@@ -124733,7 +124856,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
     }
     const quiet=quietIn(rule);
-    if(quiet) {policy.quiet=true;const round=roundOf(rule,quiet);if(round) policy.round=round;}
+    const round=quiet && roundOf(rule,quiet);
+    if(round) policy.round=round;
     if(rule.pet) {policy.docile=true;policy.follow=rule.pet.owner;}
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
@@ -124858,6 +124982,157 @@ const NPC_POPULATION_DATA = table('NPC_POPULATION_DATA');
 // engine, which swings a server NPC only by it.
 const ATTACK_TIMINGS = table('ATTACK_TIMINGS');
 // NPC SERVER RUNTIME BEGIN
+/*
+  HOW AN ENEMY FIGHTS, BY TIER AND BY KIND (#10552). What the shared NPC
+  runtime (npc-server-runtime.ts, whose block starts here) asks when it
+  chooses a blow, looks for friends or loses heart. Only rules and numbers:
+  what is done with them is the runtime's.
+
+  Patrick, 27 Dec 2026: "Tier 1 and the open world: plain swings, now and then
+  a shield goes up. Tier 2 and 3: power attacks you can see coming. Tier 4 and
+  up: they also bash you when you hide behind your shield." Until then every
+  enemy made one plain swing after another in every tier.
+*/
+// Whose friend an enemy is, from its species in the population catalogue:
+// those of one kind come when one of them calls.
+const NPC_PEOPLE=/^(argonian|breton|darkelf|elder|highelf|imperial|khajiit|nord|orc|redguard|woodelf)$/;
+const NPC_KIN=[[/vampire/,'vampire'],[NPC_PEOPLE,'people'],[/^(draugr|skeleton|dragonpriest)/,'undead'],
+  [/^(falmer|chaurus)/,'falmer'],[/^dwarven/,'dwarven'],[/riekling/,'riekling'],[/^spriggan/,'spriggan'],[/wolf|deathhound/,'wolf']];
+function npcKin(species) {
+  const name=String(species || '').toLowerCase();
+  const found=NPC_KIN.find(([names])=>names.test(name));
+  return found ? found[1] : name;
+}
+// How often its next blow is a raised shield or a power attack, by tier: 0 is
+// a place without one, which is the open world.
+const NPC_BLOWS=[[2,{guard:0.12,power:0}],[4,{guard:0.18,power:0.25}],[Infinity,{guard:0.22,power:0.35}]];
+const NPC_BASHES_FROM=4;
+// What it does next. moves is what its race, its weapon and its shield allow
+// (getServerNpcMoves), roll a number from 0 up to 1.
+function npcNextBlow(tier,moves,roll) {
+  const odds=NPC_BLOWS.find(([below])=>tier<below)[1];
+  if(moves.shield && roll<odds.guard) return 'guard';
+  if(moves.power && roll>=1-odds.power) return 'power';
+  return 'swing';
+}
+// How long a shield stays up, in ms.
+const npcGuardFor=roll=>1200+Math.round(roll*1300);
+/*
+  WHEN SOMEBODY RUNS (Patrick, 27 Dec 2026: "They only run. Nobody kneels").
+  People only, and only when alone or nearly dead: the share of its health it
+  has left at which one runs with no friend near, and with friends, by how
+  brave the game made it (confidence, 1 cautious to 4 foolhardy; 0, cowardly,
+  runs from the start and always did). The undead, machines and beasts never
+  give up.
+*/
+const NPC_RUNS=[null,{alone:0.6,among:0.3},{alone:0.5,among:0.2},{alone:0.4,among:0.15},{alone:0.3,among:0.1}];
+function npcRuns(confidence,health,alone) {
+  const at=NPC_RUNS[confidence];
+  return !!at && health<=(alone ? at.alone : at.among);
+}
+/*
+  THE BOSSES' OWN MOVES (#10553). Patrick, 27 Dec 2026, on bosses that fight
+  like the enemies in the hall before them: "Tiers 4 and 5 together. Four or
+  five moves, shared by all of them, so a draugr lord always fights like a
+  draugr lord." Which of the five a boss has goes by its kind:
+
+    call   once, at half its health: the undead raise up to two of their dead
+           that lie near, anybody else calls up to three friends of the room
+    slam   a power attack that throws down everybody close to it as it lands
+    burst  the same from somebody with no power attack, a dragon priest: it
+           stands still for a moment and throws everybody back from it
+    rush   it leaves whoever is in front of it for somebody who stands far
+           off, and strikes them down when it gets there
+    guard  its shield stays up for a while, and it bashes out of it
+    fury   in the last quarter of its health, power attacks and nothing else
+
+  The runtime asks act() before an ordinary blow, in a fight, for a boss of
+  tier 4 or 5 (the engine's difficultyTier). true: the boss is busy with a
+  move and does nothing else this step. What a boss has going is on its actor
+  as plain data (a.boss), so a gamemode reload carries it on.
+*/
+const NPC_BOSS_FROM=4;
+const NPC_BOSS_KINDS={undead:['call','slam','fury'],dragonpriest:['call','burst'],people:['call','rush','guard','fury'],
+  falmer:['call','rush','guard'],vampire:['call','rush','fury'],dwarven:['slam','rush'],other:['slam','rush','fury']};
+const NPC_BOSS_CALLS=0.5,NPC_BOSS_FURY=0.25,NPC_BOSS_RAISES=2;
+const NPC_BOSS_CLOSE=220,NPC_BOSS_BURST=350,NPC_BOSS_FAR=700;
+// ms: between two of one move, how long a burst is seen coming, how long a
+// boss stays behind its shield and how long it is after somebody far off.
+const NPC_BOSS_EVERY={slam:12000,burst:14000,rush:20000,guard:15000},NPC_BOSS_WARNS=1200,NPC_BOSS_GUARDS=2500,NPC_BOSS_CHASES=8000;
+function npcBossMoves(species) {
+  const kin=npcKin(species);
+  return /^dragonpriest/.test(String(species || '').toLowerCase()) ? NPC_BOSS_KINDS.dragonpriest : NPC_BOSS_KINDS[kin] || NPC_BOSS_KINDS.other;
+}
+/*
+  tools, from the runtime:
+    strike(a,target,blow)   the engine's swing, power attack or bash
+    guard(a,ms)             raises its shield for that long; false when it can't
+    near(a,range)           the people within range of it that it can fight, nearest first: {id,d}
+    throwDown(id,by)        the combat blocks' (__thornswoodBlows)
+    call(a,most)            brings living friends of the room
+    raise(a,most)           stands dead friends up; how many
+    after(a,id,ms)          makes it go for this person for that long
+*/
+function createNpcBossMoves(tools) {
+  const throwAll=(a,range)=>tools.near(a,range).forEach(({id})=>tools.throwDown(id,a.id));
+  function act(a,s,target,info) {
+    const has=npcBossMoves(a.policy.species),at=info.at;
+    // The first of each comes a few seconds into the fight.
+    const b=a.boss || (a.boss={called:false,slam:at+4000,burst:at+4000,rush:at+8000,guard:at+6000,blow:null,warned:0,after:0});
+    // A slam under way: everybody close is thrown as its blow lands. A
+    // stagger ends the swing, and with it the throw.
+    if(b.blow) {
+      if(s.swingEndsIn>0 && s.swingHitsIn>0) return true;
+      const landed=s.swingEndsIn>0,only=b.blow.only;
+      b.blow=null;
+      if(landed) {
+        if(!only) throwAll(a,NPC_BOSS_CLOSE);
+        else if(tools.near(a,NPC_BOSS_CLOSE).some(p=>p.id===only)) tools.throwDown(only,a.id);
+        return true;
+      }
+    }
+    if(b.warned) {
+      if(at-b.warned<NPC_BOSS_WARNS) return true;
+      b.warned=0;throwAll(a,NPC_BOSS_BURST);
+      return true;
+    }
+    if(has.includes('call') && !b.called && info.health<=NPC_BOSS_CALLS) {
+      b.called=true;
+      const undead=npcKin(a.policy.species)==='undead';
+      if(!undead || !tools.raise(a,NPC_BOSS_RAISES)) tools.call(a,3);
+    }
+    if(has.includes('burst') && at>=b.burst && tools.near(a,NPC_BOSS_BURST).length) {
+      b.burst=at+NPC_BOSS_EVERY.burst;b.warned=at;
+      return true;
+    }
+    if(b.after && (b.after!==target || at>=b.chaseUntil)) b.after=0;
+    if(has.includes('rush') && !b.after && at>=b.rush) {
+      const far=tools.near(a,Infinity).filter(p=>p.id!==target && p.d>=NPC_BOSS_FAR).pop();
+      if(far && tools.after(a,far.id,NPC_BOSS_CHASES)) {
+        b.rush=at+NPC_BOSS_EVERY.rush;b.after=far.id;b.chaseUntil=at+NPC_BOSS_CHASES;
+        return false;
+      }
+    }
+    if(!info.arrived || s.swingEndsIn>0) return false;
+    const heavy=info.moves.power;
+    if(b.after && heavy && tools.strike(a,target,'power')) {b.blow={only:target};b.after=0;return true;}
+    if(has.includes('slam') && heavy && at>=b.slam && tools.strike(a,target,'power')) {
+      b.slam=at+NPC_BOSS_EVERY.slam;b.blow={only:0};
+      return true;
+    }
+    if(has.includes('fury') && heavy && info.health<=NPC_BOSS_FURY) {
+      tools.strike(a,target,'power');
+      return true;
+    }
+    if(has.includes('guard') && at>=b.guard && info.moves.shield && tools.guard(a,NPC_BOSS_GUARDS)) {
+      b.guard=at+NPC_BOSS_EVERY.guard;a.next=info.moves.bash ? 'bash' : 'swing';
+      return true;
+    }
+    return false;
+  }
+  return {act};
+}
+// The block begins in npc-fight-moves.ts, with npc-boss-moves.ts between.
 // Shared navigation keeps a spatial index and verifies each reciprocal edge.
 // External links are resolved through the winning record's master mapping.
 // Each NAVM is kept as its NVNM vertex and triangle bytes. A triangle becomes
@@ -124914,13 +125189,26 @@ function* npcReadMeshWork(id, lookup, linksFor) {
       if(i%128===127) yield {cost:128};
     }
   }
+  // The triangles a door stands on, each with its door (#10552): what cuts
+  // sight and sound while that door is shut. Ten bytes each: the triangle, a
+  // word the game keeps for itself, and the door's own form.
+  const doors = [];
+  if (off+4 <= b.length) {
+    const count = b.readUInt32LE(off); off += 4;
+    if (count > 100000 || off+count*10 > b.length) throw new Error('Invalid door triangles');
+    for (let i=0;i<count;i++,off+=10) {
+      const door=b.readUInt32LE(off+6);
+      doors.push(b.readUInt16LE(off),lookup.toGlobalRecordId ? lookup.toGlobalRecordId(door) : door);
+    }
+    yield {cost:Math.min(128,count)};
+  }
   // Keep only the vertices and triangles; the rest of the record is not read
   // again. Its own allocation, so a small mesh cannot hold a shared Buffer
   // pool block that also holds the discarded record copies.
   const kept = Buffer.allocUnsafeSlow(at+4+nt*16);
   b.copy(kept,0,0,at+4+nt*16);
   const geometry = {bytes:kept,triangles:at+4,linksFor};
-  return {id,count:nt,geometry,externals,nodes:new Map()};
+  return {id,count:nt,geometry,externals,doors,nodes:new Map()};
 }
 function npcExternal(mesh, edge) {
   if (!(edge>=0 && edge*3<mesh.externals.length)) return undefined;
@@ -125451,60 +125739,124 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const a=actors.get(id);
     if(!a) return false;
     const s=factionData(nativeCall('getNpcAIState',id)),p=factionData(nativeCall('getNpcAIState',person));
-    if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld) return false;
+    if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld || oneSide(a,person)) return false;
     if(s.combatTarget===person) return true;
     return !spares(a,person) && hostile(s,p,distance(s.pos,p.pos),a.target===person);
   }
   /*
-    QUIET PLACES. Patrick, 6 Dec 2026: "A few dungeons are specifically
+    SIGHT AND HEARING. Patrick, 6 Dec 2026: "A few dungeons are specifically
     designed for stealth and escape. Some enemies patrol rather than
-    immediately attack." Everywhere else hostile() alone starts a fight:
-    anybody within SIGHT, behind the enemy's back, crouched or past a wall.
-    An enemy whose policy is quiet has to notice the person first, by sight or
+    immediately attack." And on 27 Dec, for every enemy (#10552): walls,
+    light, which way it faces, crouching and points in Sneak. Until then
+    hostile() alone started a fight outside those few dungeons: anybody within
+    SIGHT, behind the enemy's back, crouched or past a wall.
+    An NPC has to notice a person before it fights or flees them, by sight or
     by ear, and either needs open floor between the two: a straight line that
-    stays on the navmesh, which walls and shut gates cut.
+    stays on the navmesh, which walls, shut gates and shut doors cut.
       sight    inside CONE degrees of where it faces: SIGHT to somebody
-               upright, CROUCHED to somebody crouched
+               upright, CROUCHED to somebody crouched, both shorter in the
+               dark
       ear      any side: a run, a walk, or somebody still or crouched
-    Points in Sneak shorten both for somebody crouched (options.stealth gives
-    what is left of them). It loses somebody it can neither see nor hear, all
-    round now that it hunts them, for LOSE ms, and goes back to its round. A
-    blow is still answered (retaliation) whoever it saw.
+    options.stealth says who is crouched, what their points in Sneak leave of
+    those distances then (ease), whether their steps make no sound at all
+    (quiet) and what the light where they stand leaves of sight (light).
+    options.unseen names somebody nobody can notice, an invisible person, and
+    options.sight says what a spell leaves of an enemy's own sight. To
+    somebody who stands off the navmesh, on a rock or a table, the line may
+    leave the floor where what they stand on begins.
+    It loses somebody it can neither see nor hear, all round now that it hunts
+    them, for LOSE ms, looks for them where it last saw them for LOOK ms and
+    goes back (Patrick, 27 Dec: "You can lose them"). A blow is answered
+    whoever it saw.
   */
-  const CONE=70,CROUCHED=450,RUN_HEARD=700,WALK_HEARD=300,STILL_HEARD=100,RUNS=200,WALKS=20,LOSE=10000;
-  const stealth=options && options.stealth || (()=>({crouched:false,ease:1}));
-  function clearTo(a,to) {
-    const from=a.pos,steps=Math.max(1,Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1])/32));
-    let node=a.node;
-    const at=n=>npcSurface(n,point)!==null;
+  const CONE=70,CROUCHED=450,RUN_HEARD=700,WALK_HEARD=300,STILL_HEARD=100,RUNS=200,WALKS=20,LOSE=10000,LOOK=20000,LOOK_AROUND=400;
+  const stealth=options && options.stealth || (()=>({crouched:false,ease:1,light:1}));
+  const unseen=options && options.unseen || (()=>false),sight=options && options.sight || (()=>1);
+  // Asked once a step, and only by one that would see somebody.
+  function sightOf(a) {
+    if(a.sightRead!==a.last) {a.sightRead=a.last;a.sight=sight(a.id);}
+    return a.sight;
+  }
+  // The doors that stand on a triangle, less those that lead to another room:
+  // somebody in front of one of these is in plain sight, and it ends the floor.
+  const nodeDoors=new Map(),doorStates=new Map(),DOOR_READ_EVERY=1000;
+  function doorsOn(n) {
+    if(!nodeDoors.has(n)) {
+      const mesh=navigation.meshes.get(n.mesh),doors=[],all=mesh && mesh.doors || [];
+      for(let i=0;i<all.length;i+=2) if(all[i]===n.index) {
+        const record=nativeCall('lookupEspmRecordById',all[i+1]);
+        if(record && record.record && !record.record.fields.some(f=>f.type==='XTEL')) doors.push(all[i+1]);
+      }
+      nodeDoors.set(n,doors);
+    }
+    return nodeDoors.get(n);
+  }
+  function doorShut(n) {
+    return doorsOn(n).some(id=>{
+      const at=now(),known=doorStates.get(id);
+      if(known && at-known.at<DOOR_READ_EVERY) return known.shut;
+      const shut=!nativeCall('get',id,'isDisabled') && nativeCall('get',id,'isOpen')!==true;
+      doorStates.set(id,{at,shut});
+      return shut;
+    });
+  }
+  // Whether the straight line between two points of the floor stays on it.
+  // node is the triangle from is in. The last off of it need not be floor.
+  function clearLine(a,node,from,to,off=0) {
+    const steps=Math.max(1,Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1])/32));
     let point=from;
+    const at=n=>npcSurface(n,point)!==null;
+    const beside=(points,p)=>{const on=npcNearestOn(points,p);return !!on && Math.hypot(on[0]-p[0],on[1]-p[1])<=32;};
+    const open=n=>n.links.map(l=>l.node).filter(m=>a.bank.meshes.has(m.mesh) && passable(a,m) &&
+      (npcSurface(m,to)!==null || !doorShut(m)));
     for(let i=1;i<=steps;i++) {
       point=from.map((v,j)=>v+(to[j]-v)*i/steps);
       if(at(node)) continue;
-      const open=n=>n.links.map(l=>l.node).filter(m=>a.bank.meshes.has(m.mesh) && walkable(m,a.state) && passable(a,m));
-      const beside=open(node);
-      const next=beside.find(at) || beside.flatMap(open).find(at);
-      if(!next) return false;
+      // Next to a corner many triangles share, the line crosses several of
+      // them in one stride: whatever joins on within a stride is looked at.
+      let next=null,ring=[node];
+      const known=new Set(ring);
+      while(ring.length && !next) {
+        ring=ring.flatMap(open).filter(m=>!known.has(m) && known.add(m) && beside(m.points,point));
+        next=ring.find(at) || null;
+      }
+      if(!next) return off>0 && Math.hypot(to[0]-point[0],to[1]-point[1])<=off;
       node=next;
     }
     return Math.abs(npcSurface(node,to)-to[2])<96;
   }
+  // The floor somebody stands on or nearest to, in one reading of where they
+  // stand (humanTick): its triangle, the point on it, them at its height (to)
+  // and how much of a line to them need not be floor. null far from any.
+  const ROCK_EDGE=100;
+  function floorOf(a,h) {
+    if(h.floor===undefined) {
+      const node=locate(a.bank,h.pos,a.state);
+      if(node) {const pos=[h.pos[0],h.pos[1],npcSurface(node,h.pos)];h.floor={node,pos,to:pos,off:0};}
+      else {
+        const job=search(a.bank,h.pos,a.state);
+        while(!job.step(now()));
+        const found=job.result();
+        h.floor=found ? {node:found.node,pos:found.pos,to:[h.pos[0],h.pos[1],found.pos[2]],
+          off:Math.hypot(h.pos[0]-found.pos[0],h.pos[1]-found.pos[1])+ROCK_EDGE} : null;
+      }
+    }
+    return h.floor;
+  }
   function notices(a,id,h,hunting) {
     const d=distance(a.pos,h.pos);
-    if(h.cellOrWorld!==a.cell || d>SIGHT) return false;
+    if(h.cellOrWorld!==a.cell || d>SIGHT || unseen(id)) return false;
     // Asked once for each reading of where people stand (humanTick).
-    const how=h.stealth || (h.stealth=stealth(id));
-    const seen=how.crouched ? CROUCHED*how.ease : SIGHT;
-    const heard=how.crouched ? STILL_HEARD*how.ease : h.pace>RUNS ? RUN_HEARD : h.pace>WALKS ? WALK_HEARD : STILL_HEARD;
+    const how=h.stealth || (h.stealth=stealth(id)),light=how.light===undefined ? 1 : how.light;
+    const seen=(how.crouched ? CROUCHED*how.ease : SIGHT)*light;
+    const heard=how.quiet ? 0 : how.crouched ? STILL_HEARD*how.ease : h.pace>RUNS ? RUN_HEARD : h.pace>WALKS ? WALK_HEARD : STILL_HEARD;
     const x=h.pos[0]-a.pos[0],y=h.pos[1]-a.pos[1],flat=Math.hypot(x,y),turned=a.state.rot[2]*Math.PI/180;
     const ahead=hunting || flat<1 || (x*Math.sin(turned)+y*Math.cos(turned))/flat>=Math.cos(CONE*Math.PI/180);
-    return (d<=heard || ahead && d<=seen) && clearTo(a,h.pos);
+    if(d>heard && !(ahead && d<=seen && d<=seen*sightOf(a))) return false;
+    const floor=floorOf(a,h);
+    return !!floor && inView(a,floor);
   }
-  // Whether an enemy in a quiet place has lost the person it hunts.
-  function lostThem(a,id,h,at) {
-    if(notices(a,id,h,true)) a.awareAt=at;
-    return at-a.awareAt>LOSE;
-  }
+  const inView=(a,floor,node=a.node,from=a.pos)=>clearLine(a,node,from,floor.to,floor.off);
   function validState(s) {
     return s && Number.isInteger(s.cellOrWorld) && Array.isArray(s.pos) &&
       s.pos.length===3 && s.pos.every(Number.isFinite) && Array.isArray(s.rot) &&
@@ -125783,10 +126135,13 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     connected leaves it standing; the pets block takes it out of the world.
   */
   const FOLLOW_CLOSE=192,FOLLOW_RUN=640,FOLLOW_LOST=2048;
+  const follows=a=>a.command ? a.command.caster : a.policy && a.policy.follow || 0;
   function ownerOf(a) {
     try {
-      const o=nativeCall('getNpcAIState',a.policy.follow);
-      return validState(o) && o.isConnected && !o.isDisabled ? o : null;
+      const id=follows(a),o=nativeCall('getNpcAIState',id);
+      // A person who is here, or the living NPC that summoned it (#10536).
+      const here=actors.has(id) ? !o.isDead : o.isConnected;
+      return validState(o) && here && !o.isDisabled ? o : null;
     } catch(e) {return null;}
   }
   function halt(a) {
@@ -125802,13 +126157,18 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function followPlan(a,s,o) {
     const apart=o.cellOrWorld===a.cell ? distance(o.pos,a.pos) : Infinity;
     a.mode='follow';a.target=0;a.dwell=0;a.hurry=apart>FOLLOW_RUN;
-    if(apart>FOLLOW_LOST) {besideOwner(a,o);return false;}
+    // One under command goes on foot, in its own cell, and has its way home
+    // from there; it is never set down anywhere (#10588).
+    const onFoot=!(a.policy && a.policy.follow);
+    if(onFoot && apart===Infinity) {a.path=[];a.goal=null;return true;}
+    if(apart>FOLLOW_LOST && !onFoot) {besideOwner(a,o);return false;}
     if(apart<=FOLLOW_CLOSE) {a.path=[];a.goal=null;return true;}
     if(a.path.length && a.goal && distance(a.goal,o.pos)<=FOLLOW_CLOSE) return true;
     const tn=locate(a.bank,o.pos,s);
-    const route=tn && pathTo(a,tn,[o.pos[0],o.pos[1],npcSurface(tn,o.pos)+a.lift]);
+    const beside=tn && [o.pos[0],o.pos[1],npcSurface(tn,o.pos)+a.lift];
+    const route=tn && (onFoot ? wayTo(a,tn,beside,withinCell,now()) : pathTo(a,tn,beside));
     if(route) {a.path=route;a.goal=o.pos.slice();return true;}
-    if(apart>FOLLOW_RUN) {besideOwner(a,o);return false;}
+    if(apart>FOLLOW_RUN && !onFoot) {besideOwner(a,o);return false;}
     a.path=[];a.goal=null;
     return true;
   }
@@ -125821,7 +126181,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           const s=factionData(nativeCall('getNpcAIState',id));
           if(validState(s) && !s.isDead && !s.isDisabled) {
             s.isDown=downOf(id);
-            // How fast they go, for the enemies of a quiet place to hear.
+            // How fast they go, for an enemy to hear.
             const was=humans.get(id),since=read-humansRead;
             s.pace=was && since>0 && was.cellOrWorld===s.cellOrWorld ? distance(was.pos,s.pos)*1000/since : 0;
             next.set(id,s);
@@ -125949,7 +126309,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     log. One line when a fight with a person ends, naming the reason, the
     distance and the leash, so the next report says which rule it was.
   */
-  const PATH_LIMIT=128;
+  const PATH_LIMIT=128,LONG_LIMIT=1024,LONG_EVERY=1000;
   // A fight keeps to the actor's cell, not its home circle (#8985): see
   // update(). Anything else keeps to the home circle.
   function withinCell(a,pos,cell=a.cell) {
@@ -125976,6 +126336,58 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function lostTarget(a,t,room,live) {
     return t.isDead || t.isHuman && t.isDown || t.isDisabled || live && t.isHuman && !t.isConnected ||
       t.cellOrWorld!==a.cell || distance(a.pos,t.pos)>4096 || !room(a,t.pos);
+  }
+  /*
+    THE WAY OVER A LONGER DISTANCE (#10552). pathTo spreads evenly to every
+    side, so its triangles run out long before it is across a big hall, and an
+    enemy there counted as out of reach. This one takes next, each time, the
+    triangle on the shortest way so far, counting what is left as the crow
+    flies, and looks at no more than LONG_LIMIT.
+  */
+  function longWay(a,targetNode,targetPos,inside=withinCell,enter=passable) {
+    if(!inside(a,targetPos)) return null;
+    const open=[],known=new Map(),done=new Set();
+    const add=(n,from,middle,gone)=>{
+      const old=known.get(n);
+      if(old && old.gone<=gone) return;
+      const at=n===a.node ? a.pos : middle,entry={n,from,middle,gone,at,all:gone+distance(at,targetPos)};
+      known.set(n,entry);
+      let lo=0,hi=open.length;
+      while(lo<hi) {const mid=(lo+hi)>>1;if(open[mid].all>entry.all) lo=mid+1;else hi=mid;}
+      open.splice(lo,0,entry);
+    };
+    add(a.node,null,null,0);
+    while(open.length && done.size<LONG_LIMIT) {
+      const entry=open.pop(),n=entry.n;
+      if(done.has(n)) continue;
+      done.add(n);
+      if(n===targetNode) {
+        const way=[targetPos];
+        for(let e=entry;e.from;e=e.from) way.push(standAt(a,e.middle));
+        return way.reverse();
+      }
+      for(const link of n.links) {
+        const m=link.node;
+        if(done.has(m) || !a.bank.meshes.has(m.mesh) || !walkable(m,a.state)) continue;
+        const middle=link.middle;
+        if(inside(a,standAt(a,middle)) && inside(a,standAt(a,m.center)) && enter(a,m))
+          add(m,entry,middle,entry.gone+distance(entry.at,middle));
+      }
+    }
+    return null;
+  }
+  // The way in a fight: the near one every step, the long one once in
+  // LONG_EVERY, walked until the next.
+  function wayTo(a,node,pos,room,at) {
+    const short=pathTo(a,node,pos,room);
+    if(short) {a.long=false;return short;}
+    if(at>=(a.longAt || 0)) {
+      a.longAt=at+LONG_EVERY;
+      const way=longWay(a,node,pos,room);
+      a.long=!!way;
+      return way;
+    }
+    return a.long && a.path.length ? a.path : null;
   }
   function pathTo(a,targetNode,targetPos,inside=withinHome,limit=PATH_LIMIT) {
     if(!inside(a,targetPos)) return null;
@@ -126009,6 +126421,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     arrow then meets on its way is for the game of whoever it is shot at.
   */
   const CHEST=64;
+  // How long a bow just taken up is on its way into the hands, in ms: the
+  // engine lets no archer draw it sooner (ServerNpcShoot, kInHands).
+  const BOW_OUT=1500;
   function clearShot(a,targetNode,to) {
     const from=a.pos,dx=to[0]-from[0],dy=to[1]-from[1],eye=from[2]+CHEST,rise=to[2]+CHEST-eye;
     const passed=new Set();
@@ -126111,7 +126526,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     return null;
   }
   /*
-    ROUNDS. An enemy of a quiet place with a round (the population policy
+    ROUNDS. An enemy of a place made for stealth with a round (the population policy
     picks its points) walks from one point to the next and stands a few
     seconds at each, over the same edges a walk may cross. The search is made
     once a leg and only while somebody is near enough to meet it: with nobody
@@ -126200,17 +126615,61 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     any blow (combatTarget, in update). With nobody to fight it follows its
     caster the way a pet follows its owner: its policy's follow names the
     caster (npc-population-policy.ts), and followPlan takes it there.
+
+    AN ENEMY'S CREATURE (#10536): the caster is one of the NPCs here. It is on
+    that NPC's side and fights whoever that NPC fights now, a person too. What
+    either of the two knows of where that person is, the creature goes by. It
+    and its caster, and its caster's own kind, never turn on one another.
+
+    UNDER COMMAND (#10588): while options.heldBy says 'command', an NPC is the
+    creature of the person options.heldFrom names, and fights by the rules
+    above. It turns on nobody in that person's party, nor on their creatures,
+    nor they on it. When it begins and when it ends, the NPC forgets the fight
+    it was in, and nobody answers a blow it struck while it was commanded.
   */
+  const party=options && options.party || (()=>false);
+  const summonOf=a=>a.command || a.policy && a.policy.summon || null;
+  function command(a,by,at) {
+    if((a.command ? a.command.caster : 0)===by) return;
+    a.command=by ? {caster:by} : null;
+    calmDown(a);
+    a.running=false;a.search=null;a.boss=null;a.path=[];a.goal=null;a.dwell=0;a.target=0;a.engaged=0;
+    a.lostAt=at;a.freedAt=at;
+  }
+  // Who is behind an actor in the end: a commanded mage's creature is the
+  // commander's too. Itself, when nobody is.
+  function topOf(id) {
+    for(let a=actors.get(id),by;a && (by=summonOf(a));a=actors.get(id)) id=by.caster;
+    return id;
+  }
+  function casterOf(summon) {
+    const person=humans.get(summon.caster),npc=person ? null : actors.get(summon.caster);
+    return person || (npc && !npc.state.isDead && !npc.state.isDisabled ? npc.state : null);
+  }
   function sideOf(other) {
-    const summon=other.policy && other.policy.summon;
-    return summon ? humans.get(summon.caster) || null : other.state;
+    return summonOf(other) ? casterOf({caster:topOf(other.id)}) : other.state;
+  }
+  // Whether an actor and somebody, a person too, never fight each other.
+  function oneSide(a,id) {
+    const b=actors.get(id),by=summonOf(a),of=b && summonOf(b);
+    if(!by && !of) return false;
+    const p=topOf(a.id),q=topOf(id);
+    if(p===q) return true;
+    const one=actors.get(p),other=actors.get(q);
+    if(one || other) return !!one && !!other && kin(one,other);
+    return !!(a.command || b && b.command) && party(p,q);
   }
   // Whose side a target is on, read now: a summon's is its caster's.
   function liveSide(id,live) {
-    const other=actors.get(id),summon=other && other.policy && other.policy.summon;
-    return summon ? humans.get(summon.caster) || {factions:[],isHuman:false} : factionData(live);
+    const other=actors.get(id);
+    return other && summonOf(other) ? sideOf(other) || {factions:[],isHuman:false} : factionData(live);
   }
   function casterFoe(a,casterId,caster) {
+    const npc=actors.get(casterId);
+    if(npc && (npc.mode==='combat' || npc.mode==='cover') && npc.target!==a.id) {
+      const foe=humans.get(npc.target) || (actors.has(npc.target) ? actors.get(npc.target).state : null);
+      if(foe && !oneSide(a,npc.target)) return {target:npc.target,targetState:foe};
+    }
     let target=0,targetState=null,best=Infinity;
     const x=Math.floor(caster.pos[0]/512),y=Math.floor(caster.pos[1]/512);
     let inspected=0;
@@ -126218,11 +126677,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       for(const id of npcTiles.get(caster.cellOrWorld+':'+(x+dx)+':'+(y+dy)) || []) {
         if(id===a.id) continue;
         const other=actors.get(id);
-        if(!other || other.state.isDead || other.state.isDisabled || sideOf(other)===caster) continue;
+        if(!other || other.state.isDead || other.state.isDisabled || oneSide(a,id)) continue;
         const near=distance(other.pos,caster.pos);
         if(near>SIGHT) continue;
         const fights=(other.mode==='combat' && (other.target===casterId || other.target===a.id)) ||
-          hostile(other.state,caster,near);
+          hostile(other.state,sideOf(a) || caster,near);
         const d=distance(other.pos,a.pos);
         if(fights && d<best) {target=id;targetState=other.state;best=d;}
         if(++inspected>=48) break search;
@@ -126245,11 +126704,297 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     a.shopIdle=false;
     shopGesture(a,'IdleForceDefaultState');
   }
+  /*
+    FRIENDS (#10552). Patrick, 27 Dec 2026: "An attacked enemy brings friends
+    of its own kind within about 15 metres, and only in the same room. A quiet
+    kill brings nobody", at most three to a call and never through a shut
+    door. Until then two bandits at one fire watched the third one die. One
+    that takes a blow from a person and lives calls once a fight. Who comes
+    does not call in turn, or one arrow would bring the whole camp; one that
+    is hit itself does.
+  */
+  const CALL=1050,CALLED_MOST=3;
+  // Those of a's own kind, by the catalogue's species; without one (staff's
+  // spawns), by a faction they share. Nobody's pet, nobody's summon.
+  function kin(a,b) {
+    const p=a.policy || {},q=b.policy || {};
+    if(q.docile || p.docile || summonOf(a) || summonOf(b)) return false;
+    if(p.species && q.species) return npcKin(p.species)===npcKin(q.species);
+    return a.state.factions.some(f=>b.state.factions.some(g=>g.id===f.id));
+  }
+  function kinNear(a,range,fits=b=>!b.state.isDead && !b.state.isDisabled) {
+    const found=[],x=Math.floor(a.pos[0]/512),y=Math.floor(a.pos[1]/512),wide=Math.ceil(range/512);
+    for(let dx=-wide;dx<=wide;dx++) for(let dy=-wide;dy<=wide;dy++) {
+      for(const id of npcTiles.get(a.cell+':'+(x+dx)+':'+(y+dy)) || []) {
+        const b=actors.get(id);
+        if(!b || b===a || !kin(a,b) || !fits(b)) continue;
+        const d=distance(a.pos,b.pos);
+        if(d<=range) found.push({b,d});
+      }
+    }
+    return found.sort((p,q)=>p.d-q.d).map(({b})=>b);
+  }
+  const lengthOf=(from,path)=>path.reduce((sum,p,i)=>sum+distance(p,i ? path[i-1] : from),0);
+  function callFriends(a,target,seenAt,at,most,range=CALL) {
+    let came=0;
+    for(const b of kinNear(a,range)) {
+      if(came===most) break;
+      if(b.paused || b.running || b.mode==='combat' || b.mode==='flee' || b.mode==='cover' || spares(b,target)) continue;
+      const way=longWay(b,a.node,a.pos,withinCell,(c,n)=>passable(c,n) && !doorShut(n));
+      if(!way || lengthOf(b.pos,way)>range*1.5) continue;
+      b.mode='combat';b.target=target;b.engaged=target;b.awareOf=target;b.awareAt=at;b.lastSeen=seenAt.slice();
+      b.called=true;b.search=null;b.path=[];b.dwell=0;came++;
+    }
+    return came;
+  }
+  /*
+    SOMEWHERE OUT OF SIGHT (#10552), for one that runs and one that can't
+    reach whoever it fights: the way to the nearest floor, in triangles from
+    where it stands, that has no clear line to them and is at least least
+    away from them, and without any, to the furthest there is, when that is
+    further than now. It never goes past them. Each look at a line costs
+    something, so a search goes on from step to step, HIDE_WORK ms at a time.
+  */
+  const HIDE_LIMIT=1000,HIDE_WORK=2,HIDE_PAST=250;
+  const hiding=new Map();
+  function* hideouts(a,floor,least) {
+    const queue=[a.node],previous=new Map([[a.node,null]]),threat=floor.to,d0=distance(a.pos,threat);
+    const way=n=>{
+      const points=[standAt(a,n.center)];let at=n;
+      while(previous.get(at)) {const edge=previous.get(at);points.push(standAt(a,edge.middle));at=edge.from;}
+      return points.reverse();
+    };
+    let far=null;
+    for(let i=0;i<queue.length && i<HIDE_LIMIT;i++) {
+      const n=queue[i],c=n.center,d=distance(c,threat);
+      if(i && d>=least) {
+        if(!inView(a,floor,n,c)) return way(n);
+        yield;
+      }
+      if(i && (!far || d>far.d)) far={n,d};
+      for(const link of n.links) {
+        const m=link.node;
+        if(previous.has(m) || !a.bank.meshes.has(m.mesh) || !walkable(m,a.state) || !passable(a,m) ||
+            !withinCell(a,m.center) || distance(m.center,threat)<Math.min(HIDE_PAST,d0)) continue;
+        previous.set(m,{from:n,middle:link.middle});queue.push(m);
+      }
+    }
+    return far && far.d>d0+200 ? way(far.n) : null;
+  }
+  // The way there, null when there is none, undefined while it is looked for.
+  function hideout(a,floor,least) {
+    const job=hiding.get(a.id) || hideouts(a,floor,least),begin=now();
+    hiding.set(a.id,job);
+    do {
+      const step=job.next();
+      if(step.done) {hiding.delete(a.id);return step.value;}
+    } while(now()-begin<HIDE_WORK);
+    return undefined;
+  }
+  // The people in its cell that see where it stands, nearest first.
+  function watchers(a) {
+    return [...humans.values()].filter(h=>h.cellOrWorld===a.cell && distance(h.pos,a.pos)<=4096)
+      .sort((p,q)=>distance(p.pos,a.pos)-distance(q.pos,a.pos))
+      .filter(h=>{const floor=floorOf(a,h);return floor && inView(a,floor);});
+  }
+  /*
+    THEY ONLY RUN (#10552; npcRuns says who and when), and nobody runs while
+    a Courage or a Rally holds them there. It runs out of the sight of
+    everybody in its room, and is gone: options.gone takes it out of
+    the world as beaten, until its own time to come back. With nowhere to run
+    it turns and fights to the end. false once it is not running any more.
+  */
+  const RUN_LEAST=1200;
+  function runAway(a) {
+    if(a.path.length) return true;
+    const seers=watchers(a);
+    if(!seers.length) {
+      hiding.delete(a.id);a.running=false;options.gone(a.id);
+      return true;
+    }
+    const way=hideout(a,floorOf(a,seers[0]),RUN_LEAST);
+    if(way===null) {a.running=false;a.cornered=true;return false;}
+    a.path=way || [];
+    return true;
+  }
+  function wantsAway(a,s,at) {
+    const p=a.policy;
+    if(!p || !options || !options.gone || a.cornered || p.kind!=='enemy' || p.boss || bossToo(a.id) ||
+        npcKin(p.species)!=='people' || s.isRallied || at<(a.hold ? a.hold.until : 0)) return false;
+    const health=healthOf(a.id);
+    return npcRuns(s.confidence,health,false) || npcRuns(s.confidence,health,true) && !kinNear(a,CALL).length;
+  }
+  function healthOf(id) {
+    const p=nativeCall('get',id,'percentages');
+    return p && Number.isFinite(p.health) ? p.health : 1;
+  }
+  /*
+    OUT OF REACH (#10552). Patrick, 27 Dec 2026, on somebody who shoots from a
+    rock: "After 3 seconds it walks behind the nearest cover or out of your
+    range, and comes back when you are down." Until then it gave up and stood
+    there. It stands and faces them for OFF_WAIT, then goes where they can't
+    see it, and further once they can again. It holds on to the fight
+    meanwhile, and is back in it the moment there is a way to them. One that
+    can shoot or cast from where it stands does that instead.
+  */
+  const OFF_WAIT=3000,OFF_LOOK=1000;
+  function takeCover(a,at,floor) {
+    if(!a.offSince) {a.offSince=at;a.path=[];}
+    if(at-a.offSince<OFF_WAIT) return;
+    if(a.mode!=='cover') {a.mode='cover';a.path=[];a.coverLook=0;}
+    if(a.path.length || !floor || at<a.coverLook) return;
+    if(!inView(a,floor)) {a.coverLook=at+OFF_LOOK;return;}
+    const way=hideout(a,floor,0);
+    if(way===undefined) return;
+    a.coverLook=at+OFF_LOOK;a.path=way || [];
+  }
+  /*
+    LOOKING FOR SOMEBODY IT LOST (#10552; SIGHT AND HEARING above): to where
+    it last saw them at a run, then about there at a walk for LOOK ms. false
+    when it is done, and goes back to what it did.
+  */
+  function lookFor(a,at) {
+    const s=a.search;
+    if(!s.until) {
+      if(a.path.length) return true;
+      const node=locate(a.bank,s.pos,a.state);
+      const way=!s.went && node && longWay(a,node,standAt(a,[s.pos[0],s.pos[1],npcSurface(node,s.pos)]));
+      s.went=true;
+      if(way) {a.path=way;return true;}
+      s.until=at+LOOK;a.dwell=at+1000;
+      return true;
+    }
+    if(at>=s.until) {a.search=null;a.path=[];a.dwell=0;return false;}
+    if(!a.path.length && at>=a.dwell) {
+      const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,a.state) && passable(a,l.node) &&
+        withinCell(a,l.node.center) && distance(l.node.center,s.pos)<=LOOK_AROUND);
+      const link=links[Math.floor(roll()*links.length)];
+      a.dwell=at+1500;
+      if(link) a.path=[standAt(a,link.middle),standAt(a,link.node.center)];
+    }
+    return true;
+  }
+  /*
+    ONE BLOW AT A TIME (#10552; npcNextBlow has the odds by tier). What comes
+    next is chosen as a blow begins, so it is what follows that one. From tier
+    4 on, somebody who hides behind a shield is bashed.
+  */
+  const roll=options && options.random || Math.random;
+  const movesOf=a=>a.moves || (a.moves=nativeCall('getServerNpcMoves',a.id));
+  function lowerGuard(a) {
+    if(!a.guardUntil) return;
+    a.guardUntil=0;nativeCall('setNpcBlocking',a.id,false);
+  }
+  function raiseGuard(a,at,ms) {
+    if(!nativeCall('setNpcBlocking',a.id,true)) return false;
+    a.guardUntil=at+ms;
+    return true;
+  }
+  function strike(a,target,blow) {
+    if(!nativeCall('serverNpcAttack',a.id,target,blow)) return false;
+    attacks++;a.guardUntil=0;
+    return true;
+  }
+  function fightOn(a,s,target,t,at) {
+    const moves=movesOf(a),tier=s.difficultyTier || 0;
+    if(a.guardUntil) {
+      if(at<a.guardUntil) return;
+      if(a.next==='bash') {if(strike(a,target,'bash')) a.next='swing';else lowerGuard(a);return;}
+      lowerGuard(a);
+    }
+    if(a.next==='guard') {
+      if(s.swingEndsIn>0) return;
+      a.next='swing';
+      if(raiseGuard(a,at,npcGuardFor(roll()))) return;
+    }
+    const bash=moves.bash && (a.next==='bash' || tier>=NPC_BASHES_FROM && t.isBlocking);
+    if(strike(a,target,bash ? 'bash' : a.next==='power' ? 'power' : 'swing')) a.next=npcNextBlow(tier,moves,roll());
+  }
+  // The five moves of the bosses of tiers 4 and 5 (npc-boss-moves.ts).
+  const bossToo=options && options.bossToo || (()=>false),throwDown=options && options.throwDown || (()=>false);
+  const bossMoves=createNpcBossMoves({
+    strike,throwDown,
+    guard:(a,ms)=>raiseGuard(a,now(),ms),
+    near:(a,range)=>[...humans].filter(([,h])=>h.cellOrWorld===a.cell && !h.isDown).map(([id,h])=>({id,d:distance(h.pos,a.pos)}))
+      .filter(({d})=>d<=Math.min(range,4096)).sort((p,q)=>p.d-q.d),
+    call:(a,most)=>callFriends(a,a.target,a.lastSeen,now(),most,CALL*2),
+    // Its dead stand up where they fell, as the engine stands anybody up.
+    raise:(a,most)=>options && options.raise ? kinNear(a,CALL*2,b=>b.state.isDead && !b.state.isDisabled)
+      .filter(b=>!(b.policy && b.policy.boss)).slice(0,most).filter(b=>options.raise(b.id)).length : 0,
+    after(a,id,ms) {
+      const h=humans.get(id),floor=h && notices(a,id,h,true) && floorOf(a,h);
+      if(!floor || !longWay(a,floor.node,standAt(a,floor.pos))) return false;
+      hold(a.id,id,ms);
+      return true;
+    }
+  });
+  /*
+    HELD ON SOMEBODY (#10552). Patrick, 27 Dec 2026: "An enemy a Bulwark hit
+    or bashed stays on them for 6 seconds, whoever else hits it." The combat
+    blocks tell which blow was a Bulwark's (__thornswoodNpcHold.hit).
+  */
+  const HOLD=6000;
+  function hold(id,person,ms=HOLD) {
+    const a=actors.get(id),h=humans.get(person);
+    if(!a || !h || a.policy && a.policy.docile || summonOf(a) && !actors.has(topOf(id))) return false;
+    a.hold={id:person,until:now()+ms};a.awareOf=person;a.awareAt=now();a.lastSeen=h.pos.slice();
+    return true;
+  }
+  /*
+    SPELLS (#10552, with the magic blocks). options.casting is what an enemy's
+    spells do: rangeOf(npc) is how far they carry, 0 without any, and
+    act(npc,target,info) casts what fits now and says for how many ms that
+    keeps it standing, 0 for nothing. options.heldBy says what holds an NPC
+    now: 'frozen' does nothing at all, 'calm' fights nobody, 'fear' runs from
+    options.heldFrom, 'frenzy' goes for whoever is nearest, its friends too, and
+    'command' has it fight for options.heldFrom (UNDER COMMAND, above).
+  */
+  const casting=options && options.casting || null,KEEPS_OFF=350,CAST_WAIT=6000;
+  const heldBy=options && options.heldBy || (()=>''),heldFrom=options && options.heldFrom || (()=>0);
+  // One step away from whoever is close, still facing them: a triangle
+  // beside its own that is further off and that it can see them from.
+  function stepBack(a,from) {
+    const d=distance(a.pos,from);
+    const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,a.state) && passable(a,l.node) &&
+      withinCell(a,l.node.center) && distance(standAt(a,l.node.center),from)>d+20)
+      .sort((p,q)=>distance(q.node.center,from)-distance(p.node.center,from));
+    if(!links.length) return false;
+    a.path=[standAt(a,links[0].middle),standAt(a,links[0].node.center)];
+    return true;
+  }
+  function nearestTo(a) {
+    let target=0,targetState=null,best=SIGHT;
+    for(const [id,h] of humans) {
+      const d=h.cellOrWorld===a.cell && !h.isDown ? distance(h.pos,a.pos) : Infinity;
+      if(d<best) {target=id;targetState=h;best=d;}
+    }
+    const x=Math.floor(a.pos[0]/512),y=Math.floor(a.pos[1]/512);
+    for(let dx=-2;dx<=2;dx++) for(let dy=-2;dy<=2;dy++) for(const id of npcTiles.get(a.cell+':'+(x+dx)+':'+(y+dy)) || []) {
+      const b=actors.get(id);
+      if(!b || b===a || b.state.isDead || b.state.isDisabled || b.policy && b.policy.docile) continue;
+      const d=distance(b.pos,a.pos);
+      if(d<best) {target=id;targetState=b.state;best=d;}
+    }
+    return {target,targetState};
+  }
+  // A blow it took since the last step, from the engine's memory of it.
+  function tookBlow(a,s,at) {
+    if(!s.combatTarget) return false;
+    const when=at-(s.combatTargetAge || 0);
+    if(a.blowBy===s.combatTarget && when<=a.blowAt+200) return false;
+    a.blowBy=s.combatTarget;a.blowAt=when;
+    return true;
+  }
+  // What a fight kept, let go when it ends.
+  function calmDown(a) {
+    lowerGuard(a);hiding.delete(a.id);
+    a.called=false;a.cornered=false;a.moves=null;a.next='swing';a.offSince=0;a.hold=null;a.castUntil=0;a.castAt=0;a.castFrom=0;a.awareOf=0;
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
     if(population&&population.worldNpcState)population.worldNpcState(a.id,s,()=>!stopped);
-    if(s.isStaggered) {endShopIdle(a);return;}
+    if(s.isStaggered) {endShopIdle(a);a.guardUntil=0;return;}
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
     // How fast it wanders, and how fast it chases or flees: its race's walk
@@ -126258,16 +127003,28 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
       throw new Error('Invalid NPC movement speeds');
     // A summoned creature (#9538): whose side it is on, and its caster now.
-    const summon=a.policy && a.policy.summon;
-    const caster=summon ? humans.get(summon.caster) : null;
+    // One under command is that person's creature (#10588); a pet never is.
+    const kept=s.isDead ? '' : heldBy(a.id),by=kept==='command' && !(a.policy && a.policy.docile) ? heldFrom(a.id) : 0;
+    const spell=kept==='command' ? '' : kept;
+    command(a,by && !actors.has(by) ? by : 0,at);
+    const summon=summonOf(a);
+    const caster=summon ? casterOf(summon) : null;
     if(s.isDead || s.isDisabled || s.immobile) {
       if(s.isDead || s.isDisabled) a.shopIdle=false;
       else endShopIdle(a);
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
-      a.paused=true;a.path=[];a.target=0;return;
+      a.paused=true;a.path=[];a.target=0;
+      if(s.isDead) {calmDown(a);a.running=false;a.search=null;a.boss=null;}
+      return;
     }
-    const owner=a.policy && a.policy.follow ? ownerOf(a) : null;
-    if(a.policy && a.policy.follow && !owner) {halt(a);return;}
+    // Frozen, it stands as it is until that is over (#10552).
+    if(spell==='frozen') {
+      if(!a.frozen) {a.frozen=true;endShopIdle(a);lowerGuard(a);nativeCall('updateNpcMovement',a.id,a.pos.slice(),s.rot,0);}
+      return;
+    }
+    a.frozen=false;
+    const owner=follows(a) ? ownerOf(a) : null;
+    if(follows(a) && !owner) {halt(a);return;}
     a.paused=false;
     // Another cell than its home's is never walked out of. Outside the home
     // circle in its own cell is a fight that carried it there, or the walk
@@ -126294,7 +127051,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(s.cellOrWorld!==a.cell || distance(s.pos,a.pos)>2) {
       const bank=ensureBank(s.cellOrWorld,s.pos);wake();
       const node=bank.ready && locate(bank,s.pos,s);
-      if(!node && owner) {
+      if(!node && owner && !a.command) {
         // A pet set down beside its owner where no navmesh is read yet, or
         // none is under their feet: it stands, and goes to them again once
         // they have moved on (#8109).
@@ -126309,6 +127066,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     setDown(a,s);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
+    const shotAt=a.mode==='combat' ? a.target : 0;
     if(owner && !followPlan(a,s,owner)) return;
     /*
       HOSTILITY STARTS A FIGHT OR A FLIGHT; IT DOES NOT HOLD ONE (#8641,
@@ -126329,14 +127087,32 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false,facing=null;
-    const docile=!!(a.policy && a.policy.docile),quiet=!!(a.policy && a.policy.quiet);
-    if(docile) {
+    let target=0,targetState=null,retaliation=false,engaged=false,facing=null,backing=false;
+    const docile=!!(a.policy && a.policy.docile),blow=!docile && tookBlow(a,s,at);
+    // Somebody down is out of the fight (#10522), so a blow they landed
+    // before is answered no more, and whoever else is there is fought.
+    const there=id=>humans.has(id) ? !humans.get(id).isDown : actors.has(id);
+    const held=a.hold && at<a.hold.until && there(a.hold.id) ? a.hold.id : 0;
+    // A blow from before it lost whoever struck it is over with (#10552), and
+    // so is one struck under a command that has begun or ended (#10588).
+    const striker=actors.get(s.combatTarget);
+    const answers=s.combatTarget && s.combatTarget!==(summon && summon.caster) && there(s.combatTarget) &&
+      !oneSide(a,s.combatTarget) && !(a.lostAt>=a.blowAt) && !(striker && striker.freedAt>=a.blowAt) ? s.combatTarget : 0;
+    if(docile || spell==='calm') {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
+      // Nor has anybody a spell calmed.
+    } else if(a.running) {
+      // It runs, whoever is there (#10552).
+    } else if(spell==='fear' && there(heldFrom(a.id))) {
+      target=heldFrom(a.id);
+      retaliation=true;
+      targetState=humans.get(target) || actors.get(target).state;
+    } else if(spell==='frenzy') {
+      retaliation=true;
+      ({target,targetState}=nearestTo(a));
     // A summon never turns on its caster, whatever blow it took (#9538).
-    } else if(s.combatTarget && s.combatTarget!==(summon && summon.caster) &&
-        (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
-      target=s.combatTarget;
+    } else if(held || answers) {
+      target=held || answers;
       retaliation=true;
       targetState=humans.get(target) || actors.get(target).state;
     } else if(a.engaged && a.engaged===a.target && (humans.has(a.target) || actors.has(a.target))) {
@@ -126349,7 +127125,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       let best=Infinity;
       for(const [id,h] of humans) {
         const d=h.cellOrWorld===a.cell ? distance(h.pos,a.pos) : Infinity;
-        if(d<best && !h.isDown && hostile(s,h,d) && !spares(a,id) && (!quiet || notices(a,id,h))) {target=id;targetState=h;best=d;}
+        if(d<best && !h.isDown && hostile(s,h,d) && !spares(a,id) && notices(a,id,h)) {target=id;targetState=h;best=d;}
       }
       // NPC combat uses the same spatial index when nobody is connected.
       // Inspect a bounded local sample rather than comparing the full cast.
@@ -126361,7 +127137,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           const other=actors.get(id);
           if(!other || other.state.isDead || other.state.isDisabled) continue;
           // Nobody's prey: a pet, or a stray waiting to be tamed (#8109).
-          if(other.policy && other.policy.docile) continue;
+          if(other.policy && other.policy.docile || oneSide(a,id)) continue;
           // One world event's members are one side (#10494): necromancers
           // stand among draugr, and cultists of Peryite among both.
           if(other.policy && a.policy && a.policy.side && a.policy.side===other.policy.side) continue;
@@ -126380,14 +127156,30 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // 1,536, stood still until it died. A fight still only starts inside the
     // circle: what it guards is its home.
     const fighting=retaliation || a.mode==='combat' && a.target===target;
-    const room=fighting ? withinCell : withinHome;
+    const room=fighting || a.command ? withinCell : withinHome;
+    // stays: it would start this fight itself, so it goes on with it when the
+    // engine has forgotten the blow it answers.
+    let seen=true,lost=null,stays=false;
     if(targetState) {
-      let lost=lostTarget(a,targetState,room);
-      if(!lost && quiet && targetState.isHuman) {
-        if(!engaged) a.awareAt=at;
-        else lost=lostThem(a,target,targetState,at);
+      let over=lostTarget(a,targetState,room);
+      if(!over && targetState.isHuman && !summon && !spell) {
+        // Just noticed, just struck, or hidden from somebody it can't reach:
+        // it knows where they are. Else it has to see or hear them.
+        if(!engaged && !retaliation || blow && answers===target || a.awareOf!==target || a.mode==='cover' ||
+            notices(a,target,targetState,true)) a.awareAt=at;
+        a.awareOf=target;seen=a.awareAt===at;
+        if(!seen && (unseen(target) || at-a.awareAt>LOSE)) {
+          over=true;a.lostAt=at;
+          if(s.confidence!==0 && a.lastSeen) lost={pos:a.lastSeen,until:0,went:false};
+        }
       }
-      if(lost) {target=0;targetState=null;}
+      // An enemy's creature that sees nobody goes where its caster last did.
+      const master=summon && !retaliation ? actors.get(summon.caster) : null;
+      if(!over && targetState.isHuman && master && master.target===target) {
+        seen=notices(a,target,targetState,true) || master.awareAt===master.last;
+        if(!seen && master.lastSeen) a.lastSeen=master.lastSeen.slice();
+      }
+      if(over) {target=0;targetState=null;}
     }
     if(targetState) {
       try {
@@ -126397,8 +127189,27 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           !retaliation && !summon && (spares(a,target) || !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged))) {
           target=0;targetState=null;
         }
-        else targetState=live;
+        else {
+          stays=retaliation && !spell && !summon && !spares(a,target) && hostile(s,liveSide(target,live),0);
+          targetState=live;
+          if(seen) a.lastSeen=live.pos.slice();
+          // Out of its sight, it goes to where it last saw them (#10552).
+          else targetState.pos=a.lastSeen.slice();
+        }
       } catch(e) {target=0;targetState=null;}
+    }
+    if(targetState && targetState.isHuman && !summon && !spell) {
+      if(blow && answers===target && !a.called) {a.called=true;callFriends(a,target,a.lastSeen,at,CALLED_MOST);}
+      if(wantsAway(a,s,at)) {
+        a.running=true;a.path=[];a.search=null;lowerGuard(a);hiding.delete(a.id);
+      }
+    }
+    if(a.running && !docile && !spell) {
+      if(runAway(a)) {
+        target=0;targetState=null;a.mode='flee';a.target=0;
+        // Taken out of the world by options.gone.
+        if(!a.running) {a.path=[];return;}
+      }
     }
     if(targetState) {
       // A shared edge may fit both reciprocal triangles. Prefer the current
@@ -126414,7 +127225,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // pathTo looks at no more than 128 triangles: on navmesh 50 units
       // across, a fox with an attack radius of 500 never fled a person 400
       // away, and wandered around them instead.
-      const flee=s.confidence===0;
+      const flee=s.confidence===0 && !a.command || spell==='fear';
       const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
       /*
@@ -126424,27 +127235,66 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         2026 the server had no shot at all, so an archer ran up to whoever it
         fought and hit them with its bow. Now it stands, faces them and
         shoots while it has a clear shot, and the engine says how long each
-        shot keeps it busy. Within reach of a blow it uses the bow as before.
+        shot keeps it busy. Within reach of a blow it takes the blade it
+        carries (s.spareBlade), and with none uses the bow as before.
       */
-      const shooting=!flee && a.mode==='combat' && a.target===target && at<a.shotUntil;
+      const shooting=!flee && shotAt===target && at<a.shotUntil;
       const far=distance(a.pos,targetState.pos);
-      const shoots=shooting || !flee && s.shotRange>0 && far>attackDistance && far<=s.shotRange && tn &&
-        clearShot(a,tn,targetState.pos);
-      const route=!shoots && (flee || tn && reachable && pathTo(a,tn,destination,room));
-      if(shoots) {
+      const toward=Math.atan2(targetState.pos[0]-a.pos[0],targetState.pos[1]-a.pos[1])*180/Math.PI;
+      // Somebody on a rock stands off the navmesh: a shot or a spell goes to
+      // them wherever they are in view (#10552).
+      let clear;
+      const inTheOpen=()=>{
+        if(clear===undefined) {
+          const floor=!tn && targetState.isHuman && floorOf(a,humans.get(target) || targetState);
+          clear=seen && !flee && (tn ? clearShot(a,tn,targetState.pos) : !!floor && inView(a,floor));
+        }
+        return clear;
+      };
+      const shoots=shooting || seen && !flee && s.shotRange>0 && far>attackDistance && far<=s.shotRange && inTheOpen();
+      // What spells it has, before a blow or a shot of its own (#10552).
+      const carries=!flee && casting && !shooting ? casting.rangeOf(a.id) : 0;
+      let casts=carries>0 && at<a.castUntil;
+      if(carries>0 && !casts && !(s.swingEndsIn>0)) {
+        const busy=casting.act(a.id,target,{distance:far,clear:seen && far<=carries && inTheOpen(),seen,health:healthOf(a.id),
+          tier:s.difficultyTier || 0,get friends() {return kinNear(a,CALL).length;},sinceCast:a.castAt ? at-a.castAt : Infinity,sinceHurt:a.blowAt ? at-a.blowAt : Infinity});
+        if(busy>0) {a.castAt=at;a.castUntil=at+busy;casts=true;}
+      }
+      const begins=!flee && humans.has(target) && !((a.mode==='combat' || a.mode==='cover') && a.target===target);
+      const route=!shoots && !casts && (flee || tn && reachable && wayTo(a,tn,destination,room,at));
+      // Its bow again (s.spareShotRange is what the one in its pack carries)
+      // once they are further off than it could run in the time the bow takes
+      // to come out, or stand where it can't get to. Nearer than that the
+      // blade is on them sooner than an arrow would be.
+      const takesBow=!shoots && !casts && seen && !flee && s.spareShotRange>0 && far>attackDistance && far<=s.spareShotRange &&
+        (!route || far>attackDistance+s.runSpeed*BOW_OUT/1000) && inTheOpen();
+      if(shoots || casts) {
         if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
-        a.mode='combat';a.target=target;a.path=[];
-        facing=Math.atan2(targetState.pos[0]-a.pos[0],targetState.pos[1]-a.pos[1])*180/Math.PI;
-        if(!shooting) {
+        a.mode='combat';a.target=target;a.path=[];a.offSince=0;lowerGuard(a);
+        facing=toward;
+        if(!shooting && !casts) {
           const busy=nativeCall('serverNpcShoot',a.id,target);
           if(busy>0) {a.shotUntil=at+busy;shots++;}
         }
-      } else if(route) {
+      } else if(carries>0 && far<=carries && at-Math.max(a.castAt || 0,a.castFrom || (a.castFrom=at))<CAST_WAIT && inTheOpen()) {
+        // Between two spells a mage keeps off, and stands its ground where it
+        // has a clear cast; it strikes only at who is within its reach. With
+        // nothing to cast for CAST_WAIT it fights as anybody else.
         if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
-        const begins=!flee && humans.has(target) && !(a.mode==='combat' && a.target===target);
+        if(a.mode!=='combat' || a.target!==target || !a.backs) a.path=[];
+        a.mode='combat';a.target=target;a.offSince=0;facing=toward;
+        a.backs=!!a.path.length || far<KEEPS_OFF && stepBack(a,targetState.pos);
+        backing=a.backs;
+        if(!backing && far<=attackDistance) fightOn(a,s,target,targetState,at);
+      } else if(takesBow) {
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
+        a.mode='combat';a.target=target;a.path=[];a.offSince=0;lowerGuard(a);
+        facing=toward;
+        nativeCall('serverNpcSwapWeapon',a.id);
+      } else if(route) {
+        a.offSince=0;
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
         a.mode=flee ? 'flee' : 'combat';a.target=target;
-        // Somebody was seen (#10494): the world events block says what that means.
-        if(begins && a.policy && a.policy.side && fightBegan) fightBegan(a.id,target);
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
           const farther = p => distance(p, targetState.pos) > threatDistance + 0.01;
@@ -126472,26 +127322,52 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           // neither moved nor attacked for the whole two minutes).
           const ahead=route.slice();
           while(ahead.length && distance(a.pos,aim(ahead[0]))<0.01) ahead.shift();
-          if(!ahead.length || a.node===tn && distance(a.pos,targetState.pos)<=attackDistance) {
-            a.path=[];
-            if(nativeCall('serverNpcAttack',a.id,target)) attacks++;
-          } else a.path=ahead;
+          const arrived=!ahead.length || a.node===tn && far<=attackDistance;
+          a.path=arrived ? [] : ahead;
+          // There, with nobody to see: it looks about it until it has lost
+          // them or sees them again.
+          if(arrived) facing=toward;
+          const boss=!a.command && a.policy && (a.policy.boss || bossToo(a.id)) && (s.difficultyTier || 0)>=NPC_BOSS_FROM && targetState.isHuman && seen;
+          if(arrived && seen && s.spareBlade) nativeCall('serverNpcSwapWeapon',a.id);
+          else if(boss && bossMoves.act(a,s,target,{at,health:healthOf(a.id),arrived,moves:movesOf(a)})) {a.path=[];facing=toward;}
+          else if(!arrived) lowerGuard(a);
+          else if(seen) fightOn(a,s,target,targetState,at);
         }
+      } else if(targetState.isHuman && !summon && !spell && s.meleeReach>0) {
+        if(a.shopIdle) {endShopIdle(a);a.dwell=0;}
+        lowerGuard(a);
+        if(a.mode!=='cover') {a.mode='combat';a.path=[];}
+        a.target=target;
+        takeCover(a,at,floorOf(a,humans.get(target) || targetState));
+        if(!a.path.length) facing=toward;
       } else {
         target=0;targetState=null;
       }
+      // Somebody was seen (#10494), whether it starts with a blow, a shot or a
+      // spell: the world events block says what that means.
+      if(targetState && begins && a.policy && a.policy.side && fightBegan) fightBegan(a.id,target);
     }
-    a.engaged=targetState && !retaliation ? target : 0;
-    if(!targetState && !owner) {
-      if(a.target) {a.path=[];a.dwell=0;}
+    if(targetState) a.search=null;
+    // Behind cover it holds on to whoever it hides from, though their blow is
+    // long ago and it sees them no more.
+    a.engaged=targetState && (!retaliation || stays || a.mode==='cover' && !spell) ? target : 0;
+    if(!targetState && owner) lowerGuard(a);
+    // An archer goes about with its bow, and begins the next fight with it.
+    if(!targetState && s.spareShotRange>0) nativeCall('serverNpcSwapWeapon',a.id);
+    if(!targetState && !owner && !a.running) {
+      if(a.target) {a.path=[];a.dwell=0;calmDown(a);}
+      if(lost) a.search=lost;
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
-      if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
       a.target=0;
+      if(a.search && !docile && spell!=='calm' && lookFor(a,at)) a.mode='search';
+      else if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
       // A summon has no home of its own: withinHome holds wherever it is,
       // and the next step's followPlan takes it back to its caster (#9538).
-      if(!withinHome(a,a.pos)) {
+      if(a.search) {
+        // It looks for them, wherever that takes it in its cell.
+      } else if(!withinHome(a,a.pos)) {
         // A fight that carried it out of its home circle ends with the walk
         // back (#8985), the way the game's own actors go back to where they
         // were after one.
@@ -126508,7 +127384,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
     let pos=a.pos.slice(),speed=0;
-    const pace=a.mode==='ambient' || a.mode==='return' || a.mode==='follow' && !a.hurry ? s.walkSpeed : s.runSpeed;
+    const pace=a.mode==='ambient' || a.mode==='return' || a.mode==='follow' && !a.hurry || a.mode==='search' && a.search.until || backing ?
+      s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
       const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
@@ -126524,8 +127401,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       (s.swims || Math.abs(pos[2]-npcSurface(n,pos)-a.lift)<2));
     // A swimmer keeps its height over the bed, never above its depth.
     if(node && s.swims) pos[2]=Math.min(npcSurface(node,pos)+a.lift,s.swimTop);
-    // Only a fight or the walk back after one leaves the home circle (#8985).
-    if(!(a.mode==='combat' || a.mode==='return' ? withinCell(a,pos) : withinHome(a,pos)))
+    // Only a fight, what comes of one or the walk back after it leaves the
+    // home circle (#8985, #10552).
+    if(!(a.command || a.mode!=='ambient' && a.mode!=='follow' ? withinCell(a,pos) : withinHome(a,pos)))
       throw new Error('Movement would leave the home leash');
     if(!node || (node!==a.node && !a.node.links.some(l=>l.node===node))) {
       throw new Error('Movement crossed an unverified navigation edge');
@@ -126534,7 +127412,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let rot=speed ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : facing!==null ? [0,0,facing] : s.rot;
     if(!speed && a.mode==='ambient' && a.policy && Number.isFinite(a.policy.work?.facing) && atPost(a,pos))
       rot=[0,0,a.policy.work.facing];
-    nativeCall('updateNpcMovement',a.id,pos,rot,speed);
+    if(speed && backing && facing!==null) {
+      // Backwards, facing whoever it keeps off.
+      const turn=((rot[2]-facing)%360+360)%360;
+      nativeCall('updateNpcMovement',a.id,pos,[0,0,facing],speed,turn);
+    } else nativeCall('updateNpcMovement',a.id,pos,rot,speed);
     if(!speed && a.mode==='ambient' && a.dwell>at && a.sequence%3===0 &&
         a.shopPause!==a.dwell && !s.isWeapDrawn && near.has(a.id) && atWork(a,at) && atPost(a,pos) &&
         typeof api.playNpcIdle==='function') {
@@ -126581,15 +127463,27 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       step(id,a.mode==='ambient' ? UNSEEN_EVERY : SEEN_STEP);moves++;background++;
       if(actors.get(id)===a) queue(a,now()+(a.mode==='ambient' ? UNSEEN_EVERY : BUSY_EVERY));
     }
-    if(now()-lastReport>=60000) {
-      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground; '+
-        moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+shots+' shots, '+navigation.pending()+' mesh jobs pending; '+
-        'background work continues without connections');
-      const merchantStatus=population && population.merchantStats && population.merchantStats();
-      if(merchantStatus) report('NPC merchant purses: '+merchantStatus.verified+'/'+merchantStatus.catalogue+
-        ' verified; '+merchantStatus.initialized+' first-time purses; '+((globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady())?'native transfer present':'native transfer absent'));
-      moved=0;background=0;attacks=0;shots=0;lastReport=now();
-    }
+    if(now()-lastReport>=60000) {checkPurses();lastReport=now();}
+  }
+  // Looked at once a minute, and said only when it stops being well, differs
+  // from what was last said, or is well again (#10742).
+  let pursesSaid='';
+  function checkPurses() {
+    const p=population && population.merchantStats && population.merchantStats();
+    if(!p) return;
+    const native=!!(globalThis.__thornswoodMerchantTrade&&globalThis.__thornswoodMerchantTrade.nativeReady());
+    const well=native && p.verified===p.catalogue;
+    const line='NPC merchant purses: '+p.verified+'/'+p.catalogue+' verified; '+p.initialized+' first-time purses; '+(native ? 'native transfer present' : 'native transfer absent');
+    if(well ? pursesSaid : line!==pursesSaid) report(line);
+    pursesSaid=well ? '' : line;
+  }
+  // The NPCs' part of the server's own line (small-helpers.ts): how they
+  // stand now, and what they did since it was last asked for.
+  function activity() {
+    const line=owned.size+' owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground, '+
+      moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+shots+' shots, '+navigation.pending()+' mesh jobs pending';
+    moved=0;background=0;attacks=0;shots=0;
+    return line;
   }
   function nearTick() {
     armed.delete(nearTick);
@@ -126656,7 +127550,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function idle(id) {
     const a=actors.get(id);
     if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
-    actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);
+    actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);hiding.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;
       if(entryId===id) list.splice(i,1);
@@ -126706,7 +127600,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return true;
   }
-  return {stop,start,enroll,forget,handover,hostileTo,follow,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
+  return {stop,start,enroll,forget,handover,hostileTo,follow,activity,hold,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
     mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),cell:a.cell,arrivals:a.arrivals||0,
     triangle:a.node.index,mesh:a.node.mesh,lastUpdate:a.last,paused:!!a.paused};},
     getStatus:()=>({loaded,controlled:owned.size,active:actors.size,unavailable:failed,held:held.size+searching.length,
@@ -133678,6 +134572,163 @@ function questItemBlocked(baseId) {
   if (typeof g.__thornswoodRelease === 'function') g.__thornswoodRelease('event prayers', release);
 })();
 // ==== end thornswood event crash prayer ====
+// ==== thornswood npc fight world ====
+/*
+  WHAT AN ENEMY'S FIGHT ASKS THE REST OF THE SERVER (#10552, #10553).
+
+  npc-server-runtime.ts decides what an enemy does; it knows the floor, the
+  doors and who stands where, and nothing else of the world. This block has
+  the rest, and npc-server-startup.ts hands it over as the runtime's options:
+
+    stealth   whether somebody is crouched, what their points in Sneak leave
+              of an enemy's sight and hearing then, and the light they are in
+    gone      a bandit that ran and got away is taken out of the world
+    raise     one of a boss's dead stands up again
+    party     whether two people are in one party (social.ts)
+    throwDown, bossToo, casting, heldBy, heldFrom, unseen, sight
+              the combat, omen and magic blocks' answers, where they are
+              loaded
+
+  LIGHT (Patrick, 27 Dec 2026, "real sight and hearing": walls, light, which
+  way it faces, crouching and points in Sneak). It is a share of the distance
+  an enemy sees: 1 in daylight and in a lit room, NIGHT out of doors at night
+  (the same hours the cold goes by, needs.ts) and down to DARK in a room
+  with next to no light of its own. A room's light is its record's ambient
+  colour (XCLL), or its lighting template's where the record says it takes
+  that one. LIT_FROM and LIT_TO are where the light starts and stops counting:
+  half of Skyrim's 590 rooms measure 47 or more, and a cave 23 to 36. The
+  lamps standing in a room are not counted, but for one thing:
+  a place whose lamps are all out (dungeon-omens.ts) is dark. Somebody who
+  carries a torch is in full light wherever they are.
+
+  ONE THAT GOT AWAY (Patrick, 27 Dec 2026: "One that got away counts as
+  beaten for the dungeon") is switched off and then dies, with nobody as its
+  killer: it goes through the same mp.onDeath as any other, so the dungeon and
+  the Legend count it and it comes back by its own time. Nobody is paid for
+  it and nobody can search it, because it is not there. GONE marks it, and
+  stood() below switches it on again as it comes back (mp.onRespawn).
+
+  ONE THAT A BOSS RAISES stands up where it fell, at half its health, through
+  the same mp.onRespawn; that asks isRaising() first, because a dungeon keeps
+  its dead down. What was found on its body is not rolled again: the loot
+  record stays, emptied or not, for when it falls again.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var GONE = 'private.thornswoodNpcGone';
+  var NIGHT = 0.6, DARK = 0.5, LIT_FROM = 10, LIT_TO = 45;
+  // XCLL: where the inherit flags are, and the one for the ambient colour.
+  var INHERITS_AT = 88, INHERITS_AMBIENT = 1;
+  var roomLight = {}, torches = {}, raising = 0;
+
+  function recordOf(id) {
+    var found = id ? mp.lookupEspmRecordById(id) : null;
+    return found && found.record ? found : null;
+  }
+  function fieldOf(found, type) {
+    var field = (found.record.fields || []).filter(function (f) { return f.type === type; })[0];
+    return field ? Buffer.from(field.data) : null;
+  }
+  // How bright a colour is to the eye, 0 to 255.
+  function brightness(b) { return 0.3 * b[0] + 0.59 * b[1] + 0.11 * b[2]; }
+  function lightOfRoom(cell) {
+    if (Object.prototype.hasOwnProperty.call(roomLight, cell)) { return roomLight[cell]; }
+    var found = recordOf(mp.getIdFromDesc(cell)), own = found && fieldOf(found, 'XCLL'), light = 1;
+    if (found) {
+      var from = own, template = fieldOf(found, 'LTMP');
+      var inherits = !own || own.length >= INHERITS_AT + 4 && (own.readUInt32LE(INHERITS_AT) & INHERITS_AMBIENT);
+      if (inherits && template && template.length >= 4 && template.readUInt32LE(0)) {
+        var other = recordOf(found.toGlobalRecordId(template.readUInt32LE(0)));
+        from = other && fieldOf(other, 'DATA') || own;
+      }
+      if (from && from.length >= 3) {
+        light = Math.max(DARK, Math.min(1, DARK + (1 - DARK) * (brightness(from) - LIT_FROM) / (LIT_TO - LIT_FROM)));
+      }
+    }
+    roomLight[cell] = light;
+    return light;
+  }
+  function night(now) {
+    var hour = (now % 86400000) / 3600000, weather = g.__thornswoodNeeds.NEEDS.weather;
+    return hour < weather.nightUntil || hour >= weather.nightFrom;
+  }
+  function isTorch(baseId) {
+    if (!Object.prototype.hasOwnProperty.call(torches, baseId)) {
+      var found = recordOf(baseId);
+      torches[baseId] = !!found && found.record.type === 'LIGH';
+    }
+    return torches[baseId];
+  }
+  function carriesTorch(id) {
+    var worn = mp.get(id, 'equipment');
+    return ((worn && worn.inv && worn.inv.entries) || []).some(function (e) {
+      return (e.worn || e.wornLeft) && isTorch(e.baseId);
+    });
+  }
+  function lightOn(id, now) {
+    var cell = String(mp.get(id, 'worldOrCellDesc') || ''), omens = g.__thornswoodDungeonOmens;
+    var light = WORLDSPACES.has(cell) ? night(now) ? NIGHT : 1 : omens && omens.isDark(cell) ? DARK : lightOfRoom(cell);
+    return light < 1 && carriesTorch(id) ? 1 : light;
+  }
+  // Points in Sneak: 5 in 100 less a point (progression.ts). quiet: Light Step,
+  // Sneak filled, whose steps nobody hears while they crouch (#9823).
+  function stealthOf(id) {
+    var crouched = mp.callPapyrusFunction('method', 'Actor', 'IsSneaking', { type: 'form', desc: mp.getDescFromId(id) }, []) === true;
+    var adds = crouched && mp.get(id, 'valueAdds') || {}, perks = g.__thornswoodPerks;
+    return { crouched: crouched, quiet: crouched && !!perks && perks.holds(id, 'lightstep') === true,
+              ease: Math.max(0.25, 1 - (Number(adds.SneakMod) || 0) / 100), light: lightOn(id, Date.now()) };
+  }
+
+  function gone(id) {
+    mp.set(id, GONE, true);
+    mp.set(id, 'isDisabled', true);
+    mp.set(id, 'isDead', true);
+  }
+  function isGone(id) { return mp.get(id, GONE) === true; }
+  // Called as an NPC comes back to life, before anything else of it.
+  function stood(id) {
+    if (!isGone(id)) { return; }
+    mp.set(id, GONE, null);
+    mp.set(id, 'isDisabled', false);
+  }
+  function raise(id) {
+    raising = id;
+    try { mp.set(id, 'isDead', false); } finally { raising = 0; }
+    if (mp.get(id, 'isDead') !== false) { return false; }
+    var had = mp.get(id, 'percentages') || {};
+    mp.set(id, 'percentages', { health: 0.5, magicka: had.magicka === undefined ? 1 : had.magicka, stamina: had.stamina === undefined ? 1 : had.stamina });
+    return true;
+  }
+
+  function magic() { return g.__thornswoodNpcMagic || null; }
+  g.__thornswoodNpcFight = {
+    GONE: GONE, isGone: isGone, stood: stood, isRaising: function (id) { return raising === id; }, lightOfRoom: lightOfRoom,
+    options: {
+      stealth: stealthOf, gone: gone, raise: raise,
+      party: function (one, other) {
+        var social = g.__thornswoodSocial, theirs = social ? social.profileOf(other) : 0;
+        var p = theirs ? social.partyOf(social.profileOf(one)) : null;
+        return !!p && p.members.indexOf(theirs) !== -1;
+      },
+      throwDown: function (id, by) { var b = g.__thornswoodBlows; return !!b && b.throwDown(id, by) === true; },
+      bossToo: function (id) { var o = g.__thornswoodDungeonOmens; return !!o && !!o.bossOf(id); },
+      casting: {
+        rangeOf: function (id) { var m = magic(); return m ? m.rangeOf(id) : 0; },
+        act: function (id, target, info) { var m = magic(); return m ? m.act(id, target, info) : 0; }
+      },
+      heldBy: function (id) { var m = magic(); return m ? m.heldBy(id) : ''; },
+      heldFrom: function (id) { var m = magic(); return m ? m.heldFrom(id) : 0; },
+      unseen: function (id) { var m = magic(); return !!m && m.unseen(id) === true; },
+      sight: function (id) { var m = magic(); return m ? m.sight(id) : 1; }
+    }
+  };
+  // The combat blocks say here which blow of a person's was a Bulwark's.
+  g.__thornswoodNpcHold = {
+    hit: function (npcId, personId) { var r = g.__thornswoodNpcRuntime; return !!r && r.hold(npcId, personId); }
+  };
+})();
+// ==== end thornswood npc fight world ====
 // NPC SERVER STARTUP BEGIN
 (function () {
 const owner={};
@@ -133714,20 +134765,13 @@ function carryKey(populationData) {
     .update(JSON.stringify(populationData)).update(JSON.stringify(quietRooms)).update(patrolSettings).digest('hex');
 }
 // Every room of a dungeon made for stealth (dungeon-tiers.json, a place's
-// quiet), its tier copies' too: its enemies walk rounds and have to notice
-// somebody before they fight (the runtime's notices).
+// quiet), its tier copies' too: most of its enemies walk rounds (roundOf, in
+// the population policy).
 const quietRooms={};
 ((globalThis.__thornswoodDungeonLoot || {}).TIER_PLACES || []).filter(place=>place.quiet===true).forEach(place=>{
   const rooms=place.cells.concat(...Object.values(place.copies || {}).map(copy=>Object.values(copy.cells)));
   rooms.forEach(room=>{quietRooms[String(room).toLowerCase()]=true;});
 });
-// Whether somebody is crouched, and how much of an enemy's sight and hearing
-// their points in Sneak leave it then: 5 in 100 less a point (progression.ts).
-function stealthOf(id) {
-  const crouched=mp.callPapyrusFunction('method','Actor','IsSneaking',{type:'form',desc:mp.getDescFromId(id)},[])===true;
-  const adds=crouched && mp.get(id,'valueAdds') || {};
-  return {crouched,ease:Math.max(0.25,1-(Number(adds.SneakMod) || 0)/100)};
-}
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
 try {
@@ -133844,9 +134888,10 @@ try {
     runtime = startSharedNpcServerRuntime(
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
       Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
-        stealth:stealthOf,
         // #10494: a member of a world event starts a fight with a person.
         fightBegan:(id,person)=>{const events=globalThis.__thornswoodWorldEvents;if(events && events.fightBegan) events.fightBegan(id,person);},
+        // What a fight asks of the rest of the server (npc-fight-world.ts).
+        ...globalThis.__thornswoodNpcFight.options,
         // How Skyrim places a gate, for one the server has not moved (#9536).
         startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
     ready();
@@ -133978,8 +135023,9 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   (npc-server-runtime.ts, "SUMMONS"). It is sent away (removeSpawned) when
   its time is up, when it dies, when its caster casts another, falls, or
   leaves, and is moved beside its caster when its caster goes through a
-  door or further than its leash, as the game's own summon follows. One a caster:
-  the game's own limit without its Twin Souls perk, which nobody here holds.
+  door or further than its leash, as the game's own summon follows. One a
+  caster, the game's own limit, and two for somebody who holds Binder, the
+  skill tree's perk (#9823). The oldest goes when another is called.
 
   CREATURES AN EFFECT'S SCRIPT PLACES (#9889). Some effects name no creature
   because their script makes it: Odin's Simulacrum copies whoever it hits,
@@ -134012,6 +135058,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   var MARK = 'thornswoodNpcSummon';
   // Set down this far in front of the caster, turned to face them.
   var AHEAD = 100;
+  // And a second one this far to the right of the first.
+  var ASIDE = 120;
   // Further than this from its caster in the same place, it is moved
   // beside them: the population's SUMMON_LEASH, less a step.
   var TOO_FAR = 1900;
@@ -134019,10 +135067,11 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   // usual minute.
   var USUAL_SECONDS = 60;
 
-  // caster id -> { id, creature, until (ms), cell }. On globalThis, so a
-  // gamemode reload keeps the summons standing and still sends them away.
-  var byCaster = g.__thornswoodSummonsByCaster || new Map();
-  g.__thornswoodSummonsByCaster = byCaster;
+  // creature id -> { id, caster, creature, side, until (ms), cell }, the
+  // oldest first. On globalThis, so a gamemode reload keeps the summons
+  // standing and still sends them away.
+  var called = g.__thornswoodSummonsCalled || new Map();
+  g.__thornswoodSummonsCalled = called;
   // What effects' scripts placed (#9889): creature id -> { id, caster, owned
   // (its caster was here to have it), until (ms) }. Kept through a reload the same way.
   var placed = g.__thornswoodSummonsPlaced || new Map();
@@ -134099,23 +135148,28 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     } catch (e) { return null; }
   }
 
-  function dismiss(casterId, why) {
-    var s = byCaster.get(casterId);
-    if (!s) { return; }
-    byCaster.delete(casterId);
-    if (!removeSpawned(s.id)) {
-      slog('the creature', hex(s.id), 'of', hex(casterId), 'could not be sent away (' + why + '); the log above says why');
-      return;
-    }
-    slog('sent away', hex(s.id), 'of', hex(casterId) + ':', why);
+  /** What this caster called and still has, the oldest first. */
+  function calledBy(casterId) {
+    var out = [];
+    called.forEach(function (s) { if (s.caster === casterId) { out.push(s); } });
+    return out;
   }
 
-  /** Where a summon stands beside its caster: in front of them, facing them. */
-  function besideOf(at) {
-    var turn = at.facing / 180 * Math.PI;
+  /** How many creatures this caster can have at once: two with Binder. */
+  function mostOf(casterId) {
+    var perks = g.__thornswoodPerks;
+    return perks && perks.holds(casterId, 'binder') ? 2 : 1;
+  }
+
+  /**
+    Where a summon stands beside its caster: in front of them, facing them.
+    side is 0 for the first and 1 for the second, to its right.
+  */
+  function besideOf(at, side) {
+    var turn = at.facing / 180 * Math.PI, sin = Math.sin(turn), cos = Math.cos(turn);
     return {
       cellOrWorldDesc: at.cell,
-      pos: [at.pos[0] + Math.sin(turn) * AHEAD, at.pos[1] + Math.cos(turn) * AHEAD, at.pos[2]],
+      pos: [at.pos[0] + sin * AHEAD + cos * ASIDE * side, at.pos[1] + cos * AHEAD - sin * ASIDE * side, at.pos[2]],
       rot: [0, 0, (at.facing + 180) % 360]
     };
   }
@@ -134138,15 +135192,16 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     var at = whereIs(casterId);
     if (!at) { return { id: 0, why: 'the caster has no place' }; }
     var ref = 0;
+    var side = calledBy(casterId).some(function (s) { return s.side === 0; }) ? 1 : 0;
     try {
       ref = mp.place(creature);
-      mp.set(ref, 'locationalData', besideOf(at));
+      mp.set(ref, 'locationalData', besideOf(at, side));
       own(ref, casterId);
     } catch (e) {
       if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
       return { id: 0, why: String(e && e.message ? e.message : e) };
     }
-    byCaster.set(casterId, { id: ref, creature: creature, until: Date.now() + ms, cell: at.cell });
+    called.set(ref, { id: ref, caster: casterId, creature: creature, side: side, until: Date.now() + ms, cell: at.cell });
     return { id: ref, why: '' };
   }
 
@@ -134182,7 +135237,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     var summon = summonOf(spellId);
     if (!summon) { return; }
     if (warded(casterId)) { say(casterId, WARDED); slog(hex(casterId), 'cast', hex(spellId), 'in a warded building'); return; }
-    dismiss(casterId, 'its caster summoned again');
+    var have = calledBy(casterId), room = mostOf(casterId) - 1;
+    have.slice(0, Math.max(0, have.length - room)).forEach(function (s) { letGo(s, 'its caster summoned again'); });
     var seconds = summon.seconds * lengthOf(casterId);
     var made = place(casterId, summon.creature, Math.round(seconds * 1000));
     if (!made.id) {
@@ -134208,8 +135264,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     if (owned && warded(ref)) { say(casterId, WARDED); }
   }
 
+  /** Sends away a creature somebody called or a script placed. */
   function letGo(s, why) {
     placed.delete(s.id);
+    called.delete(s.id);
     if (!removeSpawned(s.id)) {
       slog('the creature', hex(s.id), 'of', hex(s.caster), 'could not be sent away (' + why + '); the log above says why');
       return;
@@ -134219,11 +135277,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
 
   /** A Banish landed on this creature (#9919), from mp.onEffectBanish. */
   function banish(id, casterId) {
-    var why = 'banished by ' + hex(casterId), s = placed.get(id);
+    var why = 'banished by ' + hex(casterId), s = placed.get(id) || called.get(id);
     if (s) { letGo(s, why); return; }
-    var owner = 0;
-    byCaster.forEach(function (held, summoner) { if (held.id === id) { owner = summoner; } });
-    if (owner) { dismiss(owner, why); return; }
     slog(hex(id), 'was', why, 'and is no summon that stands here');
   }
 
@@ -134234,18 +135289,14 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   }
 
   /** Whether a spell made this actor: conjured, or placed by its script. */
-  function isSummon(actorId) {
-    if (placed.has(actorId)) { return true; }
-    var found = false;
-    byCaster.forEach(function (s) { if (s.id === actorId) { found = true; } });
-    return found;
-  }
+  function isSummon(actorId) { return placed.has(actorId) || called.has(actorId); }
 
   /** Whose summon this is, or 0 for anybody and anything else. */
   function casterOf(actorId) {
-    var s = placed.get(actorId), owner = s && s.owned ? s.caster : 0;
-    byCaster.forEach(function (held, casterId) { if (held.id === actorId) { owner = casterId; } });
-    return owner;
+    var s = called.get(actorId);
+    if (s) { return s.caster; }
+    s = placed.get(actorId);
+    return s && s.owned ? s.caster : 0;
   }
 
   function casterGone(casterId) {
@@ -134272,23 +135323,23 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   */
   function sweep() {
     var now = Date.now();
-    byCaster.forEach(function (s, casterId) {
-      var dead = false;
+    called.forEach(function (s) {
+      var casterId = s.caster, dead = false;
       // Nothing to send away when the server no longer has it at all.
-      try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { byCaster.delete(casterId); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
-      if (dead) { dismiss(casterId, 'it fell'); return; }
-      if (now >= s.until) { dismiss(casterId, 'its time is up'); return; }
-      if (casterGone(casterId)) { dismiss(casterId, 'its caster fell or left'); return; }
+      try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { called.delete(s.id); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
+      if (dead) { letGo(s, 'it fell'); return; }
+      if (now >= s.until) { letGo(s, 'its time is up'); return; }
+      if (casterGone(casterId)) { letGo(s, 'its caster fell or left'); return; }
       var at = whereIs(casterId), mine = whereIs(s.id);
       if (!at || !mine) { return; }
-      if (warded(s.id) || warded(casterId)) { say(casterId, WARDED); dismiss(casterId, 'a Warding holds there'); return; }
+      if (warded(s.id) || warded(casterId)) { say(casterId, WARDED); letGo(s, 'a Warding holds there'); return; }
       var far = at.cell !== mine.cell ||
         Math.hypot(at.pos[0] - mine.pos[0], at.pos[1] - mine.pos[1], at.pos[2] - mine.pos[2]) > TOO_FAR;
       if (!far) { return; }
       // The game's own summon goes through a door with its caster; the
       // server's goes the same way, by the move the NPC runtime uses.
-      try { mp.set(s.id, 'locationalData', besideOf(at)); }
-      catch (e) { dismiss(casterId, 'it could not follow its caster: ' + (e && e.message ? e.message : e)); return; }
+      try { mp.set(s.id, 'locationalData', besideOf(at, s.side)); }
+      catch (e) { letGo(s, 'it could not follow its caster: ' + (e && e.message ? e.message : e)); return; }
       s.cell = at.cell;
       slog('moved', hex(s.id), 'to', hex(casterId), 'in', at.cell);
     });
@@ -134298,7 +135349,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   if (g.__thornswoodSummonsSweep) { try { clearInterval(g.__thornswoodSummonsSweep); } catch (e) { /* the old load's timer is gone */ } }
   g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
 
-  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster,
+  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, sweep: sweep, calledBy: calledBy, called: called,
     placedByEffect: placedByEffect, banish: banish, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon,
     casterOf: casterOf };
 })();

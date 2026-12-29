@@ -77,7 +77,7 @@ yes('a pickup alone is one row', same(rows(C), ['Picked up +12 after 32']));
 const ledger = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'ledger.ts'), 'utf8');
 yes('a pickup tells the purse its count', /purse\.done\(actorId, 'Picked up', '', n\)/.test(ledger));
 yes('a trade tells each side what it got less what it gave',
-  /purse\.done\(a, [^;]*nameOf\(b\), gb - ga\)/.test(ledger) && /purse\.done\(b, [^;]*nameOf\(a\), ga - gb\)/.test(ledger));
+  /purse\.done\(a, [^;]*seenName\(a, b\), gb - ga\)/.test(ledger) && /purse\.done\(b, [^;]*seenName\(b, a\), ga - gb\)/.test(ledger));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

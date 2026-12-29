@@ -1128,9 +1128,14 @@
             }, null, 2));
             readAt = 0;                       // make the next tick re-read it
             listAt = Date.now();
-            note('list refreshed from the site, ' + doc.profiles.length + ' profiles, ' +
-                 (Array.isArray(doc.devProfiles) ? doc.devProfiles.length : 0) + ' dev, ' +
-                 (Array.isArray(doc.adminProfiles) ? doc.adminProfiles.length : 0) + ' admin');
+            // Said when the numbers are not what they were (#10742), not every
+            // five minutes. A refresh that fails says so where it fails.
+            var size = function (list) { return Array.isArray(list) ? list.length : 0; };
+            var counts = [size(doc.profiles), size(doc.devProfiles), size(doc.adminProfiles)].join('/');
+            if (counts !== [size(had.profiles), size(had.devProfiles), size(had.adminProfiles)].join('/')) {
+              note('list refreshed from the site, ' + size(doc.profiles) + ' profiles, ' +
+                   size(doc.devProfiles) + ' dev, ' + size(doc.adminProfiles) + ' admin');
+            }
             /*
               The roles may have changed, so whoever keeps which character
               holds an office (the property block, #2551) reads them now: a

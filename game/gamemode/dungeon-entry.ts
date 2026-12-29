@@ -345,8 +345,8 @@
     if (words.length < 2) return words.join('');
     return words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
   }
-  // A place made for stealth (npc-server-runtime.ts, notices).
-  var QUIET_LINE = ' Some walk a round here, and none fights you until it sees or hears you: crouch, and keep behind them.';
+  // A place made for stealth (npc-population-policy.ts, roundOf).
+  var QUIET_LINE = ' Most of them walk a round here, so you can slip past: crouch, and keep behind them.';
   /* What an omen does to a tier (dungeon-omens.ts), read in any room of it. */
   function omenLine(room) {
     var omens = g.__thornswoodDungeonOmens, o = omens && room ? omens.over(room) : null;

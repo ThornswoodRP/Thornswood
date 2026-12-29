@@ -34,20 +34,13 @@ function carryKey(populationData) {
     .update(JSON.stringify(populationData)).update(JSON.stringify(quietRooms)).update(patrolSettings).digest('hex');
 }
 // Every room of a dungeon made for stealth (dungeon-tiers.json, a place's
-// quiet), its tier copies' too: its enemies walk rounds and have to notice
-// somebody before they fight (the runtime's notices).
+// quiet), its tier copies' too: most of its enemies walk rounds (roundOf, in
+// the population policy).
 const quietRooms={};
 ((globalThis.__thornswoodDungeonLoot || {}).TIER_PLACES || []).filter(place=>place.quiet===true).forEach(place=>{
   const rooms=place.cells.concat(...Object.values(place.copies || {}).map(copy=>Object.values(copy.cells)));
   rooms.forEach(room=>{quietRooms[String(room).toLowerCase()]=true;});
 });
-// Whether somebody is crouched, and how much of an enemy's sight and hearing
-// their points in Sneak leave it then: 5 in 100 less a point (progression.ts).
-function stealthOf(id) {
-  const crouched=mp.callPapyrusFunction('method','Actor','IsSneaking',{type:'form',desc:mp.getDescFromId(id)},[])===true;
-  const adds=crouched && mp.get(id,'valueAdds') || {};
-  return {crouched,ease:Math.max(0.25,1-(Number(adds.SneakMod) || 0)/100)};
-}
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
 try {
@@ -164,9 +157,10 @@ try {
     runtime = startSharedNpcServerRuntime(
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
       Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
-        stealth:stealthOf,
         // #10494: a member of a world event starts a fight with a person.
         fightBegan:(id,person)=>{const events=globalThis.__thornswoodWorldEvents;if(events && events.fightBegan) events.fightBegan(id,person);},
+        // What a fight asks of the rest of the server (npc-fight-world.ts).
+        ...globalThis.__thornswoodNpcFight.options,
         // How Skyrim places a gate, for one the server has not moved (#9536).
         startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
     ready();
