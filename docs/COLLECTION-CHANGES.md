@@ -7,6 +7,19 @@ merging it drafts the revision on Nexus, holds the draft to the record and
 publishes it (#5189). Nobody works out a `New-NexusRevision.ps1` line by hand
 any more.
 
+## Contents
+
+- [What the record holds](#what-the-record-holds)
+- [Adding a mod](#adding-a-mod)
+- [A mod with an installer](#a-mod-with-an-installer)
+- [Taking a mod out](#taking-a-mod-out)
+- [Moving a mod to a new file](#moving-a-mod-to-a-new-file)
+- [Changing the order or a rule](#changing-the-order-or-a-rule)
+- [What the check holds](#what-the-check-holds)
+- [What the merge does](#what-the-merge-does)
+- [After the publish](#after-the-publish)
+- [Not done by the record yet](#not-done-by-the-record-yet)
+
 ## What the record holds
 
 - `mods`: one line per Nexus file the collection installs, in modId then

@@ -98,8 +98,7 @@ try {
     $script:passed++
     # Exercise the two statements that retain the input and no other part
     # of the installer. In particular, there is no network or game folder.
-    $Here = Join-Path $repo 'scripts/release'
-    $installer = [IO.File]::ReadAllText((Join-Path $Here 'Install-NexusRevision.ps1'))
+    $installer = [IO.File]::ReadAllText((Join-Path $repo 'scripts/release/Install-NexusRevision.ps1'))
     $keep = @(([scriptblock]::Create($installer)).Ast.FindAll({
         param($node)
         $node -is [Management.Automation.Language.IfStatementAst] -and $node.Clauses[0].Item1.Extent.Text -eq '$KeepCollection'
@@ -116,7 +115,7 @@ try {
     foreach ($node in $keep) { . ([scriptblock]::Create($node.Extent.Text)) }
     [IO.File]::WriteAllText((Join-Path $lay 'layout.json'), ($layoutRecord | ConvertTo-Json))
     foreach ($file in 'files.txt','plugins.txt','loadorder.txt','thornswood.wabbajack') { [IO.File]::WriteAllText((Join-Path $lay $file), '# fixture') }
-    $source = [IO.File]::ReadAllText((Join-Path $Here 'Publish-CollectionRecord.ps1'))
+    $source = [IO.File]::ReadAllText((Join-Path $repo 'scripts/release/Publish-CollectionRecord.ps1'))
     $plan = [regex]::Match($source, '\$rebuildOrder = Get-PublishedCollectionOrderText[^\r\n}]+')
     $publish = $source.IndexOf('Head "Publishing revision $draft"')
     $prepare = $source.LastIndexOf('try {', $source.IndexOf('Join-Path $Out ''load-order.json'''))
