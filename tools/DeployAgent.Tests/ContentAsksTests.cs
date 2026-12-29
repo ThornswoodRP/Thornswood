@@ -68,9 +68,33 @@ public sealed partial class AgentTests
         var (a, gh, _, _) = MakeContent();
         var id = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyA));
         // The heads are read last: GitHub has said by now that the ask is open.
-        gh.QueueRefs = () => { a.Asks.Gave(id, inactive: false); return QueueHead(Queued); };
+        gh.AtQueueRead = () => { a.Asks.Gave(id, inactive: false); return null; };
         await a.Asks.Read(default);
+        Assert.Equal(1, gh.QueueReads);
         Assert.True(SaysAnswered(a, id));
+    }
+
+    // The pass that answers an ask the queue let go (#10713) puts it in the
+    // file as well. No build follows here, so nothing else writes the file.
+    [Fact]
+    public async Task AnAskTheQueueLetGoIsAnsweredInTheFileInTheSamePass()
+    {
+        const string gone1 = "6666666666666666666666666666666666666666";
+        const string gone2 = "7777777777777777777777777777777777777777";
+        var (a, gh, gate, _) = MakeContent();
+        gh.QueueHeads = [gone1, gone2];
+        var first = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA, gone1));
+        var second = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyB, gone2));
+        await a.Asks.Read(default);
+        Assert.False(SaysAnswered(a, first));
+        Assert.False(SaysAnswered(a, second));
+        gh.QueueHeads = [];
+        await a.Pass(ContentBuild.Kind, default);
+        HasContentStates(gh, first, "inactive");
+        HasContentStates(gh, second, "inactive");
+        Assert.True(SaysAnswered(a, first));
+        Assert.True(SaysAnswered(a, second));
+        Assert.Empty(gate.Asked);
     }
 
     [Theory]
@@ -84,7 +108,7 @@ public sealed partial class AgentTests
         var before = File.ReadAllBytes(a.Asks.At);
         a.Asks.Now = () => new DateTime(2026, 12, 28, 23, 1, 0, DateTimeKind.Utc);
         gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyA));
-        gh.QueueRefs = () => how == "refused" ? new HttpResponseMessage(HttpStatusCode.Forbidden)
+        gh.AtQueueRead = () => how == "refused" ? new HttpResponseMessage(HttpStatusCode.Forbidden)
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[{}]") };
         await Assert.ThrowsAnyAsync<Exception>(() => a.Asks.Read(default));
         Assert.Equal(before, File.ReadAllBytes(a.Asks.At));

@@ -607,6 +607,9 @@
       // which could never be false.
       {
         if (fromServer(msg) && msg.channel === 'loot') { showLoot(msg.text); return; }
+        // Hunger, thirst and tiredness: the bars show them, so the chat says
+        // them only to somebody who hid the bars in Settings (#10760).
+        if (fromServer(msg) && msg.channel === 'needs' && !(window.THORNSWOOD && window.THORNSWOOD.needsBars === false)) { return; }
         showHead(msg);
         var c = chat();
         if (!c) return;

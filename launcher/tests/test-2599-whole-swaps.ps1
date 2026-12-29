@@ -33,6 +33,9 @@
            run from that refusal, not from when the lock is taken: on a busy
            runner the driver's own start can take longer than 150 ms, and
            the rename would then meet no lock at all (#9144);
+         - a lock released as the last refusal is logged, on either file:
+           the error still names the holder seen then, and Failure.Say
+           distinguishes a sharing violation from access denied (#8512);
          - DeleteName takes a read only link's name off and the other name
            keeps its bytes and its mark;
          - SwapCopyIn over a stale read only copy from a stopped run: done,
@@ -94,7 +97,7 @@ $block = [regex]::Match($og, '(?s)\n(        // ---- #2599: one name of the game
 Yes 'ReplaceName and the record writers, with the MoveFileEx they call, are in OwnGame.cs' ($region.Success -and $region.Groups[1].Value -match 'internal static void ReplaceName\(string next, string path, bool clearReadOnly\)')
 Yes 'DeleteName, SwapCopyIn and SwapNameIn are in OwnGame.cs' ($block.Success -and $block.Groups[1].Value -match 'internal static void DeleteName\(' -and $block.Groups[1].Value -match 'internal static void SwapCopyIn\(' -and $block.Groups[1].Value -match 'internal static void SwapNameIn\(')
 Yes 'the records keep their own SwapIn, a different name from ReplaceName' ($og -match 'static void SwapIn\(string next, string path\)' -and $og -notmatch 'static void SwapIn\(string next, string path, bool')
-Yes 'ReplaceName renames with write through and never opens next for writing: a link to the Steam copy is not flushed' ($region.Success -and $region.Groups[1].Value -match 'internal static void ReplaceName\(string next, string path, bool clearReadOnly\)\s*\{\s*int err = MoveOver\(next, path\);' -and $region.Groups[1].Value -match 'fs\.Flush\(true\)' -and $region.Groups[1].Value -match 'MoveReplaceExisting \| MoveWriteThrough')
+Yes 'ReplaceName renames with write through and never opens next for writing: a link to the Steam copy is not flushed' ($region.Success -and $region.Groups[1].Value -match 'internal static void ReplaceName\(string next, string path, bool clearReadOnly\)\s*\{\s*int err = MoveOver\(next, path, out string holders\);' -and $region.Groups[1].Value -match 'fs\.Flush\(true\)' -and $region.Groups[1].Value -match 'MoveReplaceExisting \| MoveWriteThrough')
 Yes 'SwapCopyIn flushes the fresh copy it made before it takes the file''s place' ($block.Success -and $block.Groups[1].Value -match 'StageCopy\(path, aside\);\s*SwapNameIn\(aside, path, false\);' -and $block.Groups[1].Value -match '(?s)static void StageCopy\(string from, string aside\).*?File\.Copy\(from, aside, false\);.*?FlushToDisk\(aside\);')
 if (-not ($region.Success -and $block.Success)) { Done }
 
@@ -117,7 +120,13 @@ namespace Thornswood
     static class LauncherLog
     {
         public static readonly ManualResetEvent Refused = new ManualResetEvent(false);
-        public static void Line(string text) { Console.WriteLine("LOG " + text); if (text.Contains(" was refused (")) Refused.Set(); }
+        public static Action OnLast;
+        public static void Line(string text)
+        {
+            Console.WriteLine("LOG " + text);
+            if (text.Contains(" was refused (")) Refused.Set();
+            if (text.Contains(" still refused (")) OnLast?.Invoke();
+        }
     }
 
     static partial class OwnGame
@@ -127,7 +136,18 @@ __BLOCK__
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool CreateHardLink(string name, string existing, IntPtr security);
 
-        static int Try(Action a) { try { a(); return 0; } catch (IOException e) { Console.WriteLine(e.Message); return 3; } catch (UnauthorizedAccessException e) { Console.WriteLine(e.Message); return 3; } }
+        static int Try(Action a, string path = null)
+        {
+            try { a(); return 0; }
+            catch (IOException e)
+            {
+                Console.WriteLine(e.Message);
+                if (path != null)
+                    Console.WriteLine("ERROR " + e.HResult.ToString("X8") + " " + Failure.Say("ReplaceName", e, Path.GetFileName(path)));
+                return 3;
+            }
+            catch (UnauthorizedAccessException e) { Console.WriteLine(e.Message); return 3; }
+        }
 
         // Holds path open without letting anyone delete or rename over it,
         // without delete sharing, until the rename's first refusal is logged and
@@ -151,7 +171,7 @@ __BLOCK__
         static int Main(string[] args)
         {
             string mode = args[0], path = args[1];
-            if (mode == "swap") return Try(delegate { ReplaceName(args[2], path, args[3] == "clear"); });
+            if (mode == "swap") return Try(delegate { ReplaceName(args[2], path, args[3] == "clear"); }, path);
             if (mode == "namein") return Try(delegate { SwapNameIn(args[2], path, args[3] == "clear"); });
             if (mode == "copyin") return Try(delegate { SwapCopyIn(path, args[2]); });
             if (mode == "delname") return Try(delegate { DeleteName(path); });
@@ -162,6 +182,13 @@ __BLOCK__
                 // others rename but not write holds it; next is a link to it.
                 using (var held = new FileStream(args[3], FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
                     return Try(delegate { ReplaceName(args[2], path, false); });
+            }
+            if (mode == "releaseatlog")
+            {
+                using var file = new FileStream(args[3], FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+                LauncherLog.OnLast = () => { file.Dispose(); Console.WriteLine("released"); };
+                Console.WriteLine("PID " + Environment.ProcessId);
+                return Try(delegate { ReplaceName(args[2], path, false); }, path);
             }
             if (mode == "lockedswap" || mode == "lockednamein" || mode == "lockedsource")
             {
@@ -205,7 +232,7 @@ __BLOCK__
 '@
     $driver = $driver.Replace('__REGION__', $region.Groups[1].Value.TrimEnd()).Replace('__BLOCK__', $block.Groups[1].Value.TrimEnd())
     $dll = $null
-    try { $dll = Build-LauncherCode -Source $driver -Exe }
+    try { $dll = Build-LauncherCode -File (Join-Path $App 'Failure.cs') -Source $driver -Exe }
     catch { Write-Host ('      ' + $_.Exception.Message) }
     Yes "the real code compiles with the .NET SDK the launcher builds with, C# $LauncherLangVersion" ($null -ne $dll)
     if (-not $dll) { Done }
@@ -231,6 +258,7 @@ __BLOCK__
     Yes 'a link to the Steam copy goes in while Steam reads that file, with no write handle asked of it' ((Run @('steamheld', $sharedAt, $n, $steam)) -eq 0 -and (Text $sharedAt) -eq 'STEAM' -and (Text $steam) -eq 'STEAM')
     $r = Join-Path $work 'r.ini'; Put $r 'old'; SetRO $r; Put $n 'new'
     Yes 'a read only file, not told to clear the mark: refused, and left as it was, mark and all' ((Run @('swap', $r, $n, 'keep')) -eq 3 -and (Text $r) -eq 'old' -and (RO $r))
+    Yes 'the launcher explains the denied rename and the read-only mark' ($script:out -match '(?m)^ERROR 80070005 .*r\.ini.*read-only')
     Yes '...told to clear the mark: replaced' ((Run @('swap', $r, $n, 'clear')) -eq 0 -and (Text $r) -eq 'new' -and -not (Test-Path -LiteralPath $n))
 
     # A read only hard link the rename cannot replace even with the mark off.
@@ -270,6 +298,23 @@ __BLOCK__
     Yes 'the held source and the destination both keep their bytes' ($code -eq 3 -and (Text $l) -eq 'new' -and (Text $n) -eq 'staged')
     $sourceOwner = [regex]::Escape($n) + ' held by [^;]*\b' + $sourcePid + '\b'
     Yes 'the final log and the error both name the program holding the staged file' ($sourcePid -and $script:out -match ('(?m)^LOG OwnGame: .*still refused .*' + $sourceOwner) -and $script:out -match ('(?m)^.*could not be replaced by .*' + $sourceOwner))
+    # Release inside the final log, synchronously before the exception is
+    # made. A second look at either file will have lost the holder.
+    foreach ($held in $l, $n) {
+        $code = Run @('releaseatlog', $l, $n, $held)
+        $holder = ([regex]::Match($script:out, 'PID (\d+)')).Groups[1].Value
+        $after = [regex]::Match($script:out, '(?m)^LOG OwnGame: .*still refused .* ms, held by ([^\r\n]+)\r?\nreleased\r?\n(.*could not be replaced by .*)')
+        $snapshot = $l + ' held by ' + $after.Groups[1].Value
+        Yes ('the error keeps the final log''s holder after release of ' + [IO.Path]::GetFileName($held)) (
+            $code -eq 3 -and (Text $l) -eq 'new' -and (Text $n) -eq 'staged' -and
+            $after.Success -and $holder -and $snapshot -match ([regex]::Escape($held) + ' held by [^;]*\b' + $holder + '\b') -and
+            $after.Groups[2].Value.Contains('(' + $snapshot + ')'))
+        # Windows can refuse a rename with either 32 or 5. Use the final
+        # refusal as the independent record of what the launcher should say.
+        Yes ('the launcher explains the final refusal on ' + [IO.Path]::GetFileName($held)) (
+            ($script:out -match 'still refused \(32\)' -and $script:out -match '(?m)^ERROR 80070020 locked\.ini .*another program') -or
+            ($script:out -match 'still refused \(5\)' -and $script:out -match '(?m)^ERROR 80070005 .*locked\.ini.*read-only'))
+    }
     Remove-Item -LiteralPath $n -Force
 
     # DeleteName.

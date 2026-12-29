@@ -37,7 +37,7 @@ public sealed class ContentAsks(GitHub gh, Config cfg, Action<string> log)
     /// Deployment never goes back to unanswered.</summary>
     readonly Dictionary<long, bool> answered = new();
     List<Deployment>? asks;
-    List<string> heads = [];
+    HashSet<string> heads = [];
     DateTime read;
 
     public bool HasAnswer(long id) { lock (turn) return answered.ContainsKey(id); }

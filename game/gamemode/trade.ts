@@ -1036,11 +1036,13 @@
       var value = function (name) { return fields[EXTRA.indexOf(name) + 1]; };
       var health = value('health'), enchantment = value('enchantmentId');
       if (typeof health === 'number' && Number.isFinite(health)) { out.push('Condition modifier: ' + Math.round(health * 100) + '%'); }
-      if (enchantment) { out.push('Enchantment: ' + labelOf(enchantment)); }
+      // One somebody made at a bench is in no plugin, so it has no name to read.
+      var ownMake = function (id) { return Number(id) >= 0xff000000; };
+      if (enchantment) { out.push('Enchantment: ' + (ownMake(enchantment) ? 'made at an enchanter' : labelOf(enchantment))); }
       var charge = value('chargePercent');
-      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge: ' + Math.round(charge) + '%'); }
+      if (typeof charge === 'number' && Number.isFinite(charge)) { out.push('Charge left: ' + Math.round(charge)); }
       var poison = value('poisonId');
-      if (poison) { out.push('Poison: ' + labelOf(poison)); }
+      if (poison) { out.push('Poison: ' + (ownMake(poison) ? 'brewed by hand' : labelOf(poison))); }
       if (SOULS[value('soul')]) { out.push('Soul: ' + SOULS[value('soul')]); }
     } catch (e) { tlog('Could not read item details', String(e)); }
     return out;

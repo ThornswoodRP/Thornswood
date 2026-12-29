@@ -382,6 +382,17 @@ try {
     yes('  and one whose file the measured tree does not hold has no verdict', A.heldPlatforms(p, new Map(), was).platforms.linux === 0);
     const product = { commit: 'c'.repeat(40), harnesses: { 'game/tests/test-x.js': { linux: true } } };
     yes('  a harness in a product\'s tests folder is found by its own path', A.heldPlatforms(product, new Map([['game/tests/test-x.js', '100644 1']]), new Map([['game/tests/test-x.js', '100644 1']])).platforms.linux === 1);
+    // #10734: a changed helper. The harnesses that can load it stay on Linux
+    // and are held to the SKIP lines their verdict was measured with.
+    yes('  a verdict keeps the SKIP lines it was measured with', JSON.stringify(h['test-c.ps1'].skips) === '["SKIP  no box here"]' && JSON.stringify(h['test-a.js'].skips) === '[]');
+    const hp = { harnesses: { 'test-loads.js': { linux: true, skips: ['SKIP  x'] }, 'test-not.js': { linux: true, skips: [] }, 'test-always.js': { linux: true, skips: [] }, 'test-new.js': { linux: true, skips: [] }, 'test-old.js': { linux: true }, 'test-win.js': { linux: false, why: 'x' } } };
+    const hm = { harnesses: { 'test-loads.js': { reads: ['tests/test-loads.js', 'tests/Helper.js'] }, 'test-not.js': { reads: ['tests/test-not.js'] }, 'test-always.js': { always: 'asks git' }, 'test-old.js': { reads: ['tests/test-old.js', 'tests/Helper.js'] }, 'test-win.js': { reads: ['tests/test-win.js', 'tests/Helper.js'] } } };
+    const t0 = new Map([['tests/Helper.js', '100644 1'], ['tests/test-not.js', '100644 2'], ['docs/a.md', '100644 3']]);
+    const ms = A.measuredSkips(hp, hm, t0, new Map([...t0, ['tests/Helper.js', '100644 9']]));
+    yes('  a changed helper holds the harnesses that load it, always run or are not in the map, and no other', JSON.stringify(ms.skips) === '{"test-loads.js":["SKIP  x"],"test-always.js":[],"test-new.js":[]}');
+    yes('  and names one whose lines were not kept, to run on Windows', ms.unknown.join(' ') === 'test-old.js');
+    const none = A.measuredSkips(hp, hm, t0, new Map([...t0, ['tests/test-not.js', '100644 9'], ['docs/a.md', '100644 9']]));
+    yes('  a change to no helper holds none', none.helpers === 0 && Object.keys(none.skips).length === 0 && none.unknown.length === 0);
     const noCount = [end('test-a.js', 0, [], undefined)];
     fs.writeFileSync(lf, noCount.join('\n') + '\n');
     yes('  a run from before the passing lines were counted keeps it on Windows', A.platforms(wf, lf, '').harnesses['test-a.js'].linux === false);
@@ -612,6 +623,18 @@ try {
     yes('  ' + n + ' reaches the tables of the gamemode it boots, so it is held back over a build of other inputs (' + (sr.why[n] || 'not held') + ')',
         sr.run.indexOf(n) >= 0);
   }
+  // The rule for the docs people write (#4336) judges no built page, so an
+  // older build is no reason to leave it for the release. Until 28 Dec 2026
+  // it held the built pages too and named one, so it was left out, and pages
+  // that broke it merged and stopped the Dev release. The harness that holds
+  // the built pages is still held back.
+  const writesNow = A.chainWrites(fs10.readFileSync(path.join(REPO, 'scripts', 'mods', 'content-tables.json'), 'utf8'));
+  const docs = ['test-4336-long-docs-contents.js', 'test-6103-built-contents.js'];
+  const md = { format: 1, commit: BASE, harnesses: {} };
+  for (const n of docs) md.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+  const sd = A.staleChecks(md, docs, base10, head10, writesNow, ['scripts/dev']);
+  yes('  the rule for the docs people write is not held back over a build of other inputs (' + (sd.why[docs[0]] || 'not held') + ')', sd.run.indexOf(docs[0]) < 0);
+  yes('  and the one for the built pages is (' + (sd.why[docs[1]] || 'not held') + ')', sd.run.indexOf(docs[1]) >= 0);
 }
 
 // 11. the shares' traces joined (#8060)

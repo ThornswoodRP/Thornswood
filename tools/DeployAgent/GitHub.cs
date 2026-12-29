@@ -242,14 +242,11 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return refs.Select(r => r.Name).Where(n => n.StartsWith("refs/tags/", StringComparison.Ordinal)).Select(n => n["refs/tags/".Length..]).ToList();
     }
 
-    /// <summary>Check the current heads, as the build gate does. A group can
-    /// leave while the box builds its files (#10693). Only a readable answer
-    /// can say that a group is gone.</summary>
-    public async Task<bool> HoldsQueuedMerge(string commit, CancellationToken ct) => (await QueueHeads(ct)).Contains(commit);
-
-    /// <summary>The commits of the merge groups main's queue holds now. Throws
-    /// IOException when the answer does not read whole.</summary>
-    public async Task<List<string>> QueueHeads(CancellationToken ct)
+    /// <summary>The commits of the merge groups the merge queue holds now:
+    /// the heads of its branches under refs/heads/gh-readonly-queue/main/
+    /// (Contents: read), as the gate reads them (GateRules.ps1). Only a
+    /// readable answer can say that a group is gone, so anything else throws.</summary>
+    public async Task<HashSet<string>> QueueHeads(CancellationToken ct)
     {
         const string heads = "heads/gh-readonly-queue/main/";
         const string prefix = "refs/" + heads;
@@ -259,7 +256,7 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         {
             throw new IOException("Could not read the merge queue heads: " + e.Message, e);
         }
-        var held = new List<string>();
+        var held = new HashSet<string>(StringComparer.Ordinal);
         foreach (var r in refs)
         {
             if (string.IsNullOrEmpty(r?.Name) || r.Target?.Type != "commit" ||
@@ -269,6 +266,11 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         }
         return held;
     }
+
+    /// <summary>Check the current heads, as the build gate does. A group can
+    /// leave while the box builds its files (#10693).</summary>
+    public async Task<bool> HoldsQueuedMerge(string commit, CancellationToken ct) =>
+        (await QueueHeads(ct)).Contains(commit);
 
     sealed class Ref
     {
