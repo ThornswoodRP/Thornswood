@@ -266,12 +266,15 @@
     frame, so whatever name or words a person picks, their line cannot look
     like this one.
 
+    Somebody of a world event speaks from 0 too (#10494), with an actor. Theirs
+    is somebody's line: their name and what they say, with no frame.
+
     A party, faction, business or staff line and a roll carry no frame. Their
     colours are what a person cannot copy: partsFor never uses one of them.
   */
   var SERVER_MARK = 'ts-server';
   function fromServer(msg) {
-    return !Number(msg.from) && !Number(msg.profileId);
+    return !Number(msg.from) && !Number(msg.profileId) && !Number(msg.actor);
   }
   var lootRows = [];
   var lootTimer = 0, lootSignature = "";
@@ -390,13 +393,15 @@
   /* The one line above a head. Your own uses the local character, because
      the form id the server has may not be the one this machine is playing. */
   function showHead(msg) {
-    if (!msg || !msg.head) return;
+    // Somebody of a world event has more to say than one line (heads, #10494).
+    var heads = msg && (msg.heads || (msg.head ? [msg.head] : []));
+    if (!heads || !heads.length) return;
     var mine = ME && Number(msg.profileId) === ME;
     var who = mine ? 'self' : String(Number(msg.actor) || 0);
     if (who === '0') return;
     try {
       window.skyrimPlatform.sendMessage('thornswood-front', 'head:' + JSON.stringify({
-        who: who, text: String(msg.head), profile: Number(msg.profileId) || 0
+        who: who, text: String(heads[0]), next: heads.slice(1).map(String), profile: Number(msg.profileId) || 0
       }));
     } catch (e) { }
   }

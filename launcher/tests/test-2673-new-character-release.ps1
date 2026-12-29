@@ -224,7 +224,7 @@ try {
     else {
         $parts = @()
         $m = [regex]::Match([IO.File]::ReadAllText($Gm), "var PARTS = \[([^\]]*)\];")
-        if ($m.Success) { $parts = @([regex]::Matches($m.Groups[1].Value, "'([a-z]+)'") | ForEach-Object { $_.Groups[1].Value }) }
+        if ($m.Success) { $parts = @([regex]::Matches($m.Groups[1].Value, "'([a-z ]+)'") | ForEach-Object { $_.Groups[1].Value }) }
         $js = Join-Path $T 'read.js'
         [IO.File]::WriteAllText($js, @'
 const fs = require('fs'), path = require('path'), vm = require('vm');

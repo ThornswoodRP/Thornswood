@@ -57,6 +57,7 @@ const MARKS = 'marks that say a step was already done';
 const KEPT = {
   thornswoodCarcassView: { page: PANELS },
   thornswoodClawGateOpened: { not: 'a claw pedestal, whether its gate was opened (dragon-claws.ts)' },
+  thornswoodEventWork: { page: 'the world event whose work you took' },
   thornswoodDelves: { page: 'the quests you finished' },
   thornswoodLootView: { page: PANELS },
   thornswoodDungeonRune: { page: PANELS },
@@ -91,6 +92,7 @@ const KEPT = {
   thornswoodAlchemyLearn: { page: ORDERS },
   thornswoodRideView: { page: PANELS },
   thornswoodDungeonView: { page: PANELS },
+  thornswoodChestGlow: { page: ORDERS },
   thornswoodKeptCharacters: { page: 'Which characters are yours' },
   thornswoodCharacterHeight: { page: ORDERS },
   thornswoodChargen: { page: 'appearance' },

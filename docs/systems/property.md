@@ -209,7 +209,8 @@ however it was got: claimed, granted by a Steward, or a faction's.
 - A notice waits in your Inbox, in the world or not. It says what you lost,
   lists every item that was in your storage there, and says to speak with
   staff to get it back.
-- Nobody can claim a building, storage or a farm there until it is over.
+- Nobody can claim a building, storage or a farm there until it is over, and
+  its houses are locked. Anybody inside one can walk out.
 
 Staff give it back on Claims, under Staff, People: Lost lists what each
 person had there. The things goes to their pack, or waits for them until
@@ -298,7 +299,7 @@ The name on that copy is the building and its hold: Deed to Breezehome,
 Whiterun is not Deed to Honeyside, Riften. Some names are carried by more
 than one building (six Halls of the Dead), so the hold is what tells them
 apart, and where two in one hold share a name a number follows it, as on
-a master key: Warehouse, Windhelm, no. 2. Newly mapped doors and rooms
+a master key: Guard Barracks, Whiterun, no. 2. Newly mapped doors and rooms
 carry a short site code so two nearby gates can keep distinct deeds even
 when they have the same name. Keys and key molds identify the same site.
 Keys and master keys sit under Keys in the inventory, beside Skyrim's

@@ -1220,6 +1220,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python tests/test-merchant-roster.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & python tests/test-10822-cut-rows-dropped.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python scripts/dev/Build-MerchantRoleTables.py --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -1373,6 +1375,10 @@ jobs:
           # The creation cellar leaves out what the last plugin keeps
           # out of the world, as the tier copies do (#9614, #9651).
           & python tests/test-9614-cellar-floor.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The rooms of our own made from Skyrim's: Falkreath's Hall of the
+          # Dead and Catacombs (#10494).
+          & python tests/test-10494-own-rooms.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check our plugins are clean

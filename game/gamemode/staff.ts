@@ -1396,6 +1396,9 @@
     for (var k in state.pk) {
       if (Object.prototype.hasOwnProperty.call(state.pk, k)) { out[Number(k)] = true; }
     }
+    // Those a world event ended, from the moment they died (event-for-good.ts).
+    var forGood = g.__thornswoodEventForGood;
+    if (forGood) { forGood.endingNow().forEach(function (p) { out[p] = true; }); }
     return out;
   }
   // Account bans govern the whole account. Within one kind, keep the
@@ -1599,6 +1602,40 @@
         record('note', pid, me, them.pid, them.name, text, 0);
       });
     return true;
+  }
+
+  /*
+    A character a world event ended, by its owner's yes (event-for-good.ts):
+    /pk with the event in the staff member's place, so the record on the site,
+    the log and /unpk are the same. done(true), or done(false, why).
+  */
+  function endForGood(pid, who, eventName, done) {
+    var why = 'Died in ' + eventName + ', after its owner said yes to that';
+    siteCall('pk', { profileId: pid, name: who, event: eventName, why: why }, function (ok, v) {
+      if (!ok) { done(false, v); return; }
+      state.pk[pid] = { at: Number(v.at) || Date.now() };
+      if (!v.was) { record('pk', 0, eventName, pid, who, why, 0); }
+      done(true);
+    });
+  }
+
+  /*
+    A character an event ended, given back by the staff member who pressed for
+    it (event-crash-prayer.ts, Patrick, 27 Dec 2026): the site's undo, which
+    for this one row asks for whoever may /pk and not the admin role, and only
+    of a death an event made. done(true or false, a sentence for them).
+  */
+  function giveBack(pid, byPid, why, done) {
+    var by = nameOf(actorFor(byPid));
+    siteCall('unpk', { byProfileId: byPid, byName: by, characterProfileId: pid, why: why, event: true }, function (ok, v, j) {
+      if (!ok) { done(false, j && j.message ? String(j.message) : 'The site did not take it, so nothing changed: ' + v + '.'); return; }
+      var name = String(v.name || '') || 'profile ' + pid;
+      if (!v.was) { done(false, name + ' is not dead for good, so there was nothing to undo.'); return; }
+      delete state.pk[pid];
+      state.unpk[pid] = { at: Date.now() };
+      record('unpk', byPid, by, pid, name, why, 0);
+      done(true, name + ' is given back, and wakes in a temple.');
+    });
   }
 
   /*
@@ -2036,6 +2073,7 @@
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},boardCall:function(row,done){siteCall('boards',row,done);},
     noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
+    endForGood: endForGood, giveBack: giveBack,
     movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
