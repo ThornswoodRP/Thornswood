@@ -140,8 +140,9 @@ A new Dev release needs step 2 again, for the launcher to update itself, and
 step 3 when its collection revision is new.
 
 To take the install away, close its launcher and delete the folder. Do not use
-Uninstall in it: Velopack knows both launchers by one name, so that would take
-Main's launcher's uninstall entry out of Windows too.
+Uninstall in it: that leaves `Mods`, the mods and their archives, behind
+(#11035). A launcher from before #10719 also takes Main's launcher's uninstall
+entry out of Windows.
 
 ## Only when asked
 
