@@ -11810,19 +11810,13 @@ function creditWork(actorId, key, n) {
   const needs = globalThis.__thornswoodNeeds;
   if (needs && needs.worked) {
     /*
-      AND IT SAYS SO WHEN THE WORK ACTUALLY TELLS. worked() costs rest per
-      swing now rather than nudging a rate, so it can cross a band, and a
-      band crossing is the one thing worth interrupting somebody for. Every
+      worked() costs rest per swing rather than nudging a rate, so it can
+      cross a band, and it says so itself when it does. Every
       swing before that says nothing, which is the same rule the seam and
       the chopping block already follow.
     */
-    let tiredLine;
-    try { tiredLine = needs.worked(actorId, key); }
+    try { needs.worked(actorId, key); }
     catch (e) { throw workStepThrew('the tiredness of', actorId, key, e); }
-    if (tiredLine) {
-      notify(actorId, tiredLine);
-      say(actorId, tiredLine);
-    }
   }
 
   /*
@@ -27003,8 +26997,8 @@ log('gamemode loaded:',
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
     var purse = g.__thornswoodPurse;
     if (purse) {
-      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b));
-      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a));
+      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b), gb - ga);
+      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a), ga - gb);
     }
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
@@ -27042,7 +27036,7 @@ log('gamemode loaded:',
     // The engine asks before it moves gold, and tells of a pickup after.
     var purse = g.__thornswoodPurse;
     if (purse && me) {
-      if (how === 'pickup') { purse.done(actorId, 'Picked up', ''); }
+      if (how === 'pickup') { purse.done(actorId, 'Picked up', '', n); }
       else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? owner.name : ''); }
     }
     if (how === 'take') {
@@ -27220,14 +27214,18 @@ log('gamemode loaded:',
 
   THE AMOUNT IS READ, NEVER TOLD. Gold moves in many places (a chest, a trade,
   a merchant, a stall, a fare, a job's pay), and some of them can still be
-  refused after they ask. So none of them says how much. The one that is about
-  to move gold says why (about), the one that has moved it says so after
-  (done), and the amount is the pack now less the pack as last seen here. A
-  change nobody named is a row of its own that says Other. The rows always add
-  up to the purse.
+  refused after they ask. So none that asks first says how much. The one that
+  is about to move gold says why (about), and the amount is the pack now less
+  the pack as last seen here. One that is only told after gold has moved (a
+  pickup, a finished trade) says why and how much it moved (done): whatever
+  else moved since the last look is written down first, under the reason it
+  was given or as Other, so an earlier change is never folded into it
+  (#10647). A change nobody named is a row of its own that says Other. The
+  rows always add up to the purse.
 
-    about(actorId, what, with)   before gold moves: the next change is this
-    done(actorId, what, with)    after it moved: the change just made was this
+    about(actorId, what, with)          before gold moves: the next change is this
+    done(actorId, what, with, amount)   after it moved: amount gold (less than
+                                        0 when it went out) just moved, for this
     check(actorId)               everything so far written down
     view(actorId)                the rows, newest first
 */
@@ -27257,9 +27255,11 @@ log('gamemode loaded:',
     var kept = mp.get(actorId, PROPERTY);
     return kept && Array.isArray(kept.rows) && Number.isSafeInteger(kept.gold) ? kept : null;
   }
-  function settle(actorId, reason) {
+  /* Writes down the change from the pack as last seen to gold (the pack now,
+     unless given), under reason or as Other. */
+  function settle(actorId, reason, at) {
     if (!(Number(mp.get(actorId, 'profileId')) > 0)) return null;
-    var gold = goldOf(actorId), book = bookOf(actorId);
+    var gold = at === undefined ? goldOf(actorId) : at, book = bookOf(actorId);
     if (book && book.gold === gold) return book;
     // The first look at a character: what they carry already came from before this was kept.
     var rows = book ? book.rows : [];
@@ -27274,8 +27274,8 @@ log('gamemode loaded:',
   }
   /* A purse page that cannot be written never stops the gold it is about. */
   function guarded(run) {
-    return function (actorId, what, who) {
-      try { return run(actorId, String(what || ''), String(who || '')); }
+    return function (actorId, what, who, amount) {
+      try { return run(actorId, String(what || ''), String(who || ''), Math.trunc(Number(amount) || 0)); }
       catch (e) { console.log('[thornswood purse] could not write down a change of gold for ' + Number(actorId).toString(16) + ': ' + String((e && e.message) || e)); return null; }
     };
   }
@@ -27286,7 +27286,12 @@ log('gamemode loaded:',
   }
   g.__thornswoodPurse = {
     about: guarded(function (actorId, what, who) { check(actorId); why.set(actorId, { what: KINDS[what] || what, 'with': who }); }),
-    done: guarded(function (actorId, what, who) { why.delete(actorId); settle(actorId, { what: KINDS[what] || what, 'with': who }); }),
+    done: guarded(function (actorId, what, who, amount) {
+      var reason = why.get(actorId);
+      why.delete(actorId);
+      settle(actorId, reason, goldOf(actorId) - amount);
+      settle(actorId, { what: KINDS[what] || what, 'with': who });
+    }),
     check: guarded(check),
     view: guarded(function (actorId) { var book = check(actorId); return book ? book.rows : []; })
   };
@@ -38293,7 +38298,7 @@ module.exports = {
     offices say who holds an office, and they are not written back.
   */
   function loadLaw() {
-    var out = { cells: {}, held: {}, cellTimes:{}, cellBy:{}, cellIn:{} };
+    var out = { cells: {}, held: {}, cellBy:{}, cellIn:{} };
     var raw = lawRead.doc;
     if (!raw) { return out; }
     var dropped = 0;
@@ -38302,7 +38307,6 @@ module.exports = {
       if (!Object.prototype.hasOwnProperty.call(cs, d)) { continue; }
       if (Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) {
         out.cells[d] = cs[d] === true;
-        var time=raw.cellTimes&&raw.cellTimes[d];if(out.cells[d]&&Number.isSafeInteger(time)&&time>0&&time<=Date.now())out.cellTimes[d]=time;
         var by=raw.cellBy&&raw.cellBy[d];if(out.cells[d]&&by&&Number(by.pid)>0)out.cellBy[d]={pid:Number(by.pid),name:String(by.name||'somebody').slice(0,60)};
         var shut=raw.cellIn&&raw.cellIn[d];
         if(out.cells[d]&&shut&&(shut.side===1||shut.side===-1)&&Array.isArray(shut.people))out.cellIn[d]={side:shut.side,
@@ -38341,7 +38345,7 @@ module.exports = {
 
   function saveLaw() {
     try {
-      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held, cellTimes: law.cellTimes, cellBy: law.cellBy, cellIn: law.cellIn }, null, 1), lawRead);
+      storeWrite(lawPath(), JSON.stringify({ cells: law.cells, held: law.held, cellBy: law.cellBy, cellIn: law.cellIn }, null, 1), lawRead);
       return true;
     } catch (e) {
       plog('law: could not write the register:', e);
@@ -38638,12 +38642,12 @@ module.exports = {
     }
     law.cells[gate] = !!on;
     if (on) {
-      law.cellTimes[gate] = Date.now(); law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
+      law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
       var shut = shutIn(gate, actorId);
       if (shut) { law.cellIn[gate] = shut; } else { delete law.cellIn[gate]; }
-    } else { delete law.cellTimes[gate]; delete law.cellBy[gate]; delete law.cellIn[gate]; }
+    } else { delete law.cellBy[gate]; delete law.cellIn[gate]; }
     // The lock itself is the engine's and is saved there; this is only the
-    // record of which cells a guard locked, and when. Said as it is, not
+    // record of which cells a guard locked, and who did. Said as it is, not
     // turned back: saveLaw logs why it could not write.
     if (saveLaw() === false) {
       toProfile(profileId, 'The cell is ' + (on ? 'locked' : 'unlocked') + ', but the jail record could not be written. Ask staff to check the server log.');
@@ -48947,6 +48951,27 @@ module.exports = {
   }
 
   /*
+    THE CELLS LOCKED WHILE THEIR DOOR STOOD OPEN, once, at the first start
+    with this, and gone from the next release (#10717). Until 24 December the
+    server kept such a door as open and locked. Every game near it swung the
+    door it had just locked, several times a second, and one whose person
+    could pick the lock would have opened it for everybody. A lock shuts its
+    door now, so each of these is locked again.
+  */
+  function shutCellsOnce() {
+    if (steps.shutCells) { return; }
+    Object.keys(law.cells).forEach(function (cell) {
+      if (law.cells[cell] !== true) { return; }
+      cellDoors(cell).forEach(function (d) {
+        if (!lockedNow(d) || mp.get(idOf(d), 'isOpen') !== true) { return; }
+        if (turnLock(d, true)) { plog('law: cell door', d, 'was locked while it stood open, and is shut now'); }
+      });
+    });
+    steps.shutCells = Date.now();
+    if (!save(true)) { delete steps.shutCells; }
+  }
+
+  /*
     The container this press or look is about, and whether it may be
     claimed: { desc, cell, pos, why, house }, why '' when it may, house the
     held building it belongs to, or null when it is not a container at all.
@@ -50462,7 +50487,7 @@ module.exports = {
       var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h&&gateOf(d)===d;});
       var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
       return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellShut(d);
-        return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,lockedAt:shut&&law.cellTimes[d]||0,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
+        return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
           metres:distance<0?-1:Math.round(distance/70),canLock:canLock&&distance>=0&&distance<=1050};})};
     });
     var boxHolds=LEDGER_HOLDS.filter(function(h){return boxOfficer(h,pid);});
@@ -50817,7 +50842,7 @@ module.exports = {
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; }, storageHouse: storageHouse,
-    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
+    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce, shutCellsOnce: shutCellsOnce,
     // What people had in a city that fell (#10494), for the world events block.
     // And what the dead for good leave, for the Soul Cairn block.
     deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deadSettled: deadSettled, deadOnBook: deadOnBook,
@@ -76712,6 +76737,8 @@ function thornswoodBooks(env) {
       role: Number(b.owner) === Number(pid) ? 'Owner' : mine ? mine.role : '',
       leave: !!(mine && !ownsAccount(b, pid)),
       follows: !!b.leader,
+      // The faction of the Discord it is, which what is part of it stands with in the Esc menu (thornswood-menu-group.js).
+      faction: b.leader ? b.leader.replace(/ Leader$/, '') : '',
       people: people,
       chat: chat,
       priceList: prices,
@@ -79225,7 +79252,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
 
   function toProfile(profileId, text, channel) {
     var msg = { profileId: profileId, text: text };
-    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll') msg.channel = channel;
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll' || channel === 'needs') msg.channel = channel;
     post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
@@ -91299,18 +91326,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     if (group === 'tea') {
       // A drink, and the steep (#1382). See NEEDS.tea.
-      var teaLine = ate(actorId, 'drink');
+      ate(actorId, 'drink');
       steeped(actorId);
-      return teaLine;
+      return '';
     }
     if (baseId && baseId === spoiledFood()) {
       // Spoiled food (#3163): no hunger at all, and the stomach turns. The
       // sickness is the disease block's, EXPOSED.food.spoiled.
       var ateSpoiled = meal(actorId, { food: 0, sick: 'spoiled' });
-      if (ateSpoiled.taken && !ateSpoiled.full) {
-        return NEEDS.spoiledLine + (ateSpoiled.line ? ' ' + ateSpoiled.line : '');
-      }
-      return ateSpoiled.line;
+      return ateSpoiled.taken && !ateSpoiled.full ? NEEDS.spoiledLine : ateSpoiled.line;
     }
     if (baseId === burntMeal()) {
       // A burnt meal (#2906): 8 hunger and the slow stamina, only for one
@@ -91318,7 +91342,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var ateBurnt = meal(actorId, { food: NEEDS.cookQuality.burnt.food });
       if (ateBurnt.taken && !ateBurnt.full) {
         burntDown(actorId);
-        return NEEDS.cookQuality.lines.ateBurnt + (ateBurnt.line ? ' ' + ateBurnt.line : '');
+        return NEEDS.cookQuality.lines.ateBurnt;
       }
       return ateBurnt.line;
     }
@@ -91345,8 +91369,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         var lasts = isFine(baseId) ? NEEDS.cookQuality.fineMinutes : NEEDS.mealHelp.minutes;
         var feast = group === 'feast';
         if (feast) { lasts = lasts * NEEDS.mealHelp.feast.time; }
-        var helpLine = help ? mealHelped(actorId, help, lasts, feast) : '';
-        if (helpLine) { return helpLine + (ate1.line ? ' ' + ate1.line : ''); }
+        return help ? mealHelped(actorId, help, lasts, feast) : '';
       }
       return ate1.line;
     }
@@ -91380,8 +91403,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
                  'Three in. You are hungry and your legs know it.',
                  'Four. You will feel this tomorrow.'];
     var said = words[Math.min(had, words.length - 1)];
-    var crossedLine = crossed(actorId, was, n);
-    return said + (crossedLine ? ' ' + crossedLine : '');
+    crossed(actorId, was, n);
+    return said;
   }
 
   /*
@@ -92834,13 +92857,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var first = atFire.lines.join(' ');
     var src = river && !atFire.boiled ? 'river' : 'safe';
     var row = NEEDS.waterSource[src];
-    var line = ate(actorId, 'drink', row.thirst);
+    ate(actorId, 'drink', row.thirst);
     if (row.fouled) {
       var H = g.__thornswoodHurt;
       if (H && H.exposed) { H.exposed(actorId, 'fouled', row.fouled); }
     }
     var said = row.fouled ? 'The water tastes of where it came from.' : 'Clean water.';
-    return [first, said, line].filter(function (x) { return !!x; }).join(' ');
+    return first ? first + ' ' + said : said;
   }
 
   // ------------------------------------------------------------ the verbs --
@@ -92859,7 +92882,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return meal(actorId, { food: amount }).line;
     }
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
+    return '';
   }
 
   /*
@@ -92893,7 +92917,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     write(actorId, n);
     if (row.sick && hurt && hurt.exposed) { hurt.exposed(actorId, 'food', row.sick); }
-    return { taken: true, line: crossed(actorId, was, n) };
+    crossed(actorId, was, n);
+    return { taken: true, line: '' };
   }
 
   /*
@@ -93052,11 +93077,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     master's 0.6 rather than 1.5. Work in something they hold no rank in is
     novice work.
 
-    Answers a line when the cost crossed a band, because getting tired enough
-    to matter is worth being told about and every swing before that is not.
+    crossed() says it when the cost crossed a band, because getting tired
+    enough to matter is worth being told about and every swing before that is
+    not.
   */
   function worked(actorId, key) {
-    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return ''; }
+    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return; }
     var n = settle(actorId);
     var was = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest),
                 temp: tempBand(n.temp).name };
@@ -93076,7 +93102,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     n.rest = clamp(n.rest - cost);
     n.worked = Date.now();
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
   }
 
   /** The server saw them playing. See bardNear and bardSeen. */
@@ -93268,8 +93294,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     write(actorId, n);
   }
 
+  /*
+    A band crossed: the character pays for it, and the chat says so to
+    somebody who hid the needs bars (#10760, Patrick 28 Dec 2026). The bars
+    show the same thing, so a chat that says it too repeats them. Whether they
+    are hidden is a setting in that person's own game (NeedsBars), so the line
+    goes out marked 'needs' and thornswood-chat.js keeps it only there.
+  */
   function crossed(actorId, was, n) {
-    var say = [];
+    var lines = [];
     var now = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
     /*
       THE TEMPERATURE BAND IS IN HERE TOO, and it is the one that moves most.
@@ -93293,10 +93326,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       // Only say it when it got worse, or when it came all the way back to
       // fine. Every step of recovery is a sentence nobody asked for.
       if (order.indexOf(now[k]) > order.indexOf(was[k]) || now[k] === 'fine') {
-        say.push(words[k][now[k]]);
+        lines.push(words[k][now[k]]);
       }
     }
-    return say.join(' ');
+    if (!lines.length || !g.__thornswoodToProfile) { return; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return; }
+    if (pid) { g.__thornswoodToProfile(pid, lines.join(' '), 'needs'); }
   }
 
   // --------------------------------------------------------------- the tick
@@ -93419,11 +93455,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           write(who, n);
           pushEffects(who);
         }
-        var line = crossed(who, was, n);
-        if (line) {
-          try { notify(who, line); } catch (e) { }
-          try { say(who, line); } catch (e) { }
-        }
+        crossed(who, was, n);
       } catch (e) {
         // One person's tick going wrong stops theirs and not everybody's,
         // and is said (#5999). A refused write has said itself in write().
@@ -125022,8 +125054,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   const property = globalThis.__thornswoodProperty;
   try {
     property.emptiedAtStart();
-    // The step of this release alone: it goes, with claimRulesOnce, in the next one.
+    // The steps of this release alone: they go, with their functions, in the next one.
     property.claimRulesOnce();
+    property.shutCellsOnce();
   } catch (e) { log('property: the claims could not be settled at the start:', e); }
 })();
 // ==== end thornswood property start ====

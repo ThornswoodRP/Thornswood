@@ -10,7 +10,7 @@
 
     name       what the page is called
     views      which tabs it draws, { '<tab>': function (t) }, by the tab's own
-               key, 'via:<via>' for a tab the server menu block sent, or
+               key or the view it names, 'via:<via>' for a tab the server menu block sent, or
                'from:<source>' for one thornswood-menu-tabs.js adds
     tools      which staff tools of the K view's officePage it draws,
                { '<tool>': function (officePage) }

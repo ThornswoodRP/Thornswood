@@ -185,8 +185,8 @@
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
     var purse = g.__thornswoodPurse;
     if (purse) {
-      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b));
-      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a));
+      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b), gb - ga);
+      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a), ga - gb);
     }
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
@@ -224,7 +224,7 @@
     // The engine asks before it moves gold, and tells of a pickup after.
     var purse = g.__thornswoodPurse;
     if (purse && me) {
-      if (how === 'pickup') { purse.done(actorId, 'Picked up', ''); }
+      if (how === 'pickup') { purse.done(actorId, 'Picked up', '', n); }
       else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? owner.name : ''); }
     }
     if (how === 'take') {
