@@ -12,6 +12,7 @@
 // temp folder, removed at the end).
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8').split('\r').join('');
 const a = gm.indexOf('\nvar SALES_KEPT = 40;'), z = gm.indexOf('\nfunction installMerchantTrading(env) {', a);
@@ -31,11 +32,11 @@ const BRYNJA = 0xff000a01, ONUND = 0xff000a02, TRADER = 0x1a2b3;
 const people = { [BRYNJA]: { appearance: { name: 'Brynja Iron-Hand' }, profileId: 5001 },
                  [ONUND]: { appearance: { name: 'Onund' }, profileId: 5002 } };
 let refuse = false;
-const mp = {
+const mp = standInEngine({
   getDescFromId: id => id.toString(16) + ':Skyrim.esm',
   get: (id, k) => { if (!people[id]) { throw new Error('no such form'); } return people[id][k]; },
   writeFileWhole: (p, t) => { if (refuse) { throw new Error('the disk is full'); } fs.writeFileSync(p, t); }
-};
+});
 const book = createSalesBook({ file, mp, log: () => {} });
 book.add({ merchantId: TRADER, actorId: BRYNJA, verb: 'sell', count: 3, name: 'Iron Ore', gold: 21 });
 book.add({ merchantId: TRADER, actorId: ONUND, verb: 'buy', count: 1, name: 'Bread', gold: 2 });
