@@ -205,17 +205,18 @@ public sealed partial class AgentTests
         Assert.True(s.Running);
     }
 
-    // #9605: the order is the same and a plugin in it is not. Only the gate's
-    // Deploy-DevGamemode, after the Deployment was in, sent such a plugin.
+    // #9605: a retained entry needs its file even when the order also changes.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AChangedOrMissingPluginGoesInWithTheReleaseThoughTheOrderIsTheSame(bool missing)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AChangedOrMissingPluginGoesInWithTheRelease(bool missing, bool reorder)
     {
         var (a, gh, s, bp, _, seen) = MakeStale();
         if (missing) File.Delete(Path.Combine(s.Root, ServerPlugins.Dir, Eyes));
         var order = OrderOf(s);
-        BotRelease(gh, "build-20", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        if (reorder) order.Reverse(1, 2);
+        BotRelease(gh, "build-20", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue(order.Select(ServerOrder.NameOf).ToArray()) });
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-20\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
@@ -416,6 +417,9 @@ public sealed partial class AgentTests
         string[] want = ["Skyrim.esm", Eyes, ServerPlugins.Content, ServerPlugins.Last];
         var record = ServerOrder.ReadRecord(CollectionRecord(("Skyrim.esm", B("game")), (Eyes, EyesEsp), (ServerPlugins.Content, OldContent), (ServerPlugins.Last, B("last"))));
         var entries = want.Select(n => Path.Combine(plugins, n)).ToArray();
+        // A file in the collection store cannot stand in for a missing game master.
+        Directory.CreateDirectory(Path.Combine(store, "7essxf-8"));
+        File.WriteAllBytes(Path.Combine(store, "7essxf-8", "Skyrim.esm"), B("game"));
         List<string> Ask() => ServerOrder.Stale(root, entries, want, record, store,
             [ServerPlugins.Content, ServerPlugins.Last], new Dictionary<string, ServerOrder.Creation>(), ServerOrder.ReadGameOwn(GameList("Skyrim.esm")), _ => { });
         // The same name under data is no replacement for a missing managed file.
@@ -702,7 +706,7 @@ public sealed partial class AgentTests
         Assert.Empty(move.Added);
         Assert.Equal(entries, move.Entries);
         Assert.Equal(missingPlugin ? FishEsm : FishArchive, File.ReadAllBytes(move.Files[ServerPlugins.Dir + "/" + missing]));
-        Assert.DoesNotContain(ServerPlugins.Dir + "/" + kept, move.Files);
+        Assert.DoesNotContain(move.Files, pair => pair.Key == ServerPlugins.Dir + "/" + kept);
         Assert.False(File.Exists(Path.Combine(root, ServerPlugins.Dir, missing)));
     }
 

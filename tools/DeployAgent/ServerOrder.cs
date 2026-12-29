@@ -326,9 +326,9 @@ public static class ServerOrder
         return entries.Select(NameOf).Where(n => !w.Contains(n)).ToList();
     }
 
-    /// <summary>The plugins of want the server loads already whose file in
-    /// its plugins folder is not the one the Release commit's records name,
-    /// though the name is the same (#9605): a new collection revision can
+    /// <summary>Plugins listed in both orders whose file in the server's
+    /// plugins folder is missing or differs from the Release's records.
+    /// The name can stay the same (#9605): a new collection revision can
     /// change a plugin and leave the order as it was. Until 27 Dec 2026 only
     /// the gate's Deploy-DevGamemode, run after a dev Deployment was in, sent
     /// those. ours are the Release's own plugins, which ServerPlugins holds.
@@ -340,12 +340,20 @@ public static class ServerOrder
     {
         var plugins = Path.Combine(root, ServerPlugins.Dir);
         var store = Path.Combine(storeRoot, record.Slug + "-" + record.Revision);
-        var loads = new HashSet<string>(entries.Select(NameOf), StringComparer.OrdinalIgnoreCase);
+        var loads = entries.ToLookup(NameOf, e => e.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
         var o = new List<string>();
         foreach (var n in want)
         {
+            if (!loads.Contains(n) || ours.Contains(n, StringComparer.OrdinalIgnoreCase)) continue;
             var on = Path.Combine(plugins, n);
-            if (!loads.Contains(n) || ours.Contains(n, StringComparer.OrdinalIgnoreCase) || !File.Exists(on)) continue;
+            // Stage writes to this path and keeps the existing entry. A bare
+            // name loads from dataDir instead. A missing file here is only
+            // ours to restore when the entry actually points here (#9605).
+            if (!File.Exists(on))
+            {
+                if (!loads[n].Contains(on.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase)) continue;
+                if (game.Contains(n) && !creation.ContainsKey(n)) continue;
+            }
             if (creation.TryGetValue(n, out var cc))
             {
                 if (!IsGame(on, cc.Plugin) || (cc.Archive != null && !IsGame(Path.Combine(plugins, cc.Archive.Name), cc.Archive))) o.Add(n);
@@ -377,7 +385,7 @@ public static class ServerOrder
     /// form id, whose top byte is the plugin's place among the full plugins,
     /// so it is written again for each order. Every server build the agent
     /// puts in loads light plugins, which take no such place. stale are the
-    /// plugins the server loads already at other bytes than the records name
+    /// listed plugins missing or at other bytes than the records name
     /// (Stale): each keeps its entry and is staged like one the order adds.</summary>
     public static Move Stage(string root, IReadOnlyList<string> want, Collection record, string storeRoot, string stage, IReadOnlyCollection<string> ours, Action<string> log, IReadOnlyCollection<string>? mayDrop = null,
         IReadOnlyDictionary<string, Creation>? creation = null, string gameData = "", Start? start = null, IReadOnlyCollection<string>? since = null, IReadOnlyCollection<string>? stale = null)
@@ -422,7 +430,7 @@ public static class ServerOrder
                 newEntries.Add(e);
                 if (stale == null || !stale.Contains(n, StringComparer.OrdinalIgnoreCase)) continue;
                 does = "changes";
-                log($"load order: {n} on the server is not the bytes the Release's records name, so theirs go in");
+                log($"load order: {n} needs the Release's recorded files on the server");
             }
             else
             {
