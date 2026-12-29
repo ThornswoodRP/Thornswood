@@ -25,7 +25,7 @@ function preload() {
     const parsed = typeof options === 'string' || options instanceof URL ? new URL(String(options)) : options;
     const host = String(parsed.hostname || parsed.host || ''), route = String(parsed.path || parsed.pathname || '') + (parsed.search || '');
     if (host === 'challenges.cloudflare.com') return http.request({ host: '127.0.0.1', port: Number(process.env.TS_4347_VERIFY), path: route, method: parsed.method, headers: parsed.headers }, callback);
-    const answer = host === 'discord.com' && route === '/api/v10/guilds/fixture/members?limit=1000' ? members :
+    const answer = host === 'discord.com' && route === '/api/v10/guilds/fixture/members?limit=1000&after=0' ? members :
       host === 'discord.com' && route === '/api/v10/guilds/fixture/roles' ? roles : null;
     const req = new EventEmitter(); req.setTimeout = () => req; req.write = () => true; req.destroy = () => {};
     req.end = () => setImmediate(() => {
