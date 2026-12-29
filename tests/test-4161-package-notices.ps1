@@ -18,8 +18,7 @@
        window harness: red, one version for all.
     4. The nuget entry of .github\dependabot.yml: weekly, one group, no
        rebasing, area: Launcher, each directory holds a project, and every
-       project that names one of the launcher's or the agent's packages is
-       in it.
+       project with its own pinned package version is in it.
   Reads only; the planted copies are in a temp folder, removed after.
 #>
 [CmdletBinding()]
@@ -136,25 +135,28 @@ Yes '  with no rebasing (#5327)' ($entry -match '(?m)^    rebase-strategy: disab
 Yes '  labelled area: Launcher and nothing else' ($entry -match '(?m)^    labels:\n      - "area: Launcher"\n(?!      -)')
 $empty = @($dirs | Where-Object { @(Get-ChildItem -LiteralPath (Join-Path $repo ($_.TrimStart('/'))) -Filter '*.csproj' -File -ErrorAction SilentlyContinue).Count -eq 0 })
 Yes ('  every directory holds a project' + $(if ($empty.Count) { ': not ' + ($empty -join ', ') } else { '' })) ($empty.Count -eq 0)
-Yes ('  it ignores only DeployAgent.Tests'' own test libraries ({0})' -f ($ignored -join ', ')) ((@($ignored | Sort-Object) -join ',') -eq 'Microsoft.NET.Test.Sdk,xunit,xunit.runner.visualstudio')
-# Every project that names one of the moved packages must move with them,
-# or the next bump splits it from the launcher (a project naming its version
-# through a property read from the launcher's, like tests\voice-launcher,
-# moves by itself).
+Yes ('  it ignores only the three test libraries ({0})' -f ($ignored -join ', ')) ((@($ignored | Sort-Object) -join ',') -eq 'Microsoft.NET.Test.Sdk,xunit,xunit.runner.visualstudio')
+# A project can add a package that no watched project names. A version
+# inherited from the launcher, like tests\voice-launcher's, moves by itself.
+function Test-WrittenPin([xml]$project) {
+    $version = '(//PackageReference/@Version | //PackageReference/Version)[normalize-space() and not(contains(., "$("))]'
+    return $null -ne $project.SelectSingleNode($version)
+}
+Yes '  an unfamiliar package with its own pin needs coverage' (Test-WrittenPin '<Project><ItemGroup><PackageReference Include="New.Library" Version="1.2.3" /></ItemGroup></Project>')
+Yes '  a pin in a child element needs coverage too' (Test-WrittenPin '<Project><ItemGroup><PackageReference Include="New.Library"><Version>1.2.3</Version></PackageReference></ItemGroup></Project>')
+Yes '  a property read from another project needs no second entry' (-not (Test-WrittenPin '<Project><ItemGroup><PackageReference Include="New.Library" Version="$(LibraryVersion)" /></ItemGroup></Project>'))
 # The projects are the ones git tracks, the ones Dependabot reads: a walk of
 # the folder also read the projects other harnesses build under out/, and
 # passed or failed by which of them ran first in the share (#5720).
-$moved = @($refs | ForEach-Object { $_.Name } | Select-Object -Unique)
 $left = @()
 $tracked = @(& git -C $repo ls-files -- '*.csproj')
 if ($LASTEXITCODE -ne 0 -or -not $tracked.Count) { throw "git ls-files named no project in $repo (exit $LASTEXITCODE)" }
-foreach ($p in @($tracked | Where-Object { $_ -notmatch '^engine/' } | ForEach-Object { Get-Item -LiteralPath (Join-Path $repo $_) })) {
-    $rel = '/' + (Split-Path -Parent $p.FullName.Substring($repo.TrimEnd('\', '/').Length + 1)).Replace('\', '/')
-    if ($dirs -contains $rel) { continue }
-    $x = [xml][IO.File]::ReadAllText($p.FullName)
-    $named = @($x.SelectNodes('//PackageReference') | Where-Object { $moved -contains $_.GetAttribute('Include') -and -not $_.GetAttribute('Version').Contains('$(') })
-    if ($named.Count) { $left += $rel }
+foreach ($p in $tracked) {
+    if ($p -match '^engine/') { continue }
+    $rel = '/' + (Split-Path -Parent $p).Replace('\', '/')
+    if ($dirs -ccontains $rel) { continue }
+    if (Test-WrittenPin ([IO.File]::ReadAllText((Join-Path $repo $p)))) { $left += $rel }
 }
-Yes ('  and every project that names one of its packages at a written version is in it' + $(if ($left.Count) { ': not ' + ($left -join ', ') } else { '' })) ($left.Count -eq 0)
+Yes ('  every tracked project with its own package pin is covered' + $(if ($left.Count) { ': not ' + ($left -join ', ') } else { '' })) ($left.Count -eq 0)
 
 Done
