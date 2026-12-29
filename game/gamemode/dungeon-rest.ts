@@ -72,6 +72,11 @@
   reopening"). The
   rooms of a Legend that was cleared stay as the clear left them (#8112).
 
+  HELD. A dungeon somebody claimed by its rule (dungeon-claims.ts) is
+  inactive for as long as they hold it: it is not counted, takes no turn, no
+  staff button opens it, and nobody is sent there. Once the claim ends it
+  waits for its turn like any other.
+
   AN OUTDOOR CAMP (#9587, dungeon-camps.ts) is a place of one room that is no
   room of the world: that block says who fights there, who is at it, and
   switches its enemies. Whoever only passes a camp nobody has taken on keeps
@@ -264,6 +269,9 @@
   var allShut = null;
   /* Whether one is shut down, by its key: by itself, or with all of them. */
   function isOff(key) { return shut[key] === true || !!allShut && !allShut.open[key]; }
+  /* Whether somebody holds a place by its claim rule (dungeon-claims.ts), by its parts or the parts of a room. */
+  function heldParts(parts) { return parts.some(function (part) { return Object.keys(part).some(g.__thornswoodDungeonClaims.heldRoom); }); }
+  function isHeld(place) { return heldParts(place.parts); }
   // The parts whose end chest has paid while active, by partKey: a death reads nothing unless one has.
   var endPaid = {};
   function validPlace(p) {
@@ -546,11 +554,11 @@
     }
     return out;
   }
-  /* The places that are counted, by hold: what is shut down leaves its share to the others. */
+  /* The places that are counted, by hold: what is shut down, or held by somebody, leaves its share to the others. */
   function counted(list) {
     var byHold = {};
     list.forEach(function (place) {
-      if (isOff(place.key) || onlyLegend(place) || builtRuns(place)) return;
+      if (isOff(place.key) || onlyLegend(place) || builtRuns(place) || isHeld(place)) return;
       if (!place.words) place.words = wordsOf(place);
       var h = place.words.hold || '';
       (byHold[h] = byHold[h] || []).push(place);
@@ -575,7 +583,7 @@
     var ones = builtOnes();
     list.forEach(function (place) {
       var s = stateOf(place);
-      if (isOff(place.key) || builtIn(place, ones).some(function (b) { return b.closed; })) return;
+      if (isOff(place.key) || isHeld(place) || builtIn(place, ones).some(function (b) { return b.closed; })) return;
       if (!s.active && now >= s.until && empty(place) && (onlyLegend(place) || builtRuns(place))) wake(place, now);
     });
   }
@@ -604,6 +612,7 @@
         else if (!s.active) switchOff(place, !!s.looters);
       }
       if (s.looters && lootersLeft(place, s, where)) changed = true;
+      if (s.active && isHeld(place)) rest(place, now, 'somebody holds it');
       if (!s.active) return;
       if (people.length && place.camp && !campOf(place.key).begun(place.key)) return;
       if (people.length) {
@@ -622,6 +631,16 @@
     // A hold's share is known once every place is found.
     if (!toFind.length) takeTurns(list, where, now);
     if (changed || now - lastSave >= SAVE_EVERY_MS) save(now);
+  }
+
+  /*
+    The place of this room was claimed this moment, so it rests now and not at
+    the next tick. Those inside who cleared it keep its loot until they leave.
+  */
+  function held(cell) {
+    var place = ok ? placeFor(cell) : null;
+    if (!place || place.plain || !stateOf(place).active) return;
+    rest(place, Date.now(), 'somebody holds it', undefined, place.parts.some(isDown) ? peopleIn(place.rooms, whoIsWhere()) : []);
   }
 
   // ---------------------------------------------------- what others ask --
@@ -645,14 +664,15 @@
     return s.active;
   }
   /*
-    Whether staff shut down a room's dungeon: nobody is sent there
-    (custom-quests.ts, dungeon-rumours.ts). legends.ts asks as it loads, when
+    Whether staff shut down a room's dungeon, or somebody holds it: nobody is
+    sent there (custom-quests.ts, dungeon-rumours.ts). legends.ts asks as it loads, when
     the placed cast is not read yet, so a place of the tier table is known by
     its rooms alone and nothing is kept of it here.
   */
   function isShut(cell) {
     var parts = tierPlaceParts(cell), place = parts ? null : placeFor(cell);
-    return !!(parts || place && !place.plain) && isOff(parts ? keyOf(parts) : place.key);
+    if (!parts && !(place && !place.plain)) return false;
+    return isOff(parts ? keyOf(parts) : place.key) || heldParts(parts || place.parts);
   }
   function isShutFor(id) { var room = roomOfFighter(id); return !!room && isShut(room); }
   /* The same for a built dungeon, by its id and its rooms: dungeons.ts opens none that is. */
@@ -664,7 +684,7 @@
   function builtOpened(rooms) {
     rooms.forEach(function (c) {
       var place = placeFor(c);
-      if (ok && place && !place.plain && !isOff(place.key) && !stateOf(place).active) wake(place, Date.now());
+      if (ok && place && !place.plain && !isOff(place.key) && !isHeld(place) && !stateOf(place).active) wake(place, Date.now());
     });
   }
   /* Whether a room's chests and bodies pay this person: it is active, or they cleared it and have not left. */
@@ -840,19 +860,20 @@
   /*
     Every one of them, by name. built: a built dungeon runs its rooms, and
     keeps its own cooldown. waiting: its rest is over and its turn is not
-    yet. shut: staff shut it down. active and of: how many are active and how
-    many may be, Legends, built ones and shut ones left out of both.
+    yet. shut: staff shut it down. held: somebody claimed it. active and of:
+    how many are active and how many may be, Legends, built ones, shut ones
+    and held ones left out of both.
   */
   function staffRows() {
     var now = Date.now(), l = loot(), where = whoIsWhere(), active = 0, byHold = counted(foundPlaces()), camps = g.__thornswoodDungeonCamps;
     Object.keys(byHold).forEach(function (h) { active += byHold[h].filter(function (p) { return stateOf(p).active; }).length; });
     var rows = targets().map(function (t) {
-      var place = t.place, name = targetName(t), open = isOpen(t), off = isOff(t.key), rooms = {}, until;
+      var place = t.place, name = targetName(t), open = isOpen(t), off = isOff(t.key), claimed = !!place && isHeld(place), rooms = {}, until;
       if (place) { if (!place.tiers) place.tiers = tiersOf(place); rooms = place.rooms; } else t.built[0].rooms.forEach(function (c) { rooms[c] = true; });
       until = t.built.length ? Math.max.apply(null, t.built.map(function (b) { return b.until; })) : stateOf(place).until;
       return { key: t.key, name: name, hold: place ? place.words.hold : t.built[0].rooms.map(holdOf).filter(Boolean)[0] || '',
-        tiers: place ? place.tiers : t.built[0].tiers, active: open, until: open || off ? 0 : until,
-        waiting: !open && !off && !t.built.length && now >= until, shut: off, inside: peopleIn(rooms, where).length,
+        tiers: place ? place.tiers : t.built[0].tiers, active: open, until: open || off || claimed ? 0 : until,
+        waiting: !open && !off && !claimed && !t.built.length && now >= until, shut: off, held: claimed, inside: peopleIn(rooms, where).length,
         opened: open && l && l.chestsOpened ? l.chestsOpened(rooms) : 0, built: t.built.length > 0 };
     });
     rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
@@ -882,10 +903,12 @@
   function staffTurn(key, opens) {
     var t = targetOf(key), name = targetName(t) || 'The dungeon', now = Date.now();
     if (opens) {
+      var claimed = !!t.place && isHeld(t.place);
+      if (claimed && !isOff(key)) throw new Error('Somebody holds ' + name + ', so it stays closed until the claim ends.');
       if (isOpen(t) && !isOff(key)) throw new Error(name + ' is open already.');
       delete shut[key];
       if (allShut) allShut.open[key] = true;
-      open(t, now);
+      if (!claimed) open(t, now);
       save(now);
       return name;
     }
@@ -928,8 +951,10 @@
   }
   function staffAll(opens) {
     var all = findAll(), now = Date.now(), off = all.filter(function (t) { return isOff(t.key); }).length;
-    var turn = all.filter(function (t) { return !isOff(t.key) && isOpen(t) !== opens; });
-    if (!turn.length) throw new Error('Every dungeon is ' + (opens ? 'open already' : 'closed already') + (opens && off ? ', apart from ' + off + ' shut down.' : '.'));
+    var kept = opens ? all.filter(function (t) { return !isOff(t.key) && t.place && isHeld(t.place); }).length : 0;
+    var turn = all.filter(function (t) { return !isOff(t.key) && isOpen(t) !== opens && !(opens && t.place && isHeld(t.place)); });
+    if (!turn.length) throw new Error('Every dungeon is ' + (opens ? 'open already' : 'closed already') +
+      (opens && off + kept ? ', apart from ' + [off ? off + ' shut down' : '', kept ? kept + ' claimed' : ''].filter(Boolean).join(' and ') + '.' : '.'));
     all.forEach(function (t) {
       if (!t.place || isOff(t.key)) return;
       var s = stateOf(t.place);
@@ -940,6 +965,7 @@
     giveOrder(opens ? 'open' : 'closed', turn);
     var many = turn.length + (turn.length === 1 ? ' dungeon is ' : ' dungeons are ');
     return many + (opens ? 'opening.' : 'closing.') + (opens && off ? ' ' + off + (off === 1 ? ' stays' : ' stay') + ' shut down.' : '') +
+      (kept ? ' ' + kept + (kept === 1 ? ' is claimed and stays' : ' are claimed and stay') + ' closed.' : '') +
       (opens ? ' In ' + SETTINGS.activeMs / 60000 + ' minutes the turns bring it back to ' + SETTINGS.activeAtOnce + '.'
         : ' They open again by their turns, from ' + SETTINGS.restMs / 60000 + ' minutes on.');
   }
@@ -978,7 +1004,7 @@
     targets().forEach(function (t) {
       var to = some[t.key];
       // A built one that is shut down says it is closed before its run is, so that is not asked of it.
-      if (!to || isOff(t.key) !== (to === 'shut') || to !== 'shut' && isOpen(t) === (to === 'open')) return;
+      if (!to || to === 'open' && t.place && isHeld(t.place) || isOff(t.key) !== (to === 'shut') || to !== 'shut' && isOpen(t) === (to === 'open')) return;
       try {
         if (to !== 'open') { close(t, now, to === 'shut' ? 'staff shut every one down' : 'staff closed all', to === 'shut' ? 0 : undefined); return; }
         open(t, now);
@@ -995,7 +1021,7 @@
   }, TICK_MS);
 
   g.__thornswoodDungeonRest = {
-    isActive: isActive, pays: pays, campReady: campReady, isAway: isAway, holdsDown: holdsDown, questsOf: questsOf, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier, roomsBack: roomsBack, putsBack: putsBack,
+    isActive: isActive, pays: pays, campReady: campReady, held: held, isAway: isAway, holdsDown: holdsDown, questsOf: questsOf, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier, roomsBack: roomsBack, putsBack: putsBack,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
     isShut: isShut, isShutFor: isShutFor, builtShut: builtShut, builtOpened: builtOpened,
     staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll,

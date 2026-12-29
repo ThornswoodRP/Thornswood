@@ -58,7 +58,7 @@ const tables = (lift('  var OFFICE_KINDS = [', ';') || '') + '\n' + (lift('  var
 const evictBlock = lift('  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
 // A steward ends a claim only in their own hold (#2551): the building's hold, and the rule;
 // staff at any door (settleAs), which test-2551-building-holds.js drives.
-const ownHoldSrc = [fnSrc('holdOfBuilding'), fnSrc('seatTitle'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),
+const ownHoldSrc = ['function cleared() { return g.__thornswoodDungeonClaims; }', fnSrc('holdOfBuilding'), fnSrc('seatTitle'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),
                     fnSrc('settleWhere'), fnSrc('staffRecord')];
 
 yes('the office readers are in the gamemode, each once', readerSrc.every(function (s) { return !!s; }));
@@ -121,7 +121,8 @@ function evict(opts) {
     'keepOwed',
     // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
     'claimEnded',
-    ownHoldSrc.join('\n') + '\n' + evictBlock + '\nreturn evict;');
+    // Whoever lost the place is told (#9586): game/tests/test-9586-steward-gives.js holds that.
+    'function tellLost() { }\n' + require('../../tests/no-hold-places')(src) + ownHoldSrc.join('\n') + '\n' + evictBlock + '\nreturn evict;');
   const call = fn(
     null, null, null,
     function (pid) { return ofWhiterun.indexOf(pid) !== -1 || ofRiften.indexOf(pid) !== -1; },
@@ -138,7 +139,7 @@ function evict(opts) {
     },
     buildingHold, { whiterun: 'Whiterun', riften: 'Riften' },
     // Nobody here is staff: staff at any door is test-2551-building-holds.js's.
-    { __thornswoodIsStaff: function () { return false; } }, function () { return 'somebody'; },
+    { __thornswoodIsStaff: function () { return false; }, __thornswoodDungeonClaims: require('../../tests/no-claim-rules') }, function () { return 'somebody'; },
     function () { },
     function (b) { pushed.ended = (pushed.ended || []).concat([b]); });
   call(0xff000058, opts.by, function (pid, m) { told.push(m); });

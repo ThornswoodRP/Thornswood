@@ -449,7 +449,6 @@
     '1bbfb:dragonborn.esm': 1,
     '1be37:dragonborn.esm': 3,
     '1c080:dragonborn.esm': 2,
-    '1db4e:skyrim.esm': 1,
     '1db9:dawnguard.esm': 1,
     '1ede2:dragonborn.esm': 3,
     '21594:skyrim.esm': 1,
@@ -1846,6 +1845,9 @@
     var own = eventChest(reference, baseName, cell);
     if (own) return own.state ? own : null;
     var camps = campsHere(), camp = camps ? camps.roomOfChest(reference) : '';
+    // Somebody's claimed storage pays nothing: what is in it is theirs (#9586).
+    var owned = g.__thornswoodProperty;
+    if (camp && owned && owned.storageHolder && owned.storageHolder(reference)) return null;
     cell = roomOfChestOutdoors(reference) || cell;
     var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
     if(managed && managed.status==='cooldown')return null;
@@ -2576,6 +2578,11 @@
       return !!chest && (chest.state === 'left' || chest.state === 'roll');
     }).map(function (c) { return c.reference; });
   }
+  /* Whether this chest has loot in it that a press would give this person now. */
+  function holdsLoot(actorId, refrId) {
+    var desc = mp.getDescFromId(refrId), chest = chestFor(actorId, desc, edidOf(idOf(String(mp.get(refrId, 'baseDesc') || ''))), String(mp.get(actorId, 'worldOrCellDesc') || ''));
+    return !!chest && (chest.state === 'left' || chest.state === 'roll');
+  }
   var glowShown = new Map();
   function showGlow(people) {
     if (!active || !ledger) return;
@@ -2829,7 +2836,7 @@
     onDestructionStage: onDestructionStage,
     checkRunes: checkRunes,
     showGlow: showGlow,
-    chestsPaying: chestsPaying,
+    chestsPaying: chestsPaying, holdsLoot: holdsLoot,
     roomLoot: function (cell) { return ROOM_LOOT[String(cell).toLowerCase()]; },
     GLOW_PROPERTY: GLOW_PROPERTY,
     tierOf: tierOf,
