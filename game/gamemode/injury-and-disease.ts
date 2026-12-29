@@ -2160,6 +2160,17 @@
     catch (e) { return 'somebody'; }
   }
 
+  /*
+    Another person's name as the one reading it knows them (#7476, #10881): a friend
+    by name, anybody else Stranger. The doer reads the person they tend, the
+    one tended reads who tended them, and the panel's title is the doer's.
+  */
+  function seenBy(viewerId, actorId) {
+    var soc = g.__thornswoodSocial;
+    try { return (soc && soc.nameSeenBy) ? String(soc.nameSeenBy(viewerId, actorId) || 'Stranger') : 'Stranger'; }
+    catch (e) { return 'Stranger'; }
+  }
+
   function within(a, b) {
     try {
       var ca = String(mp.get(a, 'worldOrCellDesc') || '');
@@ -2185,10 +2196,10 @@
   */
   function plan(doerId, targetId, rec, what, now) {
     var self = doerId === targetId;
-    var your = self ? 'your' : (nameOf(targetId) + '\'s');
+    var your = self ? 'your' : (seenBy(doerId, targetId) + '\'s');
     // short is the panel's word for a refusal; why is the sentence for the chat.
     var NONE = 'You carry none';
-    var by = self ? '' : nameOf(doerId);
+    var by = self ? '' : seenBy(targetId, doerId);
     /*
       HELP THEM UP, with nothing in hand (#7705). injury.md: "Up, still
       hurt, if someone stabilizes you". On main on 28 and 29 Nov eight people
@@ -2201,7 +2212,7 @@
       if (self) { return { irrelevant: true, why: 'You cannot get yourself back up. Somebody near you has to.' }; }
       if (!rec.down) { return { irrelevant: true, why: 'They are not down.' }; }
       return { item: '', rise: true, apply: function () {
-        return { line: 'You help ' + nameOf(targetId) + ' back to their feet.',
+        return { line: 'You help ' + seenBy(doerId, targetId) + ' back to their feet.',
                  them: by + ' helps you back to your feet.' };
       } };
     }
@@ -2243,7 +2254,7 @@
       if (carried(doerId, 'bandage') < 1) { return { short: NONE, why: 'You carry no bandage. ' + TREAT.bandage.maker }; }
       return { item: 'bandage', rise: downed, apply: function () {
         if (!wb) {
-          return { line: 'You bandage ' + nameOf(targetId) + ' and help them back up.',
+          return { line: 'You bandage ' + seenBy(doerId, targetId) + ' and help them back up.',
                    them: by + ' bandages you and helps you back up.' };
         }
         var bled = cutOrBite(wb) && wb.bleed;
@@ -2323,7 +2334,7 @@
         }
         var list = did.join(' and ');
         var heals = breaks.length ? ' A set break heals in ' + HURT.breakDays + ' days.' : '';
-        return { line: 'You set ' + list + (self ? '' : ' for ' + nameOf(targetId)) + '.' + heals,
+        return { line: 'You set ' + list + (self ? '' : ' for ' + seenBy(doerId, targetId)) + '.' + heals,
                  them: by + ' sets your ' + did.map(function (d) { return d.replace(/^the /, ''); }).join(' and ') +
                        '.' + heals };
       } };
@@ -2468,7 +2479,7 @@
     var illnesses = rec.ills.filter(function (ill) { return self || stageOf(ill, now) !== 'caught'; })
       .map(function (ill) { return illRow(ill, now); });
     if (hungOver(targetId)) { illnesses.push({ name: 'Hangover', stage: 'Ill', kind: 'ill', clears: 'Remedy or time' }); }
-    var view = { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
+    var view = { open: true, who: self ? '' : seenBy(doerId, targetId), target: self ? 'me' : targetId.toString(16),
                  wounds: wounds, illnesses: illnesses, rows: rows, note: String(note || ''), down: down };
     // Your own health, which the page counts down between two views while you bleed.
     var rate = self && !rec.down && !dead ? bleedRate(rec) : 0;

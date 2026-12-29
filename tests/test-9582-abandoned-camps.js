@@ -12,9 +12,9 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(label, ok, why) {
-  if (!ok) { failed++; }
+  if (ok) { passed++; } else { failed++; }
   console.log((ok ? 'PASS  ' : 'FAIL  ') + label + (ok || !why ? '' : ' (' + why + ')'));
 }
 
@@ -33,5 +33,5 @@ yes('and the listed jobs with enemies (' + listed.length + ')', listed.length > 
 const empty = [...own, ...listed].filter(job => abandoned.some(row => row.name === job.place || row.form === job.form));
 yes('no job sends somebody to an empty camp', empty.length === 0, empty.map(job => job.id + ' at ' + job.place).join('; '));
 
-console.log('\n' + (failed ? failed + ' failed' : 'all passed'));
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

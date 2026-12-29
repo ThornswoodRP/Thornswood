@@ -69,9 +69,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <!-- Used only when someone opens an MP4 or WebM from Gallery. -->
     <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <!-- Avalonia brings Avalonia.BuildServices, whose only part is a build
@@ -83,7 +83,7 @@
          names. -->
     <PackageReference Include="Avalonia.BuildServices" Version="12.0.0" ExcludeAssets="all" PrivateAssets="all" />
     <!-- The menu theme's MP3 decoder (MenuMusic.cs), MIT, THIRD-PARTY.md. -->
-    <PackageReference Include="NLayer" Version="3.0.1" />
+    <PackageReference Include="NLayer" Version="3.1.1" />
     <!-- DPAPI for the keys the launcher keeps on this PC (Secrets.cs); on
          .NET Framework ProtectedData was part of the framework. -->
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />

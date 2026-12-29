@@ -370,7 +370,8 @@ yes('the mentions left are all in tables that only describe a record or list it 
   const last = { name: 'last-plugin.json', text: JSON.stringify({
     quests: { stopped: [{ quest: '306a:Update.esm', edid: 'ccSomething' }],
               kept: [{ quest: '306b:Update.esm', edid: 'ccOther' }] },
-    arrivalTalk: [{ quest: '306c:Update.esm' }]
+    arrivalTalk: [{ quest: '306c:Update.esm' }],
+    unusedDoors: { disabled: ['2f98:Update.esm', '2:ccEEJSSE001-Hstead.esm'], rooms: ['2f99:Update.esm'], open: ['3057:Update.esm'] }
   }) };
   const inLast = C.gamemodeUses(records, [last], true);
   yes('in last-plugin.json a stopped quest may name one',
@@ -378,6 +379,11 @@ yes('the mentions left are all in tables that only describe a record or list it 
   yes('...a kept quest may not, nor the arrival talk',
       inLast.some(function (h) { return !h.allowed && /306b/.test(h.key); }) &&
       inLast.some(function (h) { return !h.allowed && /306c/.test(h.key); }));
+  yes('...a door it switches off and the room behind one may (#10478)',
+      ['2f98', '2f99'].every(function (id) { return inLast.some(function (h) { return h.allowed && h.key.indexOf(id) === 0; }); }));
+  yes('...and nothing else of that list may, nor a paid Creation Club file in it',
+      inLast.some(function (h) { return !h.allowed && /3057/.test(h.key); }) &&
+      inLast.some(function (h) { return !h.allowed && h.why === 'a paid Creation Club file'; }));
   // last-plugin-policy.json keeps the frozen historicPropertySites list (#7463).
   const policy = { name: 'last-plugin-policy.json', text: JSON.stringify({
     authoredDoorDefaults: {

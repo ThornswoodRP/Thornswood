@@ -283,8 +283,11 @@ function pluginUses(buf, cc, base, self) {
   every vanilla quest from starting. Update.esm's CCHorseArmorDialogueQuest
   (30b5:Update.esm) is one of them, so its list of stopped quests names it:
   that is a record written down as kept out, the same as a cut row. The rest
-  of the manifest (the kept quests, the arrival talk) may not name one. A rule's
-  list may sit inside an object, written as a dotted path.
+  of the manifest (the kept quests, the arrival talk) may not name one. It also
+  switches off the doors the game's own files place into rooms only a
+  paid file would fill (#10478), so unusedDoors names each door switched off and
+  each room behind one: nobody can be sent there once they are off. A rule's
+  lists may sit inside an object, written as dotted paths.
 
   last-plugin-policy.json (#7463) keeps authoredDoorDefaults.historicPropertySites,
   the frozen list of building site identities already published in BUILDING_NAME
@@ -298,9 +301,9 @@ const DESCRIBE_ONLY = ['WARMTH', 'RACES', 'BUILDING_BY_DOOR', 'BUILDING_NAME', '
 const DESCRIBE_ONLY_FILES = ['warmth.json', 'races.json', 'doors.json', 'building-holds.json', 'harvests.json#unranked',
                              'hunts.json#skipped'];
 const LEFT_OUT_ROWS = {
-  'npc-population.json': { list: 'npcs', leftOut: function (row) { return row && row.keep === false; } },
-  'last-plugin.json': { list: 'quests.stopped', leftOut: function (row) { return !!row; } },
-  'last-plugin-policy.json': { list: 'authoredDoorDefaults.historicPropertySites', leftOut: function (row) { return typeof row === 'string'; } }
+  'npc-population.json': { lists: ['npcs'], leftOut: function (row) { return row && row.keep === false; } },
+  'last-plugin.json': { lists: ['quests.stopped', 'unusedDoors.disabled', 'unusedDoors.rooms'], leftOut: function (row) { return !!row; } },
+  'last-plugin-policy.json': { lists: ['authoredDoorDefaults.historicPropertySites'], leftOut: function (row) { return typeof row === 'string'; } }
 };
 
 /** The table a line of the gamemode sits in: the nearest declaration at or above it. */
@@ -426,18 +429,19 @@ function rowHits(cc, f, base, text, all, hits) {
     }
   }
   if (!data) { scan(text, false, 1); return; }
-  (function walk(obj, rest) {
+  (function walk(obj, paths) {
     for (const k of Object.keys(obj)) {
-      if (k === rest[0] && rest.length === 1 && Array.isArray(obj[k])) {
+      const under = paths.filter(function (p) { return p[0] === k; }).map(function (p) { return p.slice(1); });
+      if (Array.isArray(obj[k]) && under.some(function (p) { return !p.length; })) {
         obj[k].forEach(function (row) { scan(row, rule.leftOut(row), 1); });
-      } else if (k === rest[0] && rest.length > 1 && obj[k] && typeof obj[k] === 'object' && !Array.isArray(obj[k])) {
-        walk(obj[k], rest.slice(1));
+      } else if (under.some(function (p) { return p.length; }) && obj[k] && typeof obj[k] === 'object' && !Array.isArray(obj[k])) {
+        walk(obj[k], under);
       } else {
         scan(k, false, 1);
         scan(obj[k], false, 1);
       }
     }
-  })(data, rule.list.split('.'));
+  })(data, rule.lists.map(function (l) { return l.split('.'); }));
 }
 
 /** The enabled names of a plugins.txt, in order. */

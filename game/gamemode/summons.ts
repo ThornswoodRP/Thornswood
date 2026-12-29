@@ -61,6 +61,10 @@
   sweep then lets go of it, and sends it away itself when its caster fell or
   left or its time is up.
 
+  AN ENEMY'S (#10536). An enemy mage calls one the same way (npc-casting.ts):
+  it stands on that mage's side, at the mage's tier, for the effect's own
+  time, and goes when the mage falls.
+
   BANISHED (#9919). A Banish effect that lands on a creature somebody summoned
   sends it home, whoever's it is. The engine says which one it landed on, by
   the spell's level and the creature's (mp.onEffectBanish, banish below).
@@ -154,6 +158,15 @@
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return false; }
     return online.indexOf(actorId) !== -1;
   }
+  /** An enemy of the server's that stands (#10536): its own state, or null. */
+  function enemyOf(actorId) {
+    try {
+      var s = mp.getNpcAIState(actorId);
+      return s && s.isHuman === false && !s.isDead && !s.isDisabled ? s : null;
+    } catch (e) { return null; }
+  }
+  /** Whether a creature can be this one's: somebody in the game, or an enemy. */
+  function canCall(actorId) { return isOnline(actorId) || enemyOf(actorId) !== null; }
   function whereIs(actorId) {
     try {
       var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
@@ -212,6 +225,9 @@
       ref = mp.place(creature);
       mp.set(ref, 'locationalData', besideOf(at, side));
       own(ref, casterId);
+      // An enemy's creature is as strong as whoever called it (#10536).
+      var enemy = isOnline(casterId) ? null : enemyOf(casterId);
+      if (enemy) { mp.setNpcDifficultyTier(ref, enemy.difficultyTier || 0); }
     } catch (e) {
       if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
       return { id: 0, why: String(e && e.message ? e.message : e) };
@@ -227,6 +243,7 @@
     says why.
   */
   function lengthOf(casterId) {
+    if (!isOnline(casterId)) { return 1; }
     var C = g.__thornswoodCharacter, P = g.__thornswoodProgression;
     if (!C || !P) { slog('the character blocks are not running, so', hex(casterId) + '\'s summon lasts its own time'); return 1; }
     try { return P.summonLengthOf(C.stateOf(casterId)); }
@@ -248,7 +265,7 @@
 
   /** Every cast the engine accepted, from mp.onSpellCast. */
   function cast(casterId, spellId) {
-    if (!isOnline(casterId)) { return; }
+    if (!canCall(casterId)) { return; }
     var summon = summonOf(spellId);
     if (!summon) { return; }
     if (warded(casterId)) { say(casterId, WARDED); slog(hex(casterId), 'cast', hex(spellId), 'in a warded building'); return; }
@@ -266,7 +283,7 @@
   /** An effect's script placed ref (#9889), from mp.onEffectPlacedActor. */
   function placedByEffect(ref, casterId, targetId, effectId, seconds) {
     var lasts = seconds > 0 ? seconds : USUAL_SECONDS;
-    var owned = isOnline(casterId);
+    var owned = canCall(casterId);
     try { own(ref, owned ? casterId : 0); }
     catch (e) {
       slog('what the script of', hex(effectId), 'cast by', hex(casterId), 'placed could not be kept:', e && e.message ? e.message : e);
@@ -315,7 +332,7 @@
   }
 
   function casterGone(casterId) {
-    if (!isOnline(casterId)) { return true; }
+    if (!canCall(casterId)) { return true; }
     try { return mp.get(casterId, 'isDead') === true; } catch (e) { return true; }
   }
 

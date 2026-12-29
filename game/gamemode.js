@@ -41995,9 +41995,10 @@ log('gamemode loaded:',
       WHAT A SPELL DOES TO WHOEVER IT HOLDS (#10534; Patrick's answers of 27
       Dec 2026), in seconds, read by spell-holds.ts: how long a person is held
       still, how long nobody can hold them again, how long an enemy's spell
-      holds a person, and how long any spell holds a boss.
+      holds a person, and how long any spell holds a boss. enemyFreezeEvery is
+      how often one enemy's frost may hold somebody (#10536, npc-casting.ts).
     */
-    magic: { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 },
+    magic: { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1, enemyFreezeEvery: 20 },
 
     /*
       THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics
@@ -75305,6 +75306,17 @@ return module.exports;
   function nameOf(p) {
     try { var ap = mp.get(p.actor, 'appearance'); return ap && ap.name ? String(ap.name) : ''; } catch (e) { return ''; }
   }
+  /*
+    The name one person is told for another (#7476): theirs once they are
+    friends, Stranger until then, as social.ts knows it. '' when nothing can
+    say, so nobody is ever told a real name for want of the answer. nameOf
+    above is the real name, for lines that are the person's own, staff's,
+    and records like an address.
+  */
+  function seenBy(viewerActor, p) {
+    var soc = g.__thornswoodSocial;
+    try { return soc && soc.nameSeenBy ? String(soc.nameSeenBy(Number(viewerActor) >>> 0, p.actor) || '') : ''; } catch (e) { return ''; }
+  }
   function itemName(entry) {
     var prop = g.__thornswoodProperty;
     try { if (prop && typeof prop.itemName === 'function') { return String(prop.itemName(entry)); } } catch (e) { }
@@ -75338,15 +75350,29 @@ return module.exports;
     mp.set(actorId, 'inventory', { entries: entries });
   }
 
+  /*
+    Who a load can be for: the viewer, then everybody else in the world, each
+    named as the viewer knows them (#7476): a friend by their name, anybody
+    else Stranger, as Near you and the P panel name them.
+  */
   function people(actorId) {
     var me = partyOf(actorId), out = [me], online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
     online.forEach(function (id) {
       if ((Number(id) >>> 0) === me.actor || out.length >= 60) { return; }
-      var p = partyOf(id), nm = nameOf(p);
-      if (nm) { p.name = nm; out.push(p); }
+      var p = partyOf(id);
+      if (nameOf(p)) { p.name = seenBy(me.actor, p) || 'Stranger'; out.push(p); }
     });
     return out;
+  }
+  /*
+    The names a panel shows one person, for the parties on it: as social.ts
+    knows them (seenBy), or the real name for staff, whose tools name
+    everybody.
+  */
+  function namesFor(actorId, staff) {
+    if (staff) { return nameOf; }
+    return function (p) { return seenBy(actorId, p) || 'Stranger'; };
   }
 
   // -- pack first (#4901), begin --
@@ -75690,7 +75716,7 @@ return module.exports;
   }
 
   g.__thornswoodCargoHands = {
-    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, itemName: itemName,
+    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, seenBy: seenBy, namesFor: namesFor, itemName: itemName,
     list: packList, give: packGive, people: people,
     loadOut: loadOut, loadsWaiting: loadsWaiting, landAboard: landAboard, landers: loadLanders,
     settleLoads: function () { loadPacks.settle(); }
@@ -75855,10 +75881,10 @@ return module.exports;
     }
     function pushDock(actorId, profileId, said) {
       var s = sessions[actorId];
-      var me = partyOf(actorId);
+      var me = partyOf(actorId), staff = hook('__thornswoodIsStaff', profileId);
       var v = TRADE_DOCK.dockView({
-        reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: hook('__thornswoodIsStaff', profileId),
-        pack: packList(actorId), people: people(actorId), nameOf: nameOf, itemName: itemName, now: Date.now(),
+        reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: staff,
+        pack: packList(actorId), people: people(actorId), nameOf: namesFor(actorId, staff), itemName: itemName, now: Date.now(),
         freight: freight()
       });
       v.note = said || '';
@@ -78397,16 +78423,17 @@ return module.exports;
       return c && Date.now() - c.at <= CRATE_MS ? c : null;
     }
     function pushStop(actorId, profileId, said) {
+      var staff = hook('__thornswoodIsStaff', profileId);
       var v = TRADE_CARTS.stopView({
-        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId), company:hook('__thornswoodIsCompany',profileId),
-        pack: H.list(actorId), people: H.people(actorId), nameOf: H.nameOf, itemName: H.itemName, now: Date.now()
+        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: staff, company:hook('__thornswoodIsCompany',profileId),
+        pack: H.list(actorId), people: H.people(actorId), nameOf: H.namesFor(actorId, staff), itemName: H.itemName, now: Date.now()
       });
       v.note = said || '';
       return push(actorId, v);
     }
     function pushRaid(actorId, said) {
       var s = sessions[actorId];
-      var v = TRADE_CARTS.raidView({ reg: reg, cart: s.cart, driverName: H.nameOf(H.partyOf(s.driver)), itemName: H.itemName });
+      var v = TRADE_CARTS.raidView({ reg: reg, cart: s.cart, driverName: H.seenBy(actorId, H.partyOf(s.driver)), itemName: H.itemName });
       if (v.open) { v.note = said || ''; v.taken = (s.taken || []).slice(); return push(actorId, v); }
       sessions[actorId] = null;
       if (said) { tell(actorId, said); }
@@ -78662,14 +78689,15 @@ return module.exports;
         The carts left on the road near this character, for Carts left on the
         road on P (#4677): each journey whose driver is not in the world and
         whose character stands within a raid's reach. [{ id, name, to }], id
-        the driver's actor in hex, the word Raid cart sends.
+        the driver's actor in hex, the word Raid cart sends, name the driver
+        as this character knows them: Stranger until they are friends.
       */
       leftNear: function (actorId) {
         var me = Number(actorId) >>> 0;
         return TRADE_CARTS.journeys(reg).filter(function (j) {
           return j.driver.actor !== me && !online(j.driver.actor) && within(me, j.driver.actor, RAID_REACH);
         }).map(function (j) {
-          return { id: (j.driver.actor >>> 0).toString(16), name: H.nameOf(j.driver) || 'somebody', to: j.to };
+          return { id: (j.driver.actor >>> 0).toString(16), name: H.seenBy(me, j.driver) || 'somebody', to: j.to };
         });
       },
       /*
@@ -83271,6 +83299,10 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   // Alter Body and Gonar's Greed are the server's (#10549).
   try { globalThis.__thornswoodDisguise.cast(casterId, spell); } catch (e) { log('disguise: the cast threw:', e); }
   try { globalThis.__thornswoodDungeonLoot.greedCast(casterId, spell); } catch (e) { log('greed: the cast threw:', e); }
+  // An enemy's cast that was asked for has come (npc-casting.ts, #10536), and
+  // whoever cast is somebody an enemy may ward against.
+  var nc = globalThis.__thornswoodNpcCasting;
+  if (nc) { try { nc.casts(casterId, spell); } catch (e) { log('npc casting: the cast threw:', e); } }
 });
 
 // ==== thornswood warrior maneuvers ====
@@ -84155,6 +84187,11 @@ mp.onBlow = guard('onBlow', function (targetId, aggressorId, source, info) {
     try { change += more.blow(targetId, aggressorId, source, info, change); } catch (e) { log('blows: the blow threw:', e); }
   }
   if (change !== 0) { mp.set(targetId, 'blowDamage', Math.max(0, info.damage + change)); }
+  // A strong enemy's frost holds whoever it hits still (npc-casting.ts, #10536).
+  var nc = globalThis.__thornswoodNpcCasting;
+  if (nc && info.spell && info.damage + change > 0) {
+    try { nc.hits(aggressorId, targetId, source); } catch (e) { log('npc casting: the blow threw:', e); }
+  }
 });
 
 /*
@@ -87928,6 +87965,18 @@ function thornswoodBooks(env) {
     };
   }
 
+  /*
+    The name somebody who was asked in is shown by (#7476, #10882): their
+    name when the one reading knows them, Stranger when not. The look prompt
+    and the Invite buttons already say Stranger; the answer and the Asked
+    list say the same.
+  */
+  function nameKnownBy(viewerActor, pid, name) {
+    if (env.knows) { return env.knows(viewerActor, pid) ? name : 'Stranger'; }
+    var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
+    return soc && soc.knowsProfile && soc.knowsProfile(viewerActor, pid) ? name : 'Stranger';
+  }
+
   function onlineMap() {
     if (env.online) { return env.online() || {}; }
     var out = {};
@@ -88528,7 +88577,7 @@ function thornswoodBooks(env) {
     if (asked) { return asked; }
     pending[hit.pid] = { bookId: book.id, from: Number(pid), at: now(), name: hit.name || 'somebody' };
     refresh();
-    return 'You asked ' + (hit.name || 'them') + '. They have 45 seconds.';
+    return 'You asked ' + nameKnownBy(actorId, hit.pid, hit.name || 'them') + '. They have 45 seconds.';
   }
 
   function accept(pid, name) {
@@ -89283,7 +89332,7 @@ function thornswoodBooks(env) {
       if (v.invite) {
         v.near = (env.near ? env.near(actorId) : []).filter(function (o) { return !memberOf(b, o.pid); }).map(function (o) { return { id: o.id, name: o.name }; });
         v.asked = Object.keys(pending).filter(function (p) { return pending[p].bookId === b.id && now() - pending[p].at <= OFFER_MS; }).map(function (p) {
-          return { pid: Number(p), name: pending[p].name, at: pending[p].at };
+          return { pid: Number(p), name: nameKnownBy(actorId, Number(p), pending[p].name), at: pending[p].at };
         });
       }
       if (v.canPrices) { v.atBoard = validHold(standingHold(actorId).toLowerCase()); }
@@ -93481,9 +93530,11 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
           }
-          // A book's owner asked by name, so the book's answers say it (#7476).
+          // The one who asked reads the no as they know the person: a book's
+          // invite goes to whoever the crosshair is on, a stranger too, and a
+          // stranger who says no never joins the book (#7476, #10882).
           if (themActor) {
-            say(themActor, (o.kind === 'book' ? soc.nameOfPerson(actorId) : soc.nameInLine(themActor, actorId, true)) + ' said no.');
+            say(themActor, soc.nameInLine(themActor, actorId, true) + ' said no.');
           }
           return true;
         }
@@ -109637,6 +109688,17 @@ module.exports = {
     catch (e) { return 'somebody'; }
   }
 
+  /*
+    Another person's name as the one reading it knows them (#7476, #10881): a friend
+    by name, anybody else Stranger. The doer reads the person they tend, the
+    one tended reads who tended them, and the panel's title is the doer's.
+  */
+  function seenBy(viewerId, actorId) {
+    var soc = g.__thornswoodSocial;
+    try { return (soc && soc.nameSeenBy) ? String(soc.nameSeenBy(viewerId, actorId) || 'Stranger') : 'Stranger'; }
+    catch (e) { return 'Stranger'; }
+  }
+
   function within(a, b) {
     try {
       var ca = String(mp.get(a, 'worldOrCellDesc') || '');
@@ -109662,10 +109724,10 @@ module.exports = {
   */
   function plan(doerId, targetId, rec, what, now) {
     var self = doerId === targetId;
-    var your = self ? 'your' : (nameOf(targetId) + '\'s');
+    var your = self ? 'your' : (seenBy(doerId, targetId) + '\'s');
     // short is the panel's word for a refusal; why is the sentence for the chat.
     var NONE = 'You carry none';
-    var by = self ? '' : nameOf(doerId);
+    var by = self ? '' : seenBy(targetId, doerId);
     /*
       HELP THEM UP, with nothing in hand (#7705). injury.md: "Up, still
       hurt, if someone stabilizes you". On main on 28 and 29 Nov eight people
@@ -109678,7 +109740,7 @@ module.exports = {
       if (self) { return { irrelevant: true, why: 'You cannot get yourself back up. Somebody near you has to.' }; }
       if (!rec.down) { return { irrelevant: true, why: 'They are not down.' }; }
       return { item: '', rise: true, apply: function () {
-        return { line: 'You help ' + nameOf(targetId) + ' back to their feet.',
+        return { line: 'You help ' + seenBy(doerId, targetId) + ' back to their feet.',
                  them: by + ' helps you back to your feet.' };
       } };
     }
@@ -109720,7 +109782,7 @@ module.exports = {
       if (carried(doerId, 'bandage') < 1) { return { short: NONE, why: 'You carry no bandage. ' + TREAT.bandage.maker }; }
       return { item: 'bandage', rise: downed, apply: function () {
         if (!wb) {
-          return { line: 'You bandage ' + nameOf(targetId) + ' and help them back up.',
+          return { line: 'You bandage ' + seenBy(doerId, targetId) + ' and help them back up.',
                    them: by + ' bandages you and helps you back up.' };
         }
         var bled = cutOrBite(wb) && wb.bleed;
@@ -109800,7 +109862,7 @@ module.exports = {
         }
         var list = did.join(' and ');
         var heals = breaks.length ? ' A set break heals in ' + HURT.breakDays + ' days.' : '';
-        return { line: 'You set ' + list + (self ? '' : ' for ' + nameOf(targetId)) + '.' + heals,
+        return { line: 'You set ' + list + (self ? '' : ' for ' + seenBy(doerId, targetId)) + '.' + heals,
                  them: by + ' sets your ' + did.map(function (d) { return d.replace(/^the /, ''); }).join(' and ') +
                        '.' + heals };
       } };
@@ -109945,7 +110007,7 @@ module.exports = {
     var illnesses = rec.ills.filter(function (ill) { return self || stageOf(ill, now) !== 'caught'; })
       .map(function (ill) { return illRow(ill, now); });
     if (hungOver(targetId)) { illnesses.push({ name: 'Hangover', stage: 'Ill', kind: 'ill', clears: 'Remedy or time' }); }
-    var view = { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
+    var view = { open: true, who: self ? '' : seenBy(doerId, targetId), target: self ? 'me' : targetId.toString(16),
                  wounds: wounds, illnesses: illnesses, rows: rows, note: String(note || ''), down: down };
     // Your own health, which the page counts down between two views while you bleed.
     var rate = self && !rec.down && !dead ? bleedRate(rec) : 0;
@@ -121252,6 +121314,7 @@ module.exports = {
     }
     [['freezePerson', 'A person is held still for at most', 10], ['freezeSafe', 'Then nobody can hold them still again for', 600],
      ['freezeByEnemy', 'An enemy\'s spell holds a person still for at most', 10],
+     ['enemyFreezeEvery', 'One enemy\'s frost holds somebody still once in', 600],
      ['freezeBoss', 'A boss is held still for at most', 10]].forEach(function (row) {
       if (!T.magic || typeof T.magic[row[0]] !== 'number') { return; }
       out.push({ key: 'magic.' + row[0], label: row[1], group: 'Spells that hold somebody', unit: 'seconds',
@@ -134235,6 +134298,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   sweep then lets go of it, and sends it away itself when its caster fell or
   left or its time is up.
 
+  AN ENEMY'S (#10536). An enemy mage calls one the same way (npc-casting.ts):
+  it stands on that mage's side, at the mage's tier, for the effect's own
+  time, and goes when the mage falls.
+
   BANISHED (#9919). A Banish effect that lands on a creature somebody summoned
   sends it home, whoever's it is. The engine says which one it landed on, by
   the spell's level and the creature's (mp.onEffectBanish, banish below).
@@ -134328,6 +134395,15 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return false; }
     return online.indexOf(actorId) !== -1;
   }
+  /** An enemy of the server's that stands (#10536): its own state, or null. */
+  function enemyOf(actorId) {
+    try {
+      var s = mp.getNpcAIState(actorId);
+      return s && s.isHuman === false && !s.isDead && !s.isDisabled ? s : null;
+    } catch (e) { return null; }
+  }
+  /** Whether a creature can be this one's: somebody in the game, or an enemy. */
+  function canCall(actorId) { return isOnline(actorId) || enemyOf(actorId) !== null; }
   function whereIs(actorId) {
     try {
       var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
@@ -134386,6 +134462,9 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       ref = mp.place(creature);
       mp.set(ref, 'locationalData', besideOf(at, side));
       own(ref, casterId);
+      // An enemy's creature is as strong as whoever called it (#10536).
+      var enemy = isOnline(casterId) ? null : enemyOf(casterId);
+      if (enemy) { mp.setNpcDifficultyTier(ref, enemy.difficultyTier || 0); }
     } catch (e) {
       if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
       return { id: 0, why: String(e && e.message ? e.message : e) };
@@ -134401,6 +134480,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     says why.
   */
   function lengthOf(casterId) {
+    if (!isOnline(casterId)) { return 1; }
     var C = g.__thornswoodCharacter, P = g.__thornswoodProgression;
     if (!C || !P) { slog('the character blocks are not running, so', hex(casterId) + '\'s summon lasts its own time'); return 1; }
     try { return P.summonLengthOf(C.stateOf(casterId)); }
@@ -134422,7 +134502,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
 
   /** Every cast the engine accepted, from mp.onSpellCast. */
   function cast(casterId, spellId) {
-    if (!isOnline(casterId)) { return; }
+    if (!canCall(casterId)) { return; }
     var summon = summonOf(spellId);
     if (!summon) { return; }
     if (warded(casterId)) { say(casterId, WARDED); slog(hex(casterId), 'cast', hex(spellId), 'in a warded building'); return; }
@@ -134440,7 +134520,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   /** An effect's script placed ref (#9889), from mp.onEffectPlacedActor. */
   function placedByEffect(ref, casterId, targetId, effectId, seconds) {
     var lasts = seconds > 0 ? seconds : USUAL_SECONDS;
-    var owned = isOnline(casterId);
+    var owned = canCall(casterId);
     try { own(ref, owned ? casterId : 0); }
     catch (e) {
       slog('what the script of', hex(effectId), 'cast by', hex(casterId), 'placed could not be kept:', e && e.message ? e.message : e);
@@ -134489,7 +134569,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   }
 
   function casterGone(casterId) {
-    if (!isOnline(casterId)) { return true; }
+    if (!canCall(casterId)) { return true; }
     try { return mp.get(casterId, 'isDead') === true; } catch (e) { return true; }
   }
 
@@ -135243,6 +135323,206 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     warded: warded, wardedAt: wardedAt, noteRaised: noteRaised, circleOf: circleOf };
 })();
 // ==== end thornswood rituals ====
+/*
+  WHICH SPELL AN ENEMY CASTS, AND WHEN (#10536).
+
+  Until 28 Dec 2026 no enemy cast anything: the server runs the enemies and
+  had no way to have one cast, so a warlock walked up to whoever it fought and
+  used its dagger. The engine can now (ServerNpcCast in the fork): it knows
+  which spells an NPC's record and staff give it, what each is for, and plays
+  the cast in every game near. This block picks the spell.
+
+  Patrick's answers, 27 Dec 2026:
+  - BY TIER. Tier 1, and an enemy outside the dungeons: one simple bolt or
+    stream, always the same one. Tier 2: all of its bolts and streams, and it
+    heals itself and wards. Tier 3 and up: spells that reach an area, an
+    armour spell, and one summon a fight.
+  - THEY KEEP THEIR DISTANCE. That is the NPC runtime's to do: it asks
+    __thornswoodNpcMagic at every step how far the enemy can cast (rangeOf)
+    and what it does now (act), stands it still for as long as act says, and
+    backs it off from whoever comes close. An enemy with nothing to cast for a
+    few seconds fights as any other.
+  - A SHORT FREEZE. Frost cast by a tier 4 or 5 enemy holds a person still for
+    2 seconds (TUNING.magic.freezeByEnemy in the progression block), and the
+    same enemy does it once in 20 (enemyFreezeEvery). Whoever was held is safe
+    for a while, from anybody (spell-holds.ts).
+
+  A ward is held against whoever cast a spell a moment ago, since it stops
+  nothing else. An NPC pays no magicka: the pauses between its casts are what
+  keeps it from casting without end, and they are shorter at a higher tier.
+*/
+// ==== thornswood npc casting ====
+(function () {
+  'use strict';
+  var g = globalThis;
+  var READ_MS = 5000;      // how long what an NPC can cast is remembered
+  var FORGET_MS = 60000;   // a fight nothing was cast in for this long is over
+  var ENGAGED_MS = 6000;   // a spell it began is given up after this long
+  var USUAL_FREEZE_EVERY = 20;
+  var FREEZE_TIER = 4;
+  // Between two spells at somebody, by tier.
+  var PAUSE_MS = [3500, 3500, 3000, 2500, 2000, 1500];
+  // How soon the same kind may come again, and how long a held one is held.
+  var AGAIN_MS = { heal: 15000, ward: 10000, armour: 60000, area: 10000 };
+  var HELD_SECONDS = { stream: 3, ward: 3, heal: 3 };
+  var HURT_BADLY = 0.5;    // of its health
+  var AREA_NEAREST = 400;  // closer, and it stands in its own fire
+  var CASTER_MS = 5000;    // how long somebody who cast counts as a caster
+  var MAGIC_DAMAGE_FROST = 0x1ceae;
+  var frosts = new Map();  // a spell or staff -> whether it is frost
+
+  // Kept through a gamemode reload: an enemy -> its fight, and whoever cast a
+  // spell last -> when.
+  var state = g.__thornswoodNpcCastState ||
+    (g.__thornswoodNpcCastState = { fights: new Map(), casters: new Map() });
+
+  function clog(text) { log('npc casting: ' + text); }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+
+  /** Its fight: when it cast what, what it is casting, whom it called. */
+  function fightOf(npc, now) {
+    var f = state.fights.get(npc);
+    if (!f || now - f.seen > FORGET_MS) {
+      f = { seen: now, readAt: 0, spells: [], at: {}, aimed: 0, pending: null, summoned: false, froze: 0 };
+      state.fights.set(npc, f);
+    }
+    f.seen = now;
+    if (now - f.readAt >= READ_MS) { f.spells = mp.getServerNpcSpells(npc) || []; f.readAt = now; }
+    return f;
+  }
+
+  function tierOf(tier) { return Math.max(1, Math.min(5, Math.floor(Number(tier) || 0))); }
+  function kindsAt(tier) { return tier >= 3 ? ['bolt', 'stream', 'area'] : ['bolt', 'stream']; }
+
+  /** The spells it casts at somebody at this tier. */
+  function aimedAt(npc, spells, tier) {
+    var kinds = kindsAt(tier);
+    var aimed = spells.filter(function (s) { return kinds.indexOf(s.kind) >= 0; });
+    // The first tier has one, the same for the same enemy each time.
+    return tier === 1 && aimed.length ? [aimed[npc % aimed.length]] : aimed;
+  }
+  function first(spells, kind) { return spells.find(function (s) { return s.kind === kind; }) || null; }
+
+  function rangeOf(npc) {
+    var f = fightOf(npc, Date.now());
+    var tier = tierOf((mp.getNpcAIState(npc) || {}).difficultyTier);
+    return aimedAt(npc, f.spells, tier).reduce(function (far, s) { return Math.max(far, s.range); }, 0);
+  }
+
+  /** What it casts now: a spell, and whether at the target or on itself. */
+  function choose(npc, f, target, info, tier, now) {
+    function may(kind) { return now - (f.at[kind] || -Infinity) >= (AGAIN_MS[kind] || 0); }
+    var spell;
+    if (tier >= 2) {
+      spell = info.health < HURT_BADLY && may('heal') ? first(f.spells, 'heal') : null;
+      if (spell) { return { spell: spell, onSelf: true }; }
+      spell = info.seen && may('ward') && now - (state.casters.get(target) || -Infinity) < CASTER_MS ? first(f.spells, 'ward') : null;
+      if (spell) { return { spell: spell, onSelf: true }; }
+    }
+    if (tier >= 3) {
+      spell = f.summoned ? null : first(f.spells, 'summon');
+      if (spell) { return { spell: spell, onSelf: true }; }
+      spell = may('armour') ? first(f.spells, 'armour') : null;
+      if (spell) { return { spell: spell, onSelf: true }; }
+    }
+    if (!info.clear || now - f.aimed < PAUSE_MS[tier]) { return null; }
+    var able = aimedAt(npc, f.spells, tier).filter(function (s) {
+      return s.range >= info.distance && (s.kind !== 'area' || (info.distance >= AREA_NEAREST && may('area')));
+    });
+    var area = able.filter(function (s) { return s.kind === 'area'; });
+    var from = area.length ? area : able;
+    return from.length ? { spell: from[Math.floor(Math.random() * from.length)], onSelf: false } : null;
+  }
+
+  /*
+    What it does now, in milliseconds, 0 for nothing. The engine readies the
+    hands or the spell first and answers how long that takes, so the same
+    spell is asked for again until its cast is told (casts, below).
+  */
+  function act(npc, target, info) {
+    var now = Date.now(), f = fightOf(npc, now), tier = tierOf(info.tier);
+    var p = f.pending;
+    if (!p || p.target !== target || now - p.since > ENGAGED_MS || (!p.onSelf && !info.clear)) {
+      p = choose(npc, f, target, info, tier, now);
+      f.pending = p;
+      if (!p) { return 0; }
+      p.target = target;
+      p.since = now;
+    }
+    var busy = mp.serverNpcCast(npc, p.onSelf ? npc : target, p.spell.id, HELD_SECONDS[p.spell.kind] || 0);
+    if (!(busy > 0)) { f.pending = null; }
+    return busy;
+  }
+
+  /** Somebody cast something, from mp.onSpellCast. */
+  function casts(casterId, spellId) {
+    var now = Date.now();
+    state.casters.set(casterId, now);
+    var f = state.fights.get(casterId), p = f && f.pending;
+    if (!p || p.spell.id !== spellId) { return; }
+    f.pending = null;
+    f.at[p.spell.kind] = now;
+    if (p.spell.kind === 'summon') { f.summoned = true; }
+    if (!p.onSelf) { f.aimed = now + (HELD_SECONDS[p.spell.kind] || 0) * 1000; }
+  }
+
+  function u32(b, at) {
+    return b && b.length >= at + 4 ? (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) + b[at + 3] * 0x1000000 : 0;
+  }
+  function fieldsOf(res) { return (res && res.record && res.record.fields) || []; }
+  /** Whether a spell or a staff does frost damage, by its effects' keywords. */
+  function isFrost(sourceId) {
+    if (frosts.has(sourceId)) { return frosts.get(sourceId); }
+    var res = sourceId ? mp.lookupEspmRecordById(sourceId) : null;
+    var found = fieldsOf(res).some(function (f) {
+      if (String(f.type) !== 'EFID') { return false; }
+      var effect = mp.lookupEspmRecordById(res.toGlobalRecordId(u32(f.data, 0)));
+      return fieldsOf(effect).some(function (e) {
+        if (String(e.type) !== 'KWDA') { return false; }
+        for (var at = 0; at + 4 <= e.data.length; at += 4) {
+          if (effect.toGlobalRecordId(u32(e.data, at)) === MAGIC_DAMAGE_FROST) { return true; }
+        }
+        return false;
+      });
+    });
+    frosts.set(sourceId, found);
+    return found;
+  }
+
+  /** The number staff set, or the one agreed on. */
+  function setting(key, usual) {
+    var P = g.__thornswoodProgression, magic = P && P.TUNING && P.TUNING.magic;
+    var n = magic ? Number(magic[key]) : NaN;
+    return Number.isFinite(n) && n >= 0 ? n : usual;
+  }
+
+  /** A spell of an enemy's hit a person, from mp.onBlow. */
+  function hits(casterId, targetId, spellId) {
+    var f = state.fights.get(casterId), now = Date.now();
+    if (!f || !(Number(mp.get(targetId, 'profileId')) > 0) ||
+        now - (f.froze || -Infinity) < setting('enemyFreezeEvery', USUAL_FREEZE_EVERY) * 1000 ||
+        tierOf((mp.getNpcAIState(casterId) || {}).difficultyTier) < FREEZE_TIER || !isFrost(spellId)) { return; }
+    // onSpellHold says for how long, and nothing for somebody held a moment ago.
+    if (mp.freezeActor(targetId, casterId, setting('freezeByEnemy', 2) || 2, spellId)) {
+      f.froze = now;
+      clog(hex(casterId) + ' froze ' + hex(targetId) + ' with ' + hex(spellId));
+    }
+  }
+
+  function sweep() {
+    var now = Date.now();
+    state.fights.forEach(function (f, id) { if (now - f.seen > FORGET_MS) { state.fights.delete(id); } });
+    state.casters.forEach(function (at, id) { if (now - at > CASTER_MS) { state.casters.delete(id); } });
+  }
+  if (g.__thornswoodNpcCastTimer) { clearInterval(g.__thornswoodNpcCastTimer); }
+  g.__thornswoodNpcCastTimer = setInterval(guard('npc casting', sweep), FORGET_MS);
+
+  // The NPC runtime asks both (npc-server-runtime.ts), beside spell-holds.ts's.
+  g.__thornswoodNpcMagic.rangeOf = rangeOf;
+  g.__thornswoodNpcMagic.act = act;
+  g.__thornswoodNpcCasting = { casts: casts, hits: hits };
+})();
+// ==== end thornswood npc casting ====
 // ==== thornswood custom quests ====
 /*
   Scarce quests and scene quests, from the two tables on
