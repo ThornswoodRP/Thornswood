@@ -67,6 +67,8 @@
               GetNthSpell, excluding inherited entries. getActorLearnedSpells
               returns the full change form list used by atomic knowledge CAS.
     death     MpActor: onDying, then onDeath, then onRespawn after the delay.
+    quests    PapyrusQuest IsStageDone and SetStage: which stages are done,
+              until putRoomsBack puts the quest back.
     animate   ActionListener: an animation the client sends for its own
               character is kept as lastAnimEvent (OnUpdateAnimation); a
               movement that is not Standing clears it (OnUpdateMovement), and
@@ -1302,6 +1304,14 @@ function world(opts) {
       }
       return out;
     },
+    // WorldState::PutRoomsBack refuses while somebody is near. It keeps the rooms asked for: no script runs here.
+    putRoomsBack: function (rooms, quests) {
+      const near = online.find(function (a) { const r = store.get(a); return r && rooms.indexOf(String(r.worldOrCellDesc).toLowerCase()) >= 0; });
+      if (near) { throw new Error('Somebody is near ' + near.toString(16) + ', so its room is not put back'); }
+      saw(0, 'putRoomsBack', '', rooms.slice());
+      (quests || []).forEach(function (q) { saw(0, 'questPutBack', '', q); delete stagesDone[w.idOf(q)]; });
+      return rooms.length;
+    },
     setRaceMenuOpen: function (a, open) { saw(a >>> 0, 'raceMenu', '', !!open); },
     sendCustomPacket: function (u, text) { saw(impl.getUserActor(u), 'packet', '', String(text)); },
     // The package's natives over a load order with no records: empty catalogs, and sets that keep nothing.
@@ -1345,13 +1355,18 @@ function world(opts) {
     getLocalizedString: function (s) { return String(s); }
   };
 
+  const stagesDone = {};   // a quest's stages that are done, by its id: { stage: true }
   function selfId(self) { return self && self.desc !== undefined ? w.idOf(self.desc) : 0; }
   function papyrus(kind, cls, fn, self, args) {
     const key = kind + ' ' + cls + '.' + fn;
     if (key === 'global Debug.Notification') { w.notified.push(String(args[0])); return undefined; }
     const id = selfId(self);
     const row = store.get(id);
+    // A quest's stages, which putRoomsBack takes back with it (PapyrusQuest.cpp).
+    if (key === 'method Quest.IsStageDone') { return !!(stagesDone[id] || {})[args[0]]; }
+    if (key === 'method Quest.SetStage') { (stagesDone[id] = stagesDone[id] || {})[args[0]] = true; return true; }
     if (kind === 'method' && cls === 'ObjectReference' && row) {
+      // The press alone, which nothing here answers: no script runs.
       switch (fn) {
         case 'SetAngle': row.angle = [Number(args[0]), Number(args[1]), Number(args[2])]; return undefined;
         case 'SetPosition': row.pos = [Number(args[0]), Number(args[1]), Number(args[2])]; return undefined;
@@ -1371,7 +1386,7 @@ function world(opts) {
         case 'Enable': row.isDisabled = false; return undefined;
         case 'Delete': store.delete(id); return undefined;
         // PapyrusObjectReference::Activate presses it for that actor, through onActivate again.
-        case 'Activate': w.activate(id, selfId(args[0])); return undefined;
+        case 'Activate': saw(id, 'pressedByScript', '', selfId(args[0])); w.activate(id, selfId(args[0])); return undefined;
         case 'GetPositionX': return row.pos[0];
         case 'GetPositionY': return row.pos[1];
         case 'GetPositionZ': return row.pos[2];

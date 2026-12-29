@@ -88,6 +88,23 @@ class MerchantRosterTests(unittest.TestCase):
                 roster.apply_roster(rows, doc)
             self.assertEqual(rows, before)
 
+    def test_a_refusal_names_the_row_it_stopped_on(self):
+        # On 28 Dec 2026 the build stopped without saying which of the 160 it was.
+        rows, doc = fixture()
+        seller = next(row for row in rows if row['ref'] == '1eec1:Dragonborn.esm')
+        seller.update(role='cut', reason='Specially named animal or enemy is cut')
+        with self.assertRaisesRegex(ValueError, '1eec1:Dragonborn.esm of base 1eeb1:Dragonborn.esm.*as cut'):
+            roster.apply_roster(rows, doc)
+        rows, doc = fixture()
+        rows.append(dict(rows[0], ref='abc:Skyrim.esm', role='trader', reason='Vendor'))
+        with self.assertRaisesRegex(ValueError, 'abc:Skyrim.esm of base .* is not in the history'):
+            roster.apply_roster(rows, doc)
+        rows, doc = fixture()
+        chosen = doc['merchants'][0]['reference']
+        next(row for row in rows if row['ref'] == chosen)['keep'] = False
+        with self.assertRaisesRegex(ValueError, chosen):
+            roster.apply_roster(rows, doc)
+
     def test_missing_excluded_or_wrong_kind_selected_actor_refuses(self):
         for change in ('missing', 'excluded', 'animal'):
             rows, doc = fixture()

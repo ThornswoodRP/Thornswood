@@ -162,6 +162,72 @@ const STAFF_DATA = {
     "ThornswoodFalkreathArmedFights": {"name": "Falkreath Mill Hand", "face": "48118:Skyrim.esm", "fighter": "companion", "outfit": "1e608:Skyrim.esm", "carries": [["13790:Skyrim.esm", 1]]}
   }
 },
+"dungeon-quests.json":{
+ "about": "Skyrim's dungeon quests and every room whose things ask them (#10116): scripts/dev/Measure-DungeonQuests.py --data <Data> --out game/data/dungeon-quests.json",
+ "quests": [
+  {"quest": "89cd1:skyrim.esm", "name": "DA01dunIlinaltasDeepQST", "rooms": ["3fc8f:skyrim.esm"]},
+  {"quest": "955cf:skyrim.esm", "name": "DA05_dunBloatedMansGrottoQST", "rooms": ["1fae2:skyrim.esm"]},
+  {"quest": "c6020:skyrim.esm", "name": "DB11_dunKatariahQST", "rooms": ["bbb2f:skyrim.esm", "c350d:skyrim.esm"]},
+  {"quest": "6bda:dawnguard.esm", "name": "DLC1_BF_DunTempleQST", "rooms": ["bb5:dawnguard.esm"]},
+  {"quest": "7c4f:dawnguard.esm", "name": "DLC1dunRedwaterDenQST", "rooms": ["5eaa:dawnguard.esm", "5eab:dawnguard.esm"]},
+  {"quest": "3b0fb:skyrim.esm", "name": "dunAlftandQST", "rooms": ["152c3:skyrim.esm", "69857:skyrim.esm"]},
+  {"quest": "7ede5:skyrim.esm", "name": "dunAngarvundeQST", "rooms": ["152c1:skyrim.esm"]},
+  {"quest": "3d721:skyrim.esm", "name": "dunAnsilvundQST", "rooms": ["152c0:skyrim.esm", "1f358:skyrim.esm"]},
+  {"quest": "80b66:skyrim.esm", "name": "dunBlackreachDragonQST", "rooms": ["1ee62:skyrim.esm"]},
+  {"quest": "354cc:skyrim.esm", "name": "dunBleakFallsBarrowQST", "rooms": ["371dd:skyrim.esm"]},
+  {"quest": "39b3b:skyrim.esm", "name": "dunBlindCliffQST", "rooms": ["152b7:skyrim.esm"]},
+  {"quest": "c19f8:skyrim.esm", "name": "dunBloodletThroneQST", "rooms": ["16ea1:skyrim.esm"]},
+  {"quest": "1e437:skyrim.esm", "name": "dunBrokenOarQST", "rooms": ["ba599:skyrim.esm"]},
+  {"quest": "64701:skyrim.esm", "name": "dunBthardamzQST", "rooms": ["361fa:skyrim.esm", "5a856:skyrim.esm", "5a857:skyrim.esm"]},
+  {"quest": "427a0:skyrim.esm", "name": "dunDA14MorvunskarQST", "rooms": ["15239:skyrim.esm"]},
+  {"quest": "3fa89:skyrim.esm", "name": "dunDarklightQST", "rooms": ["1529f:skyrim.esm", "3cbcb:skyrim.esm"]},
+  {"quest": "5b0ea:skyrim.esm", "name": "dunDuskglowQST", "rooms": ["15290:skyrim.esm"]},
+  {"quest": "15cc2:skyrim.esm", "name": "dunEldergleamT03", "rooms": ["3a9d6:skyrim.esm"]},
+  {"quest": "b6fef:skyrim.esm", "name": "dunEmbershardQST", "rooms": ["b6be6:skyrim.esm"]},
+  {"quest": "4cede:skyrim.esm", "name": "dunFolgunthurQST", "rooms": ["ab531:skyrim.esm"]},
+  {"quest": "35354:skyrim.esm", "name": "dunForelhostQST", "rooms": ["22f53:skyrim.esm"]},
+  {"quest": "48121:skyrim.esm", "name": "dunFrostflowAbyssQST", "rooms": ["15274:skyrim.esm"]},
+  {"quest": "cf915:skyrim.esm", "name": "dunFrostmereCryptQST", "rooms": ["abd31:skyrim.esm", "c97eb:skyrim.esm"]},
+  {"quest": "2aa57:skyrim.esm", "name": "dunFrostmereToggleQST", "rooms": ["c97eb:skyrim.esm"]},
+  {"quest": "e4d31:skyrim.esm", "name": "dunGauldursonQST", "rooms": ["13810:skyrim.esm", "13a78:skyrim.esm", "13a80:skyrim.esm", "15226:skyrim.esm", "165a3:skyrim.esm", "165b2:skyrim.esm", "16777:skyrim.esm", "16788:skyrim.esm", "16a04:skyrim.esm", "16a06:skyrim.esm", "16a0c:skyrim.esm", "16bd8:skyrim.esm", "16df2:skyrim.esm", "193ee:skyrim.esm", "198e2:skyrim.esm", "36a72:skyrim.esm", "3b696:skyrim.esm", "3ff10:skyrim.esm", "65ab6:skyrim.esm", "7dcfc:skyrim.esm", "803:dawnguard.esm", "80c6a:skyrim.esm", "97299:skyrim.esm", "9aa4a:skyrim.esm", "ad5a1:skyrim.esm", "c350d:skyrim.esm"]},
+  {"quest": "e738f:skyrim.esm", "name": "dunGeirmundQST", "rooms": ["a5a71:skyrim.esm"]},
+  {"quest": "3ad4a:skyrim.esm", "name": "dunHalldirsCairnQST", "rooms": ["15265:skyrim.esm"]},
+  {"quest": "39bb5:skyrim.esm", "name": "DunHarmugstahlQST", "rooms": ["5f536:skyrim.esm"]},
+  {"quest": "443f4:skyrim.esm", "name": "dunHighGateRuinsQST", "rooms": ["15262:skyrim.esm", "2f83d:skyrim.esm", "2f83e:skyrim.esm"]},
+  {"quest": "3e897:skyrim.esm", "name": "dunHillgrundsTombQST", "rooms": ["15261:skyrim.esm"]},
+  {"quest": "d7370:skyrim.esm", "name": "dunHillgrundsTombQSTFIN", "rooms": ["15261:skyrim.esm"]},
+  {"quest": "82fbb:skyrim.esm", "name": "dunHobsFallQST", "rooms": ["1525f:skyrim.esm"]},
+  {"quest": "18601:skyrim.esm", "name": "dunHunterQST", "rooms": ["1526c:skyrim.esm", "18460:skyrim.esm"]},
+  {"quest": "6cd54:skyrim.esm", "name": "dunIronbindQST", "rooms": ["35604:skyrim.esm"]},
+  {"quest": "91f1a:skyrim.esm", "name": "dunLabyrinthian", "rooms": ["21edb:skyrim.esm", "83559:skyrim.esm"]},
+  {"quest": "aa5d6:skyrim.esm", "name": "dunLiarsRetreatQST", "rooms": ["aa20c:skyrim.esm"]},
+  {"quest": "34c90:skyrim.esm", "name": "dunLostKnifeQST", "rooms": ["15251:skyrim.esm", "1a337:skyrim.esm"]},
+  {"quest": "d8e56:skyrim.esm", "name": "dunMasterQST", "rooms": ["151f9:skyrim.esm", "83559:skyrim.esm", "91872:skyrim.esm", "ab531:skyrim.esm"]},
+  {"quest": "55977:skyrim.esm", "name": "dunMidden01QST", "rooms": ["ae783:skyrim.esm"]},
+  {"quest": "30b36:skyrim.esm", "name": "dunMistwatchQST", "rooms": ["3f516:skyrim.esm", "42bec:skyrim.esm"]},
+  {"quest": "ddf8d:skyrim.esm", "name": "dunPOITundraWitchShackQST", "rooms": ["ddf7c:skyrim.esm"]},
+  {"quest": "3763c:skyrim.esm", "name": "dunRagnvaldQST", "rooms": ["1522a:skyrim.esm"]},
+  {"quest": "5160c:skyrim.esm", "name": "dunRannveigQST", "rooms": ["15229:skyrim.esm"]},
+  {"quest": "3d26c:skyrim.esm", "name": "dunRavenscarQST", "rooms": ["a87c5:skyrim.esm"]},
+  {"quest": "c1acc:skyrim.esm", "name": "dunRebelsCairnQST", "rooms": ["13810:skyrim.esm", "13a79:skyrim.esm", "151fa:skyrim.esm", "1526a:skyrim.esm", "15274:skyrim.esm", "15276:skyrim.esm", "15283:skyrim.esm", "1529c:skyrim.esm", "16209:skyrim.esm", "165a3:skyrim.esm", "16779:skyrim.esm", "1677d:skyrim.esm", "16789:skyrim.esm", "16a0c:skyrim.esm", "16a11:skyrim.esm", "16df2:skyrim.esm", "16dfe:skyrim.esm", "193ee:skyrim.esm", "1f359:skyrim.esm", "213a0:skyrim.esm", "21594:skyrim.esm", "29ab7:skyrim.esm", "3b87d:skyrim.esm", "5258c:skyrim.esm", "59398:skyrim.esm", "7947a:skyrim.esm", "803:dawnguard.esm", "80c6a:skyrim.esm", "97298:skyrim.esm", "a8b23:skyrim.esm", "a9194:skyrim.esm", "bbb2f:skyrim.esm"]},
+  {"quest": "72206:skyrim.esm", "name": "dunShroudHearthBarrowQST", "rooms": ["6ccbb:skyrim.esm"]},
+  {"quest": "fee11:skyrim.esm", "name": "dunSkillBooksQST", "rooms": ["193ee:skyrim.esm", "29ab7:skyrim.esm", "55215:skyrim.esm", "5b91b:skyrim.esm", "ad5a1:skyrim.esm"]},
+  {"quest": "3a74a:skyrim.esm", "name": "dunSouthfringeQST", "rooms": ["20bfe:skyrim.esm"]},
+  {"quest": "4ba6c:skyrim.esm", "name": "dunTalkingStoneQST", "rooms": ["15233:skyrim.esm"]},
+  {"quest": "3cd36:skyrim.esm", "name": "dunTolvaldsCaveQST", "rooms": ["15201:skyrim.esm", "275d8:skyrim.esm"]},
+  {"quest": "4b2a1:skyrim.esm", "name": "dunTrevasWatchQST", "rooms": ["15200:skyrim.esm"]},
+  {"quest": "2125b:skyrim.esm", "name": "dunUstengravQST", "rooms": ["152aa:skyrim.esm", "270ab:skyrim.esm"]},
+  {"quest": "3ed82:skyrim.esm", "name": "dunValthumeQST", "rooms": ["336fb:skyrim.esm", "33d68:skyrim.esm"]},
+  {"quest": "35384:skyrim.esm", "name": "dunVolskyggeQST", "rooms": ["151fc:skyrim.esm"]},
+  {"quest": "8adfa:skyrim.esm", "name": "dunVolunruudQST", "rooms": ["151fb:skyrim.esm"]},
+  {"quest": "434a3:skyrim.esm", "name": "dunYngolBarrowQST", "rooms": ["151f5:skyrim.esm"]},
+  {"quest": "7d8fb:skyrim.esm", "name": "dunYngvildQST", "rooms": ["151f4:skyrim.esm", "227b9:skyrim.esm"]},
+  {"quest": "76c30:skyrim.esm", "name": "MG03_dunFellglowKeepQST", "rooms": ["15283:skyrim.esm"]},
+  {"quest": "30b15:skyrim.esm", "name": "MQ201ThalmorEmbassy", "rooms": ["7c98b:skyrim.esm"]},
+  {"quest": "16c8d:skyrim.esm", "name": "MS05_dunDeadMensRespiteQST", "rooms": ["1529d:skyrim.esm"]},
+  {"quest": "1f142:skyrim.esm", "name": "MS06PotemasCatacombsDungeon", "rooms": ["261c6:skyrim.esm", "263ef:skyrim.esm", "68b99:skyrim.esm"]}
+ ]
+},
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
@@ -1405,7 +1471,25 @@ const STAFF_DATA = {
             "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
             "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
             "1cdd9:Skyrim.esm": "2f8002:Thornswood-Content.esp"
+          },
+          "shared": {
+            "21edb:Skyrim.esm": {
+              "why": "The Tribune, Morokei's chamber: a worldspace only tier 5 gets into (doorsFor and lockedOutside), so it is tier 5's own, with a boss and the end chest (Patrick's answer A on the tenth dungeon question, 13 Dec 2026, #9540).",
+              "bossRef": "86cf4:Skyrim.esm",
+              "bossChest": {
+                "ref": "ca310:Skyrim.esm",
+                "base": "20671:Skyrim.esm",
+                "why": "The chest behind Morokei is Labyrinthian's end chest. Skyrim gives it a boss chest's base and no mark."
+              }
+            }
           }
+        }
+      },
+      "bosses": {
+        "5": {
+          "word": "a dragon priest",
+          "base": "2025c:Skyrim.esm",
+          "species": "dragonpriest"
         }
       },
       "enemies": {
@@ -31233,31 +31317,12 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if (shutTo) { say(casterRefrId, shutTo); return false; }
 
   /*
-    A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
-    See the dungeon puzzles block: the server turns the piece for everybody
-    and opens what the puzzle guards, so the press is its alone. Anything
-    else answers false there and goes on down the chain.
-  */
-  const puzzles = globalThis.__thornswoodPuzzles;
-  if (puzzles && puzzles.pressed) {
-    let piece = false;
-    try {
-      piece = puzzles.pressed(casterRefrId, refrId);
-    } catch (e) {
-      log('the puzzle piece at', Number(refrId).toString(16), 'threw, so it did not move:', e);
-      piece = true;
-      say(casterRefrId, 'It does not move. Tell staff with /helpme.');
-    }
-    if (piece) return false;
-  }
-
-  /*
     PRESSED BY A THING, NOT BY SOMEBODY (#10732). A trap, a plate or a lever
     whose own Skyrim script presses the next piece arrives here as the
     presser. Everything below asks who the presser is, what they hold and
     whether they stand close enough, which is about a person, so the press
     is the engine's alone, as it always ended up. The engine's lock was
-    asked before this event, and a puzzle's piece is the block above.
+    asked before this event, and a puzzle's piece is the engine's too.
   */
   let presser = '';
   try { presser = mp.get(casterRefrId, 'type'); } catch (e) { presser = ''; }
@@ -31900,7 +31965,7 @@ const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf
 // out on the tundra (POITundra14), measured over the masters on 7 Dec 2026
 // (issues/8106.md in Ops). Their bases stand on chains and bars that are no
 // puzzle's all over Skyrim, so these two references wait for the server, not
-// their bases. The puzzles block checks each one is a puzzle lever at load.
+// their bases.
 const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
 // The claws people take where they lie (#8742, #8492; dragon-claws.ts says
@@ -56479,8 +56544,9 @@ module.exports = {
     of the drop box. Deleting one takes its words out of the register.
 
     The social view carries letters: { list, open }. list is every one, newest
-    first: { id, from, by, at, parcel }, by being the courier's name, or ''
-    for one collected at a drop box, and parcel what came with it, or ''. open
+    first: { id, from, by, at, parcel }, by being the courier's name, "a
+    stranger" while the reader does not know it (#7476), or '' for one
+    collected at a drop box, and parcel what came with it, or ''. open
     is the one being read, { id, text }, so no words are sent until they are
     asked for. /board letter <id> opens one, with no id it closes, and
     /board forget <id> deletes one. Nobody types either.
@@ -56497,7 +56563,8 @@ module.exports = {
         (notices[hold] || []).forEach(function (n, i) {
           if (!n || !n.letter || !n.delivered || !n.deliveredTo || !n.text) { return; }
           (keptLetters[n.deliveredTo] || (keptLetters[n.deliveredTo] = [])).push({
-            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '', at: n.delivered,
+            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '',
+            byPid: Number(n.taken) || 0, at: n.delivered,
             parcel: n.parcel ? (Number(n.parcel.count) > 1 ? n.parcel.count + ' ' : '') + (n.parcel.what || 'a parcel') : '' });
         });
       });
@@ -56511,9 +56578,14 @@ module.exports = {
     var at = String(id).split(':');
     return notices[at[0]][Number(at[1]) - 1];
   }
-  function lettersView(profileId) {
+  function lettersView(profileId, actorId) {
     var id = letterReads[profileId], n = id ? letterKept(profileId, id) : null;
-    return { list: lettersOf(profileId), open: n ? { id: id, text: n.text } : null };
+    var soc = g.__thornswoodSocial;
+    var list = lettersOf(profileId).map(function (l) {
+      return { id: l.id, from: l.from, at: l.at, parcel: l.parcel,
+               by: l.byPid && !(soc && soc.knowsProfile && soc.knowsProfile(actorId, l.byPid)) ? 'a stranger' : l.by };
+    });
+    return { list: list, open: n ? { id: id, text: n.text } : null };
   }
   function letterCmd(verb, id, actorId, profileId, toProfile) {
     var n = id ? letterKept(profileId, id) : null;
@@ -58727,7 +58799,7 @@ module.exports = {
     out: the stack is the one its notice holds, which landParcel took off the
     sender's pack. Answers the courier's line.
   */
-  function handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier) {
+  function handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier, seen) {
     var c = null;
     for (var i = 0; i < parcels.length && !c; i++) {
       if (!parcelBusy(parcels[i].hold, parcels[i].at, parcels[i].n)) { c = parcels[i]; }
@@ -58744,7 +58816,7 @@ module.exports = {
       entries.push(give);
       return { entries: entries, taken: [] };
     }, 'parcel-hand', { hold: c.hold, at: c.at, stamp: c.n.at, courier: profileId, courierName: courier,
-                       toPid: theirPid, toName: theirName });
+                       courierIs: seen.first, courierBy: seen.mid, toPid: theirPid, toName: theirName });
     if (r.why) {
       plog('a parcel from', c.n.name, 'could not go into', theirName + '\'s pack:', r.why);
       return 'The parcel could not go into ' + theirName + '\'s pack just now. You still have it.';
@@ -58769,7 +58841,7 @@ module.exports = {
     var right = !!n && !!n.parcel && typeof n.parcel === 'object' && Number(n.at) === Number(d.stamp);
     if (!landed) {
       return 'The parcel ' + (right ? 'from ' + n.name + ' ' : '') + 'did not go into your pack. ' +
-             d.courierName + ' still has it.';
+             d.courierIs + ' still has it.';
     }
     if (!right || n.delivered) {
       plog('a parcel went into', d.toName + '\'s pack and its notice is not on', d.hold + '\'s board as it was:', d.at + 1);
@@ -58790,7 +58862,7 @@ module.exports = {
       n.owedFor = 'carried';
     }
     plog(d.courierName, 'handed', d.toName, 'a parcel from', n.name, 'off the board in', d.hold + ':', count, what);
-    return 'A parcel from ' + n.name + ', handed to you by ' + d.courierName + '. ' +
+    return 'A parcel from ' + n.name + ', handed to you by ' + d.courierBy + '. ' +
            (count > 1 ? count + ' ' : '') + what + ' is in your pack.' + (n.text ? ' With it:\n' + n.text : '');
   }
 
@@ -58835,7 +58907,7 @@ module.exports = {
       return true;
     }
     var soc = g.__thornswoodSocial;
-    if (!soc || !soc.findPerson || !soc.nameOfPerson || !soc.profileOf) {
+    if (!soc || !soc.findPerson || !soc.nameOfPerson || !soc.profileOf || !soc.nameInLine) {
       toProfile(profileId, 'That is not running on this server.');
       return true;
     }
@@ -58866,12 +58938,14 @@ module.exports = {
     }
     if (!mine.length) {
       // Their name only if the courier knows it (#7476): a refusal is not a way to learn a stranger's.
-      var seen = soc.nameInLine ? soc.nameInLine(actorId, them, true) : 'They';
-      toProfile(profileId, seen + (seen === 'They' ? ' are' : ' is') + ' not who it is for. What you carry is for ' +
+      var seen = soc.nameInLine(actorId, them, true);
+      toProfile(profileId, seen + ' is not who it is for. What you carry is for ' +
                 fors.join(', ') + '. Nothing was handed over.');
       return true;
     }
     var courier = soc.nameOfPerson(actorId);
+    // What the one handed it reads the courier as: their name only if they know it (#7476).
+    var courierSeen = { first: soc.nameInLine(them, actorId, true), mid: soc.nameInLine(them, actorId, false) };
     var paid = 0;
     var handed = 0;
     var parcels = [];
@@ -58891,14 +58965,14 @@ module.exports = {
       handed++;
       plog(courier, 'handed', theirName, 'a letter from', c.n.name, 'off the board in', c.hold,
            'and was paid', got);
-      toProfile(theirPid, 'A letter from ' + c.n.name + ', handed to you by ' + courier + ':\n' + c.n.text);
+      toProfile(theirPid, 'A letter from ' + c.n.name + ', handed to you by ' + courierSeen.mid + ':\n' + c.n.text);
     }
     if (handed) {
       toProfile(profileId, 'You hand ' + theirName + (handed === 1 ? ' the letter. ' : ' ' + handed +
                 ' letters. ') + paid + ' gold is yours.');
     }
     if (parcels.length) {
-      toProfile(profileId, handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier));
+      toProfile(profileId, handParcel(parcels, actorId, profileId, toProfile, them, theirName, theirPid, courier, courierSeen));
     }
     if (handed || parcels.length) {
       refreshPanel(actorId);
@@ -64949,6 +65023,8 @@ module.exports = {
     (scripts/mods/dungeon_copies.py writes the copies into
     Thornswood-Content.esp). Their rooms pay by that table, not by CELLS: the
     place as Skyrim has it is its lowest tier, and each copy is its own tier.
+    A copy's shared names a worldspace that tier has to itself, uncopied:
+    Morokei's chamber is Labyrinthian's tier 5 (#9540).
     The population catalogue gives their enemies the same tiers
     (Build-NpcPopulation.py, dungeon_tier_rooms), and the door panel reads the
     places from here (dungeon-entry.ts), so the three cannot say different
@@ -64987,6 +65063,10 @@ module.exports = {
       Object.keys(cells).forEach(function (c) {
         TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t);
         ROOM_LOOT[String(cells[c]).toLowerCase()] = loot[t];
+      });
+      Object.keys(place.copies[t].shared || {}).forEach(function (w) {
+        TIER_ROOMS[w.toLowerCase()] = Number(t);
+        ROOM_LOOT[w.toLowerCase()] = loot[t];
       });
     });
   });
@@ -65380,16 +65460,18 @@ module.exports = {
     Wuuthrad is the item Skyrim itself put at its place, measured on 7 Dec
     in the masters: the only other holders are a test cell's chests and
     Ysgramor himself in Sovngarde, neither of which anybody reaches, and it
-    is not cut or made. Morokei is not here: the rooms of Labyrinthian
-    anybody can reach have no end chest, and Morokei's own chamber is
-    reached only by a quest (docs\systems\npcs.md). The Golden Claw is not
+    is not cut or made. Morokei is the mask of the dragon priest whose
+    chamber is the end of Labyrinthian's tier 5 (Patrick's answer A on 13 Dec
+    2026, #9540); Skyrim gives it to him alone, and the priest who stands
+    there now carries none, so the chest behind him has it. The Golden Claw is not
     here either: Patrick, 10 Dec 2026, made it a Merchant's Guild warrior
     quest, one claw per character, that others can buy so they can do Bleak
     Falls Barrow too, so it is a key many characters hold, not a reward
     made once.
   */
   var UNIQUES = [
-    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 }
+    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 },
+    { desc: '61c8b:Skyrim.esm', name: 'Morokei', say: 'Morokei, the dragon priest\'s mask', place: 'Labyrinthian', tier: 5 }
   ];
 
   function clampTier(tier) {
@@ -65942,6 +66024,7 @@ module.exports = {
       Object.keys(place.copies || {}).forEach(function (t) {
         var cells = place.copies[t].cells;
         Object.keys(cells).forEach(function (c) { rooms.push(cells[c]); });
+        rooms = rooms.concat(Object.keys(place.copies[t].shared || {}));
       });
       for (var j = 0; j < rooms.length; j++) {
         if (String(rooms[j]).toLowerCase() === key) return place.name;
@@ -66127,6 +66210,8 @@ module.exports = {
     var next = JSON.parse(JSON.stringify(ledger));
     var kept = next.entries[look.key];
     var keptLeft = leftOf(kept);
+    // Whoever takes first from an end chest gets the clue that lies in it.
+    var firstTake = look.title === 'End chest' && keptLeft.gold === kept.gold && keptLeft.items.length === kept.items.length;
     keptLeft.gold -= gold;
     items.forEach(function (it) {
       for (var i = 0; i < keptLeft.items.length; i++) {
@@ -66160,6 +66245,13 @@ module.exports = {
       var page = '';
       try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(look.cell, run.runs.length + 1) : ''; } catch (e8) { page = ''; }
       if (page) line += ' ' + page;
+    }
+    if (firstTake) {
+      // The end of a tier 3 or a tier 4 leads on to a deeper place.
+      var onward = '';
+      try { onward = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.endClue(look.cell, look.tier, actorId) : ''; }
+      catch (e10) { console.log('[dungeon] the end chest had no clue: ' + e10); }
+      if (onward) line += ' ' + onward;
     }
     if (unique) line += ' There is only one ' + unique.name + ' in the world, and nobody will find another.';
     try {
@@ -66955,30 +67047,20 @@ module.exports = {
   }
 
   /*
-    A USED TRAP COMES BACK AFTER SOME MINUTES (#8918). An oil pool a
-    lamp set alight burns down and is put out, and a hanging lamp an arrow
-    dropped is gone: destruction keeps them that way on the server and in
-    every save (#8582). Skyrim brings them back when the cell resets, and
-    the scripts' OnReset mends them; this server has no cell reset, so the
-    first group through Bleak Falls Barrow used its traps up for everybody
-    after, for good.
+    A USED TRAP COMES BACK (#8918). An oil pool a lamp set alight burns down
+    and is put out, and a hanging lamp an arrow dropped is gone: destruction
+    keeps them that way on the server and in every save (#8582), so without
+    this the first group through Bleak Falls Barrow would use its traps up
+    for everybody after, for good.
 
-    The engine comes back with a reloot (fork, MpObjectReference DoReloot):
-    a reference given a reloot time is mended, shown again where a stage
-    disabled it, and sent OnReset when that time has passed since it was
-    first set off, and the time is saved with it, so a restart keeps it.
-    This answers the first stage of anything destruction takes (the
-    reference's OnDestructionStageChanged from 0) with TRAP_MIN by the tier of
-    its room, tier 1's for a room with none. It is the one thing in a dungeon
-    with minutes of its own: chests and enemies come back as the place opens
-    (opened below), and the engine mends a broken thing by time alone. The
-    runes below are the server's own, so they come back with the place.
+    In a dungeon the engine makes them whole as the place opens again, with
+    its puzzles (dungeon-rest.ts, mp.putRoomsBack): a chest, an enemy and a
+    trap all come back then and not before (Patrick, 27 Dec 2026). Any other
+    room never opens again, so there the engine is given a reloot time: the
+    thing is mended when BROKEN_MIN have passed since it was first set off,
+    and the time is saved with it, so a restart keeps it.
   */
-  var TRAP_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
-  function trapRestSeconds(cell) {
-    var tier = tierOf(cell);
-    return TRAP_MIN[tier ? clampTier(tier) : 1] * 60;
-  }
+  var BROKEN_MIN = 30;
   // #10158. These are the two runes omitted by dungeon_copies.py (#10157).
   // 8227f and 85776 are in Skyrim.esm. Their models are scenery only in
   // the copies. Their original explosions are 44089 and 73326. Both PROJ
@@ -67071,15 +67153,16 @@ module.exports = {
     if (!refrId || Number(oldStage) !== 0) return false;
     var cell = '';
     try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
-    var seconds = trapRestSeconds(cell);
+    var rest = g.__thornswoodDungeonRest, seconds = rest && rest.putsBack && rest.putsBack(cell) ? 0 : BROKEN_MIN * 60;
     // A worked-out ore seam changes stage too (#9001). Its own clock
-    // governs the new rock even in a room whose traps rest for longer.
+    // governs the new rock, in a dungeon too.
     var base = '';
     try { base = String(mp.get(refrId, 'baseDesc') || ''); }
     catch (e) { console.log('[dungeon] could not read the base of ' + refrId + ': ' + e); }
     if (typeof isVein === 'function' && isVein(base)) {
       seconds = depositBackMs(ORES_BY_BASE[base].name) / 1000;
     }
+    if (!seconds) return true;
     try {
       mp.set(refrId, 'relootTime', seconds);
     } catch (e2) {
@@ -67194,7 +67277,6 @@ module.exports = {
     tieredCells: tieredCells,
     chestsOpened: chestsOpened,
     onDestructionStage: onDestructionStage,
-    trapRestSeconds: trapRestSeconds,
     checkRunes: checkRunes,
     showGlow: showGlow,
     chestsPaying: chestsPaying,
@@ -67513,6 +67595,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     for (var c in cells) {
       if (Object.prototype.hasOwnProperty.call(cells, c)) out[lower(cells[c])] = true;
     }
+    // A worldspace only that tier gets into: Morokei's chamber (#9540).
+    Object.keys((copy && copy.shared) || {}).forEach(function (w) { out[lower(w)] = true; });
     return out;
   }
 
@@ -68137,7 +68221,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     - The clock to resting stands still while people are inside.
     - It rests once people clear it of every enemy and its loot, or a few
       minutes after the last one leaves with things left behind.
-    - Its enemies and loot come back when it turns active again.
+    - Its enemies and loot come back when it turns active again, and its
+      puzzles are shut again (#8994).
 
   Patrick, 23 Dec 2026 (#10367): only a certain number is active at once. A
   cleared one goes inactive: no popup, no enemies and no loot, until its turn
@@ -68242,6 +68327,25 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var fs = require('fs'), path = require('path');
     return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
   })();
+  /*
+    Skyrim's own dungeon quests, each with every room whose things ask it
+    (Measure-DungeonQuests.py, #10116). One is part of a dungeon's puzzles:
+    Yngol Barrow's lights wait for its quest to start, and its way out opens
+    once in each run of the quest (openWayOut).
+  */
+  var QUESTS = (function () {
+    var fs = require('fs'), path = require('path');
+    var doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-quests.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-quests.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-quests.json'), 'utf8').replace(/^\uFEFF/, ''));
+    if (!doc || !Array.isArray(doc.quests) || !doc.quests.length) throw new Error('dungeon-quests.json has no quests');
+    return doc.quests;
+  })();
+  /* The quests that go back with these rooms: those asked nowhere else. One that many places share (Gauldur's) stays as it is. */
+  function questsOf(rooms) {
+    return QUESTS.filter(function (q) { return q.rooms.every(function (c) { return rooms.indexOf(c) >= 0; }); })
+      .map(function (q) { return q.quest; });
+  }
   function whole(v, lo, hi) { return Number.isInteger(v) && v >= lo && v <= hi; }
   var SETTINGS = (function () {
     var r = DOC && DOC.rest;
@@ -68301,6 +68405,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
         Object.keys(p.copies || {}).forEach(function (t) {
           var cells = (p.copies[t] && p.copies[t].cells) || {}, copy = {};
           Object.keys(cells).forEach(function (c) { copy[lower(cells[c])] = true; });
+          Object.keys((p.copies[t] && p.copies[t].shared) || {}).forEach(function (w) { copy[lower(w)] = true; });
           parts.push(copy);
         });
         parts.forEach(function (rooms) { Object.keys(rooms).forEach(function (c) { tierPlaceOf[c] = parts; }); });
@@ -68541,7 +68646,40 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (l && typeof l.opened === 'function') l.opened(fills);
     s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; delete s.held; delete s.down;
     forgetPaid(place);
+    s.puzzles = true;
+    puzzlesBack(place, s);
     save(now);
+  }
+  /*
+    Puts the place's levers, pillars, claw doors and gates back as Skyrim
+    places them, and what was broken whole (an oil pool, a lamp, a web), as
+    Skyrim does when it resets a cell. Skyrim's own scripts
+    remember what somebody solved, over a restart too, so without this the
+    next group finds everything open (#8994). The dungeon's own quest goes
+    back to its start with them, or what waits on it works for the first
+    group only (#10116). Nobody may be inside, or a gate
+    would shut on them: the engine refuses then, and it is done once they are
+    out (tick).
+  */
+  function puzzlesBack(place, s) {
+    // A Legend that is cleared stays as it is. One that fills again does this itself (legends.ts).
+    if (!roomsBack(Object.keys(place.rooms).filter(function (c) { return !legendDone(c); }))) return false;
+    delete s.puzzles;
+    return true;
+  }
+  /* Whether this room's place puts it back as it opens again (a built dungeon as a run is made, dungeons.ts), so what is broken there waits for that (dungeon-loot.ts). */
+  function putsBack(cell) {
+    var place = ok ? placeFor(cell) : null;
+    return !!place && !place.plain;
+  }
+  /* The same for these rooms alone. Answers whether it was done. */
+  function roomsBack(rooms) {
+    try { mp.putRoomsBack(rooms, questsOf(rooms)); } catch (e) {
+      if (!/Somebody is near/.test(String(e))) { dlog('could not put the puzzles of', rooms.join(', '), 'back:', String(e)); }
+      return false;
+    }
+    if (g.__thornswoodClaws) { g.__thornswoodClaws.roomsBack(rooms); }
+    return true;
   }
 
   // ------------------------------------------------------ whose turn it is --
@@ -68631,6 +68769,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var list = foundPlaces();
     list.forEach(function (place) {
       var s = stateOf(place), people = peopleIn(place.rooms, where);
+      if (s.puzzles && !people.length && puzzlesBack(place, s)) changed = true;
       if (!place.looked) {
         place.looked = true;
         // Every one is shut down, and this one was not closed yet: new in a release, or the server stopped while they closed.
@@ -68729,6 +68868,28 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     } catch (e) { return false; }
   }
   /*
+    THE WAY OUT OF YNGOL BARROW (#10116). In Skyrim the helmet that lies by
+    Yngol opens it: its script pulls a lever behind the wall and gives the
+    barrow's quest stage 50, so it pulls it once. Nothing lies loose here
+    (#3077), the helmet with the rest, so nobody could open that gate. Yngol's
+    fall does what the helmet did. The quest goes back with its rooms
+    (questsOf), so the gate opens for the next group too.
+  */
+  var OPENS_AS_IT_FALLS = [
+    { falls: 'b797e:Skyrim.esm', lever: '4350d:Skyrim.esm', quest: '434a3:Skyrim.esm', stage: 50 }
+  ];
+  function openWayOut(actorId) {
+    OPENS_AS_IT_FALLS.forEach(function (way) {
+      if (lower(mp.getDescFromId(actorId)) !== lower(way.falls)) return;
+      var quest = { type: 'espm', desc: way.quest };
+      if (mp.callPapyrusFunction('method', 'Quest', 'IsStageDone', quest, [way.stage]) === true) return;
+      // The lever is its own activator: the engine lets nothing dead press.
+      var lever = { type: 'form', desc: way.lever };
+      mp.callPapyrusFunction('method', 'ObjectReference', 'Activate', lever, [lever, false]);
+      mp.callPapyrusFunction('method', 'Quest', 'SetStage', quest, [way.stage]);
+    });
+  }
+  /*
     WORK FOR WHAT SOMEBODY CAST IN A TIER (#10541), which is counted once when
     that tier comes down (magic-for-others.ts). s.down lists the tiers that
     came down since the place last turned active, so a body raised there and
@@ -68751,6 +68912,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
   /* A death in a room: when it leaves the tier down and its end chest has paid, the place rests. */
   function onDeath(actorId) {
+    try { openWayOut(actorId); } catch (e) { dlog('no way out opened:', String(e && e.message || e)); }
     var work = g.__thornswoodMagicForOthers, casts = !!(work && work.castAnywhere());
     if (!ok || (!casts && !Object.keys(endPaid).length)) return;
     var cell = '';
@@ -68983,7 +69145,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }, TICK_MS);
 
   g.__thornswoodDungeonRest = {
-    isActive: isActive, isAway: isAway, holdsDown: holdsDown, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier,
+    isActive: isActive, isAway: isAway, holdsDown: holdsDown, questsOf: questsOf, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor, standingTier: standingTier, roomsBack: roomsBack, putsBack: putsBack,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
     isShut: isShut, isShutFor: isShutFor, builtShut: builtShut, builtOpened: builtOpened,
     staffRows: staffRows, staffTurn: staffTurn, staffShut: staffShut, staffAll: staffAll,
@@ -68992,117 +69154,20 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   };
 })();
 // ==== end thornswood dungeon rest ====
-// ==== thornswood dungeon puzzles ====
+// ==== thornswood placed scripts ====
 /*
-  THE PUZZLES THE SERVER RUNS (#8106).
+  WHAT A PLACED THING'S RECORD SAYS OF ITS SCRIPTS.
 
-  Skyrim's claw doors and pillar puzzles are game scripts on placed things,
-  and this server runs no game scripts (docs/systems/quests.md). What a press
-  on one did before this block, measured on the records and the client on
-  7 Dec 2026: a ring of a claw door or a puzzle pillar is an activator, so
-  the client's own front plugin pressed it again on that one machine, the
-  game's script there turned it for the presser alone, and nobody else saw it
-  move; the pillar puzzle's lever in Bleak Falls Barrow is furniture, which
-  the front plugin never presses again, so pulling it did nothing at all; and
-  nothing anywhere opened the gate or the claw door for everybody. So every
-  puzzle was a private one, and the door it guarded stayed shut.
-
-  The server holds each puzzle now, and shows it to everybody.
-
-  WHICH THINGS ARE PIECES. Read off the records, not out of a list: a placed
-  thing is a piece when the scripts the game would have run on it (its own and
-  its base's, the placed thing's values over the base's, as the game reads
-  them) include one of the puzzle scripts below. Their Creation Kit values
-  (where each ring and pillar starts and where it is right,
-  which rings a keyhole asks, which claw it wants, what a lever opens) are
-  read from the same records. So a tier copy of a room (#8100), whose placed
-  things carry their scripts with every form id moved to the copy's own, is
-  run by the same code as the room Skyrim made, and so is every other claw
-  door and pillar puzzle in the five masters: 17 claw doors and 4 pillar
-  puzzles, measured over the masters on 7 Dec 2026 (issues/8106.md in Ops).
-
-    defaultPuzzlePillarScript   a pillar: positions 1, 2 and 3 (eagle, snake,
-                                whale), initialState and solveState; it
-                                names its lever by its linked reference.
-    defaultPillarPuzzleLever    the lever: pillarCount, refActOnSuccess01
-                                (the gate it opens).
-    defaultPuzzlePillarNoFurn and defaultPillarPuzzleLeverNoFurn
-                                Geirmund's Hall's activator variants. The
-                                lever also moves between pull and push poses.
-    HallofStoriesDiskScript     a ring of a claw door: positions 1, 2 and 3
-                                counted from the top the other way from a
-                                clock, initialState and solveState.
-    HallofStoriesKeyholeScript  the keyhole: largeRing, mediumRing and
-                                smallRing, doorBase (the door), doorFX (the
-                                dust as it opens), myMiscObject (the claw),
-                                activationAlwaysSucceeds.
-
-  A press does what the game's script did, by the same rules:
-    - a pillar or a ring turns one place on, 3 back round to 1. The game
-      plays "Trigger0" + the position it leaves, which ends in the next one
-      (RotatePillarToState and RotateRingToState take the new position and
-      that number apart);
-    - the lever opens its gate when every pillar linked to it stands right,
-      and otherwise opens nothing and sets off what the record names to set
-      off at a wrong pull, the room's dart traps (#8493, below);
-    - the keyhole needs the claw it names in the presser's pack (the game's
-      GetItemCount), and opens its door when every ring stands right; with the
-      claw and the rings wrong it sets off the same way. A
-      keyhole with activationAlwaysSucceeds needs neither.
-  An opened gate or door stays open and its pieces stop turning, as the
-  game's scripts go to their done state.
-
-  HOW EVERYBODY SEES IT. Each move is ObjectReference.PlayAnimation called on
-  the server (the fork's PapyrusObjectReference): it plays the animation on
-  every client that has the thing loaded, and keeps it as the thing's last
-  animation, which a client that loads the room later plays on it when it
-  arrives (remoteServer.ts, lastAnimation). The last turn of a piece always
-  ends in the position the server holds, and "open" and "Open" end open. The
-  names are the game's own, read out of the scripts: "Trigger01" to
-  "Trigger03" for a turn, "open" for a gate (default2StateActivator),
-  "Open" for a claw door, "FXDoorOpen" for its dust.
-
-  NO PRESS IS ANSWERED TWICE. This block answers every press on a piece with
-  false, and the engine sends the game's OnActivate only for a press the
-  gamemode did not refuse, so the piece's own script on the server never
-  turns it as well. The front plugin presses nothing a second time on the
-  presser's machine (#9022; until then it did, unless the server had listed
-  the base for it to skip). The pull chain and pull bar two puzzles use
-  stand all over Skyrim on chains that are no puzzle's. Those two (Kolbjorn
-  Barrow's first puzzle and one out on the tundra) wait for the server by
-  their placed references (PILLAR_PUZZLE_PULLS, #8491): before that the
-  game's own script ran on the presser's machine as well as here, and fired
-  the room's traps on that one screen whenever its own copy of the pillars
-  was wrong. The server plays the pull itself, so everybody sees the chain or
-  the bar move.
-
-  WHAT IS KEPT. The positions and what is open are held here, for the life of
-  the server, the way the engine keeps a last animation (MpObjectReference
-  SetLastAnimation, never saved). After a restart every puzzle stands as the
-  Creation Kit set it, shut, on the server and in every game that loads it.
+  Skyrim's own scripts run on the server (docs/systems/dungeon-loot.md,
+  "Puzzles"), so nothing here moves a gate, a lever or a pillar (#9022). Two
+  blocks still have to know what the records say before a script has run:
+  dragon-claws.ts, which finds a claw's pedestal in a tier copy by its base,
+  and the NPCs' walking (npc-server-runtime.ts, #9536), which asks how Skyrim
+  places a gate nobody has come near since the server started.
 */
 (function () {
   'use strict';
   var g = globalThis;
-
-  function plog() {
-    console.log('[thornswood puzzles] ' + Array.prototype.slice.call(arguments).join(' '));
-  }
-  function hex(id) { return (Number(id) >>> 0).toString(16); }
-
-  var KINDS = {
-    defaultpuzzlepillarscript: 'pillar',
-    defaultpuzzlepillarnofurn: 'pillar',
-    defaultpillarpuzzlelever: 'lever',
-    defaultpillarpuzzlelevernofurn: 'lever',
-    hallofstoriesdiskscript: 'ring',
-    hallofstorieskeyholescript: 'keyhole'
-  };
-  // Scripts that may stand beside a piece's own and change nothing it does:
-  // the lever's trap trigger, and the game's no-favour flag.
-  var BESIDE = { traplever: true, defaultnofavoronload: true, defaultblockfolloweractivation: true,
-                 norpullbar01script: true, norlever01script: true };
-
 
   // ---------------------------------------------------------------- records
   function u16(b, p) { return b[p] | (b[p + 1] << 8); }
@@ -69123,8 +69188,10 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     VMAD, as the game writes it on a placed thing or a base (version 5, object
     format 2; neither carries fragments). The scripts by lower-case name,
     each property by lower-case name; an object is its runtime form id, 0 for
-    none. A property type this does not know stops the read with a throw,
-    because a guess at its length would misread every value after it.
+    none. A script the record takes off (status 2 or 3: its base carries it and
+    this place does not) is null. A property type this does not know stops the
+    read with a throw, because a guess at its length would misread every value
+    after it.
   */
   function readVmad(res, b) {
     var p = 0;
@@ -69148,7 +69215,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var out = {};
     for (var i = 0; i < count; i++) {
       var name = str().toLowerCase();
-      if (version >= 4) { p += 1; }
+      var removed = false;
+      if (version >= 4) { removed = (b[p] & 2) !== 0; p += 1; }
       var props = {};
       var n = u16(b, p); p += 2;
       for (var j = 0; j < n; j++) {
@@ -69164,7 +69232,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
           props[pn] = one(type);
         }
       }
-      out[name] = props;
+      out[name] = removed ? null : props;
     }
     return out;
   }
@@ -69178,620 +69246,36 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     return out;
   }
 
-  /*
-    What a placed thing is, read once: null when it is no piece. A piece is
-    { kind, props, link, base }, link being its linked reference with no
-    keyword (the game's GetLinkedRef()), which is how a pillar names its
-    lever and a ring its keyhole.
-  */
-  var pieces = {};
-  function pieceOf(refrId) {
-    refrId = Number(refrId) >>> 0;
-    if (!refrId || refrId >= 0xff000000) { return null; }
-    if (Object.prototype.hasOwnProperty.call(pieces, refrId)) { return pieces[refrId]; }
-    var piece = null;
-    try {
-      piece = readPiece(refrId);
-    } catch (e) {
-      // A record this cannot read is no piece it can run: the press goes on
-      // down the chain as it did before this block, and the log says why.
-      plog('could not read', hex(refrId) + ':', e);
-      piece = null;
-    }
-    pieces[refrId] = piece;
-    return piece;
+  function scriptsOf(res) {
+    var vm = res ? fieldsOf(res, 'VMAD') : [];
+    return vm.length ? readVmad(res, vm[0]) : {};
   }
-  function readPiece(refrId) {
-    var res = lookup(refrId);
-    if (!res) { return null; }
-    var type = String(res.record.type);
-    if (type !== 'REFR') { return null; }
+
+  /*
+    The animation default2StateActivator stands this placement in as its room
+    loads, when that is an open one: its startOpenAnim ("opened" for a gate)
+    where its base or its place sets isOpen. '' for one that starts shut, for
+    anything without that script, and for a bridge whose start raises it,
+    since raised is shut.
+  */
+  function startPose(id) {
+    var res = lookup(id);
+    if (!res || String(res.record.type) !== 'REFR') { return ''; }
     var names = fieldsOf(res, 'NAME');
     var base = names.length && names[0].length >= 4 ? globalOf(res, u32(names[0], 0)) : 0;
-    var own = {};
-    var ownV = fieldsOf(res, 'VMAD');
-    if (ownV.length) { own = readVmad(res, ownV[0]); }
-    var onBase = {};
-    var bres = base ? lookup(base) : null;
-    if (bres) {
-      var baseV = fieldsOf(bres, 'VMAD');
-      if (baseV.length) { onBase = readVmad(bres, baseV[0]); }
-    }
-    var kind = '', script = '', stranger = '';
-    var all = {};
-    var k;
-    for (k in onBase) { if (Object.prototype.hasOwnProperty.call(onBase, k)) { all[k] = true; } }
-    for (k in own) { if (Object.prototype.hasOwnProperty.call(own, k)) { all[k] = true; } }
-    for (k in all) {
-      if (!Object.prototype.hasOwnProperty.call(all, k)) { continue; }
-      if (Object.prototype.hasOwnProperty.call(KINDS, k)) { kind = KINDS[k]; script = k; }
-      else if (!Object.prototype.hasOwnProperty.call(BESIDE, k)) { stranger = k; }
-    }
-    if (!kind) { return null; }
-    if (stranger) {
-      // Kolbjorn Barrow's second puzzle: a pillar or a lever that another
-      // script of its own decides for (two right answers). It is not this
-      // puzzle, so it is left as it was.
-      plog(hex(refrId), 'is a', kind, 'that', stranger, 'also decides for, so the server leaves it');
-      return null;
-    }
-    var props = {};
-    var from = [onBase[script] || {}, own[script] || {}];
-    for (var f = 0; f < from.length; f++) {
-      for (k in from[f]) { if (Object.prototype.hasOwnProperty.call(from[f], k)) { props[k] = from[f][k]; } }
-    }
-    var link = 0;
-    var links = fieldsOf(res, 'XLKR');
-    for (var l = 0; l < links.length; l++) {
-      if (links[l].length >= 8 && u32(links[l], 0) === 0) { link = globalOf(res, u32(links[l], 4)); }
-    }
-    // A pull chain or pull bar (NorPullBar01SCRIPT on it or its base) shows a
-    // pull with its own "Pull", which the game's script would have played.
-    var pullBar = Object.prototype.hasOwnProperty.call(all, 'norpullbar01script');
-    return { kind: kind, script: script, props: props, link: link, base: base, pullBar: pullBar };
-  }
-
-  // ------------------------------------------------------------------ state
-  var at = {};      // refrId -> the position the server holds
-  var opened = {};  // lever or keyhole refrId -> true once its door is open
-  var leverPulled = {}; // activator lever refrId -> true in its pulled pose
-
-  function startOf(piece) {
-    var n = Number(piece.props.initialstate);
-    return (n >= 1 && n <= 3) ? n : 1;
-  }
-  function positionOf(refrId, piece) {
-    return Object.prototype.hasOwnProperty.call(at, refrId) ? at[refrId] : startOf(piece);
-  }
-  function right(refrId, piece) {
-    return positionOf(refrId, piece) === Number(piece.props.solvestate);
-  }
-
-  // What this block has put in a pose. The start poses block leaves those
-  // alone: a puzzle knows better than the pose Skyrim places it in (#8778).
-  var posed = g.__thornswoodPosed || {};
-  g.__thornswoodPosed = posed;
-  function play(refrId, animation) {
-    mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
-      { type: 'form', desc: mp.getDescFromId(refrId) }, [animation]);
-    posed[Number(refrId) >>> 0] = true;
-  }
-
-  function placementBase(ref) {
-    var name = ref && fieldsOf(ref, 'NAME')[0];
-    return name && name.length >= 4 ? globalOf(ref, u32(name, 0)) : 0;
-  }
-
-  // Either chain can operate the same portcullis in Ysgramor's Tomb.
-  // The gate names both chains as activation parents in the placed record.
-  var ysgramorExit = 0;
-  var ysgramorExitOpen = false;
-  var ysgramorExitMoving = false;
-
-  function pullYsgramorExit(actorId, chainId) {
-    if (ysgramorExitMoving || !withinResourceReach(actorId, chainId)) { return; }
-    if (!ysgramorExit) {
-      var gate = idOf('dbdbc:Skyrim.esm');
-      var record = lookup(gate);
-      var parents = record ? fieldsOf(record, 'XAPR')
-        .filter(field => field.length >= 4).map(field => globalOf(record, u32(field, 0))) : [];
-      if (parents.length !== 2 || !YSGRAMOR_EXIT_CHAINS.every(id => id > 0 && parents.includes(id))) {
-        throw new Error('Ysgramor exit gate does not match its two activation parents');
-      }
-      ysgramorExit = gate;
-    }
-    var animation = ysgramorExitOpen ? 'close' : 'open';
-    play(chainId, 'Pull');
-    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-      { type: 'form', desc: mp.getDescFromId(ysgramorExit) },
-      [animation, ysgramorExitOpen ? 'closed' : 'opened']);
-    ysgramorExitOpen = !ysgramorExitOpen;
-    if (completion && typeof completion.then === 'function') {
-      ysgramorExitMoving = true;
-      completion.then(() => { ysgramorExitMoving = false; }, error => {
-        ysgramorExitMoving = false;
-        plog('Ysgramor exit gate animation failed:', error);
-      });
-    }
-  }
-
-  /*
-    THE WAY OUT OF GEIRMUND'S HALL (#8607). Past the boss, the way back to
-    the entrance is a cave wall that is a secret door (CaveGSecretDoor01,
-    a5ada), and the lever beside it (a5df2) is its activate parent. On a
-    client the lever's own script runs, but a door waits for the server, so
-    nothing ever told the server and the wall stayed shut: the December 9
-    tester was sent back round the hall. The server answers the lever now,
-    checks the door still names it as its one activate parent, and opens
-    the door for everybody. It stays open, so nobody on the far side is
-    shut in by a second pull.
-  */
-  var geirmundExitDoor = 0;
-  var geirmundLeverDown = false;
-  var geirmundLeverMoving = false;
-
-  function pullGeirmundExit(actorId, leverId) {
-    if (geirmundLeverMoving || !withinResourceReach(actorId, leverId)) { return; }
-    if (!geirmundExitDoor) {
-      var door = idOf('a5ada:Skyrim.esm');
-      var record = lookup(door);
-      var parents = record ? fieldsOf(record, 'XAPR')
-        .filter(field => field.length >= 4).map(field => globalOf(record, u32(field, 0))) : [];
-      var base = record ? lookup(placementBase(record)) : null;
-      if (parents.length !== 1 || parents[0] !== leverId || !base || String(base.record.type) !== 'DOOR') {
-        throw new Error('Geirmund\'s Hall way out does not match its lever');
-      }
-      geirmundExitDoor = door;
-    }
-    mp.set(geirmundExitDoor, 'isOpen', true);
-    var down = geirmundLeverDown;
-    geirmundLeverDown = !down;
-    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-      { type: 'form', desc: mp.getDescFromId(leverId) },
-      down ? ['FullPush', 'FullPushedUp'] : ['FullPull', 'FullPulledDown']);
-    if (completion && typeof completion.then === 'function') {
-      geirmundLeverMoving = true;
-      completion.then(() => { geirmundLeverMoving = false; }, error => {
-        geirmundLeverMoving = false;
-        plog('Geirmund lever animation failed:', error);
-      });
-    }
-  }
-
-  /*
-    HARMUGSTAHL'S FOUR LEVERS (#8609). Past the first gate, four levers
-    stand before four gate poles, with a gate of twelve poles behind them
-    and an invisible collision box in front of that gate. In Skyrim the
-    puzzle is a script on an XMarker (8c3f0) that the four levers are the
-    activate parents of: each lever flips a set of the four poles, and when
-    all four stand open the script lowers the last gate and disables the
-    collision box. The server loads no statics, so it never loads that
-    marker, never runs its script, and nothing ever took the box away: the
-    December 9 tester needed staff movement to get past it.
-
-    The server runs the puzzle now. Which lever and which pole is which is
-    read from the marker's own script properties; the sets each lever flips
-    are the script's code, written here. Solved, the server disables the
-    last gate's activator (8c3f1). The Last plugin makes that activator the
-    collision box's enable parent, so the box goes with it for everybody.
-    That change is saved, so a solved gate stays open across restarts.
-  */
-  var HARMUGSTAHL_ROUTES = [[0, 1], [0, 1, 2], [1, 2, 3], [2, 3]];
-  var harmugstahl = null;
-  var harmugstahlOpen = [false, false, false, false];
-  var harmugstahlLeverUp = new Set();
-  var harmugstahlLeverMoving = false;
-
-  function resolveHarmugstahl() {
-    if (harmugstahl) { return harmugstahl; }
-    var marker = lookup(idOf('8c3f0:Skyrim.esm'));
-    if (!marker) { return null; }
-    var vmad = fieldsOf(marker, 'VMAD')[0];
-    var props = vmad && readVmad(marker, vmad).dunharmugstahlleverscript;
-    var parents = fieldsOf(marker, 'XAPR').filter(field => field.length >= 4)
-      .map(field => globalOf(marker, u32(field, 0)));
-    if (!props || HARMUGSTAHL_LEVERS.length !== 4 ||
-        !HARMUGSTAHL_LEVERS.every((id, i) => id > 0 && props['lever0' + (i + 1)] === id && parents.includes(id))) {
-      throw new Error('The Harmugstahl lever puzzle does not match its four levers');
-    }
-    var poles = [props.door01, props.door02, props.door03, props.door04];
-    if (new Set(poles).size !== 4 || !poles.every(id => id > 0 && lookup(id))) {
-      throw new Error('The Harmugstahl lever puzzle does not name four known gate poles');
-    }
-    var gate = props.door05;
-    var collision = idOf('d45e7:Skyrim.esm');
-    if (!gate || !lookup(gate) || !collision || props.collision !== collision) {
-      throw new Error('The Harmugstahl lever puzzle does not name its last gate and collision box');
-    }
-    // The last gate's poles: every placed thing near it that names it as its
-    // activate parent.
-    var near = mp.getNeighborsByPosition(mp.get(gate, 'worldOrCellDesc'), mp.get(gate, 'pos')) || [];
-    var gatePoles = near.map(id => Number(id) >>> 0).filter(id => {
-      if (!id || id >= 0xff000000 || id === gate) { return false; }
-      var record = lookup(id);
-      return !!record && fieldsOf(record, 'XAPR').some(field => field.length >= 4 && globalOf(record, u32(field, 0)) === gate);
-    }).sort((a, b) => a - b);
-    if (!gatePoles.length) { throw new Error('The last Harmugstahl gate has no poles'); }
-    harmugstahl = { poles: poles, gate: gate, gatePoles: gatePoles };
-    return harmugstahl;
-  }
-
-  function harmugstahlSolved(h) {
-    return mp.get(h.gate, 'isDisabled') === true;
-  }
-
-  // Put the gates as the puzzle stands: SkyMP replays each reference's latest
-  // animation to whoever streams it in later.
-  function showHarmugstahl() {
-    var h = resolveHarmugstahl();
-    if (!h) { return; }
-    var solved = harmugstahlSolved(h);
-    if (solved) { harmugstahlOpen = [true, true, true, true]; }
-    h.poles.forEach((id, i) => play(id, harmugstahlOpen[i] ? 'open' : 'close'));
-    h.gatePoles.forEach(id => play(id, solved ? 'open' : 'close'));
-  }
-
-  function pullHarmugstahlLever(actorId, leverId, index) {
-    if (harmugstahlLeverMoving || !withinResourceReach(actorId, leverId)) { return; }
-    var h = resolveHarmugstahl();
-    if (!h) { throw new Error('The Harmugstahl lever puzzle is not in the records'); }
-    if (harmugstahlSolved(h)) {
-      say(actorId, 'The gates stand open, and the lever no longer moves them.');
-      return;
-    }
-    HARMUGSTAHL_ROUTES[index].forEach(i => {
-      harmugstahlOpen[i] = !harmugstahlOpen[i];
-      play(h.poles[i], harmugstahlOpen[i] ? 'open' : 'close');
-    });
-    var up = harmugstahlLeverUp.has(leverId);
-    if (up) { harmugstahlLeverUp.delete(leverId); } else { harmugstahlLeverUp.add(leverId); }
-    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-      { type: 'form', desc: mp.getDescFromId(leverId) },
-      up ? ['FullPush', 'FullPushedUp'] : ['FullPull', 'FullPulledDown']);
-    if (completion && typeof completion.then === 'function') {
-      harmugstahlLeverMoving = true;
-      completion.then(() => { harmugstahlLeverMoving = false; }, error => {
-        harmugstahlLeverMoving = false;
-        plog('Harmugstahl lever animation failed:', error);
-      });
-    }
-    if (harmugstahlOpen.every(Boolean)) {
-      mp.set(h.gate, 'isDisabled', true);
-      h.gatePoles.forEach(id => play(id, 'open'));
-    }
-  }
-
-  try { showHarmugstahl(); }
-  catch (error) { plog('Could not set the Harmugstahl gates:', error); }
-
-  /*
-    What a lever opens. A gate is an activator the game's default2StateActivator
-    script opens with its "open" animation (Bleak Falls Barrow's portcullis,
-    Yngol Barrow's, Kolbjorn Barrow's). One puzzle out on the tundra opens a
-    trap door, which is a door, and a door the engine opens itself for
-    everybody (isOpen).
-  */
-  function openGate(gate) {
-    var res = lookup(gate);
-    var names = res ? fieldsOf(res, 'NAME') : [];
-    var base = names.length && names[0].length >= 4 ? globalOf(res, u32(names[0], 0)) : 0;
-    var bres = base ? lookup(base) : null;
-    if (bres && String(bres.record.type) === 'DOOR') {
-      mp.set(gate, 'isOpen', true);
-      return;
-    }
-    play(gate, 'open');
-  }
-
-  function hasItem(actorId, itemId) {
-    var inv = mp.get(actorId, 'inventory');
-    var entries = (inv && inv.entries) || [];
-    for (var i = 0; i < entries.length; i++) {
-      if ((Number(entries[i].baseId) >>> 0) === itemId && Number(entries[i].count) > 0) { return true; }
-    }
-    return false;
-  }
-
-  /*
-    The pillars of a lever: every piece near it whose linked reference is
-    the lever. The pillars of every puzzle in the masters stand within one
-    grid square (4096 units) of their lever, and getNeighborsByPosition
-    hands back the nine squares around it, reading them in from the records
-    if nobody has been there yet. Read once per lever.
-  */
-  var pillarsOf = {};
-  function pillars(leverId) {
-    if (Object.prototype.hasOwnProperty.call(pillarsOf, leverId)) { return pillarsOf[leverId]; }
-    var cell = mp.get(leverId, 'worldOrCellDesc');
-    var pos = mp.get(leverId, 'pos');
-    var near = mp.getNeighborsByPosition(cell, pos) || [];
-    var out = [];
-    for (var i = 0; i < near.length; i++) {
-      var id = Number(near[i]) >>> 0;
-      if (id === leverId) { continue; }
-      var p = pieceOf(id);
-      if (p && p.kind === 'pillar' && p.link === leverId) { out.push(id); }
-    }
-    out.sort(function (a, b) { return a - b; });
-    pillarsOf[leverId] = out;
-    plog('lever', hex(leverId), 'has', out.length, 'pillars:', out.map(hex).join(' '));
-    return out;
-  }
-
-  /*
-    A WRONG TRY SETS OFF THE ROOM'S TRAPS (#8493). The game's lever scripts
-    (defaultPillarPuzzleLever and its NoFurn and PullBarNoFurn variants) and
-    the claw door's HallofStoriesKeyholeScript carry refActOnFailure01 to
-    refActOnFailure04: placed things the script activates, with itself as
-    the activator, when it is pulled or tried and the puzzle does not stand
-    right (doorOrDarts and checkSuccess). Bleak Falls Barrow's lever names
-    four dart traps there (39fdd, 3720f, 2ad49, 2ad43; issues/8106.md in Ops).
-    A keyhole gets that far only with its claw in the pack; without it the
-    game shows its message and activates nothing.
-
-    The server does the same: it activates each one the record names, as the
-    game's script would. ObjectReference.Activate on the server activates the
-    trap for everybody: its activate children, and the trap's own script once
-    game scripts run on the server. One that the engine refuses is named in
-    the log, and the rest are still set off.
-  */
-  var FAILURES = ['refactonfailure01', 'refactonfailure02', 'refactonfailure03', 'refactonfailure04'];
-  function setOffFailures(sourceId, props) {
-    var fired = [];
-    for (var i = 0; i < FAILURES.length; i++) {
-      var trap = Number(props && props[FAILURES[i]]) >>> 0;
-      if (!trap) { continue; }
-      try {
-        mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
-          { type: 'form', desc: mp.getDescFromId(trap) },
-          [{ type: 'form', desc: mp.getDescFromId(sourceId) }, false]);
-        fired.push(trap);
-      } catch (e) {
-        plog(hex(sourceId), 'could not set off', hex(trap) + ':', e);
-      }
-    }
-    if (fired.length) { plog(hex(sourceId), 'set off', fired.map(hex).join(' ')); }
-    return fired;
-  }
-
-  // ------------------------------------------------------------------ moves
-  function turn(refrId, piece, owner) {
-    if (owner && opened[owner]) {
-      return piece.kind === 'ring' ? 'The door is open; the rings no longer turn.'
-        : 'The gate is open; the pillar no longer turns.';
-    }
-    var from = positionOf(refrId, piece);
-    at[refrId] = from === 3 ? 1 : from + 1;
-    play(refrId, 'Trigger0' + from);
-    return '';
-  }
-
-  function pull(leverId, piece) {
-    if (piece.pullBar) { play(leverId, 'Pull'); }
-    if (opened[leverId]) { return 'The gate is already open.'; }
-    if (piece.script === 'defaultpillarpuzzlelevernofurn') {
-      var wasPulled = !!leverPulled[leverId];
-      play(leverId, wasPulled ? 'FullPush' : 'FullPull');
-      leverPulled[leverId] = !wasPulled;
-    }
-    var list = pillars(leverId);
-    var need = Number(piece.props.pillarcount) || list.length;
-    var set = 0;
-    for (var i = 0; i < list.length; i++) { if (right(list[i], pieceOf(list[i]))) { set++; } }
-    if (list.length < need || set < need) {
-      if (list.length < need) { plog('lever', hex(leverId), 'wants', need, 'pillars and has', list.length); }
-      setOffFailures(leverId, piece.props);
-      return 'The lever moves, but the pillars do not stand right, and the gate stays shut.';
-    }
-    var gate = Number(piece.props.refactonsuccess01) >>> 0;
-    if (!gate) {
-      plog('lever', hex(leverId), 'names no gate to open');
-      return 'The lever moves, but nothing answers it.';
-    }
-    opened[leverId] = true;
-    openGate(gate);
-    plog('lever', hex(leverId), 'opened', hex(gate));
-    return 'The pillars stand right. The gate grinds open.';
-  }
-
-  function unlock(actorId, keyholeId, piece) {
-    if (opened[keyholeId]) { return 'The door is already open.'; }
-    var always = piece.props.activationalwayssucceeds === true;
-    var claw = Number(piece.props.mymiscobject) >>> 0;
-    if (!always) {
-      if (!claw) { return 'The keyhole takes a claw, and none is shaped for this one.'; }
-      if (!hasItem(actorId, claw)) { return 'The keyhole is shaped for a dragon claw you do not carry.'; }
-    }
-    var rings = ['largering', 'mediumring', 'smallring'];
-    if (!always) {
-      for (var i = 0; i < rings.length; i++) {
-        var ringId = Number(piece.props[rings[i]]) >>> 0;
-        var ring = ringId ? pieceOf(ringId) : null;
-        if (!ring || ring.kind !== 'ring') {
-          plog('keyhole', hex(keyholeId), 'names', rings[i], hex(ringId), 'which is no ring');
-          return 'The claw fits, but the door does not answer it.';
-        }
-        if (!right(ringId, ring)) {
-          setOffFailures(keyholeId, piece.props);
-          return 'The claw fits, but the rings do not show its carving, and the door stays shut.';
-        }
-      }
-    }
-    var door = (Number(piece.props.doorbase) >>> 0) || piece.link;
-    if (!door) {
-      plog('keyhole', hex(keyholeId), 'names no door to open');
-      return 'The claw fits, but the door does not answer it.';
-    }
-    opened[keyholeId] = true;
-    play(keyholeId, 'Trigger01');
-    play(door, 'Open');
-    var dust = Number(piece.props.doorfx) >>> 0;
-    if (dust) { play(dust, 'FXDoorOpen'); }
-    plog('keyhole', hex(keyholeId), 'opened', hex(door), 'for', hex(actorId));
-    return 'The claw turns in the lock, and the door sinks into the floor.';
-  }
-
-  /*
-    A press, from the scripted activators block's onActivate before anything
-    else there. Answers whether this was a piece (the press is then the
-    server's alone and the engine does nothing more with it) and says the
-    line to the presser.
-  */
-  function pressed(actorId, refrId) {
-    refrId = Number(refrId) >>> 0;
-    if (refrId && YSGRAMOR_EXIT_CHAINS.includes(refrId)) {
-      pullYsgramorExit(actorId, refrId);
-      return true;
-    }
-    if (refrId && refrId === GEIRMUND_EXIT_LEVER) {
-      pullGeirmundExit(actorId, refrId);
-      return true;
-    }
-    var harmugstahlLever = refrId ? HARMUGSTAHL_LEVERS.indexOf(refrId) : -1;
-    if (harmugstahlLever >= 0) {
-      pullHarmugstahlLever(actorId, refrId, harmugstahlLever);
-      return true;
-    }
-    var piece = pieceOf(refrId);
-    if (!piece) { return false; }
-    var line = '';
-    if (piece.kind === 'pillar') { line = turn(refrId, piece, piece.link); }
-    else if (piece.kind === 'ring') { line = turn(refrId, piece, piece.link); }
-    else if (piece.kind === 'lever') { line = pull(refrId, piece); }
-    else if (piece.kind === 'keyhole') { line = unlock(actorId, refrId, piece); }
-    if (line) { say(actorId, line); }
-    return true;
-  }
-
-  // Each pull chain and pull bar the server answers by its reference is a
-  // puzzle lever this block runs (#8491). One that is not would wait for the
-  // server and be answered by nothing, so the log names it.
-  PILLAR_PUZZLE_PULLS.forEach(function (pullId) {
-    var piece = pieceOf(pullId);
-    if (!piece || piece.kind !== 'lever' || !piece.pullBar) {
-      plog('pull', hex(pullId), 'waits for the server but is no puzzle pull chain or pull bar here');
-    }
-  });
-
-  g.__thornswoodPuzzles = {
-    pressed: pressed, pieceOf: pieceOf, pillars: pillars, positionOf: positionOf, at: at, opened: opened,
-    // The record readers, for the pressure plate block below (#8589).
-    records: { lookup: lookup, globalOf: globalOf, fieldsOf: fieldsOf, readVmad: readVmad, u32: u32 }
-  };
-  plog('ready');
-})();
-// ==== end thornswood dungeon puzzles ====
-// ==== thornswood start poses ====
-/*
-  GATES SKYRIM PLACES OPEN STAND OPEN (#8778).
-
-  Skyrim stands every gate, pole and bridge that runs default2StateActivator
-  in its start pose from that script's OnLoad: "close", or its startOpenAnim
-  ("opened" for a gate) when the placement sets isOpen. The client blocks
-  Papyrus events (blockPapyrusEvents), and the server runs no world scripts,
-  so that never happened. A gate Skyrim places open therefore stood in its
-  model's own pose, which is shut: 70 gates and poles in Skyrim.esm, among
-  them Saarthal's, Mzinchaleft's and Japhet's Folly's, measured on One on
-  11 Dec 2026.
-
-  The server now plays that start pose for everybody, the first time anybody
-  comes near the gate. Once a second it looks at the placed things near each
-  player (getNeighborsByPosition), each thing once: a thing whose
-  default2StateActivator (its base's properties, then its own) has isOpen
-  plays its startOpenAnim. A thing the server made is not looked at. Every
-  copy of a room is covered the same way, as its placements carry the same
-  script data.
-
-  WHAT IS LEFT ALONE.
-  - Bridges. Their start animation raises them (startRaised), and raised is
-    shut. A bridge stands lowered, walkable, until the server runs the
-    lever that lowers it; the Daynas bridge in Folgunthur is run that way
-    (#8746).
-  - Anything a puzzle of the server's has already put in a pose
-    (globalThis.__thornswoodPosed, kept by the dungeon puzzles block). Its
-    puzzle knows better: Harmugstahl's last gate, which Skyrim places open
-    and shuts when you walk in, stands shut until its puzzle is solved.
-
-  Nothing is saved. A gate that stands open from its start pose was never
-  moved; a puzzle that moves one keeps its own state.
-*/
-(function () {
-  'use strict';
-  var g = globalThis;
-
-  function plog() {
-    console.log('[thornswood start poses] ' + Array.prototype.slice.call(arguments).join(' '));
-  }
-  function hex(id) { return (Number(id) >>> 0).toString(16); }
-
-  var EVERY_MS = 1000;
-  var run = g.__thornswoodStartPoses || { seen: {}, stood: 0 };
-  g.__thornswoodStartPoses = run;
-  var posed = g.__thornswoodPosed || {};
-  g.__thornswoodPosed = posed;
-
-  function scriptsOf(R, res) {
-    var vm = res ? R.fieldsOf(res, 'VMAD') : [];
-    return vm.length ? R.readVmad(res, vm[0]) : {};
-  }
-
-  // The animation that stands this placement as Skyrim places it, or ''.
-  function startPose(id) {
-    var R = g.__thornswoodPuzzles && g.__thornswoodPuzzles.records;
-    if (!R) { return ''; }
-    var res = R.lookup(id);
-    if (!res || String(res.record.type) !== 'REFR') { return ''; }
-    var names = R.fieldsOf(res, 'NAME');
-    var base = names.length && names[0].length >= 4 ? R.globalOf(res, R.u32(names[0], 0)) : 0;
-    var onBase = base ? scriptsOf(R, R.lookup(base)).default2stateactivator : null;
-    var own = scriptsOf(R, res).default2stateactivator;
-    if (!onBase && !own) { return ''; }
+    var onBase = base ? scriptsOf(lookup(base)).default2stateactivator : null;
+    var own = scriptsOf(res).default2stateactivator;
+    if (own === null || (!onBase && !own)) { return ''; }
     var props = Object.assign({}, onBase || {}, own || {});
     if (props.isopen !== true) { return ''; }
     var animation = String(props.startopenanim || 'opened');
-    if (/raise/i.test(animation)) { return ''; }
-    return animation;
+    return /raise/i.test(animation) ? '' : animation;
   }
 
-  function look(id) {
-    if (run.seen[id]) { return; }
-    run.seen[id] = true;
-    if (posed[id]) { return; }
-    var animation = '';
-    try { animation = startPose(id); } catch (e) { plog('could not read', hex(id) + ':', e); return; }
-    if (!animation) { return; }
-    mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
-      { type: 'form', desc: mp.getDescFromId(id) }, [animation]);
-    posed[id] = true;
-    run.stood++;
-    plog('stood', hex(id), animation);
-  }
-
-  function tick() {
-    if (!(g.__thornswoodPuzzles && g.__thornswoodPuzzles.records)) { return; }
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    for (var i = 0; i < online.length; i++) {
-      var cell, pos;
-      try { cell = mp.get(online[i], 'worldOrCellDesc'); pos = mp.get(online[i], 'pos'); } catch (e) { continue; }
-      if (!cell || !pos) { continue; }
-      var near = mp.getNeighborsByPosition(cell, pos) || [];
-      for (var j = 0; j < near.length; j++) {
-        var id = Number(near[j]) >>> 0;
-        if (id && id < 0xff000000) { look(id); }
-      }
-    }
-  }
-
-  if (g.__thornswoodStartPoseTimer) { clearInterval(g.__thornswoodStartPoseTimer); }
-  g.__thornswoodStartPoseTimer = setInterval(function () {
-    try { tick(); } catch (e) { plog('tick failed:', e); }
-  }, EVERY_MS);
-  run.tick = tick;
-  run.startPose = startPose;
-  plog('ready');
+  g.__thornswoodPlacedScripts = { lookup: lookup, globalOf: globalOf, fieldsOf: fieldsOf, readVmad: readVmad, u32: u32,
+    startPose: startPose };
 })();
-// ==== end thornswood start poses ====
+// ==== end thornswood placed scripts ====
 /* The placed actors and chests of each dungeon tier copy (#8100, #8101): original (lower case) -> tier -> copy.
    Written by scripts\dev\Build-DungeonCopyRefs.py into its table file, out of Thornswood-Content.esp. */
 const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
@@ -70756,9 +70240,12 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return run;
     }
     try { this.save(run); } catch (e) { run.error = String(e && e.message || e); if (run.revision === 0) { run.status = 'faulted'; } throw e; }
-    // The place opens: what its chests paid before is behind them (dungeon-loot.ts).
-    var loot = g.__thornswoodDungeonLoot, rooms = {};
-    if (loot && loot.opened) { d.segments.forEach(function (s) { rooms[lower(s.cell)] = true; }); loot.opened(rooms); }
+    // The place opens: what its chests paid before is behind them (dungeon-loot.ts),
+    // and its puzzles and traps are as Skyrim places them (dungeon-rest.ts).
+    var loot = g.__thornswoodDungeonLoot, rest = g.__thornswoodDungeonRest, rooms = {};
+    d.segments.forEach(function (s) { rooms[lower(s.cell)] = true; });
+    if (loot && loot.opened) { loot.opened(rooms); }
+    if (rest && rest.roomsBack) { rest.roomsBack(Object.keys(rooms)); }
     return run;
   };
   Engine.prototype.retireFaultedRun = function (id) {
@@ -72075,7 +71562,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 /*
   THE DRAGON CLAWS PEOPLE TAKE WHERE THEY LIE (#8492).
 
-  A claw door opens only for somebody carrying its claw (dungeon-puzzles.ts).
+  A claw door opens only for somebody carrying its claw.
   In Skyrim each claw lies loose near its door. The last plugin switches off
   every loose item in the world (#3077), the claws with them, so seven claw
   doors had no key: Valthume's, Korvanjund's, Dead Men's Respite's, Reachwater
@@ -72101,7 +71588,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   A gate that a claw has opened stays open, after a restart too: the engine
   saves what a gate's own script holds, and the gate stands open again when
   somebody comes near. So the server keeps beside it, on the pedestal, that its
-  gate was opened. Activating the gate again would shut it: Forelhost's poles
+  gate was opened, until the dungeon rests and its puzzles are put back
+  (dungeon-rest.ts). Activating the gate again would shut it: Forelhost's poles
   turn round with every activation. The gate opens at the first press of
   anybody who has the claw, not only the press that gives it.
 
@@ -72173,9 +71661,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     or in a tier copy the thing of the same base at the same spot, since a
     copy is the same rooms with the same things at the same spots. 0 for none.
   */
-  function inRoom(clawRef, desc) {
-    var R = g.__thornswoodPuzzles.records;
-    var id = idOf(desc), cell = mp.get(clawRef, 'worldOrCellDesc');
+  function inRoom(clawRef, desc) { return inCell(mp.get(clawRef, 'worldOrCellDesc'), desc); }
+  function inCell(cell, desc) {
+    var R = g.__thornswoodPlacedScripts, id = idOf(desc);
     if (mp.get(id, 'worldOrCellDesc') === cell) { return id; }
     var at = mp.get(id, 'pos'), base = R.globalOf(R.lookup(id), R.u32(R.fieldsOf(R.lookup(id), 'NAME')[0], 0));
     var near = mp.getNeighborsByPosition(cell, at) || [];
@@ -72225,7 +71713,20 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return true;
   }
 
-  g.__thornswoodClaws = { pressed: pressed, spots: spots, stand: stand };
+  /* These rooms' gates stand as Skyrim places them again (dungeon-rest.ts), so their claws open them again. */
+  function roomsBack(rooms) {
+    Object.keys(DRAGON_CLAWS).forEach(function (key) {
+      var row = DRAGON_CLAWS[key];
+      if (!row.gate) { return; }
+      [{ cell: row.cell }].concat(copiesOf(row)).forEach(function (room) {
+        if (rooms.indexOf(room.cell.toLowerCase()) < 0) { return; }
+        var pedestal = inCell(room.cell, row.pedestal);
+        if (pedestal && mp.get(pedestal, OPENED) === true) { mp.set(pedestal, OPENED, false); }
+      });
+    });
+  }
+
+  g.__thornswoodClaws = { pressed: pressed, spots: spots, stand: stand, roomsBack: roomsBack };
   stand();
 })();
 // ==== end thornswood dragon claws ====
@@ -72243,7 +71744,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   WHICH PLACES. Every place in game/data/dungeon-tiers.json that has a tier 5:
   the place itself when its own tier is 5 (Labyrinthian and Ysgramor's Tomb
-  today), or its tier 5 copy's rooms. Read through the dungeon loot block's
+  today), or its tier 5 copy's rooms, Morokei's chamber among them (#9540). Read through the dungeon loot block's
   TIER_PLACES, the same table the door panel and the chests read, so the three
   cannot disagree about where tier 5 is.
 
@@ -72326,9 +71827,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       no chest fills, and a death there clears nothing. Its door lets nobody
       in, so nobody is there when it fills.
     - It fills at the first look (FILL_MS) after its hours are over with
-      nobody in its rooms: its fighters stand where the catalogue puts them
-      and its chests fill. A restart in between changes nothing, since the
-      record says when.
+      nobody in its rooms: its fighters stand where the catalogue puts them,
+      its chests fill and its puzzles are shut again. A restart in between
+      changes nothing, since the record says when.
     - The last clear is the clear above, for good.
   A row may name the title its champions get (legend.title), in place of
   Champion of <place>. A title is had once: whoever clears the same place
@@ -72385,6 +71886,8 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         for (var c in copy.cells) {
           if (Object.prototype.hasOwnProperty.call(copy.cells, c)) { rooms.push(copy.cells[c]); }
         }
+        // A worldspace that tier has to itself: Morokei's chamber (#9540).
+        rooms = rooms.concat(Object.keys(copy.shared || {}));
       }
       if (!rooms.length) { continue; }
       if (PLACES[p.name]) { continue; }
@@ -72954,6 +72457,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     for (var place in record.runs) {
       if (!Object.prototype.hasOwnProperty.call(record.runs, place) || !PLACES[place] || !resting(place) || shutDown(place)) { continue; }
       if (now < record.runs[place].at + PLACES[place].restMs || peopleIn(place).length) { continue; }
+      // Its puzzles first: a room somebody is still near is not put back, and then it fills at a later look.
+      var rest = g.__thornswoodDungeonRest;
+      if (rest && rest.roomsBack && !rest.roomsBack(Object.keys(PLACES[place].rooms))) { continue; }
       var next = JSON.parse(JSON.stringify(record));
       next.runs[place].filled = true;
       if (!writeRecord(next)) { continue; }
@@ -73121,7 +72627,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   guild traders' (his answer of 6 Dec). Until this, a place with a pick of
   tiers could only be found by somebody who already knew where it was.
 
-  Two ways in, both about the places with a pick of tiers (dungeon-tiers.json,
+  Three ways in, all about the places with a pick of tiers (dungeon-tiers.json,
   through the dungeon loot block's TIER_PLACES):
 
   - A RUMOUR. A guild trader's panel says what talk in the shop is of: one
@@ -73132,6 +72638,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     a torn page of an expedition report naming a place that goes down to tier
     3 or deeper, the nearest first, a different one each run. Said with the
     chest's line; nothing more is kept of it.
+  - A CLUE AT THE END. The end chest of a tier 3 holds an expedition report
+    naming a place with a tier 4, and the end chest of a tier 4 a chronicle's
+    page naming a Legend that stands open, for whoever takes from it first.
+    One of the three nearest, another each day. Where the guild knows the
+    way into that tier 4 (dungeon-quests.ts doorRefusal), it says so too.
 
   Each says where the place is: the way from its hold's guild town and
   roughly how far, worked out from the door outside it (its doors are in
@@ -73177,9 +72688,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
     return state !== 'waiting' && state !== 'cleared' && state !== 'resting';
   }
+  /* The tiers a place's door lets people into now: a Legend counts while it stands open. */
+  function tiersNow(place) {
+    var L = g.__thornswoodLegends;
+    return (place.tiers || []).map(Number).filter(function (t) {
+      return t !== 5 || !L || typeof L.standing !== 'function' || L.standing(place.name).state === 'open';
+    });
+  }
   function deepest(place) {
-    var t = (place.tiers || []).map(Number);
-    return t.length ? Math.max.apply(null, t) : 0;
+    return Math.max.apply(null, [0].concat(tiersNow(place)));
   }
   var guildTowns = null;
   function townOf(hold) {
@@ -73245,7 +72762,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return 'far to the ' + way + ' of ' + town.place;
   }
   function tiersWords(place) {
-    var t = (place.tiers || []).map(Number);
+    var t = tiersNow(place);
     if (t.length === 1) return 'Its door offers tier ' + t[0] + ' only.';
     return 'Its door offers tiers ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
   }
@@ -73257,6 +72774,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       for (var t in (p.copies || {})) {
         var cells = p.copies[t].cells || {};
         for (var c in cells) { if (lower(cells[c]) === key) return p; }
+        for (var w in (p.copies[t].shared || {})) { if (lower(w) === key) return p; }
       }
     }
     return null;
@@ -73312,7 +72830,27 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       ', and says its halls go down to tier ' + deepest(place) + '.';
   }
 
-  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, whereIs: whereIs };
+  /*
+    The clue in the end chest of a tier 3 or a tier 4: the place and tier it
+    leads on to, or '' where no other place has that tier open.
+  */
+  function endClue(cell, tier, actorId, now) {
+    var from = placeOfRoom(cell), next = Number(tier) + 1;
+    if (!from || (next !== 4 && next !== 5)) return '';
+    var list = byNearness(spotOf(from), places().filter(function (p) {
+      return p.name !== from.name && tiersNow(p).indexOf(next) >= 0;
+    })).slice(0, 3);
+    if (!list.length) return '';
+    var place = list[(Math.floor((now === undefined ? Date.now() : now) / DAY_MS) + turn(from.name)) % list.length];
+    var at = place.name + ', ' + whereIs(place);
+    if (next === 5) return 'Under it lies a page of a chronicle. It names a Legend that nobody has ended yet: ' + at + ', at tier 5.';
+    var line = 'Under it lies a written expedition report. It names ' + at + ', and says a party of 3 or more can go in there at tier 4.';
+    var Q = g.__thornswoodDungeonQuests, shut = '';
+    try { shut = Q && Q.doorRefusal ? Q.doorRefusal(actorId, place.name, next) : ''; } catch (e) { rlog('the way into ' + place.name + ' could not be asked: ' + e); }
+    return shut ? line + ' ' + shut : line;
+  }
+
+  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, endClue: endClue, whereIs: whereIs };
 })();
 // ==== end thornswood dungeon rumours ====
 // ==== thornswood trade ships ====
@@ -92865,7 +92403,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     /*
       Built dungeons (the Server Mechanics package's dungeons, 14 Dec 2026).
       /dungeons alone opens the dungeon panel; its buttons send the rest.
-      The dungeons block answers it, after the start poses block.
+      The dungeons block answers it.
     */
     if (word === '/dungeons') {
       var built = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeons;
@@ -95789,6 +95327,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   #10535): (holder, caster, spell, how much was stopped, how
                   much is left). It cannot refuse; mp.onWardHit is in the
                   spell holds block.
+    onFallDamage  The server confirmed one fall (#8899). The injury block
+                  receives (who fell, share of maximum health lost) after
+                  protections and before onDying. It cannot refuse the loss.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -99271,7 +98812,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var here = building ? piecesIn(building).length + waitingIn(building) : 0;
       var room = building && !why ? roomOf(building) : null;
       var owner = !!room && ownerOf(actorId, building);
-      var nearby = owner ? (api.online() || []).filter(function (id) { return id !== actorId && api.cellOf(id) === building && api.profileOf(id)>0 && !own(room.grants,String(api.profileOf(id))); }).map(function(id){return {id:api.profileOf(id),name:api.nameOfPerson(id)};}) : [];
+      var nearby = owner ? (api.online() || []).filter(function (id) { return id !== actorId && api.cellOf(id) === building && api.profileOf(id)>0 && !own(room.grants,String(api.profileOf(id))); }).map(function(id){return {id:api.profileOf(id),name:api.nameSeenBy(actorId,id)};}) : [];
+      // Who was let place here, by name only where the holder knows it (#7476): the register keeps the real one.
+      var granted = {};
+      if (owner) { Object.keys(room.grants).forEach(function (pid) { granted[pid] = api.knowsProfile(actorId, pid) ? room.grants[pid] : 'Stranger'; }); }
       var placed = building && !why ? piecesIn(building) : [];
       if (!building && !why) { placed = roadPiecesFor(actorId, road.road).map(function (id) { return pieces[id]; }); }
       return { open: true, n: building ? api.nameOf(building) : '', why: why, note: note || '',
@@ -99280,7 +98824,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
                bedrollHours: bedrollHours, now: api.now(), building: building || '', road: !building,
                owner: owner, holder: building && api.holderOf(building) ? api.holderOf(building).name : '',
                generation: room ? room.generation : '', busy: debits.some(function(d){return d && d.data && (d.data.building === building || (d.data.piece && d.data.piece.building === building));}),
-               grants: owner ? room.grants : {}, nearby: nearby,
+               grants: granted, nearby: nearby,
                removed: room ? Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}).filter(function(p){return p.hidden;}) : [],
                layouts: owner ? Object.keys(room.layouts).map(function(k){return {id:k,name:room.layouts[k].name,at:room.layouts[k].at||0,count:room.layouts[k].pieces.length};}) : [],
                undo: room ? room.undo.length : 0, redo: room ? room.redo.length : 0,
@@ -100607,6 +100151,16 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     },
     nameOfPerson: function (actorId) {
       try { return String((mp.get(actorId, 'appearance') || {}).name || '') || 'somebody'; } catch (e) { return 'somebody'; }
+    },
+    // What one person reads another as: their name once they are friends, Stranger until then (#7476).
+    nameSeenBy: function (viewerId, actorId) {
+      var soc = g.__thornswoodSocial;
+      return soc && soc.nameSeenBy ? soc.nameSeenBy(viewerId, actorId) : 'Stranger';
+    },
+    // The same by profile, for a guest who may be offline: a friend not in a disguise, as social.ts knows it.
+    knowsProfile: function (viewerId, pid) {
+      var soc = g.__thornswoodSocial;
+      return !!(soc && soc.knowsProfile && soc.knowsProfile(viewerId, Number(pid)));
     },
     profileOf: function (actorId) {
       try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
@@ -107066,6 +106620,8 @@ module.exports = {
                what somebody ate or drank, which is the meal and drink work
                (#1382). It calls exposed() with what it was, and the chances
                are here, beside the disease they start.
+    A leg break from a fall
+               onFallDamage says how much health one fall took (#8899).
     A cut, a break, a bite
                the blow that lands, by Patrick's answer on #1383 (blow, below):
                a power or sneak attack with a blade or an axe, or an arrow or a
@@ -107138,6 +106694,7 @@ module.exports = {
     feverAfter: 10,
     fever: { open: 0.40, bandage: 0.10, poultice: 0.05 },
     bite: { closed: 0.25, open: 0.60 },
+    fallBreak: 0.5, // share of maximum health lost in one fall
     breakDays: 3,
     /*
       The broken limb and the crooked one, as the engine actor values the
@@ -107163,7 +106720,8 @@ module.exports = {
       schoolValues in the progression block sends. Both are per cent.
     */
     eye: { MarksmanPowerMod: -20, DestructionPowerMod: -20 },
-    // The most wounds one record holds, so a run of /hurt cannot grow it for ever.
+    // Ordinary wound limit, including /hurt. Keep room for a single
+    // broken leg from a fall even when all these places are taken.
     most: 12
   };
 
@@ -107436,8 +106994,12 @@ module.exports = {
     var out = fresh();
     if (!v || typeof v !== 'object') { return out; }
     var ws = Array.isArray(v.wounds) ? v.wounds : [];
-    for (var i = 0; i < ws.length && out.wounds.length < HURT.most; i++) {
+    for (var i = 0; i < ws.length && out.wounds.length <= HURT.most; i++) {
       var w = ws[i];
+      // A fall can add the first leg break after the ordinary limit (#8899).
+      // Keep every earlier wound, including its treatment and healing clock.
+      if (out.wounds.length === HURT.most &&
+          (!w || w.k !== 'break' || w.limb !== 'leg' || limbsOf(out).leg)) { break; }
       if (!w || typeof w !== 'object') { continue; }
       var k = String(w.k || '');
       if (k !== 'cut' && k !== 'bite' && k !== 'break' && k !== 'burn') { continue; }
@@ -108105,8 +107667,11 @@ module.exports = {
   function wound(actorId, k, limb, now, light) {
     if (k !== 'cut' && k !== 'bite' && k !== 'break') { return ''; }
     var rec = read(actorId);
-    now = now || Date.now();
     if (rec.wounds.length >= HURT.most) { return ''; }
+    return openWound(actorId, rec, k, limb, now || Date.now(), light);
+  }
+
+  function openWound(actorId, rec, k, limb, now, light) {
     var w = blank(k, limb, now);
     var line = '';
     if (k === 'cut') { w.bleed = true; line = 'You are cut and bleeding.'; }
@@ -108117,6 +107682,21 @@ module.exports = {
     redraw(actorId);
     return line;
   }
+
+  /*
+    ONE FALL (#8899). The server has accepted this fall's share of maximum
+    health after protections, before onDying can keep the person at DOWN.keep.
+    Ordinary health updates and landing animations carry no such receipt.
+  */
+  mp.onFallDamage = guard('onFallDamage', function (actorId, acceptedLossFraction) {
+    if (!Number.isFinite(acceptedLossFraction) || acceptedLossFraction < HURT.fallBreak || acceptedLossFraction > 1) { return; }
+    if (!Number.isInteger(actorId) || actorId <= 0 || actorId > 0xffffffff || !personal(actorId)) { return; }
+    if (mp.get(actorId, 'isDead') || mp.get(actorId, 'isGodMode')) { return; }
+    var rec = read(actorId);
+    // Leave a splint and the time the bone was set alone.
+    if (rec.down || rec.wake || limbsOf(rec).leg) { return; }
+    tell(actorId, openWound(actorId, rec, 'break', 'leg', Date.now(), false));
+  });
 
   /*
     THE FIRE, TIMED. The client reports /burn 1 when it catches and every few
@@ -112141,7 +111721,7 @@ module.exports = {
       // The letters they were handed, for the inbox: lettersView in the property block.
       letters: (function () {
         var prop = g.__thornswoodProperty;
-        return prop && prop.lettersView ? prop.lettersView(mine) : null;
+        return prop && prop.lettersView ? prop.lettersView(mine, actorId) : null;
       })()
     };
   }
@@ -133613,7 +133193,7 @@ try {
         // What a fight asks of the rest of the server (npc-fight-world.ts).
         ...globalThis.__thornswoodNpcFight.options,
         // How Skyrim places a gate, for one the server has not moved (#9536).
-        startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
+        startPose:id=>globalThis.__thornswoodPlacedScripts.startPose(id)});
     ready();
     // Every fallible constructor and initial timer is staged before this commit attempt.
     population.commit();

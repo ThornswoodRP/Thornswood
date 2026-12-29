@@ -158,7 +158,14 @@ twice, by the strength gate (`strength-weapons.ts`) and then by the cuffs gate
 injury and disease (`injury-and-disease.ts`), which hears a potion of cure
 disease and anything eaten or drunk for the needs; and `mp.onWeaponPoisoned`
 beside it, which counts a poison put on a weapon for the needs and quests as
-one that is drunk. Which tests drive each handler is in
+one that is drunk.
+
+In `injury-and-disease.ts`, `mp.onFallDamage` receives the share of maximum
+health the server took for one fall, before the downed health floor applies.
+A loss of half or more breaks a leg. Separate falls and other sources of
+damage never add to that amount. See [Injury](systems/injury.md#the-wounds).
+
+Which tests drive each handler is in
 [GAMEMODE-COVERAGE.md](GAMEMODE-COVERAGE.md).
 
 ## Startup and settings
@@ -423,7 +430,7 @@ because each reads the one before.
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
 | `RACES` | `Build-RaceTable.js` | `races.json` | `Build-RaceTable.js:install` |
-| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it. A reader that takes a file out of `STAFF_DATA` by name has it carried | `dungeon-tiers.json`, `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `mod-settings.json` (#9209), `pets.json`, `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
+| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it. A reader that takes a file out of `STAFF_DATA` by name has it carried | `dungeon-quests.json` (#10116), `dungeon-tiers.json`, `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `mod-settings.json` (#9209), `pets.json`, `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
 | `ORES_BY_BASE` | `Build-OreTable.ps1` | `ores.json` | `Build-OreTable.ps1:Write-GamemodeTable 'ORES_BY_BASE'` |
 | `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE` | `Build-HarvestTable.ps1` | `harvests.json` | `Build-HarvestTable.ps1:Write-GamemodeTable 'HARVESTS_BY_BASE'`, one file for each of the four |
 | `HUNTS_BY_BASE` | `Build-HuntTable.ps1` | `hunts.json` | `Build-HuntTable.ps1:Write-GamemodeTable 'HUNTS_BY_BASE'` |

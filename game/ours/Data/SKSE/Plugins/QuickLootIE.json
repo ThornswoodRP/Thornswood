@@ -4,9 +4,10 @@
 	// columns are weight only, with no gold value, because an item on
 	// Thornswood has no gold price (#3113). QuickLoot IE is released under
 	// the GPL-3.0-or-later (its text is Data\QLIE-LICENSE.md); so is this
-	// file. Nothing else here is changed.
-	"logLevel": "trace",
-	"logFlush": "trace",
+	// file. Changed again on 28 Dec 2026: its log holds warnings and errors
+	// only (#10741). Nothing else here is changed.
+	"logLevel": "warning",
+	"logFlush": "warning",
 	"logEvents": false,
 	"skipOldSwfCheck": false,
 	"enableProfiler": false,
