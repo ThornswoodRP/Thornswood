@@ -425,15 +425,15 @@ exit 0
     # measured run and names the ones that say a new line, for the job "again"
     # to run on Windows in the same build.
     $product = Join-Path $sr 'a.txt'
-    $onWindows = @('-NewSkipsOnWindows')
-    $h = Invoke-HelperChange 'SKIP  this part needs Windows' $product $onWindows
+    $newSkipArgs = @('-NewSkipsOnWindows')
+    $h = Invoke-HelperChange 'SKIP  this part needs Windows' $product $newSkipArgs
     Yes ('a SKIP that changed product code adds on Linux sends its harness to Windows (#10783) (' + $(if ($h.Share) { $h.Share.Outputs.Trim() } else { 'no share' }) + ')') ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Outputs -match '(?m)^again_1=test-a\.js\s*$')
     Yes '  and the share names the line, the one the measured run said not among them' ($h.Share -and $h.Share.Text -match 'test-a\.js::harness said on Linux what its measured run did not: SKIP  this part needs Windows\. ')
-    $h = Invoke-HelperChange 'PASS  this part ran another way' $product $onWindows
+    $h = Invoke-HelperChange 'PASS  this part ran another way' $product $newSkipArgs
     Yes '  one that says no new line is named for nothing' ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Text -match '(?m)^--- test-a\.js ' -and $h.Share.Outputs -match '(?m)^again_1=\s*$')
-    $h = Invoke-HelperChange "console.log('SKIP  the driver needs Windows'); console.log('SKIP  no game here');" $helper $onWindows
+    $h = Invoke-HelperChange "console.log('SKIP  the driver needs Windows'); console.log('SKIP  no game here');" $helper $newSkipArgs
     Yes '  one a changed helper made skip runs there too, and does not fail its share' ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Outputs -match '(?m)^again_1=test-a\.js\s*$')
-    $h = Invoke-HelperChange "console.log('SKIP  the driver needs Windows'); process.exitCode = 1;" $helper $onWindows
+    $h = Invoke-HelperChange "console.log('SKIP  the driver needs Windows'); process.exitCode = 1;" $helper $newSkipArgs
     Yes '  one that fails on Linux fails its share, whatever it skipped' ($h.Share -and $h.Share.Code -eq 1 -and $h.Share.Outputs -notmatch 'again_1=test')
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', '1', '-Of', '1', '-Platform', 'Linux', '-NewSkipsOnWindows')
     Yes '  a share with no plan has no lines to compare with, so it stops' ($r.Code -eq 2 -and $r.Text -match '-NewSkipsOnWindows needs' -and $r.Text -notmatch '(?m)^--- test-')
@@ -471,7 +471,7 @@ exit 0
     $p = $null; if ($h.Pick.Plan) { $p = $h.Pick.Plan | ConvertFrom-Json }
     $onLin = @(if ($p) { foreach ($x in @($p.linux.shares)) { foreach ($n in @($x)) { [string]$n } } })
     Yes ('  with no measured lines to hold it to, the one that loads the helper runs on Windows and the other stays (' + $h.Pick.Plan + ')') ($p -and ($onLin -join ' ') -eq 'test-b.js')
-    $h = Invoke-HelperChange 'PASS  this part ran' $product $onWindows
+    $h = Invoke-HelperChange 'PASS  this part ran' $product $newSkipArgs
     Yes '  and one whose product code changed runs on Windows for any SKIP it says, since none was measured' ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Outputs -match '(?m)^again_1=test-a\.js\s*$')
     $null = GitOk -C $sr reset -q --hard $base
     foreach ($f in 'Harness-Files.ps1', 'FailSaid.ps1') { Remove-Item -LiteralPath (Join-Path $dev $f) -ErrorAction SilentlyContinue }
