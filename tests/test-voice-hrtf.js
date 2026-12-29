@@ -203,6 +203,7 @@ function chromePage(input, moves) {
       p.positionZ.setValueAtTime(m.z, time);
     }
     src.start(0);
+    if (live.state !== 'suspended') throw new Error('The warm-up panner is still running beside the offline render');
     const out = await ctx.startRendering();
     await live.close();
     const l = out.getChannelData(0), r = out.getChannelData(1);
