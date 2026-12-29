@@ -144,7 +144,7 @@ const CASTER = 0xff000030;
   const w = world(), MAGE = 0x500;
   w.actors.set(MAGE, { cell: '1a26f:Skyrim.esm', pos: [0, 0, 0], angle: [0, 0, 0], dead: false, tier: 4 });
   w.summons.cast(MAGE, CONJURE_ATRONACH);
-  const s = w.summons.byCaster.get(MAGE), made = s && w.actors.get(s.id);
+  const s = w.summons.calledBy(MAGE)[0], made = s && w.actors.get(s.id);
   yes('an enemy mage\'s cast makes its creature, marked with that mage and as strong',
     made && made.base === ATRONACH && made.tier === 4 && w.props.get(s.id + ':thornswoodNpcSummon').caster === MAGE, w.logs.join(' | '));
   w.tick(30000);
