@@ -6,16 +6,18 @@
 
   Issue #4880. Three rules in the public pages (site/lib/public.js) that no
   site test held:
-    A  the /gallery page shows at most 24 approved pictures;
+    A  the /gallery page shows at most 24 approved pictures, the newest, in
+       the order its own "Newest first" and /api/public list them (#10635);
     B  it shows only a picture whose address is a /shot/ address, so a row in
        gallery.json pointing anywhere else is left out;
     C  every page's JSON-LD block has its "<" written as \u003c, so the
        page's metadata can never end the script early.
 
   One copy of the site in a scratch folder on a spare port. gallery.json holds
-  26 rows: 25 pictures at /shot/ and, sixth, one at another address. With the
-  cap taken first and the odd row inside it, the page shows 23 pictures and
-  never the 24th /shot/ row. For C the copy's own Credits description is
+  26 rows: 25 pictures at /shot/ and, sixth, one at another address. A picture
+  is added to the end of gallery.json when it is approved, so the newest 24
+  are the last 24 rows: with the cap taken first and the odd row inside it,
+  the page shows 23 pictures, the newest first, and never the two oldest. For C the copy's own Credits description is
   given a closing script tag, as page metadata someday written by staff
   could be, and the Credits page's JSON-LD must still read back whole.
 
@@ -71,9 +73,14 @@ async function main() {
   const gallery = await ask(port, '/gallery');
   yes('/gallery is served (' + gallery.status + ')', gallery.status === 200);
   const cards = gallery.body.match(/<figure class="shot">/g) || [];
-  yes('A and B: the first 24 rows less the odd one show, 23 pictures (' + cards.length + ')', cards.length === 23);
-  yes('A: the 24th /shot/ row is past the cap and does not show', gallery.body.indexOf('/shot/shot-22.png') >= 0 &&
-      gallery.body.indexOf('/shot/shot-23.png') < 0 && gallery.body.indexOf('/shot/shot-24.png') < 0);
+  yes('A and B: the newest 24 rows less the odd one show, 23 pictures (' + cards.length + ')', cards.length === 23);
+  yes('A: the two oldest /shot/ rows are past the cap and do not show', gallery.body.indexOf('/shot/shot-2.png') >= 0 &&
+      gallery.body.indexOf('/shot/shot-1.png') < 0 && gallery.body.indexOf('/shot/shot-0.png') < 0);
+  const shown = (gallery.body.match(/\/shot\/shot-\d+\.png/g) || []).filter((u, i, all) => all.indexOf(u) === i);
+  const api = JSON.parse((await ask(port, '/api/public?galleryLimit=24')).body).gallery
+    .map((g) => g.url).filter((u) => /^\/shot\//.test(u));
+  yes('A: the page lists the pictures in the order /api/public sends them, the newest first (#10635): ' + shown.slice(0, 3).join(' '),
+      shown[0] === '/shot/shot-24.png' && JSON.stringify(shown) === JSON.stringify(api));
   yes('B: the row at another address is left out', gallery.body.indexOf('elsewhere.example') < 0);
 
   const credits = await ask(port, '/credits');

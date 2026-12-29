@@ -37,7 +37,9 @@
        with changes nobody committed, one on a branch GitHub still has, a
        branch with no pull request, a detached worktree and the clone stay;
        a worktree git cannot read (#10393) stays, named by the run and by
-       the rules, and the rest goes on; an origin that cannot be read stops
+       the rules, and the rest goes on; one with a commit GitHub does not
+       have (#10779) stays, named, and one whose commits its pull request has,
+       under other ids or never fetched here, goes; an origin that cannot be read stops
        it; the morning send fetches
        with --prune and removes before it reports, in the engine fork too,
        and -OutFile removes nothing.
@@ -226,7 +228,8 @@ try {
     Yes 'the live heads are what origin has' ($live.ContainsKey('main') -and $live.ContainsKey('claude/live') -and -not $live.ContainsKey('claude/merged') -and -not $live.ContainsKey('claude/dirty'))
     # GitHub says these pull requests merged or were closed. claude/live's
     # is among them, but its branch is still on GitHub, so it is not done.
-    $finished = @{ 'claude/merged' = $true; 'claude/dirty' = $true; 'claude/spent' = $true; 'claude/live' = $true }
+    $at = { param($b) ,@([pscustomobject]@{ Oid = @(G $clone rev-parse "refs/heads/$b")[0]; Number = '1' }) }
+    $finished = @{}; foreach ($b in 'claude/merged', 'claude/dirty', 'claude/spent', 'claude/live') { $finished[$b] = & $at $b }
     $res = Remove-FinishedWork $clone $finished $live (Get-Date)
     $wtNow = @(G $clone worktree list --porcelain | Where-Object { $_ -match '^worktree ' })
     Yes 'a worktree changed in the last three days is kept: a lane may be in it' (@($wtNow | Where-Object { $_ -match 'claude-merged' }).Count -eq 1 -and @($res.Removed | Where-Object { $_ -match 'claude-merged' }).Count -eq 0)
@@ -254,13 +257,52 @@ try {
     [IO.File]::Delete($brokenGit)
     [IO.File]::WriteAllText($brokenGit, 'gitdir: ../nowhere')
     $threw = $null
-    try { $res = Remove-FinishedWork $clone @{ 'claude/broken' = $true; 'claude/late' = $true } (Get-LiveHeads $clone) (Get-Date).AddDays(4) } catch { $threw = $_.Exception.Message }
+    try { $res = Remove-FinishedWork $clone @{ 'claude/broken' = (& $at 'claude/broken'); 'claude/late' = (& $at 'claude/late') } (Get-LiveHeads $clone) (Get-Date).AddDays(4) } catch { $threw = $_.Exception.Message }
     Yes 'a finished worktree git cannot read does not stop the run' ($null -eq $threw)
     Yes '  it is kept, named with what git said' ((Test-Path -LiteralPath $brokenGit) -and @(G $clone branch --list claude/broken).Count -eq 1 -and @($res.Refused | Where-Object { $_ -match 'claude-broken: git could not read it, kept: .*status' }).Count -eq 1)
     Yes '  and the finished one after it goes' (@($res.Removed | Where-Object { $_ -match 'claude-late on claude/late' }).Count -eq 1)
     $named = Find-CloneDrift (New-CloneReport $clone | ConvertTo-Json -Depth 8 | ConvertFrom-Json) (Get-Date)
     Yes '  and the report is made and names it' (@($named['not readable'] | Where-Object { $_ -match 'claude-broken' }).Count -eq 1)
     [IO.File]::WriteAllText($brokenGit, $wasGit)
+
+    # #10779: finished, and GitHub deleted the branch. Each pull request's last
+    # commit is what origin has under refs/pull/<number>/head.
+    $commit = { param($dir, $file, $text) [IO.File]::WriteAllText((Join-Path $dir $file), $text); G $dir add $file | Out-Null; G $dir commit -q -m $text | Out-Null; @(G $dir rev-parse HEAD)[0] }
+    $work = Join-Path $clone 'worktrees/claude-more'
+    G $clone worktree add -q -b claude/more $work origin/main | Out-Null
+    $sent = & $commit $work 'm.txt' 'sent'
+    G $clone push -q origin "${sent}:refs/pull/21/head" | Out-Null
+    $unsent = & $commit $work 'm.txt' 'never sent'
+    G $clone branch claude/more-spent $unsent | Out-Null
+    # The same change under another id, as after a rebase on GitHub.
+    G $clone branch claude/rebased $sent | Out-Null
+    # GitHub's branch went on after this clone last had it: "Update branch".
+    G $clone branch claude/behind $sent | Out-Null
+    $other = Join-Path $tmp 'other'
+    G $tmp clone -q $origin $other | Out-Null
+    foreach ($kv in @('user.email', 't@example.com'), @('user.name', 't'), @('commit.gpgsign', 'false')) { G $other config $kv[0] $kv[1] | Out-Null }
+    & $commit $other 'n.txt' 'something before it' | Out-Null
+    $rebased = & $commit $other 'm.txt' 'sent'
+    G $other push -q origin "${rebased}:refs/pull/22/head" | Out-Null
+    G $other fetch -q origin refs/pull/21/head | Out-Null
+    G $other checkout -q --detach FETCH_HEAD | Out-Null
+    $further = & $commit $other 'o.txt' 'pushed from elsewhere'
+    G $other push -q origin "${further}:refs/pull/23/head" | Out-Null
+    $pull = { param($oid, $number) ,@([pscustomobject]@{ Oid = $oid; Number = $number }) }
+    $done = @{ 'claude/more' = (& $pull $sent '21'); 'claude/more-spent' = (& $pull $sent '21'); 'claude/rebased' = (& $pull $rebased '22'); 'claude/behind' = (& $pull $further '23') }
+    $res = Remove-FinishedWork $clone $done (Get-LiveHeads $clone) (Get-Date).AddDays(4)
+    $names = @(G $clone for-each-ref '--format=%(refname:short)' refs/heads)
+    Yes 'a finished worktree with a commit GitHub does not have is kept, with its branch, and named' ((Test-Path -LiteralPath (Join-Path $work 'm.txt')) -and $names -contains 'claude/more' -and @($res.Refused | Where-Object { $_ -eq 'claude/more: 1 commit(s) GitHub does not have, kept' }).Count -eq 1)
+    Yes '  and so is such a branch with no worktree' ($names -contains 'claude/more-spent' -and @($res.Refused | Where-Object { $_ -match '^claude/more-spent: 1 commit' }).Count -eq 1)
+    Yes '  one whose change its pull request has under another id goes' ($names -notcontains 'claude/rebased')
+    Yes '  and one its pull request went on from, never fetched here' ($names -notcontains 'claude/behind')
+    $res = Remove-FinishedWork $clone @{ 'claude/more-spent' = (& $pull ('0' * 40) '99') } (Get-LiveHeads $clone) (Get-Date).AddDays(4)
+    Yes '  and one whose pull request cannot be fetched is kept, saying so' (@(G $clone branch --list claude/more-spent).Count -eq 1 -and @($res.Refused | Where-Object { $_ -match '^claude/more-spent: its commits could not be compared' }).Count -eq 1)
+    # What gh says, read into that.
+    function gh { $global:LASTEXITCODE = 0; if (@($args) -contains 'merged') { return @("claude/a`t$('a' * 40)`t5", "claude/a`t$('b' * 40)`t7") }; return "claude/c`t$('c' * 40)`t6" }
+    $heads = Get-FinishedHeads 'x/y'
+    Remove-Item Function:\gh
+    Yes 'the finished heads carry each pull request''s last commit and number' ($heads.Count -eq 2 -and (@($heads['claude/a'] | ForEach-Object { $_.Number }) -join ',') -eq '5,7' -and $heads['claude/c'][0].Oid -eq ('c' * 40))
 
     $refusedLive = $null
     try { Get-LiveHeads (Join-Path $tmp 'not-a-clone') | Out-Null } catch { $refusedLive = $_.Exception.Message }

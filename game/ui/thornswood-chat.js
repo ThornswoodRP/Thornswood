@@ -105,7 +105,7 @@
   var tries = 0;
   var joined = false;
   var timer = null;
-  var queue = [];
+  var queue = [], enqueued = 0;
   // setName closes a joined socket on purpose. That close is not the server
   // being lost, so neither it nor the welcome after it is said. See setName.
   var renaming = false;
@@ -607,6 +607,9 @@
       // which could never be false.
       {
         if (fromServer(msg) && msg.channel === 'loot') { showLoot(msg.text); return; }
+        // Hunger, thirst and tiredness: the bars show them, so the chat says
+        // them only to somebody who hid the bars in Settings (#10760).
+        if (fromServer(msg) && msg.channel === 'needs' && !(window.THORNSWOOD && window.THORNSWOOD.needsBars === false)) { return; }
         showHead(msg);
         var c = chat();
         if (!c) return;
@@ -871,6 +874,9 @@
     // Held rather than dropped, and capped so a long outage does not grow
     // without limit.
     queue.push(item);
+    // A button can tell a queued request from a refusal even when this
+    // line displaces another and the queue stays at twenty (#10785).
+    enqueued++;
     if (queue.length > 20) {
       queue.shift();
       // Even a quiet internal send can displace something somebody typed.
@@ -897,7 +903,7 @@
 
     state: function () {
       return { host: HOST, port: PORT, joined: joined,
-               ready: ws ? ws.readyState : -1, queued: queue.length,
+               ready: ws ? ws.readyState : -1, queued: queue.length, enqueued: enqueued,
                missedConsoleReports: missedConsoleReports, missedSessionReports: missedSessionReports };
     },
 

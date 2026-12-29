@@ -27,6 +27,12 @@
 // Each PackageReference, by the exact version the project names, is asked of
 // GitHub's advisory database, where NuGet's advisories are kept:
 //   GET https://api.github.com/advisories?ecosystem=nuget&affects=<package>@<v>
+// The .NET runtime compiled into the exe is asked the same way (#10626), at the
+// version the project's RuntimeFrameworkVersion names, since no new SDK moves
+// it any more. Microsoft files a hole in the class libraries under
+// Microsoft.NETCore.App.Runtime.win-x64, the same libraries as the Native AOT
+// pack the launcher takes, so both are asked, and the Native AOT compiler:
+// 10.0.15 had six under the first on 28 Dec 2026 and none under the other two.
 // The libraries those pull in (SkiaSharp, HarfBuzzSharp, MicroCom, Tmds.DBus
 // and the rest) are not named in the project, so they are not asked here: the
 // project restores without a lock file, and their versions are whatever the
@@ -90,6 +96,14 @@ function packages(text) {
     out.push({ name: name[1], version: /^\d+(\.\d+){1,3}(-[0-9A-Za-z.-]+)?$/.test(v) ? v : '' });
   }
   return out;
+}
+
+// What the project's RuntimeFrameworkVersion brings, in the same shape; the
+// version is '' when the project names no exact one.
+function runtimePackages(text) {
+  const m = /<RuntimeFrameworkVersion\b[^>]*>\s*(\d+\.\d+\.\d+)\s*<\/RuntimeFrameworkVersion>/.exec(noComments(text));
+  return ['Microsoft.NETCore.App.Runtime.win-x64', 'Microsoft.NETCore.App.Runtime.NativeAOT.win-x64', 'Microsoft.DotNet.ILCompiler']
+    .map(function (name) { return { name: name, version: m ? m[1] : '' }; });
 }
 
 // The advisories in an answer, as [{ id, summary }], or a string saying why
@@ -165,6 +179,10 @@ function saved(name) {
       planted.length === 3 && planted[0].name === 'A.B' && planted[0].version === '1.2.3' && planted[2].name === 'D' && planted[2].version === '4.5.6');
   yes('  and not one in a comment', !planted.some(function (p) { return p.name === 'Commented'; }));
   yes('  and a version that is not exact reads as none', planted[1].name === 'C' && planted[1].version === '');
+  const pinned = runtimePackages('<!-- <RuntimeFrameworkVersion>9.9.9</RuntimeFrameworkVersion> --><RuntimeFrameworkVersion Condition="x">1.2.3</RuntimeFrameworkVersion>');
+  yes('the .NET runtime is read at the version the project names, not one in a comment',
+      pinned.length === 3 && pinned.every(function (p) { return p.version === '1.2.3'; }));
+  yes('  and a project that names none has no version to ask about', runtimePackages('<Project></Project>').every(function (p) { return p.version === ''; }));
   yes('GitHub answering an empty list passes', verdict(fromGitHub([])).ok === true);
   const gh = verdict(fromGitHub([{ ghsa_id: 'GHSA-xxxx-yyyy-zzzz', summary: 'A hole\nmore', withdrawn_at: null }]));
   yes('  an advisory from GitHub fails and names it', gh.ok === false && gh.why.indexOf('GHSA-xxxx-yyyy-zzzz A hole') >= 0 && gh.why.indexOf('more') < 0);
@@ -178,9 +196,11 @@ function saved(name) {
 
   // ---- the real packages ---------------------------------------------------
   const projectPath = path.join(REPO, PROJECT);
-  const shipped = fs.existsSync(projectPath) ? packages(fs.readFileSync(projectPath, 'utf8')) : [];
+  const projectText = fs.existsSync(projectPath) ? fs.readFileSync(projectPath, 'utf8') : '';
+  const libraries = packages(projectText);
+  const shipped = libraries.concat(runtimePackages(projectText));
   yes(PROJECT + ' names the packages the launcher ships (' +
-      (shipped.map(function (p) { return p.name + ' ' + (p.version || '?'); }).join(', ') || 'none found') + ')', shipped.length > 0);
+      (shipped.map(function (p) { return p.name + ' ' + (p.version || '?'); }).join(', ') || 'none found') + ')', libraries.length > 0);
   const loose = shipped.filter(function (p) { return !p.version; });
   yes('  each by one exact version, so the advisory asked is for what ships' +
       (loose.length ? ', not: ' + loose.map(function (p) { return p.name; }).join(', ') : ''), loose.length === 0);

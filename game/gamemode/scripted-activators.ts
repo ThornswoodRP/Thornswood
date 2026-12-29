@@ -1153,7 +1153,7 @@ function harvestCrimson(actorId,refrId,baseDesc) {
     if(!result || !result.ok)return result && result.text || unavailable;
   }catch(error){return unavailable;}
   const rank=creditWork(actorId,'harvest');
-  return 'You pick 1 Crimson Nirnroot.'+(rank?' '+rank:'');
+  return rank || '';
 }
 
 function harvest(actorId, refrId, baseDesc) {
@@ -1231,8 +1231,10 @@ function harvest(actorId, refrId, baseDesc) {
   stampCooldown('plant', refrId);
   economyGathered(actorId, plant.produce, got);
   const rank = creditWork(actorId, 'harvest');
-  const took = got === 1 ? 'You pick the ' + plant.name + '.' : 'You pick ' + got + ' ' + plant.name + '.';
-  return took + (got !== 1 && word ? ' ' + word : '') + (rank ? ' ' + rank : '');
+  // One plant picked is seen: it is bare, and the pack shows it (#10733).
+  // More than one is the season's doing, which nothing else says.
+  const took = got === 1 ? '' : 'You pick ' + got + ' ' + plant.name + '.' + (word ? ' ' + word : '');
+  return [took, rank].filter(Boolean).join(' ');
 }
 
 /*
@@ -2274,7 +2276,9 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
+  // TEMPORARY #9716: where a body is that somebody pressed and could not reach
   if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
+  // END TEMPORARY #9716
   if (check.refusal) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
@@ -2282,6 +2286,7 @@ function loot(actorId, refrId, baseDesc) {
   return work.open(actorId, refrId, baseDesc);
 }
 
+// TEMPORARY #9716: where a body is that somebody pressed and could not reach
 /**
  * Writes where the server has a body somebody pressed and was refused for
  * reach (#9716). A game only lets E be pressed on what is in front of the
@@ -2304,6 +2309,7 @@ function logBodyOutOfReach(actorId, refrId) {
     log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
   }
 }
+// END TEMPORARY #9716
 
 /**
  * Whether this press, or a step of the carcass panel, may work this body now.

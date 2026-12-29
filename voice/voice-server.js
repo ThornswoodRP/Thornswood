@@ -1948,7 +1948,7 @@ class Sock {
       if (op === 0x9) {
         if (!this.backed) {
           try {
-            // Â§5.5.3: the reply carries identical application bytes.
+            // §5.5.3: the reply carries identical application bytes.
             const pong = Buffer.allocUnsafe(2 + body.length);
             pong[0] = 0x8a; pong[1] = body.length;
             body.copy(pong, 2);
@@ -3387,7 +3387,7 @@ const server = http.createServer((req, res) => {
           profileId: 0,
           name: String(doc.name || 'Thornswood'),
           text: text,
-          ...(to && ['staff', 'faction', 'business', 'party', 'loot', 'roll'].includes(doc.channel) ? { channel: doc.channel } : {}),
+          ...(to && ['staff', 'faction', 'business', 'party', 'loot', 'roll', 'needs'].includes(doc.channel) ? { channel: doc.channel } : {}),
           at: Date.now()
         };
         for (const [, p] of peers) {

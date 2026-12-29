@@ -438,6 +438,9 @@
     // And whether it offers a Master "Take on as apprentice" (#1634). See
     // takeOnMark in the character block.
     var ch = g.__thornswoodCharacter;
+    // And the spells they could teach them, for Teach a spell in the Esc
+    // menu (#10541). See teachMark in magic-for-others.ts.
+    var forOthers = g.__thornswoodMagicForOthers;
     // And whether it offers "Dye their hair" (#2675): you carry a dye.
     var dyes = g.__thornswoodHairDye;
     // And whether K reads a contract they wrote you (#4561). See waitingFrom
@@ -452,6 +455,7 @@
       var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
       var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
+      var mage = null;   // asked once, and only with somebody near
       var w = {};
       for (var b = 0; b < at.length; b++) {
         if (a === b) { continue; }
@@ -489,6 +493,12 @@
         // a: the halves this Master could take them on in (#1634).
         var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
+        // ts: the spells you could teach them (#10541).
+        if (forOthers) {
+          if (mage === null) { mage = forOthers.teacherRecord(me.id) || false; }
+          var teach = mage ? forOthers.teachMark(mage, them.id) : null;
+          if (teach) { w[them.id.toString(16)].ts = teach; }
+        }
         // t: they have a wound to tend, and the prompt offers it (#1383).
         if (them.care) { w[them.id.toString(16)].t = 1; }
         // dn: they are down, and the prompt offers anybody Open their pack (#9546).
@@ -1912,6 +1922,7 @@
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
         fame: String(nr.fm || ''),
+        teach: Array.isArray(nr.ts) ? nr.ts : [],
         cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }
@@ -1994,15 +2005,6 @@
       letters: (function () {
         var prop = g.__thornswoodProperty;
         return prop && prop.lettersView ? prop.lettersView(mine) : null;
-      })(),
-      // J's Boards tab: the ten towns, the board picked there, read only,
-      // and your jobs under it (#1627).
-      boards: (function () {
-        try {
-          var prop = g.__thornswoodProperty;
-          if (!prop || !prop.boardsView) { return null; }
-          return prop.boardsView(mine);
-        } catch (eBoards) { return null; }
       })()
     };
   }

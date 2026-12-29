@@ -674,9 +674,9 @@ def collection_stop(plugins, ours, data):
     order asks this before it reads anything else.
 
     Both ways round (#4423): each plugin read, except ours, is in the record
-    with the record's bytes; and each plugin the record lists is in the order.
-    Asking only the first let a table be built without a plugin the collection
-    installs, with nothing saying so.
+    with the record's bytes, and each active plugin is in the order. The
+    servers leave out only the drops named for this collection revision,
+    including the interval before the next publish removes them (#10781).
 
     The record itself is read through own_plugins.read_collection_plugins, so
     one at a version this checkout does not know, with a plugin twice or a
@@ -684,6 +684,7 @@ def collection_stop(plugins, ours, data):
     (#4279)."""
     try:
         record = own_plugins.read_collection_plugins(COLLECTION_PLUGINS)
+        dropped = own_plugins.collection_drops(COLLECTION_PLUGINS, record)
     except ValueError as exc:
         return 'STOP. %s' % exc
     rec = {r['name'].lower(): r for r in record['plugins']}
@@ -693,7 +694,12 @@ def collection_stop(plugins, ours, data):
         return ('STOP. %d plugin(s) in %s are not the collection\'s bytes (revision %s): %s'
                 % (len(other), data, record.get('revision'), ', '.join(other[:6])))
     read = {pl.name.lower() for pl in plugins}
-    left = [r['name'] for r in record['plugins'] if r['name'].lower() not in read]
+    retained = [pl.name for pl in plugins if pl.name.lower() in dropped]
+    if retained:
+        return ('STOP. The load order still includes dropped plugins for revision %s: %s'
+                % (record['revision'], ', '.join(retained[:6])))
+    accounted = read | dropped
+    left = [r['name'] for r in record['plugins'] if r['name'].lower() not in accounted]
     if left:
         return ('STOP. %d plugin(s) the collection installs (revision %s) are not in the load order, '
                 'game\\data\\last-plugin.json\'s: %s. Rebuild the last plugin for this revision first.'

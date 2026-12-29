@@ -5,12 +5,14 @@
     the real compiled window: the Thornswood.dll that harness gives it is
     launcher\app\Thornswood.csproj built as it is (Build-LauncherProject in
     tests\Launcher-Csc.ps1), so what this starts is the markup the native exe
-    carries. Built only by that harness: it passes LauncherDll.
+    carries. The setup and window checks pass LauncherDll.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- Test builds need no commit or ignore rules from the checkout (#5292). -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>

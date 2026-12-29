@@ -796,7 +796,7 @@ async function handle(req, res) {
       const blurb = BLURB[route];
       let pageTitle = null;
       if (blurb) {
-        pageTitle = blurb[0] === 'Thornswood' ? blurb[0] : blurb[0] + ' Â· Thornswood';
+        pageTitle = blurb[0] === 'Thornswood' ? blurb[0] : blurb[0] + ' · Thornswood';
         html = html.replace(
           /(<meta property="og:title" id="ogTitle" content=")[^"]*(")/,
           '$1' + escAttr(pageTitle) + '$2');

@@ -19,7 +19,12 @@
     draw    function (row): draws it into S.elBody
     data    function (row): what it is drawn from, when that is more than the
             row without its chat
-  ORDER below is the order the tabs stand in.
+  ORDER below is the order the tabs stand in, with what an office lets somebody
+  do in a hold's court (thornswood-menu-office.js) among the court's own.
+
+  A ROW THAT IS PART OF A FACTION says so with within, the faction's name in
+  Discord (bot/factions.json). Its tabs stand in that faction's section, which a
+  book that is a Discord faction names with faction.
 
   WHAT IS TYPED is kept in forms, by group and form, so a view that arrives
   while somebody types neither empties the field nor takes the cursor out.
@@ -28,7 +33,7 @@
   var K = window.thornswoodMenuKit, S = K.state;
   var net = K.net, el = K.el, cap = K.cap;
 
-  var ORDER = ['overview', 'people', 'seats', 'guards', 'roles', 'prices', 'hauls', 'ships', 'coffer', 'taxes', 'board', 'events', 'chat'];
+  var ORDER = ['overview', 'people', 'yours', 'seats', 'guards', 'jails', 'roles', 'prices', 'hauls', 'ships', 'door', 'coffer', 'taxes', 'drop-box', 'board', 'notice-board', 'events', 'chat'];
   var tabs = [];
   var forms = {};
   var logos = {};   // the pictures of the groups this character is in, by key
@@ -51,8 +56,20 @@
       .sort(function (a, b) { return ORDER.indexOf(a.name) - ORDER.indexOf(b.name); });
   }
   function tabNamed(row, name) { return tabsOf(row).filter(function (t) { return t.name === name; })[0]; }
+  /* Tabs, each with its name in sub, in ORDER. One that is not in ORDER comes last. */
+  function inOrder(list) {
+    function at(t) { var i = ORDER.indexOf(t.sub); return i < 0 ? ORDER.length : i; }
+    return list.map(function (t, i) { return [at(t), i, t]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (r) { return r[2]; });
+  }
+  /* The group a row is part of, or the row itself. */
+  function homeOf(row) {
+    return row.within && rows(false).filter(function (r) { return r.faction === row.within; })[0] || row;
+  }
   /* Two groups of one name are told apart by what they are. */
   function sectionOf(row) {
+    var home = homeOf(row);
+    if (home !== row) return sectionOf(home);
+    if (row.within) return row.within;
     var twin = rows(false).some(function (r) { return r !== row && r.name === row.name; });
     return twin ? row.name + ' (' + row.kind + ')' : row.name;
   }
@@ -282,7 +299,7 @@
     var d = el('div', 'g-head'), text = el('div');
     var what = [cap(row.kind), row.town];
     if (row.people && row.people.length) what.push(row.people.length + (row.people.length === 1 ? ' person' : ' people'));
-    if (row.role && !row.owner && !row.staff) what.push('you are ' + (row.kind === 'hold' ? '' : /^[aeiou]/i.test(row.role) ? 'an ' : 'a ') + row.role);
+    if (row.role && !row.owner && !row.staff) what.push('you are ' + (row.kind === 'hold' ? '' : /^(Archmage|Master Wizard)/.test(row.role) ? 'the ' : /^[aeiou]/i.test(row.role) ? 'an ' : 'a ') + row.role);
     if (row.frozen) what.push('frozen, the owner no longer holds Business Owner in Discord');
     add(text, el('div', 't', row.name), el('div', 's', what.filter(Boolean).join(' \u00b7 ')));
     add(d, logo(row, 44), text, el('span', 'g-sp'));
@@ -495,7 +512,7 @@
   function ours(t) { return !!t && t.source === 'group'; }
 
   K.share({
-    groups: { view: view, rows: rows, rowOf: rowOf, send: send, tabsOf: tabsOf, sectionOf: sectionOf, dataOf: dataOf, drawRow: drawRow,
+    groups: { view: view, rows: rows, rowOf: rowOf, send: send, tabsOf: tabsOf, sectionOf: sectionOf, inOrder: inOrder, dataOf: dataOf, drawRow: drawRow,
       form: form, shut: shut, redraw: redraw, input: input, value: value, button: button, chip: chip, toggle: toggle, bar: bar, add: add,
       table: table, tile: tile, kv: kv, heading: heading, amount: amount, when: when, ago: ago, logo: logo, head: head, none: none,
       sigils: Object.keys(SIGILS), giveBack: giveBack, drawBoard: drawBoard },
