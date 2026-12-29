@@ -122602,8 +122602,8 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   // A trader holding something of theirs while a trade with somebody else
   // is still waiting is not changed at all: that trade's saved snapshots
   // and terms are what the trader's state is checked against, so taking
-  // the row out of the state alone would stop every trade. The part says so
-  // and waits for the next start, by when that trade has settled.
+  // the row out of the state alone would stop every trade. The release
+  // list keeps this part open until that trade settles.
   // Every changed entry goes out in one acknowledged save, as
   // compareAndCommit's are, before the ledger in memory changes; a save
   // that fails revokes this service, as a failed commit does.
@@ -122649,10 +122649,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
         const row=JSON.parse(JSON.parse(key)[0]);
         return !!(who.profile(row[2]) || (!row[1] && theirs(row[0],0)));
       };
-      // Whether a trader's saved copy still names them: a supply wait, a
-      // commission promise or one cooling down, or a trade waiting on them.
+      // A supply wait, a commission promise or one cooling down.
       // A key that does not read names nobody.
-      const names=copy=>{
+      const snapshotNames=copy=>{
         if(!copy || typeof copy!=='object') return false;
         const supply=copy.supply && typeof copy.supply==='object' ? Object.keys(copy.supply) : [];
         if(supply.some(k=>{
@@ -122661,12 +122660,16 @@ function createNpcMerchantPurses(api,data,storage,engine) {
           return Array.isArray(owner) && owner.length===3 && theirs(owner[0],owner[1]);
         })) return true;
         const books=copy.commissions && typeof copy.commissions==='object' ? copy.commissions : {};
-        if(['held','cool'].some(book=>books[book] && typeof books[book]==='object' && Object.keys(books[book]).some(k=>{
+        return ['held','cool'].some(book=>books[book] && typeof books[book]==='object' && Object.keys(books[book]).some(k=>{
           try {return promisedTo(k);} catch(error) {return false;}
-        }))) return true;
-        const pending=copy.pending;
-        return !!(pending && pending.human && theirs(formIdOf(pending.human.desc),pending.human.profileId));
+        }));
       };
+      // Paying a commission prunes expired cooldowns, but the credit still
+      // needs the previous book to verify its terms. Check both snapshots
+      // in the ledger and in a trader's copy that may lag behind it (#5042).
+      const tradeWith=pending=>!!(pending && pending.human && theirs(formIdOf(pending.human.desc),pending.human.profileId));
+      const pendingNames=pending=>!!(pending && (snapshotNames(pending.previous) || snapshotNames(pending.next)));
+      const names=copy=>!!(copy && (snapshotNames(copy) || tradeWith(copy.pending) || pendingNames(copy.pending)));
       const next=JSON.parse(JSON.stringify(ledger)),changed=[];
       let busy=0;
       for(const [id,identity] of catalogue) {
@@ -122685,10 +122688,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
             }
           }
         }
-        const pending=state.pending;
-        const trade=!!(pending && pending.human && theirs(formIdOf(pending.human.desc),pending.human.profileId));
-        if(!trade && !rows) continue;
-        if(pending && !trade) {busy++;continue;}
+        const trade=tradeWith(state.pending);
+        if(!trade && !rows && !pendingNames(state.pending)) continue;
+        if(state.pending && !trade) {busy++;continue;}
         if(trade) {state.pending=null;counts.trades++;}
         if(!valid(state,identity)) throw new Error('Merchant state cannot be verified');
         const revision=state.revision || 0;
