@@ -548,6 +548,26 @@ function Start-One($t) {
 # shares (#5712).
 . (Join-Path $PSScriptRoot 'FailSaid.ps1')
 
+# What each process a harness left running on Windows was started as, and by
+# what (#10868): its id and name, its parent's, and its command line. Its name
+# alone does not say where it came from. Read before the job is ended. Windows
+# hands an ended process's id on, so a parent that began after its child is
+# not its parent, which has ended.
+function Get-LeftSaid([long[]]$ids) {
+    $all = @{}
+    try { foreach ($q in @(Get-CimInstance Win32_Process -ErrorAction Stop)) { $all[[long]$q.ProcessId] = $q } }
+    catch { return ('what started them was not read: ' + $_.Exception.Message.Trim()) }
+    foreach ($id in $ids) {
+        $q = $all[$id]
+        if (-not $q) { continue <# it ended by itself since the job was read #> }
+        $by = $all[[long]$q.ParentProcessId]
+        if ($by -and $by.CreationDate -gt $q.CreationDate) { $by = $null }
+        $cmd = "$($q.CommandLine)".Trim()
+        if ($cmd.Length -gt 200) { $cmd = $cmd.Substring(0, 200) + '...' }
+        '{0} {1}, started by {2}{3} ({4})' -f $id, $q.Name, $q.ParentProcessId, $(if ($by) { ' ' + $by.Name } else { ', which has ended' }), $cmd
+    }
+}
+
 function Finish-One($r, [bool]$timedOut) {
     $t = $r.T; $p = $r.P
     $left = @()
@@ -560,7 +580,10 @@ function Finish-One($r, [bool]$timedOut) {
             $q = Get-Process -Id $id -ErrorAction SilentlyContinue
             if ($q) { $left += $q.ProcessName }
         }
-        if ($ids.Count) { [HarnessJob]::Kill($r.Job) }
+        if ($ids.Count) {
+            foreach ($line in @(Get-LeftSaid $ids)) { Write-Host ('left running by {0}: {1}' -f $t.Name, $line) }
+            [HarnessJob]::Kill($r.Job)
+        }
         [HarnessJob]::Close($r.Job)
         $cpu = [Math]::Round($acct[0] / 1e7, 1); $procs = [int]$acct[1]
     } elseif (-not $onWindows) {
