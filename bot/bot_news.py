@@ -170,12 +170,14 @@ def _pending_server_news(state):
     said = state.get('said', {})
     if not isinstance(saved, list) or not isinstance(said, dict):
         raise ValueError('Unreadable release news record')
-    for records in said.values():
+    for channel, records in said.items():
         if not isinstance(records, dict):
             raise ValueError('Unreadable release news record')
         for rec in records.values():
-            if not isinstance(rec, dict) or not isinstance(rec.get('at', 0), (int, float)):
+            if not isinstance(rec, dict) or type(rec.get('at')) not in (int, float):
                 raise ValueError('Unreadable release news record')
+            if channel == 'live-wait' and not isinstance(rec.get('told', []), list):
+                raise ValueError('Unreadable list of waiting changes')
     seen = {'dev': set(), 'main': set()}
     for doc in saved:
         if not isinstance(doc, dict) or _server_receipt(doc) != doc:
@@ -816,8 +818,12 @@ def release_about(tag, get=None):
         changes, files = [], []
         for page in range(1, 31):
             got = get('%s/pulls/%d/files?per_page=100&page=%d' % (repo, number, page)) or []
-            changes.extend(got)
             for f in got:
+                # Across pages, only the import diff and old module names matter.
+                if f.get('filename') == 'bot/bot.py':
+                    changes.append(f)
+                elif f.get('status') in ('removed', 'renamed'):
+                    changes.append({key: f.get(key) for key in ('filename', 'previous_filename', 'status')})
                 files.append(f.get('filename'))
                 if f.get('previous_filename'):
                     files.append(f.get('previous_filename'))
@@ -926,6 +932,42 @@ async def _day_news(said, ready, send, save, day, now):
     return True
 
 
+def _remember_app_builds(said, docs, plan, now, save):
+    """Any app's news can bring a build Dev refused (#9784). A recovered
+       Dev receipt can also be its build's last record. Remember both before
+       clearing a delivered server post. Main runs neither app. Only actual
+       app deployments or box receipts can later prove a change went live."""
+    tags = said.setdefault('live', {})
+    waits = said.setdefault('live-wait', {})
+    candidates = [d for d in docs if news_channel_of(d.get('environment')) != 'main']
+    candidates.extend(d for channel, d, _how in plan if channel == 'dev')
+    seen = {}
+    for doc in sorted(candidates, key=lambda d: str(d.get('deployedUtc') or '')):
+        seen.setdefault(str(doc.get('tag')).strip(), doc)
+    for tag in waits:
+        seen.setdefault(tag, None)
+    changed = False
+    for tag, doc in seen.items():
+        if tag in tags:
+            if tag in waits:
+                waits.pop(tag)
+                changed = True
+            continue
+        if tag in waits:
+            continue
+        at = _github_time(doc.get('deployedUtc'))
+        if at is not None and now - at > NEWS_MAX_AGE:
+            tags[tag] = {'at': int(now), 'how': 'old'}
+            _keep_newest(tags)
+        else:
+            waits[tag] = {'at': int(now), 'told': []}
+            _keep_newest(waits)
+        changed = True
+    if changed:
+        save()
+    return seen
+
+
 async def news_once(state, docs, send, save, now=None, about=None, ranges=None, box=None, day=None):
     """
     One pass. send(channel, parts) posts and gives the message or None.
@@ -953,6 +995,8 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None, 
     now = time.time() if now is None else now
     plan = _queue_server_news(docs, state, now, save)
     said = state.setdefault('said', {})
+    if about is not None:
+        seen = _remember_app_builds(said, docs, plan, now, lambda: save(state))
     done, stuck = [], set()
     for channel, doc, how in plan:
         if channel in stuck:
@@ -995,33 +1039,16 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None, 
     tags = said.setdefault('live', {})
     waits = said.setdefault('live-wait', {})
     prs = said.setdefault('live-pr', {})
-    seen, ready, waiting = {}, [], set()
-    for doc in sorted(docs, key=lambda d: str(d.get('deployedUtc') or '')):
-        # Any app's news brings its build's changes, a build dev refused too
-        # (#9784). Main's does not: neither app runs Main's build.
-        if news_channel_of(doc.get('environment')) != 'main':
-            seen.setdefault(str(doc.get('tag')).strip(), doc)
-    for tag in waits:
-        seen.setdefault(tag, None)
+    ready, waiting = [], set()
 
     def build_of(tag):
         m = TAG_NUMBER.match(tag)
         return int(m.group(1)) if m else -1
     for tag in sorted(seen, key=lambda t: (build_of(t), t)):
-        if tag in tags:
-            waits.pop(tag, None)
+        if tag not in waits:
             continue
         doc = seen[tag]
         at = _github_time(doc.get('deployedUtc')) if doc else None
-        if tag not in waits and at is not None and now - at > NEWS_MAX_AGE:
-            tags[tag] = {'at': int(now), 'how': 'old'}
-            _keep_newest(tags)
-            save(state)
-            continue
-        if tag not in waits:
-            waits[tag] = {'at': int(now), 'told': []}
-            _keep_newest(waits)
-            save(state)
         info = await about(tag)
         if info is None:
             waiting.add(tag)
