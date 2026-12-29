@@ -29035,6 +29035,27 @@ ensureProperties();
 startChargenTimer();
 
 /*
+  The engine clears native registrations but keeps mp across reloads. Two
+  parts wrap the same equipment event, each holding the other one's last
+  callback and, through it, the previous load's tables (#9718). Unwrap
+  our layers once before either part registers. Stop at any other handler.
+  Walk the whole chain for a server that has already reloaded several times.
+*/
+(function () {
+  let handler = mp.onEquipItemAttempt;
+  while (typeof handler === 'function') {
+    if (Object.prototype.hasOwnProperty.call(handler, '__thornswoodCuffsHeld')) {
+      handler = handler.__thornswoodCuffsHeld;
+    } else if (Object.prototype.hasOwnProperty.call(handler, '__thornswoodStrengthHeld')) {
+      handler = handler.__thornswoodStrengthHeld;
+    } else {
+      break;
+    }
+  }
+  if (handler !== mp.onEquipItemAttempt) mp.onEquipItemAttempt = handler;
+})();
+
+/*
   HOW MANY PIECES ONE KILL IS WORTH TO A WARRIOR (#1386).
 
   docs/systems/professions/warrior.md, "How much one kill is worth": a chicken
@@ -125467,7 +125488,7 @@ module.exports = {
     });
     if(events&&events.refresh)events.refresh();
   }
-  if(typeof setInterval==='function')setInterval(function(){
+  function checkPermissions() {
     if(g.__thornswoodServerMenu!==apiRef)return;
     var c=g.__thornswoodCharacter,social=g.__thornswoodSocial,next={};
     online().forEach(function(actor){
@@ -125479,7 +125500,7 @@ module.exports = {
       if(g.__thornswoodEvents&&g.__thornswoodEvents.refresh)g.__thornswoodEvents.refresh();
     });
     permissionSignatures=next;
-  },10000);
+  }
   // ------------------------------------------------------------ the lines --
   /*
     From the staff block's command, once it has said this is staff with the
@@ -125653,6 +125674,14 @@ module.exports = {
     roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
     command: command, rolesRead:refreshPermissions, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
+  // Retire the previous menu's clock once its replacement is ready. The
+  // apiRef check also protects a tick already queued at reload (#9718).
+  if (typeof setInterval === 'function') {
+    if (g.__thornswoodMenuTimer !== undefined && typeof clearInterval === 'function') {
+      clearInterval(g.__thornswoodMenuTimer);
+    }
+    g.__thornswoodMenuTimer = setInterval(checkPermissions, 10000);
+  }
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));
 })();
