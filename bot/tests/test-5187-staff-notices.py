@@ -231,10 +231,12 @@ yes('a message already gone is said so', state['unsaid']['33'] == 'gone' and 'al
 # GitHub takes it (#10957).
 state, w = {}, World()
 w.fail_close = True
+refused = False
 try:
     run(state, w, {34: issue(34)})
 except RuntimeError:
-    pass
+    refused = True
+yes('GitHub refusing the close stops that pass, as the stand-in makes it', refused)
 run(state, w, {34: issue(34)}, {34: issue(34)}, now=NOW + 60)
 yes('a said notice whose close failed, taken back while GitHub still refuses, is not closed yet',
     state['unsaid']['34'] == 'deleted' and not w.closed and state['to_close'] == {'34': 'completed'})

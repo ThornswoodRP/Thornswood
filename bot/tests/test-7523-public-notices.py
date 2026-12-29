@@ -268,10 +268,12 @@ yes('one not said yet is withheld and closed not planned', back == [51] and not 
 # takes it, and a take-back is answered once however long ago it was (#10957).
 state, w = {}, World()
 w.fail_close = True
+refused = False
 try:
     run(state, w, {52: issue(52)})
 except RuntimeError:
-    pass
+    refused = True
+yes('GitHub refusing the close stops that pass, as the stand-in makes it', refused)
 run(state, w, {52: issue(52)}, {52: issue(52)}, now=NOW + 60)
 yes('a said notice whose close failed, taken back while GitHub still refuses, waits to close',
     not w.closed and state['to_close'] == {'52': 'completed'})
