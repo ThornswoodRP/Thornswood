@@ -37,7 +37,7 @@ static class TurnPermissionCases {
     // most it grants on any Refresh, whatever was asked (RFC 8656 8.3).
     // firstDue: when the first refresh is due. cadence: the bound every later
     // refresh must keep after a refreshMax grant.
-    static void Run(uint allocated, uint refreshMax, long firstDue, long cadence, bool refuseAllocation = false) {
+    static void Run(uint allocated, uint refreshMax, long firstDue, long cadence, bool refuseAllocation = false, bool lastOnly = false) {
         long now = 1000000;
         Func<long> clock = () => Interlocked.Read(ref now);
         // Windows cannot route from VoiceIce's concrete default-source bind
@@ -45,7 +45,7 @@ static class TurnPermissionCases {
         // external endpoint or wildcard listener, and no production override.
         var local = (IPAddress)typeof(VoiceIce).GetMethod("DefaultLocal", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         var trace = new Trace();
-        using var relay = new Relay(allocated, refreshMax, clock, local, trace, refuseAllocation);
+        using var relay = new Relay(allocated, refreshMax, clock, local, trace, refuseAllocation, lastOnly);
         using var ice = new VoiceIce(true, clock);
         ice.Debug = line => trace.Add("VoiceIce: " + line.Replace(local.ToString(), "<fixture address>"));
         Check("fixture and native socket share the same concrete local address", ((IPAddress)typeof(VoiceIce).GetField("bound", Private).GetValue(ice)).Equals(local));
@@ -66,6 +66,11 @@ static class TurnPermissionCases {
                 "Relay Failure: " + (relay.Failure ?? "none recorded") + Environment.NewLine + trace.Snapshot());
         }
         if (refuseAllocation) throw new Exception("The fixture unexpectedly allocated.");
+        if (lastOnly) {
+            Check("the fourth copy of the same signed Allocate still yields a relay candidate",
+                relay.SignedAllocates == 4 && relay.AllocationAlive && relay.BadAuthentication == 0 && relay.Failure == null);
+            return;
+        }
         // Candidates arrive after Allocate. Equal timestamps hid the missed
         // renewal when the candidate throttle was also four minutes.
         const long permissionDelay = 1000;
@@ -139,6 +144,9 @@ static class TurnPermissionCases {
             // A relay that grants 600 on Allocate and shortens every Refresh
             // to 120: only the Refresh answer says so.
             Run(600, 120, 240000, 60000);
+            // #10165. Let VoiceIce.Ask make its own last transmission
+            // (after 0.5 + 1 + 2 seconds), without a sleep in the test.
+            Run(600, 600, 240000, 240000, lastOnly: true);
         }
         catch (Exception ex) { Console.WriteLine("FAIL fixture: " + ex); failed++; }
         Console.WriteLine(passed + " passed, " + failed + " failed");
@@ -160,16 +168,18 @@ static class TurnPermissionCases {
         public readonly int Port;
         public volatile string Failure;
         readonly Trace trace;
-        readonly bool refuseAllocation;
+        readonly bool refuseAllocation, lastOnly;
+        int signedAllocates;
+        public int SignedAllocates => Volatile.Read(ref signedAllocates);
         public int Permissions => Volatile.Read(ref permissions);
         public int Refreshes => Volatile.Read(ref refreshes);
         public int BadAuthentication => Volatile.Read(ref badAuthentication);
         public int Lapsed => Volatile.Read(ref lapsed);
         public bool PermissionAlive => clock() < Interlocked.Read(ref expires) && AllocationAlive;
         public bool AllocationAlive => clock() < Interlocked.Read(ref allocationExpires);
-        public Relay(uint allocated, uint refreshMax, Func<long> clock, IPAddress local, Trace trace, bool refuseAllocation) {
+        public Relay(uint allocated, uint refreshMax, Func<long> clock, IPAddress local, Trace trace, bool refuseAllocation, bool lastOnly) {
             this.allocated = allocated; this.refreshMax = refreshMax; this.clock = clock; this.local = local;
-            this.trace = trace; this.refuseAllocation = refuseAllocation;
+            this.trace = trace; this.refuseAllocation = refuseAllocation; this.lastOnly = lastOnly;
             socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
             socket.Bind(new IPEndPoint(local, 0)); socket.ReceiveTimeout = 200;
             Port = ((IPEndPoint)socket.LocalEndPoint).Port;
@@ -178,6 +188,7 @@ static class TurnPermissionCases {
         void Read() {
             try {
                 var bytes = new byte[4096];
+                byte[] allocationTid = null;
                 while (!closed) {
                     EndPoint from = new IPEndPoint(IPAddress.Any, 0); int count;
                     try { count = socket.ReceiveFrom(bytes, ref from); }
@@ -206,6 +217,16 @@ static class TurnPermissionCases {
                             Interlocked.Increment(ref badAuthentication);
                             trace.Add("relay dropped " + method + " (fixture authentication failed)");
                             continue;
+                        }
+                        if (lastOnly && request.Method == StunMessage.Allocate) {
+                            allocationTid ??= request.Tid;
+                            if (!allocationTid.AsSpan().SequenceEqual(request.Tid))
+                                throw new Exception("Allocate changed transaction id between transmissions.");
+                            int copy = Interlocked.Increment(ref signedAllocates);
+                            if (copy < 4) {
+                                trace.Add("relay withheld reply to signed Allocate " + copy);
+                                continue;
+                            }
                         }
                         if (refuseAllocation && request.Method == StunMessage.Allocate) {
                             answer.Class = StunMessage.Error;
