@@ -420,8 +420,7 @@ const hx = id => (id >>> 0).toString(16);
   yes('G1 the Geirmund lever is the server\'s press', w.P.pressed(A, lever) === true);
   yes('G1 it opens the secret door for everybody and pulls the lever down',
     opens(w.sets).join() === 'true' && anims(w.calls, lever).join() === 'FullPull');
-  yes('G1 and tells the presser the way out is open',
-    w.said.length === 1 && w.said[0].id === A && /grinds open on the way out/.test(w.said[0].line));
+  yes('G1 and says nothing: the wall opens in front of them (#10733)', w.said.length === 0);
   w.P.pressed(B, lever);
   yes('G2 a second pull pushes the lever back up and leaves the door open, so nobody is shut in',
     opens(w.sets).join() === 'true,true' && anims(w.calls, lever).join() === 'FullPull,FullPush');
@@ -501,7 +500,7 @@ const hx = id => (id >>> 0).toString(16);
   yes('H3 lever04 flips poles 3 and 4; all four open lowers the last gate and saves it solved',
     D.every(id => last(w.calls, id) === 'open') && gatePoles.every(id => last(w.calls, id) === 'open') &&
     gateOpen(w) && saved['disabled:' + gate] === true);
-  yes('H3 and the one who solved it is told', w.said.length === 1 && w.said[0].id === B && /sinks into the floor/.test(w.said[0].line));
+  yes('H3 and nothing is said: they watch the gate sink (#10733)', w.said.length === 0);
   const before = w.calls.length;
   w.P.pressed(A, L[1]);
   yes('H4 solved, a lever moves nothing and says why', w.calls.length === before &&

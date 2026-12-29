@@ -295,8 +295,6 @@ function standIn(root, break_, shipsLocked) {
       // property.ts lockCell: the server's lock first, then the law register.
       if (break_ !== 'cell unturned') { setLock('cell', on); cur.lockNews(0xef434, on); }
       if (break_ !== 'cell unsaved') { const l = law(); l.cells[CELL] = on; setLaw(l); }
-      await ask(vport(), 'POST', '/say', { profileId: pid, text: on ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
-        : 'You unlock the cell. It opens for anybody now.' });
       cur.cellLine();
       return;
     }
@@ -330,7 +328,6 @@ function standIn(root, break_, shipsLocked) {
       // (MpObjectReference::SendLockProperty, SendMessageToActorListeners):
       // a game outside hears of the outside door only.
       if (break_ !== 'lock unsaved') { setLock('stables', true); cur.lockNews(cur.inStables() ? 0x16729 : 0x1a81e, true); }
-      await ask(vport(), 'POST', '/say', { profileId: pid, text: 'You lock Whiterun Stables. Whiterun Stables is locked for everyone now.' });
       cur.line();
       return;
     }

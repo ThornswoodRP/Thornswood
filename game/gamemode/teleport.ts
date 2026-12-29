@@ -2338,13 +2338,9 @@
       var where = String(parts[1] || '').toLowerCase();
       var beds = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBeds;
       if (where === 'up' || where === 'stop') {
-        var was = String(needs.settle(actorId).resting || '');
-        var off = (beds && beds.off) ? beds.off(actorId) : '';
+        needs.settle(actorId);
+        if (beds && beds.off) { beds.off(actorId); }
         needs.resting(actorId, '');
-        // Said only when there was a rest to get up from, and not off a
-        // seat: the plugin sends this at every piece of furniture it gets
-        // off, and people sit at every table (#1603).
-        if (was && off !== 'seat') { toProfile(profileId, 'You get up.'); }
         return true;
       }
       /*

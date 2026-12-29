@@ -1296,6 +1296,12 @@ $r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', '
 YesR '  -Plugins with no -Records is refused' ($r.Code -eq 1 -and $r.Out -match '-Records names no editor id pattern') $r
 $r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', '../Eyes.esp', '-Records', 'Eyes*')
 YesR '  a plugin path that leaves the archive is refused' ($r.Code -eq 1 -and $r.Out -match 'is not a plugin of the archive') $r
+# -Places (#10801): what each plugin of -Plugins places and changes in the
+# world, read with List-PluginPlaces.py, with or without -Records.
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', 'core/Eyes.esp', '-Places')
+YesR '#10801 -Places reads what a plugin of the archive places with List-PluginPlaces.py, with no -Records' ($r.Code -eq 0 -and $r.Out -match 'places and changes in the world' -and $r.Out -match '"plugin": "Eyes\.esp"' -and $r.Out -notmatch 'Records, by editor id' -and $r.Out -notmatch 'nexus-file-1932') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Places')
+YesR '#10801   and -Places with no -Plugins is refused' ($r.Code -eq 1 -and $r.Out -match '-Places is given and -Plugins names no plugin') $r
 # -Movie, -Functions and -Made (#9531): what a menu movie's functions do, read
 # with List-MovieActions.py from the archive, and the movie never kept.
 $mm = Join-Path $T 'moviemod'
