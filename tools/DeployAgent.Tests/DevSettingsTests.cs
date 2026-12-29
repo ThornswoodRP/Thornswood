@@ -110,6 +110,10 @@ public sealed partial class AgentTests
     public async Task AnOtherwiseCurrentDevRecordRepairsTheLoginPassAudience(string? old)
     {
         var (a, gh, s, server, _) = Make();
+        // Repairing only the audience still needs a real swap. Give the
+        // running fixture the build record required for a safe put-back.
+        var (files, build) = Build(ForkA);
+        Install(s, files, build);
         MatchRecord(s);
         var settings = JsonNode.Parse(s.Read(ServerOrder.Settings))!.AsObject();
         if (old == null) settings.Remove("thornswoodServer");
@@ -117,7 +121,7 @@ public sealed partial class AgentTests
         File.WriteAllText(Path.Combine(s.Root, ServerOrder.Settings), settings.ToJsonString());
         SettingsRelease(gh, DevRecord);
         var result = await a.ApplyRelease("dev", "build-1", Commit, "settings", said.Add, (_, _) => { }, default);
-        Assert.Equal("success", result.State);
+        Assert.True(result.State == "success", result.Summary);
         Assert.Equal("dev", JsonNode.Parse(s.Read(ServerOrder.Settings))!["thornswoodServer"]!.GetValue<string>());
         Assert.Equal(1, ((FakeControl)server.Control).Starts);
     }
