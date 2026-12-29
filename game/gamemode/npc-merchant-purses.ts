@@ -269,8 +269,10 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     }
     if(joined) ledger=Object.assign({},ledger,{entries});
   }
+  // ONE-TIME #9569: lets go of revision 7's dropped traders still in the saved trader ledger
   const letGo=letGoOfRevision7Traders(ledger);
   ledger=letGo.ledger;
+  // END ONE-TIME #9569
   if(Object.keys(ledger.entries).length!==references.size) throw new Error('Saved merchant ledger manifest cannot be verified');
   for(const reference of Object.keys(ledger.entries)) {
     const saved=ledger.entries[reference];
@@ -279,14 +281,17 @@ function createNpcMerchantPurses(api,data,storage,engine) {
         'Saved merchant ledger entry '+reference+' cannot be verified: its commission books do not read' :
         'Saved merchant ledger entry cannot be verified');
   }
+  // ONE-TIME #9569: lets go of revision 7's dropped traders still in the saved trader ledger, and saves it once
   // The let-go is written once, after every kept entry has read, so the next
   // start reads a ledger with the 160 and never comes here again.
   if(letGo.gone.length) {
     const acknowledgement=storage.save(ledger);
     if(storage.durable===true && acknowledgement!==true) throw new Error('Durable merchant save acknowledgement is missing');
+    // TEMPORARY #9569: says once on the first start of revision 7 how many traders the ledger let go
     console.log('[merchants] revision 7: the ledger let go of '+letGo.gone.length+' traders of the mods the collection dropped, none of them holding anything of a character\'s');
+    // END TEMPORARY #9569
   }
-  // ONE-TIME STEP FOR REVISION 7 (#9569). DELETE IN THE NEXT RELEASE, with
+  // A STEP RUN ONCE FOR REVISION 7 (#9569). DELETE IN THE NEXT RELEASE, with
   // its call above and tests/test-9569-ledger-let-go.js.
   // Revision 7 took 97 traders out of the guild's history
   // (game/data/merchant-roster.json, #10739), every one of them placed by a
@@ -328,6 +333,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     }
     return {ledger:gone.length ? Object.assign({},saved,{entries}) : saved,gone};
   }
+  // END ONE-TIME #9569
   function prepare(id,owner) {
     return mutate(()=>prepareState(id,owner));
   }
