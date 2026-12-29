@@ -25,7 +25,7 @@ from bot_task_text import strip_footer
 from bot_notices import _github_time
 from bot_pings import UPDATES_PING_ROLE, ping_role
 from bot_github import GITHUB_API, KNOWN_REPO, _github_get, pass_failure
-from bot_main_news import hotfix_of, main_note, release_range
+from bot_main_news import COMMIT, hotfix_of, main_note, release_range
 
 
 # A release's news is posted when it is deployed, not when somebody remembers
@@ -37,7 +37,9 @@ from bot_main_news import hotfix_of, main_note, release_range
 # #staff-news, by the id in dev-channel.txt, and a main release in #updates,
 # by the id in news-channel.txt (by id and never by name). #updates was #news
 # until Patrick renamed it on 28 Nov 2026; the id, and the file, stayed. One
-# post a tag and server, written down in news-said.json.
+# post a tag and server, written down in news-said.json. The agent replaces
+# its file on each deployment. Keep the receipts for unsent server posts in
+# that same record until their posts go out or they age out (#11070).
 # Only the Dev Deployment is dev news. A build also goes to Site and Discord
 # bot in Deployments of their own, and until 21 Dec 2026 any of the three was
 # read as dev's: build-1.3.263 was posted as on the dev server because the
@@ -147,6 +149,74 @@ def news_plan(docs, state, now):
             how = 'post'
         out.append((channel, doc, how))
     return out
+
+
+def _server_receipt(doc):
+    """Only the agent's fields needed to verify the range and make a post."""
+    if (not isinstance(doc, dict) or not news_channel_of(doc.get('environment'))
+            or not isinstance(doc.get('tag'), str) or not doc['tag'].strip()
+            or not COMMIT.fullmatch(str(doc.get('commit')))
+            or _github_time(doc.get('deployedUtc')) is None):
+        return None
+    receipt = {k: doc.get(k) for k in ('environment', 'tag', 'commit', 'deployedUtc', 'name', 'body')}
+    if all(v is None or isinstance(v, str) for v in receipt.values()):
+        return receipt
+    return None
+
+
+def _pending_server_news(state):
+    """An old record has no pending list. A damaged one must not be replaced."""
+    saved = state.get('pending', [])
+    said = state.get('said', {})
+    if not isinstance(saved, list) or not isinstance(said, dict):
+        raise ValueError('Unreadable release news record')
+    for records in said.values():
+        if not isinstance(records, dict):
+            raise ValueError('Unreadable release news record')
+        for rec in records.values():
+            if not isinstance(rec, dict) or not isinstance(rec.get('at', 0), (int, float)):
+                raise ValueError('Unreadable release news record')
+    seen = {'dev': set(), 'main': set()}
+    for doc in saved:
+        if not isinstance(doc, dict) or _server_receipt(doc) != doc:
+            raise ValueError('Unreadable pending release')
+        tags = seen[news_channel_of(doc['environment'])]
+        tag = doc['tag'].strip()
+        if tag in tags or len(tags) >= NEWS_KEEP:
+            raise ValueError('Invalid pending release list')
+        tags.add(tag)
+    return saved, seen
+
+
+def _queue_server_news(docs, state, now, save):
+    """Remember the whole batch before asking GitHub or Discord about any
+       of it. Leave room for each server and never evict a waiting post to
+       admit a newer one. A full queue can take the agent's file next pass."""
+    saved, seen = _pending_server_news(state)
+    # Give saved entries priority even if a replacement file is backdated.
+    # news_plan then orders the combined receipts by deployment time.
+    receipts = list(saved)
+    room = {'dev': NEWS_KEEP, 'main': NEWS_KEEP}
+    for channel, _doc, how in news_plan(saved, state, now):
+        if how == 'post':
+            room[channel] -= 1
+    fresh = filter(None, map(_server_receipt, docs))
+    for channel, doc, how in news_plan(fresh, state, now):
+        if doc['tag'].strip() in seen[channel]:
+            continue
+        if how == 'post':
+            if not room[channel]:
+                continue
+            room[channel] -= 1
+        receipts.append(doc)
+    plan = news_plan(receipts, state, now)
+    pending = [doc for _, doc, how in plan if how == 'post']
+    if pending != saved:
+        # A failed disk write must not look like a successful checkpoint
+        # on the next pass through the same in-memory state.
+        save(dict(state, pending=pending))
+        state['pending'] = pending
+    return plan
 
 
 # WHAT A POST SAYS (Patrick, 12 Nov 2026). The title is the change itself,
@@ -859,10 +929,11 @@ async def _day_news(said, ready, send, save, day, now):
 async def news_once(state, docs, send, save, now=None, about=None, ranges=None, box=None, day=None):
     """
     One pass. send(channel, parts) posts and gives the message or None.
-    state is news-said.json's dict, changed in place; save(state) after each
-    release written down. Returns the (channel, tag, how) done this pass. A
-    release that could not be posted is left for the next pass, and the ones
-    after it in that channel wait, so they stay in order.
+    state is news-said.json's dict, changed in place. Save new receipts
+    before posting and each result as it is written down. Returns the
+    (channel, tag, how) done this pass. A release that could not be posted
+    is left for the next pass, and the ones after it in that channel wait,
+    so they stay in order.
 
     about(tag), when given, is release_about's answer for a tag, or None when
     GitHub could not say: the dev post's footer names the areas from it, and
@@ -880,9 +951,10 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None, 
     rules could not be asked.
     """
     now = time.time() if now is None else now
+    plan = _queue_server_news(docs, state, now, save)
     said = state.setdefault('said', {})
     done, stuck = [], set()
-    for channel, doc, how in news_plan(docs, state, now):
+    for channel, doc, how in plan:
         if channel in stuck:
             continue
         tag = str(doc.get('tag')).strip()
@@ -911,6 +983,7 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None, 
                 rec['source'] = made['from']['tag_name']
             rec['commit'] = doc.get('commit')
             rec['deployedUtc'] = doc.get('deployedUtc')
+            state['pending'].remove(doc)
         mine = said.setdefault(channel, {})
         mine[tag] = rec
         _keep_newest(mine)
@@ -1236,6 +1309,11 @@ async def watch_release_news():
     await client.wait_until_ready()
     loop = asyncio.get_running_loop()
     state = _state_read(NEWS_SAID)
+    if state is not None:
+        try:
+            _pending_server_news(state)
+        except ValueError:
+            state = None
     if state is None:
         log('news: %s will not read, so no release news is posted until it is '
             'fixed by hand (posting from empty would say old releases again)'

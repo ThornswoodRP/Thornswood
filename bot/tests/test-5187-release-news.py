@@ -550,6 +550,20 @@ except RuntimeError:
 yes('the entire batch survives a stop while preparing the first release',
     not w.posts and run(w.restart(), w, []) == [('dev', d['tag'], 'post') for d in (earlier, later)])
 
+
+def cannot_save(_state):
+    raise OSError('record not writable')
+
+
+state, w = {'said': {'dev': {earlier['tag']: {'at': NOW, 'how': 'before'}}}}, World()
+try:
+    asyncio.run(bot.news_once(state, [earlier, later], w.send, cannot_save, now=NOW))
+except OSError:
+    pass
+yes('a failed first save sends nothing and an older record without a revision is still honoured',
+    not w.posts and not state.get('pending') and run(state, w, [earlier, later]) == [('dev', later['tag'], 'post')]
+    and w.saves == 2 and w.restart()['said']['dev'][earlier['tag']]['how'] == 'before')
+
 w = World()
 w.down.add('dev')
 run({}, w, [doc('dev', 'expired', at=NOW - 61), doc('dev', 'boundary', at=NOW - 60)])
