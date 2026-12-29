@@ -9,6 +9,7 @@ $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path $repo 'tests/Launcher-Csc.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the launcher protects pending reports with Windows DPAPI'
+    Write-Host '0 passed, 0 failed, 1 skipped'
     exit 0
 }
 $app = Join-Path $repo 'launcher/app'
@@ -58,13 +59,21 @@ namespace Thornswood
         public const int DefaultReadMs = 1000;
         public static readonly List<JsonElement> Bodies = new();
         public static int Status = 200;
+        public static string Reply;
         public static HttpResponseMessage Send(HttpRequestMessage request, int waitMs)
         {
             using var body = JsonDocument.Parse(request.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult());
             Bodies.Add(body.RootElement.Clone());
-            return new HttpResponseMessage((HttpStatusCode)Status) { Content = new StringContent("{}") };
+            string reply = Reply ?? (Status switch {
+                200 => "{\"ok\":true,\"stored\":true}",
+                409 => "{\"ok\":false,\"why\":\"already sent\"}",
+                404 => "{\"ok\":false,\"why\":\"no such session\"}",
+                _ => "{\"ok\":false,\"why\":\"could not save\"}"
+            });
+            return new HttpResponseMessage((HttpStatusCode)Status) { Content = new StringContent(reply) };
         }
-        public static byte[] Body(HttpResponseMessage res, int waitMs) => Encoding.UTF8.GetBytes("{}");
+        public static byte[] Body(HttpResponseMessage res, int waitMs) =>
+            res.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
         public static void CopyBody(HttpResponseMessage res, Stream stream, int waitMs, Action<long> progress)
             => throw new InvalidOperationException("No downloads");
     }
@@ -82,7 +91,7 @@ namespace Thornswood
         }
         static string Key(string id, string nonce)
         {
-            string body = "{\"d\":\"" + id + "\",\"n\":\"" + nonce + "\"}";
+            string body = "{\"d\":\"" + id + "\",\"n\":\"" + nonce + "\"" + (nonce == "past" ? ",\"x\":1" : "") + "}";
             return "tk1." + Convert.ToBase64String(Encoding.UTF8.GetBytes(body)).TrimEnd('=')
                 .Replace('+', '-').Replace('/', '_') + ".artificial";
         }
@@ -122,7 +131,8 @@ namespace Thornswood
         }
         public static int Main(string[] args)
         {
-            folder = args[0];
+            string group = args[1] is "capture" or "other" or "retry" or "ownership" ? "shared" : args[1];
+            folder = Directory.CreateDirectory(Path.Combine(args[0], group)).FullName;
             marker = Path.Combine(folder, "logs-pending.txt");
             Paths.Game = folder;
             Paths.LogFile = Path.Combine(folder, "launcher.log");
@@ -185,12 +195,141 @@ namespace Thornswood
                 Http.Status = 409;
                 Discord.CapturePendingLogs()?.Invoke();
                 Yes("already received is terminal", Http.Bodies.Count == 1 && !File.Exists(marker) && Reports().Length == 0);
-                File.WriteAllText(marker, new string('a', 32));
+                Http.Bodies.Clear();
+                string legacy = new string('a', 32);
+                File.WriteAllText(marker, legacy);
+                Link("987654", "changed");
                 Discord.ResumePendingSession();
+                Discord.SessionStart(legacy, 7);
+                Discord.SessionEnd(Discord.SessionEndBody(7, 1, "crash"));
+                Yes("a legacy takeover never creates a row under the current account", Http.Bodies.Count == 0);
+                Http.Bodies.Clear();
                 Http.Status = 404;
                 Discord.CapturePendingLogs()?.Invoke();
-                Yes("legacy markers are adopted and a missing session is terminal", Discord.SessionId == new string('a', 32)
-                    && Http.Bodies.Count == 2 && !File.Exists(marker) && Reports().Length == 0);
+                Yes("a legacy id missing for one account may belong to another", Discord.SessionId == legacy
+                    && Http.Bodies.Count == 1 && Reports().Length == 1);
+                File.WriteAllText(gameLog, "not the legacy game");
+                Link("123456", "renewed");
+                Http.Status = 200;
+                Discord.CapturePendingLogs()?.Invoke();
+                Yes("the site can still authenticate the original legacy session",
+                    Http.Bodies.Count == 2 && Http.Bodies[1].GetProperty("session").GetString() == legacy
+                    && Http.Bodies[1].GetProperty("logs").GetProperty("thornswood-front.log").GetString().StartsWith("third ")
+                    && !File.Exists(marker) && Reports().Length == 0);
+                foreach (string bad in new string[] { null, "invalid" })
+                {
+                    if (bad != null) File.WriteAllText(marker, bad);
+                    Discord.ResumePendingSession();
+                    string end = Discord.SessionEndBody(7, 1, "crash");
+                    Yes("a takeover without a valid marker cannot create a fresh session or upload",
+                        end.Length == 0 && Discord.SessionId == "" && Discord.CaptureSessionLogs(Discord.SessionId) == null);
+                }
+            }
+            if (args[1] == "receipt")
+            {
+                Link("123456", "old");
+                string id = Start("receipt");
+                Discord.CaptureSessionLogs(id);
+                foreach (var (code, reply) in new[] {
+                    (200, "{\"ok\":true,\"stored\":false}"), (200, "<html>login</html>"),
+                    (200, "{\"ok\":true,\"stored\":true"), (200, "{\"ok\":false,\"stored\":true}"),
+                    (200, "{\"ok\":true,\"stored\":\"true\"}"), (404, "not found"), (409, "conflict"),
+                    (404, "{\"ok\":false,\"why\":\"already sent\"}"), (409, "{\"ok\":true,\"why\":\"already sent\"}"),
+                    (401, "{\"ok\":false,\"why\":\"link\"}") })
+                {
+                    Http.Status = code;
+                    Http.Reply = reply;
+                    int before = Http.Bodies.Count;
+                    Discord.CapturePendingLogs()?.Invoke();
+                    Yes("keep the report without a storage receipt, response " + code + " / " + before,
+                        Http.Bodies.Count == before + 1 && Reports().Length == 1 && File.Exists(marker));
+                }
+                Http.Status = 200;
+                Http.Reply = "{\"ok\":true,\"stored\":true,\"read\":false,\"noted\":false}";
+                Discord.CapturePendingLogs()?.Invoke();
+                Yes("a stored set is final even if the bot notification failed", !File.Exists(marker) && Reports().Length == 0);
+                Http.Status = 404;
+                Http.Reply = null;
+                Discord.CaptureSessionLogs(Start("missing"))?.Invoke();
+                Yes("no such session is terminal for a known owner", !File.Exists(marker) && Reports().Length == 0);
+            }
+            if (args[1] == "expired")
+            {
+                Link("123456", "old");
+                string id = Start("expired");
+                File.Delete(Path.Combine(folder, "discord.txt"));
+                Discord.Folder = folder;
+                Discord.CaptureSessionLogs(id)?.Invoke();
+                Yes("a missing ticket defers delivery without discarding the original capture",
+                    Http.Bodies.Count == 0 && Reports().Length == 1 && Reports().All(Protected));
+                Link("987654", "different");
+                string second = Start("replacement");
+                Discord.CapturePendingLogs()?.Invoke();
+                Yes("a later account cannot send the saved capture", !Http.Bodies.Any(b => b.GetProperty("session").GetString() == id));
+                Http.Bodies.Clear();
+                Link("123456", "renewed");
+                Discord.CapturePendingLogs()?.Invoke();
+                Yes("the recovered owner sends the pre-expiry game after another Play", Original(id, "expired"));
+                Yes("another account's running game cannot be recaptured for this account",
+                    Discord.CaptureSessionLogs(second) == null);
+                Http.Bodies.Clear();
+                string elapsed = Start("elapsed");
+                Link("123456", "past");
+                Discord.CaptureSessionLogs(elapsed)?.Invoke();
+                Yes("an elapsed ticket cannot send its own protected capture", !Discord.Linked
+                    && Http.Bodies.Count == 0 && Reports().Length == 1 && Reports().All(Protected));
+                Link("123456", "renewed");
+                Discord.CapturePendingLogs()?.Invoke();
+                Yes("the renewed ticket can deliver the sealed game", Original(elapsed, "elapsed"));
+            }
+            if (args[1] == "locked")
+            {
+                Link("123456", "renewed");
+                string id = Start("retired");
+                var send = Discord.CaptureSessionLogs(id);
+                File.SetAttributes(marker, FileAttributes.ReadOnly);
+                try
+                {
+                    send?.Invoke();
+                    File.WriteAllText(gameLog, "replacement");
+                    Discord.CapturePendingLogs()?.Invoke();
+                    Yes("a locked marker after receipt never sends any logs twice",
+                        Http.Bodies.Count == 1 && Original(id, "retired"));
+                }
+                finally { File.SetAttributes(marker, FileAttributes.Normal); }
+                Discord.CapturePendingLogs()?.Invoke();
+                Yes("the retirement clears once the marker can be removed",
+                    !File.Exists(marker) && Reports().Length == 0 && Http.Bodies.Count == 1);
+                Start("stale");
+                File.SetLastWriteTimeUtc(marker, DateTime.UtcNow.AddDays(-8));
+                Discord.CapturePendingLogs()?.Invoke();
+                Yes("a stale marker cannot start a new capture", !File.Exists(marker) && Http.Bodies.Count == 1);
+
+                string old = Start("old");
+                Discord.CaptureSessionLogs(old);
+                string file = Path.Combine(folder, "logs-retry-" + old + ".dat");
+                string partial = WholeFile.Next(file);
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-8));
+                File.WriteAllText(partial, "unfinished");
+                File.SetAttributes(file, FileAttributes.ReadOnly);
+                File.SetAttributes(partial, FileAttributes.ReadOnly);
+                try
+                {
+                    string good = Start("good");
+                    Discord.CaptureSessionLogs(good);
+                    Http.Bodies.Clear();
+                    Discord.CapturePendingLogs()?.Invoke();
+                    Yes("undeletable expired and partial files leave other retries working",
+                        Http.Bodies.Count == 1 && Original(good, "good"));
+                    for (int i = 0; i < 11; i++) Discord.CaptureSessionLogs(Start("more" + i));
+                    Yes("undeletable copies still count against the physical limit",
+                        Directory.GetFiles(folder, "logs-retry-*.dat*").Length <= 8);
+                }
+                finally
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                    File.SetAttributes(partial, FileAttributes.Normal);
+                }
             }
             if (args[1] == "marker")
             {
@@ -301,14 +440,20 @@ namespace Thornswood
 $files = @('Discord.cs','Secrets.cs','Swallow.cs','Failure.cs','WholeFile.cs') | ForEach-Object { Join-Path $app $_ }
 $exe = Build-LauncherCode -Exe -Source $source -File $files
 $dir = [IO.Directory]::CreateTempSubdirectory('tw-session-retry-')
+$passed = 0
 $failed = 0
 try {
-    foreach ($stage in 'capture','other','retry','ownership','marker','wide','damaged','limits') {
-        Invoke-LauncherExe $exe $dir.FullName $stage | ForEach-Object { Write-Host $_ }
-        if ($LASTEXITCODE -ne 0) { $failed++ }
+    foreach ($stage in 'capture','other','retry','ownership','receipt','expired','locked','marker','wide','damaged','limits') {
+        $before = $failed
+        Invoke-LauncherExe $exe $dir.FullName $stage | ForEach-Object {
+            Write-Host $_
+            if ($_ -match '^PASS  ') { $passed++ }
+            if ($_ -match '^FAIL  ') { $failed++ }
+        }
+        if ($LASTEXITCODE -ne 0 -and $failed -eq $before) { $failed++ }
     }
 } finally {
     $dir.Delete($true)
 }
-Write-Host "$failed failed"
+Write-Host "$passed passed, $failed failed"
 exit $(if ($failed) { 1 } else { 0 })
