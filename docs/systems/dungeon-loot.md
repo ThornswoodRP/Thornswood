@@ -99,6 +99,10 @@ other door, with no panel.
   however long somebody stays inside.
 - Guild work that names a resting dungeon can be taken all the same. It
   says the place is quiet now, has no last day, and waits for its turn.
+- One that somebody claimed (docs/systems/property.md, "Dungeons and camps that
+  may be claimed") rests for as long as they hold it. It is not one of the 30,
+  nobody on staff can open it, and no guild work or rumour sends anybody
+  there. Once the claim ends it waits for its turn like any other.
 
 All of a place's rooms rest together, its tier copies too. A place that is
 tier 5 only is not one of the 30: ten Legends are open at a time, and one
@@ -300,6 +304,9 @@ dungeon rules, on the real ground (Patrick, 27 December 2026, #9587):
   the tier they fight at, and shares its loot. Whoever comes after it was
   cleared finds it resting.
 - Somebody who walks past without a fight leaves the camp as it was.
+- Seven of them may be claimed once cleared (docs/systems/property.md,
+  "Dungeons and camps that may be claimed"). The panel says so, and a claimed
+  one stays empty.
 - Staff see the camps in Staff, Content, Dungeons with every other dungeon.
   Inside counts everybody at the camp, the panel's distance and nearer.
   Closing one empties it and takes the panel down for those who have it up.
@@ -450,7 +457,8 @@ Each Sunday at midnight, Mountain Standard Time, one active dungeon with nobody
 inside in each hold gets one of them, for the week. The hold's place of the week
 before is passed over when there is another. The three places made for stealth,
 the three made for one person and a Legend are never drawn. An outdoor camp
-has no omens.
+has no omens, and neither has a place somebody claimed: one that is there when
+it is claimed ends at once.
 
 An admin puts any omen that fits on any dungeon, or takes one off, in the Esc
 menu under Staff, Content, Dungeons. It takes effect once nobody is inside. What

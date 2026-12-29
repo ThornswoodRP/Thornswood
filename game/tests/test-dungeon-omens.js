@@ -25,6 +25,8 @@
     F  Staff: what does not fit, a place with somebody inside and a stranger
        are refused.
     G  The door, the traders and the board say it.
+    K  A clear toward a claim counts the second ones, and a claimed place has
+       no omen.
     H  A restart keeps the omens and makes the second ones again.
     W  Each Sunday each hold draws anew, once; what staff put up stays.
     Z  Nothing threw.
@@ -185,6 +187,28 @@ call(BOB, [keyOf(hall), '']);
 yes('F3 somebody who is not staff changes nothing', rowOf(hall).omen.what === 'dark');
 call(ADA, [keyOf(hall), '']);
 yes('F4 an admin does, on the staff page', rowOf(hall).omen === null);
+
+// ----------------------------------------------------------------- K --
+const MINE = place('Embershard Mine'), pit = MINE.cells[0], CLAIMS = w.box().__thornswoodDungeonClaims;
+const clears = function () { return (CLAIMS.state()['embershard-mine'] || { times: 0 }).times; };
+takeOff();
+open(pit);
+O().staffSet(keyOf(pit), 'swarm', 'Embershard Mine');
+w.run(MIN);
+const miners = inRoom(pit).map(function (r) { return w.idOf(r[0]); }), more = extraIn(pit);
+miners.forEach(function (id) { w.die(id, BOB, null); });
+const half = clears();
+more.slice(1).forEach(function (id) { w.die(id, BOB, null); });
+yes('K1 a clear toward a claim waits for the second ones too (' + miners.length + ' and ' + more.length + ')', more.length > 1 && half === 0 && clears() === 0);
+w.die(more[0], BOB, null);
+yes('K2 and the last of them to fall is the clear', clears() === 1);
+O().staffSet(keyOf(pit), 'dark', 'Embershard Mine');
+const register = w.box().__thornswoodProperty.claims();
+register[pit] = { by: 1100, name: 'Bob', at: w.now(), touched: w.now() };
+w.run(MIN);
+yes('K3 once somebody claims the place its omen is over, and its light is back', rowOf(pit).held === true && rowOf(pit).omen === null && !O().isDark(pit));
+yes('K4 and staff put none there while it is held', rowOf(pit).omens.length === 0 && /Somebody holds Embershard Mine/.test(throwsWith(function () { O().staffSet(keyOf(pit), 'dark', 'Embershard Mine'); })));
+delete register[pit];
 
 // ----------------------------------------------------------------- G --
 const RUM = w.box().__thornswoodDungeonRumours;

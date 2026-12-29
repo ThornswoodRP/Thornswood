@@ -219,6 +219,7 @@ function boot() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: { stateOf: function () { return { prof: 'cook' }; }, writeState: function () { } },
     // The Guard of Whiterun and Guard of Riften roles (#2551).
     __thornswoodOffices: function (pid) {

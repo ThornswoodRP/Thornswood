@@ -723,6 +723,39 @@ const STAFF_DATA = {
     }
   ]
 },
+"dungeon-claims.json":{
+  "about": "Which dungeons and camps may be claimed, and by whom, from the designer's hold lists (#9586). A dungeon with no row here is claimed by nobody. hold: the hold it is in. rooms: the place's own rooms, the first its main one. area: its ground outdoors, a middle and a reach in game units; a place with ground and no rooms is claimed at a chest there. camp: the outdoor camp with tiers it is, by its id in dungeon-camps.json, whose enemies are the ones to clear. chest: only a chest there is claimed, as storage, never the place. clear: how many times it has to be cleared first, at which tier or higher (left out: any), and the hours to wait after that. people: how many of a party stand there. factions: the party is this faction's, or any one faction's. leader: only a Leader claims it. expert: one of them is an Expert of that trade. nobody: why nobody claims it. game/gamemode/dungeon-claims.ts reads it.",
+  "places": [
+    {"name": "Bleakwind Basin", "area": {"world": "3c:Skyrim.esm", "at": [917, 2351], "reach": 3840}, "hold": "whiterun"},
+    {"name": "Halted Stream Camp", "rooms": ["43fab:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [16100, 19048], "reach": 3584}, "clear": {"times": 1}, "people": 3, "factions": ["Bandits"], "hold": "whiterun"},
+    {"name": "Silent Moons Camp", "rooms": ["15211:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [2047, 15784], "reach": 4864}, "clear": {"times": 1}, "people": 4, "expert": "blacksmith", "hold": "whiterun"},
+    {"name": "Redoran's Retreat", "rooms": ["15224:Skyrim.esm"], "clear": {"tier": 4, "times": 10, "hours": 24}, "people": 5, "factions": ["Bandits"], "hold": "whiterun"},
+    {"name": "Fort Greymoor", "rooms": ["1527c:Skyrim.esm", "352c7:Skyrim.esm"], "nobody": "The Skyrim Army holds Fort Greymoor, so nobody claims it.", "hold": "whiterun"},
+    {"name": "Fellglow Keep", "rooms": ["3ff10:Skyrim.esm", "15283:Skyrim.esm", "c9dab:Skyrim.esm"], "clear": {"tier": 4, "times": 1, "hours": 24}, "people": 5, "factions": "any", "expert": "mage", "hold": "whiterun"},
+    {"name": "Fort Snowhawk", "rooms": ["15276:Skyrim.esm", "563e2:Skyrim.esm"], "factions": ["Skyrim Army"], "leader": true, "hold": "morthal"},
+    {"name": "Robber's Gorge", "camp": "robbers-gorge", "rooms": ["778f1:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-80515, 45382], "reach": 5632}, "clear": {"times": 1}, "hold": "morthal"},
+    {"name": "Kjenstag Ruins", "camp": "kjenstag-ruins", "chest": true, "area": {"world": "3c:Skyrim.esm", "at": [-18282, 72194], "reach": 2560}, "clear": {"times": 1}, "hold": "morthal"},
+    {"name": "Riverside Bandit Camp", "camp": "riverside-bandit-camp", "area": {"world": "3c:Skyrim.esm", "at": [-88370, 82980], "reach": 2560}, "clear": {"times": 1}, "factions": ["Bandits"], "hold": "morthal"},
+    {"name": "Talking Stone Camp", "camp": "talking-stone-camp", "area": {"world": "3c:Skyrim.esm", "at": [-69382, 23402], "reach": 5120}, "clear": {"times": 1}, "hold": "morthal"},
+    {"name": "Shrine of Mehrunes Dagon", "rooms": ["2529e:Skyrim.esm"], "clear": {"tier": 5, "times": 1, "hours": 24}, "people": 5, "factions": ["Daedric Cults"], "hold": "dawnstar"},
+    {"name": "Wreck of the Brinehammer", "rooms": ["94322:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-2483, 119159], "reach": 3072}, "clear": {"times": 5}, "people": 2, "hold": "dawnstar"},
+    {"name": "Rockwallow Mine", "rooms": ["2e760:Skyrim.esm"], "expert": "miner", "hold": "dawnstar"},
+    {"name": "Dawnstar Sanctuary", "rooms": ["193ee:Skyrim.esm"], "clear": {"tier": 5, "times": 3, "hours": 24}, "people": 5, "factions": ["Dark Brotherhood"], "hold": "dawnstar"},
+    {"name": "Nightcaller Temple", "rooms": ["9aa4a:Skyrim.esm"], "clear": {"tier": 4, "times": 5, "hours": 24}, "people": 5, "factions": ["Daedric Cults"], "hold": "dawnstar"},
+    {"name": "Fort Fellhammer", "rooms": ["15284:Skyrim.esm", "446bf:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [43548, 70434], "reach": 2816}, "clear": {"times": 1}, "people": 5, "hold": "dawnstar"},
+    {"name": "Fort Dunstad", "rooms": ["15282:Skyrim.esm", "52390:Skyrim.esm", "5258c:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [29566, 62600], "reach": 2304}, "clear": {"tier": 4, "times": 1, "hours": 24}, "people": 5, "factions": "any", "hold": "dawnstar"},
+    {"name": "Hela's Folly", "camp": "helas-folly", "area": {"world": "3c:Skyrim.esm", "at": [51503, 122473], "reach": 2560}, "clear": {"tier": 4, "times": 1}, "hold": "dawnstar"},
+    {"name": "Blizzard Rest", "camp": "blizzard-rest", "chest": true, "area": {"world": "3c:Skyrim.esm", "at": [39455, 38109], "reach": 3072}, "clear": {"times": 1}, "hold": "dawnstar"},
+    {"name": "Falkreath Watchtower", "camp": "falkreath-watchtower", "area": {"world": "3c:Skyrim.esm", "at": [-35219, -72845], "reach": 2560}, "clear": {"tier": 3, "times": 1}, "people": 2, "hold": "falkreath"},
+    {"name": "Fort Neugrad", "rooms": ["15277:Skyrim.esm", "1ce8a:Skyrim.esm"], "people": 5, "factions": ["Skyrim Army"], "hold": "falkreath"},
+    {"name": "Bloodlet Throne", "rooms": ["16ea1:Skyrim.esm"], "clear": {"tier": 4, "times": 5, "hours": 24}, "hold": "falkreath"},
+    {"name": "Embershard Mine", "rooms": ["b6be6:Skyrim.esm"], "clear": {"times": 1}, "expert": "miner", "hold": "falkreath"},
+    {"name": "Cracked Tusk Keep", "rooms": ["1526a:Skyrim.esm", "65ab6:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-54828, -87436], "reach": 3328}, "clear": {"tier": 4, "times": 3, "hours": 24}, "hold": "falkreath"},
+    {"name": "Dark Brotherhood Sanctuary", "rooms": ["ad5a1:Skyrim.esm"], "people": 5, "factions": ["Dark Brotherhood"], "hold": "falkreath"},
+    {"name": "Ilinalta's Deep", "rooms": ["15258:Skyrim.esm", "3fc8f:Skyrim.esm"], "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 2, "hold": "falkreath"},
+    {"name": "Knifepoint Ridge", "rooms": ["79f9f:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-70685, -67289], "reach": 3584}, "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 3, "hold": "falkreath"}
+  ]
+},
 "dungeon-people.json":{
   "about": "People a dungeon needs that Skyrim has no record of (#9578, scripts/mods/dungeon_copies.py, PEOPLE OF ITS OWN). A row's key is its record's editor id, which its form id is worked out from, so a key is never changed. as is one of Skyrim's own people or leveled lists: whose face, race, fighting, health and factions the game gives them, picked for each one that stands. name, outfit and carries (item, how many) are their own; a creature has neither outfit nor carries and keeps what it is made after has (#9579). dressedAs is the form id of an animal's own record, by which a Hunter dresses its body as they do the animal it is made after (game/gamemode/scripted-activators.ts). loot is what their body always holds besides its pile (game/gamemode/dungeon-loot.ts, PLACE_GOODS). outfits are sets of armour Skyrim has no outfit of. The tier table (dungeon-tiers.json) names a row by its key where it names a base of Skyrim's.",
   "outfits": {

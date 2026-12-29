@@ -415,6 +415,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var dungeonRest = globalThis.__thornswoodDungeonRest;
       if (dungeonRest && dungeonRest.onDeath) dungeonRest.onDeath(actorId);
     } catch (eRest) { /* a dungeon's rest must not block the rest of death */ }
+    // The last of a dungeon or camp with a claim rule to fall clears it (#9586, dungeon-claims.ts).
+    try { globalThis.__thornswoodDungeonClaims.onDeath(actorId); }
+    catch (eClaims) { log('a dungeon\'s clear could not be counted:', String(eClaims)); }
     // The last one standing in a tier 5 place clears it (#8111, legends.ts).
     try {
       var legends = globalThis.__thornswoodLegends;

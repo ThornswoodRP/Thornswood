@@ -98,6 +98,7 @@ function world() {
     require: name => name === 'fs' ? fakeFs : require(name),
     notify() {}, say() {}, log() {}, guard: (name, fn) => fn,
     setInterval: () => 1, clearInterval() {}, BENCH_BY_BASE: {},
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodOffices: pid => pid === 501 ? { steward: ['riften'] } : {},
     __thornswoodEmbassy: { holds: building => building === EMBASSY, CLAIM_REFUSED: 'Reserved embassy' }
   };

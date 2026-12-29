@@ -17,7 +17,7 @@
     F  a chest filled again after the city is free is left alone
     G  a register that cannot be written takes nothing
     H  a chest that cannot be read is left alone, and its owner is told
-    I  an inn's cellar and porch go with the inn, a chest across the street
+    I  an inn's cellar and yard go with the inn, a chest past the yard
        does not, and one given back before a stop is not taken as well
 
   Read only, apart from its temp folders, which it removes.
@@ -179,7 +179,7 @@ yes('H1 the chest that could not be read keeps its things, the other is taken', 
 yes('H2 and Brenna is told to ask staff about it', /Not every chest in Lod.s House, Falkreath could be read/.test((h.notices(h.BRENNA)[0] || {}).text));
 h.w.done();
 
-// ---------------- I. what goes with a house: its cellar and its porch --
+// ---------------- I. what goes with a house: its cellar and its yard --
 // Winterhold's inn: a cellar behind it, whose only door goes up into the inn, and a street door.
 const HEARTH = '13814:Skyrim.esm', CELLAR = '5d01d:Skyrim.esm', STREET = [150000, 0, 0];
 const i = world('10494-cellar'), iw = i.w, INN_FELL = 'held-winterhold';
@@ -189,7 +189,7 @@ iw.ref(iw.idOf('5d58a:Skyrim.esm'), { base: DOOR_BASE, cell: HEARTH, pos: [500, 
 iw.ref(iw.idOf('5d044:Skyrim.esm'), { base: DOOR_BASE, cell: CELLAR, pos: [6000, 0, 0] });
 const put = (id, cell, pos, count) => iw.ref(iw.idOf(id + ':Skyrim.esm'), { base: CHEST_BASE, cell: cell, pos: pos, inventory: { entries: [{ baseId: IRON, count: count }] } });
 const inn = { room: put('d0011', HEARTH, [100, 0, 0], 2), cellar: put('d0012', CELLAR, [6100, 0, 0], 3), back: put('d0013', HEARTH, [900, 0, 0], 4),
-  porch: put('d0014', TAMRIEL, [150200, 100, 20], 5), across: put('d0015', TAMRIEL, [150000, 2000, 0], 6) };
+  porch: put('d0014', TAMRIEL, [150200, 100, 20], 5), across: put('d0015', TAMRIEL, [150000, 3000, 0], 6) };
 const reg = iw.readPrivate('property.json');
 reg.claims = { [HEARTH]: { by: 1000, name: 'Brenna', at: Date.now(), touched: Date.now() } }; reg.storage = {};
 iw.writePrivate('property.json', reg);
@@ -198,14 +198,25 @@ const standing = iw.readPrivate('property.json'), innChests = Object.values(inn)
 const fall = () => { iw.say(i.ADMIN, '/staffworld worldevents switch ' + encodeURIComponent(JSON.stringify([i.events().view().revision, INN_FELL, true]))); iw.run(5000); };
 fall();
 const counts = () => i.lost().rows.reduce((out, r) => out.concat(r.chests.map(x => x.entries.reduce((n, y) => n + y.count, 0))), []).sort().join(' ');
-yes('I1 the inn\'s own chests, the cellar\'s and the porch\'s are taken and written down (' + counts() + ')',
+yes('I1 the inn\'s own chests, the cellar\'s and the yard\'s are taken and written down (' + counts() + ')',
   counts() === '2 3 4 5' && [inn.room, inn.cellar, inn.back, inn.porch].every(id => i.items(id) === 0));
-yes('I2 the chest across the street is left', i.items(inn.across) === 6);
+yes('I2 the chest past the yard is left', i.items(inn.across) === 6);
 yes('I3 every room could be looked through', i.lost().rows.length === 1 && i.lost().rows[0].unread === false);
 // The same fall, stopped before it was written, with the inn's back chest given back to somebody just before and not kept empty.
 standing.emptied = { 'd0013:Skyrim.esm': 'given-back' };
 iw.writePrivate('property.json', standing);
 innChests.forEach((id, n) => { const row = iw.row(id); Object.keys(row).forEach(k => delete row[k]); Object.assign(row, JSON.parse(wasIn[n])); });
 yes('I4 the next start takes, and not what was given back already (' + (i.boot() && counts()) + ')', counts() === '2 3 5' && i.items(inn.back) === 0);
-yes('I5 no handler threw in any of it', iw.faults.length === 0);
+// Aldis lost storage in the inn's yard. While somebody holds the inn, that chest is the inn's.
+iw.say(i.ADMIN, '/staffworld worldevents switch ' + encodeURIComponent(JSON.stringify([i.events().view().revision, INN_FELL, false]))); iw.run(5000);
+const yard = iw.readPrivate('property.json');
+yard.lost.rows.push({ n: 90, kind: 'storage', id: 'd0014:Skyrim.esm', by: 1001, who: 'Aldis', label: 'Storage in the yard', at: Date.now(), event: INN_FELL, chests: [],
+  claim: { by: 1001, name: 'Aldis', at: Date.now(), touched: Date.now(), cell: TAMRIEL, label: 'Storage in the yard' } });
+yard.claims[HEARTH] = { by: 1000, name: 'Brenna', at: Date.now(), touched: Date.now() };
+iw.writePrivate('property.json', yard);
+i.boot();
+i.staff({ do: 'open', page: 'claims', pick: { kind: 'lost', id: '90' } });
+const refusedYard = i.staff({ do: 'returnlost', id: '90' });
+yes('I5 storage in the yard of a house somebody holds is not given back over them (' + (refusedYard.said || {}).text + ')', /Brenna holds it now/.test((refusedYard.said || {}).text) && i.P().staff.storage().length === 0);
+yes('I6 no handler threw in any of it', iw.faults.length === 0);
 t.done(iw);

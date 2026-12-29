@@ -305,14 +305,24 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   silent('Evict asks first', /What is inside stays/, function () { press('Evict'); });
   sends('and then names the building', '/evict a:S', function () { sure(); });
   type('Weekly rent in gold', 'lots'); silent('a rent that is not a whole number of gold is not sent', /whole number of gold/, function () { press('Set Rent'); });
-  type('Weekly rent in gold', '45'); sends('Set rent', '/rent building a:S 45', function () { press('Set Rent'); });
-  sends('No rent', '/rent building a:S -', function () { press('No Rent'); });
+  type('Weekly rent in gold', '45'); sends('Set Rent', '/rent building a:S 45', function () { press('Set Rent'); });
+  sends('No Rent', '/rent building a:S -', function () { press('No Rent'); });
   press('Rent Paid'); asked().querySelector('input').value = 'some'; silent('gold handed over is a whole number', /whole number above 0/, function () { asked().querySelector('.primary').click(); });
   menu.setOffice(copy(S)); if (asked()) asked().querySelector('button:not(.primary)').click();
   press('Rent Paid'); yes('it starts at all that is owed', asked().querySelector('input').value === '50');
   asked().querySelector('input').value = '30'; sends('Rent paid sends who paid and how much', '/rent building a:S paid 5 30', function () { asked().querySelector('.primary').click(); });
   all('tr').filter(function (r) { return /Severio Pelagia/.test(r.textContent); })[0].click();
-  sends('a free building is given to somebody in the world', '/office grant 7 d:S', function () { inRow('Imani Saadia', 'Give'); sure(); });
+  sends('a free building is given to somebody near', '/office grant 7 d:S', function () { press('Give'); Array.from(asked().querySelectorAll('tr')).filter(function (r) { return /Imani Saadia/.test(r.textContent); })[0].click(); sure(); });
+  all('tr').filter(function (r) { return /The Drunken Huntsman/.test(r.textContent); })[0].click();
+  press('Give'); yes('whoever holds it is not on the list, and has it taken from them', !/Imani Saadia/.test(asked().querySelector('table').textContent) && /Imani Saadia loses it/.test(asked().textContent));
+  asked().querySelector('button:not(.primary)').click();
+  sends('it is taken back', '/office take b:S', function () { press('Take Back'); sure(); });
+  function claimOf() { return all('button').filter(function (b) { return b.textContent === 'Claim'; })[0]; }
+  all('tr').filter(function (r) { return /Hall of the Dead/.test(r.textContent); })[0].click();
+  yes('what only the Steward claims is listed, and not claimed away from its doors', claimOf().disabled && /Stand at one of its doors to claim it/.test(text()));
+  var at = copy(S); at.buildings.filter(function (b) { return b.id === 'e:S'; })[0].near = true; menu.setOffice(at);
+  sends('at its door it is', '/office take e:S', function () { claimOf().click(); sure(); });
+  menu.setOffice(copy(S));
   all('tr').filter(function (r) { return /Stall 1,/.test(r.textContent); })[0].click();
   type('Weekly rent in gold', '20'); sends('a stall\'s rent is the stall\'s own line', '/stall rentby st1 20', function () { press('Set Rent'); });
   sends('and so is ending its claim', '/stall endby st1', function () { press('End the Claim'); sure(); });

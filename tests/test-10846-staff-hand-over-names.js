@@ -9,7 +9,7 @@
   Strangers stay strangers (#7476, #7722, #10846): a handover is not a way to learn
   whose a place was, or whose it is now.
 
-  The real staffAssign, staffStorageAssign, nameToHolder and tellPid of the property block,
+  The real staffAssign, handOver, staffStorageAssign, nameToHolder and tellPid of the property block,
   and the real assign action of the staff People page, lifted out of
   game/gamemode.js and run over a pretend world. Read only.
 */
@@ -45,11 +45,11 @@ function fn(src, name) {
   if (/\}\s*$/.test(src.slice(a + 1, one)) && src.slice(a + 1, one).split('{').length === src.slice(a + 1, one).split('}').length) { return src.slice(a + 1, one + 1); }
   return b < 0 ? null : src.slice(a + 1, b + 4);
 }
-const lifted = prop ? ['staffAssign', 'staffStorageAssign', 'tellPid', 'nameToHolder'].map(function (n) { return fn(prop, n); }) : [];
+const lifted = prop ? ['staffAssign', 'handOver', 'staffStorageAssign', 'tellPid', 'nameToHolder'].map(function (n) { return fn(prop, n); }) : [];
 const assign = people ? slice(people, '    assign: { needs: \'claims\'', '\n    } },') : null;
-yes('staffAssign, staffStorageAssign, tellPid and nameToHolder are in the property block, once', lifted.length === 4 && lifted.every(Boolean));
+yes('staffAssign, handOver, staffStorageAssign, tellPid and nameToHolder are in the property block, once', lifted.length === 5 && lifted.every(Boolean));
 yes('the assign action is on the staff People page', !!assign);
-if (!(lifted.length === 4 && lifted.every(Boolean) && assign)) { done(); return; }
+if (!(lifted.length === 5 && lifted.every(Boolean) && assign)) { done(); return; }
 
 // Ann held Breezehome, a barrel and a farm; staff hand each to Bo.
 const ANN = { a: 0xff000101, pid: 101, name: 'Ann Real' };
@@ -78,7 +78,7 @@ function run(friends) {
     onlineActorOf: function (pid) { const p = byPid(pid); return p ? p.a : 0; },
     isStewardsClaim: function () { return false; }, stewardsStorage: function () { return false; },
     personName: function (a) { return byActor(a).name; },
-    keepOwed: function () { }, upkeepUntil: function () { return 0; }, save: function () { return true; },
+    keepOwed: function () { }, hallMoved: function () { }, houseTakesStorage: function () { }, upkeepUntil: function () { return 0; }, save: function () { return true; },
     pushAll: function () { }, giveDeed: function () { return true; }, issueMaster: function () { return 0; },
     nameOf: function (b) { return b === 'breezehome' ? 'Breezehome' : b; }, masterHandedLine: function () { return ''; },
     settleWhere: function () { return 'Whiterun'; }, ownStorageOf: function () { return []; },

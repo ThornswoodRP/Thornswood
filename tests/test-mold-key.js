@@ -562,6 +562,8 @@ const PIECES_GM = {
   placeOf: liftFrom(gm, 'function placeOf(building) {', '  '),
   holdOfBuilding: liftFrom(gm, 'function holdOfBuilding(building) {', '  '),
   buildingOf: liftFrom(gm, 'function buildingOf(doorDesc) {', '  '),
+  // No place here has a claim rule (#9586).
+  cleared: liftLine(gm, 'function cleared() {'),
   blankMoldsExist: liftFrom(gm, 'function blankMoldsExist() {', '  '),
   takeBlankMold: liftFrom(gm, 'function takeBlankMold(actorId) {', '  '),
   holderNearby: liftFrom(gm, 'function holderNearby(actorId, building, held) {', '  '),
@@ -717,7 +719,7 @@ function boot(E, claims, smiths) {
     // A house the hold table does not name, so its labels are its name alone (#3899).
     'var BUILDING_HOLD = {}; var HOLD_TOWN = {}; var LABEL_NO = {};',
     'function lapseDays() { return 14; }',
-    "function nobodysPlace() { return ''; }",
+    "function nobodysPlace() { return ''; }", require('./no-hold-places')(gm),
     'function save() {}',
     'function pushAll() {}',
     'function plog() {}',
@@ -726,8 +728,8 @@ function boot(E, claims, smiths) {
   ];
   for (const k in PIECES_GM) { body.push(PIECES_GM[k]); }
   body.push('return { moldHere: moldHere, mold: mold };');
-  const api = new Function('mp', 'claims', 'smiths', 'globalThis', body.join('\n'))(
-    E.mp, claims, smiths || [], {__thornswoodMerchantTrade:E.native.merchants});
+  const api = new Function('mp', 'claims', 'smiths', 'globalThis', 'g', body.join('\n'))(
+    E.mp, claims, smiths || [], {__thornswoodMerchantTrade:E.native.merchants}, {__thornswoodDungeonClaims:require('./no-claim-rules')});
   api.say = function (p, word, arg) {
     const told = {};
     const to = function (pid, m) { (told[pid] = told[pid] || []).push(m); };

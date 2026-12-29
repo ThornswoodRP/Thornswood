@@ -174,10 +174,10 @@
   function isUp(id) {
     try { return mp.get(Number(id), 'isDead') !== true && mp.get(Number(id), 'isDisabled') !== true; } catch (e) { return false; }
   }
-  function anyUp(rooms, boss) {
+  function anyUp(rooms, boss, but) {
     return Object.keys(extras.made).some(function (id) {
       var x = extras.made[id];
-      return rooms[x.room] && (!boss || x.boss) && isUp(id);
+      return Number(id) !== but && rooms[x.room] && (!boss || x.boss) && isUp(id);
     });
   }
   function make(key, row) {
@@ -253,6 +253,8 @@
       begin(place, may[Math.floor(Math.random() * may.length)], week);
     });
   }
+  /* Whether somebody holds the place (#9586, dungeon-claims.ts). */
+  function isHeld(place) { return Object.keys(place.rooms).some(g.__thornswoodDungeonClaims.heldRoom); }
   /* What the tier table says of a place: quiet, or solo. */
   function set(place, word) {
     return (loot().TIER_PLACES || []).some(function (p) { return p[word] && p.cells.some(function (c) { return place.rooms[lower(c)]; }); });
@@ -269,6 +271,8 @@
       // The place is in this release no more.
       if (!place) { sendAway(key); delete omens[key]; darkNow = null; save(); return; }
       if (o.week && o.week !== weekOf(now) && !r.inside(key)) { end(place); return; }
+      // Somebody claimed it (dungeon-claims.ts): it is theirs now, with its light and nothing that fights.
+      if (isHeld(place)) { end(place); return; }
       if (!seen[key]) { seen[key] = true; if (o.what === 'swarm') weakenAll(place, true); }
       if (o.what === 'dark') return;
       var on = r.state(key).active && !r.isShut(key);
@@ -386,6 +390,7 @@
       end(place);
       return 'The omen over ' + name + ' is gone.';
     }
+    if (isHeld(place)) throw new Error('Somebody holds ' + name + ', so it takes no omen until the claim ends.');
     if (fits(place).indexOf(what) < 0) throw new Error('That omen does not fit ' + name + '.');
     if (omens[key]) end(place);
     begin(place, what, 0);
@@ -404,8 +409,10 @@
     isExtra: function (id) { return !!extraOf(id); },
     bossOf: function (id) { var x = extraOf(id); return !!x && x.boss; },
     bodySeconds: function (id) { var x = extraOf(id); return x ? x.minutes * 60 : 0; },
-    /* Whether a second one still stands in these rooms, or a second boss in this one. */
-    standing: function (rooms) { return anyUp(rooms, false); },
+    /* The room a second one is of, '' for anybody else. */
+    roomOf: function (id) { var x = extraOf(id); return x ? x.room : ''; },
+    /* Whether a second one still stands in these rooms, but for the one falling now, or a second boss in this one. */
+    standing: function (rooms, falling) { return anyUp(rooms, false, falling === undefined ? 0 : Number(falling) >>> 0); },
     bossStanding: function (cell) { var rooms = {}; rooms[lower(cell)] = true; return anyUp(rooms, true); },
     /* removeSpawned took an actor out: its id can be another's next. */
     forget: function (id) { delete extras.made[Number(id) >>> 0]; },

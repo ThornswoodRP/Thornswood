@@ -1464,7 +1464,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
 
   /* The panel's words. Answers a line for the chat, or ''. */
   function command(parts, actorId, profileId, cmd) {
-    // From the hold's list on the Steward's Door page in the Esc menu, wherever they stand: its rent, and who has it.
+    // From the hold's list on the Steward's Places page in the Esc menu, wherever they stand: its rent, and who has it.
     if (Array.isArray(parts) && (parts[1]==='rentby'||parts[1]==='giveby')) {
       var named=String(parts[2]||''), number=Number(parts[3]);
       if(parts.length!==4 || !Object.prototype.hasOwnProperty.call(stalls,named))return 'No such stall.';
@@ -1475,7 +1475,9 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
           change(function (next) { next.rents[named] = number; });
         } else {
           var them=(mp.get(0,'onlinePlayers')||[]).filter(function(a){return profileOf(a)===number;})[0];
-          if(!them||!number)return 'Pick somebody in the world.';
+          if(!them||!number)return 'Pick somebody near you.';
+          // Whoever is given a stall is there with the Steward, as for any other place (#9586).
+          if(!g.__thornswoodSocial.together(actorId,them))return nameOfActor(them)+' is not near you. Whoever you give a stall to has to be there with you.';
           change(function (next) { BOOK.claim(next, stalls[named], { actor: them, profile: number }, Date.now(), nameOfActor(actorId)); });
         }
         var redraw=g.__thornswoodCharacter;if(redraw&&redraw.stateOf&&redraw.writeState)redraw.writeState(actorId,redraw.stateOf(actorId),true);
@@ -1539,6 +1541,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         var resolver = g.__thornswoodStaff;
         var person = resolver && resolver.find ? resolver.find(w.name) : null;
         if (!person || !person.actorId || !person.pid || profileOf(person.actorId) !== person.pid) { throw new Error('No unique character by that name is here.'); }
+        if (!g.__thornswoodSocial.together(actorId, person.actorId)) { throw new Error(nameOfActor(person.actorId) + ' is not near you. Whoever you give a stall to has to be there with you.'); }
         change(function (next) { BOOK.claim(next, stalls[s.id], { actor: person.actorId, profile: person.pid }, Date.now(),nameOfActor(actorId)); });
         said = 'The stall was given to ' + nameOfActor(person.actorId) + '.';
       } else if (w.verb === 'rent') {
@@ -1598,7 +1601,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
           at:W&&W.spotOf?W.spotOf(st.world,st.pos,st.place):null,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due};
       }).filter(Boolean);
     },
-    /* Every stall of one hold, for its Steward's Door page. */
+    /* Every stall of one hold, for its Steward's Places page. */
     ofHold: function(hold) {
       return Object.keys(stalls).filter(function(id){return stalls[id].hold===hold;}).map(function(id){
         var k=BOOK.keeperOf(state,id),row=state.stalls[id];

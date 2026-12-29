@@ -255,6 +255,7 @@ function doorWorld() {
     BUILDING_NAME: { [OPEN_ROOM]: 'Forelhost', [WAIT_ROOM]: 'Volskygge', [DONE_ROOM]: 'Labyrinthian' }
   };
   box.globalThis = box;
+  box.__thornswoodDungeonClaims = require('../../tests/no-claim-rules');
   box.__thornswoodDungeonLoot = {
     tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [WAIT_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
     TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }
