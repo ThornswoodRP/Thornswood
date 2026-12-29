@@ -451,6 +451,17 @@ shield. The numbers are in the Dev server log, one line a blow (`weapon hit`,
 and `weapon hit refused as too fast`), by their time. The task names begin
 with the issue and name the weapon, so one that fails leaves the others.
 
+## Archers
+
+`archers.json` is the check for #10192. It is not added to any automatic
+run, and runs only on a tick on the shared game card. Outside Morthal it
+spawns a bandit with a bow and a dagger, then a skeleton with only a bow.
+The character stands 300 units off for sixteen seconds and right beside it
+for twelve, and strikes neither. Both are expected to shoot from a distance;
+up close the bandit takes its dagger and the skeleton goes on shooting. The
+Dev server log has each arrow and blow that hits (`weapon hit`), by its time,
+and the server's own line in thornswood.log counts the shots.
+
 ## A throne's camera
 
 `throne-camera.json` is the one #7468 reading Patrick asked for (29 Nov,
