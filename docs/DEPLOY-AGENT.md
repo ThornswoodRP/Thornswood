@@ -694,6 +694,12 @@ one drops it from the queue.
   box keeps the build. A 403 creating the draft stays in the log. It ends
   the Deployment in error unless a fresh check confirms the merge left
   the queue. No other upload error gets that exception (#10693).
+- If the queue drops a merge before or during the build, the agent's
+  `inactive` status explains why. `Wait-Deployment.ps1 -Queued` returns 2
+  and `queue-content.yml` sends that reason to the gate in `refused.txt`
+  without asking for a draft. GitHub can also add a blank `inactive`
+  status when a later build succeeds. If it immediately follows a success,
+  the workflow still fetches and checks that merge's draft (#11034).
 - Once the merge is on main, its release takes that build when the key is the
   same (Patrick's A on #7624, 27 Dec 2026). The release asks for main's
   build as ever, and `Build-Content -Server dev`, finding none kept for main,

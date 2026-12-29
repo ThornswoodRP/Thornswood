@@ -1,7 +1,7 @@
 <#
   Wait-Deployment.ps1
 
-      pwsh scripts/release/Wait-Deployment.ps1 -Repo ThornswoodRP/Thornswood -Id 7648693742 [-Id ...] [-Minutes 15] [-Tried]
+      pwsh scripts/release/Wait-Deployment.ps1 -Repo ThornswoodRP/Thornswood -Id 7648693742 [-Id ...] [-Minutes 15] [-Tried | -Queued]
 
   A release counts as shipped only when the box says it is running it. Holds
   each Deployment named to the box deploy agent's status on it, and ends 0
@@ -13,6 +13,11 @@
   With -Tried, "inactive" ends 1 as well: a Deployment to Trial asks whether a
   Release passed on a copy of dev before it is published (#10109), and one the
   agent passed over for a newer was never tried.
+
+  With -Queued, wait for one merge's content build. A dropped merge ends
+  2 so queue-content.yml can pass the agent's reason to the gate and skip
+  the draft lookup. GitHub also adds a blank inactive after success when
+  another build succeeds. That earlier build still needs its draft (#11034).
 
   WHY (9 Nov 2026). promote-main.yml made a Deployment to Main and finished
   green, and so did merge-release.yml with its Deployment to Dev, whatever the
@@ -33,19 +38,36 @@ param(
     [Parameter(Mandatory = $true)][long[]]$Id,
     [int]$Minutes = 15,
     [int]$EverySeconds = 15,
-    [switch]$Tried
+    [switch]$Tried,
+    [switch]$Queued
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Queued -and ($Tried -or $Id.Count -ne 1)) { throw '-Queued takes one Deployment and cannot be used with -Tried' }
 
-# The newest status on a Deployment, by the agent or anybody: $null while
-# there is none. GitHub lists statuses newest first.
+# GitHub lists statuses newest first. Read both in one request for a queued
+# build so a change between reads cannot pair unrelated answers.
 function Get-DeploymentState([string]$Repo, [long]$Id) {
-    $raw = gh api "repos/$Repo/deployments/$Id/statuses?per_page=1"
-    if ($LASTEXITCODE -ne 0) { throw "GitHub would not list the statuses of deployment $Id" }
-    $list = @(($raw -join "`n") | ConvertFrom-Json)
-    if ($list.Count -eq 0 -or $null -eq $list[0]) { return $null }
-    return [pscustomobject]@{ State = [string]$list[0].state; Description = [string]$list[0].description; By = [string]$list[0].creator.login }
+    $limit = if ($Queued) { 2 } else { 1 }
+    try {
+        $raw = gh api "repos/$Repo/deployments/$Id/statuses?per_page=$limit" 2>$null
+        $body = $raw -join "`n"
+        if ($LASTEXITCODE -ne 0 -or $body -notmatch '^\s*\[') { throw 'No status list' }
+        $list = @($body | ConvertFrom-Json)
+        if ($list.Count -eq 0) { return $null }
+        $latest = $list[0]
+        if (!$latest.state) { throw 'No state' }
+    } catch {
+        # The queue passes this on in an artifact. Never copy an API error
+        # body, gh's stderr or a JSON parser's excerpt into it.
+        Write-Host "::error::deployment ${Id}: could not read the status from GitHub"
+        exit 1
+    }
+    if ($Queued -and $latest.state -eq 'inactive' -and [string]::IsNullOrWhiteSpace($latest.description) -and
+        $list.Count -gt 1 -and $list[1].state -in 'success', 'failure', 'error') {
+        $latest = $list[1]
+    }
+    return [pscustomobject]@{ State = [string]$latest.state; Description = [string]$latest.description; By = [string]$latest.creator.login }
 }
 
 $until = (Get-Date).AddMinutes($Minutes)
@@ -59,6 +81,10 @@ while ($left.Count -gt 0) {
         [void]$left.Remove($d)
         switch ($s.State) {
             'success'  { Write-Host "deployment ${d}: success by $($s.By): $($s.Description)" }
+            { $_ -eq 'inactive' -and $Queued } {
+                Write-Host "deployment ${d}: inactive by $($s.By): $($s.Description)"
+                exit 2
+            }
             { $_ -eq 'inactive' -and $Tried } { $bad++; Write-Host "::error::deployment ${d}: inactive by $($s.By), so it was never tried: $($s.Description)"; break }
             'inactive' { Write-Host "deployment ${d}: inactive by $($s.By), a newer one of its environment was applied instead: $($s.Description)" }
             default    { $bad++; Write-Host "::error::deployment ${d}: $($s.State) by $($s.By): $($s.Description)" }

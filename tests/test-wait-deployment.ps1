@@ -161,17 +161,23 @@ foreach ($reason in @('not built: the merge queue no longer holds 9657569e8b70, 
 $built = Status success 'built the queued merge'
 $auto = Status inactive ''
 $result = QueueResult $auto $built
-Yes '   a blank auto-inactivation after success still requires the draft' ($result.Took -eq 1 -and $result.Why -match 'no whole draft')
+Yes '   a blank auto-inactivation after success still requires the draft' (
+    $result.Took -eq 1 -and $result.Why -match 'no whole draft' -and $result.Log -match 'deployment 42: success')
+$result = QueueResult (Status inactive 'the queue let go of this merge') $built
+Yes '   an explicit release still wins over an older success' ($result.Took -eq 0 -and $result.Why.Contains('the queue let go of this merge'))
 $result = QueueResult $built
 Yes '   a current success still fails the gate on a missing draft' ($result.Took -eq 1 -and $result.Why -match 'taking the build failed.*no whole draft')
 $result = QueueResult $auto
 Yes '   a blank inactive without a success does not authorize a take' ($result.Took -eq 0 -and $result.Why -match 'inactive')
 $result = QueueResult (Status failure 'not built: Build-Content ended with exit 1') $built
 Yes '   an actual failure stays a failure even with an earlier success' ($result.Took -eq 0 -and $result.Why -match 'failed\. deployment 42: failure.*not built')
+$result = QueueResult $auto (Status error 'not built: the input is missing')
+Yes '   a blank inactive cannot hide an earlier error' ($result.Took -eq 0 -and $result.Why -match 'deployment 42: error.*input is missing')
 foreach ($fault in 'API error', 'bad JSON') {
     $result = QueueResult $fault
     Yes "   a failed status read refuses the build without copying the response ($fault)" (
-        $result.Took -eq 0 -and $result.Why -match 'deployment 42' -and ($result.Log + $result.Why) -notmatch 'private response')
+        $result.Took -eq 0 -and $result.Why -match 'deployment 42' -and $result.Why -notmatch 'failed\.' -and
+        ($result.Log + $result.Why) -notmatch 'private response')
 }
 Remove-Item -LiteralPath $stepOut -Recurse -Force -ErrorAction SilentlyContinue
 
