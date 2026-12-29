@@ -141,6 +141,7 @@ try {
         @('string booleans', '"npcEnabled":false', '"npcEnabled":"false"'),
         @('string ports', '7901', '"7901"'),
         @('zero ports', '7901', '0'),
+        @('Main voice port', '7901', '7778'),
         @('fractional ports', '7901', '10.5'),
         @('out of range ports', '7901', '65536'),
         @('more visitors than seats', ':20,', ':25,'),

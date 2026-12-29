@@ -59,6 +59,7 @@ public sealed partial class AgentTests
     [InlineData("\"npcEnabled\":false", "\"npcEnabled\":null")]
     [InlineData("\"npcEnabled\":false", "\"npcEnabled\":false,\"npcEnabled\":false")]
     [InlineData("7901", "0")]
+    [InlineData("7901", "7778")]
     [InlineData("7901", "65536")]
     [InlineData("7901", "12.5")]
     [InlineData("7901", "\"7901\"")]
@@ -82,6 +83,46 @@ public sealed partial class AgentTests
     }
 
     [Theory]
+    [InlineData(7901, 7901, false)]
+    [InlineData(7778, 7789, false)]
+    [InlineData(7778, 7901, true)]
+    public async Task CheckTheVoiceServicesEvenWhenNoRestartIsNeeded(int mainPort, int devPort, bool valid)
+    {
+        var (a, gh, s, server, cfg) = Make();
+        cfg.Environments["main"] = Config.DefaultMain();
+        var main = cfg.Environments["main"].Voice = Config.DefaultMainVoice();
+        var dev = cfg.Environments["dev"].Voice = Config.DefaultDevVoice();
+        main.Health = $"http://127.0.0.1:{mainPort}/health";
+        dev.Health = $"http://localhost:{devPort}/health";
+        MatchRecord(s);
+        var before = s.Read(ServerOrder.Settings);
+        SettingsRelease(gh, DevRecord);
+        var result = await a.ApplyRelease("dev", "build-1", Commit, "settings", said.Add, (_, _) => { }, default);
+        Assert.Equal(valid ? "success" : "failure", result.State);
+        Assert.Equal(valid ? "// new gamemode\n" : "// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.Equal(before, s.Read(ServerOrder.Settings));
+        Assert.Equal(0, ((FakeControl)server.Control).Stops);
+    }
+
+    [Theory]
+    [InlineData("main")]
+    [InlineData(null)]
+    public async Task AnOtherwiseCurrentDevRecordRepairsTheLoginPassAudience(string? old)
+    {
+        var (a, gh, s, server, _) = Make();
+        MatchRecord(s);
+        var settings = JsonNode.Parse(s.Read(ServerOrder.Settings))!.AsObject();
+        if (old == null) settings.Remove("thornswoodServer");
+        else settings["thornswoodServer"] = old;
+        File.WriteAllText(Path.Combine(s.Root, ServerOrder.Settings), settings.ToJsonString());
+        SettingsRelease(gh, DevRecord);
+        var result = await a.ApplyRelease("dev", "build-1", Commit, "settings", said.Add, (_, _) => { }, default);
+        Assert.Equal("success", result.State);
+        Assert.Equal("dev", JsonNode.Parse(s.Read(ServerOrder.Settings))!["thornswoodServer"]!.GetValue<string>());
+        Assert.Equal(1, ((FakeControl)server.Control).Starts);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task DevSettingsUseTheTrialAndOneSwapIncludingAnyScriptChanges(bool repairScripts)
@@ -90,8 +131,11 @@ public sealed partial class AgentTests
         var (files, build) = Build(ForkA);
         Install(s, files, build);
         var original = JsonNode.Parse(s.Read(ServerOrder.Settings))!.AsObject();
-        original["npcSettings"] = new JsonObject { ["default"] = false };
+        original["npcSettings"] = new JsonObject { ["default"] = new JsonObject { ["spawnInExterior"] = false } };
+        if (repairScripts) original["thornswoodServer"] = "main";
+        else original.Remove("thornswoodServer");
         var expected = original.DeepClone().AsObject();
+        expected["thornswoodServer"] = "dev";
         if (repairScripts) original.Remove(ServerScripts.Setting);
         var before = original.ToJsonString();
         File.WriteAllText(Path.Combine(s.Root, ServerOrder.Settings), before);
@@ -108,6 +152,7 @@ public sealed partial class AgentTests
             if (key is not ("thornswoodRequirePass" or "thornswoodVoicePort"))
                 Assert.True(JsonNode.DeepEquals(value, trial[key]), key);
         }
+        Assert.Equal("dev", trial["thornswoodServer"]!.GetValue<string>());
         Assert.False(trial["thornswoodRequirePass"]!.GetValue<bool>());
         Assert.NotEqual(7901, trial["thornswoodVoicePort"]!.GetValue<int>());
         Assert.NotEqual(7901, trial["port"]!.GetValue<int>());
