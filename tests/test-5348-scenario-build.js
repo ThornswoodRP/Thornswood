@@ -91,4 +91,24 @@ for (const stale of [false, true]) {
     assert.equal(standIn.npcCatalogue().population.mark, 'current');
   });
 }
+
+check('overriding a linked table changes only the scenario world', false, ({ standIn, joined }) => {
+  const game = path.dirname(joined);
+  const tables = path.join(game, 'gamemode-tables');
+  const scenario = path.join(game, 'scenario');
+  const gm = path.join(scenario, 'gamemode.js');
+  fs.mkdirSync(scenario);
+  fs.writeFileSync(gm, standIn.builtGamemode());
+  fs.writeFileSync(path.join(tables, 'OTHER.json'), '{"kept":true}');
+  fs.symlinkSync(tables, path.join(scenario, 'gamemode-tables'), process.platform === 'win32' ? 'junction' : 'dir');
+  const w = standIn.world({ gm, loadOrder: ['Skyrim.esm'], settings: { thornswoodServer: 'scenario' },
+    tables: { FIXTURE: { mark: 'local' } } });
+  try {
+    assert.ok(w.boot(), w.loadError());
+    const local = path.join(w.dir, 'gamemode-tables');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(local, 'FIXTURE.json'), 'utf8')), { mark: 'local' });
+    assert.equal(fs.readFileSync(path.join(local, 'OTHER.json'), 'utf8'), '{"kept":true}');
+    assert.equal(fs.readFileSync(path.join(tables, 'FIXTURE.json'), 'utf8'), '{}');
+  } finally { w.done(); }
+});
 console.log(passed + ' passed, 0 failed');
