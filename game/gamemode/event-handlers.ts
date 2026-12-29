@@ -9,6 +9,27 @@ ensureProperties();
 startChargenTimer();
 
 /*
+  The engine clears native registrations but keeps mp across reloads. Two
+  parts wrap the same equipment event, each holding the other one's last
+  callback and, through it, the previous load's tables (#9718). Unwrap
+  our layers once before either part registers. Stop at any other handler.
+  Walk the whole chain for a server that has already reloaded several times.
+*/
+(function () {
+  let handler = mp.onEquipItemAttempt;
+  while (typeof handler === 'function') {
+    if (Object.prototype.hasOwnProperty.call(handler, '__thornswoodCuffsHeld')) {
+      handler = handler.__thornswoodCuffsHeld;
+    } else if (Object.prototype.hasOwnProperty.call(handler, '__thornswoodStrengthHeld')) {
+      handler = handler.__thornswoodStrengthHeld;
+    } else {
+      break;
+    }
+  }
+  if (handler !== mp.onEquipItemAttempt) mp.onEquipItemAttempt = handler;
+})();
+
+/*
   HOW MANY PIECES ONE KILL IS WORTH TO A WARRIOR (#1386).
 
   docs/systems/professions/warrior.md, "How much one kill is worth": a chicken

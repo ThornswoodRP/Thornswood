@@ -1602,7 +1602,11 @@ function world(opts) {
       queue.push(t);
       return t;
     }
-    function clear(t) { timers.delete(t); }
+    function clear(t) {
+      // Like Node, drop the callback now. The queue can keep its slot for
+      // hours of simulated time, long past the reload that cancelled it.
+      if (timers.delete(t)) t.fn = null;
+    }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
     // Give the gamemode its own ordinary global object. Over the two
     // days of #7738 the same timers read globals millions of times. Going
