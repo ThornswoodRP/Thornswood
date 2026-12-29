@@ -53,7 +53,7 @@ const ids = {
   'The geode': ['geode', 'Geode'],
   'A wolf': ['wolf', 'White River Watch wolf'], 'A sabre cat': ['sabre', 'Lost Knife sabre cat'],
   'The camp': ['camp', 'Halted Stream bandits'], 'A bear': ['bear', 'Pinepeak bear'],
-  'The barrow': ['barrow', 'Bleak Falls draugr'], 'A giant': ['giant', 'Bleakwind giants']
+  'The barrow': ['barrow', 'Bleak Falls draugr'], 'A giant': ['giant', 'Guldun Rock giants']
 };
 const retrievals = { 'The satchel': 'Satchel', 'The ledger': 'Ledger', 'The signet': 'Signet', 'The locket': 'Locket',
   'The case': 'Case', 'The dispatch': 'Dispatch', 'The seal': 'Seal' };
