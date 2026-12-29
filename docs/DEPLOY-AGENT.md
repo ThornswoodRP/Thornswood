@@ -604,7 +604,12 @@ release runs on GitHub, which has no game data, so it takes them from a
 - A Deployment to **Content** carries `{"content": "<key>", "server": "dev"}`.
   The agent asks the gate for `Build-Content -Server dev`, which builds main
   as it is, or takes the kept build with the same inputs, the merge queue's
-  included ("A merge the queue holds", below). It holds the kept
+  included ("A merge the queue holds", below). Before building or taking
+  a kept build, it checks the collection plugins the recorded order loads
+  against the revision's file sizes and SHA-256 hashes (#9605). If one is
+  missing or has changed, the box fetches that revision through Nexus-Run.
+  If the replacement fails the same checks, the build stops before queue
+  promotion or reuse. A good store needs no fetch. The agent holds the kept
   build in `C:\Thornswood-ContentBuilds\<server>\<key>` to its
   `build.json`, zips it the same way every time, and puts it up. A draft
   already up whole is left as it is, and one cut short is taken down and

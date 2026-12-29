@@ -197,8 +197,10 @@ function Invoke-ThornswoodCollectionFetch($Work, $Head, $Repo) {
     Put 'records/load-order.json' $loadOrder
     Put 'records/collection.json' '{"collection":"abc","revision":3,"plugins":[{"name":"A.esm","master":true},{"name":"B.esp","master":false},{"name":"Off.esp","master":false,"enabled":false}]}'
     $game = @{}
-    foreach ($name in 'Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm') { $game["Data\$name"] = @{} }
-    Put 'records/skyrim-files.json' (@{ files = $game } | ConvertTo-Json -Depth 3)
+    foreach ($name in 'Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm') {
+        $game["Data\$name"] = @{ bytes = 12; sha1 = ('a' * 40); depot = '489832' }
+    }
+    Put 'records/skyrim-files.json' (@{ build = '1.6.1170'; appId = 489830; files = $game } | ConvertTo-Json -Depth 3)
     Put-Layout 3 @('A.esm', 'B.esp')
     $store = Join-Path $root 'store/abc-3'
     Put 'layout.json' '{}'

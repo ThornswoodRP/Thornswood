@@ -62,7 +62,10 @@
   names the commit, the key and each file's sha256. A build is written to
   <key>.part and renamed whole, so a folder named by its key is a finished
   build; one is used again only when every file in it is the sha256
-  build.json names. The newest $Keep builds of each server are kept.
+  build.json names. The collection store is separate. A kept build needs
+  the same plugins as a new one, so the store is checked and, if needed,
+  fetched before taking a kept build, including one from the queue (#9605).
+  The newest $Keep builds of each server are kept.
 
   WHAT COMES BACK. Every file of the build into -Out, the gate's out folder
   for the run, at its repository path, and build.json beside them; and the
@@ -200,10 +203,6 @@ param(
     # The script each tool is run by. A test gives a stand-in; on the box it
     # is Run-OnBox.ps1.
     [string]$Runner = '',
-
-    # The store of the collection's plugins at the record's revision. A test
-    # gives a folder of its own; on the box it is CollectionStore.ps1's.
-    [string]$Store = '',
 
     # Measure the stations over the newest build kept here, then build over
     # them and keep nothing (THE STATIONS, above).
@@ -374,6 +373,21 @@ function Copy-QueuedBuild {
     return (Test-Build $done)
 }
 
+# ServerOrder.Stage needs the collection's bytes even when the plugin and
+# tables are already built. Resolve them before promoting a queued build or
+# returning one kept here. As in ServerOrder.ReadGameOwn, Skyrim's own files
+# can be in the plugin record but need not be installed by the collection.
+try {
+    $order = Get-ThornswoodContentOrder -Repo $repo
+    . (Join-Path $Here '..\deploy\CollectionStore.ps1')
+    $game = Read-ThornswoodRecord -Path (Join-Path $repo 'records/skyrim-files.json') -Kind skyrim-files
+    $required = @($order.Names | Where-Object { $_ -notin $ThornswoodRepoPlugins -and -not $game.files.PSObject.Properties["Data\$_"] })
+    # The record is the built commit's. Only main's own scripts may fetch it.
+    $Store = (Get-ThornswoodCollectionStore -RecordPath (Join-Path $repo 'records\collection-plugins.json') -RequiredPlugins $required -Fetch {
+        param($w, $h) Invoke-ThornswoodCollectionFetch -Work $w -Head $h -Repo $mainRepo
+    } -Say { param($m) Write-Host $m }).Dir
+} catch { Stop-Build ('the record''s plugins are not on the box: ' + $_.Exception.Message + ' Nothing was built or reused.') }
+
 $built = if ($Stations) { $null } else { Test-Build $done }
 if (-not $built -and $Server -eq 'dev' -and -not ($Stations -or $Queued -or $Limited -or $Hotfix)) {
     $built = Copy-QueuedBuild
@@ -423,17 +437,6 @@ if ($built) {
             [pscustomobject]@{ Name = $Names[$i]; Sha = Get-Sha256 $to }
         }
     }
-    # The record's plugins (the header says why) and the order it moves to.
-    try {
-        $order = Get-ThornswoodContentOrder -Repo $repo
-        if (-not $Store) {
-            . (Join-Path $Here '..\deploy\CollectionStore.ps1')
-            # The record is the built commit's; the fetch is main's own
-            # scripts, never the queued merge's (Invoke-ThornswoodCollectionFetch
-            # runs the Nexus-Run of the checkout it is given).
-            $Store = (Get-ThornswoodCollectionStore -RecordPath (Join-Path $repo 'records\collection-plugins.json') -Fetch { param($w, $h) Invoke-ThornswoodCollectionFetch -Work $w -Head $h -Repo $mainRepo } -Say { param($m) Write-Host $m }).Dir
-        }
-    } catch { Stop-Build ('the record''s plugins are not on the box: ' + $_.Exception.Message + ' Nothing was built.') }
     Write-Host ("the load order: collection $($order.Slug) revision $($order.Revision), $($order.Names.Count) plugins" +
         $(if ($order.Moved) { ', moved from the ' + $order.Recorded.Count + ' records\load-order.json records' + $(if ($order.Added.Count) { ', adding ' + ($order.Added -join ', ') } else { '' }) + $(if ($order.Dropped.Count) { ', taking out ' + ($order.Dropped -join ', ') } else { '' }) } else { ', as records\load-order.json records it' }) +
         "; the collection's plugins from $Store")
