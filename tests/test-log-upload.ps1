@@ -82,6 +82,7 @@ $want = [ordered]@{
   ReadLogEnds   = 'static string ReadLogEnds('
   CrashLogText  = 'static string CrashLogText('
   CrashLogHead  = 'static string CrashLogHead('
+  SendSessionLogs = 'static void SendSessionLogs('
 }
 $have = @{}
 $parts = @()
@@ -95,12 +96,28 @@ $name = 'LiftedDiscord' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
 # ReadLogTail's cap, Swallow.Note, which CrashLogText reports to, and
 # CrashDump.Beside, the snapshot beside a crash log (test-crash-snapshot.ps1
 # holds the real one): the launcher's own, stood in for here.
-$code = "using System;`nusing System.Globalization;`nusing System.IO;`nusing System.Text;`n" +
+# Capture the actual JSON before HTTP. No launcher account, game or network.
+$post = @'
+const string Site = "https://example.invalid";
+public static string Posted;
+static string IssuesJson() { return "[]"; }
+static string ChecksJson() { return "[{\"name\":\"\u754c\"}]"; }
+static int PostJson(string url, string json, out string reply)
+{
+    Posted = json;
+    reply = "";
+    return 503;
+}
+static void Note(string line) { }
+static class Failure { public static string Say(string where, Exception ex, string what) { throw ex; } }
+'@
+$limit = [regex]::Match($src, 'const int LogBodyMax = [0-9 *]+;').Value
+$code = "using System;`nusing System.Collections.Generic;`nusing System.Globalization;`nusing System.IO;`nusing System.Text;`n" +
         "using System.Text.RegularExpressions;`n" +
         "static class Swallow { public static void Note(string where, Exception e) { } }`n" +
         "static class CrashDump { public static string Beside(string l) { string d = Path.ChangeExtension(l, `".dmp`"); return File.Exists(d) ? d : null; } }`n" +
         "public static class $name`n{`nconst int LogTailBytes = 192 * 1024;`npublic static string PendingFile;`nstatic readonly object pendingLock = new object();`n" +
-        ($parts -join "`n") + "`n}`n"
+        $limit + $post + ($parts -join "`n") + "`n}`n"
 $T = $null
 if (-not $OnWindows) {
   Write-Host 'SKIP  the lifted methods, compiled and run: their compiler is the Roslyn csc that comes with Visual Studio''s Build Tools, which only Windows has'
@@ -159,6 +176,45 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
       Yes 'the ticket comes through, so the site has no reason to answer 401' ($said.StartsWith('TICKET '))
       Yes 'and the log arrives as exactly the text that was read' ($said.EndsWith('SAME'))
     }
+  }
+
+  # The HTTP cap counts UTF-8 bytes in the escaped JSON, including the
+  # envelope, commas and closing braces. A 413 loses the crash too (#9556).
+  if ($T -and $have.SendSessionLogs) {
+    $wire = [Text.Encoding]::UTF8
+    $wide = [string][char]0x754c
+    $prefix = '{"ticket":"tk","session":"id","issues":[],"checks":[{"name":"' + $wide + '"}],"logs":{'
+    $logs = [Collections.Generic.List[string]]::new()
+    $logs.Add('"launcher.log":"start"')
+    $logs.Add('"crash.log":"fault"')
+    $T::SendSessionLogs('id', 'tk', $logs)
+    Yes 'ordinary logs keep their names, contents and order' ($T::Posted -ceq ($prefix + ($logs -join ',') + '}}'))
+
+    # Use six ordinary file limits. All fit when measured in characters,
+    # but only the first five fit on the wire. A later short file still fits.
+    $logs.Clear()
+    foreach ($n in 'launcher.log','crash.log','thornswood-front.log','thornswood-voice.log') {
+      $logs.Add('"' + $n + '":"' + ('x' * 192KB) + '"')
+    }
+    $logs.Add('"thornswood-emotes.log":"' + ($wide * 64KB) + '"')
+    $logs.Add('"thornswood-input.log":"' + ($wide * 64KB) + '"')
+    $logs.Add('"thornswood-loadorder.txt":"short"')
+    $T::SendSessionLogs('id', 'tk', $logs)
+    Yes 'a large multilingual set fits without losing the crash or the later small log' (
+      $wire.GetByteCount($T::Posted) -le 1MB -and
+      $T::Posted -ceq ($prefix + ($logs[0,1,2,3,4,6] -join ',') + '}}'))
+
+    $logs.RemoveAt(6)
+    $logs.RemoveAt(5)
+    $tail = '"thornswood-input.log":"' + $T::Escape("a\folder" + [char]10 + $wide)
+    $room = 1MB - $wire.GetByteCount($prefix + ($logs -join ',') + ',' + $tail + '"}}')
+    $logs.Add($tail + ('a' * $room) + '"')
+    $T::SendSessionLogs('id', 'tk', $logs)
+    Yes 'a log ending at exactly one MiB is kept whole' (
+      $wire.GetByteCount($T::Posted) -eq 1MB -and $T::Posted -ceq ($prefix + ($logs -join ',') + '}}'))
+    $logs[5] = $tail + ('a' * ($room + 1)) + '"'
+    $T::SendSessionLogs('id', 'tk', $logs)
+    Yes 'one byte over the limit omits just that log' ($T::Posted -ceq ($prefix + ($logs[0..4] -join ',') + '}}'))
   }
 
   # ---- when the session began -----------------------------------------------
