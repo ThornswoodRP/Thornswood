@@ -31,6 +31,8 @@
     G  A restart: it is still resting, and wakes on its clock.
     H  Nobody goes: every place found rests when its own clock runs out, not
        all at once, and is active again 30 minutes on.
+    Y  Yngol Barrow's quest goes back as it opens again, and Yngol's fall
+       opens the way out once each time (#10116).
     S  Staff, Content, Dungeons: an admin sees every place found with its
        name, tiers, state and who is inside, starts one's cooldown and opens
        it, and is told when it stands so already; a person who is not staff
@@ -79,6 +81,11 @@ const C1 = w.ref(w.idOf('3a100:Skyrim.esm'), { base: CHEST, cell: ROOM, pos: [0,
 const END = w.ref(w.idOf('3a101:Skyrim.esm'), { base: BOSS, cell: ROOM, pos: [0, 60, 0] });
 const DOOR_REF = w.ref(w.idOf(DOOR), { base: '31897:Skyrim.esm', cell: OUTSIDE, pos: [5000, 5000, 0] });
 
+// The two pedestals whose gates a claw opens (dragon-claws.ts): their rooms are put back here too.
+for (const [desc, cell] of [['18328:Skyrim.esm', '1529d:Skyrim.esm'], ['93cde:Skyrim.esm', '22f52:Skyrim.esm']]) {
+  w.record(desc, 'REFR', { fields: [{ type: 'NAME', data: [0x2b, 0x5d, 0x07, 0x00] }] });
+  w.ref(w.idOf(desc), { base: '75d2b:Skyrim.esm', cell: cell, pos: [0, 0, 0] });
+}
 // The door's pair inside, and the spot the game puts whoever walks out of it: in front of the outside door.
 const DOOR_IN = '171ec:Dragonborn.esm', FRONT = [5000, 5120, 16];
 function pair(desc, to, floats) {
@@ -169,11 +176,14 @@ const d2 = open(END, BOB);
 yes('D2 resting, a chest pays nothing', d2.gold === 0 && d2.got === 0 && !ledger().entries['3a101:Skyrim.esm']);
 
 // ----------------------------------------------------------------- E --
+const putBack = () => w.did.filter((d) => d[2] === 'putRoomsBack' && d[4].indexOf(ROOM.toLowerCase()) >= 0).length;
+yes('E0 its puzzles are not touched while it is active or rests', putBack() === 0);
 w.run(40 * MIN);
 yes('E1 past its 30 minutes with Bob inside, it waits', state().active === false);
 out();
 w.run(30000);
 yes('E2 Bob out: it is active again with a full clock', state().active === true && state().left >= 59 * MIN);
+yes('E2b its puzzles are put back, once, with nobody inside', putBack() === 1);
 yes('E3 every enemy is on again and unmarked', enemies.every(function (e) { return w.row(e.id).isDisabled === false && !w.row(e.id)[MARK]; }));
 const back = w.row(enemies[0].id);
 yes('E4 the dead draugr stands again where the catalogue puts it',
@@ -246,6 +256,32 @@ const firstRested = Object.keys(restedAt).filter(function (k) { return restedAt[
 yes('H4 and each is active again once its 30 minutes are over (' + firstRested.length + ' checked)',
     firstRested.length > 0 && firstRested.every(function (k) { return after[k].active === true || after[k].until > w.now(); }));
 
+// ----------------------------------------------------------------- Y --
+// #10116: Yngol Barrow's way out opens once, and the barrow's quest says that
+// it did (stage 50), so the quest goes back with the barrow's levers.
+const YNGOL = '434a3:skyrim.esm', BARROW = '151f5:skyrim.esm';
+const back10116 = w.did.filter((d) => d[2] === 'questPutBack' || d[2] === 'putRoomsBack');
+const withBarrow = back10116.findIndex((d) => d[2] === 'putRoomsBack' && d[4].indexOf(BARROW) >= 0);
+yes('Y1 as Yngol Barrow opens again, its quest goes back with its rooms',
+    withBarrow >= 0 && back10116[withBarrow + 1][2] === 'questPutBack' && back10116[withBarrow + 1][4] === YNGOL);
+const quests = require('../data/dungeon-quests.json').quests;
+yes('Y2 a room with no quest of its own puts none back', R().questsOf([ROOM.toLowerCase()]).length === 0);
+const many = quests.filter((q) => /^dun(Gauldurson|RebelsCairn|SkillBooks|Master)QST$/.test(q.name));
+yes('Y3 a quest many places share goes back with none of them', many.length === 4 &&
+    many.every((q) => q.rooms.every((c) => { const at = R().placeFor(c); return !at || R().questsOf(Object.keys(at.rooms)).indexOf(q.quest) < 0; })));
+const named = quests.every((q) => /^[0-9a-f]+:[a-z]+\.esm$/.test(q.quest) && q.rooms.length > 0 && q.rooms.every((c) => /^[0-9a-f]+:[a-z]+\.esm$/.test(c)));
+yes('Y4 the table names every quest and room as the engine takes them (' + quests.length + ')', named && quests.length >= 50);
+
+// Yngol's fall pulls the lever behind the wall, as the helmet did, once until the quest goes back.
+const FALLS = w.idOf('b797e:Skyrim.esm'), LEVER = w.idOf('4350d:Skyrim.esm');
+if (!w.row(LEVER)) { w.ref(LEVER, { base: '6fd68:Skyrim.esm', cell: '151f5:Skyrim.esm', pos: [7603, -2873, -438] }); }
+const pulls = () => w.did.filter((d) => d[2] === 'pressedByScript' && d[1] === LEVER);
+const fell = () => { w.row(FALLS).isDead = false; w.die(FALLS, BOB, null); return pulls().length; };
+yes('Y5 Yngol falls, and the way out opens', w.row(FALLS).worldOrCellDesc.toLowerCase() === BARROW && pulls().length === 0 && fell() === 1 && pulls()[0][4] === LEVER);
+yes('Y6 falling again before the barrow opens again does not shut it', fell() === 1);
+w.box().mp.putRoomsBack([BARROW], R().questsOf([BARROW]));
+yes('Y7 and once the barrow has opened again, it opens for the next group', fell() === 2);
+
 // ----------------------------------------------------------------- S --
 const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: OUTSIDE, pos: [5040, 5200, 0], inventory: { entries: [] } });
 w.arrive(ADA);
@@ -290,7 +326,12 @@ yes('S7 a person who is not staff opens nothing', state().active === false);
 ask(ADA, '/staffworld dungeons open ' + wire(key));
 yes('S8 an admin opens it: its draugr are back (' + told().said + ')', told().ok && state().active === true &&
     enemies.every(function (e) { return w.row(e.id).isDisabled === false && !w.row(e.id).isDead; }));
-ask(ADA, '/staffworld dungeons open ' + wire('nowhere'));
+const backBefore = putBack();
+w.run(30000);
+yes('S8b opened with Bob inside, its puzzles stay as they are', putBack() === backBefore);
+out();
+w.run(30000);
+yes('S8c and are put back once he is out', putBack() === backBefore + 1);
 ask(ADA, '/staffworld dungeons open ' + wire('nowhere'));
 yes('S9 a place that is not on the list is refused', !told().ok && /not on the list/.test(told().said));
 w.run(5000);
@@ -309,5 +350,6 @@ yes('S13 nobody is sent to a place that is not on the list', !told().ok && /no d
 // ----------------------------------------------------------------- Z --
 yes('Z no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);
-yes('Z the rest block logged no fault', w.logged(/\[dungeon rest\] (could not|tick threw)/).length === 0);
+const restFaults = w.logged(/\[dungeon rest\] (could not|tick threw)/);
+yes('Z the rest block logged no fault (' + restFaults.slice(0, 2).join(' | ') + ')', restFaults.length === 0);
 t.done(w);

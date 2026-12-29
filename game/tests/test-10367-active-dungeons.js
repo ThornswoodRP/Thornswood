@@ -58,6 +58,14 @@ const w = standIn.world({ name: 'active-dungeons', settings: { thornswoodAdmins:
   // What the server kept before #10367 still reads: it says whether an end chest had paid.
   files: { 'private/dungeon-rest.json': { version: 1, places: { '1382e:skyrim.esm': { active: true, left: 50 * MIN, until: 0, visited: false, lastOut: 0, endPaid: false } } } } });
 const DOOR_REF = w.ref(w.idOf(DOOR), { base: '31897:Skyrim.esm', cell: OUTSIDE, pos: [5000, 5000, 0] });
+// The pedestals of the claws a gate waits for (#8492), which a place's waking sets back.
+const CLAWS = require('fs').readFileSync(require('path').join(__dirname, '..', 'gamemode', 'scripted-activators.ts'), 'utf8')
+  .match(/const DRAGON_CLAWS = (\{[\s\S]*?\n\});/)[1];
+const GATED = Object.values(new Function('return ' + CLAWS)()).filter(function (c) { return !!c.gate; });
+GATED.forEach(function (c) {
+  w.ref(w.idOf(c.pedestal), { base: '31897:Skyrim.esm', cell: c.cell, pos: c.pos });
+  w.record(c.pedestal, 'REFR', { fields: [{ type: 'NAME', data: { ref: '31897:Skyrim.esm' } }] });
+});
 const BOB = w.person(0xff001600, { profileId: 1100, name: 'Bob', cell: OUTSIDE, pos: [5040, 5000, 0], inventory: { entries: [] } });
 const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: OUTSIDE, pos: [5040, 5200, 0], inventory: { entries: [] } });
 
