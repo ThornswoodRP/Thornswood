@@ -66,7 +66,9 @@ namespace Thornswood
                     "  \"server-port\": 7777," + Environment.NewLine +
                     "  \"server-master-key\": \"\"" + Environment.NewLine +
                     "}" + Environment.NewLine;
-                File.WriteAllText(file, json, new UTF8Encoding(false));
+                // Whole, as the two writes below (#10960): a launcher stopped
+                // mid-write left an empty file that is no longer missing.
+                WholeFile.WriteText(file, json, new UTF8Encoding(false));
                 if (say != null) say("Made a fresh client settings file, because this install had none.");
                 return true;
             }
@@ -191,7 +193,11 @@ namespace Thornswood
                            "and a broken one stops SkyrimPlatform loading any plugin at all.";
 
                 string pointed = after;
-                Hold.Around(file, delegate { File.WriteAllText(file, pointed, new UTF8Encoding(false)); });
+                // Whole, through WholeFile (#10960). Written in place, a
+                // launcher stopped mid-write left this file empty, and an
+                // empty one is not an object: Play stopped at it every time
+                // after, and Ensure only makes one that is missing.
+                Hold.Around(file, delegate { WholeFile.WriteText(file, pointed, new UTF8Encoding(false)); });
                 // The address itself stays out of launcher.log, which goes in
                 // the support zip with the server's name left out (Diag).
                 return "Pointed the game at " + host + ":" + port +
@@ -304,7 +310,8 @@ namespace Thornswood
                     throw new Exception("Left the client settings alone: the edit would have broken the file, " +
                                         "and a broken one stops SkyrimPlatform loading any plugin at all. The game was not started.");
                 string changed = after;
-                Hold.Around(file, delegate { File.WriteAllText(file, changed, new UTF8Encoding(false)); });
+                // Whole, as Apply's write above (#10960).
+                Hold.Around(file, delegate { WholeFile.WriteText(file, changed, new UTF8Encoding(false)); });
             }
 
             int wrote = GetProfileId();
