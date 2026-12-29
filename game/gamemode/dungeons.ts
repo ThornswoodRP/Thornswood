@@ -962,9 +962,12 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return run;
     }
     try { this.save(run); } catch (e) { run.error = String(e && e.message || e); if (run.revision === 0) { run.status = 'faulted'; } throw e; }
-    // The place opens: what its chests paid before is behind them (dungeon-loot.ts).
-    var loot = g.__thornswoodDungeonLoot, rooms = {};
-    if (loot && loot.opened) { d.segments.forEach(function (s) { rooms[lower(s.cell)] = true; }); loot.opened(rooms); }
+    // The place opens: what its chests paid before is behind them (dungeon-loot.ts),
+    // and its puzzles and traps are as Skyrim places them (dungeon-rest.ts).
+    var loot = g.__thornswoodDungeonLoot, rest = g.__thornswoodDungeonRest, rooms = {};
+    d.segments.forEach(function (s) { rooms[lower(s.cell)] = true; });
+    if (loot && loot.opened) { loot.opened(rooms); }
+    if (rest && rest.roomsBack) { rest.roomsBack(Object.keys(rooms)); }
     return run;
   };
   Engine.prototype.retireFaultedRun = function (id) {
@@ -1057,6 +1060,9 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
             run.grants = createGrants(run); run.status = 'reward_pending';
             run.cooldownEndsAt = 0;
             this.save(run);
+            // What a mage cast in it is work, at its clear (#10541).
+            var casts = g.__thornswoodMagicForOthers;
+            if (casts) { casts.down('run ' + run.id, run.definition.name, occupants.map(function (p) { return p.id; })); }
           }
           if (run.status === 'reward_pending') {
             var applying = run.grants.filter(function (gr) { return !gr.applied; }).slice(0, 8);
@@ -2193,6 +2199,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     pushZones(players, now);
     var loot = g.__thornswoodDungeonLoot;
     if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
+    if (loot && loot.showGlow) loot.showGlow(players);
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;
       players.forEach(function(person){
@@ -2244,6 +2251,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       });
       return { offered: tiers, copies: true, runs: runs, runId: run && run.id, tier: tiers[0], shut: off, status: off ? 'cooldown' : run ? run.status : 'ready',
         cooldownEndsAt: run && !off ? run.cooldownEndsAt : 0 };
+    },
+    /* The run going on in a room, by name, or '' (#10541). */
+    runIn: function (cell) {
+      var at = '';
+      (engine.interiorsByCell.get(cell) || new Set()).forEach(function (id) {
+        var run = engine.runs.get(id);
+        if (run && run.status === 'active') { at = 'run ' + run.id; }
+      });
+      return at;
     },
     staffBuilt:staffBuilt,staffClose:staffClose,staffOpen:staffOpen,selectEntryTier:selectEntryTier,staffPopulationRows:staffPopulationRows,staffPopulationChange:staffPopulationChange,staffPopulationDestination:staffPopulationDestination,viewFor: viewFor, isDungeonLocation: function (cell, pos) { return engine.isDungeonLocation(cell, pos); },
     reportDeath: function (id, instance) { engine.reportDeath(id, instance); },

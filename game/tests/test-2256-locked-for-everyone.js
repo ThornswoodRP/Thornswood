@@ -2,12 +2,11 @@
 /*
   test-2256-locked-for-everyone.js
 
-  #2256: when a door is locked, the message should make clear it is locked for
-  everyone. The locker was told "You lock X. Anybody without a key will have
-  to pick it.", and #615's line to others went to every player online on the
-  whole server. Now the locker and the people near the door (LOCK_HEARD) are
-  told "X is locked for everyone now", with who can still open it, and nobody
-  across Skyrim hears about it.
+  A lock is the building's, the same for everybody, and the door shows it. So
+  when one is turned the chat says nothing, to whoever turned it or to
+  anybody near it (Patrick, 28 Dec 2026: "you can see with your eyes that it
+  is locked or unlocked"). #2256's lines, which said it to the people near the
+  door, went with that. Why a lock was not turned is still said.
 
   The real property block runs over the pretend engine test-1637-door-gui.js
   uses (copied, so the two can change apart), with Dave added far away.
@@ -221,23 +220,17 @@ function heard(fn) {
 open(ALICE, DOOR_OUT);
 word(ALICE, '/claim', [hex(DOOR_OUT)]);
 let by = heard(function (tp) { W.command('/lock', ['/lock', hex(DOOR_OUT)], ALICE.a, ALICE.pid, tp); });
-const mine = (by[ALICE.pid] || []).join(' ');
-yes('L1 the locker is told it is locked for everyone: "' + mine + '"', /You lock Honeyside\. Honeyside is locked for everyone now\./.test(mine));
-yes('L2 and who can still open it', /Its holder, or whoever carries its key, master key or deed, unlocks it with the lock key/.test(mine) &&
-    /pick the lock/.test(mine));
-yes('L3 and the lock took, on the server, for everybody (#9062)', W.buildingLocked(HOME) === true);
-yes('L4 Bob and Carol, standing at the door, hear it is locked for everyone',
-    (by[BOB.pid] || []).join(' ') === 'Honeyside is locked for everyone now. Its holder, or whoever carries its key, master key or deed, unlocks it with the lock key; anybody else has to pick the lock.' &&
-    /locked for everyone/.test((by[CAROL.pid] || []).join(' ')));
-yes('L5 nobody hears it twice, the locker included', (by[ALICE.pid] || []).length === 1 && (by[BOB.pid] || []).length === 1);
-yes('L6 Dave, in another cell, hears nothing (it went to the whole server before #2256)', !by[DAVE.pid]);
-yes('L7 Erin, in the same cell but across town, hears nothing', !by[ERIN.pid]);
+yes('L1 locking says nothing to anybody, the locker included: ' + JSON.stringify(by), Object.keys(by).length === 0);
+yes('L2 and the lock took, on the server, for everybody (#9062)', W.buildingLocked(HOME) === true);
+yes('L3 the line at the door offers Unlock now', lineOf(ALICE).x === 'unlock');
+by = heard(function (tp) { W.command('/lock', ['/lock', hex(DOOR_OUT)], ALICE.a, ALICE.pid, tp); });
+yes('L4 a word that changes nothing says why, to the one who sent it alone', Object.keys(by).length === 1 && /already locked/.test(by[ALICE.pid][0]));
 by = heard(function (tp) { W.command('/unlock', ['/unlock', hex(DOOR_OUT)], ALICE.a, ALICE.pid, tp); });
-yes('U1 unlocking says it is open to everyone: "' + (by[ALICE.pid] || []).join(' ') + '"',
-    (by[ALICE.pid] || []).join(' ') === 'You unlock Honeyside. Honeyside is open to everyone now.' && W.buildingLocked(HOME) === false);
-yes('U2 and the people at the door hear the same, and Dave and Erin do not',
-    (by[BOB.pid] || []).join(' ') === 'Honeyside is open to everyone now.' && !by[DAVE.pid] && !by[ERIN.pid]);
-by = heard(function (tp) { W.command('/unlock', ['/unlock', hex(DOOR_OUT)], ALICE.a, ALICE.pid, tp); });
-yes('U3 a word that changes nothing is said to nobody else', Object.keys(by).length === 1 && /already unlocked/.test(by[ALICE.pid][0]));
+yes('U1 unlocking says nothing to anybody: ' + JSON.stringify(by), Object.keys(by).length === 0 && W.buildingLocked(HOME) === false);
+yes('U2 the line at the door offers Lock again', lineOf(ALICE).x === 'lock');
+open(BOB, DOOR_OUT);
+by = heard(function (tp) { W.command('/lock', ['/lock', hex(DOOR_OUT)], BOB.a, BOB.pid, tp); });
+yes('R1 somebody with no key is told why it does not turn: ' + JSON.stringify(by[BOB.pid]),
+    W.buildingLocked(HOME) === false && Object.keys(by).length === 1 && /is held by Alice/.test(by[BOB.pid][0]));
 done();
 }}

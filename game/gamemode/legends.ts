@@ -11,7 +11,7 @@
 
   WHICH PLACES. Every place in game/data/dungeon-tiers.json that has a tier 5:
   the place itself when its own tier is 5 (Labyrinthian and Ysgramor's Tomb
-  today), or its tier 5 copy's rooms. Read through the dungeon loot block's
+  today), or its tier 5 copy's rooms, Morokei's chamber among them (#9540). Read through the dungeon loot block's
   TIER_PLACES, the same table the door panel and the chests read, so the three
   cannot disagree about where tier 5 is.
 
@@ -94,9 +94,9 @@
       no chest fills, and a death there clears nothing. Its door lets nobody
       in, so nobody is there when it fills.
     - It fills at the first look (FILL_MS) after its hours are over with
-      nobody in its rooms: its fighters stand where the catalogue puts them
-      and its chests fill. A restart in between changes nothing, since the
-      record says when.
+      nobody in its rooms: its fighters stand where the catalogue puts them,
+      its chests fill and its puzzles are shut again. A restart in between
+      changes nothing, since the record says when.
     - The last clear is the clear above, for good.
   A row may name the title its champions get (legend.title), in place of
   Champion of <place>. A title is had once: whoever clears the same place
@@ -153,6 +153,8 @@
         for (var c in copy.cells) {
           if (Object.prototype.hasOwnProperty.call(copy.cells, c)) { rooms.push(copy.cells[c]); }
         }
+        // A worldspace that tier has to itself: Morokei's chamber (#9540).
+        rooms = rooms.concat(Object.keys(copy.shared || {}));
       }
       if (!rooms.length) { continue; }
       if (PLACES[p.name]) { continue; }
@@ -440,7 +442,9 @@
     for (var i = 0; i < ts.length; i++) {
       var t = ts[i];
       if (t && typeof t.place === 'string' && t.place && Number.isSafeInteger(t.at)) {
-        out.titles.push({ place: t.place, at: t.at });
+        var kept = { place: t.place, at: t.at };
+        if (typeof t.title === 'string' && /^[^\n]{1,64}$/.test(t.title)) { kept.title = t.title; }
+        out.titles.push(kept);
       }
     }
     out.renown = Number.isSafeInteger(v.renown) && v.renown > 0 ? v.renown : 0;
@@ -456,7 +460,7 @@
   */
   function lineOf(rec) {
     if (!rec.titles.length && !rec.renown) { return ''; }
-    var names = rec.titles.map(function (t) { return titleOf(t.place); });
+    var names = rec.titles.map(function (t) { return t.title || titleOf(t.place); });
     var line = names.join(', ');
     if (rec.renown) { line += (line ? '. ' : '') + 'Renown ' + rec.renown; }
     return line;
@@ -476,6 +480,23 @@
     var line = lineOf(readLegend(actorId));
     held[actorId] = line;
     return line;
+  }
+
+  /*
+    A title a world event's ending gives (#9581, event-story.ts), kept and
+    shown beside the champion's titles and with no renown, since no place was
+    cleared as a Legend. Had once. True when the character has it now.
+  */
+  function grant(actorId, place, title) {
+    if (typeof title !== 'string' || !/^[^\n]{1,64}$/.test(title)) { return false; }
+    var rec = readLegend(actorId);
+    if (rec.titles.some(function (t) { return t.title === title; })) { return true; }
+    rec.titles.push({ place: String(place), at: Date.now(), title: title });
+    try { mp.set(actorId, LEGEND_PROPERTY, rec); }
+    catch (e) { llog('could not keep the title', title, 'for', Number(actorId).toString(16) + ':', e); return false; }
+    held[actorId] = lineOf(rec);
+    say(actorId, 'You are ' + title + '.');
+    return true;
   }
 
   // ------------------------------------------------------------ the clear --
@@ -659,7 +680,7 @@
     for (var i = 0; i < champions.length; i++) {
       var who = champions[i];
       var rec = readLegend(who);
-      if (rec.titles.some(function (t) { return t.place === place; })) {
+      if (rec.titles.some(function (t) { return t.place === place && !t.title; })) {
         say(who, place + ' is cleared again. You are ' + titleOf(place) + ' already.');
         continue;
       }
@@ -703,6 +724,9 @@
     for (var place in record.runs) {
       if (!Object.prototype.hasOwnProperty.call(record.runs, place) || !PLACES[place] || !resting(place) || shutDown(place)) { continue; }
       if (now < record.runs[place].at + PLACES[place].restMs || peopleIn(place).length) { continue; }
+      // Its puzzles first: a room somebody is still near is not put back, and then it fills at a later look.
+      var rest = g.__thornswoodDungeonRest;
+      if (rest && rest.roomsBack && !rest.roomsBack(Object.keys(PLACES[place].rooms))) { continue; }
       var next = JSON.parse(JSON.stringify(record));
       next.runs[place].filled = true;
       if (!writeRecord(next)) { continue; }
@@ -840,7 +864,7 @@
   }
 
   g.__thornswoodLegends = {
-    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf, fillSlots: fillSlots,
+    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf, grant: grant, fillSlots: fillSlots,
     places: function () { return Object.keys(PLACES); },
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },

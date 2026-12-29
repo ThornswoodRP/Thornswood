@@ -1,6 +1,7 @@
 {
-  "about": "The buildings whose claim nothing in the plugins decides (#9586), each with its kind. temple, hall (a Hall of the Dead) and walls (a room in a hold's walls): Patrick, 27 December 2026, \"only the hold's steward should be able to claim Hold walls, entrances, pallaces, jails\", and of temples and Halls of the Dead, \"those will be like the palace and gates and stuff tho so only stewards can claim and than give them\". guard (guard and army buildings), works (a hold's own working buildings) and guild (the home of a guild or an order) are the Steward's to claim and give as well, and nobody (tombs, a sewer and holy ground) is nobody's: his answers the same afternoon, A on q-10371-claims-1-guards, -2-hold, -3-guilds and -4-tombs. scripts/dev/Build-HoldPlaces.py puts them in the HOLD_PLACE table beside the hold's gates, and stops the content build when one is no building of that name and hold any more. The palaces and jails have tables of their own.",
+  "about": "The buildings whose claim nothing in the plugins decides (#9586), each with its kind. temple, hall (a Hall of the Dead) and walls (a room in a hold's walls): Patrick, 27 December 2026, \"only the hold's steward should be able to claim Hold walls, entrances, pallaces, jails\", and of temples and Halls of the Dead, \"those will be like the palace and gates and stuff tho so only stewards can claim and than give them\". guard (guard and army buildings), works (a hold's own working buildings) and guild (the home of a guild or an order) are the Steward's to claim and give as well, and nobody (tombs, a sewer and holy ground) is nobody's: his answers the same afternoon, A on q-10371-claims-1-guards, -2-hold, -3-guilds and -4-tombs. scripts/dev/Build-HoldPlaces.py puts them in the HOLD_PLACE table beside the hold's gates, and stops the content build when one is no building of that name and hold any more. gate is a gate on a road, far from every building, whose nearest building is another hold's: its hold is written here. The palaces and jails have tables of their own.",
   "places": [
+    { "id": "16ebab:JK's Whiterun's Outskirts.esp", "hold": "whiterun", "kind": "gate", "name": "The gate on the road east of Whiterun" },
     { "id": "13a89:Skyrim.esm", "hold": "dawnstar", "kind": "guard", "name": "Dawnstar Barracks" },
     { "id": "ef325:Skyrim.esm", "hold": "falkreath", "kind": "guard", "name": "Falkreath Barracks" },
     { "id": "5de24:Skyrim.esm", "hold": "falkreath", "kind": "guard", "name": "Helgen Keep" },
@@ -9,7 +10,6 @@
     { "id": "1527b:Skyrim.esm", "hold": "riften", "kind": "guard", "name": "Fort Greenwall" },
     { "id": "529dd:Skyrim.esm", "hold": "riften", "kind": "guard", "name": "Fort Greenwall Captain's Quarters" },
     { "id": "5b88b:Skyrim.esm", "hold": "riften", "kind": "guard", "name": "Fort Greenwall Prison" },
-    { "id": "6c3b6:Skyrim.esm", "hold": "solitude", "kind": "guard", "name": "Fighters Quarter" },
     { "id": "b64b4:Skyrim.esm", "hold": "solitude", "kind": "guard", "name": "Fort Hraggstad" },
     { "id": "3016a:Skyrim.esm", "hold": "solitude", "kind": "guard", "name": "Fort Hraggstad Prison" },
     { "id": "13a7b:Skyrim.esm", "hold": "solitude", "kind": "guard", "name": "Penitus Oculatus Outpost" },

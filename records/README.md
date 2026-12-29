@@ -366,9 +366,10 @@ folder here is named below, under the heading it belongs to.
   after RaceCompatibility.esm (#3649, #4070, #6299).
 - `hold-places.json`: the buildings that are a hold's own and only its steward
   claims (temples, Halls of the Dead, guard buildings, working buildings,
-  guild homes), and the places nobody claims, by hand (#9586).
-  `scripts\dev\Build-HoldPlaces.py` reads it and stops when a building is not
-  so any more.
+  guild homes), the places nobody claims, and the hold of a gate on a road far
+  from any of its buildings, by hand (#9586).
+  `scripts\dev\Build-HoldPlaces.py` reads it and stops when one is not so any
+  more.
 - `load-order.json`: the load order the servers run and every content
   build reads, at the revision `collection-plugins.json` names, the five
   masters first and `Thornswood-Last.esp` last (issue #5191). A plugin a

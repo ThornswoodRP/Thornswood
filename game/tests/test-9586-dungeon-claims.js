@@ -79,7 +79,7 @@ yes('T3 every trade, tier, count and hold is one the server knows', RULES.every(
   ['whiterun', 'morthal', 'dawnstar', 'falkreath'].includes(r.hold)));
 const empty = RULES.filter(r => r.clear && !(r.clear.tier > 1 ? KEEP.some(k => copyOf(r, r.clear.tier).includes(k[2])) : fight(r).length)).map(r => r.name).sort();
 yes('T4 the places nobody can clear for their rule yet are the ones not built (' + empty.join(', ') + ')',
-    empty.join() === ['Bloodlet Throne', 'Dawnstar Sanctuary', 'Fellglow Keep', "Hela's Folly", 'Kjenstag Ruins', 'Knifepoint Ridge', 'Nightcaller Temple', 'Shrine of Mehrunes Dagon'].join());
+    empty.join() === ["Hela's Folly", 'Kjenstag Ruins'].join());
 const PAGE = require('fs').readFileSync(require('path').join(__dirname, '../../docs/systems/property.md'), 'utf8').split('## Dungeons and camps that may be claimed')[1].split('\n## ')[0];
 yes('T5 the property page names every one (' + RULES.filter(r => !PAGE.includes(r.name)).map(r => r.name).join(', ') + ')', RULES.every(r => PAGE.includes(r.name)));
 
@@ -115,8 +115,8 @@ const D = {
   hearth: w.doorAt(Object.keys(BY_DOOR).sort().filter(d => BY_DOOR[d] === HEARTH && d !== CELLAR_DOOR && !WAY_OUT[d])[0], TAMRIEL, [360000, 0, 0]),
   cellar: w.doorAt(CELLAR_DOOR, HEARTH, [500, 0, 0])
 };
-// Tier 4's people, whom the stand-in does not place.
-KEEP.filter(k => copyOf(rule('Fort Dunstad'), 4).includes(k[2])).forEach(k => { if (!w.row(w.idOf(k[0]))) { w.ref(w.idOf(k[0]), { type: 'NPC_', base: k[1], cell: k[2], pos: k[3], isDead: false, isDisabled: false }); } });
+// Tier 4's people, and the ones the content plugin puts in the camps (#10368), whom the stand-in does not place.
+KEEP.filter(k => copyOf(rule('Fort Dunstad'), 4).includes(k[2])).concat(...RULES.filter(r => r.clear).map(fight)).forEach(k => { if (!w.row(w.idOf(k[0]))) { w.ref(w.idOf(k[0]), { type: 'NPC_', base: k[1], cell: k[2], pos: k[3], isDead: false, isDisabled: false }); } });
 const bleak = rule('Bleakwind Basin').area.at, blizzard = rule('Blizzard Rest').area.at;
 const C = {
   prison: w.chestAt(PRISON), bleak: w.chestAt(TAMRIEL, [bleak[0] + 100, bleak[1], 0]), bleakTwo: w.chestAt(TAMRIEL, [bleak[0] - 900, bleak[1], 0]),
@@ -275,7 +275,7 @@ yes('I0 a server with claims from before the rules starts', old.boot());
 if (!old.loaded()) { console.log(old.loadError()); t.done(old); return; }
 old.run(30000);
 const Q = old.box().__thornswoodProperty;
-yes('I1 the claim on a dungeon with a rule and the one on a single room of a fort ended', !Q.holderOf(DUNSTAD) && !Q.claims()[GREYMOOR_PRISON]);
-yes('I2 the fort and the mine that were open to anybody stay their holders\'', Q.holderOf(GREYMOOR).by === 1008 && Q.holderOf(ROCKWALLOW).by === 1001);
+yes('I1 the claims on two dungeons with a rule and the one on a single room of a fort ended', !Q.holderOf(DUNSTAD) && !Q.holderOf(ROCKWALLOW) && !Q.claims()[GREYMOOR_PRISON]);
+yes('I2 the fort that was open to anybody stays its holder\'s', (Q.holderOf(GREYMOOR) || {}).by === 1008);
 yes('Z2 no handler threw (' + old.faults.concat(old.threw).slice(0, 3).join(' | ') + ')', old.faults.length === 0 && old.threw.length === 0);
 t.done(old);

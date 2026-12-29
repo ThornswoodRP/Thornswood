@@ -296,13 +296,6 @@ WHAT IT PUTS IN THE PLUGIN
       stands raised behind the lever that opens its hatch. The draugr
       stand under those markers, so the catalogue is told of them too.
 
-  10g. The Dawnstar Sanctuary is open to everyone (#9516; Patrick, 20 Dec
-      2026, page answer B). Its black door starts switched off behind a
-      talking door that asks for the Dark Brotherhood's passphrase, and only
-      their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
-      switches the black door on and the talking door off, as those quests
-      leave them.
-
   10i. The pine growing through the paving outside Solitude (#9520).
       kept_switch_offs.py switches off only Update.esm's fcc and checks
       both it and the road it grew through before doing so.
@@ -382,6 +375,24 @@ WHAT IT PUTS IN THE PLUGIN
       MagicSlow), so two blows in a row slow no more than one. The server
       runs the script (skymp, #9919) and holds the slow on whoever was
       struck.
+
+  16. A mage's summons last, and a new mage can cast every Novice spell
+      (#10542; Patrick's page, 27 Dec 2026). A familiar went after a
+      minute and cost 107 of a new mage's 100 magicka, so nobody could
+      cast it at all. Read here are the spells a tome teaches (a book
+      with the Teaches Spell flag): those are the ones people learn. In
+      each, an effect that summons a creature, raises the dead or binds a
+      weapon and that ends before SUMMON_SECONDS lasts that long; one with
+      no end, or a later one, is left. So is a spell whose own text never
+      gives its length: Odin's Flaming Familiar runs at an enemy and
+      bursts within six seconds, an attack and not a companion. A Novice
+      spell (its half cost perk, or failing that its effects' skill level,
+      as spell-tomes.ts ranks it) that costs over NOVICE_COST is brought down to it. The game
+      works a spell's price out from its effects' lengths unless the
+      spell carries the Manual Cost flag, so every spell changed here
+      carries it, with the price it had or the new one: three minutes of
+      familiar never costs more than one did. The game's own spell text
+      fills in the time itself.
 
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
@@ -536,11 +547,10 @@ import bsa  # noqa: E402  (the repository's archive reader)
 import gamemode_tables  # noqa: E402  (where a table the gamemode reads is written, #5191)
 import riftweald  # noqa: E402 (the exact retired TG07 door and bar contract)
 import unused_doors  # noqa: E402 (no way into unused Creation Club rooms, #10478)
-import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overrides)
+import claimable_doors  # noqa: E402 (three individually reviewed XLOC-only overrides)
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import kolbjorn_dig  # noqa: E402 (Kolbjorn Barrow as its dig leaves it, #9740)
-import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
 import kept_switch_offs  # noqa: E402 (what a city mod took away stays away, #9524)
 import quest_gates  # noqa: E402 (the gates only a stopped quest opens, #9953)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
@@ -561,12 +571,6 @@ HARMUGSTAHL_CHEST = ('skyrim.esm', 0x0C89B6)
 HARMUGSTAHL_CHEST_BASE = ('skyrim.esm', 0x02065D)
 HARMUGSTAHL_CHEST_LIGHT = ('skyrim.esm', 0x0668F2)  # DefaultCandleLight01_Desat
 HARMUGSTAHL_CHEST_LIGHT_ID = 0xFF0
-# The collision box before Harmugstahl's last gate, and the gate's activator
-# the server disables when the four-lever puzzle is solved (#8609).
-HARMUGSTAHL_COLLISION = ('skyrim.esm', 0x0D45E7)
-HARMUGSTAHL_COLLISION_BASE = ('skyrim.esm', 0x000021)  # CollisionMarker
-HARMUGSTAHL_LAST_GATE = ('skyrim.esm', 0x08C3F1)
-HARMUGSTAHL_LAST_GATE_BASE = ('skyrim.esm', 0x079986)  # TrapLinker
 FOLGUNTHUR = ('skyrim.esm', 0x015280)
 DAYNAS_BODY = ('skyrim.esm', 0x0861A1)
 DAYNAS_BASE = ('skyrim.esm', 0x04CEDF)
@@ -624,6 +628,20 @@ MGEF_ARCHETYPE = 0x40
 MGEF_ACTOR_VALUE = 0x44
 SUMMON_CREATURE = 18
 SCRIPT_EFFECT = 1
+# What item 16 reads and writes (#10542): the two archetypes beside a summon
+# that end with their spell, the length each lasts, half of a new mage's 100
+# magicka, where an effect keeps its base cost and its skill level, a spell's
+# Manual Cost flag, and a book's Teaches Spell flag.
+BOUND_WEAPON = 17
+REANIMATE = 22
+SUMMON_SECONDS = 180
+NOVICE_COST = 50
+MGEF_BASE_COST = 0x04
+MGEF_SKILL_LEVEL = 0x28
+SPELL_MANUAL_COST = 0x1
+BOOK_TEACHES_SPELL = 0x04
+SCHOOL_PERK = re.compile(r'(?:Alteration|Conjuration|Destruction|Illusion|Restoration)'
+                         r'(Novice|Apprentice|Adept|Expert|Master)', re.I)
 RIEKLING_SPEED_EFFECT = ('playable rieklings.esp', 0x2C670)
 RIEKLING_PASSIVE_SPEED = 5.0
 MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
@@ -1237,9 +1255,9 @@ FIELDS = {
         'drop': set(),
     },
     b'SPEL': {
-        'fid': {b'ETYP', b'EFID'},
-        'array': set(),
-        'plain': {b'EDID', b'OBND', b'EFIT'},
+        'fid': {b'ETYP', b'EFID', b'MDOB'},
+        'array': {b'KWDA'},
+        'plain': {b'EDID', b'OBND', b'EFIT', b'KSIZ', b'CIS1', b'CIS2'},
         'strings': {b'FULL'},
         'dlstrings': {b'DESC'},
         'drop': set(),
@@ -3027,6 +3045,95 @@ def frost_slow_override(plugins, win, entry, rn, strings):
     return rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED, pack_subrecords(out), entry
 
 
+def game_cost(effects):
+    """What the game charges for a spell without the Manual Cost flag, from
+    its effects' [(base cost, magnitude, seconds)]. Each effect is rounded
+    down by itself: Bound Sword's two of 46.9 make the 92 in its record."""
+    return sum(int(base * (max(magnitude, 1.0) * (seconds or 10) / 10.0) ** 1.1) for base, magnitude, seconds in effects)
+
+
+def effect_text(src, fields, strings):
+    """A magic effect's own words, from the plugin or its string tables."""
+    raw = fields.get(b'DNAM', b'')
+    if src.localised and len(raw) == 4:
+        sid = struct.unpack('<I', raw)[0]
+        raw = b''.join(strings(src, kind).get(sid) or b'' for kind in ('strings', 'dlstrings', 'ilstrings')) if sid else b''
+    return raw
+
+
+def learned_spells(plugins, win, spells, strings):
+    """Every spell a tome teaches that item 16 changes, sorted by its id:
+    [{entry, pairs (its own fields, changed), cost, was, lasts}], lasts being
+    the seconds each lengthened effect had."""
+    taught = set()
+    for (tag, _), e in win.items():
+        if tag != b'BOOK' or e.flags & DELETED:
+            continue
+        data = dict(subrecords(plugins[e.pi].data(e))).get(b'DATA', b'')
+        if len(data) >= 8 and data[0] & BOOK_TEACHES_SPELL:
+            taught.add(plugins[e.pi].gid(struct.unpack_from('<I', data, 4)[0]))
+    out = []
+    for gid in sorted(taught):
+        e = spells.get((b'SPEL', gid))
+        if e is None or e.flags & DELETED:
+            continue
+        src = plugins[e.pi]
+        what = 'SPEL %x:%s' % (e.fid & 0xFFFFFF, src.name)
+        pairs = subrecords(src.data(e))
+        at = [i for i, (t, _) in enumerate(pairs) if t == b'SPIT']
+        if len(at) != 1 or len(pairs[at[0]][1]) != 36:
+            raise SystemExit('STOP. %s has unexpected spell data. Nothing was written.' % what)
+        spit = bytearray(pairs[at[0]][1])
+        cost, flags = struct.unpack_from('<II', spit, 0)
+        priced, level, short, says, effect = [], 0, [], False, None
+        for i, (t, b) in enumerate(pairs):
+            if t == b'EFID':
+                effect = win.get((b'MGEF', src.gid(struct.unpack('<I', b)[0])))
+                continue
+            if t != b'EFIT' or effect is None:
+                continue
+            fields = dict(subrecords(plugins[effect.pi].data(effect)))
+            data = fields.get(b'DATA', b'')
+            if len(b) != 12 or len(data) < MGEF_ARCHETYPE + 4:
+                raise SystemExit('STOP. %s has an effect this cannot read. Nothing was written.' % what)
+            magnitude, area, seconds = struct.unpack('<fII', b)
+            priced.append((struct.unpack_from('<f', data, MGEF_BASE_COST)[0], magnitude, seconds))
+            level = max(level, struct.unpack_from('<I', data, MGEF_SKILL_LEVEL)[0])
+            kind, named = (struct.unpack_from('<I', data, o)[0] for o in (MGEF_ARCHETYPE, MGEF_ASSOCIATED))
+            summons = kind == SUMMON_CREATURE or (
+                kind == SCRIPT_EFFECT and named and (b'NPC_', plugins[effect.pi].gid(named)) in win)
+            if (summons or kind in (BOUND_WEAPON, REANIMATE)) and 0 < seconds < SUMMON_SECONDS:
+                short.append((i, magnitude, area, seconds))
+                says = says or b'<dur>' in effect_text(plugins[effect.pi], fields, strings)
+            effect = None
+        lasts = []
+        for i, magnitude, area, seconds in short if says else ():
+            pairs[i] = (b'EFIT', struct.pack('<fII', magnitude, area, SUMMON_SECONDS))
+            lasts.append(seconds)
+        was = cost if flags & SPELL_MANUAL_COST else game_cost(priced)
+        perk = struct.unpack_from('<I', spit, 32)[0]
+        perk = spells.get((b'PERK', src.gid(perk))) if perk else None
+        named = SCHOOL_PERK.search(edid_of(plugins, perk)) if perk else None
+        novice = named.group(1).lower() == 'novice' if named else level == 0
+        now = min(was, NOVICE_COST) if novice else was
+        if not lasts and now == was:
+            continue
+        struct.pack_into('<II', spit, 0, now, flags | SPELL_MANUAL_COST)
+        pairs[at[0]] = (b'SPIT', bytes(spit))
+        out.append({'entry': e, 'pairs': pairs, 'cost': now, 'was': was, 'lasts': lasts})
+    return out
+
+
+def learned_spell_override(plugins, row, rn, strings):
+    """The spell's winning record with item 16's lengths and price, every
+    other field as it was."""
+    entry = row['entry']
+    src = plugins[entry.pi]
+    what = 'SPEL %x:%s' % (entry.fid & 0xFFFFFF, src.name)
+    return (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
+            pack_subrecords(copy_record(src, entry, rn, strings, what, row['pairs'])), entry)
+
+
 def riekling_ability_override(plugins, wins, rn, strings):
     entry = wins.get((b'SPEL', RIEKLING_ABILITY))
     if entry is None or entry.flags & DELETED:
@@ -3397,33 +3504,6 @@ def harmugstahl_light_ref(base, pos):
                             (b'DATA', struct.pack('<6f', *pos, 0, 0, 0))])
 
 
-def harmugstahl_collision_source(plugins, win):
-    """The collision box in front of Harmugstahl's last gate (#8609). In Skyrim
-    the four-lever puzzle's script disables it. That script sits on a static
-    marker the server never loads, so here the box takes the gate's activator
-    as its enable parent, and the server disables that activator instead."""
-    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
-    gate = win.get((b'REFR', HARMUGSTAHL_LAST_GATE))
-    for e, base, digest in ((box, HARMUGSTAHL_COLLISION_BASE,
-                             '8ac10187156a9850574009f9ccf39d2fe82b40ef71a4d195e05aa6fd1791413f'),
-                            (gate, HARMUGSTAHL_LAST_GATE_BASE,
-                             '19dc428cd87e0cee7f20446ba13002435dedce9d06de3d8f947cefb54d662d94')):
-        source = plugins[e.pi] if e else None
-        if (not e or source.name.lower() != 'skyrim.esm' or e.flags & ~COMPRESSED != 0x400 or
-                e.ctx[0] is not None or not e.ctx[1] or source.gid(e.ctx[1]) != HARMUGSTAHL or e.ctx[2] != 8 or
-                source.gid(struct.unpack('<I', dict(subrecords(source.data(e)))[b'NAME'])[0]) != base or
-                hashlib.sha256(source.data(e)).hexdigest() != digest):
-            raise SystemExit('STOP. Harmugstahl’s last gate or its collision box has changed. Nothing was written.')
-    return box
-
-
-def harmugstahl_collision_data(source, box, gate):
-    fields = list(subrecords(source.data(box)))
-    if [tag for tag, _ in fields] != [b'NAME', b'XPRM', b'DATA']:
-        raise SystemExit('STOP. Harmugstahl’s collision box has changed. Nothing was written.')
-    return pack_subrecords([fields[0], fields[1], (b'XESP', struct.pack('<II', gate, 0)), fields[2]])
-
-
 def ivory_claw_source(plugins, win):
     body = win.get((b'ACHR', DAYNAS_BODY))
     cell = win.get((b'CELL', FOLGUNTHUR))
@@ -3476,7 +3556,7 @@ def build(data_dir, tables_dir=None):
         return tables[key]
 
     colors = color_variants(plugins, policy)
-    race_records = winners(plugins, {b'RACE', b'SPEL'})
+    race_records = winners(plugins, {b'RACE', b'SPEL', b'PERK'})
     rieklings = [race_records.get((b'RACE', identity)) for identity in PLAYABLE_RIEKLING_RACES]
     if any(race is None or race.flags & DELETED for race in rieklings):
         raise SystemExit('STOP. Both playable Riekling races are needed. Nothing was written.')
@@ -3487,8 +3567,9 @@ def build(data_dir, tables_dir=None):
     summons = summon_effects(plugins, win)
     # 15. Frost's slows (#10536).
     frost_slows = frost_slow_effects(plugins, win)
+    # 16. The spells a tome teaches (#10542).
+    learned = learned_spells(plugins, win, race_records, strings)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
-    harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
     # 2. The quests.
     kept_ids = {ref_key(q['quest']): q for q in policy['questsKept']}
@@ -3617,7 +3698,6 @@ def build(data_dir, tables_dir=None):
     cistern_entries = [e for e, _ in cistern_copies]
     kolbjorn_dig.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
-    sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
     kept_off_copies = kept_switch_offs.entries(plugins, win, policy, subrecords)
     quest_gates.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     quest_gate_copies = quest_gates.entries(plugins, win, policy, subrecords)
@@ -4093,9 +4173,7 @@ def build(data_dir, tables_dir=None):
             kept.append(e)
     placed_overrides = actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries
     placed_overrides.append(ysgramor_gate)
-    placed_overrides.append(harmugstahl_box)
     placed_overrides += [e for e, _ in kolbjorn_copies]
-    placed_overrides += [e for e, _ in sanctuary_copies]
     placed_overrides += kept_off_copies
     placed_overrides += [e for e, _ in quest_gate_copies]
     placed_overrides += unused_door_copies
@@ -4229,7 +4307,8 @@ def build(data_dir, tables_dir=None):
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
                   for e in placed_overrides + qentries + [e for e, _ in qprops + scripts_off] +
-                  [e for e, _, _ in hold_locs] + summons + frost_slows + [e for e, _, _ in silent_topics]
+                  [e for e, _, _ in hold_locs] + summons + frost_slows + [row['entry'] for row in learned] +
+                  [e for e, _, _ in silent_topics]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
         g = plugins[e.pi].gid(e.fid)
@@ -4262,6 +4341,7 @@ def build(data_dir, tables_dir=None):
                'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons] +
                        [frost_slow_override(plugins, win, entry, rn, strings) for entry in frost_slows],
                'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics]}
+        out['spel'].extend(learned_spell_override(plugins, row, rn, strings) for row in learned)
         candlelight = harmugstahl_light_ref(rn.gid(HARMUGSTAHL_CHEST_LIGHT), chest_light_pos)
         out['new'].append((rn.own(HARMUGSTAHL_CHEST_LIGHT_ID), 0, candlelight, chest_light_cell, HARMUGSTAHL))
         daynas_base = rn.own(IVORY_CLAW_SOURCE_BASE)
@@ -4307,10 +4387,6 @@ def build(data_dir, tables_dir=None):
         gate_flags = (ysgramor_gate.flags & ~COMPRESSED) | DISABLED
         gate_data = ysgramor_entrance_data(source, ysgramor_gate, rn.gid(YSGRAMOR_ENTRANCE_BASE))
         out['refr'].append((rn.gid(YSGRAMOR_ENTRANCE_GATE), gate_flags, gate_data, ysgramor_gate))
-        box_data = harmugstahl_collision_data(plugins[harmugstahl_box.pi], harmugstahl_box,
-                                              rn.gid(HARMUGSTAHL_LAST_GATE))
-        out['refr'].append((rn.gid(HARMUGSTAHL_COLLISION), harmugstahl_box.flags & ~COMPRESSED, box_data,
-                            harmugstahl_box))
         for e, kind in riftweald_copies:
             src = plugins[e.pi]
             pairs = riftweald.copy_pairs(src, subrecords(src.data(e)), rn, kind)
@@ -4328,11 +4404,6 @@ def build(data_dir, tables_dir=None):
             what = 'Kolbjorn Barrow %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
                                 pack_subrecords(kolbjorn_dig.fields_of(copy_record(src, e, rn, strings, what), mode, rn.gid)), e))
-        for e, mode in sanctuary_copies:
-            src = plugins[e.pi]
-            what = 'Dawnstar Sanctuary %x' % e.fid
-            out['refr'].append((rn.one(src, e.fid, what), dawnstar_sanctuary.flags(e, mode),
-                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in kept_off_copies:
             src = plugins[e.pi]
             what = 'kept switched off %x' % e.fid
@@ -4632,7 +4703,6 @@ def build(data_dir, tables_dir=None):
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
         'kolbjornDig': kolbjorn_dig.receipt(policy),
-        'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
         'keptSwitchOffs': kept_switch_offs.receipt(policy),
         'questGates': quest_gates.receipt(policy),
         'unusedDoors': unused_doors.receipt(plugins, win, unused_door_copies, policy, subrecords,
@@ -4766,10 +4836,6 @@ def build(data_dir, tables_dir=None):
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),
         'pos': list(chest_light_pos),
     }
-    manifest['harmugstahlCollision'] = {
-        'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
-        'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon),
-    }
     manifest['folgunthurIvoryClaw'] = {
         'base': '%x:%s' % (IVORY_CLAW_SOURCE_BASE, PLUGIN),
         'ref': '%x:%s' % (IVORY_CLAW_SOURCE_REF, PLUGIN),
@@ -4828,6 +4894,14 @@ def build(data_dir, tables_dir=None):
                      'wonBy': plugins[e.pi].name} for e in frost_slows],
     }
     manifest['counts']['frostSlows'] = len(frost_slows)
+    # The learned spells made to last or brought down in price (#10542).
+    manifest['learnedSpells'] = {
+        'issue': 10542, 'seconds': SUMMON_SECONDS, 'noviceCost': NOVICE_COST,
+        'spells': [{'spell': desc_of(plugins[row['entry'].pi].gid(row['entry'].fid), canon),
+                    'editorId': edid_of(plugins, row['entry']), 'wonBy': plugins[row['entry'].pi].name,
+                    'cost': row['cost'], 'costWas': row['was'], 'secondsWere': row['lasts']} for row in learned],
+    }
+    manifest['counts']['learnedSpells'] = len(learned)
     return plugin, manifest, recipe
 
 
@@ -5551,7 +5625,7 @@ def verify(data_dir, plugin_bytes, manifest):
             lambda src, kind: string_table(data_dir, src.name, kind), 'CreatureDialogueWerewolf'))
         if subrecords(last.data(voice_after)) != expected or voice_after.flags != (voice_before.flags & ~COMPRESSED):
             fails.append('The werewolf voice quest does not preserve exactly its dialogue data')
-    source_races = winners(source_plugins, {b'RACE', b'SPEL'})
+    source_races = winners(source_plugins, {b'RACE', b'SPEL', b'PERK'})
     final_races = {(last.gid(race.fid)): race for race in last.walk({b'RACE'})}
     playable = [('skyrim.esm', fid) for fid in character_colors.PLAYABLE_RACES] + list(PLAYABLE_RIEKLING_RACES)
     race_spells = racial_starting_spells([source_races[(b'RACE', race)] for race in playable], source_races, source_plugins)
@@ -5684,6 +5758,29 @@ def verify(data_dir, plugin_bytes, manifest):
         if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
             fails.append('the frost slow %s must slow by %d points'
                          % (desc_of(source_plugins[entry.pi].gid(entry.fid), canon), -FROST_SLOW))
+    # 16. Every learned spell is the one this made, and none is left that
+    # ends too soon or that a new mage cannot cast (#10542).
+    everything = {b'BOOK', b'MGEF', b'NPC_', b'SPEL', b'PERK'}
+    before = winners(source_plugins, everything)
+    read = {}
+
+    def words(src, kind):
+        if (src.name, kind) not in read:
+            read[(src.name, kind)] = string_table(data_dir, src.name, kind)
+        return read[(src.name, kind)]
+
+    for row in learned_spells(source_plugins, before, before, words):
+        fid, flags, data, entry = learned_spell_override(source_plugins, row, rn, words)
+        made = [e for e in last.walk({b'SPEL'}) if e.fid == fid]
+        if len(made) != 1 or made[0].flags != flags or last.data(made[0]) != data:
+            fails.append('the learned spell %s must differ only in its length and price'
+                         % desc_of(source_plugins[entry.pi].gid(entry.fid), canon))
+    after = winners(plugins, everything)
+    left = learned_spells(plugins, after, after, words)
+    if left:
+        fails.append('%d learned spells still end too soon or cost a new mage too much: %s'
+                     % (len(left), ', '.join(desc_of(plugins[row['entry'].pi].gid(row['entry'].fid), canon)
+                                             for row in left[:5])))
     for entry, edid in throne_sources(source_plugins, source_win):
         fid, flags, data, _ = throne_override(
             source_plugins, entry, edid, rn, lambda src, kind: string_table(data_dir, src.name, kind))
@@ -5708,21 +5805,10 @@ def verify(data_dir, plugin_bytes, manifest):
             not gate.ctx[1] or last.gid(gate.ctx[1]) != YSGRAMOR_TOMB or gate.ctx[2] != 8 or
             last.data(gate) != gate_data):
         fails.append('Ysgramor’s entrance gate must stay disabled in its original chamber without the quest script')
-    source_box = harmugstahl_collision_source(source_plugins, source_win)
-    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
-    box_data = harmugstahl_collision_data(source_plugins[source_box.pi], source_box, rn.gid(HARMUGSTAHL_LAST_GATE))
-    if (manifest.get('harmugstahlCollision') != {'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
-                                                 'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon)} or
-            not box or box.pi != last.index or box.flags != source_box.flags & ~COMPRESSED or
-            box.ctx[0] is not None or not box.ctx[1] or last.gid(box.ctx[1]) != HARMUGSTAHL or box.ctx[2] != 8 or
-            last.data(box) != box_data):
-        fails.append('Harmugstahl’s collision box must stand where it was, enabled by its last gate')
     fails.extend(cistern_passage.verify(plugins, source_win, win, last, manifest, policy,
                                        subrecords, vmad_parse, rn))
     fails.extend(kolbjorn_dig.verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse,
                                      lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow'), rn.gid))
-    fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
-                                           lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(kept_switch_offs.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                          lambda e: copy_record(plugins[e.pi], e, rn, None, 'kept switched off')))
     fails.extend(quest_gates.verify(plugins, source_win, win, last, manifest, policy, subrecords,

@@ -90,7 +90,7 @@ function liftFn(name) {
   const PAIR = { 0xf0: 0xf0, 0xf1: 0xf0, 0xb0: 0xb0, 0xb1: 0xb0 };
   const HOLDER = 7, STRANGER = 9;
 
-  const names = ['wayOut', 'mayPass', 'doorsOf', 'buildingOf', 'lockedNow', 'turnLock', 'waysIn',
+  const names = ['wayOut', 'mayPass', 'mayLock', 'collegeOpens', 'doorsOf', 'buildingOf', 'lockedNow', 'turnLock', 'waysIn',
                  'buildingLocked', 'lockBuilding', 'latchWaysOut', 'claimEnded'];
   const parts = names.map(liftFn);
   yes('the lock and access policy functions are in the gamemode: ' + names.filter((n, i) => !parts[i]).join(', '),
@@ -118,13 +118,13 @@ function liftFn(name) {
       }
     });
     const api = new Function('mp', 'BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'holdsKey',
-      'holdsDeed', 'idOf', 'jailHoldOf', 'holdsMasterKey', 'nameOf', 'plog', 'noClaimRules',
+      'holdsDeed', 'idOf', 'jailHoldOf', 'holdsMasterKey', 'nameOf', 'plog', 'noClaimRules', 'g',
       // No jail and no road to one in this town, so no guard passes (#5969):
       // game/tests/test-5969-jail-road.js holds that.
       // No faction's base in a tier copy here (#9587): test-8110-faction-legends.js holds that.
       // Nor any place with a claim rule (#9586).
       require('../../tests/no-hold-places')(src) + 'function cleared() { return noClaimRules; }\nvar doorIndex = null;\nfunction guardsPass() { return false; }\nfunction hallMoved() { }\nfunction isCopyBase() { return false; }\n' + parts.filter(Boolean).join('\n') +
-      '\nreturn { mayPass: mayPass, waysIn: waysIn, buildingLocked: buildingLocked,' +
+      '\nreturn { mayPass: mayPass, mayLock: mayLock, waysIn: waysIn, buildingLocked: buildingLocked,' +
       ' lockBuilding: lockBuilding, claimEnded: claimEnded, lockedNow: lockedNow };')(
       mp, BY, OUT, claims,
       function (b) { return claims[b] || null; },
@@ -135,7 +135,7 @@ function liftFn(name) {
       // 0x113 carries the house's working master key (#2254).
       function (actorId, b) { return actorId === 0x113 && b === HOUSE; },
       function () { return 'the house'; },
-      function () { said.push([].slice.call(arguments).join(' ')); }, require('../../tests/no-claim-rules'));
+      function () { said.push([].slice.call(arguments).join(' ')); }, require('../../tests/no-claim-rules'), opts.g || {});
     api.lock = lock; api.latch = latch; api.said = said;
     return api;
   }
@@ -160,6 +160,11 @@ function liftFn(name) {
     yes('the holder, a key and a master key turn it; a stranger does not',
         T.mayPass(0x107, HOLDER, HOUSE) && T.mayPass(0x111, 11, HOUSE) && T.mayPass(0x113, 13, HOUSE) &&
         !T.mayPass(0x109, STRANGER, HOUSE));
+    // The College's halls open to its members while the Archmage holds them (#10546).
+    const M = town({ g: { __thornswoodCollegeOffice: { opens: function (pid, b, by) { return pid === 21 && b === HOUSE && by === HOLDER; } } } });
+    yes('the College says who else may open and lock one of its halls, and nobody else does',
+        M.mayPass(0x121, 21, HOUSE) && M.mayLock(0x121, 21, HOUSE) && !M.mayPass(0x109, STRANGER, HOUSE) &&
+        !M.mayLock(0x109, STRANGER, HOUSE) && !T.mayPass(0x121, 21, HOUSE));
     yes('nobody turns the lock of a building nobody holds', !T.mayPass(0x107, HOLDER, 'x:Test.esp'));
     T.claimEnded(HOUSE);
     yes('a claim that ends unlocks its ways in', !T.buildingLocked(HOUSE) && !T.lockedNow('f1:Test.esp'));

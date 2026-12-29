@@ -117,6 +117,28 @@ class KilkreathPopulationTests(unittest.TestCase):
             refs = {row["ref"] for row in rows if row["keep"]}
             self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9, 0x29d87)}, refs)
 
+    def test_with_the_temple_joined_every_room_keeps_its_share_of_tier_1(self):
+        # #8635: the Temple is one of Kilkreath's rooms in the tier table, so
+        # as the build gives each room its table tier, the Temple, the Ruins
+        # and the Catacombs share tier 1's 14 (1 or 2 a chamber), each room
+        # keeps at least one, and the Forsworn camp outdoors is no room of it.
+        rooms, _ = self.population.dungeon_tier_rooms()
+        for rows in (self.rows(), list(reversed(self.rows()))):
+            for row in rows:
+                if not row["world"] and row["cell"].lower() in rooms:
+                    row["tier"] = row["dungeonTier"] = rooms[row["cell"].lower()]
+                    row["dungeonPlace"] = "Kilkreath Ruins"
+            self.population.assign_caps(rows)
+            kept = collections.Counter(row["cell"] for row in rows if row["keep"] and row["role"] == "enemy")
+            self.assertEqual({row["dungeonTier"] for row in rows if "dungeonTier" in row}, {1})
+            # One each, then the other eleven by size: 6, 6 and 4 more share
+            # them as 4.1, 4.1 and 2.75, so 4, 4 and 2, and the last to the
+            # Catacombs' larger remainder.
+            self.assertEqual((kept[desc(0x15255)], kept[desc(0x4624f)], kept[desc(0x27d1c)]), (5, 5, 4))
+            self.assertEqual(kept[desc(0x356a3)], 3)
+            refs = {row["ref"] for row in rows if row["keep"]}
+            self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9)}, refs)
+
     def test_wildlife_outside_takes_no_dungeon_slot(self):
         rows = self.rows()
         self.population.assign_caps(rows)
@@ -130,7 +152,7 @@ class KilkreathPopulationTests(unittest.TestCase):
 
 
 class RedbellyPopulationTests(unittest.TestCase):
-    def test_three_ordinary_spiders_remain_at_tier_one(self):
+    def test_every_one_the_game_placed_stays_at_tier_one(self):
         population = load_module("redbelly_test_population", "Build-NpcPopulation.py")
         mine = desc(0x1382e)
         refs = range(0xd53ff, 0xd5405)
@@ -142,7 +164,9 @@ class RedbellyPopulationTests(unittest.TestCase):
         unrelated = dict(rows[0], cell=desc(0x123), location=desc(0x123))
         population.assign_caps([*rows, unrelated])
         kept = [row for row in rows if row["keep"]]
-        self.assertEqual({row["ref"] for row in kept}, {desc(n) for n in (0xd5401, 0xd5403, 0xd5404)})
+        # Three were cut while tier 1 held spiders (#8588). It holds skeevers
+        # now, and three of them was too few (#10368).
+        self.assertEqual({row["ref"] for row in kept}, {desc(n) for n in refs})
         self.assertEqual({row["tier"] for row in kept}, {1})
         self.assertTrue(unrelated["keep"])
 
@@ -466,6 +490,19 @@ class PopulationTests(unittest.TestCase):
                 self.population.cut_unreachable(CAST.Cast(cat.tables), rows, given)
                 self.assertEqual([row["keep"] for row in rows], expected)
 
+    def test_a_tier_copy_that_is_a_worldspace_is_reached_the_same_way(self):
+        # Bloated Man's Grotto is a worldspace and so are its copies. Only
+        # interiors were looked up, so every enemy above its lowest tier was
+        # cut, in five places (#10368).
+        cat = self.catalogue
+        copied = desc(0x7fa)
+        cat.tables[b"WRLD"][copied] = {"edid": "GrottoTier3"}
+        self.door_pair(0x7000, "wild", "dungeon")
+        rows = self.kept_rows([("bandit", "wild")])
+        rows[0].update(cell=desc(0x7fb), world=copied)
+        self.population.cut_unreachable(CAST.Cast(cat.tables), rows, [(desc(0x7000).lower(), copied.lower())])
+        self.assertTrue(rows[0]["keep"])
+
     def test_every_way_in_leads_into_each_tiers_copy_of_its_room(self):
         table = json.loads((ROOT / "game" / "data" / "dungeon-tiers.json").read_text(encoding="utf-8"))
         ways = self.population.dungeon_ways_in()
@@ -491,6 +528,56 @@ class PopulationTests(unittest.TestCase):
                          (True, "dungeon", cat.locations["fort"]))
         self.assertEqual(set(context.habitat_annotations), {cat.cells["fort"]}, "a cave stays a cave")
 
+    def test_a_tier_room_is_a_dungeon_in_a_town_a_bandit_camp_and_a_worldspace(self):
+        # Dawnstar Sanctuary's location is a town, where no enemy stays;
+        # Ustengrav's is a bandit camp, which holds 7 at any tier; and Ancestor
+        # Glade is open ground, 4 to a square (#10368).
+        for keyword in ("LocTypeTown", "LocTypeBanditCamp", None):
+            with self.subTest(keyword=keyword):
+                self.setUp()
+                cat = self.catalogue
+                if keyword:
+                    cat.location("fort", "SomeLocation", keyword, "hold")
+                    cat.tables[b"CELL"][cat.cells["fort"]]["interior"] = True
+                    room, where = cat.cells["fort"], "fort"
+                else:
+                    room, where = desc(0x7fa), "wild"
+                    cat.tables[b"WRLD"][room] = {"edid": "Glade"}
+                    cat.tables[b"CELL"][cat.cells["wild"]]["world"] = room
+                context = CAST.Cast(cat.tables)
+                context.habitat_annotations = {}
+                ref, actor = cat.placement("bandit", where, 0x3700)
+                if not keyword:
+                    actor["world"] = room
+                self.assertNotEqual(self.population.classify(context, ref, actor)["habitat"], "dungeon")
+                self.population.tier_rooms_are_dungeons(context, {room.lower(): 2}, {room.lower(): "19429:Skyrim.esm"})
+                policy = self.population.classify(context, ref, actor)
+                self.assertEqual((policy["keep"], policy["habitat"], policy["location"]),
+                                 (True, "dungeon", "19429:Skyrim.esm"))
+
+    def test_a_dremora_is_an_enemy(self):
+        # Its race is a person's and its faction is its own, so the Shrine of
+        # Mehrunes Dagon kept none of its Dremora and no Dremora lord (#9584).
+        self.assertTrue(self.population.ENEMY_FACTIONS.search("DremoraFaction"))
+
+    def test_the_faction_somebody_sells_through_is_no_side_they_fight_on(self):
+        # The Dremora Merchant (1eeb1:Dragonborn.esm) is in this vendor faction
+        # and in no Dremora one. Reading its name as a side cut that trader,
+        # whom the roster's history names, and stopped main's content build
+        # on 28 Dec 2026 (#10494).
+        cat = self.catalogue
+        shop, side = desc(0x4f0), desc(0x4f1)
+        cat.tables[b"FACT"][shop] = {"edid": "DLC2DremoraMerchantFaction", "flags": CAST.VENDOR, "sells": desc(0x900)}
+        cat.tables[b"FACT"][side] = {"edid": "DremoraFaction", "flags": 0, "sells": None}
+        ref, actor = cat.placement("vendor", "city", 0x3710)
+        person = cat.tables[b"NPC_"][actor["base"]]
+        for sides, role in (({shop: 0}, "trader"), ({shop: 0, side: 0}, "cut")):
+            person["factions"] = list(sides.items())
+            context = CAST.Cast(cat.tables)
+            context.habitat_annotations = {}
+            result = self.population.classify(context, ref, actor)
+            self.assertEqual((result["role"], result["keep"]), (role, role == "trader"), result["reason"])
+
     def test_white_river_watch_cave_does_not_share_the_camp_budget(self):
         # Seven enemies in the cave and three on the road share Skyrim's
         # location. The hunters' wolf is a published target in the cave.
@@ -512,6 +599,21 @@ class PopulationTests(unittest.TestCase):
         self.assertTrue(all(row["keep"] for row in inside + outside))
         self.assertEqual({row["cap"] for row in inside}, {14})
         self.assertEqual({row["cap"] for row in outside}, {7})
+
+    def test_no_giant_lives_in_a_camp_the_designer_left_abandoned(self):
+        # Bleakwind Basin and Secunda's Kiss (#9582). The animals stay as they were.
+        places = json.loads((ROOT / "records/npc-habitats.json").read_text(encoding="utf-8"))["places"]
+        self.assertEqual({row["form"] for row in places if row["habitat"] == "abandoned"},
+                         {desc(0x18eeb), desc(0x1929a)})
+        cat = self.catalogue
+        context = CAST.Cast(cat.tables)
+        context.habitat_annotations = {cat.locations["giant"]: {
+            "habitat": "abandoned", "location": cat.locations["giant"]}}
+        for base, keep, habitat in (("giant", False, "abandoned"), ("bandit", False, "abandoned"),
+                                    ("wolf", True, "giant-camp")):
+            ref, actor = cat.placement(base, "giant", 0x1000)
+            result = self.population.classify(context, ref, actor)
+            self.assertEqual((result["keep"], result["habitat"]), (keep, habitat), base)
 
     def test_a_door_switched_off_at_the_start_leads_nowhere(self):
         # Its own flag, or an enable parent that is off (Cast.off): the game
@@ -701,6 +803,15 @@ class PopulationTests(unittest.TestCase):
         self.classify("bear", "wild", True)
         self.classify("chief", "bandit", True)
 
+    def test_the_kinds_of_the_six_areas_are_no_persons(self):
+        # #10508: Ashfallow Citadel's, Fahlbtharz' and Nchardak's own enemies.
+        for name in ("Morag Tong Assassin", "Dwarven Ballista", "Oil Spider"):
+            with self.subTest(name=name):
+                self.setUp()
+                self.catalogue.base("kind", "DLC2LvlKind", "NordRace", ["BanditFaction"])
+                self.catalogue.tables[b"NPC_"][self.catalogue.bases["kind"]]["name"] = name
+                self.classify("kind", "dungeon", True)
+
     def test_old_thalmor_titles_are_cut_without_a_unique_flag(self):
         for name in ("Thalmor Justiciar", "Thalmor Soldier", "Thalmor Wizard"):
             with self.subTest(name=name):
@@ -708,6 +819,12 @@ class PopulationTests(unittest.TestCase):
                 self.catalogue.base("thalmor", "EncThalmor", "NordRace", ["BanditFaction"])
                 self.catalogue.tables[b"NPC_"][self.catalogue.bases["thalmor"]]["name"] = name
                 self.classify("thalmor", "wild", False)
+
+    def test_the_justiciars_the_content_build_makes_stand(self):
+        # Dawnstar Sanctuary's, by the designer's list (#9584).
+        self.catalogue.base("thalmor", "ThornswoodThalmorJusticiarMelee1H", "NordRace", ["BanditFaction"])
+        self.catalogue.tables[b"NPC_"][self.catalogue.bases["thalmor"]]["name"] = "Thalmor Justiciar"
+        self.classify("thalmor", "dungeon", True)
 
     def test_unique_named_guild_traders_and_transport_are_preserved(self):
         self.catalogue.tables[b"NPC_"][self.catalogue.bases["vendor"]]["acbs"] = CAST.UNIQUE
@@ -820,6 +937,33 @@ class PopulationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Published quest target"):
             self.population.pick_draw(context, ref, actor, ("animal", "goat"))
 
+    def test_one_of_our_own_people_stays_ours_whoever_it_draws(self):
+        # #10508: a Justiciar draws its looks from Skyrim's soldiers, whom the
+        # catalogue cuts, so not one of ours stood in any dungeon.
+        own = "ThornswoodThalmorJusticiarMelee1H"
+        self.catalogue.base("soldier", "EncThalmor01Melee1HM", "NordRace", ["BanditFaction"])
+        self.catalogue.tables[b"NPC_"][self.catalogue.bases["soldier"]]["name"] = "Thalmor Soldier"
+        for edid, kept in ((own, True), ("LvlThalmorMelee1H", False)):
+            with self.subTest(head=edid):
+                self.leveled("guard", edid, ["soldier"], 0x955)
+                self.assertEqual(self.pick("guard", "dungeon")[0]["keep"], kept)
+
+    def test_a_tiers_people_fight_for_the_side_of_whom_the_table_names(self):
+        # #10508: a cultist the Temple of Miraak's spots draw is in no faction
+        # that fights people; the head its spot names is.
+        self.catalogue.base("draw", "DLC2EncCultist03NordM", "NordRace")
+        self.catalogue.tables[b"NPC_"][self.catalogue.bases["draw"]]["name"] = "Cultist"
+        self.leveled("cultist", "DLC2LvlCultist", ["draw"], 0x956)
+        head = self.catalogue.tables[b"NPC_"][self.catalogue.bases["cultist"]]
+        self.catalogue.base("bandit-side", "BanditSide", "NordRace", ["BanditFaction"])
+        head["factions"] = self.catalogue.tables[b"NPC_"][self.catalogue.bases["bandit-side"]]["factions"]
+        ref, actor = self.catalogue.placement("cultist", "dungeon", 0x3700)
+        context = CAST.Cast(self.catalogue.tables)
+        self.assertFalse(self.population.pick_draw(context, ref, actor)[0]["keep"])
+        context.habitat_annotations = {}
+        self.population.tier_rooms_are_dungeons(context, {actor["cell"].lower(): 3})
+        self.assertTrue(self.population.pick_draw(context, ref, actor)[0]["keep"])
+
     def test_a_tier_boss_draws_only_the_species_its_row_names(self):
         # #8854: LCharDraugrBoss ends in a list that draws dragon priests, so a
         # boss the door calls a draugr lord could stand as a dragon priest.
@@ -852,7 +996,7 @@ class PopulationTests(unittest.TestCase):
         self.race("DraugrRace", 0x2e4)
         self.catalogue.base("draugrlord", "EncDraugr05Boss1H", "DraugrRace")
         self.leveled("boss", "LvlDraugrBossMale", ["draugrlord"], 0x953)
-        kinds = {self.catalogue.cells["dungeon"].lower(): "draugr"}
+        kinds = {self.catalogue.cells["dungeon"].lower(): ("draugr", {self.catalogue.bases["boss"], None})}
         placed = {}
         for name, index in (("named", 0x3600), ("parented", 0x3601), ("flagged", 0x3602)):
             placed[name] = self.catalogue.placement("boss", "dungeon", index)
@@ -871,7 +1015,10 @@ class PopulationTests(unittest.TestCase):
                 self.assertFalse(policy["keep"])
                 self.assertEqual(policy["reason"], "Deleted or initially switched off")
         placed["named"][1]["boss"] = False
-        self.assertIsNone(target("named"), "an actor Skyrim does not mark as the boss draws as it did")
+        self.assertEqual(target("named"), ("enemy", "draugr"), "whoever else is on the boss's own list is held to it")
+        self.leveled("other", "LvlDraugrMelee", ["draugrlord"], 0x954)
+        placed["named"][1]["base"] = self.catalogue.bases["other"]
+        self.assertIsNone(target("named"), "anybody on another list draws as before")
 
     def test_the_tier_table_names_the_draugr_lords_species_in_every_room_they_lead(self):
         table = json.loads((ROOT / "game" / "data" / "dungeon-tiers.json").read_text(encoding="utf-8"))
@@ -884,7 +1031,8 @@ class PopulationTests(unittest.TestCase):
                 self.assertEqual(row.get("species"), "draugr", place["name"])
                 cells = place["cells"] if int(tier) == place["tiers"][0] else place["copies"][tier]["cells"].values()
                 for cell in cells:
-                    self.assertEqual(kinds.get(cell.lower()), "draugr", (place["name"], tier, cell))
+                    self.assertEqual(kinds.get(cell.lower()), ("draugr", {row["base"], row.get("ambush")}),
+                                     (place["name"], tier, cell))
                     led += 1
         self.assertGreater(led, 0)
 
@@ -971,6 +1119,28 @@ class PopulationTests(unittest.TestCase):
     def test_the_boss_mark_is_read_from_the_placed_actor(self):
         # Skyrim's Boss location ref type, the one the masters put on a boss.
         self.assertEqual(self.population.BOSS_TYPES, {"130f7:Skyrim.esm"})
+
+    def test_a_worldspace_room_has_its_tier_its_cap_and_its_theme(self):
+        # #9540: the actors of Labyrinthian's Chasm and of Morokei's chamber
+        # stand in exterior cells, so they took the tier their levels made.
+        rooms, _ = self.population.dungeon_tier_rooms()
+        self.assertEqual(rooms["21edb:skyrim.esm"], 5)
+        self.assertEqual(self.population.dungeon_boss_kinds()["21edb:skyrim.esm"][0], "dragonpriest")
+        at = lambda world, cell: self.population.tier_room({"world": world, "cell": cell}, rooms)
+        self.assertEqual(at("21edb:Skyrim.esm", "21eee:Skyrim.esm"), "21edb:skyrim.esm")
+        self.assertEqual(at(None, "2F8001:Thornswood-Content.esp"), "2f8001:thornswood-content.esp")
+        self.assertIsNone(at("3c:Skyrim.esm", "945e:Skyrim.esm"))
+        row = {"habitat": "dungeon", "role": "animal", "species": "slaughterfish", "location": "19262:Skyrim.esm",
+               "world": "21edb:Skyrim.esm", "cell": "21eee:Skyrim.esm", "pos": [0, 0, 0], "tier": 5, "dungeonTier": 5,
+               "dungeonPlace": self.population.dungeon_room_places()["21edb:skyrim.esm"][0]}
+        self.assertEqual(self.population.cap_bucket(row), ((("Labyrinthian", "tier", 5), "encounter"), 49))
+        cat = self.catalogue
+        cat.location("crypt", "LabyrinthianLocation", "LocTypeDraugrCrypt", "hold")
+        enemy = {"keep": True, "role": "enemy", "species": "troll", "tier": 5, "cell": "21eee:Skyrim.esm",
+                 "location": cat.locations["crypt"]}
+        rows = [dict(enemy, world="21edb:Skyrim.esm"), dict(enemy, world="3c:Skyrim.esm", cell="945e:Skyrim.esm")]
+        self.assertEqual(self.population.dungeon_themes(CAST.Cast(cat.tables), rows, {"21edb:skyrim.esm": 5}),
+                         {"21edb:skyrim.esm": "barrow"})
 
     def test_each_tiered_room_takes_its_loot_theme_from_its_place(self):
         # #8104: the nearest location with a theme keyword wins; a room with

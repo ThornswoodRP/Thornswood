@@ -282,7 +282,7 @@ class TheTable(unittest.TestCase):
                                                       '2a03a:Skyrim.esm': '328001:Thornswood-Content.esp'})
         firsts = [int(c['first'], 16) for p in real['places'] for c in p['copies'].values()]
         self.assertEqual(len(firsts), len(set(firsts)))
-        self.assertEqual(DC.end(real), 0x32c000)
+        self.assertEqual(DC.end(real), max(firsts) + 0x4000)
 
     def test_a_tier_added_later_takes_the_next_free_slot_and_nothing_moves(self):
         # #9587: a tier added to a place after copies of later places were
@@ -546,7 +546,7 @@ class TheDoorsOfAnotherMaster(unittest.TestCase):
             self.entries = self.FILES[name]
 
     class Last(FakeLast):
-        pass
+        Renumber, copy_record = LAST.Renumber, LAST.copy_record
 
     def setUp(self):
         self.Last.Plugin = self.Plugin
@@ -554,6 +554,14 @@ class TheDoorsOfAnotherMaster(unittest.TestCase):
 
     def test_the_rooms_joined_by_its_doors_are_its_own(self):
         self.assertEqual(self.w.rooms(0x4000600), [0x4000600, 0x4000700])
+
+    def test_a_door_that_starts_switched_off_joins_no_room(self):
+        # Fellglow Keep's ring chamber (#9582). Seen from the other side its door is on, and joins.
+        src, e, cell_fid, persistent = self.w.refs[0x4000601]
+        off = Entry(e.tag, e.fid, e.data, e.ctx, flags=DC.INITIALLY_DISABLED)
+        with mock.patch.dict(self.w.refs, {0x4000601: (src, off, cell_fid, persistent)}):
+            self.assertEqual(self.w.rooms(0x4000600), [0x4000600])
+            self.assertEqual(self.w.rooms(0x4000700), [0x4000600, 0x4000700])
 
     def test_its_way_in_is_its_own_door_and_another_masters_is_not(self):
         self.assertEqual(sorted(DC.ways_in(self.w, {0x4000600, 0x4000700})), [0x4000603])
@@ -634,12 +642,12 @@ class TheWorldspaceRoom(unittest.TestCase):
             out[(tag, f)] = (0, e.data, 'Skyrim.esm', ctx)
         return out
 
-    def build(self, t=None):
+    def build(self, t=None, added=None):
         TheWorldspaceRoom.FILES = self.files()
         self.Last.Plugin = self.Plugin
         self.worlds = []
         return DC.build(self.Last, 'masters', MASTERS, 5, fid_of, cell_records, t or self.table(), POLICY,
-                        world_records=self.world_records, worlds_out=self.worlds)
+                        world_records=self.world_records, worlds_out=self.worlds, added=added)
 
     def copy(self, at):
         return [x for x in self.worlds if x[0] == 'copy' and x[1][0] == at][0]
@@ -720,6 +728,30 @@ class TheWorldspaceRoom(unittest.TestCase):
         (f, tag, _, data), = overs[0][4]
         self.assertEqual((f, struct.unpack_from('<I', dict(fields(data))[b'XTEL'])[0]), (0x700, 0x520400a))
 
+    def test_a_thing_added_to_a_worldspace_room_stands_in_the_cell_of_its_ground(self):
+        # #9579: in the copy's own cell in a higher tier, over Skyrim's in the lowest.
+        t = self.table()
+        t['enemies'] = cast_table()['enemies']
+        t['places'][0]['enemies'] = {str(n): ['bandit'] for n in t['places'][0]['tiers']}
+        row = {'key': 'test-1', 'room': '3d:Skyrim.esm', 'pos': [10.0, 20.0, 30.0], 'turn': 90.0,
+               'tiers': list(t['places'][0]['tiers']), 'stands': 'melee1h'}
+        added = {'places': {t['places'][0]['name']: {'things': [row]}}}
+        files = self.files()
+        files['Skyrim.esm'] += [Entry(b'NPC_', f, sub(b'EDID', name.encode() + b'\x00')) for f, name in NPCS_OF_CAST.items()]
+        patch = mock.patch.object(TheWorldspaceRoom, 'files', lambda _: files)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.build(t, added)
+        first, second = t['places'][0]['tiers'][:2]
+        mine = {n: DC.added_id(t['places'][0], row, n) for n in (first, second)}
+        _, _, wcells = self.copy(0x5200002)
+        self.assertIn((mine[second], b'ACHR'), [(k[0], k[1]) for c in wcells if c[0][0] == 0x5200003 for k in c[2]])
+        self.assertIn((self.CHASM, self.OPEN_CELL, False, mine[first]),
+                      [(x[1], x[2], x[3], k[0]) for x in self.worlds if x[0] == 'over' for k in x[4]])
+        row['pos'] = [9000.0, 20.0, 30.0]
+        with self.assertRaisesRegex(ValueError, 'nothing of the worldspace 3d lies at 9000, 20'):
+            self.build(t, added)
+
     def test_the_place_must_name_the_worldspace_its_doors_join(self):
         with self.assertRaises(ValueError):
             self.build(self.table(cells=('100:Skyrim.esm', '101:Skyrim.esm')))
@@ -778,6 +810,129 @@ class TheWorldspaceRoom(unittest.TestCase):
         self.assertEqual(list(lab['opened']), ['354cd:Skyrim.esm'])
         self.assertEqual(lab['waysOut']['22794:Skyrim.esm']['tier'], 5)
         self.assertIn('f498c:Skyrim.esm', lab['takenOut'])
+
+
+class WhatAPlaceIsGiven(unittest.TestCase):
+    """WHAT A PLACE IS GIVEN (#10368): dungeon-added.json's enemies and chests."""
+
+    ROWS = [
+        {'key': 'test-end', 'room': '100:Skyrim.esm', 'pos': [1.0, 2.0, 3.0], 'turn': 90, 'tiers': [1, 2, 3],
+         'chest': 'end', 'base': '45:Skyrim.esm'},
+        {'key': 'test-boss', 'room': '100:Skyrim.esm', 'pos': [4.0, 2.0, 3.0], 'turn': 0, 'tiers': [2, 3], 'stands': 'boss'},
+        {'key': 'test-enemy-1', 'room': '100:Skyrim.esm', 'pos': [5.0, 2.0, 3.0], 'turn': 0, 'tiers': [1, 2, 3], 'stands': 'melee1h'},
+        {'key': 'test-enemy-2', 'room': '100:Skyrim.esm', 'pos': [6.0, 2.0, 3.0], 'turn': 0, 'tiers': [3], 'stands': 'missile'},
+        {'key': 'test-enemy-3', 'room': '100:Skyrim.esm', 'pos': [7.0, 2.0, 3.0], 'turn': 0, 'tiers': [2, 3], 'stands': 'melee1h'},
+    ]
+
+    def built(self, rows=None, table=None, place='Test Barrow'):
+        """{tier: {key: (tag, subrecords, whole)}} of the added things, read back by id."""
+        added = {'places': {place: {'things': self.ROWS if rows is None else rows}}}
+        cells, _, _ = DC.build(CastLast, 'masters', MASTERS, 5, fid_of, cell_records, table or cast_table(), {}, added=added)
+        ids = dict((f, name) for f, name in DC.added_claims(added))
+        out = {}
+        for (cfid, _, _), kids in cells:
+            tier = {0x100: 1, 0x5200000: 2, 0x5204000: 3}[cfid]
+            for fid, tag, _, data, _ in kids:
+                if fid in ids:
+                    key, _, at = ids[fid][len('dungeon '):].rpartition(' tier ')
+                    self.assertEqual(int(at), tier)
+                    out.setdefault(tier, {})[key] = (tag, dict(fields(data)))
+        return out
+
+    def base(self, got):
+        return struct.unpack('<I', got[1][b'NAME'])[0]
+
+    def test_each_stands_in_the_tiers_its_row_names_and_no_other(self):
+        got = self.built()
+        for tier in (1, 2, 3):
+            self.assertEqual(sorted(got[tier]), sorted(r['key'] for r in self.ROWS if tier in r['tiers']))
+
+    def test_an_enemy_takes_the_tiers_kinds_in_turn_as_its_role(self):
+        got = self.built()
+        self.assertEqual(self.base(got[1]['test-enemy-1']), 0x610)
+        self.assertEqual((self.base(got[2]['test-enemy-1']), self.base(got[2]['test-enemy-3'])), (0x620, 0x620))
+        self.assertEqual([self.base(got[3]['test-enemy-%d' % n]) for n in (1, 2, 3)], [0x620, 0x610, 0x630])
+
+    def test_the_boss_is_the_tiers_boss_marked_as_its_rooms(self):
+        got = self.built()
+        for tier, base in ((2, 0x640), (3, 0x642)):
+            tag, had = got[tier]['test-boss']
+            self.assertEqual((tag, struct.unpack('<I', had[b'NAME'])[0], had[b'XLRT']), (b'ACHR', base, struct.pack('<I', DC.BOSS_TYPE)))
+
+    def test_the_end_chest_is_marked_and_locked_at_its_tier(self):
+        got = self.built()
+        for tier, lock in ((1, None), (2, 1), (3, 25)):
+            tag, had = got[tier]['test-end']
+            self.assertEqual((tag, had[b'XLRT']), (b'REFR', struct.pack('<I', DC.BOSS_CHEST_TYPE)))
+            self.assertEqual(had.get(b'XLOC', b'\0')[0] or None, lock)
+            self.assertAlmostEqual(struct.unpack('<6f', had[b'DATA'])[5], 1.5707963, places=5)
+
+    def test_a_row_taken_out_moves_no_other_id(self):
+        short = {'places': {'Test Barrow': {'things': self.ROWS[1:]}}}
+        whole = {'places': {'Test Barrow': {'things': self.ROWS}}}
+        self.assertLess(set(DC.added_claims(short)), set(DC.added_claims(whole)))
+
+    def test_a_tier_that_keeps_skyrims_people_takes_the_kinds_the_place_joins_to_it(self):
+        t = cast_table()
+        t['places'][0].update(tiers=[5], enemies={}, bosses={}, joins={'5': ['bandit']})
+        t['places'][0].pop('copies')
+        t['places'][0].pop('waysIn')
+        rows = [dict(self.ROWS[2], tiers=[5])]
+        added = {'places': {'Test Barrow': {'things': rows}}}
+        cells, _, _ = DC.build(CastLast, 'masters', MASTERS, 5, fid_of, cell_records, t, {}, added=added)
+        kids = dict((f, dict(fields(d))) for _, ks in cells for f, tag, _, d, _ in ks if tag == b'ACHR')
+        # Skyrim's own keep their bases, so only the added one is written.
+        self.assertEqual([struct.unpack('<I', k[b'NAME'])[0] for k in kids.values()], [0x630])
+        t['places'][0].pop('joins')
+        with self.assertRaisesRegex(ValueError, 'gives no kinds'):
+            DC.build(CastLast, 'masters', MASTERS, 5, fid_of, cell_records, t, {}, added=added)
+
+    def test_what_is_wrong_in_a_row_stops_it(self):
+        enemy, end = self.ROWS[2], self.ROWS[0]
+        for why, rows in (
+                ('no place', None),
+                ('twice', [enemy, enemy]),
+                ('no key', [dict(enemy, key='')]),
+                ('room', [dict(enemy, room='101:Skyrim.esm')]),
+                ('tier', [dict(enemy, tiers=[4])]),
+                ('no tier', [dict(enemy, tiers=[])]),
+                ('role', [dict(enemy, stands='dancer')]),
+                ('both', [dict(end, stands='melee1h')]),
+                ('no base', [dict((k, v) for k, v in end.items() if k != 'base')]),
+                ('nowhere', [dict(enemy, pos=[1.0, 2.0])]),
+                ('no boss', [dict(self.ROWS[1], tiers=[1])])):
+            with self.subTest(why):
+                with self.assertRaises(ValueError):
+                    self.built(rows, place='Test Barrow') if rows else self.built(place='Nowhere')
+
+    def test_the_real_file_is_the_real_tables_and_every_id_is_free(self):
+        table, added = DC.load(), DC.load_added()
+        rows = DC.added_rows(table, added, fid_of)
+        claims = DC.added_claims(added)
+        self.assertEqual(len(claims), len(set(f for f, _ in claims)))
+        places = dict((p['name'], p) for p in table['places'])
+        for name, things in rows.items():
+            place = places[name]
+            for r in things:
+                for tier in r['tiers']:
+                    if r.get('stands') in ('boss', 'with'):
+                        self.assertIn(str(tier), place.get('bosses') or {}, r['key'])
+                    if r.get('stands') == 'with':
+                        self.assertTrue(place['bosses'][str(tier)].get('with'), r['key'])
+                    elif r.get('stands') not in (None, 'boss'):
+                        self.assertTrue((place.get('enemies') or {}).get(str(tier)) or
+                                        (place.get('joins') or {}).get(str(tier)), r['key'])
+
+    def test_redbelly_mine_has_tier_1s_enemies_and_an_end_chest_in_both_tiers(self):
+        # Skyrim put six spiders and one knapsack in it: three skeevers and one
+        # chest were all Patrick met there on 24 Dec 2026.
+        rows = DC.load_added()['places']['Redbelly Mine']['things']
+        for tier, at_least in ((1, 7), (2, 12)):
+            here = [r for r in rows if tier in r['tiers']]
+            self.assertGreaterEqual(6 + sum('stands' in r for r in here), at_least)
+            self.assertEqual(sum(r.get('chest') == 'end' for r in here), 1)
+            self.assertGreaterEqual(sum('chest' in r for r in here), 3)
+            self.assertEqual(sum(r.get('stands') == 'boss' for r in here), tier - 1)
 
 
 class APlaceOfAnotherMasters(unittest.TestCase):
@@ -1102,6 +1257,77 @@ class TheCast(unittest.TestCase):
             cast_build(t)
 
 
+class TheWorldspaceOneTierHasToItself(unittest.TestCase):
+    """#9540: Morokei's chamber is a worldspace nobody below tier 5 gets into,
+    so it is that tier's own, with its boss and its end chest written over
+    where they stand."""
+    HALL, HALL_CELL = 0x3E, 0x720
+    IN = '%x:Skyrim.esm' % 0x730
+
+    def build(self, change=None, more=()):
+        here = (self.HALL, self.HALL_CELL, 8, None, None)
+        door = sub(b'NAME', struct.pack('<I', 0x31))
+        t = cast_table()
+        place = t['places'][0]
+        place['doorsFor'] = {self.IN: {'tiers': [3], 'why': 'only tier 3 reaches the hall'}}
+        place['waysOut'] = {'731:Skyrim.esm': {'room': '100:Skyrim.esm', 'tier': 3, 'why': 'the way back'}}
+        row = {'why': 'only tier 3 gets in', 'bossRef': '732:Skyrim.esm',
+               'bossChest': {'ref': '733:Skyrim.esm', 'base': '45:Skyrim.esm', 'why': 'the chest behind it'}}
+        place['copies']['3']['shared'] = {'3e:Skyrim.esm': row}
+        if change:
+            change(place, row)
+        saved = list(CAST_FILES['Skyrim.esm'])
+        CAST_FILES['Skyrim.esm'] += [
+            Entry(b'WRLD', self.HALL, sub(b'EDID', b'TestHall\x00')),
+            Entry(b'CELL', self.HALL_CELL, sub(b'DATA', b'\x02\x00'), (self.HALL, None, None, True)),
+            Entry(b'REFR', 0x730, door + xtel(0x731), (None, 0x100, 9, None, None)),
+            Entry(b'REFR', 0x731, door + xtel(0x730), here),
+            Entry(b'ACHR', 0x732, sub(b'NAME', struct.pack('<I', 0x605)), here),
+            Entry(b'REFR', 0x733, sub(b'NAME', struct.pack('<I', 0x45)), here),
+            Entry(b'ACHR', 0x734, sub(b'NAME', struct.pack('<I', 0x601)), here)] + list(more)
+        worlds = []
+        try:
+            cells, _, copies = DC.build(CastLast, 'masters', MASTERS, 5, fid_of, cell_records, t, {},
+                                        world_records=lambda pairs: {}, worlds_out=worlds)
+        finally:
+            CAST_FILES['Skyrim.esm'][:] = saved
+        return cells, copies, worlds
+
+    def test_its_boss_and_its_chest_are_written_over_and_nothing_of_it_is_copied(self):
+        cells, copies, worlds = self.build()
+        self.assertEqual({c for _, _, _, _, m in copies for c in m}, {0x100})
+        over = {f: dict(fields(d)) for kind, world, c, persistent, kids in worlds for f, _, _, d in kids
+                if (kind, world, c, persistent) == ('over', self.HALL, self.HALL_CELL, True)}
+        self.assertEqual(sorted(over), [0x731, 0x732, 0x733])
+        self.assertEqual(struct.unpack('<I', over[0x732][b'NAME'])[0], 0x642)
+        self.assertEqual(over[0x732][b'XLRT'], struct.pack('<I', DC.BOSS_TYPE))
+        self.assertEqual(over[0x733][b'XLRT'], struct.pack('<I', DC.BOSS_CHEST_TYPE))
+        self.assertEqual(over[0x733][b'XLOC'], struct.pack('<B3xIB3x8x', 25, 0, 0))
+
+    def test_a_way_in_for_anybody_else_stops_it(self):
+        def two_tiers(place, row):
+            place['doorsFor'][self.IN]['tiers'] = [2, 3]
+        with self.assertRaisesRegex(ValueError, 'the door 730 leads into it for anybody'):
+            self.build(two_tiers)
+        outside = Entry(b'REFR', 0x740, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x731), (WORLD, 0x900, 8, None, None))
+        with self.assertRaisesRegex(ValueError, 'the door 740 leads into it for anybody'):
+            self.build(more=[outside])
+        self.build(lambda place, row: place.update(lockedOutside={'740:Skyrim.esm': 'the back way in'}), [outside])
+
+    def test_a_row_that_does_not_say_its_boss_its_chest_or_why_stops_it(self):
+        for key in ('why', 'bossRef', 'bossChest'):
+            with self.subTest(without=key), self.assertRaisesRegex(ValueError, 'without its why, bossRef and bossChest'):
+                self.build(lambda place, row: row.pop(key))
+        with self.assertRaisesRegex(ValueError, 'is no actor standing in it'):
+            self.build(lambda place, row: row.update(bossRef='701:Skyrim.esm'))
+        with self.assertRaisesRegex(ValueError, 'names no boss for that tier'):
+            self.build(lambda place, row: place['bosses'].pop('3'))
+
+    def test_morokeis_chamber_is_labyrinthians_tier_5(self):
+        got = [(p['name'], t, w, row['bossRef'], row['bossChest']['ref']) for p, t, w, row in DC.shared_worlds(DC.load())]
+        self.assertEqual(got, [('Labyrinthian', 5, '21edb:Skyrim.esm', '86cf4:Skyrim.esm', 'ca310:Skyrim.esm')])
+
+
 class TheRealCast(unittest.TestCase):
     def test_every_tier_of_a_place_with_copies_says_who_stands_there(self):
         real = DC.load()
@@ -1124,13 +1350,321 @@ class TheRealCast(unittest.TestCase):
             for t, boss in (place.get('bosses') or {}).items():
                 self.assertGreaterEqual(int(t), 2, place['name'])
                 # "a draugr lord", or a named boss Skyrim gives the place.
-                self.assertRegex(boss['word'], '^(an? |[A-Z][a-z]+$)')
+                self.assertRegex(boss['word'], '^(an? |[A-Z][a-z]+( [A-Z][a-z]+)?$)')
             if place.get('bossRef'):
                 self.assertTrue(place.get('bosses'), place['name'])
 
     def test_the_lock_rises_with_the_tier(self):
         lock = DC.load()['enemies']['endChestLock']
         self.assertEqual([lock[str(t)] for t in (1, 2, 3, 4, 5)], [0, 1, 25, 50, 75])
+
+
+NPCS_OF_CAST = {f: 'EncDraugr%x' % f for f in (0x610, 0x611, 0x620, 0x621, 0x630, 0x640, 0x641, 0x642, 0x999)}
+
+
+class ThePeopleOfItsOwn(unittest.TestCase):
+    """PEOPLE OF ITS OWN (#9578): White River Watch's deserters, by the
+    designer's list, and what the table says of a place beside them."""
+
+    def setUp(self):
+        self.doc = DC.load_people()
+        self.made = {fid: (tag, pairs) for tag, fid, pairs in DC.people_records(lambda d: int(d.split(':')[0], 16))}
+        self.place = [p for p in DC.load()['places'] if p['name'] == 'White River Watch'][0]
+
+    def test_each_is_made_after_a_list_of_the_games_with_its_own_name_and_gear(self):
+        for edid, row in self.doc['people'].items():
+            tag, pairs = self.made[DC.content_ids.own_id(edid)]
+            had = dict(pairs)
+            self.assertEqual((tag, had[b'EDID'], had[b'FULL']), (b'NPC_', edid.encode() + b'\0', row['name'].encode() + b'\0'))
+            flags = struct.unpack_from('<H', had[b'ACBS'], 18)[0]
+            if 'face' in row:
+                self.a_face_and_a_fighter(edid, row, pairs, flags)
+            else:
+                # A creature takes what it carries from what it is made after (#9579).
+                creature = 'outfit' not in row
+                self.assertEqual((flags & 0x0080, flags & 0x0100, flags & 0x0004), (0, 0x0100 if creature else 0, 0x0004), edid)
+                self.assertEqual(had[b'TPLT'], struct.pack('<I', int(row['as'].split(':')[0], 16)))
+                if creature:
+                    self.assertFalse({b'COCT', b'CNTO', b'DOFT'} & set(had), edid)
+                    continue
+            self.assertEqual([struct.unpack('<Ii', b) for t, b in pairs if t == b'CNTO'],
+                             [(int(d.split(':')[0], 16), n) for d, n in row.get('carries', [])])
+            self.assertEqual(struct.unpack('<I', had.get(b'COCT', bytes(4)))[0], len(row.get('carries', [])))
+            wears = row['outfit']
+            self.assertEqual(struct.unpack('<I', had[b'DOFT'])[0],
+                             DC.content_ids.own_id(wears) if wears in self.doc['outfits'] else int(wears.split(':')[0], 16))
+
+    def a_face_and_a_fighter(self, edid, row, pairs, flags):
+        # An Argonian who fights (#9577): the face gives the traits alone, and
+        # everything a template would give is the person's own record's.
+        had, fighter = dict(pairs), self.doc['fighters'][row['fighter']]
+        self.assertEqual((flags, had[b'TPLT']), (0x0001, struct.pack('<I', int(row['face'].split(':')[0], 16))), edid)
+        own = struct.unpack('<IhhHHHHHHhH', had[b'ACBS'])
+        self.assertEqual((own[0] & 1, own[1], own[2], own[3], own[9]),
+                         (int(bool(row.get('female'))), fighter['magicka'], fighter['stamina'], fighter['level'], fighter['health']), edid)
+        self.assertEqual([struct.unpack('<Ib', b[:5]) for t, b in pairs if t == b'SNAM'],
+                         [(int(d.split(':')[0], 16), 0) for d in fighter['factions']], edid)
+        self.assertEqual([struct.unpack('<IB', b[:5]) for t, b in pairs if t == b'PRKR'],
+                         [(int(d.split(':')[0], 16), 1) for d in fighter['perks']], edid)
+        self.assertEqual((had[b'AIDT'].hex(), had[b'DNAM'].hex()), (fighter['ai'], fighter['skills']), edid)
+        self.assertEqual(had[b'CNAM'], struct.pack('<I', int(fighter['class'].split(':')[0], 16)))
+
+    def test_a_person_is_made_one_way_or_the_other(self):
+        for extra in ({'face': '1:Skyrim.esm'}, {'fighter': 'traveler'}):
+            doc = DC.load_people()
+            doc['people']['ThornswoodDeserterLeader'].update(extra)
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, 'made after one of Skyrim'):
+                DC.people_records(lambda d: int(d.split(':')[0], 16), doc)
+
+    def test_every_person_the_table_names_is_made_and_every_one_made_is_named(self):
+        real = DC.load()
+        named = set(b for k in real['enemies']['bases'].values() for b in k.values() if isinstance(b, str))
+        for p in real['places']:
+            for boss in (p.get('bosses') or {}).values():
+                named |= {boss['base']} | {b['base'] for b in boss.get('with', [])}
+        # The rest stand somewhere to give a quest (#9578).
+        with open(os.path.join(os.path.dirname(DC.PEOPLE), 'quest-givers.json'), encoding='utf-8') as f:
+            named |= {g['person'] for g in json.load(f)['givers'].values()}
+        # Or in a world event, which names a person by its record (#9581).
+        with open(os.path.join(os.path.dirname(DC.PEOPLE), 'world-events.json'), encoding='utf-8') as f:
+            bases = {int(b.split(':')[0], 16) for e in json.load(f)['events'] for g in e['groups']
+                     for b in g['bases'] if b.endswith(':Thornswood-Content.esp')}
+        named |= {n for n in self.doc['people'] if DC.content_ids.own_id(n) & 0xffffff in bases}
+        self.assertEqual({n for n in named if n.startswith('Thornswood')}, set(self.doc['people']))
+
+    def test_an_animal_of_our_own_is_dressed_by_its_records_id(self):
+        # dressedAs is the base the server reads off its body (#9579).
+        dressed = {e: r['dressedAs'] for e, r in self.doc['people'].items() if 'dressedAs' in r}
+        self.assertEqual(dressed, {e: '%x:Thornswood-Content.esp' % (DC.content_ids.own_id(e) & 0xFFFFFF) for e in dressed})
+        self.assertEqual(list(dressed), ['ThornswoodAlphaWolf'])
+
+    def test_two_bosses_stand_beside_the_end_chest_and_tier_1_opens_without_them(self):
+        things = DC.load_added()['places']['White River Watch']['things']
+        self.assertEqual([r['tiers'] for r in things if r.get('stands') == 'boss'], [[2, 3], [2, 3]])
+        self.assertEqual([len(self.place['bosses'][t]['with']) for t in ('2', '3')], [1, 1])
+        self.assertNotIn('1', self.place['bosses'])
+        self.assertEqual(self.place['endChestLock'], {'1': 1})
+
+    def test_a_second_boss_row_takes_the_second_boss(self):
+        t = cast_table()
+        t['places'][0]['bosses']['3']['with'] = [{'base': '641:Skyrim.esm'}]
+        cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        self.assertEqual([cast.stands('boss', n, 'it') for n in (0, 1, 2)], [0x642, 0x641, 0x642])
+
+    def test_whoever_stands_beside_skyrims_own_boss_is_the_rows_second(self):
+        # #10508: the door of Halldir's Cairn says a wispmother and Halldir's
+        # ghost lead tier 4. Skyrim placed the ghost, so nothing placed her.
+        t = cast_table()
+        t['places'][0]['bosses']['3']['with'] = [{'base': '641:Skyrim.esm'}]
+        cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        row = {'key': 'with-1', 'room': '100:Skyrim.esm', 'pos': [1.0, 2.0, 3.0], 'turn': 0, 'tiers': [3], 'stands': 'with'}
+        with mock.patch.object(DC, 'added_id', lambda *a: 0x5000001):
+            (_, _, _, _, data), = DC.added_things(t['places'][0], [row], 3, cast, fid_of)
+        self.assertIn(b'NAME' + struct.pack('<HI', 4, 0x641), data)
+        self.assertIn(struct.pack('<I', DC.BOSS_TYPE), data)
+        places = DC.load_added()['places']
+        for place in DC.load()['places']:
+            for tier, boss in (place.get('bosses') or {}).items():
+                rows = [r for r in places.get(place['name'], {}).get('things', []) if int(tier) in r['tiers']]
+                ours, beside = (sum(r.get('stands') == k for r in rows) for k in ('boss', 'with'))
+                with self.subTest(place=place['name'], tier=tier):
+                    self.assertEqual(ours or 1 + beside, 1 + len(boss.get('with', [])))
+
+    def test_an_actor_a_place_keeps_is_in_no_tier_swapped(self):
+        t = cast_table()
+        t['places'][0]['stays'] = {'777:Skyrim.esm': 'a wolf'}
+        cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        pairs = [(b'NAME', struct.pack('<I', 0x999))]
+        self.assertEqual(cast.adjust(b'ACHR', 0, pairs, 'it', fid=0x777), (pairs, 0))
+        # A second boss chest of Skyrim's is a plain chest in every tier (#9579).
+        t['places'][0]['plainChests'] = {'778:Skyrim.esm': {'base': '3ac21:Skyrim.esm', 'why': 'one end chest'}}
+        cast = DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        self.assertEqual(cast.adjust(b'REFR', 0, pairs, 'it', fid=0x778), ([(b'NAME', struct.pack('<I', 0x3ac21))], 0))
+        t['places'][0]['plainChests']['778:Skyrim.esm'].pop('why')
+        with self.assertRaisesRegex(ValueError, 'plain chest without'):
+            DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+        del t['places'][0]['plainChests']
+        t['places'][0]['stays'] = {'777:Skyrim.esm': ''}
+        with self.assertRaisesRegex(ValueError, 'does not say why'):
+            DC.Cast(t, t['places'][0], 3, NPCS_OF_CAST, fid_of)
+
+
+# Kilkreath's shape (#8635): a second set of rooms (0x102, the Temple) joined to
+# the first by no door of its own, entered from the world door 0x302, a cell of
+# the same location no door leads into (0x103), and the end chest 0x303
+# standing outdoors with a lock and a key of its own.
+TEMPLE_IN = ([5.0, 6.0, 7.0], [0.0, 0.0, 3.0])
+CHEST_SPOT = ([13190.0, 2330.0, 896.0], [0.0, 0.0, 3.1415927410125732])
+HERE = sub(b'XLCN', struct.pack('<I', 0x60))
+TWO_SETS = dict(FILES, **{'Skyrim.esm': FILES['Skyrim.esm'] + [
+    Entry(b'CELL', 0x102, cell(b'TestTemple') + HERE),
+    Entry(b'CELL', 0x103, cell(b'TestMaze') + HERE),
+    Entry(b'REFR', 0x207, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x302), (None, 0x102, 8, None, None)),
+    Entry(b'REFR', 0x208, sub(b'NAME', struct.pack('<I', 0x44)), (None, 0x103, 9, None, None)),
+    Entry(b'REFR', 0x302, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x207, TEMPLE_IN[0] + TEMPLE_IN[1]),
+          (WORLD, 0x900, 8, None, None)),
+    Entry(b'REFR', 0x303, sub(b'NAME', struct.pack('<I', 0x45)) + sub(b'XLOC', struct.pack('<B3xIB3x8x', 75, 0x99, 0))
+          + sub(b'DATA', struct.pack('<6f', 1, 2, 3, 0, 0, 0.25)), (WORLD, 0x900, 9, None, None)),
+]})
+
+
+class TwoSetsPlugin(FakePlugin):
+    def __init__(self, path, name, index):
+        FakePlugin.__init__(self, path, name, index)
+        self.entries = TWO_SETS[name]
+
+
+class TwoSetsLast(FakeLast):
+    Plugin = TwoSetsPlugin
+
+
+def two_sets_table():
+    t = table(cells=('100:Skyrim.esm', '101:Skyrim.esm', '102:Skyrim.esm'))
+    t['places'] = t['places'][:1]
+    t['enemies'] = dict(cast_table()['enemies'], bases={})
+    place = t['places'][0]
+    place['location'] = '60:Skyrim.esm'
+    place['waysIn']['302:Skyrim.esm'] = {'room': '102:Skyrim.esm', 'pos': list(TEMPLE_IN[0]), 'rot': list(TEMPLE_IN[1])}
+    place['endChest'] = {'ref': '303:Skyrim.esm', 'room': '101:Skyrim.esm', 'pos': list(CHEST_SPOT[0]),
+                         'rot': list(CHEST_SPOT[1]), 'why': 'it stands outdoors'}
+    return t
+
+
+def build_two_sets(t=None):
+    def records(fids):
+        return dict(((b'CELL', e.fid), (0, e.data, 'Skyrim.esm', None))
+                    for e in TWO_SETS['Skyrim.esm'] if e.tag == b'CELL' and e.fid in fids)
+    # No kinds, so nobody's base changes: the actor here names no base of the masters.
+    return DC.build(TwoSetsLast, 'masters', MASTERS, 5, fid_of, records, t or two_sets_table(), {})
+
+
+class KilkreathsShape(unittest.TestCase):
+    """A place of two sets of rooms, each with its way in, and its end chest
+    outdoors (THE END CHEST OUTDOORS, #8635)."""
+
+    @classmethod
+    def setUpClass(cls):
+        TWO_SETS['Skyrim.esm'].append(npc(0x77, b'EncSkeever'))
+
+    @classmethod
+    def tearDownClass(cls):
+        TWO_SETS['Skyrim.esm'].pop()
+
+    def setUp(self):
+        self.by = dict((c[0], kids) for c, kids in build_two_sets()[0])
+
+    def test_both_sets_of_rooms_are_copied(self):
+        self.assertEqual(sorted(self.by), [0x5200000, 0x5200001, 0x5200002, 0x5204000, 0x5204001, 0x5204002])
+        temple = dict((fid, d) for fid, _, _, d, _ in self.by[0x5200002])
+        self.assertEqual(struct.unpack_from('<I', dict(fields(temple[0x5200008]))[b'XTEL'])[0], 0x302)
+
+    def test_each_copy_holds_its_own_end_chest_with_its_tiers_lock(self):
+        for room, chest, lock in ((0x5200001, 0x5200009, 1), (0x5204001, 0x5204009, 25)):
+            kids = dict((fid, (tag, d, p)) for fid, tag, _, d, p in self.by[room])
+            tag, data, persistent = kids[chest]
+            got = dict(fields(data))
+            self.assertEqual((tag, persistent), (b'REFR', False))
+            self.assertEqual([t for t, _ in fields(data)], [b'NAME', b'XLRT', b'XLOC', b'DATA'])
+            self.assertEqual(got[b'DATA'], struct.pack('<6f', *(CHEST_SPOT[0] + CHEST_SPOT[1])))
+            self.assertEqual(struct.unpack('<I', got[b'NAME'])[0], 0x45)
+            self.assertEqual(struct.unpack('<I', got[b'XLRT'])[0], DC.BOSS_CHEST_TYPE)
+            self.assertEqual(got[b'XLOC'], struct.pack('<B3xIB3x8x', lock, 0, 0))
+
+    def test_the_one_outdoors_gets_the_lowest_tiers_lock_where_it_stands(self):
+        def lock(first):
+            t = two_sets_table()
+            t['places'][0]['tiers'] = [first] + [n for n in (4, 5)]
+            (w, c, persistent, ((f, tag, flags, data),)), = DC.outside(TwoSetsLast, 'masters', MASTERS, fid_of, t)
+            self.assertEqual((w, c, persistent, f, tag, flags), (WORLD, 0x900, False, 0x303, b'REFR', 0))
+            return fields(data)
+        spot = (b'DATA', struct.pack('<6f', 1, 2, 3, 0, 0, 0.25))
+        base = (b'NAME', struct.pack('<I', 0x45))
+        self.assertEqual(lock(1), [base, spot])
+        self.assertEqual(lock(3), [base, (b'XLOC', struct.pack('<B3xIB3x8x', 25, 0, 0)), spot])
+
+    def test_the_copy_map_names_each_copys_end_chest(self):
+        # dungeons.ts finds a copy's end chest by the original's id, like every chest it names.
+        TWO_SETS['Skyrim.esm'].append(Entry(b'CONT', 0x45, sub(b'EDID', b'TestChestBoss\x00')))
+        try:
+            got = DC.ref_map(TwoSetsLast, 'masters', MASTERS, 5, fid_of, two_sets_table(), {})
+        finally:
+            TWO_SETS['Skyrim.esm'].pop()
+        self.assertEqual([(t, m.get(0x303), w[m[0x303]]) for _, t, m, w in got],
+                         [(2, 0x5200009, (b'REFR', 0x45)), (3, 0x5204009, (b'REFR', 0x45))])
+
+    def test_a_set_of_rooms_left_out_stops_it(self):
+        t = two_sets_table()
+        place = t['places'][0]
+        place['cells'] = place['cells'][:2]
+        for copy in place['copies'].values():
+            copy['cells'] = dict(list(copy['cells'].items())[:2])
+        del place['waysIn']['302:Skyrim.esm']
+        with self.assertRaisesRegex(ValueError, 'has the rooms 100, 101, 102, and'):
+            build_two_sets(t)
+
+    def test_a_cell_only_a_switched_off_door_leads_into_is_no_room(self):
+        # Fellglow Keep's ring chamber (#9582): of its location, with a door of
+        # its own that is on, and nobody gets in to take it.
+        def rooms(flags):
+            more = [Entry(b'REFR', 0x209, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x20a), (None, 0x103, 8, None, None)),
+                    Entry(b'REFR', 0x20a, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x209), (None, 0x102, 8, None, None), flags=flags)]
+            with mock.patch.dict(TWO_SETS, {'Skyrim.esm': TWO_SETS['Skyrim.esm'] + more}):
+                return DC.Walked(TwoSetsLast, 'masters', MASTERS).rooms_of(0x60)
+        self.assertNotIn(0x103, rooms(DC.INITIALLY_DISABLED))
+        self.assertIn(0x103, rooms(0))
+
+    def test_a_room_of_its_location_that_another_place_names_is_that_places(self):
+        # Bronze Water Cave's second room is of Irkngthand's location, and
+        # Labyrinthian stands at Lost Valkygg's.
+        t = two_sets_table()
+        place = t['places'][0]
+        other = dict(name='Next Door', location='60:Skyrim.esm', tiers=[1], cells=place['cells'][2:], waysIn={}, copies={})
+        place['cells'] = place['cells'][:2]
+        for copy in place['copies'].values():
+            copy['cells'] = dict(list(copy['cells'].items())[:2])
+        del place['waysIn']['302:Skyrim.esm']
+        with self.assertRaisesRegex(ValueError, 'has the rooms 100, 101, 102, and'):
+            build_two_sets(t)
+        t['places'].append(other)
+        self.assertEqual(sorted(c[0] for c, _ in build_two_sets(t)[0]), [0x5200000, 0x5200001, 0x5204000, 0x5204001])
+
+    def test_the_second_set_needs_its_way_in(self):
+        t = two_sets_table()
+        del t['places'][0]['waysIn']['302:Skyrim.esm']
+        with self.assertRaisesRegex(ValueError, 'ways in 300, 302'):
+            build_two_sets(t)
+
+    def test_an_end_chest_the_place_cannot_hold_stops_it(self):
+        for key, value, says in (('room', '500:Skyrim.esm', 'not one of its rooms'),
+                                 ('ref', '201:Skyrim.esm', 'stands in its rooms'),
+                                 ('ref', '999:Skyrim.esm', 'not a placed thing'), ('why', '', 'does not say why')):
+            t = two_sets_table()
+            t['places'][0]['endChest'][key] = value
+            with self.assertRaisesRegex(ValueError, says):
+                build_two_sets(t)
+
+    def test_the_plugins_harnesses_hold_the_one_outdoors_to_its_lock(self):
+        script = '\n'.join([
+            'const p = require("./tests/dungeon-tier-placements.js");',
+            'const t = p.placements(".", d => parseInt(d, 16));',
+            'const chest = {fid: 0xf8b48, flags: 0, groups: [[0x92a1, 9]]};',
+            'const wrong = lock => t.wrongOutside([chest], () => lock).includes(0xf8b48);',
+            'console.log(JSON.stringify([t.declares(chest), wrong(undefined), wrong(p.SHUT)]))',
+        ])
+        said = subprocess.run(['node', '-e', script],
+            cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), [True, False, True])
+
+    def test_kilkreath_joins_its_temple_and_keeps_an_end_chest_in_each_copy(self):
+        # Patrick's answer A on 13 Dec 2026 (question 11): the Temple is part
+        # of Kilkreath's pick. Its two doors from outside are ways in, as the
+        # masters' teleports have them (measured 14 Dec 2026).
+        kilk = [p for p in DC.load()['places'] if p['name'] == 'Kilkreath Ruins'][0]
+        self.assertEqual(kilk['cells'], ['4624f:Skyrim.esm', '27d1c:Skyrim.esm', '15255:Skyrim.esm'])
+        self.assertEqual({d: w['room'] for d, w in kilk['waysIn'].items()},
+                         {'465a1:Skyrim.esm': '4624f:Skyrim.esm', '26cfa:Skyrim.esm': '15255:Skyrim.esm',
+                          '27eef:Skyrim.esm': '15255:Skyrim.esm'})
+        self.assertEqual((kilk['endChest']['ref'], kilk['endChest']['room']), ('f8b48:Skyrim.esm', '27d1c:Skyrim.esm'))
 
 
 class TheThingsOutside(unittest.TestCase):
@@ -1307,6 +1841,18 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
                               cwd=ROOT, capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(said), [dict(DC.OUTSIDE), DC.SHUT.hex()])
 
+    def test_the_plugins_harnesses_declare_what_a_place_is_given(self):
+        # The same: what #10368 gives a place's lowest tier stands in the
+        # place's own rooms, under an id worked out from its name.
+        lowest = {p['name']: p['tiers'][0] for p in DC.load()['places']}
+        said = subprocess.run(['node', '-p', 'const p = require("./tests/dungeon-tier-placements.js").placements(".", d => d); ' +
+                               'JSON.stringify([...p.added].map(([f, rooms]) => [f, ...rooms]))'],
+                              cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), [[DC.added_id(None, r, t), r['room']] for n, p in DC.load_added()['places'].items()
+                                            for r in p['things'] for t in r['tiers'] if t == lowest[n]] +
+                     # and the ways into the rooms of our own (own_rooms.py, #10494).
+                     [[way['ref'], way.get('cell') or way['world']] for way in DC.own_rooms.load()['ways']])
+
     def test_the_plugins_harnesses_declare_labyrinthians_chasm_and_its_way_back(self):
         # A thing in a tier's copy of the Chasm stands in the copy worldspace's
         # children group (type 1), Skyrim's own Chasm is tier 1's room, the
@@ -1324,13 +1870,14 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
             'const own = r(0xf82b8, 0, [[0x1cdd9, 1], [0x1e3d7, 8]]);'
             'const back = r(0x22794, 0, [[0x21edb, 1], [0x21edc, 8]]);'
             'const elsewhere = r(0x22795, 0, [[0x21edb, 1], [0x21edc, 8]]);'
+            'const boss = r(0x86cf4, 0, back.groups), chest = r(0xca310, 0, [[0x21edb, 1], [0x21eee, 9]]);'
             'const door = r(0x354cd, 0, [[0x3c, 1], [0xd74, 8]]), shut = r(0x354cd, 0x800, door.groups);'
-            'JSON.stringify([[copied, own, back, door, elsewhere].map(t.declares),'
+            'JSON.stringify([[copied, own, back, door, boss, chest, elsewhere].map(t.declares),'
             ' t.wrongOutside([door], () => undefined).includes(0x354cd),'
             ' t.wrongOutside([shut], () => undefined).includes(0x354cd),'
             ' t.wrongOutside([door], () => p.SHUT).includes(0x354cd)])') % (chasm + 0x100, chasm)
         said = subprocess.run(['node', '-p', script], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(json.loads(said), [[True, True, True, True, False], False, True, True])
+        self.assertEqual(json.loads(said), [[True] * 6 + [False], False, True, True])
 
     def test_labyrinthian_opens_the_tribune_to_tier_5_only(self):
         lab = [p for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
@@ -1403,6 +1950,20 @@ class TheLastPluginsRules(unittest.TestCase):
     def test_a_link_to_an_item_left_out_names_the_original_the_last_plugin_switches_off(self):
         linked = [d for d in self.copied().values() if b'XLKR' in dict(fields(d))]
         self.assertEqual(struct.unpack_from('<I', dict(fields(linked[0]))[b'XLKR'], 4)[0], 0x206)
+
+    def test_a_link_written_without_a_keyword_is_moved_with_the_rest(self):
+        # Lost Valkygg's (#9584): four bytes, the reference alone. An encounter
+        # zone and a patrol's empty script header are copied as they are.
+        extra = Entry(b'REFR', 0x20C, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'XLKR', struct.pack('<I', 0x207)) +
+                      sub(b'XEZN', struct.pack('<I', 0x71)) + sub(b'SCHR', b'\x00' * 20), (None, 0x100, 9, None, None))
+        FILES['Skyrim.esm'].append(extra)
+        self.addCleanup(FILES['Skyrim.esm'].remove, extra)
+        got = [dict(fields(d)) for d in self.copied().values() if b'XEZN' in dict(fields(d))]
+        self.assertEqual(len(got), 1)
+        keyword, to = struct.unpack('<II', got[0][b'XLKR'])
+        self.assertEqual(keyword, 0)
+        self.assertEqual(struct.unpack_from('<I', dict(fields(self.copied()[to]))[b'XLKR'], 4)[0], 0x206)
+        self.assertEqual((got[0][b'XEZN'], got[0][b'SCHR']), (struct.pack('<I', 0x71), b'\x00' * 20))
 
     def test_a_link_to_a_hold_only_plant_left_out_stops_it(self):
         extra = Entry(b'REFR', 0x20A, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'XLKR', struct.pack('<II', 0, 0x208)),
@@ -1534,6 +2095,26 @@ class TheCopyMap(unittest.TestCase):
             CAST_FILES['Skyrim.esm'][:] = [e for e in CAST_FILES['Skyrim.esm'] if e.fid != 0x45]
             CAST_FILES.pop(CONTENT.PLUGIN, None)
 
+    def test_what_a_place_is_given_is_mapped_from_its_lowest_tier(self):
+        # #10368: a built dungeon may name a chest or an enemy the copier added;
+        # a thing no lowest tier has (the tier's boss) has no original to name.
+        added = {'places': {'Test Barrow': {'things': WhatAPlaceIsGiven.ROWS}}}
+        CAST_FILES['Skyrim.esm'].append(Entry(b'CONT', 0x45, sub(b'EDID', b'TestChest\x00')))
+        try:
+            cells, _, _ = DC.build(CastLast, 'masters', MASTERS, 5, fid_of, cell_records, cast_table(), {}, added=added)
+            CAST_FILES[CONTENT.PLUGIN] = [Entry(tag, fid, data) for (c, _, _), kids in cells if c != 0x100
+                                          for fid, tag, _, data, _ in kids]
+            got = COPY_REFS.build(CastLast, CONTENT, 'masters', MASTERS, CONTENT.PLUGIN, cast_table(), {}, added)
+        finally:
+            CAST_FILES['Skyrim.esm'][:] = [e for e in CAST_FILES['Skyrim.esm'] if e.fid != 0x45]
+            CAST_FILES.pop(CONTENT.PLUGIN, None)
+        at = dict((name, '%x:Thornswood-Content.esp' % (f & 0xFFFFFF)) for f, name in DC.added_claims(added))
+        for key in ('test-end', 'test-enemy-1'):
+            self.assertEqual(got[at['dungeon %s tier 1' % key].lower()],
+                             {'2': at['dungeon %s tier 2' % key], '3': at['dungeon %s tier 3' % key]})
+        self.assertFalse(set(at['dungeon %s tier %d' % (k, t)].lower() for k, t in
+                             (('test-boss', 2), ('test-enemy-2', 3), ('test-enemy-3', 2))) & set(got))
+
     def test_it_is_a_step_of_the_content_chain(self):
         import json
         chain = json.loads((ROOT/'scripts/mods/content-tables.json').read_text(encoding='utf-8'))
@@ -1583,7 +2164,7 @@ class TheCatalogue(unittest.TestCase):
                 rows.append({'ref': ref + ':' + cell.split(':')[1], 'base': base, 'cell': cell,
                              'keep': True, 'habitat': 'cave', 'role': 'animal' if tier == 2 else 'enemy',
                              'location': '46bac:Skyrim.esm', 'boss': True, 'tier': tier,
-                             'dungeonTier': tier, 'species': species})
+                             'dungeonTier': tier, 'dungeonPlace': 'Bronze Water Cave', 'species': species})
         self.pop.assign_caps(rows)
         self.assertEqual([r['ref'] for r in rows if r['keep']],
                          ['54615:Skyrim.esm', '54616:Skyrim.esm', '2a405d:Thornswood-Content.esp'])
@@ -1597,10 +2178,23 @@ class TheCatalogue(unittest.TestCase):
             for i in range(self.pop.TIERS[tier]['cap']):
                 rows.append({'ref': '%x:%s' % (0x100 + i, cell.split(':')[1]) if tier == 1 else '%x:%s' % (0x218100 + i, 'Thornswood-Content.esp'),
                              'keep': True, 'habitat': 'cave', 'role': 'enemy', 'species': 'vampire',
-                             'location': '1918f:Skyrim.esm', 'cell': cell, 'tier': tier, 'dungeonTier': tier})
+                             'location': '1918f:Skyrim.esm', 'cell': cell, 'tier': tier, 'dungeonTier': tier,
+                             'dungeonPlace': 'Haemar\'s Shame'})
         self.pop.assign_caps(rows)
         self.assertTrue(all(r['keep'] for r in rows), 'a copy takes no share of its original\'s cap')
         self.assertEqual(len({r['populationBucket'] for r in rows}), 2)
+
+    def test_two_places_at_one_location_take_none_of_each_others_enemies(self):
+        # Labyrinthian and Lost Valkygg stand at one location of Skyrim's, and
+        # shared one cap: 14 enemies at tier 2 where each has 28 (#10368).
+        rows = [{'ref': '%x:Skyrim.esm' % (0x100 + i), 'keep': True, 'habitat': 'dungeon', 'role': 'enemy',
+                 'species': 'draugr', 'location': '19262:Skyrim.esm', 'cell': place, 'tier': 2, 'dungeonTier': 2,
+                 'dungeonPlace': place} for i in range(56) for place in [('Labyrinthian', 'Lost Valkygg')[i % 2]]]
+        self.pop.assign_caps(rows)
+        self.assertTrue(all(r['keep'] for r in rows))
+        table = DC.load()['places']
+        at = self.pop.dungeon_room_places()
+        self.assertEqual({at[c.lower()][0] for p in table for c in p['cells']}, {p['name'] for p in table})
 
     def test_an_authored_habitat_holds_in_the_copies(self):
         class Context(object):
@@ -1615,6 +2209,33 @@ class TheCatalogue(unittest.TestCase):
         self.assertEqual((mine['habitat'], mine['location']), ('dungeon', '200000:Thornswood-Content.esp'))
         cave = Context.habitat_annotations['218000:Thornswood-Content.esp']
         self.assertEqual((cave['habitat'], cave['location']), ('cave', '1918f:Skyrim.esm'))
+
+
+class WhereThingsGo(unittest.TestCase):
+    def test_people_wade_through_water_and_nothing_is_stood_in_it(self):
+        # Fellglow Keep's cellars begin under water (#9582).
+        spec = importlib.util.spec_from_file_location('place_things', ROOT/'scripts/dev/Place-DungeonThings.py')
+        place = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(ROOT/'scripts/dev'))
+        self.addCleanup(sys.path.remove, str(ROOT/'scripts/dev'))
+        spec.loader.exec_module(place)
+
+        def floor(flags):
+            # Three triangles in a row, each joined to the next.
+            verts = [(0, 0, 0), (0, 100, 0), (100, 0, 0), (100, 100, 0), (200, 0, 0)]
+            tris = [(0, 1, 2, -1, 1, -1, flags[0], 0), (1, 2, 3, 0, 2, -1, flags[1], 0), (2, 3, 4, 1, -1, -1, flags[2], 0)]
+            nv = b'\x00' * 16 + struct.pack('<I', 5) + b''.join(struct.pack('<3f', *v) for v in verts)
+            nv += struct.pack('<I', 3) + b''.join(struct.pack('<3H3h2H', *t) for t in tris) + struct.pack('<I', 0)
+
+            class World(object):
+                navm_cell, navms = {1: 7}, {1: (mock.Mock(data=lambda e: sub(b'NVNM', nv)), None)}
+                members = staticmethod(lambda room: [room])
+            return place.Mesh(World, 7)
+        wet = floor([0, place.Mesh.WATER, 0])
+        self.assertEqual(sorted(wet.walk([0])), [0, 1, 2])
+        self.assertEqual(wet.ok, [True, False, True])
+        self.assertIsNone(wet.height(60, 80, 0))
+        self.assertEqual(sorted(floor([0, place.Mesh.DELETED, 0]).walk([0])), [0])
 
 
 if __name__ == '__main__':

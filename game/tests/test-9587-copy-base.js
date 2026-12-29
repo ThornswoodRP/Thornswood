@@ -103,7 +103,7 @@ function world(opts) {
   };
   const api = new Function('g', 'mp', 'BUILDING_NAME', 'BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'save',
     'idOf', 'jailHoldOf', 'factionMember', 'holdsKey', 'holdsDeed', 'holdsMasterKey', 'nameOf', 'plog',
-    'var DUNGEON_PLACE = {}; var doorIndex = null, buildingByLower = null;\nfunction guardsPass() { return false; }\n' +
+    'var DUNGEON_PLACE = {}; var doorIndex = null, buildingByLower = null;\nfunction guardsPass() { return false; }\nfunction collegeOpens() { return false; }\n' +
     'function cleared() { return g.__thornswoodDungeonClaims; }\n' + require('../../tests/no-hold-places')(src) + parts.filter(Boolean).join('\n') +
     '\nreturn { buildingKey: buildingKey, isCopyBase: isCopyBase, keyBuilding: keyBuilding, shippedName: shippedName,' +
     ' buildingLocked: buildingLocked, lockBuilding: lockBuilding, isPublicDungeon: isPublicDungeon, mayPass: mayPass };')(

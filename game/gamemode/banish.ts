@@ -94,7 +94,8 @@
   /*
     WHERE SOMEBODY IS BOUND, for everything that moves people: null for nearly
     everybody, else { name, arrival, inIt(desc), refusal, wake() }. The dead
-    for good are the Soul Cairn block's; the banished are this one's.
+    for good are the Soul Cairn block's; the banished are this one's; those who
+    have risen in a world event are risen.ts's.
   */
   function boundTo(pid) {
     var cairn = g.__thornswoodSoulCairn;
@@ -104,7 +105,7 @@
     }
     var row = rowOf(pid, Date.now());
     var arrival = row ? arrivalOf(row.realm) : null;
-    if (!arrival) { return null; }
+    if (!arrival) { return g.__thornswoodRisen ? g.__thornswoodRisen.bound(pid) : null; }
     return {
       name: 'the way into ' + nameOf(row.realm), how: 'banished', arrival: arrival,
       inIt: function (desc) { return inRealm(row.realm, desc); },

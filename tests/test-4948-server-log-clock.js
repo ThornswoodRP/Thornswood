@@ -53,8 +53,8 @@ try {
   });
   yes('the actual writer handles split stdout and stderr and exits', run.status === 0);
   const text = fs.readFileSync(log, 'utf8');
-  yes('the first repeated hour has the receipt time of the complete CRLF line', text.includes('[2026-11-01T07:25:00.200Z] [2026-11-01 01:25:00.000] FIRST-PART-TAIL\r\n'));
-  yes('the second repeated hour has a distinct UTC stamp despite the same embedded event clock', text.includes('[2026-11-01T08:25:00.000Z] [2026-11-01 01:25:00.000] SECOND-HOUR\n'));
+  yes('the first repeated hour has the receipt time of the complete CRLF line', text.includes('[2026-11-01T07:25:00.200Z] FIRST-PART-TAIL\r\n'));
+  yes('the second repeated hour has a distinct UTC stamp, and the engine\'s own clock is left out of both (#10742)', text.includes('[2026-11-01T08:25:00.000Z] SECOND-HOUR\n') && !text.includes('[2026-11-01 01:25:00.000]'));
   const exitAt = text.indexOf('[server-log] the server ended');
   yes('an unterminated fragment on each pipe has its own UTC stamp before the exit record',
     exitAt >= 0 && ['stack', 'stderr'].every(kind =>

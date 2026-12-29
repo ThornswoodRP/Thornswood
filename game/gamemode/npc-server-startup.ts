@@ -106,6 +106,10 @@ try {
         catalog: roleStage.catalog,
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
+        // Who gives a quest and trades nothing (#9578).
+        givers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['quest-givers.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['quest-givers.json']))
+          : JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'quest-givers.json'), 'utf8')),
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
         salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),
@@ -145,8 +149,10 @@ try {
     runtime = startSharedNpcServerRuntime(
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
       Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
+        // #10494: a member of a world event starts a fight with a person.
+        fightBegan:(id,person)=>{const events=globalThis.__thornswoodWorldEvents;if(events && events.fightBegan) events.fightBegan(id,person);},
         // How Skyrim places a gate, for one the server has not moved (#9536).
-        startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
+        startPose:id=>globalThis.__thornswoodPlacedScripts.startPose(id)});
     ready();
     // Every fallible constructor and initial timer is staged before this commit attempt.
     population.commit();

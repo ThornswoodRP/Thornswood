@@ -263,9 +263,9 @@ if (!W || !W.keyLabel || !W.placeOf || !W.LABEL_NO) { done(); } else {
       W.keyLabel(WHITERUN_HALL) === 'Key to Hall of the Dead, Whiterun' &&
       W.moldLabel(MARKARTH_HALL, 1) === 'Key mold for Hall of the Dead, Markarth (mold 1)' &&
       W.deedLabel(MARKARTH_HALL) === 'Deed to Hall of the Dead, Markarth');
-  yes('U5 and a number where name and hold still clash: "' + W.keyLabel('965b3:Skyrim.esm') + '"',
-      W.keyLabel('90232:WindhelmSSE.esp') === 'Key to Warehouse, Windhelm, no. 1' &&
-      W.keyLabel('965b3:Skyrim.esm') === 'Key to Warehouse, Windhelm, no. 2');
+  yes('U5 and a number where name and hold still clash: "' + W.keyLabel('580a2:Skyrim.esm') + '"',
+      W.keyLabel('36ed6:Skyrim.esm') === 'Key to Guard Barracks, Whiterun, no. 1' &&
+      W.keyLabel('580a2:Skyrim.esm') === 'Key to Guard Barracks, Whiterun, no. 2');
   yes('U5 a building whose name is its own still says its hold: "' + W.deedLabel('165a8:Skyrim.esm') + '"',
       W.deedLabel('165a8:Skyrim.esm') === 'Deed to Breezehome, Whiterun');
   yes('U6 town gate keys and molds keep their issued names when the hold table adds those gates',

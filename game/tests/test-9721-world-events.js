@@ -218,6 +218,10 @@ function withFile(doc) { const files = {}; files[DATA_FILE] = JSON.stringify(doc
         return e && e.name.endsWith(' held by ' + HELD[h]) && JSON.stringify(e.locks.holds) === JSON.stringify([h]) && e.town &&
           e.groups.length >= 3 && e.locks.buildings.length >= 10 && e.locks.buildings.every(b => holdTable[b] === h);
       }) && ['solitude', 'dawnstar', 'windhelm'].every(h => !SHIPPED.events.some(e => e.locks.holds.indexOf(h) >= 0)));
+  // The staff panel counts the buildings, and one that is gone locks nothing.
+  const DROPPED = JSON.parse(fs.readFileSync(path.join(ROOT, 'records', 'collection-dropped.json'), 'utf8')).dropped.map(p => ':' + p.name.toLowerCase());
+  const told = JSON.stringify(SHIPPED.events).toLowerCase();
+  yes('D3 no event names a building, a spot or a person of a plugin the servers stopped loading', DROPPED.length > 0 && DROPPED.every(n => told.indexOf(n + '"') < 0));
 }
 
 const DOC = {

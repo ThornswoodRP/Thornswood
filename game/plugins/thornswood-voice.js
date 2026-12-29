@@ -194,8 +194,9 @@ try { fsm = require('fs'); fsm.writeFileSync(LOG_FILE, ''); } catch (e) { fsm = 
 
 function log() {
   const line = '[voice] ' + Array.prototype.slice.call(arguments).join(' ');
+  // Written once (#10741): in the console's own log only when this file can't be written.
+  if (fsm) { try { fsm.appendFileSync(LOG_FILE, line + '\n'); return; } catch (e) { fsm = null; } }
   try { sp.printConsole(line); } catch (e) { }
-  if (fsm) { try { fsm.appendFileSync(LOG_FILE, line + '\n'); } catch (e) { fsm = null; } }
 }
 
 function guard(name, fn) {

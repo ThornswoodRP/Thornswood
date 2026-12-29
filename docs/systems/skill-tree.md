@@ -128,7 +128,7 @@ school, holding it (a mage's own schools, or one a Master mage taught).
 Points already in a skill stay if that changes.
 
 Where this is (#9823). Every skill is on the tree and in the view the menu
-draws, with its words. All eighteen take points now. A point in
+draws, with its words, and every one takes points now. A point in
 Backstab is a tenth more on every sneak attack, one in Mounted a twentieth
 more on every weapon blow from the saddle, and the server counts both in the
 hits it works out. A point in Conjuration makes a summon last a twentieth
@@ -136,10 +136,9 @@ longer, which the server sets, since it makes every summon and sends it away
 when its time is up. A point in Alteration makes an Alteration spell that
 holds (one cast and let go, with an effect that lasts a time) hold a
 twentieth longer: your own game gives its effects the longer time, and the
-server tells everybody else's the same. Eleven of the eighteen perks are in
-the game, all nine of Combat's, Locksmith and Assassin. The other seven are
-on the page and marked as not in the game yet; a filled skill does not count
-its perk held until it is. #9823 tracks them.
+server tells everybody else's the same. Seventeen of the eighteen perks are
+in the game. Light Step is on the page and marked as not in the game yet; a
+filled skill does not count its perk held until it is. #9823 tracks it.
 
 | Perk | Exactly what it does |
 | --- | --- |
@@ -152,7 +151,13 @@ its perk held until it is. #9823 tracks them.
 | Juggernaut | In a heavy cuirass and no light piece, 10% less damage taken |
 | Iron Fist | Every power attack with bare hands staggers, not one in three. A block still stops that, and so does anything too big to stagger |
 | Charge | A blow with a weapon in your hand while your horse runs throws a person down and staggers an enemy, unless it is blocked |
+| Overload | One hit in five from a fire, frost or shock spell staggers whoever it hits. A spell you hold on somebody, like Flames, counts once a second. A ward that stops the spell stops this too, and so does anything too big to stagger (Patrick, 22 December 2026) |
+| Mender | When a spell of yours heals somebody else, you get back a quarter of the health it gave them |
+| Stoneskin | An armour spell adds 20 more armour, on yourself or on somebody else. It is part of the spell, so with no armour on it [counts three times](magic.md#armour-spells) |
+| Binder | You can have two conjured creatures out at once. Calling a third sends the older one away |
+| Quiet Casting | Your spells make no sound while you ready, hold or cast them, for you and everybody near. What flies from your hand is still heard in the air and where it lands |
 | Locksmith | The spot where a pick turns an Expert lock is as wide as an Advanced lock's, so twice as wide |
+| Light Fingers | The window you pickpocket somebody in also shows the rings and necklaces they are wearing, and you can take one. Not a circlet, not a Daedric ring, and not off somebody who is down |
 | Assassin | A sneak attack with a dagger deals triple the game's own, so nine times a plain hit (Patrick, 22 December 2026) |
 
 A point in Dual wield is both hands swinging a twentieth faster while each

@@ -349,7 +349,10 @@ function counted(name, fn) {
               script on the server and was counted as the engine's)
     loop      how late the event loop ran, p50, p99 and worst. The engine's
               tick runs on this loop, so a slow tick shows up here as delay
-    and the five costliest handlers, with their worst single call.
+    and the five costliest handlers, with their worst single call, then the
+    server's own NPCs: how they stand, and what they did since the last line
+    (activity() in npc-server-runtime.ts, a line a minute of its own until
+    #10742).
 
   READ IT AS a before and after in one place: stand in the same spot with the
   NPCs on and off, and the busy and loop figures say whether the server
@@ -433,93 +436,12 @@ try { (function () {
         ', ' + lag + ', ' + rss + ' MB; costliest: ' +
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
-        }).join('; ') || 'nothing ran'));
-    netLines(people, secs);
+        }).join('; ') || 'nothing ran') + npcsNow());
   }
-
-  /*
-    WHAT EACH CONNECTION DID, one "net:" line a person a minute (#5053).
-
-    "The dev server lags, worst at the Whiterun market" was measured on 26 Nov
-    2026 from every source the box holds, and none of them showed it: the
-    server was 5 to 7% of one core with its loop p99 at 8 ms, and testers'
-    games drew the market as fast as anywhere outdoors. Nothing on the server
-    or in the games said what a connection did, so lag between the server and
-    one person could be neither shown nor ruled out. The engine's transport
-    knows (mp.getConnectionStats, fork PR #202), and this says it beside where
-    the person stood:
-
-      ping       the transport's last, average and lowest round trip
-      sent       bytes a second to this person over the minute, on the wire,
-                 resends included; resent, the part sent again
-      received   bytes a second from them
-      waiting    messages queued to send right now, and sent but not yet
-                 acknowledged; a queue that grows is the server sending
-                 faster than the link takes it
-      loss       the packets lost since they connected
-      and "held back by congestion control" when the transport is slowing
-      itself down for this link.
-      creates    the minute's CreateActor messages sent to them, and the
-                 plugin references left out because their own plugins already
-                 place them so (#6253): entering a city is a minute with many
-                 left out and few sent
-
-    READ IT AS the same person in the market and elsewhere: a ping, a queue
-    or a rate that rises only in the market is the server's traffic there,
-    and one that is high everywhere is the person's link. Reads only.
-  */
-  let netWas = {};
-  function netLines(people, secs) {
-    if (!people.length) { return; }
-    if (typeof mp.getConnectionStats !== 'function') {
-      netWas = {};
-      log('net: not measured; this engine has no getConnectionStats');
-      return;
-    }
-    const seen = {};
-    const kib = function (bytes) { return (bytes / secs / 1024).toFixed(1); };
-    for (let i = 0; i < people.length; i++) {
-      const actor = people[i];
-      let user = -1, s = null;
-      try { user = mp.getUserByActor(actor); } catch (e) { user = -1; }
-      if (typeof user !== 'number' || user < 0) { continue; }
-      try { s = mp.getConnectionStats(user); } catch (e) { s = null; }
-      if (!s || typeof s !== 'object') { continue; }
-      // The engine assigns a new runtime identity when a client takes this
-      // actor, even if the actor ID and transport user slot are both reused.
-      let runtime = '';
-      if (typeof mp.getActorRuntimeIdentity === 'function') {
-        try { runtime = mp.getActorRuntimeIdentity(actor) || ''; } catch (e) { runtime = ''; }
-      }
-      const key = user + ':' + actor;
-      const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
-      if (runtime) {
-        seen[key] = true;
-        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived,
-                        creates: s.createsSent, notSent: s.placedAsPluginsNotSent };
-      }
-      let rates = runtime ? 'its first minute' : 'rate not measured';
-      if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
-        rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
-                kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
-                kib(s.bytesReceived - was.got) + ' KiB/s, creates ' + (s.createsSent - was.creates) +
-                ' sent and ' + (s.placedAsPluginsNotSent - was.notSent) + ' left as placed';
-      }
-      let cell, at = '?';
-      try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }
-      try {
-        const pos = mp.get(actor, 'pos');
-        if (pos && pos.length >= 2) { at = Math.round(pos[0]) + ',' + Math.round(pos[1]); }
-      } catch (e) { at = '?'; }
-      log('net: ' + (actor >>> 0).toString(16) + ' in ' + cell + ' at ' + at + ': ping ' + s.lastPingMs +
-          'ms (average ' + s.averagePingMs + ', lowest ' + s.lowestPingMs + '), ' + rates + ', ' +
-          s.messagesWaiting + ' waiting to send, ' + s.messagesToResend + ' unacknowledged, loss ' +
-          (Number(s.packetLoss || 0) * 100).toFixed(1) + '%' +
-          (s.limitedByCongestion ? ', held back by congestion control' : ''));
-    }
-    for (const k in netWas) {
-      if (Object.prototype.hasOwnProperty.call(netWas, k) && !seen[k]) { delete netWas[k]; }
-    }
+  function npcsNow() {
+    const npcs = g.__thornswoodNpcRuntime;
+    try { return npcs && npcs.activity ? '; NPCs: ' + npcs.activity() : ''; }
+    catch (e) { return '; NPCs: not read, ' + e; }
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {
@@ -532,8 +454,7 @@ try { (function () {
   EACH PERSON'S OWN PING, HANDED TO THEM (#9081).
 
   A tester who said "it lags" had no number to say with it: no ping was
-  shown anywhere in the game, and the server's "net:" line above was in a
-  log only staff read. The transport measures each connection's round trip
+  shown anywhere in the game. The transport measures each connection's round trip
   (the engine pings every connection every 5 s since fork PR #387; before
   it the reading was the one taken as they connected), so every 5 s each
   person on is handed theirs: last, the newest; average, the transport's
@@ -802,7 +723,7 @@ function clientHexOfDesc() {
   owner (#9080) is an id the engine keeps too; one from a forgotten plugin
   is dropped and the item stays, nobody's.
 */
-var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'owner'];
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment', 'madePoison', 'owner'];
 function packIds(engine, value, way, where, bare) {
   var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
   if (!call) { throw new Error('packIds goes out or in, not ' + way); }

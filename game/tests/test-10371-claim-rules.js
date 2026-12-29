@@ -69,6 +69,8 @@ const BARRACKS = 'ef325:Skyrim.esm', FALKREATH_JAIL = 'ef324:Skyrim.esm', FALKRE
 const TREVA = '15200:Skyrim.esm', MIDDEN = '2bcd7:Skyrim.esm', TRIBUNE = '21edb:Skyrim.esm', STEAMSCORCH = '13901:Skyrim.esm';
 const HOLD_GATE = '7207d:Skyrim.esm', STABLES = '165a0:Skyrim.esm', STABLES_GATE = '10c00f:Skyrim.esm', WILD_GATE = '10fc36:Skyrim.esm';
 const KYNARETH = '165a7:Skyrim.esm', HALL = '165aa:Skyrim.esm', MAUHULAKH = '15238:Skyrim.esm', MAUHULAKH_CELLAR = '5015d:Skyrim.esm';
+// Ustengrav got its tier after the claim rules, Fort Fellhammer had one before them.
+const USTENGRAV = '152aa:Skyrim.esm', FELLHAMMER = '15284:Skyrim.esm';
 const INN = '1605e:Skyrim.esm', TAMRIEL = '3c:Skyrim.esm';
 
 // ------------------------------------------------------------ T. the table --
@@ -79,7 +81,7 @@ yes('T3 no palace and no jail is (' + both.join(', ') + ')', both.length === 0);
 const gates = Object.keys(DUNGEON).filter(d => BY_DOOR[d] === d);
 yes('T4 the gates that stand in a dungeon are (' + gates.length + ')', gates.length > 100);
 
-const WHITERUN = '1a26f:Skyrim.esm', STALL = require('../data/market-stalls.json').stalls.find(s => s.hold === 'falkreath');
+const WHITERUN = '1a26f:Skyrim.esm', STALL = require('../data/market-stalls.json').stalls.find(s => s.world === TAMRIEL);
 const DEAD_MANS = '3a184:Skyrim.esm';
 const DOOR_BASE = '1a6f4:Skyrim.esm', CHEST_BASE = '10fde4:Skyrim.esm', CHEESE = '64b32:Skyrim.esm';
 const GROUND = TAMRIEL + ' 50,50';
@@ -311,9 +313,11 @@ const old = town('claim-rules-once', { claims: { [TREVA]: claim(1000, 'Hulda'), 
   storage: {
     '1ff000:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: TRIBUNE, label: 'Storage in the Tribune' }),
     '1ff001:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: HEARTH, label: 'Storage in the Frozen Hearth' }),
-    '1ff002:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: INN, label: 'Storage in the Bannered Mare' })
+    '1ff002:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: INN, label: 'Storage in the Bannered Mare' }),
+    '1ff003:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: USTENGRAV, label: 'Storage in Ustengrav' }),
+    '1ff004:Skyrim.esm': Object.assign(claim(2000, 'Brill'), { cell: FELLHAMMER, label: 'Storage in Fort Fellhammer' })
   }, funds: {}, notices: {}, steps: { jailRule: T0 } });
-const three = [[TRIBUNE, 3], [HEARTH, 4], [INN, 5]].map(r => old.chestAt(r[0], [0, 0, 0], [{ baseId: old.idOf(CHEESE), count: r[1] }]));
+const three = [[TRIBUNE, 3], [HEARTH, 4], [INN, 5], [USTENGRAV, 6], [FELLHAMMER, 8]].map(r => old.chestAt(r[0], [0, 0, 0], [{ baseId: old.idOf(CHEESE), count: r[1] }]));
 old.doorAt(doorInto(TREVA), TAMRIEL, [120000, 0, 0]);
 const them = people(old);
 yes('G0 a server with claims from before the rules starts', old.boot());
@@ -327,12 +331,29 @@ yes('G2 storage in the Tribune and in the held inn ended, the other inn\'s stand
     Object.keys(Q().storage()).join() === '1ff002:Skyrim.esm' && old.count(three[2], old.idOf(CHEESE)) === 5);
 yes('G3 both chests are empty', !old.row(three[0]).inventory.entries.length && !old.row(three[1]).inventory.entries.length);
 old.arrive(them.BRENUIN);
+old.arrive(them.BRILL);
 old.run(30000);
 yes('G4 and Brenuin has what was in them (' + old.count(them.BRENUIN, old.idOf(CHEESE)) + ')', old.count(them.BRENUIN, old.idOf(CHEESE)) === 7);
+yes('G7 a chest in a dungeon that had no tier before the rules is given back too, whatever tier it has now',
+    !old.row(three[3]).inventory.entries.length && old.count(them.BRILL, old.idOf(CHEESE)) === 6);
+yes('G8 and one the dungeon rule had already opened keeps the dungeon\'s loot', old.count(three[4], old.idOf(CHEESE)) === 8);
 Q().claims()[TREVA] = claim(1000, 'Hulda');
 const step = (Q().steps ? Q().steps() : old.readPrivate('property.json').steps).placeRules;
 Q().claimRulesOnce();
 yes('G5 the step ran once and does not run again', step > 0 && !!Q().claims()[TREVA]);
+// The build before ran the step while Dawnstar Sanctuary had no tier and its storage could be claimed.
+const SANCTUARY = '193ee:Skyrim.esm';
+const between = town('claim-rules-tiers', { claims: {}, storage: {
+  '1ff000:Skyrim.esm': Object.assign(claim(4000, 'Brenuin'), { cell: SANCTUARY, label: 'Storage in Dawnstar Sanctuary' }) },
+  funds: {}, notices: {}, steps: { jailRule: T0, claimRules: T0 } });
+const sanctuaryChest = between.chestAt(SANCTUARY, [0, 0, 0], [{ baseId: between.idOf(CHEESE), count: 3 }]);
+const later = people(between);
+between.boot();
+between.arrive(later.BRENUIN);
+between.run(30000);
+yes('G9 a chest claimed after that step, in a place that became a dungeon since, is given back',
+    !Object.keys(between.box().__thornswoodProperty.storage()).length && !between.row(sanctuaryChest).inventory.entries.length &&
+    between.count(later.BRENUIN, between.idOf(CHEESE)) === 3);
 yes('G6 no handler threw (' + old.faults.concat(old.threw).slice(0, 3).join(' | ') + ')', old.faults.length === 0 && old.threw.length === 0);
 
 t.done(old);

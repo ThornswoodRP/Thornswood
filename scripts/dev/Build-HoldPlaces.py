@@ -39,7 +39,9 @@ THE RULE, the first that answers
   A gate that is a dungeon place already (DUNGEON_PLACE) is left to that.
 
   A hold's gate answers to the hold BUILDING_HOLD gives it, else to the hold
-  of the nearest building. One with neither is nobody's.
+  of the nearest building. One with neither is nobody's. A gate on a road far
+  from every building, where the nearest is another hold's, is listed by hand
+  with its hold (kind gate, below).
 
   A gate whose every door is taken out of the world (Solitude's old front
   gate) is nobody's too: there is nothing to claim.
@@ -50,7 +52,8 @@ claim and than give them". No keyword tells a hold's temple from any other
 room, so records\\hold-places.json lists them by hand, with the rooms in a
 hold's walls, its guard buildings, its working buildings, the homes of guilds
 and orders, and the tombs, sewers and holy ground that are nobody's. The build
-stops when one is no building of that name and hold any more.
+stops when one is no building of that name and hold any more, and when a gate
+listed there is no gate of the hold's own.
 
 WHAT IT WRITES. game\\data\\hold-places.json: the rule, each gate and building
 with whose it is and why, and every plugin read with its size and sha256. And
@@ -99,6 +102,7 @@ TOWN = {'LocTypeTown', 'LocTypeCity'}
 TOWN_GATES = re.compile(r'^(HelgenGate|WinterholdGate|.*FrontGate|.*MainGate)', re.I)
 STOCKADE = re.compile(r'^StockadeGate', re.I)
 STALLS = re.compile(r'(MarketStallDoor|^DisplayCase)', re.I)
+GATE = 'gate'        # a gate of records/hold-places.json: its hold, and no kind of building
 KINDS = {'temple', 'hall', 'walls', 'guard', 'works', 'guild', 'nobody'}
 OWN = re.compile(r'(entrance|hold|temple|hall|walls|guard|works|guild):')
 REACH = 2500         # about 35 metres: the yard rule's (YARD_REACH in game/gamemode/property.ts)
@@ -257,6 +261,8 @@ def listed(places, names, holds, taken):
     """The buildings listed by hand, as decide() answers, and what stops the build."""
     out, bad = {}, []
     for p in places:
+        if p['kind'] == GATE:
+            continue
         what = '%s (%s) of records/hold-places.json' % (p['name'], p['id'])
         if p['kind'] not in KINDS:
             bad.append('%s is of no kind there is: %s' % (what, p['kind']))
@@ -269,9 +275,17 @@ def listed(places, names, holds, taken):
     return out, bad
 
 
-def problems(found, buildings):
-    """What stops the build: a walled city with no entrance, and a gate that goes with no building there is."""
-    bad = []
+def gate_holds(places):
+    """The hold of each gate listed by hand."""
+    return {p['id']: p['hold'] for p in places if p['kind'] == GATE}
+
+
+def problems(found, buildings, gates=None):
+    """What stops the build: a walled city with no entrance, a gate that goes with no building there is, and
+    a gate listed by hand that is not its hold's."""
+    bad = ['gate %s of records/hold-places.json is %s in this load order, not %s\'s'
+           % (g, found.get(g, ('no gate',))[0], hold)
+           for g, hold in sorted((gates or {}).items()) if found.get(g, ('',))[0] != 'hold:' + hold]
     for hold in ('whiterun', 'solitude', 'riften', 'markarth', 'windhelm'):
         if not any(v == 'entrance:' + hold for v, _ in found.values()):
             bad.append('no gate is an entrance of %s, which has walls' % hold)
@@ -318,12 +332,14 @@ def main():
     doors = read_json(args.doors)
     holds = gamemode_tables.read('BUILDING_HOLD', args.tables)
     dungeon = gamemode_tables.read('DUNGEON_PLACE', args.tables)
-    found, bad = measure(plugins, doors, holds, dungeon, ruled_rooms(read_json(args.claims)))
+    places = read_json(args.places)['places']
+    gates = gate_holds(places)
+    found, bad = measure(plugins, doors, dict(holds, **gates), dungeon, ruled_rooms(read_json(args.claims)))
     tables = {n: gamemode_tables.read(n, args.tables) for n in ('BUILDING_NAME', 'PALACE_BUILDING', 'JAIL_BUILDING')}
-    rows, wrong = listed(read_json(args.places)['places'], tables['BUILDING_NAME'], holds,
+    rows, wrong = listed(places, tables['BUILDING_NAME'], holds,
                          set(tables['PALACE_BUILDING']) | set(tables['JAIL_BUILDING']) | set(dungeon))
     found.update(rows)
-    bad += wrong + problems(found, doors['buildings'])
+    bad += wrong + problems(found, doors['buildings'], gates)
     kinds = {}
     for value, _ in found.values():
         kind = value.split(':')[0] if value == 'nobody' or OWN.match(value) else 'a building\'s'

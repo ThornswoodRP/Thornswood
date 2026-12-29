@@ -523,6 +523,52 @@ public sealed partial class AgentTests
         if (at is "read" or "malformed") Assert.Empty(gh.DraftTargets);
     }
 
+    // #10713: five asks for merge groups the queue had let go were answered
+    // one a pass, each after the agent's whole wait, while a release waited.
+    [Fact]
+    public async Task AsksForMergesTheQueueNoLongerHoldsAreAllAnsweredInOnePassUnbuilt()
+    {
+        const string gone1 = "6666666666666666666666666666666666666666";
+        const string gone2 = "7777777777777777777777777777777777777777";
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        BuildsQueued(gate, KeyA);
+        gh.QueueHeads = [Queued];
+        var first = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA, gone1));
+        var second = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyB, gone2));
+        var held = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+
+        HasContentStates(gh, first, "inactive");
+        HasContentStates(gh, second, "inactive");
+        Assert.Contains("no longer holds 666666666666", (string)gh.Last(first)!["description"]!);
+        HasContentStates(gh, held, "in_progress,success");
+        Assert.Equal([$"Build-Content -Server dev -Queued {Queued}"], gate.Asked);
+        // One read for all three asks, and the one built checks again before
+        // its draft goes up (#10693).
+        Assert.Equal(2, gh.QueueReads);
+
+        // Answered once: the next pass reads neither again, and asks GitHub
+        // for the queue only when an unanswered queued ask is left.
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, first, "inactive");
+        Assert.Equal(2, gh.QueueReads);
+    }
+
+    // An ask for main's build never waits on the queue's list.
+    [Fact]
+    public async Task AnAskForMainsBuildDoesNotReadTheQueue()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA);
+        Builds(gate, KeyA);
+        gh.QueueHeads = [];
+        var id = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,success");
+        Assert.Equal(0, gh.QueueReads);
+    }
+
     [Fact]
     public async Task AQueuedBuildOfOtherInputsIsNeverPutUp()
     {

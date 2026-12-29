@@ -17,6 +17,11 @@
   corrupt zip that nothing notices until it will not open, so the resume case
   below puts the two halves back together and compares every byte.
 
+  If-Range is what keeps that safe once the file has changed: a range of a
+  file whose ETag the client did not name is the whole new file instead
+  (#10636). The static route now sends its ETag with a range, and a route
+  that sends neither ETag nor date gets the whole file for any If-Range.
+
   It lifts the real /file/ route and the real static route out of
   site\server.js by text and serves them from a real node http server on
   a loopback port, against files in a temp folder. Nothing is read from or
@@ -269,6 +274,39 @@ async function main() {
   const vidBad = await ask('GET', '/clip.mp4', { Range: 'bytes=9000-' });
   yes('a video range past the end is 416', vidBad.code === 416 &&
       vidBad.h['content-range'] === 'bytes */5000');
+
+  // ---- If-Range on the static route (#10636) -------------------------------
+  // A browser resumes the banner video with the ETag it was sent. The range
+  // carried none, so an If-Range naming a file since changed got the tail of
+  // the new one, to be joined onto the old.
+  yes('a range of a static file carries the ETag the whole file has (#10636)',
+      !!vidAll.h['etag'] && vid.h['etag'] === vidAll.h['etag']);
+  const vidSame = await ask('GET', '/clip.mp4', { Range: 'bytes=100-', 'If-Range': vidAll.h['etag'] || '"none"' });
+  yes('If-Range with the static file\'s own ETag resumes, 206',
+      vidSame.code === 206 && vidSame.body.equals(clip.subarray(100)));
+  fs.writeFileSync(path.join(PUBLIC, 'clip.mp4'), whole.subarray(1, 5001));
+  const vidStale = await ask('GET', '/clip.mp4', { Range: 'bytes=100-', 'If-Range': vidAll.h['etag'] || '"none"' });
+  yes('If-Range naming the static file before it changed gets the whole new file, 200 (#10636)',
+      vidStale.code === 200 && vidStale.body.equals(whole.subarray(1, 5001)));
+
+  // ---- If-Range with nothing to check it against (#10636) ------------------
+  // A route that sends neither ETag nor Last-Modified cannot tell a resume
+  // of this file from one of an older file, so it sends the whole file.
+  const bare = await new Promise((resolve) => {
+    const s2 = http.createServer((req, res) => {
+      if (!rangeReply(req, res, path.join(PUBLIC, 'clip.mp4'), 5000, { 'content-type': 'video/mp4' }, false)) {
+        res.writeHead(200); res.end('whole');
+      }
+    });
+    s2.listen(0, '127.0.0.1', () => {
+      const r = http.request({ host: '127.0.0.1', port: s2.address().port, path: '/', agent: false,
+                               headers: { Range: 'bytes=100-', 'If-Range': '"some-old-tag"' } }, (res) => {
+        res.resume(); res.on('end', () => { s2.close(); resolve(res.statusCode); });
+      });
+      r.end();
+    });
+  });
+  yes('an If-Range a route has no ETag or date to check against gets the whole file, not a range (#10636)', bare === 200);
 
   server.close();
   for (const d of [FILES, PUBLIC]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { } }

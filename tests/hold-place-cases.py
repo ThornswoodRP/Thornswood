@@ -23,7 +23,9 @@ rule to gates and doors made here, without the game:
      a palace, a jail or a dungeon place already;
   7  the build stops when a walled city has no entrance, and on a gate that
      goes with no building;
-  8  records/hold-places.json lists each place once, each of a kind there is.
+  8  a gate listed by hand answers to the hold written there, and the build
+     stops when it is no gate of the hold's own;
+  9  records/hold-places.json lists each place once, each of a kind there is.
 
     python tests/hold-place-cases.py
 
@@ -116,10 +118,20 @@ yes('7  with an entrance to each walled city nothing stops it', not hp.problems(
 yes('7  a walled city with none does', len(hp.problems({k: v for k, v in ENTRANCES.items() if k != 'windhelm'}, {})) == 1)
 yes('7  and so does a gate that goes with no building', len(hp.problems(dict(ENTRANCES, g=('gone', '')), {'house': []})) == 1)
 
+road = {'id': 'g', 'name': 'The gate on the road', 'hold': 'whiterun', 'kind': 'gate'}
+far = [street('house', 20000)]
+named = whose(door('g', 1000, base='HelgenGate01'), far, holds=dict({'house': 'dawnstar'}, **hp.gate_holds([road, row])))
+yes('8  a gate listed by hand is its hold\'s, whatever hold the nearest building is in', named == 'hold:whiterun' and
+    whose(door('g', 1000, base='HelgenGate01'), far, holds={'house': 'dawnstar'}) == 'hold:dawnstar')
+yes('8  it is no building, and stops nothing while it is the hold\'s', hp.listed([road], NAMES, OF, set()) == ({}, []) and
+    not hp.problems(dict(ENTRANCES, g=(named, '')), {}, hp.gate_holds([road])))
+yes('8  the build stops when it is gone, or no gate of the hold\'s own any more',
+    all(len(hp.problems(dict(ENTRANCES, **more), {'house': []}, hp.gate_holds([road]))) == 1 for more in ({}, {'g': ('house', '')})))
+
 with io.open(os.path.join(ROOT, 'records', 'hold-places.json'), encoding='utf-8') as f:
     places = json.load(f)['places']
-yes('8  the list by hand has each place once, of a kind there is (%d)' % len(places),
-    len(places) == len(set(p['id'] for p in places)) and all(p['kind'] in hp.KINDS and p['name'] and p['hold'] for p in places))
+yes('9  the list by hand has each place once, of a kind there is (%d)' % len(places),
+    len(places) == len(set(p['id'] for p in places)) and all(p['kind'] in hp.KINDS | {hp.GATE} and p['name'] and p['hold'] for p in places))
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

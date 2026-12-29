@@ -269,11 +269,11 @@ open(ALICE, DOOR_OUT);
 // D3: one key both ways, and the line says which.
 {
   let r = word(ALICE, '/lock', [hex(DOOR_IN)]);
-  yes('D3 the key on an unlocked door locks it: "' + r.told.split('\n')[0] + '"',
-      W.buildingLocked(HOME) === true && /You lock Honeyside/.test(r.told));
+  yes('D3 the key on an unlocked door locks it, and the chat says nothing: "' + r.told.split('\n')[0] + '"',
+      W.buildingLocked(HOME) === true && !r.told);
   yes('D3 and the line says Unlock', lineOf(ALICE).x === 'unlock');
   r = word(ALICE, '/unlock', [hex(DOOR_IN)]);
-  yes('D3 the key on a locked door unlocks it', W.buildingLocked(HOME) === false && /You unlock Honeyside/.test(r.told));
+  yes('D3 the key on a locked door unlocks it', W.buildingLocked(HOME) === false && !r.told);
   yes('D3 and the line says Lock again', lineOf(ALICE).x === 'lock');
   r = word(ALICE, '/unlock', [hex(DOOR_IN)]);
   yes('D3 a word the line no longer says is answered plainly and changes nothing',

@@ -576,6 +576,19 @@ def prayer_channel():
     return channel
 
 
+def dropped_lines(row):
+    """Who a prayer to Arkay may be for: they dropped out of an event and died for good, and staff can give them back."""
+    out = ''
+    for lost in (row.get('dropped') if isinstance(row.get('dropped'), list) else []):
+        if isinstance(lost, dict) and isinstance(lost.get('at'), int):
+            line = '\n%s dropped out <t:%d:f> and died for good in %s.' % (
+                as_typed(lost.get('name'), 60), lost['at'] // 1000, as_typed(lost.get('event'), 60))
+            if len(out) + len(line) > 900:
+                break
+            out += line
+    return out + ('\nStaff can give them back in the game: Esc, Staff, World, World events.' if out else '')
+
+
 async def watch_prayers():
     await client.wait_until_ready()
     source = source_key('prayers', PRAYERS_FILE)
@@ -598,7 +611,7 @@ async def watch_prayers():
                         heading = '**Prayer to %s from %s%s**' % (
                             as_typed(row.get('deity'), 60), as_typed(row.get('name'), 60),
                             ' on Dev' if row.get('dev') else '')
-                        text = heading + '\n' + as_typed(row.get('said'), 600)
+                        text = heading + '\n' + as_typed(row.get('said'), 600) + dropped_lines(row)
                         if not await send_copy(PRAYER_POSTS, state, source, [key], text, client,
                                                channel_getter=prayer_channel):
                             break

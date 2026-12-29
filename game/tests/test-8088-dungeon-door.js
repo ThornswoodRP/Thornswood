@@ -492,6 +492,26 @@ if (block) {
       /could not be reserved/.test(last().note || ''));
 }
 
+// ===================================================================== W. a dungeon that is a worldspace
+{
+  // Bloated Man's Grotto (#9579): to the door table the door is a gate, a
+  // building of its own and a way out, and the place has no name there.
+  const W = world({ BUILDING_BY_DOOR: { [DOOR_MINE]: DOOR_MINE, [DOOR_OUT]: TEMPLE }, BUILDING_NAME: { [DOOR_MINE]: 'A gate' },
+    __thornswoodProperty: { wayOut: function (d) { return d === DOOR_MINE || d === DOOR_OUT; } } });
+  W.party = [];
+  W.actors[ME].pos = [-3000, 0, 0];
+  const asked = W.api.pressed(ME, REFS[DOOR_MINE].id, DOOR_MINE);
+  const v = (W.views(ME)[0] || {}).v || {};
+  yes('W1 the door into a dungeon that is a worldspace asks, by the tier table\'s name and tiers',
+      asked === 'asked' && v.name === 'Redbelly Mine' && (v.offered || []).map(function (c) { return c.tier; }).join() === '1,2,3');
+  W.api.command(['/dungeon', 'tier', '2'], ME, 100, function () {});
+  W.api.command(['/dungeon', 'enter'], ME, 100, function () {});
+  yes('W2 and its tier 2 is entered in that tier\'s copy', W.actors[ME].cell === MINE2);
+  yes('W3 a way out the tier table does not name still asks nothing', W.api.pressed(ME, REFS[DOOR_OUT].id, DOOR_OUT) === '');
+  yes('W4 and staff read the tier table\'s name for its room, which no door table names',
+      W.api.nameOf(MINE) === 'Redbelly Mine' && W.api.nameOf(MINE.toLowerCase()) === 'Redbelly Mine');
+}
+
 // ===================================================================== B. where onActivate asks
 {
   const on = slice(gm, "mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});');
@@ -545,7 +565,15 @@ if (block) {
     yes(w.place.name + ' ' + w.door + ' offers its table with tier 2 open',
         pick.offered.map(c => c.tier).join() === w.place.tiers.join() && pick.offered.some(c => c.tier === 2 && !c.locked));
   });
-  const wrong = ways.filter(function (w) { return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door]; });
+  // A room that is a worldspace is no building to the door table, so its door
+  // is asked by the tier table alone (#9579, W1 below): Bloated Man's Grotto,
+  // and by the hold lists Lost Valkygg, Moss Mother Cavern, Southfringe Sanctum
+  // and Ancestor Glade.
+  const worlds = new Set(['1fae2:skyrim.esm', '1cdd3:skyrim.esm', '1e49d:skyrim.esm', '20bfe:skyrim.esm', '48c7:dawnguard.esm']);
+  const wrong = ways.filter(function (w) {
+    if (worlds.has(w.way.room.toLowerCase())) { return !lowerDoors[w.door.toLowerCase()]; }
+    return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door];
+  });
   yes('C4 every way in of the tier table is a door the door table sends into its room, and asks (' + ways.length +
       ' doors, ' + wrong.length + ' not)', ways.length >= 10 && wrong.length === 0);
   yes('C4b every tier of a place with a pick says who stands in it, in words the table has, and every boss has a word',
@@ -554,7 +582,7 @@ if (block) {
           const kinds = (p.enemies || {})[t] || [];
           const boss = (p.bosses || {})[t];
           return kinds.length > 0 && kinds.every(function (k) { return !!(tiers.enemies.bases[k] || {}).word; }) &&
-            (!boss || /^(an? |[A-Z][a-z]+$)/.test(boss.word));
+            (!boss || /^(an? |[A-Z][a-z]+( [A-Z][a-z]+)?$)/.test(boss.word));
         });
       }));
   yes('C5 and every tier past a way in\'s lowest has a copy of the room it opens into',
@@ -588,7 +616,7 @@ if (block) {
   yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');
   const back = p.doc.querySelector('[data-do="back"]');
-  yes('D6 it has Enter and Turn back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
+  yes('D6 it has Enter and Turn Back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
       /Turn Back/.test(back.textContent + back._html));
   enter.click();
   yes('D7 Enter sends /dungeon enter, once, and waits for the server', p.sent.length === 1 && p.sent[0] === '/dungeon enter' &&
@@ -623,6 +651,44 @@ if (block) {
   p.doc.querySelectorAll('[data-tier]')[1].click();
   yes('D15 a tier button sends /dungeon tier 2, and the server sends the view back', p.sent[p.sent.length - 1] === '/dungeon tier 2');
   api.setData({ open: false, at: 6 });
+
+  // A death for good is asked on the same panel (event-for-good.ts, #9581).
+  const ask = { open: true, name: 'A held city', status: 'Asked once', at: 8,
+    ask: { words: ['Going in is a choice.', 'A character who dies in there is dead for good.'], yes: 'Yes, I Accept', no: 'No, Stay Out', send: '/foreverdeath' } };
+  api.setData(ask);
+  const askRoot = p.doc.getElementById('ts-dungeon');
+  yes('D18 a question shows its own words and buttons, and nothing of a dungeon', api.isOpen() &&
+      /dead for good/.test(askRoot.innerHTML) && !/Tier|Possible enemies|runs left/.test(askRoot.innerHTML) &&
+      p.doc.querySelector('[data-do="enter"]').textContent === 'Yes, I Accept' && p.doc.querySelector('[data-do="back"]').textContent === 'No, Stay Out');
+  p.doc.querySelector('[data-do="enter"]').click();
+  yes('D19 the yes sends the question\'s own command with yes, once', p.sent[p.sent.length - 1] === '/foreverdeath yes');
+  api.setData({ open: false, at: 9 });
+  api.setData(Object.assign({}, ask, { at: 10 }));
+  p.key('Escape');
+  yes('D20 closing it is a no, never a yes', !api.isOpen() && p.sent[p.sent.length - 1] === '/foreverdeath no' &&
+      p.sent.filter(function (l) { return l === '/foreverdeath yes'; }).length === 1);
+  api.setData(Object.assign({}, view, { at: 11 }));
+  yes('D21 the next dungeon has its own buttons back', p.doc.querySelector('[data-do="enter"]').textContent === 'Enter' &&
+      p.doc.querySelector('[data-do="back"]').textContent === 'Turn Back');
+  api.setData({ open: false, at: 12 });
+
+  // Somebody of a world event speaks on it too (event-story.ts, #9581).
+  const talk = { open: true, name: 'Army Commander', status: '', at: 13,
+    ask: { words: ['Five of you, no fewer.'], no: 'Leave', send: '/eventsay', choices: ['We accept.', 'Which <way>?'] } };
+  api.setData(talk);
+  const says = function () { return p.doc.querySelectorAll('[data-choice]'); };
+  yes('D22 somebody speaking has a button for each choice and one to leave, and no yes', says().length === 2 && says()[1].textContent === 'Which <way>?' &&
+      p.doc.querySelector('[data-do="enter"]').style.display === 'none' && p.doc.querySelector('[data-do="back"]').textContent === 'Leave');
+  const sentBefore = p.sent.length;
+  says()[1].click(); says()[1].click();
+  yes('D23 a choice sends its number, once', p.sent.length === sentBefore + 1 && p.sent[p.sent.length - 1] === '/eventsay 1');
+  api.setData(Object.assign({}, talk, { at: 14, ask: Object.assign({}, talk.ask, { choices: [], no: 'Close', words: ['North.'] }) }));
+  yes('D24 their answer comes up in its place', says().length === 0 && /North\./.test(p.doc.getElementById('ts-dungeon').innerHTML) && p.doc.querySelector('[data-do="back"]').textContent === 'Close');
+  p.key('Escape');
+  yes('D25 and closing it says so', !api.isOpen() && p.sent[p.sent.length - 1] === '/eventsay no');
+  api.setData(Object.assign({}, view, { at: 15 }));
+  yes('D26 the next dungeon has its Enter back', p.doc.querySelector('[data-do="enter"]').style.display === '');
+  api.setData({ open: false, at: 16 });
 }
 
 // ===================================================================== E. the front plugin

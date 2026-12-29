@@ -46,7 +46,7 @@ function lift(from, fnName) {
 }
 
 const walk = lift('  const CELL_TYPES = [', 'walkCellSlice');
-const fires = lift('  let fireBases = 0;', 'fireDistance');
+const fires = lift('  let fireWhy = \'\';', 'fireDistance');
 yes('the sliced cell walk is in the plugin', walk !== null);
 yes('the fire probe is in the plugin', fires !== null);
 yes('the walk has its own frame handler', /sp\.on\('update', guard\('fire walk', fireWalkTick\)\);/.test(src));
@@ -91,19 +91,19 @@ function busyCell(id) {
   byType[36].splice(70, 0, ref(FIRE_OFF, 20, 0, 0, true));
   byType[42].push(ref(FIRE_FAR, 3000, 0, 0));
   let calls = 0;
+  const read = new Set();
   const cell = {
     getFormID: function () { return id; },
     getNumRefs: function (t) { spin(CALL_MS); calls++; return byType[t].length; },
-    getNthRef: function (i, t) { spin(CALL_MS); calls++; return byType[t][i]; }
+    getNthRef: function (i, t) { spin(CALL_MS); calls++; read.add(byType[t][i]); return byType[t][i]; }
   };
   cell.calls = function () { return calls; };
   cell.size = 402;
+  cell.read = function () { return read.size; };
   return cell;
 }
 
 function harness(start, precise) {
-  const logs = [];
-  const log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
   const where = { cell: start };
   const me = {
     getParentCell: function () { return where.cell; },
@@ -126,13 +126,12 @@ function harness(start, precise) {
   // where it does not; both read the pretend clock, Date.now in whole ms.
   const perf = precise ? { now: function () { return clock.t; } } : undefined;
   const date = { now: function () { return 1700000000000 + Math.floor(clock.t); } };
-  const fn = new Function('sp', 'log', 'FIRE_BASES', 'FIRE_FILES', 'FIRE_REACH', 'FIRE_INSIDE', 'performance', 'Date', 'clientTable', 'WADE_DEEP',
+  const fn = new Function('sp', 'log', 'placeCannot', 'FIRE_BASES', 'FIRE_FILES', 'FIRE_REACH', 'FIRE_INSIDE', 'performance', 'Date', 'clientTable', 'WADE_DEEP',
     walk + fires +
     '\nreturn { distance: fireDistance, tick: fireWalkTick,' +
     ' walking: function () { return !!fireWalk; },' +
-    ' walked: function () { return fireWalked; }, hits: function () { return fireHits; } };');
-  const api = fn(sp, log, BASES, ['Skyrim.esm'], 300, 90, perf, date, function () { return []; }, 70);
-  api.logs = logs;
+    ' hits: function () { return fireHere ? fireHere.length : 0; } };');
+  const api = fn(sp, function () { }, function () { }, BASES, ['Skyrim.esm'], 300, 90, perf, date, function () { return []; }, 70);
   api.me = me;
   api.where = where;
   api.sp = sp;
@@ -174,11 +173,9 @@ function frame(h, x, stats) {
                 ' ms of native work in all, worst single call ' + stats.worst.toFixed(2) + ' ms (' + stats.worstWhat + ')');
     yes('S1 ' + on + ': no single call of the probe takes 5 ms or more (worst ' + stats.worst.toFixed(2) + ' ms)', stats.worst < 5);
     yes('S1 ' + on + ': the walk finishes', !h.walking());
-    yes('S1 ' + on + ': every reference was looked at', h.walked() === cell.size);
+    yes('S1 ' + on + ': every reference was looked at', cell.read() === cell.size);
     yes('S1 ' + on + ': it finds the three lit fires of ours and not the one switched off', h.hits() === 3);
     yes('S1 ' + on + ': the nearest lit fire is 50 away', d === 50);
-    yes('S1 ' + on + ': the log says so',
-        h.logs.indexOf('fires: 3 of ours in this cell, out of 402 thing(s) looked at') >= 0);
 
     // S2: the finished list is kept. Another frame asks nothing of the cell.
     const asked = cell.calls();
@@ -202,7 +199,7 @@ function frame(h, x, stats) {
       d = frame(h, 1000, stats);
       if (!h.walking() && d >= 0) { break; }
     }
-    yes('S3 ' + on + ': the new cell is walked whole', h.walked() === second.size && !h.walking());
+    yes('S3 ' + on + ': the new cell is walked whole', second.read() === second.size && !h.walking());
     yes('S3 ' + on + ': and the probe answers for it', d === 0);
     yes('S3 ' + on + ': still no call of 5 ms or more (worst ' + stats.worst.toFixed(2) + ' ms)', stats.worst < 5);
   }

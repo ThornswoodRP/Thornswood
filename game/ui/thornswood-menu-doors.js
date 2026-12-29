@@ -3,7 +3,7 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Office, Steward, Places: the building whose door was opened last on top, and
+  Office, Places in a hold's court: the building whose door was opened last on top, and
   every place of the hold under it (Patrick, 18 Dec, R207): its buildings and
   stalls, and what only the Steward claims. The one picked is on the card: its
   rent, what is owed, giving it to somebody, taking it back, evicting whoever
@@ -130,8 +130,8 @@
       })
     ]);
   }
-  function page() {
-    var o = K.officePage() || {}, holds = o.stewardOf && o.stewardOf.length ? o.stewardOf : o.jarls || [], all = o.buildings || [], h = holds[0] || {};
+  function page(t) {
+    var o = K.officePage() || {}, all = K.officeOf(t, 'buildings'), h = K.officeOf(t, 'stewardOf').concat(K.officeOf(t, 'jarls'))[0] || {};
     var shows = SHOWS.filter(function (x) { return x[0] === at.show; })[0][2];
     var rows = all.filter(function (b) { return shows(b) && K.fits(at.find, [b.name, b.by || '', kindOf(b)]); });
     var pick = rows.filter(function (b) { return b.id === at.id; })[0] || rows[0], door = o.door;

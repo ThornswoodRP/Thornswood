@@ -98,7 +98,6 @@ namespace Thornswood
         // How long words of a press that has ended may still go: its number and
         // when that runs out (#7844).
         readonly Dictionary<int, long> captionTails = new Dictionary<int, long>();
-        long audioSince;
         int closing;
         bool Closing => Volatile.Read(ref closing) != 0;
 
@@ -121,7 +120,6 @@ namespace Thornswood
             // The words of a phrase come from the engine's thread and go out
             // from the loop, in order with everything else the socket says.
             words = new VoiceWords(world.Words, (heard, press, text) => Post(() => Caption(heard, press, text)), line => Post(() => Say(line)));
-            audioSince = Now();
             pinger = world.Time.CreateTimer(delegate { Post(Ping); }, null,
                                             TimeSpan.FromMilliseconds(PING_EVERY), TimeSpan.FromMilliseconds(PING_EVERY));
             Post(delegate { Host("status", "waiting for config"); });
@@ -571,13 +569,6 @@ namespace Thornswood
 
         void Ping()
         {
-            if (audio != null)
-            {
-                long now = Now();
-                string summary = mix.AudioSummary(now - audioSince);
-                audioSince = now;
-                Quiet("audio levels " + summary);
-            }
             if (ws == null || !ws.Open) return;
             // A WebSocket can still answer control pings when the service
             // never received our join. Count from open until welcome (#6494).

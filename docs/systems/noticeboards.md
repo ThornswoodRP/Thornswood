@@ -1,8 +1,9 @@
 # Notice boards
 
-One board a town. You stand at it to post, to read the one in front of
-you, and to take a job. Reading another town's board does not require
-standing there: the Esc menu has every one, under Boards.
+One board a town. You stand at it to read it, to post and to take a job,
+and nobody reads a board from anywhere else (Patrick, 28 Dec, #10715).
+Staff do: they read and post on every board from Notice Boards, under
+Staff in the Esc menu.
 
 ## Contents
 
@@ -40,7 +41,7 @@ byte. `scripts/mods/Build-NoticeBoard.py` writes the recipe it follows,
 
 A Steward or staff member moves it. Staff enter a reason. Standing where it should be, facing the way its
 notices should face, a Steward presses Move it here on Notice board, under
-Office in the Esc menu, and staff press Move here on Notice boards, under Staff. The board is shown where it
+Office in the Esc menu, and staff press Move the board on the board itself. On the Office page the board is shown where it
 will stand, turned with Z, X and C, and Set it here puts it down. The server records the cell
 or worldspace, the point and the facing where they stand, and moves the
 board and its box there. A board a steward has walked to is saved, and a
@@ -200,7 +201,9 @@ courier's look prompt shows E, Hand over a letter. E hands them the
 words and pays the courier the 15. The row is there only while you
 carry a letter for the character you are looking at. Anybody else is
 refused, the letter stays with the courier and nothing is paid, and the
-refusal names them only if the courier knows their name. The server
+refusal names them only if the courier knows their name. The one handed
+it, and their inbox afterwards, name the courier only once the two are
+friends, and "a stranger" until then. The server
 does not judge what the letter says. It checks the character. A
 letter for a character that ends is for nobody, since the profile
 comes back as a new character: its sender takes it down for the 15.
@@ -244,9 +247,8 @@ or taken down.
 
 ## What the board shows
 
-Clicking the board shows the one you are standing at. The Esc menu's Boards shows any
-town's, from anywhere: under Boards, pick the town. That one is read
-only, and Your jobs is under it.
+Clicking the board shows the one you are standing at. That is the only way
+to read it: away from the board the server sends none of its papers.
 
 The newest 40 that are still up are on it, and every proclamation still in
 force however old it is. Older ones stay in the book. Find on every paper
@@ -256,7 +258,7 @@ taken comes off the wall and is under Taken bounties.
 A paper shows its title, the first lines of its body, a job's reward, who
 posted it and when. Regular readers see Taken; guards, Stewards and staff can see the taker's name.
 Clicking a paper opens it:
-its whole body, and Take on a job. The Esc menu's Boards shows the title and the body together.
+its whole body, and Take on a job.
 A letter says it is a letter, and names who it is for.
 
 ## Taking, handing back, taking down
@@ -265,7 +267,8 @@ Take, beside a job at the board, puts it on your list. A notice cannot
 be taken. A job already taken cannot be taken again. My jobs is your
 list: under Taken, every job you have taken in every town, and under
 Posted, the ones you put up here and who took them. The taken ones are
-under Boards in the Esc menu too.
+on Quests in the Esc menu too, each with its words and the board it came
+from, and Hand it back works there from anywhere.
 
 Hand it back, at the board you took it from, puts it
 on the board again, its reward still held. The server records who
@@ -311,9 +314,13 @@ steward of the hold moves its board from the panel or from Notice board,
 under Office in the Esc menu. See
 [Offices](offices.md).
 
-The Esc menu has a Boards tab (#1627): the ten towns, the board of the one you
-pick, read only, from anywhere, and Your jobs under it. The town that
-is lit is the one the server is showing; after a restart none is.
+Staff's page is Notice Boards, under Staff, World in the Esc menu
+(`game/ui/thornswood-menu-staff-boards.js`): the ten boards, every paper on
+the one picked, Write a notice on that board or on all ten, and Take it
+down with a reason. It needs the World staff permission, asked again on
+every press. TP to it puts staff in front of a board, facing it, needs the
+permission to go to people and places, and is in the staff log. Moving a
+board is not on this page: staff move it at the board, with Move the board.
 
 Nothing on a board is typed (Patrick, 4 Oct: nothing people do is a
 chat command). The panel and the menu send the server lines nobody is told to
