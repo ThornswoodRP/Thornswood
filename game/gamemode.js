@@ -41363,11 +41363,11 @@ log('gamemode loaded:',
       unarmed:     { name: 'Unarmed',      perk: 'ironfist' },
       mounted:     { name: 'Mounted',      perk: 'charge',    unlock: 'saddle' } } },
     schools: { name: 'Schools', branch: 'Magic', skills: {
-      destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
-      restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
-      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration' },
-      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration' },
-      illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
+      destruction: { name: 'Destruction',  perk: 'overload',  school: 'destruction' },
+      restoration: { name: 'Restoration',  perk: 'mender',    school: 'restoration' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', school: 'alteration' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    school: 'conjuration' },
+      illusion:    { name: 'Illusion',     perk: 'quietcasting', school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
@@ -42075,6 +42075,7 @@ log('gamemode loaded:',
         assassin           a sneak attack with a dagger deals triple, on top
                            of the game's own sneak attack: three times three
         juggernaut         all heavy pieces: 10% less damage taken
+        stoneskin          an armour spell adds 20 more
         shieldwall         blocking stops arrows and bolts entirely
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
@@ -42129,6 +42130,7 @@ log('gamemode loaded:',
       deadeye:    { fullDrawMult: 1.25 },
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
+      stoneskin:  { armourSpellAdd: 20 },
       shieldwall: { blockStopsShots: 1 },
       riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 },
       lightfingers: { pickpocketWornJewellery: 1 }
@@ -79807,6 +79809,8 @@ return module.exports;
       // like valueAdds, so it is written with every write too.
       try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
       catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
+      // And Quiet Casting, which every game near has to know of (skill-perks.ts).
+      if (g.__thornswoodPerks) { g.__thornswoodPerks.tellQuiet(actorId, s); }
     }
     return s;
   }
@@ -82443,6 +82447,77 @@ return module.exports;
   }
 
   /*
+    THE MAGIC PERKS OF THE TREE (#9823). Stoneskin is a hit mod the engine
+    adds to an armour spell (progression.ts, hitMods), and Binder is how many
+    creatures summons.ts keeps for one caster. The other three are here.
+  */
+  var MAGIC = { overloadOneIn: 5, menderShare: 0.25 };
+  // What resists fire, shock and frost, as MGEF DATA names it at 0x10.
+  var ELEMENTS = [41, 42, 43];
+  var elementCache = {};
+  /** Whether a spell takes health by fire, frost or shock. */
+  function elemental(id) {
+    if (has(elementCache, id)) { return elementCache[id]; }
+    var r = lookup(id);
+    var found = false;
+    var fields = (typeOf(r) === 'SPEL' && r.record.fields) || [];
+    for (var i = 0; i < fields.length && !found; i++) {
+      var f = fields[i];
+      if (!f || String(f.type) !== 'EFID') { continue; }
+      var data = fieldOf(lookup(globalOf(r, u32(f.data, 0))), 'DATA');
+      found = !!((u32(data, 0) || 0) & DETRIMENTAL) && u32(data, 0x44) === HEALTH && ELEMENTS.indexOf(u32(data, 0x10)) >= 0;
+    }
+    elementCache[id] = found;
+    return found;
+  }
+
+  /*
+    OVERLOAD. One hit in five of a fire, frost or shock spell staggers
+    (Patrick, 22 Dec 2026, q-tree-perk-readings, A). A stream like Flames
+    lands a hit every moment it is held, so it counts once a second, as
+    Spellbreaker counts it. combat-blows.ts asks, and does the staggering.
+  */
+  function overloads(by, spellId) {
+    if (!personOf(by) || !heldOf(by, now()).overload || !elemental(spellId)) { return false; }
+    if (spellOf(spellId).concentration) {
+      var t = now(), key = 'overload:' + by + ':' + spellId;
+      if (t - (ST.sb[key] || 0) < SECOND) { return false; }
+      ST.sb[key] = t;
+    }
+    return Math.random() * MAGIC.overloadOneIn < 1;
+  }
+
+  /*
+    MENDER. A spell of theirs gave somebody else health back, from
+    mp.onSpellHealed: a quarter of what it gave comes back to them.
+  */
+  function healed(targetId, casterId, spellId, amount) {
+    var by = Number(casterId) || 0;
+    var given = Number(amount) || 0;
+    if (!by || by === Number(targetId) || !(given > 0) || !personOf(by) || deadOf(by) || !heldOf(by, now()).mender) { return; }
+    if (restore(by, 'Health', given * MAGIC.menderShare)) {
+      plog('Mender gave', hex(by), given * MAGIC.menderShare, 'health for healing', hex(targetId), 'with', hex(spellId));
+    }
+  }
+
+  /*
+    QUIET CASTING. Every game near plays the sounds of the spells it sees
+    cast, so each is told whose make none, and the engine fork's client plays
+    none (castsQuietly, QuietCasters.h). Said when it changes, with the
+    character that is saved.
+  */
+  var QUIET_PROPERTY = 'castsQuietly';
+  try {
+    mp.makeProperty(QUIET_PROPERTY, { isVisibleByOwner: true, isVisibleByNeighbors: true, updateOwner: '', updateNeighbor: '' });
+  } catch (e) { /* made by an earlier load. harmless. */ }
+  function tellQuiet(actorId, s) {
+    var quiet = !!heldIn(s).quietcasting;
+    try {
+      if ((mp.get(actorId, QUIET_PROPERTY) === true) !== quiet) { mp.set(actorId, QUIET_PROPERTY, quiet); }
+    } catch (e) { plog('could not say whether the spells of', hex(actorId), 'make a sound:', e); }
+  }
+
+  /*
     Every hit, from mp['onPapyrusEvent:OnHit'], whatever it goes on to take:
     who is in a fight, and Spellbreaker, which is on the one hit, now.
   */
@@ -82728,7 +82803,8 @@ return module.exports;
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
     holds: holds, cheatDeath: cheatDeath, mostHealth: mostHealth, hit: hit, blow: blow, tick: tick,
     use: use, clocks: clocks, spendLine: spendLine, effects: effects,
-    readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf, state: ST
+    readyAt: readyAt, fired: fired, cast: cast, kindOf: kindOf, animOf: animOf, holdsLonger: holdsLonger, takesHealth: takesHealth, schoolOf: schoolOf, lengthOf: lengthOf,
+    overloads: overloads, healed: healed, tellQuiet: tellQuiet, state: ST
   };
   console.log('[thornswood perks] ready: ' + ORDER.length + ' perks');
 })();
@@ -83830,7 +83906,11 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   /* What the blow itself does to the balance of who took it, or of who
      struck it when the block was a perfect one. */
   function balance(target, by, source, kind, info, kills) {
-    if (info.spell) { return; }
+    if (info.spell) {
+      // Overload, the tree's (#9823).
+      if (!kills && info.damage > 0 && g.__thornswoodPerks.overloads(by, source)) { stagger(target, by, '(Overload)'); }
+      return;
+    }
     if (info.perfect) {
       if (kind !== 'bow') { stagger(by, target, '(a perfect block)'); }
       return;
@@ -85682,6 +85762,9 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
 mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId, amount) {
   var others = globalThis.__thornswoodMagicForOthers;
   if (others) { others.healed(targetId, casterId, spellId, Number(amount) || 0); }
+  // Mender gives the caster a share of it back (#9823).
+  var perks = globalThis.__thornswoodPerks;
+  if (perks) { perks.healed(targetId, casterId, spellId, Number(amount) || 0); }
 });
 // ==== end thornswood magic for others ====
 // ==== thornswood college lessons ====
@@ -132640,8 +132723,9 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   (npc-server-runtime.ts, "SUMMONS"). It is sent away (removeSpawned) when
   its time is up, when it dies, when its caster casts another, falls, or
   leaves, and is moved beside its caster when its caster goes through a
-  door or further than its leash, as the game's own summon follows. One a caster:
-  the game's own limit without its Twin Souls perk, which nobody here holds.
+  door or further than its leash, as the game's own summon follows. One a
+  caster, the game's own limit, and two for somebody who holds Binder, the
+  skill tree's perk (#9823). The oldest goes when another is called.
 
   CREATURES AN EFFECT'S SCRIPT PLACES (#9889). Some effects name no creature
   because their script makes it: Odin's Simulacrum copies whoever it hits,
@@ -132674,6 +132758,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   var MARK = 'thornswoodNpcSummon';
   // Set down this far in front of the caster, turned to face them.
   var AHEAD = 100;
+  // And a second one this far to the right of the first.
+  var ASIDE = 120;
   // Further than this from its caster in the same place, it is moved
   // beside them: the population's SUMMON_LEASH, less a step.
   var TOO_FAR = 1900;
@@ -132681,10 +132767,11 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   // usual minute.
   var USUAL_SECONDS = 60;
 
-  // caster id -> { id, creature, until (ms), cell }. On globalThis, so a
-  // gamemode reload keeps the summons standing and still sends them away.
-  var byCaster = g.__thornswoodSummonsByCaster || new Map();
-  g.__thornswoodSummonsByCaster = byCaster;
+  // creature id -> { id, caster, creature, side, until (ms), cell }, the
+  // oldest first. On globalThis, so a gamemode reload keeps the summons
+  // standing and still sends them away.
+  var called = g.__thornswoodSummonsCalled || new Map();
+  g.__thornswoodSummonsCalled = called;
   // What effects' scripts placed (#9889): creature id -> { id, caster, owned
   // (its caster was here to have it), until (ms) }. Kept through a reload the same way.
   var placed = g.__thornswoodSummonsPlaced || new Map();
@@ -132761,23 +132848,28 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     } catch (e) { return null; }
   }
 
-  function dismiss(casterId, why) {
-    var s = byCaster.get(casterId);
-    if (!s) { return; }
-    byCaster.delete(casterId);
-    if (!removeSpawned(s.id)) {
-      slog('the creature', hex(s.id), 'of', hex(casterId), 'could not be sent away (' + why + '); the log above says why');
-      return;
-    }
-    slog('sent away', hex(s.id), 'of', hex(casterId) + ':', why);
+  /** What this caster called and still has, the oldest first. */
+  function calledBy(casterId) {
+    var out = [];
+    called.forEach(function (s) { if (s.caster === casterId) { out.push(s); } });
+    return out;
   }
 
-  /** Where a summon stands beside its caster: in front of them, facing them. */
-  function besideOf(at) {
-    var turn = at.facing / 180 * Math.PI;
+  /** How many creatures this caster can have at once: two with Binder. */
+  function mostOf(casterId) {
+    var perks = g.__thornswoodPerks;
+    return perks && perks.holds(casterId, 'binder') ? 2 : 1;
+  }
+
+  /**
+    Where a summon stands beside its caster: in front of them, facing them.
+    side is 0 for the first and 1 for the second, to its right.
+  */
+  function besideOf(at, side) {
+    var turn = at.facing / 180 * Math.PI, sin = Math.sin(turn), cos = Math.cos(turn);
     return {
       cellOrWorldDesc: at.cell,
-      pos: [at.pos[0] + Math.sin(turn) * AHEAD, at.pos[1] + Math.cos(turn) * AHEAD, at.pos[2]],
+      pos: [at.pos[0] + sin * AHEAD + cos * ASIDE * side, at.pos[1] + cos * AHEAD - sin * ASIDE * side, at.pos[2]],
       rot: [0, 0, (at.facing + 180) % 360]
     };
   }
@@ -132800,15 +132892,16 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     var at = whereIs(casterId);
     if (!at) { return { id: 0, why: 'the caster has no place' }; }
     var ref = 0;
+    var side = calledBy(casterId).some(function (s) { return s.side === 0; }) ? 1 : 0;
     try {
       ref = mp.place(creature);
-      mp.set(ref, 'locationalData', besideOf(at));
+      mp.set(ref, 'locationalData', besideOf(at, side));
       own(ref, casterId);
     } catch (e) {
       if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
       return { id: 0, why: String(e && e.message ? e.message : e) };
     }
-    byCaster.set(casterId, { id: ref, creature: creature, until: Date.now() + ms, cell: at.cell });
+    called.set(ref, { id: ref, caster: casterId, creature: creature, side: side, until: Date.now() + ms, cell: at.cell });
     return { id: ref, why: '' };
   }
 
@@ -132844,7 +132937,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     var summon = summonOf(spellId);
     if (!summon) { return; }
     if (warded(casterId)) { say(casterId, WARDED); slog(hex(casterId), 'cast', hex(spellId), 'in a warded building'); return; }
-    dismiss(casterId, 'its caster summoned again');
+    var have = calledBy(casterId), room = mostOf(casterId) - 1;
+    have.slice(0, Math.max(0, have.length - room)).forEach(function (s) { letGo(s, 'its caster summoned again'); });
     var seconds = summon.seconds * lengthOf(casterId);
     var made = place(casterId, summon.creature, Math.round(seconds * 1000));
     if (!made.id) {
@@ -132870,8 +132964,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     if (owned && warded(ref)) { say(casterId, WARDED); }
   }
 
+  /** Sends away a creature somebody called or a script placed. */
   function letGo(s, why) {
     placed.delete(s.id);
+    called.delete(s.id);
     if (!removeSpawned(s.id)) {
       slog('the creature', hex(s.id), 'of', hex(s.caster), 'could not be sent away (' + why + '); the log above says why');
       return;
@@ -132881,11 +132977,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
 
   /** A Banish landed on this creature (#9919), from mp.onEffectBanish. */
   function banish(id, casterId) {
-    var why = 'banished by ' + hex(casterId), s = placed.get(id);
+    var why = 'banished by ' + hex(casterId), s = placed.get(id) || called.get(id);
     if (s) { letGo(s, why); return; }
-    var owner = 0;
-    byCaster.forEach(function (held, summoner) { if (held.id === id) { owner = summoner; } });
-    if (owner) { dismiss(owner, why); return; }
     slog(hex(id), 'was', why, 'and is no summon that stands here');
   }
 
@@ -132896,18 +132989,14 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   }
 
   /** Whether a spell made this actor: conjured, or placed by its script. */
-  function isSummon(actorId) {
-    if (placed.has(actorId)) { return true; }
-    var found = false;
-    byCaster.forEach(function (s) { if (s.id === actorId) { found = true; } });
-    return found;
-  }
+  function isSummon(actorId) { return placed.has(actorId) || called.has(actorId); }
 
   /** Whose summon this is, or 0 for anybody and anything else. */
   function casterOf(actorId) {
-    var s = placed.get(actorId), owner = s && s.owned ? s.caster : 0;
-    byCaster.forEach(function (held, casterId) { if (held.id === actorId) { owner = casterId; } });
-    return owner;
+    var s = called.get(actorId);
+    if (s) { return s.caster; }
+    s = placed.get(actorId);
+    return s && s.owned ? s.caster : 0;
   }
 
   function casterGone(casterId) {
@@ -132934,23 +133023,23 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   */
   function sweep() {
     var now = Date.now();
-    byCaster.forEach(function (s, casterId) {
-      var dead = false;
+    called.forEach(function (s) {
+      var casterId = s.caster, dead = false;
       // Nothing to send away when the server no longer has it at all.
-      try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { byCaster.delete(casterId); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
-      if (dead) { dismiss(casterId, 'it fell'); return; }
-      if (now >= s.until) { dismiss(casterId, 'its time is up'); return; }
-      if (casterGone(casterId)) { dismiss(casterId, 'its caster fell or left'); return; }
+      try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { called.delete(s.id); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
+      if (dead) { letGo(s, 'it fell'); return; }
+      if (now >= s.until) { letGo(s, 'its time is up'); return; }
+      if (casterGone(casterId)) { letGo(s, 'its caster fell or left'); return; }
       var at = whereIs(casterId), mine = whereIs(s.id);
       if (!at || !mine) { return; }
-      if (warded(s.id) || warded(casterId)) { say(casterId, WARDED); dismiss(casterId, 'a Warding holds there'); return; }
+      if (warded(s.id) || warded(casterId)) { say(casterId, WARDED); letGo(s, 'a Warding holds there'); return; }
       var far = at.cell !== mine.cell ||
         Math.hypot(at.pos[0] - mine.pos[0], at.pos[1] - mine.pos[1], at.pos[2] - mine.pos[2]) > TOO_FAR;
       if (!far) { return; }
       // The game's own summon goes through a door with its caster; the
       // server's goes the same way, by the move the NPC runtime uses.
-      try { mp.set(s.id, 'locationalData', besideOf(at)); }
-      catch (e) { dismiss(casterId, 'it could not follow its caster: ' + (e && e.message ? e.message : e)); return; }
+      try { mp.set(s.id, 'locationalData', besideOf(at, s.side)); }
+      catch (e) { letGo(s, 'it could not follow its caster: ' + (e && e.message ? e.message : e)); return; }
       s.cell = at.cell;
       slog('moved', hex(s.id), 'to', hex(casterId), 'in', at.cell);
     });
@@ -132960,7 +133049,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   if (g.__thornswoodSummonsSweep) { try { clearInterval(g.__thornswoodSummonsSweep); } catch (e) { /* the old load's timer is gone */ } }
   g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
 
-  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster,
+  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, sweep: sweep, calledBy: calledBy, called: called,
     placedByEffect: placedByEffect, banish: banish, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon,
     casterOf: casterOf };
 })();
