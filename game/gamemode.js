@@ -55916,15 +55916,28 @@ module.exports = {
 
   // ---------------------------------------------------------- the guests --
 
-  /* The guests of a building tonight, by name, for the property page. */
-  function guestsOf(building) {
+  /*
+    A guest's name as the holder knows them (#10904): the name a friend
+    knows, and "a stranger" for somebody the holder has not met, as the look
+    prompt showed them when "Let sleep here" was pressed (#7476). The night
+    book and the property log keep the real name, for staff.
+  */
+  function guestSeen(viewerActor, pid, name, first) {
+    var soc = g.__thornswoodSocial;
+    if (soc && soc.knowsProfile && !soc.knowsProfile(viewerActor, pid)) { return first ? 'A stranger' : 'a stranger'; }
+    return name;
+  }
+
+  /* The guests of a building tonight, by name as the viewer knows them, for the property page. */
+  function guestsOf(building, viewerActor) {
     var held = holderOf(building);
     var out = [];
     if (!held || !bedHas(bedBook.guests, building)) { return out; }
     var row = bedBook.guests[building];
     for (var who in row) {
       if (!bedHas(row, who) || !guestOf(building, held, Number(who))) { continue; }
-      out.push({ pid: Number(who), name: row[who].name || 'somebody who paid for the night' });
+      out.push({ pid: Number(who),
+                 name: guestSeen(viewerActor, Number(who), row[who].name || 'somebody who paid for the night', true) });
     }
     out.sort(function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0); });
     return out;
@@ -55997,10 +56010,11 @@ module.exports = {
       return true;
     }
     var who = personName(them);
+    var seen = guestSeen(actorId, pid, who, true);
     if (guestOf(building, held, pid)) {
       endGuest(building, pid, held.name + ' has stopped letting you sleep at ' + name + '.');
       plog(held.name, 'stopped letting', who, 'sleep at', name);
-      toProfile(profileId, who + ' may no longer sleep at ' + name + '.');
+      toProfile(profileId, seen + ' may no longer sleep at ' + name + '.');
       redrawPanel(actorId);
       return true;
     }
@@ -56008,7 +56022,7 @@ module.exports = {
     bedBook.guests[building][pid] = { by: held.by, at: Date.now(), name: who.slice(0, GUEST_NAME_MAX) };
     saveBedBook();
     plog(held.name, 'let', who, 'sleep at', name, 'for a night');
-    toProfile(profileId, who + ' may sleep at ' + name + ' for one night, 8 hours from now. ' +
+    toProfile(profileId, seen + ' may sleep at ' + name + ' for one night, 8 hours from now. ' +
                          'Look at them and press the same key to end it sooner.');
     tellBed(them, held.name + ' lets you sleep at ' + name + ' tonight. Lie down in any of its beds.');
     redrawPanel(actorId);
@@ -56036,7 +56050,7 @@ module.exports = {
     var who = gst.name || 'Your guest';
     endGuest(building, pid, held.name + ' has stopped letting you sleep at ' + name + '.');
     plog(held.name, 'stopped letting', who, 'sleep at', name);
-    toProfile(profileId, who + ' may no longer sleep at ' + name + '.');
+    toProfile(profileId, guestSeen(actorId, pid, who, true) + ' may no longer sleep at ' + name + '.');
     redrawPanel(actorId);
     return true;
   }
@@ -78594,7 +78608,7 @@ return module.exports;
     var W = g.__thornswoodProperty;
     if (!W || !W.holderOf) { return null; }
     // Who may sleep in each place you hold tonight, with a Stop beside each
-    // name (#1603). See guestsOf in the beds, in the property block.
+    // name (#1603), as you know them (#10904). See guestsOf in the beds, in the property block.
     var B = g.__thornswoodBeds;
     var rows = [], seen = {};
     try {
@@ -78619,7 +78633,7 @@ return module.exports;
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
                     upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
                     keyed: W.holdsKey(actorId, b), b: b,
-                    sleep: (B && B.guestsOf) ? B.guestsOf(b) : [] });
+                    sleep: (B && B.guestsOf) ? B.guestsOf(b, actorId) : [] });
       }
       // And the farm, one a person: ground with no building on it, which is
       // the farming block's own claim (#1637). See farmOf there.
