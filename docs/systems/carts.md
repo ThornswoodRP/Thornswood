@@ -24,7 +24,10 @@ No plugin adds anything for it.
 
 At a stop you see each cart standing there and how many of its 24 lines are
 used. Anybody may load a cart: pick what to load from your pack, how many,
-and who it is for, from the people in the world. Coin is not cargo. You see
+and who it is for, from the people in the world. Coin is not cargo. The list
+holds every other piece in the pack, however many different things it
+holds, and so does a ship's at a dock
+([#10884](https://github.com/ThornswoodRP/Thornswood/issues/10884)). You see
 the lines that are for you and the lines you loaded; the rest are counted,
 not named.
 

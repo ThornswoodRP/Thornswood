@@ -391,6 +391,17 @@ try {
   w3.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 5 ' + ACT.b.toString(16));
   yes('W27 with no Trading Company rule running nobody loads, the pack untouched', /not running/.test(w3.view(ACT.a).note) && count(w3.pack(ACT.a), IRON) === 40);
 
+  // A pack of more stacks than the old list held (#10884): every one is
+  // offered to load, the last as much as the first.
+  const wm = start(server('many-stacks', text));
+  const many = [];
+  for (let i = 0; i < 250; i++) { many.push({ baseId: 0x10000 + i, count: 1 }); }
+  wm.store[ACT.a].inventory.entries = many.concat([{ baseId: GOLD, count: 5 }]);
+  wm.press(ACT.a, CRATE.solitude);
+  const offered = wm.view(ACT.a).pack || [];
+  yes('W27b a pack of 250 stacks offers all 250 to load, the last one too (' + offered.length + ') (#10884)',
+      offered.length === 250 && offered.some(function (p) { return p.base === '100f9%3ASkyrim.esm'; }));
+
   // A restart after the ship was due.
   const r9 = T.adoptRoutes(T.openRegister(null), ROUTES);
   r9.ships.open(r9.state, 'ship-1', 'solitude');

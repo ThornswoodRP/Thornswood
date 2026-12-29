@@ -74676,7 +74676,10 @@ return module.exports;
     return entry && typeof entry.name === 'string' && entry.name ? entry.name : 'Goods';
   }
 
-  /* What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
+  /*
+    What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark).
+    Every stack, however many (#10884): the dock's list is the only way to pick one, so a stack left off it could not be loaded.
+  */
   function packList(actorId) {
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return []; }
@@ -74686,7 +74689,7 @@ return module.exports;
       if (TRADE_DOCK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
       out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
-    return out.slice(0, 200);
+    return out;
   }
 
   /* The credit: a piece the manifest handed out, onto the stack it matches or as its own. */
@@ -76351,7 +76354,10 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return copy((inv && inv.entries) || []);
   }
 
-  /* What they carry to lay out, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
+  /*
+    What they carry to lay out, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark).
+    Every stack, however many (#10884): the panel's list is the only way to pick one, so a stack left off it could not be laid out.
+  */
   function packList(actorId) {
     var entries = [];
     try { entries = entriesOf(actorId); } catch (e) { return []; }
@@ -76361,7 +76367,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       if (BOOK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
       out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
-    return out.slice(0, 200);
+    return out;
   }
 
   function goldOf(actorId) {
