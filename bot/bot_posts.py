@@ -173,8 +173,29 @@ def outcome_of(issue):
        or open."""
     if str(issue.get('state')) == 'closed':
         reason = str(issue.get('state_reason') or 'completed')
-        return 'closed:%s' % (reason if reason in ('completed', 'not_planned', 'duplicate') else 'completed')
+        return 'closed:%s' % (reason if reason in ('completed', 'not_planned', 'duplicate', 'deleted')
+                              else 'completed')
     return 'open'
+
+
+# What a post is told of an issue GitHub no longer has (#10976).
+DELETED = 'closed:deleted'
+
+# How often a post's open issues not in the changed list are asked about by
+# number: a deleted issue is in no list GitHub gives (#5197, #10976).
+SWEEP_HOURS = 1
+
+
+def issue_now(number, get=None):
+    """The issue as GitHub has it now, or one that reads closed:deleted when
+       GitHub has no issue #number any more (404 or 410). Any other failure
+       raises."""
+    try:
+        return github_issue(number, get)
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 410):
+            return {'number': int(number), 'title': '', 'state': 'closed', 'state_reason': 'deleted'}
+        raise
 
 
 def issue_url(number):
@@ -183,6 +204,9 @@ def issue_url(number):
 
 def outcome_line(number, title, outcome, before):
     """One line of an answer: what became of issue number since before."""
+    if outcome == DELETED:
+        # No link: GitHub has nothing at it any more.
+        return '#%d: taken off the board, so it is not worked on there.' % int(number)
     name = '#%d, %s' % (int(number), as_typed(title, 120) or 'this')
     link = '<%s>' % issue_url(number)
     if outcome == 'closed:completed':
@@ -933,6 +957,9 @@ async def answer_posts(guild, rec, *, get=None, save=None, said=None, now=None):
     if since:
         changed = await loop.run_in_executor(None, github_changed_since, since, get)
     answered = []
+    # Once an hour an open issue the changed list left out is asked about by
+    # number, since a deleted one is in no list (#10976).
+    sweep = (rec.get('swept') or '') <= _hour_ago(start, SWEEP_HOURS)
     for key, post in sorted(posts.items(), key=lambda kv: int(kv[0])):
         issues = post.get('issues') or {}
         if not issues or post.get('gone'):
@@ -943,8 +970,9 @@ async def answer_posts(guild, rec, *, get=None, save=None, said=None, now=None):
             # Read on its own: an issue nothing has been said of yet, and the
             # issues of a post Discord refused an answer on, whose change the
             # list since then no longer holds.
-            if row is None and (not before or post.get('unsaid')):
-                row = await loop.run_in_executor(None, github_issue, int(n), get)
+            # A deleted one reads as closed:deleted (#10976).
+            if row is None and (not before or post.get('unsaid') or (sweep and before == 'open')):
+                row = await loop.run_in_executor(None, issue_now, int(n), get)
             if isinstance(row, dict):
                 state[int(n)] = (str(row.get('title') or ''), outcome_of(row))
         text = answer_text(post, state)
@@ -999,6 +1027,8 @@ async def answer_posts(guild, rec, *, get=None, save=None, said=None, now=None):
             await loop.run_in_executor(None, save, rec)
             log('posts: #%s "%s" is done, so it is archived' % (post.get('forum'), post.get('title')))
     rec['since'] = start
+    if sweep:
+        rec['swept'] = start
     await loop.run_in_executor(None, save, rec)
     return answered
 
