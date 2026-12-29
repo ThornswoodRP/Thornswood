@@ -107,6 +107,9 @@ yes('a pull request from before the rule is not asked', judge('Refs #1', [], add
     yes('--from leaves the log lines of an older one alone, not its marks', r.code === 1 && /1 problems/.test(r.said) && /finishes #12/.test(r.said), r);
     r = await run(['--nightly']);
     yes('--nightly refuses it, its issue is closed', r.code === 1 && /#12 is closed/.test(r.said), r);
+    write(FRONT, '// TEMPORARY #12, #13: the timer\nlog(1);\n// END TEMPORARY #12, #13\n// ONE-TIME #14: moves the gold\n// END ONE-TIME #14\n');
+    r = await run(['--marked', '14,13,1']);
+    yes('--marked names the issues a TEMPORARY mark still names, and no other (#11127)', r.code === 0 && r.said === '#13', r);
     fs.rmSync(path.join(tmp, 'game'), { recursive: true });
     threw = '';
     try { await run([]); } catch (e) { threw = e.message; }
