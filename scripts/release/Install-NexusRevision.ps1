@@ -382,7 +382,7 @@ else {
   foreach ($rec in @((Join-Path $Game 'Data\vortex.deployment.json'), (Join-Path $Game 'vortex.deployment.json'))) {
     if (Test-Path -LiteralPath $rec) { Die ('-Game ' + $Game + ' is a folder Vortex deploys into (' + $rec + '). Lay the revision out in a folder of its own.') }
   }
-  if ((Test-Path -LiteralPath $Game) -and @(Get-ChildItem -LiteralPath $Game -Filter 'vortex.deployment*.json' -File -ErrorAction SilentlyContinue).Count) { Die ('-Game ' + $Game + ' has a Vortex deployment record in it. Lay the revision out in a folder of its own.') }
+  if ((Test-Path -LiteralPath $Game) -and @(Get-ChildItem -LiteralPath $Game -Filter 'vortex.deployment*.json' -File -Force -ErrorAction SilentlyContinue).Count) { Die ('-Game ' + $Game + ' has a Vortex deployment record in it. Lay the revision out in a folder of its own.') }
   if ($env:APPDATA -and (Test-Under $Game (Join-Path $env:APPDATA 'Vortex'))) { Die ('-Game ' + $Game + ' is inside Vortex''s own folder.') }
 }
 if ($Slug -notmatch '^[a-z0-9]+$') { Die ('-Slug ' + $Slug + ' is not a collection slug.') }
@@ -1012,7 +1012,7 @@ if ($Record) {
     $said = @(& node $script:PexCalls --record $script:ScriptReads --placed $spPath --out $scriptsPath)
     if ($LASTEXITCODE -ne 0) { Die ('Read-PexCalls.js --record ended ' + $LASTEXITCODE + ': ' + ($said -join ' ')) }
     Say ('  ' + ($said -join ' ')) 'Green'
-    Say ('  ' + $scriptsPath + ', ' + (Get-Item -LiteralPath $scriptsPath).Length + ' bytes')
+    Say ('  ' + $scriptsPath + ', ' + [IO.FileInfo]::new($scriptsPath).Length + ' bytes')
   }
   if ($Modlist) {
     Head 'The modlist'
@@ -1030,7 +1030,7 @@ if ($Record) {
     $mo2Dir = Join-Path $Cache 'mo2'
     New-Item -ItemType Directory -Force -Path $mo2Dir | Out-Null
     $mo2File = Join-Path $mo2Dir ([string]$mo2.name)
-    $mo2Ok = { param($f) (Test-Path -LiteralPath $f -PathType Leaf) -and (Get-Item -LiteralPath $f).Length -eq [long]$mo2.size -and [Thornswood.Layout.NexusLayout]::Sha256Of($f) -eq ([string]$mo2.sha256).ToLowerInvariant() }
+    $mo2Ok = { param($f) (Test-Path -LiteralPath $f -PathType Leaf) -and [IO.FileInfo]::new($f).Length -eq [long]$mo2.size -and [Thornswood.Layout.NexusLayout]::Sha256Of($f) -eq ([string]$mo2.sha256).ToLowerInvariant() }
     if (-not (& $mo2Ok $mo2File)) {
       if (Test-Path -LiteralPath $mo2File) { Say ('  ' + $mo2File + ' is not the pinned Mod Organizer 2, so it is replaced') 'Yellow'; [IO.File]::Delete($mo2File) }
       Say ('  downloading Mod Organizer ' + $mo2.version + ' from ' + $mo2.url) 'DarkGray'
@@ -1052,7 +1052,7 @@ if ($Record) {
     $mo2Count = 0
     foreach ($f in [IO.Directory]::EnumerateFiles($mo2Un, '*', [IO.SearchOption]::AllDirectories)) {
       $rel = [IO.Path]::GetRelativePath($mo2Un, $f).Replace([IO.Path]::DirectorySeparatorChar, '\')
-      $ml.FromArchive($mo2Xx, $rel, [Thornswood.XxHash64]::OfFile($f), (Get-Item -LiteralPath $f).Length, $rel)
+      $ml.FromArchive($mo2Xx, $rel, [Thornswood.XxHash64]::OfFile($f), [IO.FileInfo]::new($f).Length, $rel)
       $mo2Count++
     }
     Remove-Tree $mo2Un
@@ -1117,7 +1117,7 @@ if ($Record) {
     Step { $ml.Save($wjPath) }
     $wjSha = [Thornswood.Layout.NexusLayout]::Sha256Of($wjPath)
     Say ('  ' + $ml.ArchiveCount + ' archives, ' + $ml.DirectiveCount + ' files (' + $fileCount + ' from the mods, ' + $patchCount + ' patched, ' + $mo2Count + ' of MO2)') 'Green'
-    Say ('  ' + $wjPath + ', ' + (Get-Item -LiteralPath $wjPath).Length + ' bytes, sha256 ' + $wjSha)
+    Say ('  ' + $wjPath + ', ' + [IO.FileInfo]::new($wjPath).Length + ' bytes, sha256 ' + $wjSha)
     if ($KeepScripts) {
       # The script pack's collection part (#9908): each kept file at the path
       # the modlist just gave it, and New-ScriptPack.py --collection holds

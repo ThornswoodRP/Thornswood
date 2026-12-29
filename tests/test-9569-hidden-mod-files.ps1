@@ -13,8 +13,10 @@
   attribute, so nothing run there could show it.
 
   It checks:
-    H1  Install-NexusRevision.ps1 and Compare-NexusLayout.ps1 read no
-        unpacked or deployed file ($s.Full, $x.Full, $full) with Get-Item
+    H1  Install-NexusRevision.ps1, Compare-NexusLayout.ps1 and
+        New-NexusRevision.ps1 (which reads unpacked plugins) call Get-Item
+        nowhere (a size is read with FileInfo), and every Get-ChildItem in
+        them has -Force, so no hidden file is missed or unreadable
     H2  on Windows: a hidden file's size and time read the way the scripts
         now read them, and Get-Item without -Force still does not see it
         (so H1 guards a real fault); SKIP elsewhere
@@ -27,10 +29,15 @@ function Yes([string]$what, [bool]$cond, [string]$detail = '') {
     else { $script:fail++; Write-Host "FAIL  $what$(if ($detail) { ': ' + $detail })" }
 }
 
-foreach ($name in @('Install-NexusRevision', 'Compare-NexusLayout')) {
-    $text = [IO.File]::ReadAllText((Join-Path $Repo ('scripts/release/' + $name + '.ps1')))
-    $hits = @([regex]::Matches($text, 'Get-Item\s+-LiteralPath\s+\$(s\.Full|x\.Full|full)\b(?![^)]*-Force)') | ForEach-Object { $_.Value })
-    Yes "H1 $name reads no unpacked or deployed file with Get-Item" ($hits.Count -eq 0) ($hits -join '; ')
+foreach ($name in @('Install-NexusRevision', 'Compare-NexusLayout', 'New-NexusRevision')) {
+    $path = Join-Path $Repo ('scripts/release/' + $name + '.ps1')
+    $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+    $calls = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))
+    $items = @($calls | Where-Object { $_.GetCommandName() -eq 'Get-Item' } | ForEach-Object { 'line ' + $_.Extent.StartLineNumber })
+    Yes "H1.1 $name calls Get-Item nowhere" ($items.Count -eq 0) ($items -join ', ')
+    $lists = @($calls | Where-Object { $_.GetCommandName() -eq 'Get-ChildItem' })
+    $noForce = @($lists | Where-Object { -not @($_.CommandElements | Where-Object { $_ -is [System.Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -eq 'Force' }).Count } | ForEach-Object { 'line ' + $_.Extent.StartLineNumber })
+    Yes "H1.2 every Get-ChildItem in $name has -Force" ($noForce.Count -eq 0) ($noForce -join ', ')
 }
 
 if ($IsWindows) {
