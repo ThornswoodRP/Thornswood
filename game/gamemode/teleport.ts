@@ -1911,9 +1911,11 @@
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
           }
-          // A book's owner asked by name, so the book's answers say it (#7476).
+          // The one who asked reads the no as they know the person: a book's
+          // invite goes to whoever the crosshair is on, a stranger too, and a
+          // stranger who says no never joins the book (#7476, #10882).
           if (themActor) {
-            say(themActor, (o.kind === 'book' ? soc.nameOfPerson(actorId) : soc.nameInLine(themActor, actorId, true)) + ' said no.');
+            say(themActor, soc.nameInLine(themActor, actorId, true) + ' said no.');
           }
           return true;
         }
