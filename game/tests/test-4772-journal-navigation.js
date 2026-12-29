@@ -12,6 +12,8 @@ function rig(){
  p.state=state;p.type(TITLE,TEXT);return p;
 }
 const WRITE='/journal-write-v1 '+JSON.stringify(['j1','p1',TITLE,TEXT]);
+const NEW_PAGE='/journal-write-v1 '+JSON.stringify(['j1','','New page','']);
+const NEW_BOOK='/journal new Journal';
 /* The server's answer to the last save: the page as it now is, and what became of it. */
 function answer(p,status,title,text){
  title=title||TITLE;text=text||TEXT;
@@ -20,6 +22,79 @@ function answer(p,status,title,text){
 }
 /* A page whose save the server refused, so its words are nowhere but on the screen. */
 function refused(){const p=rig();p.save();answer(p,'refused');return p;}
+// A detached paper can still look right until the next draw. Edit both
+// fields, redraw, then check the actual request from the same page (#10785).
+function stillWrites(p,label,chat,book='j1',page='p1'){
+ yes(label+' keeps the editor',p.box()===''&&p.title()===TITLE&&p.text()===TEXT&&p.paper().isContentEditable);
+ p.type('Revised','Still here');
+ p.state.journals[0].title+=' updated';p.feed();
+ p.win.thornswoodNet=chat;
+ yes(label+' can still save to that page',p.title()==='Revised'&&p.text()==='Still here'&&
+     p.save()==='/journal-write-v1 '+JSON.stringify([book,page,'Revised','Still here']));
+}
+const unavailable=[
+ ['missing',null],
+ ['throwing',{say(){throw new Error('chat stopped');}}],
+ ['refusing',{say(){return false;}}]
+];
+for(const [why,blocked]of unavailable){
+ for(const action of ['+ New journal','+ New page','Delete']){
+  const p=refused(),chat=p.win.thornswoodNet;
+  p.win.thornswoodNet=blocked;
+  if(action==='Delete')p.press(action);else p.go(action);
+  yes(why+' '+action+' asks first',!!p.box());p.answer();
+  yes(why+' '+action+' says it could not be sent',/could not be sent/.test(p.status()));
+  stillWrites(p,why+' '+action,chat);
+ }
+ {
+  const p=rig(),chat=p.win.thornswoodNet;
+  p.win.thornswoodNet=blocked;p.save();
+  yes(why+' save says it failed',/Not saved/.test(p.foot()));
+  p.go('Two');yes(why+' save asks before leaving',!!p.box());p.press('Keep Editing');
+  stillWrites(p,why+' save',chat);
+ }
+ {
+  const p=rig(),chat=p.win.thornswoodNet;
+  p.state.shared[0].access=p.state.shared[0].pages[0].access='edit';
+  p.state.shared.unshift({id:'other',owner:8,title:'Other',from:'Kira',access:'read',whole:true,mayLeave:true,
+   pages:[{id:'s2',title:'Other page',text:'OTHER',access:'read'}]});
+  p.feed();p.press(/^Shared with Me/);p.go('Shared book');
+  p.type(TITLE,TEXT);p.win.thornswoodNet=blocked;
+  yes(why+' leave asks first',p.press('Leave This Journal')&&p.press('Press Again to Leave'));
+  stillWrites(p,why+' leave',chat,'shared_7_s','s1');
+ }
+}
+function added(p,line){
+ const fresh={id:'p9',title:'Arrival',text:'NEW'};
+ if(line===NEW_PAGE)p.state.journals[0].pages.push(fresh);
+ else p.state.journals.push({id:'j9',title:'Added',pages:[fresh]});
+ p.feed();
+}
+for(const [action,line]of [['+ New page',NEW_PAGE],['+ New journal',NEW_BOOK]]){
+ const p=refused(),chat=p.win.thornswoodNet;
+ p.win.thornswoodNet=null;p.go(action);p.answer();
+ p.win.thornswoodNet=chat;p.go(action);p.answer();p.go(action);
+ yes(action+' retries a refused send once and holds a second press',p.sent.filter(l=>l===line).length===1&&p.text()===TEXT&&p.title()===TITLE&&!p.status()&&!p.box());
+ added(p,line);yes(action+' opens the answer after a confirmed discard',p.text()==='NEW');
+
+ const q=refused();q.go(action);q.answer();q.type('Later','My newer draft');
+ q.go(action);q.save();
+ yes(action+' while waiting does not send twice',q.sent.filter(l=>l===line).length===1);
+ added(q,line);
+ yes(action+' does not take newer writing away',q.title()==='Later'&&q.text()==='My newer draft');
+ q.go(action);yes(action+' can be requested again after that answer',q.sent.filter(l=>l===line).length===2);
+}
+{
+ const p=rig();p.go('+ New page');answer(p,'refused');p.go('+ New page');
+ yes('a pending request does not ask to discard again',!p.box());
+ added(p,NEW_PAGE);
+ yes('a late save refusal and a second press leave the unsaved page open',p.text()===TEXT&&p.title()===TITLE&&p.sent.filter(l=>l===NEW_PAGE).length===1);
+}
+{
+ const p=rig();p.go('+ New page');p.go('Two');p.type('Next','New draft');
+ added(p,NEW_PAGE);
+ yes('a reply after moving on keeps edits on the selected page',p.title()==='Next'&&p.text()==='New draft');
+}
 const moves=[['page',p=>p.go('Two')],['journal',p=>p.go('Second')],['shared list',p=>p.press(/^Shared with Me/)],['read only view',p=>p.press('Read Only View')],
  ['another tab',p=>{p.menu.openTab('quests');return true;}],['closing the menu',p=>{p.menu.toggle();return true;}]];
 for(const [name,go]of moves){

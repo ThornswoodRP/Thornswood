@@ -21,6 +21,7 @@
     G  Every hold's board: read, written and taken down.
     I  Progression: a rank down, work, a secondary, points and a perk.
     J  Contracts, the trade log and its flag, a look at somebody, a message.
+    L  Pending, failed and reordered trade searches, and the same search refreshed.
     K  What the site answers late is not shown once the right to it ended.
     Z  No handler threw and no missing server method was called.
 
@@ -255,6 +256,47 @@ w.box().__thornswoodCharacter.recordActivity(HULDA, 'fish', 3);
 v = await ask(BRILL, { do: 'open', page: 'record', pick: { days: 365, pid: 1000 } });
 yes('J9 the record of somebody in the world, what they did in it with it', v.data.person.pid === 1000 && v.data.person.data.fish === 3 && v.data.rows.length > 0);
 yes('J10 only its owner is sent a page', w.propertyDefinition('thornswoodStaffPeople').isVisibleByOwner === true && w.propertyDefinition('thornswoodStaffPeople').isVisibleByNeighbors === false);
+{
+  // A site read finishes after the command returned. The server pushes the page both times (#10786).
+  const pending = [], data = () => view(BRILL).data;
+  const reply = gold => ({ rows: [{ kind: 'sale', gold }], more: true });
+  const first = { kind: 'sale', q: 'Hulda', search: 1 };
+  const second = { kind: 'sale', q: 'Jon', search: 2 };
+  const again = { kind: 'sale', q: 'Hulda', search: 3 };
+  S.tradeLogCall = (request, done) => pending.push({ request, done });
+  now(first);
+  pending.shift().done(true, reply(31));
+  w.run(1100);
+  now(second);
+  yes('L1 a new search has no rows or more marker from the last result while the site reads',
+      pending.length === 1 && pending[0].request.q === 'Jon' && data().rows === null && !data().more && !data().error);
+  pending.shift().done(false, 'second search refused');
+  yes('L2 a failure belongs to the current search', /second search refused/.test(data().error) && !data().rows.length);
+  w.run(1100);
+  now(again);
+  yes('L3 a new request clears the previous failure immediately', pending.length === 1 && !data().error && data().rows === null);
+  pending.shift().done(true, reply(42));
+  now(again);
+  yes('L4 the same search keeps its result without a second read', !pending.length && data().rows[0].gold === 42);
+  w.run(7100);
+  yes('L5 a periodic refresh of the same search keeps the table in place', pending.length === 1 && data().rows[0].gold === 42);
+  now({ q: 'Lucan', search: 4 });
+  pending.shift().done(false, 'late failure');
+  yes('L6 an old refresh cannot put an error on new filters', !data().error && data().rows === null);
+  w.run(2100);
+  const abandoned = pending.shift();
+  send(BRILL, { do: 'close' });
+  now({ q: 'Lucan', search: 5 });
+  pending.shift().done(true, reply(54));
+  abandoned.done(true, reply(13));
+  yes('L7 a closed search cannot replace the newer answer after reopening', data().rows[0].gold === 54 && view(BRILL).pick.search === 5);
+  send(BRILL, { do: 'close' });
+  S.tradeLogCall = null;
+  now({ q: 'Jon', search: 6 });
+  yes('L8 the current search hears when no ledger service is available', /not running/.test(data().error));
+  send(BRILL, { do: 'close' });
+  S.tradeLogCall = site;
+}
 {
   // The site's answer comes after the right to it has ended, then after somebody else is on that actor.
   const trades = S.tradeLogCall, reports = S.reportCall, allows = policy.allows, row = w.row(BRILL);

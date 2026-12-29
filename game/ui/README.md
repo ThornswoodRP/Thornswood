@@ -99,7 +99,7 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-staff-contracts.js` | Contracts |
 | `thornswood-menu-staff-reports.js` | Reports |
 | `thornswood-menu-staff-record.js` | Record: the staff log, and any character's own record |
-| `thornswood-menu-staff-trades.js` | Trade log |
+| `thornswood-menu-staff-trades.js` | Trade log. Editing a search hides the previous entries. Committing the search asks the site for matching entries. Only the current search shows results or a failure. |
 | `thornswood-menu-staff-boards.js` | Staff, World, Notice boards |
 | `thornswood-menu-staff-loot.js` | Staff, World, Themes and loot |
 | `thornswood-menu-rules.js` | The number settings, and the Crafting and Combat rows |
