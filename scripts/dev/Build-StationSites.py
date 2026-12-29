@@ -1393,6 +1393,11 @@ def independent(kind, r, ob, prior, answer):
     limit = kind['reach'] + radius + gap + 1
     ax, ay = r['pos'][:2]
     for t in prior:
+        # A small station can clear both footprints and still be too
+        # close to a candidate's centre. Include every possible offset,
+        # since a failed search records the reasons for all of them.
+        if 'at' in t and math.hypot(t['at'][0] - ax, t['at'][1] - ay) <= kind['reach'] + STATION_APART:
+            return False
         x0, y0, x1, y1 = t['box']
         if math.hypot(max(0, x0 - ax, ax - x1), max(0, y0 - ay, ay - y1)) <= limit:
             return False

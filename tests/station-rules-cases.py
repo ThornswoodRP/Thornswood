@@ -437,6 +437,31 @@ yes('S7 the place for a user counts even outside the station footprint',
 yes('S8 paired furniture rechecks earlier stations in its cell',
     not st.independent(dict(spec, chair='write'), anchor, edge_ob, [earlier_station(400)], winner))
 
+# A worker sees no prior stations. The footprint and the nearest object
+# are both clear, but a previous station 299 units away rules out its spot.
+close = dict(earlier_station(299), at=(299, 0))
+yes('S9 a previous station can rule out the winner by centre distance alone',
+    not st.independent(spec, anchor, edge_ob, [close], winner))
+
+# With reach 8 only (8, 0) enters the 300-unit circle around (307, 0).
+# Even without a floor, that changes the recorded reason for every turn.
+def empty_room(prior):
+    return st.search({'kind': 'test'}, spec, anchor, FakeWorld(), FakeScan({}), FakeGate(),
+                     {}, {}, {hall: prior}, edge_ob, set())
+
+
+empty = empty_room([])
+inside = dict(earlier_station(307), at=(307, 0))
+boundary = dict(earlier_station(308), at=(308, 0))
+outside = dict(earlier_station(309), at=(309, 0))
+yes('S10 a rejected offset changes the report even when the anchor clears the earlier station',
+    '8 within 300 units of another station' in empty_room([inside])
+    and not st.independent(spec, anchor, edge_ob, [inside], empty))
+yes('S11 a spot exactly 300 units from the previous station keeps its original result',
+    empty_room([boundary]) == empty)
+yes('S12 beyond the search radius and the spacing rule the worker result still applies',
+    empty_room([outside]) == empty and st.independent(spec, anchor, edge_ob, [outside], empty))
+
 print('')
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)
