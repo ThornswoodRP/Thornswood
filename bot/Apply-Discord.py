@@ -2505,7 +2505,7 @@ async def find_changelog(channel):
     for t in getattr(channel, 'threads', None) or []:
         if t.name == CHANGELOG:
             return t
-    async for t in channel.archived_threads(limit=100):
+    async for t in channel.archived_threads(limit=None):
         if t.name == CHANGELOG:
             return t
     return None
@@ -4136,7 +4136,7 @@ async def post_texts(guild, names):
             continue
         posts = list(getattr(ch, 'threads', None) or [])
         try:
-            async for t in ch.archived_threads(limit=100):
+            async for t in ch.archived_threads(limit=None):
                 if all(t.id != p.id for p in posts):
                     posts.append(t)
         except discord.HTTPException as e:
@@ -4167,7 +4167,7 @@ async def picture_places(guild):
     for ch in sorted(getattr(guild, 'forums', None) or [], key=lambda c: c.position):
         posts = list(getattr(ch, 'threads', None) or [])
         try:
-            async for t in ch.archived_threads(limit=100):
+            async for t in ch.archived_threads(limit=None):
                 if all(t.id != p.id for p in posts):
                     posts.append(t)
         except discord.HTTPException as e:

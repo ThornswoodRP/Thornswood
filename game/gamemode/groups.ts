@@ -135,6 +135,18 @@ function thornswoodBooks(env) {
     };
   }
 
+  /*
+    The name somebody who was asked in is shown by (#7476, #10882): their
+    name when the one reading knows them, Stranger when not. The look prompt
+    and the Invite buttons already say Stranger; the answer and the Asked
+    list say the same.
+  */
+  function nameKnownBy(viewerActor, pid, name) {
+    if (env.knows) { return env.knows(viewerActor, pid) ? name : 'Stranger'; }
+    var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
+    return soc && soc.knowsProfile && soc.knowsProfile(viewerActor, pid) ? name : 'Stranger';
+  }
+
   function onlineMap() {
     if (env.online) { return env.online() || {}; }
     var out = {};
@@ -735,7 +747,7 @@ function thornswoodBooks(env) {
     if (asked) { return asked; }
     pending[hit.pid] = { bookId: book.id, from: Number(pid), at: now(), name: hit.name || 'somebody' };
     refresh();
-    return 'You asked ' + (hit.name || 'them') + '. They have 45 seconds.';
+    return 'You asked ' + nameKnownBy(actorId, hit.pid, hit.name || 'them') + '. They have 45 seconds.';
   }
 
   function accept(pid, name) {
@@ -1490,7 +1502,7 @@ function thornswoodBooks(env) {
       if (v.invite) {
         v.near = (env.near ? env.near(actorId) : []).filter(function (o) { return !memberOf(b, o.pid); }).map(function (o) { return { id: o.id, name: o.name }; });
         v.asked = Object.keys(pending).filter(function (p) { return pending[p].bookId === b.id && now() - pending[p].at <= OFFER_MS; }).map(function (p) {
-          return { pid: Number(p), name: pending[p].name, at: pending[p].at };
+          return { pid: Number(p), name: nameKnownBy(actorId, Number(p), pending[p].name), at: pending[p].at };
         });
       }
       if (v.canPrices) { v.atBoard = validHold(standingHold(actorId).toLowerCase()); }
