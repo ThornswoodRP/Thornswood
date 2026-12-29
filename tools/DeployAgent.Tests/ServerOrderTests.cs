@@ -196,7 +196,9 @@ public sealed partial class AgentTests
     public async Task MainPromotionStopsBeforeTheSwapIfTheChangedPluginIsMissing()
     {
         var (a, gh, s, id) = MainWithChangedPlugin("// new gamemode\n", inStore: false);
+        var gate = WithStoreBuilder(a, gh);
         await a.Pass("main", default);
+        Assert.Empty(gate.Asked);
         HasStates(gh, s, id, "in_progress,failure");
         Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", s.Read(Path.Combine("data", $"deploy-{id}.log")));
         Assert.Equal(PreviousEyes, PluginOf(s, Eyes));
@@ -355,6 +357,168 @@ public sealed partial class AgentTests
         Assert.Null(seen());
         Assert.Equal(OldEyes, PluginOf(s, Eyes));
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    // A complete content draft on GitHub can outlive the box's store. A
+    // service can have the gate put that revision back before the bot pass.
+    const string RepairLine = "Build-Content -Server dev -Commit " + Commit;
+
+    FakeGate WithStoreBuilder(Agent a, FakeGitHub gh)
+    {
+        TryDrafts(a, gh);
+        var gate = new FakeGate();
+        var env = Config.DefaultContent();
+        env.Root = Temp();
+        a.Gate = gate;
+        a.Content = new ContentBuild(env, a.DraftGh!, gate, Temp());
+        return gate;
+    }
+
+    static GateRun ReusedStore(string at = Commit) => new(0,
+        [$"inputs: 17 files at {at}, against the dev server's plugins; key {KeyA}", $"REUSED {KeyA}", $"FROM {BuiltFrom}"]);
+
+    static string PutStorePart(string root, byte[] pack, int revision = 8)
+    {
+        var part = ServerScripts.PartIn(root, "7essxf", 8);
+        Directory.CreateDirectory(Path.GetDirectoryName(part)!);
+        File.WriteAllBytes(part, pack);
+        File.WriteAllText(Path.ChangeExtension(part, ".json"), new JsonObject
+        {
+            ["part"] = "collection", ["file"] = ServerScripts.CollectionPart, ["revision"] = revision,
+            ["bytes"] = pack.Length, ["sha256"] = Sha(pack),
+        }.ToJsonString());
+        File.WriteAllText(Path.Combine(root, "7essxf-8", "store.json"), new JsonObject
+        {
+            ["version"] = 3, ["collection"] = "7essxf", ["revision"] = 8,
+            ["scripts"] = new JsonObject { ["sha256"] = Sha(pack), ["size"] = pack.Length, ["file"] = "scripts\\" + ServerScripts.CollectionPart },
+        }.ToJsonString());
+        return part;
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("same-size")]
+    [InlineData("new")]
+    [InlineData("healthy")]
+    [InlineData("already-live")]
+    [InlineData("after-trial")]
+    public async Task ADevDraftOnlyAsksForItsOwnMissingStoreFiles(string how)
+    {
+        var (a, gh, s, bp, store, seen) = how == "new" ? MakeOrder() : MakeStale();
+        var gate = WithStoreBuilder(a, gh);
+        var pack = ScriptPack(SmallPart);
+        PutStorePart(store, pack);
+        var path = Path.Combine(store, "7essxf-8", Eyes);
+        if (how == "empty") Directory.Delete(Path.GetDirectoryName(path)!, true);
+        if (how == "same-size") File.WriteAllBytes(path, PreviousEyes);
+        if (how is "new" or "already-live") File.Delete(path);
+        if (how == "already-live") PutPlugin(s, Eyes, EyesEsp);
+        var before = s.Read(ServerOrder.Settings);
+        gate.Answers[RepairLine] = ReusedStore();
+        gate.During = () =>
+        {
+            if (gate.Asked.Last() != RepairLine) return;
+            PutStorePart(store, pack);
+            File.WriteAllBytes(path, EyesEsp);
+        };
+        var id = Trial(gh, "build-27", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.NotNull(seen());
+        Assert.Equal(EyesEsp, File.ReadAllBytes(Path.Combine(bp.PluginDir, Eyes)));
+        Assert.Equal(before, s.Read(ServerOrder.Settings));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        if (how == "new") Assert.False(File.Exists(Path.Combine(s.Root, ServerPlugins.Dir, Eyes)));
+        else Assert.Equal(how == "already-live" ? EyesEsp : OldEyes, PluginOf(s, Eyes));
+        if (how is "healthy" or "already-live" or "after-trial") Assert.Empty(gate.Asked);
+        else Assert.Equal(RepairLine, Assert.Single(gate.Asked));
+
+        if (how == "after-trial") File.Delete(path);
+        gh.Publish("build-27");
+        var dep = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-27\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, dep, "in_progress,success");
+        Assert.Equal(EyesEsp, PluginOf(s, Eyes));
+        var asks = gate.Asked.Where(x => x.StartsWith("Build-Content", StringComparison.Ordinal));
+        if (how is "healthy" or "already-live") Assert.Empty(asks);
+        else Assert.Equal(RepairLine, Assert.Single(asks));
+    }
+
+    [Theory]
+    [InlineData("no-catalogue")]
+    [InlineData("script-hash")]
+    [InlineData("script-revision")]
+    [InlineData("index")]
+    public async Task ADevDraftChecksTheScriptPartEvenWithoutAPluginChange(string how)
+    {
+        var (a, gh, s, _, store, seen) = MakeStale();
+        PutPlugin(s, Eyes, EyesEsp);
+        var gate = WithStoreBuilder(a, gh);
+        var pack = ScriptPack(SmallPart);
+        var part = PutStorePart(store, pack, how == "script-revision" ? 7 : 8);
+        if (how == "no-catalogue") File.Delete(part);
+        if (how == "script-hash") File.WriteAllBytes(part, new byte[pack.Length]);
+        if (how == "index") File.WriteAllText(Path.Combine(store, "7essxf-8", "store.json"), "{");
+        gate.Answers[RepairLine] = ReusedStore();
+        gate.During = () => PutStorePart(store, pack);
+        var id = Trial(gh, "build-28", "// new gamemode\n", tables: how == "no-catalogue" ? null : new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.NotNull(seen());
+        Assert.Equal(RepairLine, Assert.Single(gate.Asked));
+    }
+
+    [Theory]
+    [InlineData("wrong-checkout")]
+    [InlineData("wrong-plugin")]
+    [InlineData("wrong-script")]
+    [InlineData("no-answer")]
+    [InlineData("cut-short")]
+    [InlineData("failed")]
+    public async Task ADevDraftNeverUsesAnUnconfirmedStoreRepairOrTriesItAgain(string how)
+    {
+        var (a, gh, s, _, store, seen) = MakeStale();
+        var gate = WithStoreBuilder(a, gh);
+        var path = Path.Combine(store, "7essxf-8", Eyes);
+        File.Delete(path);
+        gate.Answers[RepairLine] = how switch
+        {
+            "wrong-checkout" => ReusedStore(BuiltFrom),
+            "no-answer" => new GateRun(0, [], Taken: false),
+            "cut-short" => ReusedStore() with { Ended = false },
+            "failed" => new GateRun(1, ["STOP. private diagnostic"]),
+            _ => ReusedStore(),
+        };
+        gate.During = () =>
+        {
+            PutStorePart(store, ScriptPack(SmallPart), how == "wrong-script" ? 7 : 8);
+            File.WriteAllBytes(path, how == "wrong-plugin" ? PreviousEyes : EyesEsp);
+        };
+        var id = Trial(gh, "build-29", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.Equal(RepairLine, Assert.Single(gate.Asked));
+        Assert.DoesNotContain("private diagnostic", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Null(seen());
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    [Fact]
+    public async Task ADeployByTagNeverCallsBackIntoTheGateForMissingInputs()
+    {
+        var (a, gh, s, _, store, seen) = MakeStale();
+        var gate = WithStoreBuilder(a, gh);
+        File.Delete(Path.Combine(store, "7essxf-8", Eyes));
+        BotRelease(gh, "build-30", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        var result = await a.DeployTag("dev", "build-30", default);
+        Assert.Equal("failure", result.State);
+        Assert.Contains($"changes {Eyes}", result.Summary);
+        Assert.Empty(gate.Asked);
+        Assert.Null(seen());
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
     }
 
     static byte[] GameList(params string[] names)
