@@ -102,7 +102,7 @@ function Die($m) { Write-Host "STOP. $m" -ForegroundColor Red; exit 1 }
 # One git call in a folder; its lines, or throws with what git said.
 function Invoke-Git([string]$dir, [string[]]$gitArgs) {
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $o = @(& git -C $dir @gitArgs 2>&1 | ForEach-Object { "$_" })
+    $o = @(& git -c core.longpaths=true -C $dir @gitArgs 2>&1 | ForEach-Object { "$_" })
     $c = $LASTEXITCODE
     $ErrorActionPreference = $old
     if ($c -ne 0) { throw ("git " + ($gitArgs -join ' ') + " in $dir said: " + (($o | Select-Object -Last 2) -join ' ')) }
@@ -377,10 +377,10 @@ function Get-ModuleSource([string]$dir) {
     return $url[0]
 }
 
-function Assert-ModulePublished([string]$dir) {
+function Get-ModuleRemote([string]$dir) {
     $source = Get-ModuleSource $dir
     $heads = @{}
-    $tags = @{}
+    $tags = [hashtable]::new([StringComparer]::Ordinal)
     foreach ($l in @(Invoke-Git $dir @('ls-remote', '--refs', '--heads', '--tags', $source))) {
         if ($l -notmatch '^([a-f0-9]{40})\s+refs/(heads|tags)/(.+)$') { throw 'cannot read the published refs' }
         if ($Matches[2] -eq 'heads') { $heads[$Matches[1]] = $true }
@@ -391,6 +391,14 @@ function Assert-ModulePublished([string]$dir) {
     # advanced. Bring in its objects without changing any ref or FETCH_HEAD.
     $tips = @($heads.Keys)
     Invoke-Git $dir (@('fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--no-auto-maintenance', '--no-write-fetch-head', '--refmap=', $source) + $tips) | Out-Null
+    return @{ Heads = $tips; Tags = $tags }
+}
+
+# Check private refs only after the last network read. A new branch or
+# stash can appear while we wait for another module's history.
+function Assert-ModulePublished([string]$dir, $remote) {
+    $tips = @($remote.Heads)
+    $tags = $remote.Tags
     foreach ($l in @(Invoke-Git $dir @('for-each-ref', '--format=%(objectname) %(refname)'))) {
         if ($l -cmatch '^[a-f0-9]{40} refs/(heads|remotes)/') { continue }
         if ($l -cmatch '^([a-f0-9]{40}) refs/tags/(.+)$' -and $tags[$Matches[2]] -ceq $Matches[1]) {
@@ -399,8 +407,9 @@ function Assert-ModulePublished([string]$dir) {
         }
         throw 'has a stash, an unpublished tag or another private ref'
     }
-    # Include detached commits even after a checkout back to the pin.
-    $missing = @(Invoke-Git $dir (@('--no-replace-objects', 'rev-list', '-1', 'HEAD', '--branches', '--reflog', '--not') + $tips))
+    # A stale tracking ref can hold a commit even after its reflog expires.
+    # Also include detached commits after a checkout back to the pin.
+    $missing = @(Invoke-Git $dir (@('--no-replace-objects', 'rev-list', '-1', 'HEAD', '--all', '--reflog', '--not') + $tips))
     if ($missing.Count) { throw "has a commit GitHub does not have ($($missing[0]))" }
 }
 
@@ -444,6 +453,7 @@ function Get-ModuleCheckouts([string]$dir, [string]$gitDir, [DateTime]$cutoff) {
         if ($identity.Count -ne 3 -or [IO.Path]::GetFullPath($identity[0]) -cne $child -or [IO.Path]::GetFullPath($identity[1]) -cne $private) { throw "$path is not this worktree's own checkout" }
         if ($identity[2] -cne $pin) { throw "$path differs from the recorded commit" }
         if (Test-Path -LiteralPath (Join-Path $private 'worktrees')) { throw "$path owns another worktree" }
+        if (Test-Path -LiteralPath (Join-Path $private 'commondir')) { throw "$path shares its Git directory" }
         foreach ($file in 'HEAD', 'index') {
             if ((Get-Item -Force -LiteralPath (Join-Path $private $file)).LastWriteTimeUtc -gt $cutoff) { throw "$path was changed recently" }
         }
@@ -462,7 +472,19 @@ function Get-CleanupPath([string]$root, [string]$path) {
     return $shown
 }
 
+function Get-CheckoutGitDir([string]$here) {
+    $identity = @(Invoke-Git $here @('rev-parse', '--show-toplevel', '--absolute-git-dir'))
+    # A shared core.worktree once pointed 46 checkouts at another folder
+    # (#10778). A clean status from there proves nothing about this one.
+    if ($identity.Count -ne 2 -or [IO.Path]::GetFullPath($identity[0]) -cne $here -or
+        ((Get-Item -Force -LiteralPath $here).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'git is inspecting a different checkout'
+    }
+    return [IO.Path]::GetFullPath($identity[1])
+}
+
 function Remove-CleanWorktree([string]$root, [string]$here, [string]$gitDir, [string]$branch, [string]$tip, [datetime]$cutoff) {
+    if ((Get-CheckoutGitDir $here) -cne $gitDir) { throw 'Git directory changed' }
     if (-not (Test-Path -LiteralPath (Join-Path $gitDir 'modules'))) {
         # Plain removal still lets Git make its own final check.
         Invoke-Git $root @('worktree', 'remove', $here) | Out-Null
@@ -473,16 +495,22 @@ function Remove-CleanWorktree([string]$root, [string]$here, [string]$gitDir, [st
     # safe before using it. A lock still prevents removal.
     $modules = @(Get-ModuleCheckouts $here $gitDir $cutoff)
     if (-not $modules.Count) { throw 'cannot account for the submodule storage' }
+    $published = @{}
     foreach ($dir in $modules) {
-        try { Assert-ModulePublished $dir }
+        try { $published[$dir] = Get-ModuleRemote $dir }
         catch { throw "$dir kept. $($_.Exception.Message)" }
     }
+    if ((Get-CheckoutGitDir $here) -cne $gitDir) { throw 'Git directory changed' }
     $latest = @(Get-ModuleCheckouts $here $gitDir $cutoff)
     if (Compare-Object $modules $latest -CaseSensitive) { throw 'submodule checkouts changed during the check' }
     foreach ($dir in ($modules + @($here))) {
         if (@(Invoke-Git $dir @('--no-optional-locks', 'status', '--porcelain', '--ignore-submodules=none', '--untracked-files=all')).Count) {
             throw "$dir has changes"
         }
+    }
+    foreach ($dir in $modules) {
+        try { Assert-ModulePublished $dir $published[$dir] }
+        catch { throw "$dir kept. $($_.Exception.Message)" }
     }
     if (@(Invoke-Git $here @('branch', '--show-current'))[0] -cne $branch -or @(Invoke-Git $here @('rev-parse', 'HEAD'))[0] -cne $tip) {
         throw 'the branch or tip changed during the check'
@@ -534,14 +562,14 @@ function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$li
         $shown = Get-CleanupPath $root $here
         try {
             $dirty = @(Invoke-Git $here @('--no-optional-locks', 'status', '--porcelain', '--ignore-submodules=none', '--untracked-files=normal') | Where-Object { $_ }).Count
-            $gitDir = [IO.Path]::GetFullPath(@(Invoke-Git $here @('rev-parse', '--absolute-git-dir'))[0])
+            $gitDir = Get-CheckoutGitDir $here
         }
         catch { $kept[$b] = $true; $refused.Add(('{0}: git could not read it, kept: {1}' -f $shown, $_.Exception.Message)); continue }
         if ($dirty) { $kept[$b] = $true; $refused.Add(('{0}: {1} changed file(s), kept' -f $shown, $dirty)); continue }
         $last = @('HEAD', 'index' | ForEach-Object { Join-Path $gitDir $_ } | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc }) + @((Get-Item -LiteralPath $t.path).LastWriteTimeUtc) | Sort-Object | Select-Object -Last 1
         if (($now.ToUniversalTime() - $last).TotalDays -lt $quietDays) { $kept[$b] = $true; continue }
         $why = & $unsent $b
-        if ($why) { $kept[$b] = $true; $refused.Add(("${shown}: $why")); continue }
+        if ($why) { $kept[$b] = $true; $refused.Add("${shown}: $why"); continue }
         try { Remove-CleanWorktree $root $here $gitDir $b $t.sha ($now.ToUniversalTime().AddDays(-$quietDays)) }
         catch { $kept[$b] = $true; $refused.Add(('{0}: git would not remove it: {1}' -f $shown, $_.Exception.Message)); continue }
         $removed.Add(('worktree {0} on {1}' -f $shown, $b))

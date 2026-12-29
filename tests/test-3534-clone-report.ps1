@@ -389,7 +389,11 @@ try {
     Yes 'unknown submodule origin is refused' (($res.Refused -join ' ') -match 'cannot verify the submodule origin' -and (Test-Path -LiteralPath $nested))
     # Only the origin lookup is replaced. All git calls, including the
     # fresh list of remote heads, run against these two scratch repositories.
+    $script:lateRef = $false
     function Get-ModuleSource([string]$dir) {
+        if ($script:lateRef -and $dir -eq $nested) {
+            G $module update-ref refs/private/during-check HEAD | Out-Null
+        }
         $url = @(G $dir remote get-url origin)[0]
         if ([IO.Path]::GetFullPath($url) -notin @($engine, $dep)) { throw 'unexpected test origin' }
         return $url
@@ -422,6 +426,28 @@ try {
     Yes 'a detached commit held only by the reflog stays' (($res.Refused -join ' ') -match $private -and @(G $nested reflog --format=%H) -contains $private)
     G $nested push -q origin "${private}:refs/heads/published" | Out-Null
     & $commit $dep 'next.txt' 'remote moved on' | Out-Null
+    $script:lateRef = $true
+    $res = & $cleanModules
+    $script:lateRef = $false
+    Yes 'a new private ref during the next remote read stays' (($res.Refused -join ' ') -match 'private ref' -and @(G $module rev-parse refs/private/during-check).Count -eq 1)
+    G $module update-ref -d refs/private/during-check | Out-Null
+
+    # A branch deleted at origin can be the only remaining name of local
+    # history. Create the commit without touching HEAD or any reflog.
+    $tree = @(G $nested rev-parse 'HEAD^{tree}')[0]
+    $staleTip = @(G $nested commit-tree $tree -p HEAD -m 'offline only')[0]
+    G $nested -c core.logAllRefUpdates=false update-ref refs/remotes/origin/offline $staleTip | Out-Null
+    $res = & $cleanModules
+    Yes 'a tracking ref alone cannot prove a commit is published' (($res.Refused -join ' ') -match $staleTip -and @(G $nested rev-parse refs/remotes/origin/offline)[0] -eq $staleTip)
+    G $nested update-ref -d refs/remotes/origin/offline | Out-Null
+
+    G $clone config extensions.worktreeConfig true | Out-Null
+    G $work config --worktree core.worktree $parent | Out-Null
+    $res = & $cleanModules
+    Yes 'a worktree pointing at another checkout is refused' (($res.Refused -join ' ') -match 'different checkout' -and (Test-Path -LiteralPath $work))
+    G $work config --worktree --unset core.worktree | Out-Null
+    G $clone config --unset extensions.worktreeConfig | Out-Null
+
     G $clone worktree lock $work | Out-Null
     $res = & $cleanModules
     Yes 'a locked worktree cannot be removed' ($res.Refused.Count -eq 1 -and (Test-Path -LiteralPath $nested))
