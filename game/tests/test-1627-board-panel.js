@@ -1,19 +1,18 @@
 // test-1627-board-panel.js
 //
-// #1627. Reading a board, any town's board, and your own jobs are a panel,
-// not /board and /jobs, and nobody is told to type the lines the board panel
-// sends. Patrick, 4 Oct: "no more commands for things [people] do, only for
-// dev and staff commands; everything else takes buttons and GUI".
+// #1627. Reading a board and your own jobs are a panel, not /board and /jobs,
+// and nobody is told to type the lines the board panel sends. Patrick, 4 Oct:
+// "no more commands for things [people] do, only for dev and staff commands;
+// everything else takes buttons and GUI".
 //
-// The question on the issue, built as its suggested answer: J has a Boards
-// tab with the ten towns, the one picked shows that town's wall read only,
-// and Your jobs is under it. Picking a town sends /board <town>, which puts
-// that board in the social view (boardsView) and says nothing in the chat.
-// The board panel shows Your jobs, every job taken in every town, with Put
-// it back on the rows of the board you stand at, and the line that counts
-// the older ones.
+// #10715. A board is read standing at it, by everybody (Patrick, 28 Dec): no
+// line and nothing the server sends has another town's papers. Staff read and
+// write on every board from Notice boards under Staff, and the jobs somebody
+// took are on Quests in the Esc menu, from every town. The board panel shows
+// them too, with Hand it back on the rows of the board you stand at, and the
+// line that counts the older ones.
 //
-// Done when: nobody types anything to read a board, any town's board or
+// Done when: nobody types anything to read a board or
 // their own jobs, or to post, take, take down or hand back a job; the words
 // are gone from the list named to everybody, the /help topics and the pages;
 // and the server's own answers stop telling people to type one.
@@ -77,7 +76,7 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
-               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'staffWall', 'moveBoard', 'command',
                'haulTenth', 'haulText',
                // Who is in the world, for the tick that pays what is owed into a pack (#4258).
                'profileOf', 'onlineActorOf'];
@@ -94,18 +93,16 @@ const holds = slice(prop, '  var LEDGER_HOLDS = [', '];');
 // The company's cut of a haul is its terms now (#512, #2695), read by the company terms block.
 const COMPANY = require('../../tests/fixtures/company-block').companyApi(gm);
 const PACK_FIRST = require('../../tests/fixtures/pack-first');
-const reads = slice(prop, '  var boardReads = ', ';');
 const seeding = (function () {
   const a = prop.indexOf('  var BOARD_REACH = 400;');
   const b = prop.indexOf('  /** The hold whose board somebody is standing at', a);
   return (a < 0 || b < 0) ? null : prop.slice(a, b);
 })();
-yes('the fees, the ten ledgers, the board seeding and what each character is reading are in the block',
-    !!fees && !!holds && !!COMPANY && !!seeding && reads === '  var boardReads = {};');
+yes('the fees, the ten ledgers and the board seeding are in the block', !!fees && !!holds && !!COMPANY && !!seeding);
 const chargenLine = gm.split('\n').find(function (l) { return l.indexOf('const CHARGEN = ') === 0; });
 const PASSAGES = chargenLine ? JSON.parse(chargenLine.slice('const CHARGEN = '.length).replace(/;$/, '')).towns : null;
 yes('the chargen town table reads', !!PASSAGES);
-if (missing.length || !fees || !holds || !COMPANY || !seeding || !reads || !PASSAGES) { done(); return; }
+if (missing.length || !fees || !holds || !COMPANY || !seeding || !PASSAGES) { done(); return; }
 
 const GOLD = 15;
 const TAMRIEL = '3c:Skyrim.esm';
@@ -155,7 +152,6 @@ function boot(reg, w) {
     'var funds = loadPart("funds", {});',
     'var notices = loadPart("notices", {});',
     'var GOLD_ID = ' + GOLD + ';',
-    reads,
     holds,
     fees,
     seeding,
@@ -182,7 +178,7 @@ function boot(reg, w) {
   body.push(PACK_FIRST.pieces(prop));
   body.push('return { packTick: packTick, boards: boards, funds: function () { return funds; }, ' +
             'notices: function () { return notices; }, command: command, boardPanel: boardPanel, ' +
-            'boardsView: boardsView, wallOf: wallOf, jobsOf: jobsOf };');
+            'staffWall: staffWall, wallOf: wallOf, jobsOf: jobsOf };');
   const g = { __thornswoodSocial: {}, __thornswoodTrade: { TRADE: { reach: 700 } }, __thornswoodCompany: COMPANY };
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', 'pushed', body.join('\n'));
   const api = make(reg, w.mp, function () { },
@@ -221,7 +217,7 @@ attempt('the words', function () {
   const PLAYER_WORDS = arrayOf('PLAYER_WORDS');
   yes('W1 the list named to everybody, which /help reads, names no board word',
       !!PLAYER_WORDS && BOARD_WORDS.every(function (x) { return PLAYER_WORDS.indexOf(x) === -1; }));
-  yes('W2 the server still answers the lines the board panel and J send',
+  yes('W2 the server still answers the lines the board panel sends',
       !!WORDS && ['/notice', '/job', '/board', '/take', '/dropjob', '/unpin'].every(function (x) { return WORDS.indexOf(x) !== -1; }));
   yes('W3 /jobs is gone: nothing sends it, so nothing answers it', !!WORDS && WORDS.indexOf('/jobs') === -1 &&
       code(character).indexOf("'/jobs'") === -1 && code(prop).indexOf("'/jobs'") === -1);
@@ -248,12 +244,12 @@ attempt('the words', function () {
   const commands = read('docs/systems/commands.md');
   yes('W8 the commands page says nobody is told of them now',
       /\| `\/jobs` \| Nobody \| Gone\./.test(commands) &&
-      /Picking a town under Boards in the Esc menu sends it\. Never in the list or the help\. \| #1627 \|/.test(commands));
+      !/\| `\/board <hold>` \|/.test(commands));
 });
 
 // ------------------------------------------------------ the server's lines
 attempt('the server\'s lines', function () {
-  const own = ['post', 'board', 'take', 'jobsOf', 'dropJob', 'unpin', 'wallOf', 'boardPanel', 'boardsView'];
+  const own = ['post', 'board', 'take', 'jobsOf', 'dropJob', 'unpin', 'wallOf', 'boardPanel'];
   let told = '';
   own.forEach(function (n) {
     const strings = code(lifted[n]).match(/'(?:[^'\\]|\\.)*'/g) || [];
@@ -268,75 +264,60 @@ attempt('the server\'s lines', function () {
       gm.indexOf('as /board lists them') === -1 && gm.indexOf('/take uses the numbers') === -1);
 });
 
-// ------------------------------------------------------------ J's Boards
-attempt('J\'s Boards tab', function () {
+// ------------------------------------------------------ away from a board
+attempt('away from a board', function () {
   const w = world();
   [ALICE, BOB, CYRUS].forEach(w.add);
-  const reg = {};
-  let s = boot(reg, w);
-
-  const before = s.boardsView(CYRUS.pid);
-  const towns = before.list.map(function (t) { return t.hold; }).join(',');
-  yes('J1 Boards lists the ten towns, in the ledger\'s order, with their names',
-      towns === 'whiterun,solitude,riften,markarth,windhelm,falkreath,morthal,dawnstar,winterhold,ravenrock' &&
-      before.list[0].where === 'Whiterun' && before.list[9].where === 'Raven Rock');
-  yes('J1 and before a town is picked, nothing is read and no jobs are counted',
-      before.read === null && before.jobs === null);
+  const s = boot({}, w);
 
   // A wall in Whiterun: twelve notices, a job, a letter, one taken down.
   // A post has a title and a body, and a job a reward (#2554).
   for (let i = 1; i <= 11; i++) { s.say(ALICE, '/notice Notice ' + i + ' :: Notice number ' + i + '.'); }
   s.say(ALICE, '/job 5 Clear the cellar :: Rats, and a lot of them.');
   s.say(ALICE, '/unpin 11');
-  yes('J2 the wall was put up at the board', s.notices().whiterun.length === 12 && !!s.notices().whiterun[10].down);
+  yes('J1 the wall was put up at the board', s.notices().whiterun.length === 12 && !!s.notices().whiterun[10].down);
   s.say(BOB, '/take 12');
 
-  // Cyrus is nowhere near a board.
+  const wall = s.boardPanel(CYRUS.actor, CYRUS.pid).wall;
+  yes('J2 at the board it is everything still up, newest first, numbered by its real place, with the gap kept',
+      wall.map(function (r) { return r.n; }).join(',') === '12,10,9,8,7,6,5,4,3,2,1');
+  yes('J3 a job shows Taken without exposing names', wall[0].job === true && wall[0].taken === 'Taken' &&
+      wall[0].title === 'Clear the cellar' && wall[0].text === 'Rats, and a lot of them.' &&
+      wall[0].reward === 5 && wall[0].name === 'Alice');
+
+  // Cyrus is in sight of Whiterun's board and out of reach of it, then nowhere near one, then at Riften's.
+  w.move(CYRUS, WHITERUN_WORLD, [WHITERUN[0] + 700, WHITERUN[1], WHITERUN[2]]);
+  yes('J4 in sight of the board and out of its reach, no paper of it is sent',
+      (function (p) { return !!p && p.here === false && p.wall.length === 0 && p.older === 0; })(s.boardPanel(CYRUS.actor, CYRUS.pid)));
   w.move(CYRUS, TAMRIEL, FAR);
   const pushedBefore = s.pushed.length;
-  const quiet = s.say(CYRUS, '/board whiterun');
-  const v = s.boardsView(CYRUS.pid);
-  yes('J3 picking Whiterun from far away says nothing in the chat and draws J again',
-      quiet === '' && s.pushed.length === pushedBefore + 1 && s.pushed[s.pushed.length - 1] === CYRUS.actor);
-  yes('J4 J reads Whiterun\'s wall from anywhere', !!v.read && v.read.hold === 'whiterun' && v.read.where === 'Whiterun');
-  const ns = v.read.wall.map(function (r) { return r.n; }).join(',');
-  yes('J5 the wall is everything still up, newest first, numbered by its real place, with the gap kept',
-      ns === '12,10,9,8,7,6,5,4,3,2,1' && v.read.older === 0);
-  yes('J6 a job shows Taken without exposing names', v.read.wall[0].job === true && v.read.wall[0].taken === 'Taken' &&
-      v.read.wall[0].title === 'Clear the cellar' && v.read.wall[0].text === 'Rats, and a lot of them.' &&
-      v.read.wall[0].reward === 5 && v.read.wall[0].name === 'Alice');
+  const asked = s.say(CYRUS, '/board whiterun');
+  yes('J5 asking for Whiterun\'s board from far away opens nothing and says where a board is read',
+      asked === 'Stand at a notice board and click it to read it.' && s.pushed.length === pushedBefore &&
+      s.boardPanel(CYRUS.actor, CYRUS.pid) === null);
+  yes('J5 and the same is said for no town, a wrong one and the object\'s own names',
+      ['/board', '/board whiterum', '/board __proto__', '/board constructor'].every(function (l) { return s.say(CYRUS, l) === asked; }));
+  w.move(CYRUS, RIFTEN_WORLD, s.boards.riften.pos);
+  s.say(CYRUS, '/board whiterun');
+  yes('J6 at Riften\'s board, only Riften\'s is read',
+      (function (p) { return p.hold === 'riften' && p.here === true && p.wall.length === 0; })(s.boardPanel(CYRUS.actor, CYRUS.pid)));
+  yes('J7 nothing else the server sends everybody has a board on it',
+      !/\bboards:/.test(code(social)) && code(prop).indexOf('boardReads') === -1 && code(prop).indexOf('boardsView') === -1);
 
-  const where = s.say(CYRUS, '/board');
-  yes('J7 /board alone reads nothing into the chat and says where the boards are',
-      where === 'Click a notice board to read it. Every town\'s board is on Boards in the Esc menu.' &&
-      s.boardsView(CYRUS.pid).read.hold === 'whiterun');
-  const bad = s.say(CYRUS, '/board whiterum');
-  yes('J8 a town with no board is refused and the board being read stays',
-      bad === 'No board in whiterum.' && s.boardsView(CYRUS.pid).read.hold === 'whiterun');
-  yes('J8 and so are the object\'s own names', s.say(CYRUS, '/board __proto__') === 'No board in __proto__.' &&
-      s.say(CYRUS, '/board constructor') === 'No board in constructor.' &&
-      s.boardsView(CYRUS.pid).read.hold === 'whiterun');
-
-  // Bob reads another town; his jobs are under it, from every town.
+  // Bob's jobs, from every town, wherever he is: what Quests in the Esc menu lists.
   w.move(BOB, RIFTEN_WORLD, s.boards.riften.pos);
-  s.say(ALICE, '/notice nothing :: nothing');   // Alice is still in Whiterun.
   w.move(ALICE, RIFTEN_WORLD, s.boards.riften.pos);
   s.say(ALICE, '/job 5 Guard the gate :: Until the bells.');
   s.say(BOB, '/take 1');
   w.move(BOB, TAMRIEL, FAR);
-  s.say(BOB, '/board solitude');
-  const bobs = s.boardsView(BOB.pid);
-  const jobs = bobs.jobs.map(function (j) { return j.hold + ' ' + j.n + ' ' + j.where; }).sort().join(',');
-  yes('J9 Your jobs is under it: every job taken in every town, with the town and the number',
-      bobs.read.hold === 'solitude' && bobs.read.wall.length === 0 &&
-      jobs === 'riften 1 Riften,whiterun 12 Whiterun');
-  yes('J10 each character reads their own board', s.boardsView(CYRUS.pid).read.hold === 'whiterun');
-  yes('J11 nobody else\'s jobs are on somebody\'s list', s.boardsView(CYRUS.pid).jobs.length === 0);
+  yes('J8 every job taken in every town is on the list, with the town and the number',
+      s.jobsOf(BOB.pid).map(function (j) { return j.hold + ' ' + j.n + ' ' + j.where; }).sort().join(',') === 'riften 1 Riften,whiterun 12 Whiterun');
+  yes('J8 and that list is what Quests is sent', /view\.activeQuests=\{board:property&&property\.jobsOf\?property\.jobsOf\(pid,true\):\[\]/.test(character));
+  yes('J9 nobody else\'s jobs are on somebody\'s list', s.jobsOf(CYRUS.pid).length === 0);
 
-  s = boot(reg, w);
-  yes('J12 after a restart no town is lit, which is true: nobody has asked this server yet',
-      s.boardsView(CYRUS.pid).read === null && s.boardsView(BOB.pid).jobs === null &&
-      s.notices().whiterun.length === 13);
+  const seen = s.staffWall('whiterun');
+  yes('J10 staff\'s wall has every paper from anywhere, with what a job pays and who took it',
+      seen.length === 11 && seen[0].n === 12 && seen[0].pays === 5 && seen[0].taken === 'Bob' && seen[1].pays === 0);
 });
 
 // --------------------------------------------------------- the board panel
@@ -382,10 +363,9 @@ attempt('the board panel', function () {
 // ------------------------------------------------------------- the panels
 attempt('the panels', function () {
   const page = read('game/ui/thornswood-board.js');
-  const journal = read('game/ui/thornswood-journal.js');
   let parses = true;
-  try { new vm.Script(page); new vm.Script(journal); } catch (e) { parses = false; }
-  yes('U1 both pages parse', parses);
+  try { new vm.Script(page); } catch (e) { parses = false; }
+  yes('U1 the page parses', parses);
   // The board's own page, run: what is on it and what each button sends.
   const board = require('../../tests/fixtures/panel-page')();
   board.run('board', page);
@@ -426,29 +406,19 @@ attempt('the panels', function () {
   at('[data-do="send"]').click();
   yes('U4 a job is pinned with its pay, title, words and board',
       lastSent() === '/board-post-v1 ' + JSON.stringify(['job', 12, 'Chop wood', 'Ten logs.', 'whiterun']));
-  // Boards is on the Esc menu for staff alone (U24).
-  const boards = { list: [{ hold: 'whiterun', where: 'Whiterun' }, { hold: 'riften', where: 'Riften' }] };
+  // Notice boards is a page under Staff, and there is no other (U24, #10715).
   const m = require('../../tests/fixtures/esc-pages')();
   m.show('identity', {});
-  m.win.thornswoodJournal.setData({ boards: boards });
-  yes('U5 nobody but staff has the page', m.tabs().indexOf('boards') < 0);
-  m.menu.setOffice({ staff: true });
-  m.open('boards');
-  m.lines.length = 0;
-  yes('U5 staff see every town, and picking one sends /board and the town',
-      !!m.button('Riften') && m.press('Whiterun') && m.lines.length === 1 && m.lines[0] === '/board whiterun');
-  const drawBoards = slice(journal, '  function drawBoards(main) {', '\n  }\n');
-  yes('U6 J\'s board is read only: drawing it sends nothing and has no button',
-      !!drawBoards && drawBoards.indexOf('net(') === -1 && drawBoards.indexOf('<button') === -1 &&
-      drawBoards.indexOf('Your jobs') !== -1 && drawBoards.indexOf('read.wall') !== -1);
-  const lit = () => m.all('[data-board]').filter(b => /\bsel\b/.test(b.className)).map(b => b.textContent).join();
-  const before = lit();
-  m.win.thornswoodJournal.setData({ boards: Object.assign({ read: { hold: 'riften', where: 'Riften', wall: [], mine: [] } }, boards) });
-  yes('U7 the town that is lit is the server\'s answer (' + before + '|' + lit() + ')', before === '' && lit() === 'Riften');
-  yes('U8 the social view carries J\'s boards, from the property block, for this character',
-      /boards: \(function \(\) \{\s*try \{\s*var prop = g\.__thornswoodProperty;\s*if \(!prop \|\| !prop\.boardsView\) \{ return null; \}\s*return prop\.boardsView\(mine\);/.test(social) &&
-      /boardsView: boardsView,/.test(prop) &&
-      social.indexOf('window.thornswoodJournal.setData(d)') !== -1);
+  yes('U5 nobody but staff has a page of boards', !m.tabs().some(t => /boards/.test(t)));
+  m.menu.setOffice({ staff: true, pages: ['boards'] });
+  yes('U5 staff have one, under Staff', m.tabs().filter(t => /boards/.test(t)).join() === 'staff-boards' &&
+      m.menu.availableTabs().find(t => t.key === 'staff-boards').group === 'Staff');
+  // A job taken off a board is on Quests, with what it asks and where it came from.
+  m.menu.setCharacter({ creating: false, identity: { name: 'Bob', profile: 102 }, activeQuests: { guild: [], finished: [], board: [
+    { hold: 'whiterun', where: 'Whiterun', n: 12, at: 501, name: 'Alice', title: 'Clear the cellar', reward: 5, text: 'Rats, and a lot of them.', active: true }] } });
+  m.open('quests');
+  yes('U6 Quests shows a job taken off a board: its title, words, pay, who posted it and at which board',
+      ['Clear the cellar', 'Rats, and a lot of them.', 'Alice, Whiterun', '5'].every(t => m.text().indexOf(t) >= 0) && !!m.button('Hand It Back'));
 });
 
 done();

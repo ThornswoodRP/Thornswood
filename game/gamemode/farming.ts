@@ -1494,6 +1494,11 @@
       return;
     }
 
+    // Nobody claims ground in a city an event holds (#10494).
+    var events = g.__thornswoodWorldEvents;
+    var fallen = events && events.placeRefusal ? events.placeRefusal(ground.cell, ground.pos) : null;
+    if (fallen) { toProfile(profileId, fallen); return; }
+
     var held = claimCovering(ground);
     if (held && held.by !== mine) {
       toProfile(profileId, 'This ground is already held by ' + held.name + '. ' +
@@ -1910,6 +1915,18 @@
     return { had: true, saved: true };
   }
 
+  /* A farm given back as it was (#10494), for the property block: '' or the line that says why not. */
+  function restore(profileId, name, was) {
+    var key = String(Number(profileId) || ''), ground = { cell: was.cell, pos: [was.x, was.y, 0] };
+    if (P.has(claims, key) && !lapsed(key)) { return name + ' holds a farm already.'; }
+    var held = claimCovering(ground) || claimTooClose(ground, Number(profileId));
+    if (held) { return held.name + ' holds that ground now.'; }
+    claims[key] = { by: Number(profileId), name: name, at: Date.now(), cell: was.cell, x: was.x, y: was.y };
+    if (saveClaims()) { return ''; }
+    delete claims[key];
+    return 'The farm claims could not be written, so nothing changed.';
+  }
+
   /*
     THE FARMS, FOR STAFF (Staff, People, Claims). staff-people.ts checks who
     asks and writes the log; what is here only reads and changes the farms.
@@ -2021,7 +2038,7 @@
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('farms', release); }
 
   g.__thornswoodFarming = {
-    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp,
+    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp, restore: restore,
     // For answerFlora (#7472): this block sets what a crop looks like, so a
     // crop is never shown picked to the presser alone.
     ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },

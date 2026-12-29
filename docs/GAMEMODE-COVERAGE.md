@@ -13,6 +13,7 @@ that has no row here, or a row names a part that does not set it.
 | Handler | Set in (game/gamemode) | Tests that drive it |
 |---|---|---|
 | mp.onCustomPacket | server-menu-engine.ts | test-mechanics-engine-panels |
+| mp.onBlow | warrior-maneuvers.ts | test-1386-warrior (drives it), test-9823-combat-blows (drives it), test-1385-perks, test-audit-handlers |
 | mp.onDying | event-handlers.ts | test-audit-handlers, stand-in-server |
 | mp.onDeath | event-handlers.ts | test-audit-handlers, test-1383-injury, test-1385-perks, test-1386-warrior, test-1831-dead-waits, test-join-pass-trust, and 3 more |
 | mp.onRespawn | event-handlers.ts | test-npc-death-policy (drives it), test-audit-handlers, test-1383-injury |
@@ -23,6 +24,8 @@ that has no row here, or a row names a part that does not set it.
 | mp.onSpellCast | skill-perks.ts | test-audit-handlers |
 | mp.onEffectPlacedActor | summons.ts | test-9538-summons (drives it) |
 | mp.onEffectBanish | summons.ts | test-9538-summons (drives it) |
+| mp.onSpellHold | spell-holds.ts | test-10534-spell-holds (drives it) |
+| mp.onWardHit | spell-holds.ts | test-10534-spell-holds (drives it) |
 | mp.onUpdateEquipmentAttempt | college.ts | test-1387-college (drives it), test-audit-handlers |
 | mp.onEquipItemAttempt | cuffs.ts, strength-weapons.ts | test-audit-handlers |
 | mp.onReadBook | staff-spells.ts | test-spell-tomes, test-1127-unplaceable-tomes, test-1149-pick-spell-tome, test-enchanter-staff-spells, test-audit-handlers, test-join-pass-trust |
@@ -35,6 +38,7 @@ that has no row here, or a row names a part that does not set it.
 | mp.onLockOpened | property.ts | test-2680-holder-word (drives it: a pick reaches the holder's word), stand-in-server (pick) |
 | mp.onUpdateAppearanceAttempt | cuffs.ts | test-body-shape, test-unpublished-until-appearance, test-audit-handlers, test-join-pass-trust |
 | mp.onEatItem | injury-and-disease.ts | test-1383-injury (drives swallowed()), test-audit-handlers |
+| mp.onWeaponPoisoned | injury-and-disease.ts | test-scenario-needs (drives it), test-audit-handlers |
 
 Every handler has at least one test that runs it, not just a test that
 checks its source text.

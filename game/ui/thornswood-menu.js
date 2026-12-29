@@ -53,13 +53,7 @@
   var ICONS = {
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
     inbox: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
-    close: '<path d="M6 6l12 12M18 6L6 18"/>',
-    // One above each group of tabs, solid.
-    You: '<circle cx="12" cy="7.5" r="4.6"/><path d="M3 21c0-10 18-10 18 0z"/>',
-    People: '<circle cx="8.5" cy="8" r="3.8"/><path d="M1.5 20c0-8.5 14-8.5 14 0z"/><circle cx="17" cy="8.5" r="3"/><path d="M17 20h5.5c0-6-3-7.5-6.5-7 1.5 2 1.5 4 1 7z"/>',
-    Office: '<path d="M12 2l10 6v2H2V8zM4 11h3v7H4zM10.5 11h3v7h-3zM17 11h3v7h-3zM2 19h20v3H2z"/>',
-    Help: '<path fill-rule="evenodd" d="M12 2a10 10 0 1 0 .001 0zM8.5 9.5c0-5 7.5-4.5 7.5 0 0 2.5-3 2.6-3 5h-2c0-3.5 3-3.5 3-5s-3.5-2-3.5 0zM11 16h2.2v2.2H11z"/>',
-    Staff: '<path fill-rule="evenodd" d="M12 2l9 3.5V12c0 5.5-4 9-9 10.5C7 21 3 17.5 3 12V5.5zM10.8 16.5l6.2-6.5-1.6-1.5-4.7 5-2.3-2.3L7 12.7z"/>'
+    close: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
 
   function icon(host, name) {
@@ -113,7 +107,7 @@
     S.elBody = el('div', 'body');
     S.elStatus = el('div', 'menu-status');
     S.elStatus.setAttribute('role', 'status');
-    var foot = el('div', 'menu-foot'), skyrim = el('button', 'tsbtn', 'Skyrim\'s menu');
+    var foot = el('div', 'menu-foot'), skyrim = el('button', 'tsbtn', 'Skyrim\'s Menu');
     skyrim.onclick = function () { requestClose('skyrim'); };
     foot.appendChild(skyrim);
     [groupsNav, sectionsNav, elNav, S.elBody, foot, S.elStatus].forEach(function (part) { panel.appendChild(part); });
@@ -203,7 +197,7 @@
     if (!has && S.shown) close('');
   }
   function embeddedApi(source) {
-    var names = {party:'thornswoodParty',ledgers:'thornswoodJournal',
+    var names = {party:'thornswoodParty',
                  help:'thornswoodHelp',settings:'thornswoodSettings',dungeons:'thornswoodDungeons'};
     return window[names[source]];
   }
@@ -212,7 +206,7 @@
     currentEmbedded = null;
     S.elBody.className = 'body';
   }
-  function whenLeave(run) {
+  function whenLeave(run, deferDiscard) {
     if (currentEmbedded && currentEmbedded.api.beforeEscLeave) { currentEmbedded.api.beforeEscLeave(run); return; }
     if (!S.character || S.character.creating || !(S.typed[S.tab] && Object.keys(S.typed[S.tab]).length || K.each('dirty'))) { run(); return; }
     cancelLeave();
@@ -220,12 +214,14 @@
     var card = el('div','card');
     card.appendChild(el('div','name','Unsaved changes'));
     var row = el('div','row');
-    var keep = el('button','tsbtn','Keep editing'), discard = el('button','tsbtn primary','Discard and continue');
+    var keep = el('button','tsbtn','Keep Editing'), discard = el('button','tsbtn primary','Discard and Continue');
     keep.onclick = cancelLeave;
     var leaving = S.tab;
     discard.onclick = function () {
       if (S.tab !== leaving) { cancelLeave(); return; }
-      S.typed[leaving] = {}; K.each('discard', leaving); cancelLeave(); run();
+      // A new journal or page replaces the draft only when it arrives.
+      if (!deferDiscard) { S.typed[leaving] = {}; K.each('discard', leaving); }
+      cancelLeave(); run();
     };
     row.appendChild(keep); row.appendChild(discard); card.appendChild(row); K.over(S.leaveChoice, card); keep.focus();
   }
@@ -291,7 +287,7 @@
   }
   /* The page that draws a tab. One nobody claims is a list of the server menu block's numbers. */
   function viewOf(t) {
-    return K.views['via:' + t.via] || K.views['from:' + t.source] || K.views[t.key] || K.views[t.ready ? 'numbers' : 'later'];
+    return K.views['via:' + t.via] || K.views['from:' + t.source] || K.views[t.view || t.key] || K.views[t.ready ? 'numbers' : 'later'];
   }
   function drawTool(tool) {
     var o = officePage();
@@ -311,7 +307,7 @@
       groups.forEach(function (group) {
         var first = list.filter(function (item) { return item.group === group; })[0].key;
         var b = navButton(groupsNav, group, selectedGroup === group, 'data-group', function () { choose(first); });
-        if (ICONS[group]) icon(b, group);
+        window.thornswoodIcons.into(b, group);
       });
       list = list.filter(function (item) { return item.group === selectedGroup; });
       beside = K.staffNav(sectionsNav, list, choose);
@@ -369,7 +365,7 @@
       }
       if (api.attachEsc(S.elBody, t.sub)) {
         currentEmbedded = {api:api,key:t.key};
-        if (t.source === 'party' || t.source === 'ledgers') net('/party refresh');
+        if (t.source === 'party') net('/party refresh');
         if (t.source === 'settings') tell('settings');
         drawFoot(); return;
       }

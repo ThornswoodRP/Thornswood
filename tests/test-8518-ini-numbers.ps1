@@ -22,7 +22,7 @@
        iniNumber with node and by Keys.cs's IniNumber built with the .NET
        SDK the launcher builds with, gives the same number everywhere, and
        the number each line should give;
-    4. Keys.cs names a key set to 0 or -1 "not bound", and the Settings
+    4. Keys.cs names a key set to 0 or -1 "Not bound", and the Settings
        panel in the game says "not set".
 
   Reads the repository; writes only its own folder under the temp folder.
@@ -244,8 +244,8 @@ namespace Thornswood
 
     # ---- 4. 0 and -1 are not bound ------------------------------------------
     Write-Host "      $all"
-    Yes '4. Keys.cs names a key set to 0 or -1 "not bound", and reads past a comment' ($all -match '(^|,)emotewheel=H(,|$)' -and $all -match '(^|,)ptt=not bound(,|$)' -and $all -match '(^|,)party=not bound(,|$)')
-    Yes '   and the Settings panel in the game says not set' ([IO.File]::ReadAllText($settingsJs).Contains("if (!(n > 0)) { return 'not set'; }"))
+    Yes '4. Keys.cs names a key set to 0 or -1 "Not bound", and reads past a comment' ($all -match '(^|,)emotewheel=H(,|$)' -and $all -match '(^|,)ptt=Not bound(,|$)' -and $all -match '(^|,)party=not bound(,|$)')
+    Yes '   and the Settings panel in the game says not set' ([IO.File]::ReadAllText($settingsJs).Contains("if (!(n > 0)) { return 'Not set'; }"))
 }
 finally {
     try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction Stop } catch { }

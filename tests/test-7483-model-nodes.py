@@ -199,15 +199,15 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     os.makedirs(data)
     # Skyrim's own archive and a later plugin's both hold the model.
     FX.archive(os.path.join(data, 'Skyrim - Meshes0.bsa'), [(FOLDER, 'forge01.nif', forge_nif('Vanilla'))])
-    FX.archive(os.path.join(data, 'JKs Skyrim.bsa'), [(FOLDER, 'forge01.nif', forge_nif('Later'))], compressed=True)
+    FX.archive(os.path.join(data, 'Embers XD.bsa'), [(FOLDER, 'forge01.nif', forge_nif('Later'))], compressed=True)
 
     code, rows, out = run(data, MODEL)
     head = rows[0] if rows else {}
     byname = {r.get('name'): r for r in rows if 'name' in r}
     yes('M3 the later plugin\'s archive is the copy read (%s)' % head.get('read'),
-        head.get('read') == 'JKs Skyrim.bsa' and 'Later' in byname)
+        head.get('read') == 'Embers XD.bsa' and 'Later' in byname)
     yes('M3 both archives are named as holders, Skyrim\'s first (%s)' % head.get('foundIn'),
-        head.get('foundIn') == ['Skyrim - Meshes0.bsa', 'JKs Skyrim.bsa'])
+        head.get('foundIn') == ['Skyrim - Meshes0.bsa', 'Embers XD.bsa'])
     yes('the run exits 0 when the model is read (%d)' % code, code == 0)
 
     fire, embers = byname.get('ForgeFire', {}), byname.get('Embers', {})

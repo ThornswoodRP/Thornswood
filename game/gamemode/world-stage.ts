@@ -86,8 +86,7 @@
 
   proclaim(holds, office, title, body) puts one notice on the board of each
   hold named, in the name of an office (the Crown, the Jarl of Haafingar),
-  never a person. It is a notice like any other on the wall and under Boards
-  on J, kept in the property register with the rest, so it survives a
+  never a person. It is a notice like any other on the wall, kept in the property register with the rest, so it survives a
   restart. There is no fee, no gold moves, and nothing is held on any
   ledger: it is the office's word, not somebody's purchase. The property
   block's officePost does the writing, with the same 60 and 600 limits as a

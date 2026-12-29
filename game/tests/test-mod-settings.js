@@ -108,10 +108,10 @@ if (block) {
     const counts = {};
     let total = 0;
     files.forEach(function (f) { counts[f] = Object.keys(TABLE[f]).length; total += counts[f]; });
-    yes('47 settings can be set (got ' + total + ')', total === 47);
-    yes('across three menus, with the audit\'s counts (got ' + JSON.stringify(counts) + ')',
+    yes('41 settings can be set (got ' + total + ')', total === 41);
+    yes('across two menus, with the audit\'s counts (got ' + JSON.stringify(counts) + ')',
         counts['AHZmoreHUD.esp'] === 40 &&
-        counts['Skyrim Unbound.esp'] === 6 && counts['chfshVariousActions.esp'] === 1 && files.length === 3);
+        counts['chfshVariousActions.esp'] === 1 && files.length === 2);
     let idsOk = true;
     files.forEach(function (f) {
       Object.keys(TABLE[f]).forEach(function (n) {
@@ -142,7 +142,7 @@ if (block) {
     yes('and once only', one.sets.length === 1);
 
     // ---- /modset is refused
-    const r = M.command(77, 10, line('/modset AHZShowBookSkill=0 DelayDragonMin=1'));
+    const r = M.command(77, 10, line('/modset AHZShowBookSkill=0 AHZShowVW=1'));
     yes('a /modset line is refused whole', r.took === 0 && r.refused.length === 1);
     yes('and logged', one.logged.some(function (l) { return /refused \/modset from profile 77/.test(l); }));
     yes('and sets nothing on anybody', one.sets.length === 1);
@@ -152,15 +152,15 @@ if (block) {
 
     // ---- a staff table
     const staff = {
-      values: { AHZShowBookSkill: 0, chfshVAMenuHotkey: 62, DelayDragonLevel1: 1.5,
-                Bogus: 1, __proto__x: 2, AHZHotKey: 'five', DelayDragonMin: Infinity, AHZIconSize: 2e9 }
+      values: { AHZShowBookSkill: 0, chfshVAMenuHotkey: 62, AHZSideWidgetScale: 1.5,
+                Bogus: 1, __proto__x: 2, AHZHotKey: 'five', AHZShowVW: Infinity, AHZIconSize: 2e9 }
     };
     const two = boot({ 10: 77, 11: 78 }, staff, box);
     const T = two.api;
     yes('staff values with known names and plain numbers are taken (got ' + JSON.stringify(T.table) + ')',
-        JSON.stringify(T.table) === JSON.stringify({ AHZShowBookSkill: 0, chfshVAMenuHotkey: 62, DelayDragonLevel1: 1.5 }));
+        JSON.stringify(T.table) === JSON.stringify({ AHZShowBookSkill: 0, chfshVAMenuHotkey: 62, AHZSideWidgetScale: 1.5 }));
     yes('the rest are dropped and logged', two.logged.some(function (l) {
-      return /dropped from mod-settings\.json/.test(l) && /Bogus/.test(l) && /AHZHotKey/.test(l) && /DelayDragonMin/.test(l) && /AHZIconSize/.test(l);
+      return /dropped from mod-settings\.json/.test(l) && /Bogus/.test(l) && /AHZHotKey/.test(l) && /AHZShowVW/.test(l) && /AHZIconSize/.test(l);
     }));
     two.tick();
     yes('everybody in the world gets the same values', two.sets.length === 2 &&

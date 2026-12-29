@@ -371,6 +371,28 @@ try {
     yes('  nor one whose run did not list its SKIP lines', h['test-g.js'].linux === false && /did not say which SKIP lines/.test(h['test-g.js'].why));
     yes('  nor one in only one of the runs', h['test-h.js'].linux === false && /did not run on Linux/.test(h['test-h.js'].why) && h['test-i.js'].linux === false && /did not run on Windows/.test(h['test-i.js'].why));
     yes('  and it counts them and names the commit', p.format === 1 && p.commit === 'c'.repeat(40) && p.linux === 2 && p.windows === 7);
+    // #10718: a verdict is about the file it was measured on.
+    const was = new Map([['tests/test-a.js', '100644 1'], ['tests/test-b.ps1', '100644 2'], ['tests/test-c.ps1', '100644 3']]);
+    const same = A.heldPlatforms(p, was, was);
+    yes('  every verdict stands for a tree with the same harness files', same.changed.length === 0 && same.platforms.linux === 2 && same.platforms.harnesses['test-a.js'].linux === true);
+    const edited = A.heldPlatforms(p, was, new Map([...was, ['tests/test-a.js', '100644 9'], ['tests/test-b.ps1', '100644 9']]));
+    yes('  one whose own file changed goes to Windows, and the others keep theirs', edited.changed.join(' ') === 'test-a.js' && edited.platforms.harnesses['test-a.js'].linux === false &&
+        /its file is not the one its Linux run was measured on/.test(edited.platforms.harnesses['test-a.js'].why) && edited.platforms.harnesses['test-c.ps1'].linux === true && edited.platforms.linux === 1 && edited.platforms.windows === 8);
+    yes('  one that stays on Windows anyway keeps its own reason', edited.platforms.harnesses['test-b.ps1'].why === h['test-b.ps1'].why);
+    yes('  and one whose file the measured tree does not hold has no verdict', A.heldPlatforms(p, new Map(), was).platforms.linux === 0);
+    const product = { commit: 'c'.repeat(40), harnesses: { 'game/tests/test-x.js': { linux: true } } };
+    yes('  a harness in a product\'s tests folder is found by its own path', A.heldPlatforms(product, new Map([['game/tests/test-x.js', '100644 1']]), new Map([['game/tests/test-x.js', '100644 1']])).platforms.linux === 1);
+    // #10734: a changed helper. The harnesses that can load it stay on Linux
+    // and are held to the SKIP lines their verdict was measured with.
+    yes('  a verdict keeps the SKIP lines it was measured with', JSON.stringify(h['test-c.ps1'].skips) === '["SKIP  no box here"]' && JSON.stringify(h['test-a.js'].skips) === '[]');
+    const hp = { harnesses: { 'test-loads.js': { linux: true, skips: ['SKIP  x'] }, 'test-not.js': { linux: true, skips: [] }, 'test-always.js': { linux: true, skips: [] }, 'test-new.js': { linux: true, skips: [] }, 'test-old.js': { linux: true }, 'test-win.js': { linux: false, why: 'x' } } };
+    const hm = { harnesses: { 'test-loads.js': { reads: ['tests/test-loads.js', 'tests/Helper.js'] }, 'test-not.js': { reads: ['tests/test-not.js'] }, 'test-always.js': { always: 'asks git' }, 'test-old.js': { reads: ['tests/test-old.js', 'tests/Helper.js'] }, 'test-win.js': { reads: ['tests/test-win.js', 'tests/Helper.js'] } } };
+    const t0 = new Map([['tests/Helper.js', '100644 1'], ['tests/test-not.js', '100644 2'], ['docs/a.md', '100644 3']]);
+    const ms = A.measuredSkips(hp, hm, t0, new Map([...t0, ['tests/Helper.js', '100644 9']]));
+    yes('  a changed helper holds the harnesses that load it, always run or are not in the map, and no other', JSON.stringify(ms.skips) === '{"test-loads.js":["SKIP  x"],"test-always.js":[],"test-new.js":[]}');
+    yes('  and names one whose lines were not kept, to run on Windows', ms.unknown.join(' ') === 'test-old.js');
+    const none = A.measuredSkips(hp, hm, t0, new Map([...t0, ['tests/test-not.js', '100644 9'], ['docs/a.md', '100644 9']]));
+    yes('  a change to no helper holds none', none.helpers === 0 && Object.keys(none.skips).length === 0 && none.unknown.length === 0);
     const noCount = [end('test-a.js', 0, [], undefined)];
     fs.writeFileSync(lf, noCount.join('\n') + '\n');
     yes('  a run from before the passing lines were counted keeps it on Windows', A.platforms(wf, lf, '').harnesses['test-a.js'].linux === false);
@@ -490,6 +512,26 @@ try {
   yes('  an input added to the folder it lists is a new name, so one that opens the built file is held back (' + (grown.why[names] || 'not held') + ')', grown.run.indexOf(names) >= 0 && grown.run.indexOf(ops) < 0);
   const tabled = A.staleChecks(wmap, wall, base, head, [fix, 'tests/fixtures/new-records.json'], ['scripts/dev'], [fix]);
   yes('  and a built file the change adds to the folder it lists holds it back (' + (tabled.why[ops] || 'not held') + ')', tabled.run.indexOf(ops) >= 0);
+  // A change to the load order leaves every table a game step builds of the
+  // old plugins, and a harness holding the gamemode to one of them reads no
+  // input itself (#9569: revision 7 took 36 plugins out, and the gamemode's
+  // crops were held to the old harvests.json, which still had theirs).
+  const produce = 'game/tests/test-produce.js', quiet = 'game/tests/test-quiet.js', beside2 = 'game/tests/test-other-table.js';
+  const harvests = 'game/data/harvests.json', ts = 'game/gamemode/scripted-activators.ts', dropped = 'records/collection-dropped.json';
+  const omap = { format: 1, commit: BASE, platform: 'windows', listings: 'enumerated', harnesses: {} };
+  omap.harnesses[produce] = { seconds: 1, reads: [produce, harvests, ts], lists: [] };
+  omap.harnesses[quiet] = { seconds: 1, reads: [quiet, harvests], lists: [] };
+  omap.harnesses[beside2] = { seconds: 1, reads: [other, 'game/data/doors.json', ts], lists: [] };
+  const otree = (o) => new Map(Object.entries(Object.assign({ [ts]: '100644 1', [dropped]: '100644 2' }, o || {})));
+  const obase = otree(), ohead = otree({ [ts]: '100644 3', [dropped]: '100644 4' });
+  const owrites = [harvests, 'game/data/doors.json'], oall = [produce, quiet, beside2];
+  const before = A.staleChecks(omap, oall, obase, ohead, owrites, ['records']);
+  yes('without the stale tables a harness that holds a changed gamemode part to a table of the old load order runs (as on 28 Dec)', before.run.indexOf(produce) < 0);
+  const order = A.staleChecks(omap, oall, obase, ohead, owrites, ['records'], undefined, [harvests]);
+  yes('  with them it is held back, saying why (' + (order.why[produce] || 'not held') + ')',
+      order.run.indexOf(produce) >= 0 && /older source/.test(order.why[produce]) && /scripted-activators\.ts/.test(order.why[produce]));
+  yes('  one that reads the old table and nothing the change changed runs', order.run.indexOf(quiet) < 0);
+  yes('  as does one that reads a changed part beside a table the change leaves as it was', order.run.indexOf(beside2) < 0);
   yes('  the chain writes each file a step names, once',
       JSON.stringify(A.chainWrites('{"steps":[{"writes":["a/X.json","b"]},{"reads":["c"]},{"writes":["a/X.json","a/Y.json"]}]}')) === '["a/X.json","b","a/Y.json"]');
 }
@@ -581,6 +623,18 @@ try {
     yes('  ' + n + ' reaches the tables of the gamemode it boots, so it is held back over a build of other inputs (' + (sr.why[n] || 'not held') + ')',
         sr.run.indexOf(n) >= 0);
   }
+  // The rule for the docs people write (#4336) judges no built page, so an
+  // older build is no reason to leave it for the release. Until 28 Dec 2026
+  // it held the built pages too and named one, so it was left out, and pages
+  // that broke it merged and stopped the Dev release. The harness that holds
+  // the built pages is still held back.
+  const writesNow = A.chainWrites(fs10.readFileSync(path.join(REPO, 'scripts', 'mods', 'content-tables.json'), 'utf8'));
+  const docs = ['test-4336-long-docs-contents.js', 'test-6103-built-contents.js'];
+  const md = { format: 1, commit: BASE, harnesses: {} };
+  for (const n of docs) md.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+  const sd = A.staleChecks(md, docs, base10, head10, writesNow, ['scripts/dev']);
+  yes('  the rule for the docs people write is not held back over a build of other inputs (' + (sd.why[docs[0]] || 'not held') + ')', sd.run.indexOf(docs[0]) < 0);
+  yes('  and the one for the built pages is (' + (sd.why[docs[1]] || 'not held') + ')', sd.run.indexOf(docs[1]) >= 0);
 }
 
 // 11. the shares' traces joined (#8060)

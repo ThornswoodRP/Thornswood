@@ -63,6 +63,8 @@ function rig() {
   const FIRE_SPOTS = { reach: 300, inside: 90, items: { '100:Test.esm': [[0, 0, 0, 1, 0]] } };
   const at = {};
   const mp = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }

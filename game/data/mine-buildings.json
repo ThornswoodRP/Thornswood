@@ -837,14 +837,6 @@
    },
    "veins": 12
   },
-  "186c2:SkyrimSewers.esp": {
-   "name": "Ruins of Old Haafingar",
-   "onTheWayIn": [],
-   "ores": {
-    "Gold Ore": 2
-   },
-   "veins": 2
-  },
   "1a337:Skyrim.esm": {
    "name": "Lost Knife Hideout",
    "onTheWayIn": [
@@ -875,14 +867,6 @@
     "Orichalcum Ore": 9
    },
    "veins": 9
-  },
-  "1ba33:SkyrimSewers.esp": {
-   "name": "Goblin's Causeway",
-   "onTheWayIn": [],
-   "ores": {
-    "Gold Ore": 1
-   },
-   "veins": 1
   },
   "1bbfb:Dragonborn.esm": {
    "name": "Bristleback Cave",
@@ -1605,14 +1589,6 @@
    },
    "veins": 1
   },
-  "480ff:SkyrimSewers.esp": {
-   "name": "Dragonsreach Substructure",
-   "onTheWayIn": [],
-   "ores": {
-    "Iron Ore": 3
-   },
-   "veins": 3
-  },
   "4b8fb:Skyrim.esm": {
    "name": "Stony Creek Cave",
    "onTheWayIn": [],
@@ -2102,12 +2078,12 @@
  "calledAMineWithNoVein": {},
  "counts": {
   "behindABuilding": 52,
-  "buildings": 222,
+  "buildings": 219,
   "disabled": 2,
-  "inBuildings": 1210,
+  "inBuildings": 1204,
   "noDoor": 21,
   "openGround": 1203,
-  "placed": 2486,
+  "placed": 2480,
   "removedByLaterPlugin": 0,
   "veinBases": 588,
   "worldsBehindABuilding": 2

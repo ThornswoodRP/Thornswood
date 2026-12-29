@@ -55,6 +55,7 @@ load order.
 | `thornswoodCarcassView` | carcass.ts | no form id | view |
 | `thornswoodDelves` | dungeon-quests.ts | no form id (the finished quest ids, by when), since #8108 | state |
 | `thornswoodLootView` | dungeon-loot.ts | no form id | view |
+| `thornswoodClawGateOpened` | dragon-claws.ts | no form id (true on a claw's pedestal once its gate was opened) | state |
 | `thornswoodDungeonRune` | dungeon-loot.ts | local ids of a room and a static in Thornswood-Content.esp, read through Game.getFormFromFile (#10158) | view |
 | `thornswoodLegend` | legends.ts | no form id (titles by place name, and renown), since #8111 | state |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
@@ -78,6 +79,8 @@ load order.
 | `thornswoodCuffsUsed` | cuffs.ts | descriptor (the cuffs), since #6245 | order |
 | `thornswoodQuests` | merchant-trading-bundle.ts | descriptors (items, kills, sources) | state |
 | `thornswoodWrittenQuests` | written-quests.ts | descriptors (each quest held, as it was taken: its items, NPCs and places) | state |
+| `thornswoodSpellFeel` | spell-holds.ts | no form id | view |
+| `thornswoodWardBroke` | spell-holds.ts | no form id | order |
 | `thornswoodStaffGuild` | staff-guild.ts | descriptors (the traders and goods on the page) | view |
 | `thornswoodStaffQuests` | staff-quests.ts | descriptors (the traders, NPCs, items and places of the quest on the page) | view |
 | `thornswoodEventRewards` | events-register.ts | event ids, no form id | state |
@@ -132,6 +135,8 @@ load order.
 | `thornswoodBoardOpen` | property.ts | no form id | order |
 | `thornswoodPropertyDebit` | property.ts | no form id (a marker) | state |
 | `thornswoodCourtPoured` | property.ts | no form id (gold put into a court's chest) | state |
+| `thornswoodLostMark` | property.ts | no form id (the number of the row that emptied this chest, #10494) | state |
+| `thornswoodDeadLeft` | property.ts | no form id (the number of the row for what the dead carried, #10494) | state |
 | `thornswoodCameIn` | respawn-resolution.ts | descriptors (the door, the world) | state |
 | `thornswoodSoulCairnFrom` | soul-cairn.ts | descriptor (the world or room the dead were taken from, #7475) | state |
 | `thornswoodSwing` | respawn-resolution.ts | descriptor (the tool), since #6245 | order |

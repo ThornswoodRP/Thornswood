@@ -80,13 +80,13 @@ namespace Thornswood
 
         public static string DikName(int code)
         {
-            if (code <= 0) return "not bound";   // no key has code 0 or below (#8518)
+            if (code <= 0) return "Not bound";   // no key has code 0 or below (#8518)
             // A key of the look prompt can have Shift, Ctrl or Alt held with
             // it, on the bits thornswood-settings.js puts them on.
             int bare = code < 8192 ? code % 1024 : code;
             string held = bare == code ? "" : ((code & 2048) != 0 ? "Ctrl+" : "") + ((code & 4096) != 0 ? "Alt+" : "") + ((code & 1024) != 0 ? "Shift+" : "");
             string n;
-            return DikByCode.TryGetValue(bare, out n) ? held + n : ("code " + code);
+            return DikByCode.TryGetValue(bare, out n) ? held + n : ("Code " + code);
         }
 
         /// <summary>

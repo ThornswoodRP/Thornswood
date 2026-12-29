@@ -24,7 +24,7 @@ against its rule and stops on one that does not follow it.
 
   kiln     docs\\systems\\professions\\woodworker\\charburner.md: the kiln turns
            firewood, which a woodworker splits at a chopping block, into the
-           charcoal every forge burns. So one kiln for each of the nine towns
+           charcoal every forge burns. So one kiln for each of the towns
            with a woodworking bench, outside the town: beside the chopping
            block in the open world (Tamriel, not a walled city's own
            worldspace) nearest that town's forge, among those 1,000 units or
@@ -313,14 +313,16 @@ KINDS = {
 }
 
 RULES = {
-    'kiln': ('One for each of the nine towns with a woodworking bench, outside the town: beside the chopping '
+    'kiln': ('One for each town with a woodworking bench, outside the town: beside the chopping '
              'block in the open world nearest that town\'s forge, among those 1,000 units or more from every bench '
              '(#2337), within 12,000 units of the forge, or 20,000 for Solitude and Markarth, whose nearest blocks '
              'are at Katla\'s Farm and Salvius Farm. It may stand among small plants, the way Skyrim\'s smelters do '
              '(Patrick, B on #2553). The kiln turns the firewood split at a chopping block into the charcoal every '
              'forge burns (charburner.md, smith.md).'),
     'salt': ('One on the shore of each hold capital on the Sea of Ghosts (Solitude, Windhelm, Dawnstar, '
-             'Winterhold), beside the boat drawn up nearest the town: its forge, or Winterhold\'s smithing anvil. '
+             'Winterhold), beside the boat drawn up nearest the town within 12,000 units of its forge, or in '
+             'Winterhold, which has no forge of Skyrim\'s own, within 15,000 units of the Jarl\'s Longhouse door, '
+             'since the town stands on a cliff above the sea. '
              'The quarry is an ore vein, so it is set into rock the way Skyrim\'s veins are: only the place the '
              'miner stands needs clear, dry, flat ground, and the vein lies on ground no lower than its underside '
              'or inside a rock or cliff (Patrick, B on #2553). Salt comes from the sea (miner.md, the salt quarry).'),
@@ -332,7 +334,7 @@ RULES = {
              'raise no activation, so the bucket is what somebody activates to draw water there (Patrick, 12 '
              'October 2026, approved on #1382). A well in a cell no master of the content plugin carries is left '
              'out, because the plugin can only place into its masters\' cells.'),
-    'river': ('One on the river nearest each of the nine towns with a forge (#1382), the nearest clear spot to '
+    'river': ('One on the river nearest each town with a forge (#1382), the nearest clear spot to '
               'the forge within 3,000 units whose cell\'s water is river water by game/data/waters.json, and one '
               'on Lake Honrich at Riften, whose water the records call deep. At the edge: ground no lower than '
               'that water and no more than 120 units above it, and navmesh under the water within 160 units, so '
@@ -358,9 +360,8 @@ RULES = {
              '(its location carries LocTypeInn) with no pot, spit or oven anybody can cook at. It stands beside '
              'the room\'s own cooking scenery, or its fireplace where it has none, so a keeper can hire a cook '
              'to work there (cook.md). Measured 26 Nov 2026 over the 33 inn rooms: only the New Gnisis '
-             'Cornerclub in Windhelm and North Keep\'s inn have none. A room in a cell of a plugin that is not '
-             'a master of the content plugin cannot take a placement there, so the server stands that pot at '
-             'start, the way it stands the woodworking benches (#516).'),
+             'Cornerclub in Windhelm and North Keep\'s inn had none, and North Keep left the collection on 20 '
+             'Dec 2026 (#9569).'),
     'gem': ('One beside the court wizard\'s arcane enchanter in each of the nine hold capitals: the Jarl\'s '
             'own hall, Falion\'s house in Morthal, whose Jarl keeps no wizard at court, and the College\'s Hall of '
             'Countenance in Winterhold. Skyrim\'s arcane enchanter opens the enchanting menu, which lists no recipe, '
@@ -405,15 +406,23 @@ SITES = {
     # instead: three of the five firewood piles there, the largest first.
     'kiln-dawnstar': {'kind': 'kiln', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x15506,
                       'anchors': ['d6810:Skyrim.esm', 'd6811:Skyrim.esm', 'd6814:Skyrim.esm']},
-    'kiln-morthal': {'kind': 'kiln', 'where': 'Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': 0x15507,
-                     'widen': {'reach': 3000}},
+    # Morthal's kiln and water bucket stood by JK's Skyrim's anvil, which left
+    # the collection on 20 Dec 2026 (#9569). They come back beside the anvil
+    # and forge Thornswood places there (Patrick, 27 Dec 2026, A on
+    # q-9569-morthal-forge) once that spot is measured over the new order.
     'kiln-riverwood': {'kind': 'kiln', 'where': 'Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': 0x15508,
                        'widen': {'reach': 3000}},
     # Salt quarries: the boat nearest the town on the Sea of Ghosts.
     'salt-solitude': {'kind': 'salt', 'where': 'Solitude', 'point': '4e3e9:Skyrim.esm', 'ref': 0x15510},
     'salt-windhelm': {'kind': 'salt', 'where': 'Windhelm', 'point': 'f7798:Skyrim.esm', 'ref': 0x15511},
     'salt-dawnstar': {'kind': 'salt', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x15512},
-    'salt-winterhold': {'kind': 'salt', 'where': 'Winterhold', 'point': '89c2:JKs Skyrim.esp', 'ref': 0x15513},
+    # Winterhold has no forge of Skyrim's own, and JK's Skyrim, whose anvil
+    # was its point, left the collection on 20 Dec 2026 (#9569). The town's
+    # point is the Jarl's Longhouse door instead, and the nearest boat drawn
+    # up below its cliff, CFTO's at the old quarry, stands 14,591 units from
+    # it (read on the box over the collection's references, 27 Dec 2026).
+    'salt-winterhold': {'kind': 'salt', 'where': 'Winterhold', 'point': '177fd:Skyrim.esm', 'ref': 0x15513,
+                        'townReach': 15000.0},
     # Hives: the crop plot nearest each named farm's point.
     'hive-battleborn': {'kind': 'hive', 'where': 'Battle-Born Farm', 'farm': '18c8d:Skyrim.esm',
                         'point': '16332:Skyrim.esm', 'ref': 0x15520},
@@ -496,7 +505,6 @@ SITES = {
     'river-dawnstar': {'kind': 'river', 'where': 'the river at Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x18140},
     'river-falkreath': {'kind': 'river', 'where': 'the river at Falkreath', 'point': '99b8a:Skyrim.esm', 'ref': 0x18141},
     'river-markarth': {'kind': 'river', 'where': 'the river at Markarth', 'point': '514d8:Skyrim.esm', 'ref': 0x18142},
-    'river-morthal': {'kind': 'river', 'where': 'the river at Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': 0x18143},
     'river-riften': {'kind': 'river', 'where': 'Lake Honrich at Riften', 'lake': True, 'point': '53481:Skyrim.esm', 'ref': 0x18144},
     'river-riverwood': {'kind': 'river', 'where': 'the river at Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': 0x18145},
     'river-solitude': {'kind': 'river', 'where': 'the river at Solitude', 'point': '4e3e9:Skyrim.esm', 'ref': 0x18146},
@@ -504,9 +512,7 @@ SITES = {
     'river-windhelm': {'kind': 'river', 'where': 'the river at Windhelm', 'point': 'f7798:Skyrim.esm', 'ref': 0x18148},
     # Well buckets (#1382): beside each placed well of game/data/wells.json, by its cell.
     'well-01': {'kind': 'well', 'where': 'DLC2SkaalVilFarmWell01 in 142ec:Dragonborn.esm', 'anchors': ['2b245:Dragonborn.esm'], 'ref': 0x18100},
-    'well-02': {'kind': 'well', 'where': 'FarmWell01 in 965b:Skyrim.esm', 'anchors': ['1f99b:ElysiumEstate.esp'], 'ref': 0x18101},
     'well-03': {'kind': 'well', 'where': 'ImpWell01 in 9722:Skyrim.esm', 'anchors': ['10aaa6:Skyrim.esm'], 'ref': 0x18102},
-    'well-04': {'kind': 'well', 'where': 'FarmWell01 in 9ad9:Skyrim.esm', 'anchors': ['2b2c:aaaGraniteHill.esp'], 'ref': 0x18103},
     'well-05': {'kind': 'well', 'where': 'ImpWell01 in BloatedMansRuins', 'anchors': ['95342:Skyrim.esm'], 'ref': 0x18104},
     'well-06': {'kind': 'well', 'where': 'FarmWell01 in DLC1RedwaterDen01', 'anchors': ['8c34:Dawnguard.esm'], 'ref': 0x18105},
     'well-07': {'kind': 'well', 'where': 'FarmBWellEnt01 in DLC2HrodulfsHouse', 'anchors': ['21093:Dragonborn.esm'], 'ref': 0x18106},
@@ -525,15 +531,9 @@ SITES = {
     'well-19': {'kind': 'well', 'where': 'ImpWell01 in FortSungardCourtyard', 'anchors': ['352a9:Skyrim.esm'], 'ref': 0x18112},
     'well-20': {'kind': 'well', 'where': 'ImpWell01 in FortSungardExterior01', 'anchors': ['798a0:Skyrim.esm'], 'ref': 0x18113},
     'well-21': {'kind': 'well', 'where': 'ImpExtIceWell01 in FrostflowLighthouseExterior01', 'anchors': ['cd4cc:Skyrim.esm'], 'ref': 0x18114},
-    'well-22': {'kind': 'well', 'where': 'ImpWell01 in POIPineForest08', 'anchors': ['2107b:North Keep.esp'], 'ref': 0x18115},
-    'well-23': {'kind': 'well', 'where': 'FarmWell01 in POITundra08', 'anchors': ['5448:OarsRest.esp'], 'ref': 0x18116},
-    'well-24': {'kind': 'well', 'where': 'FarmWell01 in POITundra08', 'anchors': ['5449:OarsRest.esp'], 'ref': 0x18117},
     'well-25': {'kind': 'well', 'where': 'RTPlazaWell01 in RiftenOrigin', 'anchors': ['f0ebc:Skyrim.esm'], 'ref': 0x18118,
                 'widen': {'roads': True}},
-    'well-26': {'kind': 'well', 'where': 'GenericWell01 in SSewersSolitude02', 'anchors': ['27172:SkyrimSewers.esp'], 'ref': 0x18119},
-    'well-27': {'kind': 'well', 'where': 'FarmBWell01 in SSewersWRBurrow', 'anchors': ['3907d:SkyrimSewers.esp'], 'ref': 0x1811A},
     'well-28': {'kind': 'well', 'where': 'ImpWell01 in TrevasWatchExterior01', 'anchors': ['69f82:Skyrim.esm'], 'ref': 0x1811B},
-    'well-29': {'kind': 'well', 'where': 'FarmBWell01 in WindhelmMarketplaceExterior', 'anchors': ['9283:JKs Skyrim.esp'], 'ref': 0x1811C},
     'well-30': {'kind': 'well', 'where': 'RTPlazaWell01 in bcd0:Skyrim.esm', 'anchors': ['10060d:Skyrim.esm'], 'ref': 0x1811D},
     # Soul gem benches (#4673): beside the court wizard's own arcane enchanter in
     # each capital, read out of Skyrim.esm on 7 Dec 2026 (every placed
@@ -569,8 +569,6 @@ SITES = {
                        'anchors': ['83b9b:Skyrim.esm', '78700:Skyrim.esm'], 'ref': 0x18158},
     'cook-newgnisis': {'kind': 'cook', 'where': 'the New Gnisis Cornerclub, Windhelm', 'room': '1677f:Skyrim.esm',
                        'anchors': ['10e3a7:Skyrim.esm'], 'ref': 0x18160},
-    'cook-northkeep': {'kind': 'cook', 'where': 'the inn at North Keep', 'room': '3a988:North Keep.esp',
-                       'anchors': ['72c69:North Keep.esp'], 'ref': None, 'stand': 'server'},
 }
 
 # What a study desk's anchor is: the halls' own reading tables and benches
@@ -1299,23 +1297,19 @@ def main():
     door_edits.update(ref for refs in (lo_doc.get('kolbjornDig') or {}).values() for ref in refs)
     # The Dawnstar Sanctuary's black door and the talking door in front of it (#9516).
     door_edits.update(ref for refs in (lo_doc.get('dawnstarSanctuary') or {}).values() for ref in refs)
-    # Windhelm's old brazier, which Capital Windhelm took away and Embers XD put back (#9524).
+    # The pine Update.esm stands in the road outside Solitude (#9520).
     door_edits.update(ref for refs in (lo_doc.get('keptSwitchOffs') or {}).values() for ref in refs)
-    # Elysium Estate's displays are switched off too since #8759.
-    floor_off = (int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
-                 + len((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or []))
+    # The gates only a stopped quest opens (#9953).
+    door_edits.update(ref for refs in (lo_doc.get('questGates') or {}).values() for ref in refs)
+    floor_off = int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
     ore_swaps = {row['ref'] for key in ('holdOnly', 'onePlace')
                  for row in (lo_doc.get(key) or {}).get('swapped', [])}
     with open(os.path.join(ROOT, 'game', 'data', 'new-seams.json'), encoding='utf-8') as f:
         seam_ids = {row['id'] for row in json.load(f)['seams']}
-    # The scenery sacks given their container (#9500) stay the placement they
-    # were, so the world is measured with each sack where it stood. The Dwemer
-    # wreckage (#8415) is placed new, where a scrap piece lay in a Dwarven
+    # The Dwemer wreckage (#8415) is placed new, where a scrap piece lay in a Dwarven
     # ruin's room; no station is measured there, and one that is stops below.
-    sacks = {row['ref'] for row in (lo_doc.get('scenerySacks') or {}).get('opened', [])}
     # What Thornswood-Last.esp switches off, the floor items (#3077), the
-    # hold-only plants and ores outside their hold (#3150) and Elysium
-    # Estate's displays (#8759), is never in the game: the server's reader
+    # hold-only plants and ores outside their hold (#3150), is never in the game: the server's reader
     # never makes an initially disabled reference. So none of it is in a
     # station's way (#4673: a pair of shoes on Falion's floor in Morthal, the
     # bottles on the Jarl of Falkreath's shelf, counted as solid).
@@ -1328,10 +1322,9 @@ def main():
         pl.walk(lambda tag, p, size, flags, fid, w, c: placed.append((fid, flags)) if tag == b'REFR' else None,
                 tops={b'WRLD', b'CELL'})
         named, off, seen_doors, seen_swaps, seen_seams = [], 0, set(), set(), set()
-        seen_sacks, seen_wreckage = set(), set()
-        other_live = set(lo_doc.get('questSatchels', []))
-        other_live.update(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
-                          if lo_doc.get(key))
+        seen_wreckage = set()
+        other_live = set(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
+                         if lo_doc.get(key))
         seen_live = set()
         gate_off = lo_doc.get('ysgramorGateOff')
         seen_gate = False
@@ -1351,9 +1344,6 @@ def main():
                     continue
                 if i == len(pl.masters) and (fid & 0xFFFFFF) in seam_ids:
                     seen_seams.add(fid & 0xFFFFFF)
-                    continue
-                if desc in sacks:
-                    seen_sacks.add(desc)
                     continue
                 if identity in wreckage:
                     seen_wreckage.add(identity)
@@ -1377,8 +1367,8 @@ def main():
         if n == 'Thornswood-Last.esp' and (seen_swaps != ore_swaps or seen_seams != seam_ids):
             print('STOP. %s does not match the recorded ore swaps and placed seams; rebuild it first.' % n)
             return 1
-        if n == 'Thornswood-Last.esp' and (seen_sacks != sacks or seen_wreckage != set(wreckage)):
-            print('STOP. %s does not match the recorded scenery sacks and Dwemer wreckage; rebuild it first.' % n)
+        if n == 'Thornswood-Last.esp' and seen_wreckage != set(wreckage):
+            print('STOP. %s does not match the recorded Dwemer wreckage; rebuild it first.' % n)
             return 1
         if n == 'Thornswood-Last.esp' and gate_off and not seen_gate:
             print('STOP. %s is missing the disabled Ysgramor gate.' % n)
@@ -1900,10 +1890,10 @@ def anchors_for(site, s, world, first, benches):
             if not xb or not BOAT.search(xb[1]) or not usable(x) or x['space'] != ('world', TAMRIEL):
                 continue
             d = math.hypot(x['pos'][0] - px, x['pos'][1] - py)
-            if d <= TOWN_REACH['salt']:
+            if d <= s.get('townReach', TOWN_REACH['salt']):
                 rows.append((d, world.desc(k), k, x))
         rows.sort()
-        return [(k, x) for d, n, k, x in rows[:MAX_ANCHORS]] or 'no boat stands in the open world within %d units of the town' % TOWN_REACH['salt']
+        return [(k, x) for d, n, k, x in rows[:MAX_ANCHORS]] or 'no boat stands in the open world within %d units of the town' % s.get('townReach', TOWN_REACH['salt'])
     if kind == 'hive':
         for k, x in first.pool.items():
             if x['base'] not in CROPS or not usable(x) or x['space'] != pt['space']:

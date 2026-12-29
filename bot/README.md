@@ -217,6 +217,14 @@ Run `/test-queue` to combine area, race, profession, profession half, class
 and hold filters. Choosing a specific value includes tasks open to Any.
 Typing Any shows tasks that have no restriction for that field.
 Only roles already allowed to post test tasks can run `/test-task`.
+
+Somebody who may post in either forum can also start a post there with
+Discord's own editor (#8829). `/test-queue` lists it once it has the forum's
+server tag, one area tag and a right Test filters line. Until then the bot
+keeps one note on the post that says what is missing, looks again every five
+minutes, and changes the note when the post is right. It never changes the
+post, its tags or its replies. Its notes are in `data\direct-tasks.json`.
+
     python bot.py --env-file C:\Thornswood-Bot\bot.env.json --post-task --title "..." --body-file task.txt [--tag Dev]
 
 Who may post is `TEST_TASK_ROLES` in `bot.env.json`, by role id (preferred) or

@@ -1066,7 +1066,7 @@ namespace Thornswood
             string sky = free < 0 ? "Cannot install here" : skyrimHere ? "Skyrim is here" : "No Skyrim";
             Say(driveName.TrimEnd('\\'), "VellumInk", 15, true, true);
             Say(space, "VellumMuted", 12);
-            if (free >= 0 && skyrimHere) Say("needs " + InstallPlace.Gb(InstallPlace.Needed), "VellumMuted", 12);
+            if (free >= 0 && skyrimHere) Say("Needs " + InstallPlace.Gb(InstallPlace.Needed), "VellumMuted", 12);
             Say(sky, skyrimHere && free >= 0 ? "VellumOk" : "VellumMuted", 12, true);
 
             string name = driveName;
@@ -1841,7 +1841,7 @@ namespace Thornswood
                     Margin = new Thickness(10, 0),
                 };
                 var so = Small(new Thickness(0));
-                so.Text = past ? "done" : on && stopped ? "stopped" : "";
+                so.Text = past ? "Done" : on && stopped ? "Stopped" : "";
                 so.VerticalAlignment = VerticalAlignment.Center;
                 var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
                 Grid.SetColumn(name, 1);

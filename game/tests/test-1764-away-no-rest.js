@@ -59,6 +59,8 @@ function rig(startAt, g) {
   };
   g.__thornswoodBeds = { off: function (id) { off.push(id); return ''; } };
   const mp = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number).filter(function (id) { return !gone[id]; }); }

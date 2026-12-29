@@ -249,20 +249,20 @@ try {
   const m = require('./fixtures/esc-pages')(), TAB = 'skill-contracts';
   const sent = function () { return m.lines.splice(0).join(' | '); };
   m.show(TAB); sent();
-  yes('K1 You has a Contracts page, with nothing to write on while nobody is in front of you', /^All, 3To sign, 1Sent, 1Signed, 1/.test(m.text()) && m.all('textarea').length === 0);
+  yes('K1 You has a Contracts page, with nothing to write on while nobody is in front of you', /^All, 3To Sign, 1Sent, 1Signed, 1/.test(m.text()) && m.all('textarea').length === 0);
   m.press('Sign');
   yes('K3 Sign asks first', m.box().indexOf('Sign no. 4 with Torvald Grey-Mane?') === 0 && sent() === '');
   m.answer();
   yes('K3 and sends its line', sent() === '/contract sign 9');
   m.press('Refuse'); m.answer();
   yes('K3 so does Refuse', sent() === '/contract refuse 9');
-  m.press(/^Sent/); m.press('Take it back'); m.answer();
+  m.press(/^Sent/); m.press('Take It Back'); m.answer();
   yes('K3 and Take it back', sent() === '/contract withdraw 8');
   m.menu.inFront({ id: 'ff000050', name: 'Imani' }, TAB);
   const terms = m.all('textarea')[0];
-  yes('K2 with somebody in front there are terms to write, and no empty ones go', !!terms && m.button('Sign and give to Imani').disabled);
+  yes('K2 with somebody in front there are terms to write, and no empty ones go', !!terms && m.button('Sign and Give to Imani').disabled);
   terms.value = 'Two Snowberries a day.\nTen gold a week.'; terms.oninput(); sent();
-  m.press('Sign and give to Imani');
+  m.press('Sign and Give to Imani');
   yes('K2 Sign and give sends /contract offer to that person, the terms on one line',
       sent() === '/contract offer ff000050 :: Two Snowberries a day.\\nTen gold a week.');
   yes('K6 the look prompt offers Write a contract on a key of its own, or Read their contract with ct',

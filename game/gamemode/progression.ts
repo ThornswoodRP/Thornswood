@@ -124,18 +124,16 @@
     */
     weapons: { name: 'Weapons', branch: 'Combat', skills: {
       onehanded:   { name: 'One-handed',   perk: 'riposte' },
-      twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
-      archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
-      dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
-                     waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
+      twohanded:   { name: 'Two-handed',   perk: 'cleave' },
+      archery:     { name: 'Archery',      perk: 'deadeye' },
+      dualwield:   { name: 'Dual wield',   perk: 'flurry',    unlock: 'dual' } } },
     defence: { name: 'Defence', branch: 'Combat', skills: {
       block:       { name: 'Block',        perk: 'shieldwall' },
-      lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
+      lightarmour: { name: 'Light armour', perk: 'fleetfoot' },
       heavyarmour: { name: 'Heavy armour', perk: 'juggernaut' } } },
     brawling: { name: 'Brawling', branch: 'Combat', skills: {
-      unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
-      mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
-                     waits: 'Mounted waits for fighting from the saddle, which is not in the game yet' } } },
+      unarmed:     { name: 'Unarmed',      perk: 'ironfist' },
+      mounted:     { name: 'Mounted',      perk: 'charge',    unlock: 'saddle' } } },
     schools: { name: 'Schools', branch: 'Magic', skills: {
       destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
       restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
@@ -144,8 +142,8 @@
       illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
-      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
-      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
+      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
+      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
   };
 
@@ -166,7 +164,7 @@
     potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
     ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
     efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
-    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprints, swings and bashes cost half'],
     vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
     agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
     burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],
@@ -246,28 +244,28 @@
       master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury']
     },
     restoration: {
-      novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
-      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
-      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
-      master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor']
+      novice: ['Healing', 'Lesser Ward'],
+      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Hallowed Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Sun Storm'],
+      master: ['Guardian Circle', 'Bane of the Undead', 'Purifying Dawn', 'Splendor']
     },
     alteration: {
       novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
-      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Enfeeble', 'Force Bolt'],
       expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
       master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste']
     },
     conjuration: {
       novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
-      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
-      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
+      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Entropic Armor', 'Conjure Sanctified Wraith'],
+      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Entropic Power'],
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
     },
     illusion: {
       novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
-      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
-      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
+      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Wizard Rend'],
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty']
     }
   };
 
@@ -317,49 +315,54 @@
     and Apply-Discord's faction_roles): the faction book on J that role owns
     is the membership list.
   */
+  /*
+    Apocalypse and Triumvirate left the collection on 20 December 2026
+    (#9569), and 22 of the 29 spells above went with them. Patrick, 23
+    December 2026, on his page (q-9569-tradition-spells, A): 18 of Odin's
+    spells move out of the College book into the three lists, picked by name
+    and theme, and are taught only here: their tomes leave the writing desk
+    (game/data/mod-tomes.json) and the dungeon pile with them.
+  */
   var TRADITIONS = {
     volkihar: {
       name: 'the Volkihar Clan', leader: 'Volkihar Clan Leader',
       tomes: {
-        'Welling Blood': '3eb7d:Apocalypse - Magic of Skyrim.esp',
-        'Necroplague': '3eb81:Apocalypse - Magic of Skyrim.esp',
-        'Horrid Wilting': '3eb85:Apocalypse - Magic of Skyrim.esp',
         'Black Hand': 'a2725:Skyrim.esm',
-        'Shadowbond': '3e60a:Apocalypse - Magic of Skyrim.esp',
-        'Poisoned Chalice': '15e723:Apocalypse - Magic of Skyrim.esp',
         'Enervate': '3eb87:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Boneman': '45b0:Dawnguard.esm',
         'Conjure Mistman': '45b1:Dawnguard.esm',
-        'Conjure Wrathman': '45b2:Dawnguard.esm'
+        'Conjure Wrathman': '45b2:Dawnguard.esm',
+        'Energy Leech': '261204:Odin - Skyrim Magic Overhaul.esp',
+        'Strength Leech': '261205:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Harvest': '1afd1f:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Weave': '3e615:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Dread Shade': '1afd22:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Legion': '21a2f8:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     forsworn: {
       name: 'the Forsworn', leader: 'Forsworn Leader',
       tomes: {
-        'Leech Seed': '3eb7f:Apocalypse - Magic of Skyrim.esp',
         'Viperbolt': '2611fa:Odin - Skyrim Magic Overhaul.esp',
-        'Creeping Cold': '3db22:Apocalypse - Magic of Skyrim.esp',
-        'Dragon\'s Teeth': '3db21:Apocalypse - Magic of Skyrim.esp',
-        'Wither': '3c51e:Apocalypse - Magic of Skyrim.esp',
-        'Nature\'s Balance': '3eb8c:Apocalypse - Magic of Skyrim.esp',
-        'Entomb': '3f65b:Apocalypse - Magic of Skyrim.esp',
-        'Bramble Growth': '41ec88:Triumvirate - Mage Archetypes.esp',
-        'Spirit of Thornbriar': '41ec87:Triumvirate - Mage Archetypes.esp',
-        'Call Raven': '41ec80:Triumvirate - Mage Archetypes.esp',
-        'Impenetrable Grove': '41ec7e:Triumvirate - Mage Archetypes.esp'
+        'Spider Touch': '2611ef:Odin - Skyrim Magic Overhaul.esp',
+        'Web': '27568f:Odin - Skyrim Magic Overhaul.esp',
+        'Exhume Wolf': '1bf053:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Ursine Familiar': '1afd1e:Odin - Skyrim Magic Overhaul.esp',
+        'Troll\'s Blood': '2611f9:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Strikes': '261202:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Nova': '261211:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     daedric: {
       name: 'the Daedric Cults', leader: 'Daedric Cults Leader',
       tomes: {
-        'Conjure Dremora Churl': '3d045:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Pit Fighter': '3d049:Apocalypse - Magic of Skyrim.esp',
         'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
-        'Conjure Xivilai Sorcerer': '3d04b:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Champion': '3d5b1:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Honor Guard': '3d5b2:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Xivilai Lord': '3d5b4:Apocalypse - Magic of Skyrim.esp'
+        'Daedric Thrall': '1afd1c:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Gloom Wraith': 'd4351:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Houndmaster': '1afd1b:Odin - Skyrim Magic Overhaul.esp',
+        'Destroy Living': '3eb82:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Shroud': '1afd20:Odin - Skyrim Magic Overhaul.esp'
       }
     }
   };
@@ -535,6 +538,14 @@
     study: { perSpell: 5, perRank: 10 },
 
     /*
+      WHAT A SPELL DOES TO WHOEVER IT HOLDS (#10534; Patrick's answers of 27
+      Dec 2026), in seconds, read by spell-holds.ts: how long a person is held
+      still, how long nobody can hold them again, how long an enemy's spell
+      holds a person, and how long any spell holds a boss.
+    */
+    magic: { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 },
+
+    /*
       THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics
       package's XP panel, adapted; Patrick, 14 Dec 2026). Empty here: every
       multiplier is 1 until staff set one on the XP tab of the Esc menu,
@@ -644,10 +655,8 @@
         those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
         adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
         LockpickingMod and PickPocketMod are worked out on your own machine by
-        the game, where the client sets them. Dual wield and Mounted have no
-        value the game sets, so they are not here and take no point yet
-        (waits, in TREE). Backstab, Conjuration and Alteration take points but
-        are not here either: Backstab's is a hit mod (hitMods below),
+        the game, where the client sets them. Backstab, Dual wield and
+        Mounted are in the hits the server works out (hitMods, below).
         Conjuration's is how long a summon lasts, which the server sets
         because it makes every summon (summonLength below, summons.ts), and
         Alteration's is how long its spells hold (spellLength below).
@@ -816,6 +825,25 @@
         shieldwall         blocking stops arrows and bolts entirely
         riposte            a hit straight after a block deals 30% more, within
                            two seconds of the blocked hit
+        lethalaim          an arrow or a bolt ignores half the armour it hits
+        mountedPerPoint    a point in Mounted is a twentieth more on every
+                           weapon blow from the saddle
+        dualwieldPerPoint  a point in Dual wield is swings a twentieth faster
+                           with a weapon in each hand: the server's pace here,
+                           the swings themselves in thornswood-front.js
+        cleave             a power attack with a two-handed weapon that lands
+                           hits everybody within its reach and a quarter turn
+                           to either side
+        deadeye            a shot from a fully drawn bow, or a crossbow, deals
+                           25% more
+        lightfingers       a pickpocket may take a ring or a necklace
+                           somebody wears. No hit, but a perk the engine has
+                           to know about: it refuses a worn piece otherwise
+      everybody is no perk. Each kind of weapon is good at one thing in
+      anybody's hands (Patrick, 27 Dec 2026): a sword and a greatsword hit
+      critically 20 times in a hundred more often, a mace and a warhammer
+      ignore a quarter of the armour. An axe leaves enemies bleeding
+      (combat-blows.ts), and a dagger stays the sneak attack's weapon.
     */
     /*
       HOW LONG A SUMMON LASTS (#9823). The drawing's "+5% summon length": a
@@ -839,11 +867,18 @@
     spellLengthPerPoint: 0.05,
 
     hitMods: {
+      everybody:  { swordCriticalChance: 20, bluntArmourMult: 0.75 },
+      lethalaim:  { bowArmourMult: 0.5 },
       backstabPerPoint: 0.1,
+      mountedPerPoint: 0.05,
+      dualwieldPerPoint: 0.05,
+      cleave:     { powerSweepAngle: 90 },
+      deadeye:    { fullDrawMult: 1.25 },
       assassin:   { daggerSneakAttackMult: 3 },
       juggernaut: { heavySetIncomingMult: 0.9 },
       shieldwall: { blockStopsShots: 1 },
-      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 }
+      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 },
+      lightfingers: { pickpocketWornJewellery: 1 }
     },
 
     /*
@@ -1981,51 +2016,6 @@
     return s;
   }
 
-  /*
-    THE STARTING POINTS SETTLED ONCE (Patrick, page answer B on
-    q-placed-points-main, 23 Dec 2026: "Take the extra points back" and
-    "Make sure they get the 5 points too"). Until 23 Dec a class, a
-    profession, a half and each school placed points of their own, recorded
-    in s.placed, and Main's build of 16 Dec never gave the 5 creation points
-    (they came on 20 Dec, #9354). So, once for each character:
-
-      - every point s.placed names comes out of the tree; what was bought on
-        top of it stays, so a skill at 3 with 1 placed goes to 2. A skill
-        filled to 5 that had a placed point drops to 4 and its perk with it,
-        which the card said;
-      - a character who never had the 5 creation points gets them to spend.
-        One who has had them keeps what they did with them, and nobody gets
-        them twice.
-
-    settled marks it done, with what it did, so it never runs again. The
-    character block calls it when somebody arrives and tells them what
-    changed. ONE RELEASE ONLY: it comes out once Main has carried it.
-  */
-  function settleStartingPoints(state, creating) {
-    if (!state || state.settled) return { state: state, took: 0, gave: 0, unfilled: [], ran: false };
-    var s = clone(state), took = 0, gave = 0, unfilled = [], placed = s.placed || {};
-    if (!s.tree || typeof s.tree !== 'object') s.tree = {};
-    Object.keys(placed).forEach(function (k) {
-      var have = own(s.tree, k) ? Number(s.tree[k]) || 0 : 0;
-      var out = Math.max(0, Math.min(have, Number(placed[k]) || 0));
-      if (!out) return;
-      took += out;
-      if (have >= LIMITS.skillCap) unfilled.push(treeSkill(k) ? treeSkill(k).name : k);
-      if (have - out > 0) s.tree[k] = have - out; else delete s.tree[k];
-    });
-    delete s.placed;
-    // Somebody still making their character is given the 5 by the hall.
-    if (!creating && !s.creationPointsGranted) {
-      s.creationPointsGranted = true;
-      s.creationGrant = TUNING.treeCreationPoints;
-      s.creationLeft = s.creationGrant;
-      gave = s.creationGrant;
-      s.points = (Number(s.points) || 0) + gave;
-    }
-    s.settled = { took: took, gave: gave };
-    return { state: s, took: took, gave: gave, unfilled: unfilled, ran: true };
-  }
-
   function refundCreationPoints(state, skill) {
     var s = clone(state);
     if (!s.creationPointsGranted) return no('there are no creation points to take back');
@@ -2669,15 +2659,17 @@
   }
 
   /**
-    The engine's hitMods for this character (#9823): Backstab's points and
-    the hit perks it holds, by TUNING.hitMods. {} for none, which the engine
-    reads as nothing changed.
+    The engine's hitMods for this character (#9823): the points in Backstab,
+    Mounted and Dual wield, and the hit perks it holds, by TUNING.hitMods, over what everybody has.
   */
   function hitModsOf(state) {
     var s = state || fresh();
-    var out = {};
-    var stab = (s.tree && own(s.tree, 'backstab') && Number(s.tree.backstab)) || 0;
+    var out = Object.assign({}, TUNING.hitMods.everybody);
+    var into = function (skill) { return (s.tree && own(s.tree, skill) && Number(s.tree[skill])) || 0; };
+    var stab = into('backstab'), ride = into('mounted'), both = into('dualwield');
     if (stab > 0) { out.sneakAttackMult = 1 + TUNING.hitMods.backstabPerPoint * stab; }
+    if (ride > 0) { out.mountedMult = 1 + TUNING.hitMods.mountedPerPoint * ride; }
+    if (both > 0) { out.dualWieldSpeedMult = 1 + TUNING.hitMods.dualwieldPerPoint * both; }
     var held = perks(s);
     for (var i = 0; i < held.length; i++) {
       var m = own(TUNING.hitMods, held[i]) ? TUNING.hitMods[held[i]] : null;
@@ -2754,7 +2746,7 @@
     teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
-    creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
+    creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, hitModsOf: hitModsOf, summonLengthOf: summonLengthOf, spellLengthOf: spellLengthOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,

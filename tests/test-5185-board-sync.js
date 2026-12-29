@@ -78,6 +78,14 @@ yes('an open engine fork pull request naming it makes it In Progress',
     st({}, [pr(3, { repo: FORK, body: 'Refs ThornswoodRP/Thornswood#10' })]) === 'In Progress');
 yes('  but a merged fork pull request\'s test task is not this repository\'s Done',
     st({}, [pr(3, { repo: FORK, state: 'closed', merged: true, body: 'Refs ThornswoodRP/Thornswood#10\nTest task for #10: x' })]) === 'Todo');
+const fixed = at => pr(1, { state: 'closed', merged: true, mergedAt: at, body: 'Refs #10\n\nTest task for #10: Forge works' });
+const again = '2026-12-20T18:05:11Z';
+yes('an issue opened again after its fix merged is not Merged by that fix (#10767)',
+    st({ reopened: again }, [fixed('2026-12-10T15:54:00Z')]) === 'Todo' && st({ reopened: again, labels: ['claimed: Claude'] }, [fixed('2026-12-10T15:54:00Z')]) === 'In Progress');
+yes('  a fix merged after that makes it Merged', st({ reopened: again }, [fixed('2026-12-10T15:54:00Z'), Object.assign(fixed('2026-12-23T10:33:00Z'), { number: 2 })]) === 'Merged');
+yes('  the last opening counts, and the workflows\' own does not (a box step with no output yet)',
+    S.reopenedAt([{ event: 'reopened', created_at: again, actor: { login: 'EvilPatrick06' } }, { event: 'closed', created_at: '2026-12-24T18:06:00Z' },
+      { event: 'reopened', created_at: '2026-12-28T17:37:00Z', actor: { login: 'thornswood-bramble[bot]' } }, { event: 'reopened', created_at: '2026-12-28T18:00:00Z', actor: { login: 'github-actions[bot]' } }]) === '2026-12-28T17:37:00Z' && S.reopenedAt([]) === '');
 yes('it says why', /pull request #1 names it and is open/.test(S.statusFor({ repo: HERE, number: 10, state: 'open', labels: [] }, [pr(1)]).why));
 
 yes('an order: label asks for its number, a decimal too', S.orderFor(['area: bot', 'order: 52.5']).order === 52.5 && S.orderFor([]).order === null);
@@ -232,6 +240,12 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
     issues: { 10: issue(10) }, timelines: { 10: [xref(56)] },
   });
   yes('a merged pull request with its test task: Merged', fieldWrite(r.writes, 10).body.fields[0].value === 's2');
+
+  r = await go(['--issues', '10'], { issues: { 10: issue(10) }, timelines: { 10: [
+    xref(56, { state: 'closed', body: 'Refs #10\n\nTest task for #10: Forge works', pull_request: { merged_at: '2026-12-10T15:54:00Z' } }),
+    { event: 'reopened', created_at: '2026-12-20T18:05:11Z', actor: { login: 'EvilPatrick06' } },
+  ] } });
+  yes('  and once somebody opened the issue again after that merge: Todo (#10767)', fieldWrite(r.writes, 10).body.fields[0].value === 's0');
 
   // #7313: PR #7009 named #2351, a deleted issue, and its board run went red.
   r = await go(['--pull', '57'], {

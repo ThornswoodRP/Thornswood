@@ -42,7 +42,7 @@
       w.asks.length ? K.table(['When', 'To', 'Item', {end: true, words: 'How many'}, 'Reason', 'Asked by', {end: true, words: ''}], w.asks.map(function (a) {
         return [K.day(a.at), a.name, a.item, K.number(a.count), el('span', 'dim', a.why), a.by, !council ? '' : a.here
           ? [K.press('Yes', function () { me.send('yes', {id: a.id}); }, 'primary'), K.press('No', function () { me.send('no', {id: a.id}); }, 'bad')]
-          : [el('span', 'faint', 'not in the world '), K.press('No', function () { me.send('no', {id: a.id}); }, 'bad')]];
+          : [el('span', 'faint', 'Not in the world '), K.press('No', function () { me.send('no', {id: a.id}); }, 'bad')]];
       })) : K.none('Nothing waits'),
       K.line(el('span', 'dim', 'A gift needs a Council yes over'), council ? me.field('limit', 'Limit', 80) : K.number(w.limit), el('span', 'dim', 'gold'), council ? K.press('Save', function () {
         var n = Number(me.typed.limit);

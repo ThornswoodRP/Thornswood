@@ -251,6 +251,8 @@ function needsRig() {
   const store = {};
   const g = {};
   const fake = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       if (key === 'worldOrCellDesc') { return refs[id] ? refs[id].worldOrCellDesc : ''; }
@@ -268,6 +270,8 @@ function needsRig() {
 
 function boot(needs) {
   const mp = standInEngine({
+    // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
+    getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -509,7 +513,7 @@ function up(p) { return rest(p, 'up'); }
   press(HULDA, INN_BED);
   const lay = rest(HULDA, 'bed');
   yes('H1 the holder lies down in her own bed: 80', restingOf(HULDA) === 'bed' && /rest/i.test(lay));
-  yes('H1 getting out of a bed says so', up(HULDA) === 'You get up.' && restingOf(HULDA) === '');
+  yes('H1 getting out of a bed ends the rest and says nothing', up(HULDA) === '' && restingOf(HULDA) === '');
   rest(HULDA, 'inn');
   yes('H1 /rest inn in her own bed is still her own bed', restingOf(HULDA) === 'bed');
   up(HULDA);
@@ -816,9 +820,9 @@ function up(p) { return rest(p, 'up'); }
   const night = claims([{ name: 'The Bannered Mare', mine: true, b: INN, sleep: [{ pid: 303, name: 'Bob' }] }]);
   m.press('Stop');
   yes('Y1 Claims names tonight\'s guest, and Stop sends /sleephere stop with the profile and the building',
-      /May sleep hereBobStop/.test(night) && m.lines[m.lines.length - 1] === '/sleephere stop 303 ' + INN);
+      /May Sleep HereBobStop/.test(night) && m.lines[m.lines.length - 1] === '/sleephere stop 303 ' + INN);
   const empty = claims([{ name: 'Honeyside', mine: true, b: HOME, sleep: [] }]);
-  yes('Y2 with nobody tonight it says so, with no Stop', /May sleep herenobody else/.test(empty) && !m.button('Stop'));
+  yes('Y2 with nobody tonight it says so, with no Stop', /May Sleep HereNobody else/.test(empty) && !m.button('Stop'));
   const pv = liftFrom(charBlock, 'function propertyView(actorId, profileId) {', '  ');
   yes('Y3 the character block\'s property page is in the gamemode', !!pv);
   if (pv) {

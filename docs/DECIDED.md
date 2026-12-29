@@ -12,6 +12,7 @@ link, and the old line goes.
 ## Contents
 
 - [The world is run by people](#the-world-is-run-by-people)
+- [Combat](#combat)
 - [Items and coin](#items-and-coin)
 - [Dungeons](#dungeons)
 - [Buttons, not commands](#buttons-not-commands)
@@ -157,6 +158,11 @@ link, and the old line goes.
 - **Only a Guard of a hold pins a wanted poster on its board, in the hold's
   name.** (q-ui-wanted-poster) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **A board's posts are read only at that hold's own board. Staff alone read
+  and post on every board from anywhere, on their own page, and go to a board from
+  there; a board is moved at the board, by staff and its Court. A job taken off
+  a board is on Quests in the Esc menu.** 28 Dec 2026,
+  [#10715](https://github.com/ThornswoodRP/Thornswood/issues/10715).
 - **Anybody can ask for a haul at a board; the Trading Company carries it.**
   (q-ui-haul-who) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
@@ -186,8 +192,80 @@ link, and the old line goes.
   Patrick's answer on the report page,
   [#6482](https://github.com/ThornswoodRP/Thornswood/issues/6482).
 
+## Combat
+
+[Combat](systems/combat.md) has the numbers.
+
+- **Worn armour counts about three times as much for a person** as Skyrim's
+  own numbers say, and still stops 80% at the most. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **A hit does the same to a person as to an enemy.** 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Each kind of weapon has one strength.** A sword hits critically more
+  often, a mace or a warhammer ignores a quarter of the armour, an axe leaves
+  enemies bleeding, and a dagger stays the sneak attack's weapon. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Only a strong hit leaves you bleeding**, one that takes a fifth of your
+  health, and a cut nobody sees to slows by itself after 30 seconds. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **A bash staggers anything up to a bear, and a power attack does one time in
+  three**, on people too. Giants, mammoths, dragons and bosses only stagger
+  from Break and Wreck. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **A block raised at the last moment is a perfect block**, for every
+  profession, with a shield or a weapon: it stops everything, costs no stamina
+  and staggers a normal enemy. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **An ordinary swing takes a little stamina**, and with none left you still
+  swing, for half. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **There is no dodge.** You block, step back or stagger them. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **An enemy a Bulwark hits stays on them** for a few seconds, whoever else
+  hits it. Enemies only, never people. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Helping in a kill counts.** Whoever hit it, or whose block it hit, in the
+  last minute shares it, both halves of the Warrior alike. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Enemies fight by tier.** Plain swings and now and then a shield at tier 1
+  and in the open world, power attacks at 2 and 3, bashes from 4 up. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Giants and mammoths throw you down, bears and a troll's heavy swing
+  stagger you**, unless you block or use Plant. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **An enemy that is attacked brings those who can hear it**, never a whole
+  camp. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Enemies who are losing run. Nobody kneels or gives up.** 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **An enemy that can't reach you gets out of sight** until it can. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **You can lose an enemy.** Out of its sight for a while, it searches where
+  it last saw you and then goes back. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Enemies leave somebody who is down alone.** 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **There is no button to give up in a fight.** Emotes and words do that. 27
+  Dec 2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **There is no friendly fight or duel.** Fights are real. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **A last blow by a person's fist knocks out.** You lie still for 30 seconds
+  and get up by yourself, with no temple and no question for staff. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **Whoever leaves in the middle of a fight with a person stays for a
+  minute**, a crash too, and staff can read who left and from which fight. 27
+  Dec 2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **People in your own party are hurt in full.** Watch where you swing. 27 Dec
+  2026, [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+- **There is no page of fights for staff.** People can send a recording of
+  their own. 27 Dec 2026,
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
+
 ## Items and coin
 
+- **An enchanted weapon runs out by Skyrim's own numbers, and anybody fills it
+  again** with a filled soul gem from their pack. 27 Dec 2026,
+  [#10528](https://github.com/ThornswoodRP/Thornswood/issues/10528).
 - **Every character gets 40 gold once.** Forgotten and deleted characters
   never count against a new one. Remaking characters for gold is against
   the rules. Patrick, 23 Dec 2026,
@@ -409,6 +487,11 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **The chat does not say what somebody can see happen.** A door, a cell or
+  a chest that is locked or unlocked shows it, so no line says it. A line
+  that says why something was refused stays. Patrick: "you can see with your
+  eyes that it is locked or unlocked". 28 Dec 2026,
+  [#10722](https://github.com/ThornswoodRP/Thornswood/issues/10722).
 - **Voice-to-words captions use Build 1.** Patrick chose the speech-to-text
   engine in [#8469](https://github.com/ThornswoodRP/Thornswood/pull/8469)
   and the launcher integration in [#8477](https://github.com/ThornswoodRP/Thornswood/pull/8477),
@@ -457,6 +540,31 @@ link, and the old line goes.
 - **Staff is a gold button at the end of the top row.** It opens one page with
   every staff page on it, and each of those has the list of them down its left
   side. 27 Dec 2026, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Titles, tabs, buttons and row labels are written like a book's title:**
+  Businesses and Factions, Open Now, Take All Back. A state or a value that
+  stands alone starts with a capital: Open, Cooldown 1:35, Nobody, Waiting for
+  a Master. The launcher does the same. Sentences are not, nor what
+  somebody typed, nor the name of a thing. Every page in a list has a small
+  picture beside it. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **The words of the creation menu are as large as the character choice's,** 36
+  percent larger than the Esc menu's, and its boxes and buttons with them.
+  Font size and scale in Settings go on top. 27 Dec 2026, Patrick's answer C on
+  the report page, [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Staff go to a dungeon with a button,** Teleport in Staff, Content,
+  Dungeons, which puts them outside, in front of its door. An admin's buttons
+  there are Open Now, Close Now and Shut Down, which keeps a dungeon closed
+  until staff press Open Now. Open All, Close All and Shut Down All stand over
+  the list; Reopen All lifts what Shut Down All shut and nothing else. A
+  dungeon staff built has the same ones and says Custom Dungeon. 27 Dec 2026,
+  [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Office has one entry for each court, faction and business, and New group
+  after them all.** What somebody may do in one is a tab inside it, never a page
+  of its own beside it: the jail ledger, which is called Jails, is in the hold's
+  court, and the College's page in its faction. 28 Dec 2026,
+  [#10717](https://github.com/ThornswoodRP/Thornswood/issues/10717).
+- **No page says how long something has been locked.** 28 Dec 2026,
+  [#10717](https://github.com/ThornswoodRP/Thornswood/issues/10717).
 
 ## The box
 
@@ -808,6 +916,11 @@ Patrick's answers on his report page. Staff can change the numbers later.
   stops 50 damage, Steadfast 100 and Greater 250, and the spell that breaks
   one staggers whoever held it. 27 Dec 2026,
   [#10535](https://github.com/ThornswoodRP/Thornswood/issues/10535).
+- **An armour spell is three times as strong while you wear no armour,** for
+  every rank: Oakflesh stops 14% of a blow, Stoneflesh 22%, Ironflesh 29%,
+  Ebonyflesh 36% and Dragonhide 80%. With any piece of armour or a shield on
+  it gives its plain number. 28 Dec 2026,
+  [#10703](https://github.com/ThornswoodRP/Thornswood/issues/10703).
 - **A person can be frozen by magic for 3 seconds and is then safe from it for
   30.** On a boss, a giant, a mammoth or a dragon a freeze lasts 1 second and
   stops its swing, and Calm, Fear and Frenzy fail. 27 Dec 2026,
@@ -1294,6 +1407,10 @@ issue where the card did.
   artifacts to prune since #3399; #5872 merges at 38bbf8e.**
   (dec_7YmB3uSHTL_U5OWeWXNHRA) 12 Nov 2026,
   [#4153](https://github.com/ThornswoodRP/Thornswood/issues/4153#issuecomment-6830772787).
+- **Patrick runs the game once on Dev, on a build that carries skymp #515, to
+  write SkyrimPlatform's function list, and the fork's typings are built from
+  that file.** (dec_WP70v7TvmLYFPO8rPWtT-w) 28 Dec 2026,
+  [#10597](https://github.com/ThornswoodRP/Thornswood/issues/10597#issuecomment-8142463935).
 
 ### Deploys and servers
 
@@ -1448,6 +1565,12 @@ issue where the card did.
   Simplify thread already made, pushed as it is, not from a copied pick
   list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
   [#9759](https://github.com/ThornswoodRP/Thornswood/issues/9759#issuecomment-7926899205).
+- **Morthal keeps its smithy when JK's Skyrim goes: Thornswood places
+  Skyrim's own anvil and forge where JK's stood, so Morthal keeps its
+  woodworking bench, charcoal kiln, water bucket and Scrimshaw.** 27 Dec
+  2026, Patrick's page answer A on q-9569-morthal-forge,
+  [#9569](https://github.com/ThornswoodRP/Thornswood/issues/9569).
+
 - **The belt loops that float beside the left hip on Immersive Weapons'
   weapons are fixed by the launcher on each person's own copy, without asking
   the mod's author first; none of the mod's files are handed out.**
@@ -1770,6 +1893,17 @@ issue where the card did.
   back to where they were taken from.**
   (q-9767-realm-sentence) 21 Dec 2026,
   [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
+- **When Falkreath falls, everybody loses their property and storage there,
+  and nothing there can be claimed until it is over.** Each owner gets a
+  notice that says to speak with staff to reclaim what they had and lists the
+  items that were in their storage, and their free property and storage claims
+  come back to them. It is the same in every city an event takes, every
+  time. (q-10494-falk-3-homes, q-10494-falk-9-cities) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **When a character dies for good, what they carried stays where they fell,
+  and their home is free at once,** with everything in it for whoever comes
+  first. (q-10494-falk-8-belongings) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
 
 ## Kept, after being asked
 

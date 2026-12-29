@@ -389,7 +389,7 @@ door(null);
 // ------------------------------------------------------------ the front plugin
 {
   const fa = front.indexOf('  const PASS_FILE = ');
-  const fb = front.indexOf('  }));', fa);
+  const fb = front.indexOf('  }));', front.indexOf("  sp.on('update', guard('joinpass', ", fa));
   yes('the front plugin\'s join pass sender is where this expects it', fa > 0 && fb > fa);
   const block = front.slice(fa, fb + 6);
   const f = { sent: [], logged: [], file: '', now: T0, handler: null };
@@ -404,6 +404,10 @@ door(null);
   const ra = front.indexOf('  function backgroundReader(paths) {');
   const rb = front.indexOf('\n  }\n', ra);
   yes('backgroundReader is in the front plugin', ra > 0 && rb > ra);
+  // Which connection the game is on (#10720); test-10720-reconnect-pass.js runs that.
+  const ca = front.indexOf('  function connectionInStorage() {');
+  const cb = front.indexOf('\n  }\n', ca);
+  yes('connectionInStorage is in the front plugin', ca > 0 && cb > ca);
   const queued = [];
   const readFileInBackground = function (p, cb) {
     const text = p === 'Data/Platform/thornswood-pass.txt' ? f.file
@@ -423,6 +427,7 @@ door(null);
   vm.createContext(box);
   vm.runInContext(front.slice(ra, rb + 4), box);
   vm.runInContext(front.slice(pa, pb + 4), box);
+  vm.runInContext(front.slice(ca, cb + 4), box);
   vm.runInContext(block, box, { filename: 'thornswood-front.js (join pass)' });
   yes('it runs on update', typeof f.handler === 'function');
   f.round = function () {

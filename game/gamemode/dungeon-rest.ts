@@ -246,8 +246,9 @@
       Object.keys(doc.places).forEach(function (k) {
         if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
       });
-      // ONCE, the first start after 27 Dec 2026: the file has no list of what is shut down yet. Out in the next release.
+      // ONE-TIME #10723: at the first start after 27 Dec 2026 the file has no list of what is shut down yet. Main has not run it yet.
       if (doc.shut === undefined) { doc.shut = []; doc.allShut = null; }
+      // END ONE-TIME #10723
       var keys = function (list) { return Array.isArray(list) && list.every(function (k) { return typeof k === 'string' && k; }); };
       if (!keys(doc.shut) || doc.allShut !== null && !(doc.allShut && keys(doc.allShut.open))) throw new Error('its list of what is shut down does not read');
       places = doc.places;
@@ -576,8 +577,10 @@
     read no place opens again, so there they stand up by their own time.
   */
   function holdsDown(actorId) {
-    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null;
-    return !!place && !place.waking && !builtRuns(place);
+    var room = ok ? roomOfFighter(actorId) : '', place = room ? placeFor(room) : null, l = g.__thornswoodLegends;
+    if (!place || place.waking || builtRuns(place)) return false;
+    // A Legend with more than one clear fills again by itself (legends.ts, #9577).
+    return !(l && l.isFilling && l.isFilling(room));
   }
   /* One that fights and is gone until its place opens, switched off or fallen: guild work that names it may be taken, and waits (kill-contracts.js). */
   function isAway(id) {

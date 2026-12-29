@@ -23,8 +23,8 @@ const jails = [
   ['dawnstar', 'eb440:Skyrim.esm', 'ec564:Skyrim.esm'],
   ['falkreath', 'ef324:Skyrim.esm', 'ef434:Skyrim.esm']
 ];
-const EMBASSY = 'e48e:The Great City of Solitude.esp';
-const EMBASSY_DOOR = 'e5c9:The Great City of Solitude.esp';
+const EMBASSY = '16a06:Skyrim.esm';
+const EMBASSY_DOOR = '37f40:Skyrim.esm';
 let passed = 0, failed = 0;
 function yes(name, ok) {
   console.log((ok ? 'PASS ' : 'FAIL ') + name);

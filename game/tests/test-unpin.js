@@ -192,6 +192,8 @@ function boot(dir, eng) {
     'var dropbox = loadPart(\'dropbox\', {});',
     'var rideJourneys = loadPart(\'rideJourneys\', {});',
     'var givenNames = {}, lockCuts = {};',
+    // What a fallen city took (#10494): nothing, here.
+    'var lostBook = { seq: 0, falls: {}, rows: [] };',
     'var funds = loadPart(\'funds\', {});',
     'var notices = loadPart(\'notices\', {});',
     'var boards = loadPart(\'boards\', { whiterun: { where: \'Whiterun\' }, riften: { where: \'Riften\' } });',
@@ -200,7 +202,6 @@ function boot(dir, eng) {
     'var JOB_FEE = ' + JOB_FEE + ';',
     'var POST_TITLE_CHARS = ' + TITLE_CHARS + ';',
     'var POST_BODY_CHARS = ' + BODY_CHARS + ';',
-    'var boardReads = {};',
     /  var WALL_ROWS = \d+;/.exec(prop)[0],
     // The register's one-shot marks (#502), which save() writes with the rest.
     'var steps = loadPart(\'steps\', {});',

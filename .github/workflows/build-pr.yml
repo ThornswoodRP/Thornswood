@@ -1081,6 +1081,15 @@ jobs:
           & python tests/test-6712-cell-flags.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the plugin places reader
+        shell: pwsh
+        run: |
+          # Issue #10801: scripts/dev/List-PluginPlaces.py, which says what a
+          # mod's plugin places before it is published, read against a small
+          # plugin it builds.
+          & python tests/test-10801-plugin-places.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check the model node reader
         shell: pwsh
         run: |
