@@ -63,6 +63,8 @@ fs.writeFileSync(path.join(own, 'gamemode.js'), fs.readFileSync(GM, 'utf8').repl
 
 const w = standIn.world({ name: 'outdoor-camps', gm: path.join(own, 'gamemode.js'), settings: { thornswoodAdmins: [1101] } });
 const MIN = 60 * 1000, WORLD = '3c:Skyrim.esm';
+// The two times a camp turns by. Each wait runs the whole server's clock, so it is these and little more.
+const COOLDOWN = TIERS.rest.restMinutes * MIN, ACTIVE = TIERS.rest.activeMinutes * MIN;
 const text = function (s) { return Array.from(Buffer.from(s + '\0', 'latin1')); };
 Object.values(DOC.kinds).forEach(function (k) { k.base.forEach(function (b) { w.record(b, 'NPC_', { editorId: 'Enc' + b.split(':')[0], fields: [{ type: 'EDID', data: text('EncBandit' + b.split(':')[0]) }] }); }); });
 ['20671:Skyrim.esm', '20670:Skyrim.esm', '3ac21:Skyrim.esm'].forEach(function (d, i) {
@@ -225,8 +227,8 @@ yes('F3 and Bob, who fought, may search them', search(BOB, bodies[1]) === '');
 go(CID, west(GORGE, 118 * 70));
 yes('F4 Cid comes: no panel', panel(CID).open !== true);
 yes('F5 and nothing on a body', search(CID, bodies[2]) === null);
-w.run(80 * MIN);
-yes('F6 80 minutes on, with Ann and Bob there: nobody has stood up, and it has not turned', bodies.every(function (id) { return w.row(id).isDead; }) && !R().isActive(endOf(GORGE)));
+w.run(COOLDOWN + 5 * MIN);
+yes('F6 its cooldown over, with Ann and Bob there: nobody has stood up, and it has not turned', bodies.every(function (id) { return w.row(id).isDead; }) && !R().isActive(endOf(GORGE)));
 
 // ----------------------------------------------------------------- G --
 go(ANN, FAR);
@@ -248,8 +250,8 @@ w.run(16000);
 go(CID, west(GORGE, 118 * 70));
 w.run(16000);
 const had = left();
-w.run(3 * 60 * MIN);
-yes('H1 three hours beside it without a fight: active, its clock where it was, not visited', R().isActive(endOf(GORGE)) && left() === had && R().state(endOf(GORGE)).visited === false);
+w.run(ACTIVE + 5 * MIN);
+yes('H1 longer beside it than it stays active, without a fight: active, its clock where it was, not visited', R().isActive(endOf(GORGE)) && left() === had && R().state(endOf(GORGE)).visited === false);
 go(CID, FAR);
 w.run(20000);
 yes('H2 gone again: still active, and every tier on offer', R().isActive(endOf(GORGE)) && C().offered(endOf(GORGE)).join() === '1,2,3');
@@ -378,8 +380,8 @@ ask('/staffworld dungeons view');
 yes('K10 Close All closes and empties them (' + [opened(), standing()] + ')', opened() === 0 && standing() === 0);
 ask('/staffworld dungeons shut ' + wire(gorge));
 yes('K11 a camp is shut down (' + answer.said + ')', answer.ok && rowOf(GORGE).shut === true);
-w.run(6 * 60 * MIN);
-yes('K12 and stays empty whoever is at it, over its turn', on(GORGE).length === 0 && !R().isActive(gorge));
+w.run(COOLDOWN + 5 * MIN);
+yes('K12 and stays empty whoever is at it, its cooldown over', on(GORGE).length === 0 && !R().isActive(gorge));
 go(ANN, west(GORGE, 100 * 70));
 yes('K13 with no panel', !panel(ANN).open);
 yes('K14 the server restarts', w.restart().loaded);
