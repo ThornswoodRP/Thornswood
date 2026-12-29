@@ -347,6 +347,21 @@ function Get-UnsentCount([string]$root, [string]$branch, $pulls) {
     return $least
 }
 
+# Git for Windows takes a worktree away but for its junctions (a node_modules
+# that leads to another checkout's) and the folders they stand in, and ends
+# well (#10393). This takes those: each link itself, never what it leads to,
+# and each folder that is then empty. Returns how many other files it found,
+# which stay.
+function Remove-LinkLeftover([string]$folder) {
+    $files = 0
+    foreach ($e in @(Get-ChildItem -LiteralPath $folder -Force)) {
+        if (@('Junction', 'SymbolicLink') -contains $e.LinkType) { $e.Delete(); continue }
+        if ($e.PSIsContainer) { $files += Remove-LinkLeftover $e.FullName } else { $files++ }
+    }
+    if (-not $files) { [IO.Directory]::Delete($folder, $false) }
+    return $files
+}
+
 # Removes, in one clone, each worktree whose branch's pull request merged or
 # was closed (finished) and that GitHub no longer has (not in live), with
 # nothing changed or untracked in it and unchanged for quietDays (a lane may
@@ -399,6 +414,12 @@ function Remove-FinishedWork([string]$root, [hashtable]$finished, [hashtable]$li
         try { Invoke-Git $root @('worktree', 'remove', $t.path) | Out-Null }
         catch { $kept[$b] = $true; $refused.Add(('{0}: git would not remove it: {1}' -f (Get-ShownPath $root $t.path), $_.Exception.Message)); continue }
         $removed.Add(('worktree {0} on {1}' -f (Get-ShownPath $root $t.path), $b))
+        if (Test-Path -LiteralPath $t.path) {
+            try {
+                $files = Remove-LinkLeftover $t.path
+                if ($files) { $refused.Add(('{0}: git removed the worktree and left {1} file(s) in its folder' -f (Get-ShownPath $root $t.path), $files)) }
+            } catch { $refused.Add(('{0}: git removed the worktree, but not all of its folder: {1}' -f (Get-ShownPath $root $t.path), $_.Exception.Message)) }
+        }
     }
     Invoke-Git $root @('worktree', 'prune') | Out-Null
     foreach ($b in @(Invoke-Git $root @('for-each-ref', '--format=%(refname:short)', 'refs/heads') | Where-Object { $_ })) {
