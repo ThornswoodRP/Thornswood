@@ -2,7 +2,7 @@
 /*
   THE DRAGON CLAWS PEOPLE TAKE WHERE THEY LIE (#8492).
 
-  A claw door opens only for somebody carrying its claw (dungeon-puzzles.ts).
+  A claw door opens only for somebody carrying its claw.
   In Skyrim each claw lies loose near its door. The last plugin switches off
   every loose item in the world (#3077), the claws with them, so seven claw
   doors had no key: Valthume's, Korvanjund's, Dead Men's Respite's, Reachwater
@@ -28,7 +28,8 @@
   A gate that a claw has opened stays open, after a restart too: the engine
   saves what a gate's own script holds, and the gate stands open again when
   somebody comes near. So the server keeps beside it, on the pedestal, that its
-  gate was opened. Activating the gate again would shut it: Forelhost's poles
+  gate was opened, until the dungeon rests and its puzzles are put back
+  (dungeon-rest.ts). Activating the gate again would shut it: Forelhost's poles
   turn round with every activation. The gate opens at the first press of
   anybody who has the claw, not only the press that gives it.
 
@@ -100,9 +101,9 @@
     or in a tier copy the thing of the same base at the same spot, since a
     copy is the same rooms with the same things at the same spots. 0 for none.
   */
-  function inRoom(clawRef, desc) {
-    var R = g.__thornswoodPuzzles.records;
-    var id = idOf(desc), cell = mp.get(clawRef, 'worldOrCellDesc');
+  function inRoom(clawRef, desc) { return inCell(mp.get(clawRef, 'worldOrCellDesc'), desc); }
+  function inCell(cell, desc) {
+    var R = g.__thornswoodPlacedScripts, id = idOf(desc);
     if (mp.get(id, 'worldOrCellDesc') === cell) { return id; }
     var at = mp.get(id, 'pos'), base = R.globalOf(R.lookup(id), R.u32(R.fieldsOf(R.lookup(id), 'NAME')[0], 0));
     var near = mp.getNeighborsByPosition(cell, at) || [];
@@ -152,7 +153,20 @@
     return true;
   }
 
-  g.__thornswoodClaws = { pressed: pressed, spots: spots, stand: stand };
+  /* These rooms' gates stand as Skyrim places them again (dungeon-rest.ts), so their claws open them again. */
+  function roomsBack(rooms) {
+    Object.keys(DRAGON_CLAWS).forEach(function (key) {
+      var row = DRAGON_CLAWS[key];
+      if (!row.gate) { return; }
+      [{ cell: row.cell }].concat(copiesOf(row)).forEach(function (room) {
+        if (rooms.indexOf(room.cell.toLowerCase()) < 0) { return; }
+        var pedestal = inCell(room.cell, row.pedestal);
+        if (pedestal && mp.get(pedestal, OPENED) === true) { mp.set(pedestal, OPENED, false); }
+      });
+    });
+  }
+
+  g.__thornswoodClaws = { pressed: pressed, spots: spots, stand: stand, roomsBack: roomsBack };
   stand();
 })();
 // ==== end thornswood dragon claws ====

@@ -341,6 +341,15 @@ function runRefresh(refreshSrc, privDir, FILE, sent, notes) {
         Array.isArray(got.profiles) && got.profiles.indexOf(PROFILE) >= 0);
     yes('the door says the list was refreshed', notes.some((n) => n.indexOf('list refreshed from the site') === 0));
 
+    // The same list again: written again, and nothing said of it (#10742).
+    const at = got.at, before2 = notes.length;
+    runRefresh(grabRefresh(), priv, FILE, sent, notes);
+    for (let i = 0; i < 50; i++) {
+      try { if (JSON.parse(fs.readFileSync(FILE, 'utf8')).at !== at) break; } catch (e) { /* being written */ }
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
+    yes('the same list again is read and not said again', JSON.parse(fs.readFileSync(FILE, 'utf8')).at !== at && notes.length === before2);
+
     // ==== nothing left ===========================================================
     console.log('');
     yes('no request tried to leave this machine', readOutbound().indexOf('OUTBOUND') < 0);

@@ -62,7 +62,7 @@ function rig() {
     __thornswoodPassHeld: (pid) => pid === w.passHeld,
     __thornswoodStaff: { record: (...a) => w.staff.push(a) }, __thornswoodPlaceName: () => 'Whiterun',
     __thornswoodCharacter: { stateOf: (id) => ({ prof: 'warrior', half: w.half[id] || 'berserker' }) },
-    __thornswoodPerks: { kindOf: (id) => id === BOW ? 'bow' : 'melee', animOf: (id) => ({ [FISTS]: 0, [SWORD]: 1, [AXE]: 6, [BOW]: 7 })[id] ?? -1, holds: (id, k) => !!w.holds[id + k], fired() {} },
+    __thornswoodPerks: { kindOf: (id) => id === BOW ? 'bow' : 'melee', animOf: (id) => ({ [FISTS]: 0, [SWORD]: 1, [AXE]: 6, [BOW]: 7 })[id] ?? -1, holds: (id, k) => !!w.holds[id + k], fired() {}, overloads: (by, source) => source === FIREBOLT && !!w.holds[by + 'overload'] },
     __thornswoodHurt: { weaponKind: (id) => id === AXE ? 'axe' : 'blade', limbsOf: () => ({}), read: () => ({}) },
     __thornswoodDungeonLoot: { isBoss: (id) => !!w.boss[id] },
     __thornswoodNpcHold: { hit: (npc, who) => w.held.push([npc, who]) }
@@ -80,6 +80,22 @@ function rig() {
   w.later = (ms) => { w.now += ms; };
   w.logs = () => w.told.filter((t) => t[0] === 'LOG');
   return w;
+}
+
+// ------------------------------------------------------------- Overload --
+{
+  const w = rig();
+  w.strike(FOE, ME, FIREBOLT, { spell: true });
+  yes('a spell by itself staggers nobody', w.staggers.length === 0);
+  w.holds[ME + 'overload'] = true;
+  w.strike(FOE, ME, FIREBOLT, { spell: true, damage: 100 });
+  yes('nor does one that kills', w.staggers.length === 0);
+  w.strike(FOE, ME, FIREBOLT, { spell: true, damage: 0, stopped: 10 });
+  yes('nor one a ward stopped', w.staggers.length === 0);
+  w.strike(FOE, ME, FIREBOLT, { spell: true });
+  yes('with Overload it staggers whoever it hits', w.staggers[0] === FOE);
+  w.strike(FOE, ME, FIREBOLT, { spell: true });
+  yes('and not again within the four seconds a body gets', w.staggers.length === 0);
 }
 
 // ------------------------------------------------------------- staggers --

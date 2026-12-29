@@ -74,9 +74,9 @@ try {
     fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, text);
   };
-  const rows = (text, day) => [text, text.replace(/\n/g, '\r\n')].map(x => ({ sha256: sha(x), changed: day }));
+  const rows = (text, day) => [{ sha256: sha(text), changed: day }];
   const versions = list => JSON.stringify({ pages: { privacy: list } }, null, 2) + '\n';
-  const has = (list, text, day) => [text, text.replace(/\n/g, '\r\n')].every(x => list.some(row => row.sha256 === sha(x) && row.changed === day));
+  const has = (list, text, day) => list.some(row => row.sha256 === sha(text) && row.changed === day);
 
   // Before #8195: a page with its day written by hand, and its rows.
   const old = '# Privacy\n\nLast changed: 15 November 2026.\n\nOld wording.\n';

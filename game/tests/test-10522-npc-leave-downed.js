@@ -54,21 +54,21 @@ if (pieces.every(Boolean)) {
   const npc = { cell: 0x3c, pos: [0, 0, 0] };
   const person = (extra) => Object.assign({ isHuman: true, isConnected: true, isDead: false, isDisabled: false,
     cellOrWorld: 0x3c, pos: [100, 0, 0] }, extra);
-  yes('a person standing beside the NPC is not a lost target', lostTarget(npc, person({ isDown: false }), withinHome, true) === '');
+  yes('a person standing beside the NPC is not a lost target', lostTarget(npc, person({ isDown: false }), withinHome, true) === false);
   yes('a person who is down is (the fault on Main on 24 Dec)',
-      lostTarget(npc, person({ isDown: true }), withinHome, true) === 'the target is down');
-  yes('a dead target is still named as dead first',
-      lostTarget(npc, person({ isDown: true, isDead: true }), withinHome, true) === 'the target died');
+      lostTarget(npc, person({ isDown: true }), withinHome, true) === true);
+  yes('a dead target is lost too',
+      lostTarget(npc, person({ isDown: false, isDead: true }), withinHome, true) === true);
   yes('the down is read only of people: an NPC state carrying the word changes nothing',
-      lostTarget(npc, person({ isHuman: false, isDown: true }), withinHome, false) === '');
+      lostTarget(npc, person({ isHuman: false, isDown: true }), withinHome, false) === false);
 }
 
 yes('the person list each second marks who is down',
     /if\(validState\(s\) && !s\.isDead && !s\.isDisabled\) \{s\.isDown=downOf\(id\);next\.set\(id,s\);\}/.test(source));
 yes('the live read before each step of a fight marks it too, so a fresh down ends the fight that step',
-    /const live=nativeCall\('getNpcAIState',target\);\n\s*if\(validState\(live\) && live\.isHuman\) live\.isDown=downOf\(target\);\n\s*why=!validState\(live\) \? 'its state did not read' : lostTarget\(a,live,room,true\);/.test(source));
+    /const live=nativeCall\('getNpcAIState',target\);\n\s*if\(validState\(live\) && live\.isHuman\) live\.isDown=downOf\(target\);\n\s*if\(!validState\(live\) \|\| lostTarget\(a,live,room,true\) \|\|/.test(source));
 yes('and the search for a new target passes a downed person by',
-    /if\(d<best && !h\.isDown && hostile\(s,h,d\)\) \{target=id;targetState=h;best=d;\}/.test(source));
+    /if\(d<best && !h\.isDown && hostile\(s,h,d\) && !spares\(a,id\)\) \{target=id;targetState=h;best=d;\}/.test(source));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

@@ -1323,7 +1323,7 @@ def main():
                 tops={b'WRLD', b'CELL'})
         named, off, seen_doors, seen_swaps, seen_seams = [], 0, set(), set(), set()
         seen_wreckage = set()
-        other_live = set(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
+        other_live = set(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw')
                          if lo_doc.get(key))
         seen_live = set()
         gate_off = lo_doc.get('ysgramorGateOff')
@@ -1534,6 +1534,7 @@ def main():
         space = r['space']
         mine = thing('the %s at %s' % (kind['name'], s['where']), 'another station (#2553)', outline, z - 40, z + 300,
                      True)
+        mine['at'] = (x, y)
         taken.setdefault(space, []).append(mine)
         placed[site] = {'pos': (x, y, z), 'rot': (0.0, 0.0, a), 'space': space, 'thing': mine,
                         'base': (KINDS[s['kind']].get('plugin', CONTENT).lower(), KINDS[s['kind']]['base']),
@@ -1761,6 +1762,11 @@ def water_class(cell_desc, world_desc):
 
 # A well this close to one that already has its bucket shares that bucket.
 WELL_SHARED = 300.0
+# No two stations stand closer than this, centre to centre, in one space, but
+# a writing desk at its own study desk (#2553 C1). Two hives of neighbouring
+# farms took plots 207 units apart in Rorikstead once the JK's Skyrim plots
+# they stood by left with that mod (#10781).
+STATION_APART = 300.0
 # The well bases, by editor id: game/data/wells.json's.
 WELL_BASES = set(json.load(io.open(os.path.join(ROOT, 'game', 'data', 'wells.json'), encoding='utf-8'))['wells'])
 
@@ -1962,6 +1968,9 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
                                 (bx + BOARD_ROOM, by + BOARD_ROOM), (bx - BOARD_ROOM, by + BOARD_ROOM)],
                                -1e9, 1e9, True))
     stuff += taken.get(space, [])
+    # Where the stations already chosen here stand (taken_but leaves out the
+    # study desk a writing desk is set at).
+    others = [t['at'] for t in taken.get(space, []) if 'at' in t]
     water = None
     if space[0] == 'world':
         water = scan.cellinfo.get((b'WRLD', space[1]), {}).get('water')
@@ -1994,6 +2003,9 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
         if s['kind'] == 'kiln' and any(math.hypot(v['pos'][0] - x, v['pos'][1] - y) < KILN_FROM_BENCH
                                       for v in benches.values()):
             say_no('within 1,000 units of a woodworking bench')
+            continue
+        if any(math.hypot(px - x, py - y) < STATION_APART for px, py in others):
+            say_no('within 300 units of another station')
             continue
         if space[0] == 'world':
             ck = cell_at(world, space[1], x, y)

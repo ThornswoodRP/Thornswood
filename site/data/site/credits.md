@@ -66,10 +66,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`d727b599`](https://github.com/ThornswoodRP/skymp/tree/d727b599f4ca53ac3f3763f5fb2975fa47ff581c).
+[`a6c608bd`](https://github.com/ThornswoodRP/skymp/tree/a6c608bd1de8643d4f1cffa366681538ce6955a6).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...d727b599)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...a6c608bd)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -192,7 +192,7 @@ Avalonia draws through on Windows, under the BSD licence; MicroCom, by
 Nikita Tsukanov, under the MIT licence; and Velopack 1.2.161, by Velopack Ltd,
 Caelan Sayler and Kevin Bost, which installs and updates it, under the MIT
 licence. Their licences are at the bottom of this page, and their sources are
-on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `8e0f8ed2`,
+on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `70751fcf`,
 [Avalonia](https://github.com/AvaloniaUI/Avalonia) at commit `f82550b9` and
 [its ANGLE](https://github.com/AvaloniaUI/angle) at commit `1c898059`,
 [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) at commits
@@ -262,7 +262,8 @@ it is for, and nothing else of SkyHUD's comes with it.
 
 **QuickLoot IE's settings**, `Data\SKSE\Plugins\QuickLootIE.json`, are
 QuickLoot IE 4.1.3's own settings file with one line added by Thornswood, so
-its loot menu shows weight and no gold value. QuickLoot IE is released under
+its loot menu shows weight and no gold value, and its own log set to warnings
+and errors only. QuickLoot IE is released under
 the GPL-3.0-or-later, and so is this file.
 
 **TrueHUD**, `Data\SKSE\Plugins\TrueHUD.dll`, is TrueHUD - HUD Additions

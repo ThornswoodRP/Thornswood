@@ -636,9 +636,16 @@
     if (no) { showPrayer(actorId, draft, no); return; }
     draft.choice = 'prayer';
     draft.pending = true;
-    toSite({ id: draft.id, profileId, name: nameOf(actorId), deity: draft.deity, said }, function (ok) {
+    // Somebody who dropped out and died for good may be who it is for (event-crash-prayer.ts).
+    const lost = g.__thornswoodEventPrayer, about = lost ? lost.about(draft.deity, said) : [], name = nameOf(actorId);
+    const row = { id: draft.id, profileId, name, deity: draft.deity, said };
+    if (about.length) row.dropped = about.map(function (r) { return { name: r.who, event: r.event, at: r.droppedAt }; }).slice(0, 20);
+    toSite(row, function (ok) {
       draft.pending = false;
-      if (ok) taken('prayer', profileId, '', Date.now());
+      if (ok) {
+        taken('prayer', profileId, '', Date.now());
+        if (lost) lost.prayed(draft.id, profileId, name, said, about);
+      }
       draft.result = ok ? 'sent' : 'Your prayer could not be saved. Try again.';
       const visits = prayers.get(actorId);
       if (visits && visits.open === draft && visits.get(draft.shrine) === draft) {

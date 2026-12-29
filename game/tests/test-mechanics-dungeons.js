@@ -470,7 +470,14 @@ if (r && r.D) {
     yes('K3 a kill counts', r.run(id).slots[Object.keys(r.run(id).slots).find((k) => r.run(id).slots[k].actorId === spawned[0].actorId)].status === 'defeated');
     yes('Z4 and the zone title moves to 1 of 2', r.zone(OTHER).payload.defeated === 1 && r.zone(OTHER).sequence > seq);
     r.props[spawned[1].actorId + ':isDead'] = true;
+    // What a mage cast there is work at the clear (#10541): asked for once, with who is inside.
+    const down = [];
+    yes('K3b the run is what a cast in its room is noted against', D.runIn(CAVE) === 'run ' + run.id && D.runIn('1:Nowhere.esp') === '');
+    r.box.__thornswoodMagicForOthers = { down: (tier, name, inside) => down.push([tier, name, inside.join()]) };
     D.tick(now += 1000);
+    D.tick(now);
+    yes('K3c its clear is told to the magic block once', JSON.stringify(down) === JSON.stringify([['run ' + run.id, 'Frost Hollow', String(ACTOR[OTHER])]]) && D.runIn(CAVE) === '');
+    delete r.box.__thornswoodMagicForOthers;
     const rewarded = r.run(id);
     yes('K4 the last kill opens each reward once; an unlooted chest delays cooldown',
       ['reward_pending','cooldown'].includes(rewarded.status) && rewarded.grants.length === 1 && rewarded.grants[0].applied && rewarded.grants[0].opened &&
@@ -738,8 +745,8 @@ if (r && r.D) {
 // ------------------------------------------------------------ W: the wiring
 {
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
-  yes('W1 the part is built after the dungeon loot, doors, puzzles, plates and start poses', order.indexOf('dungeons.ts') === order.indexOf('start-poses.ts') + 1 &&
-    order.indexOf('dungeon-loot.ts') < order.indexOf('dungeons.ts'));
+  yes('W1 the part is built after the dungeon loot and doors', order.indexOf('dungeon-loot.ts') < order.indexOf('dungeons.ts') &&
+    order.indexOf('dungeon-entry.ts') < order.indexOf('dungeons.ts'));
   const tp = read('game/gamemode/teleport.ts');
   yes('W2 /dungeons is routed to the block', /if \(word === '\/dungeons'\) \{[\s\S]{0,400}__thornswoodDungeons[\s\S]{0,200}built\.command\(parts, actorId, profileId, toProfile\)/.test(tp));
   const cc = read('game/gamemode/chat-commands.ts');

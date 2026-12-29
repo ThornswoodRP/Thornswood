@@ -81,9 +81,14 @@ const DAY = 86400000;
   for (let i = 0; i < BOOK.MAX_LINES - 2; i++) { BOOK.lay(s, 'whiterun-1', A, { baseId: 0x100 + i, count: 1 }, { gold: 1 }); }
   yes('B4 a stall holds ' + BOOK.MAX_LINES + ' lines, like a trade',
       throws(function () { BOOK.lay(s, 'whiterun-1', A, { baseId: 0x999, count: 1 }, { gold: 1 }); }, /24 lines at most/));
-  const sale = BOOK.sell(s, 'whiterun-1', n, 2);
+  const sale = BOOK.sell(s, 'whiterun-1', n, 2, 'g30');
   yes('B5 a sale takes the pieces off the line and names the price for that many',
       sale.piece.count === 2 && sale.cost.gold === 60 && s.stalls['whiterun-1'].lines[0].count === 1 && BOOK.same(sale.keeper, A));
+  yes('  a sale is made only at the price the buyer was shown, and one at another price takes nothing off (#10652)',
+      throws(function () { BOOK.sell(s, 'whiterun-1', n, 1, 'g5'); }, /price is 30 gold now/) &&
+      throws(function () { BOOK.sell(s, 'whiterun-1', n, 1); }, /price is 30 gold now/) && s.stalls['whiterun-1'].lines[0].count === 1);
+  yes('  a price key names a gold price or a goods price, the form in hex',
+      BOOK.priceKey({ gold: 30 }) === 'g30' && BOOK.priceKey({ goods: { base: INGOT, count: 2, name: 'Iron Ingot' } }) === INGOT.toString(16) + 'x2');
   BOOK.restoreLine(s, 'whiterun-1', sale.line);
   yes('  and a sale that could not finish puts the line back as it was', s.stalls['whiterun-1'].lines[0].count === 3);
   yes('B6 the book is written and read back whole', JSON.stringify(BOOK.openRegister(BOOK.saveRegister(s))) === JSON.stringify(s));
@@ -113,6 +118,9 @@ const DAY = 86400000;
       BOOK.parse(['/stall', 'lay', '12eb7', stackMark({ baseId: SWORD }), '2', 'goods', '5ace4', '2']).price.goods.base === INGOT &&
       !!BOOK.parse(['/stall', 'lay', '12eb7', stackMark({ baseId: SWORD }), '2', 'goods', 'f', '2']).why &&
       !!BOOK.parse(['/stall', 'buy', 'x', '1']).why && !!BOOK.parse(['/stall', 'open', '../x']).why);
+  yes('  a buy carries the price it was shown, and one without it is not read (#10652)',
+      BOOK.parse(['/stall', 'buy', '3', '1', 'g30']).seen === 'g30' && BOOK.parse(['/stall', 'buy', '3', '1', '5ace4x2']).seen === '5ace4x2' &&
+      !!BOOK.parse(['/stall', 'buy', '3', '1']).why && !!BOOK.parse(['/stall', 'buy', '3', '1', '30']).why);
 }
 
 // -------------------------------------------------- the block, over a pretend engine
@@ -299,23 +307,23 @@ const swordLine = r.view.lines.filter(function (l) { return l.what === 'Iron Swo
 r = stall(BOB, ['open', 'whiterun-1']);
 yes('S8 Bob sees the wares and their prices, and that the keeper is here, with no keeper controls',
     r.view.lines.length === 2 && r.view.keeperHere === true && !r.view.mine && !('pack' in r.view) && r.view.packGold === 100);
-r = stall(BOB, ['buy', String(swordLine.n), '1']);
+r = stall(BOB, ['buy', String(swordLine.n), '1', swordLine.key]);
 yes('S9 Bob buys a sword: 30 gold from his pack to hers, the sword to him, one off the line',
     /Bought Iron Sword/.test(r.view.said) && count(BOB, GOLD) === 70 && count(ALICE, GOLD) === 130 && count(BOB, SWORD) === 1 &&
     r.view.lines.filter(function (l) { return l.n === swordLine.n; })[0].count === 1);
 yes('  and she is told in her chat what sold, as a chat line and not the menu page\'s data line (#5473)',
     (said[ALICE.pid] || []).some(function (m) { return /Iron Sword sold for 30 gold/.test(m); }) && dataLines.length === 0);
-r = stall(BOB, ['buy', String(saltLine.n), '1']);
+r = stall(BOB, ['buy', String(saltLine.n), '1', saltLine.key]);
 yes('S10 a goods price he cannot pay is refused, and nothing moves', /do not carry 2 Iron Ingot/.test(r.view.said) &&
     count(BOB, INGOT) === 1 && count(BOB, SALT) === 0);
 refs[BOB.a].inventory.entries.push({ baseId: INGOT, count: 4 });
-r = stall(BOB, ['buy', String(saltLine.n), '2']);
+r = stall(BOB, ['buy', String(saltLine.n), '2', saltLine.key]);
 yes('S11 with the ingots he buys 2 salt for 4 Iron Ingot, and the ingots go to her',
     count(BOB, SALT) === 2 && count(BOB, INGOT) === 1 && count(ALICE, INGOT) === 4 && count(BOB, GOLD) === 70);
-r = stall(BOB, ['buy', String(saltLine.n), '5']);
+r = stall(BOB, ['buy', String(saltLine.n), '5', saltLine.key]);
 yes('  more than is on the stall is refused', /not that many/.test(r.view.said) && count(BOB, SALT) === 2);
 refs[BOB.a].inventory.entries = refs[BOB.a].inventory.entries.map(function (e) { return e.baseId === GOLD ? { baseId: GOLD, count: 10 } : e; });
-r = stall(BOB, ['buy', String(swordLine.n), '1']);
+r = stall(BOB, ['buy', String(swordLine.n), '1', swordLine.key]);
 yes('  more gold than he carries is refused, and nothing moves', /do not carry 30 gold/.test(r.view.said) &&
     count(BOB, GOLD) === 10 && count(ALICE, GOLD) === 130);
 refs[BOB.a].inventory.entries = refs[BOB.a].inventory.entries.map(function (e) { return e.baseId === GOLD ? { baseId: GOLD, count: 70 } : e; });
@@ -324,19 +332,24 @@ refs[BOB.a].inventory.entries = refs[BOB.a].inventory.entries.map(function (e) {
 standAt(ALICE, 'away');
 r = stall(BOB, ['open', 'whiterun-1']);
 yes('S12 with Alice walked away, Bob sees the keeper is away', r.view.keeperHere === false);
-r = stall(BOB, ['buy', String(saltLine.n), '1']);
+r = stall(BOB, ['buy', String(saltLine.n), '1', saltLine.key]);
 yes('  the away keeper is not required; an unaffordable goods price is still refused', /do not carry/.test(r.view.said) && count(BOB, GOLD) === 70 && count(BOB, SWORD) === 1);
 standAt(ALICE, 'stall');
 online = online.filter(function (a) { return a !== ALICE.a; });
-r = stall(BOB, ['buy', String(saltLine.n), '1']);
+r = stall(BOB, ['buy', String(saltLine.n), '1', saltLine.key]);
 yes('  when she is offline an unaffordable price is still refused', /do not carry/.test(r.view.said) && count(BOB, SWORD) === 1);
 online.push(ALICE.a);
-r = stall(ALICE, ['buy', String(swordLine.n), '1']);
+r = stall(ALICE, ['buy', String(swordLine.n), '1', swordLine.key]);
 yes('  and she cannot buy from her own stall', /your own stall/.test(r.view.said));
 
 // ------------------------------------------------------- her prices, her goods
 r = stall(ALICE, ['price', String(swordLine.n), 'goods', w(INGOT), '3']);
 yes('S13 she changes a price to goods', r.view.lines.filter(function (l) { return l.n === swordLine.n; })[0].words === '3 Iron Ingot');
+const g13 = { bob: count(BOB, GOLD), alice: count(ALICE, GOLD), sword: count(BOB, SWORD) };
+r = stall(BOB, ['buy', String(swordLine.n), '1', swordLine.key]);
+yes('  a buy at the price Bob was shown before the change is refused with the new price, and nothing moves (#10652)',
+    /price is 3 Iron Ingot now/.test(r.view.said) && count(BOB, GOLD) === g13.bob && count(ALICE, GOLD) === g13.alice &&
+    count(BOB, SWORD) === g13.sword && r.view.lines.filter(function (l) { return l.n === swordLine.n; })[0].key === INGOT.toString(16) + 'x3');
 r = stall(BOB, ['price', String(swordLine.n), 'gold', '1']);
 yes('  and Bob cannot', /not yours/.test(r.view.said));
 r = stall(ALICE, ['back', String(swordLine.n), '1']);
@@ -422,14 +435,14 @@ stall(ALICE, ['lay', w(SALT), stackMark({ baseId: SALT }), '1', 'gold', '5']);
 const line5 = bookFile().stalls['whiterun-1'].lines[0].n;
 const g0 = { bob: count(BOB, GOLD), alice: count(ALICE, GOLD), salt: count(BOB, SALT) };
 failPack = { id: BOB.a, skip: 0 };
-r = stall(BOB, ['buy', String(line5), '1']);
+r = stall(BOB, ['buy', String(line5), '1', 'g5']);
 failPack = null;
 yes('S24 when the buyer\'s pack is not written, nothing is sold and nothing moves, and the salt is back on its line (#5908)',
     /nothing was bought/.test(r.view.said) && count(BOB, GOLD) === g0.bob && count(ALICE, GOLD) === g0.alice &&
     count(BOB, SALT) === g0.salt && bookFile().stalls['whiterun-1'].lines.length === 1 && bookFile().stalls['whiterun-1'].lines[0].count === 1 &&
     bookFile().debits.length === 0);
 failPack = { id: ALICE.a, skip: 0 };
-r = stall(BOB, ['buy', String(line5), '1']);
+r = stall(BOB, ['buy', String(line5), '1', 'g5']);
 failPack = null;
 yes('S25 when the keeper\'s pack is not written, the sale stands and the price is owed to her in the book, in one place',
     /Bought Salt Pile/.test(r.view.said) && count(BOB, GOLD) === g0.bob - 5 && count(ALICE, GOLD) === g0.alice &&
@@ -449,7 +462,7 @@ const offlineLine = bookFile().stalls['whiterun-1'].lines[0].n;
 const oldGold = count(ALICE, GOLD);
 online = online.filter(a => a !== ALICE.a);
 stall(BOB, ['open', 'whiterun-1']);
-r = stall(BOB, ['buy', String(offlineLine), '1']);
+r = stall(BOB, ['buy', String(offlineLine), '1', 'g5']);
 yes('an offline stall sale goes through and the price remains durably owed', /Bought/.test(r.view.said) && count(ALICE, GOLD) === oldGold && bookFile().owed.length === 1);
 online.push(ALICE.a);
 inDir(function () { ticks.forEach(function (f) { f(); }); });

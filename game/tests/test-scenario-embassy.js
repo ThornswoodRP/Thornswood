@@ -158,7 +158,7 @@ yes('D2 a person off the roll can claim the embassy building (' + say(ALDIS, '/c
     property.holderOf(embassy)?.by === 1001 && !onRoll(ALDIS));
 const rollBeforeEviction = JSON.stringify(roll());
 say(HROKI, '/office hold steward solitude');
-yes('D3 Hroki takes the office of Steward of Haafingar (' + last(HROKI) + ')', /holds Steward of /.test(last(HROKI)));
+yes('D3 Hroki takes the office of Steward of Haafingar ', property.isStewardOf(2000, 'solitude'));
 w.activate(DOOR, HROKI);
 yes('D3 the steward ends the actual claim without changing the roll (' + say(HROKI, '/evict') + ')',
     !property.holderOf(embassy) && JSON.stringify(roll()) === rollBeforeEviction);

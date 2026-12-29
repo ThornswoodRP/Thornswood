@@ -59,6 +59,14 @@ const keep = require('../gamemode-tables/NPC_POPULATION_DATA.json').keep;
 const w = standIn.world({ name: 'staff-dungeons', settings: { thornswoodAdmins: [1101] },
   files: { 'private/dungeon-rest.json': { version: 1, places: { '1382e:skyrim.esm': { active: true, left: 50 * MIN, until: 0, visited: false, lastOut: 0 } } } } });
 const DOOR_REF = w.ref(w.idOf(DOOR), { base: '31897:Skyrim.esm', cell: OUTSIDE, pos: [5000, 5000, 0] });
+// The pedestals of the claws a gate waits for (#8492), which a place's waking sets back.
+const CLAWS = require('fs').readFileSync(require('path').join(__dirname, '..', 'gamemode', 'scripted-activators.ts'), 'utf8')
+  .match(/const DRAGON_CLAWS = (\{[\s\S]*?\n\});/)[1];
+const GATED = Object.values(new Function('return ' + CLAWS)()).filter(function (c) { return !!c.gate; });
+GATED.forEach(function (c) {
+  w.ref(w.idOf(c.pedestal), { base: '31897:Skyrim.esm', cell: c.cell, pos: c.pos });
+  w.record(c.pedestal, 'REFR', { fields: [{ type: 'NAME', data: { ref: '31897:Skyrim.esm' } }] });
+});
 const BASE = '20671:Skyrim.esm';
 w.record(BASE, 'CONT', { editorId: 'TreasDraugrChest', fields: [{ type: 'EDID', data: Array.from(Buffer.from('TreasDraugrChest\0', 'latin1')) }] });
 // The spider a cave draws, which no other table declares.

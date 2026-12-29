@@ -594,9 +594,9 @@
     /*
       A POTION IS A LIQUID AND A SWALLOW. Patrick, 23 September: "Potions
       and poisons should be counted towards thirst they are liquids". It is
-      a mouthful rather than a drink, so it is worth a quarter of one, and a
-      poison counts the same because applying one to a blade and drinking it
-      fire the same event and nothing here can tell them apart.
+      a mouthful rather than a drink, so it is worth a quarter of one. A
+      poison counts the same as it goes on a blade (mp.onWeaponPoisoned),
+      since that is the only thing anybody does with one (#10529).
     */
     /*
       THE POTION WINDOW (#1382). potions.md: "Inside 60 seconds, the first
@@ -769,7 +769,6 @@
       fineMinutes: 30,
       burnt: { food: 8, stamina: -10, minutes: 10 },
       lines: {
-        burnt: 'It caught on the heat. What comes off it is a Burnt Meal.',
         fine: 'It comes out well. This one is fine work.',
         ateBurnt: 'It is burnt. It fills a corner and sits heavy.'
       }
@@ -1421,24 +1420,6 @@
     }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
-    /*
-      WHAT THE TIME AWAY DID, SAID ONCE AN ARRIVAL (#6590). A tester came back
-      on main with Rest still at 24 and nothing on the server could say why:
-      how long they were away, what they logged out on, and the meters before
-      and after were never written down. The logging out table (exhaustion.md)
-      gives 24 back as 24 for anybody who logged out on their feet or a seat,
-      and Rest 100 for a night in a bed that gives one. This line tells the two
-      apart.
-    */
-    if (arriving) {
-      var after = projected.needs;
-      nlog(actorId.toString(16), 'back after', Math.round(Math.max(0, now - n.at) / 60000) + 'm,',
-           'logged out on', (n.resting || 'their feet') + ':',
-           'rest', Math.round(n.rest), '->', Math.round(after.rest) + ',',
-           'hunger', Math.round(n.food), '->', Math.round(after.food) + ',',
-           'thirst', Math.round(n.drink), '->', Math.round(after.drink),
-           projected.slept ? '(a night slept)' : '(no night given)');
-    }
     if (projected.changed) { projectionEffects(actorId, projected); }
     return projected.needs;
   }
@@ -2520,18 +2501,15 @@
     }
     if (group === 'tea') {
       // A drink, and the steep (#1382). See NEEDS.tea.
-      var teaLine = ate(actorId, 'drink');
+      ate(actorId, 'drink');
       steeped(actorId);
-      return teaLine;
+      return '';
     }
     if (baseId && baseId === spoiledFood()) {
       // Spoiled food (#3163): no hunger at all, and the stomach turns. The
       // sickness is the disease block's, EXPOSED.food.spoiled.
       var ateSpoiled = meal(actorId, { food: 0, sick: 'spoiled' });
-      if (ateSpoiled.taken && !ateSpoiled.full) {
-        return NEEDS.spoiledLine + (ateSpoiled.line ? ' ' + ateSpoiled.line : '');
-      }
-      return ateSpoiled.line;
+      return ateSpoiled.taken && !ateSpoiled.full ? NEEDS.spoiledLine : ateSpoiled.line;
     }
     if (baseId === burntMeal()) {
       // A burnt meal (#2906): 8 hunger and the slow stamina, only for one
@@ -2539,7 +2517,7 @@
       var ateBurnt = meal(actorId, { food: NEEDS.cookQuality.burnt.food });
       if (ateBurnt.taken && !ateBurnt.full) {
         burntDown(actorId);
-        return NEEDS.cookQuality.lines.ateBurnt + (ateBurnt.line ? ' ' + ateBurnt.line : '');
+        return NEEDS.cookQuality.lines.ateBurnt;
       }
       return ateBurnt.line;
     }
@@ -2566,8 +2544,7 @@
         var lasts = isFine(baseId) ? NEEDS.cookQuality.fineMinutes : NEEDS.mealHelp.minutes;
         var feast = group === 'feast';
         if (feast) { lasts = lasts * NEEDS.mealHelp.feast.time; }
-        var helpLine = help ? mealHelped(actorId, help, lasts, feast) : '';
-        if (helpLine) { return helpLine + (ate1.line ? ' ' + ate1.line : ''); }
+        return help ? mealHelped(actorId, help, lasts, feast) : '';
       }
       return ate1.line;
     }
@@ -2601,8 +2578,8 @@
                  'Three in. You are hungry and your legs know it.',
                  'Four. You will feel this tomorrow.'];
     var said = words[Math.min(had, words.length - 1)];
-    var crossedLine = crossed(actorId, was, n);
-    return said + (crossedLine ? ' ' + crossedLine : '');
+    crossed(actorId, was, n);
+    return said;
   }
 
   /*
@@ -4055,13 +4032,13 @@
     var first = atFire.lines.join(' ');
     var src = river && !atFire.boiled ? 'river' : 'safe';
     var row = NEEDS.waterSource[src];
-    var line = ate(actorId, 'drink', row.thirst);
+    ate(actorId, 'drink', row.thirst);
     if (row.fouled) {
       var H = g.__thornswoodHurt;
       if (H && H.exposed) { H.exposed(actorId, 'fouled', row.fouled); }
     }
     var said = row.fouled ? 'The water tastes of where it came from.' : 'Clean water.';
-    return [first, said, line].filter(function (x) { return !!x; }).join(' ');
+    return first ? first + ' ' + said : said;
   }
 
   // ------------------------------------------------------------ the verbs --
@@ -4080,7 +4057,8 @@
       return meal(actorId, { food: amount }).line;
     }
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
+    return '';
   }
 
   /*
@@ -4114,7 +4092,8 @@
     }
     write(actorId, n);
     if (row.sick && hurt && hurt.exposed) { hurt.exposed(actorId, 'food', row.sick); }
-    return { taken: true, line: crossed(actorId, was, n) };
+    crossed(actorId, was, n);
+    return { taken: true, line: '' };
   }
 
   /*
@@ -4273,11 +4252,12 @@
     master's 0.6 rather than 1.5. Work in something they hold no rank in is
     novice work.
 
-    Answers a line when the cost crossed a band, because getting tired enough
-    to matter is worth being told about and every swing before that is not.
+    crossed() says it when the cost crossed a band, because getting tired
+    enough to matter is worth being told about and every swing before that is
+    not.
   */
   function worked(actorId, key) {
-    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return ''; }
+    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return; }
     var n = settle(actorId);
     var was = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest),
                 temp: tempBand(n.temp).name };
@@ -4297,7 +4277,7 @@
     n.rest = clamp(n.rest - cost);
     n.worked = Date.now();
     write(actorId, n);
-    return crossed(actorId, was, n);
+    crossed(actorId, was, n);
   }
 
   /** The server saw them playing. See bardNear and bardSeen. */
@@ -4489,8 +4469,15 @@
     write(actorId, n);
   }
 
+  /*
+    A band crossed: the character pays for it, and the chat says so to
+    somebody who hid the needs bars (#10760, Patrick 28 Dec 2026). The bars
+    show the same thing, so a chat that says it too repeats them. Whether they
+    are hidden is a setting in that person's own game (NeedsBars), so the line
+    goes out marked 'needs' and thornswood-chat.js keeps it only there.
+  */
   function crossed(actorId, was, n) {
-    var say = [];
+    var lines = [];
     var now = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
     /*
       THE TEMPERATURE BAND IS IN HERE TOO, and it is the one that moves most.
@@ -4514,10 +4501,13 @@
       // Only say it when it got worse, or when it came all the way back to
       // fine. Every step of recovery is a sentence nobody asked for.
       if (order.indexOf(now[k]) > order.indexOf(was[k]) || now[k] === 'fine') {
-        say.push(words[k][now[k]]);
+        lines.push(words[k][now[k]]);
       }
     }
-    return say.join(' ');
+    if (!lines.length || !g.__thornswoodToProfile) { return; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return; }
+    if (pid) { g.__thornswoodToProfile(pid, lines.join(' '), 'needs'); }
   }
 
   // --------------------------------------------------------------- the tick
@@ -4640,11 +4630,7 @@
           write(who, n);
           pushEffects(who);
         }
-        var line = crossed(who, was, n);
-        if (line) {
-          try { notify(who, line); } catch (e) { }
-          try { say(who, line); } catch (e) { }
-        }
+        crossed(who, was, n);
       } catch (e) {
         // One person's tick going wrong stops theirs and not everybody's,
         // and is said (#5999). A refused write has said itself in write().

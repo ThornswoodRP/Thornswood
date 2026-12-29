@@ -45,6 +45,12 @@ Blightbrewer.
 A poison that would kill a person is [Death](death.md). It does not
 skip injury or disease.
 
+A poison goes on the weapon in your hand, and the bottle leaves your pack.
+The next hit with that weapon lands it, and then it is gone: one bottle, one
+hit. A hit that does nothing spends it too, and a bash doesn't. Putting it on
+counts towards thirst the way a potion does. A poison on a weapon stays there
+when you log out or hand the weapon over.
+
 ## What you cannot brew
 
 Invisibility, frenzy, calm, waterbreathing, and every other effect
@@ -54,6 +60,11 @@ or they are not a bottle this server sells.
 A bottle is not a meal. It does not fill hunger.
 
 ## Where this is
+
+What a poison does when the hit lands is the engine's
+([#10529](https://github.com/ThornswoodRP/Thornswood/issues/10529),
+`WeaponMagic.cpp` in the fork), which tells the server when a bottle goes on a
+weapon (`mp.onWeaponPoisoned`, for thirst and quests).
 
 The lab is closed to the two alchemy halves. A batch is one piece of
 work, counted the way every other piece is. Master Chemist is one

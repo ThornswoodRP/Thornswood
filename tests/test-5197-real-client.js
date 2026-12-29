@@ -2313,7 +2313,9 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
   const near = crop(0xbcf48 + 0x100, 300, 'Cabbage'), far = crop(0x2493e + 0x100, 2000, 'Leek');
   const asked = [];
   g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return id; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) {
+  // Skyrim Platform has findClosestReferenceOfType at a point, not Papyrus's
+  // FromRef wrapper (#7090), so the stand-in offers only that.
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function (base, x, y, z, r) {
     asked.push(['near', base.getFormID(), r]);
     return base.getFormID() === 0xbcf48 ? near : base.getFormID() === 0x2493e ? far : null;
   };
@@ -2373,7 +2375,7 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
     getAngleZ: function () { return 180; }, getWidth: function () { return 120; }, getLength: function () { return 20; }, getHeight: function () { return 150; } };
   const asked = [];
   g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return 0x0600593b; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) { asked.push([base.getFormID(), r]); return board; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function (base, x, y, z, r) { asked.push([base.getFormID(), r]); return board; };
   const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
   const at = { x: 0, y: 0 };
   g.world.cell = cell;
@@ -2389,7 +2391,7 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
 {
   const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
   g.box.skyrimPlatform.Game.getFormFromFile = function () { return { getFormID: function () { return 0x0600593b; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function () { return null; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function () { return null; };
   const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
   g.world.cell = cell;
   g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; } };
@@ -2457,21 +2459,12 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
       ts.filter(function (x) { return x.for === 'furniture' && x.enter === false; }).length === 2 &&
       ts.some(function (x, i) { return i > at && x.do === 'face' && x.what === 'seat' && !x.ref; }) && ts[ts.length - 1].do === 'end');
 }
-// The second spell of mining needs a seam the first did not empty: a face
+// Farming needs a crop the step before did not empty: a face
 // step with "other" passes over every reference a face step stood before.
 {
   yes('face with other passes over the references earlier face steps stood before, and records each it stands before',
       /if \(faceOther && facedIds\.indexOf\(ref\.getFormID\(\) >>> 0\) >= 0\) \{ continue; \}/.test(PLUGIN) &&
       /facedIds\.push\(best\.getFormID\(\) >>> 0\);/.test(PLUGIN) && /faceOther = s\.other === true;/.test(PLUGIN));
-  const mining = JSON.parse(read(path.join('tests', 'real-client', 'mining.json'))).steps;
-  const faces = mining.filter(function (x) { return x.do === 'face' && x.what === 'vein'; });
-  const firstVein = mining.findIndex(function (x) { return x.do === 'face' && x.what === 'vein'; });
-  const presses = mining.map(function (x, i) { return i > firstVein && x.do === 'key' && x.code === 18 && x.task === 4549 ? i : -1; }).filter(function (i) { return i >= 0; });
-  yes('mining.json: two seams, the second asked for as another, each spell left 90 s to end by itself',
-      faces.length === 2 && !faces[0].other && faces[1].other === true && presses.length === 2 &&
-      presses.every(function (i) { const n = mining[i + 1]; return n && n.do === 'wait' && n.for === 'time' && n.ms >= 90000; }));
-  const ups = mining.filter(function (x) { return x.do === 'unequip' || (x.do === 'equip' && !x.draw && !x.give); });
-  yes('  and after each, unequip, equip, unequip', ups.map(function (x) { return x.do; }).join(',') === 'unequip,equip,unequip,equip,unequip,equip,unequip');
 }
 {
   const g = game({ steps: [{ do: 'equip', form: '0E3C16', draw: true, timeout: 500, task: 1 }, { do: 'end' }] });
@@ -2562,7 +2555,7 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
       !/JournalKey/.test(front) && /openTab: function \(key\)/.test(read(path.join('game', 'ui', 'thornswood-menu.js'))));
   yes('  every page step\'s script parses', tt.every(function (x) { if (x.do !== 'page') { return true; } try { new Function('return ' + x.js); return true; } catch (e) { return false; } }));
   const tp = read(path.join('game', 'gamemode', 'teleport.ts'));
-  yes('  its dice check reads the lines the server writes', /rwho \+ ' rolls ' \+ rsides \+ ': ' \+ total/.test(tp) && /rwho \+ ' rolls ' \+ rcount \+ 'x' \+ rsides \+ ': ' \+ rolls\.join\(' \+ '\) \+ ' = ' \+ total/.test(tp) && /'The number is the sides: /.test(tp));
+  yes('  its dice check reads the lines the server writes', /rline = ' rolls ' \+ rsides \+ ': ' \+ total/.test(tp) && /rline = ' rolls ' \+ rcount \+ 'x' \+ rsides \+ ': ' \+ rolls\.join\(' \+ '\) \+ ' = ' \+ total/.test(tp) && /'The number is the sides: /.test(tp));
 }
 // The world-runs wait: passes while updates keep coming, fails on a pause.
 {

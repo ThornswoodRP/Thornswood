@@ -12,7 +12,7 @@
                     '/stall lay <base> <mark> <count> goods <base> <n>',
                     '/stall price <line,line,...> gold <n>' or '... goods <base> <n>',
                     '/stall give <name>', '/stall rent <n>', '/stall payrent',
-                    '/stall back <line> <count>', '/stall buy <line> <count>',
+                    '/stall back <line> <count>', '/stall buy <line> <count> <price key>',
                     '/stall find <words>', '/stall letgo', '/stall end',
                     '/stall close', through window.thornswoodNet.say; nobody
                     is told to type them (Patrick, 4 Oct: no chat commands
@@ -251,7 +251,9 @@
       return;
     }
     if (verb === 'buy' && n) {
-      net('/stall buy ' + n + ' ' + (num(field(ID + '-buy-' + n)) || '1'));
+      // With the price this page shows, so a price changed since is refused (#10652).
+      var shownLine = ((data && data.lines) || []).filter(function (l) { return String(l.n) === String(n); })[0];
+      if (shownLine && shownLine.key) { net('/stall buy ' + n + ' ' + (num(field(ID + '-buy-' + n)) || '1') + ' ' + shownLine.key); }
     }
   }
 
