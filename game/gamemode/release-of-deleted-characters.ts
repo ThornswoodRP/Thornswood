@@ -76,7 +76,8 @@
     merchants the guild traders' supply waits, commission promises and a
               trade still waiting on the character, in the ledger and in
               each trader's own saved copy, retired traders' too (the purse
-              service, at NPC startup, #2652)
+              service, at NPC startup, #2652), and their name on the
+              traders' Sales record (#10996)
     furniture their place and name on every room's list of who may arrange
               it, the rooms they held with their lists and saved layouts,
               and their name on a bedroll they laid on the road (the
