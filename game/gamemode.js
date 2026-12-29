@@ -122540,6 +122540,8 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     }
     if(joined) ledger=Object.assign({},ledger,{entries});
   }
+  const letGo=letGoOfRevision7Traders(ledger);
+  ledger=letGo.ledger;
   if(Object.keys(ledger.entries).length!==references.size) throw new Error('Saved merchant ledger manifest cannot be verified');
   for(const reference of Object.keys(ledger.entries)) {
     const saved=ledger.entries[reference];
@@ -122547,6 +122549,55 @@ function createNpcMerchantPurses(api,data,storage,engine) {
       throw new Error(saved && typeof saved==='object' && !booksRead(saved.commissions) ?
         'Saved merchant ledger entry '+reference+' cannot be verified: its commission books do not read' :
         'Saved merchant ledger entry cannot be verified');
+  }
+  // The let-go is written once, after every kept entry has read, so the next
+  // start reads a ledger with the 160 and never comes here again.
+  if(letGo.gone.length) {
+    const acknowledgement=storage.save(ledger);
+    if(storage.durable===true && acknowledgement!==true) throw new Error('Durable merchant save acknowledgement is missing');
+    console.log('[merchants] revision 7: the ledger let go of '+letGo.gone.length+' traders of the mods the collection dropped, none of them holding anything of a character\'s');
+  }
+  // ONE-TIME STEP FOR REVISION 7 (#9569). DELETE IN THE NEXT RELEASE, with
+  // its call above and tests/test-9569-ledger-let-go.js.
+  // Revision 7 took 97 traders out of the guild's history
+  // (game/data/merchant-roster.json, #10739), every one of them placed by a
+  // mod the collection dropped, and the saved ledgers of Main and Dev still
+  // have an entry for each, so the count above refused them and the server
+  // did not start. Measured on both servers on 29 Dec 2026: 88 of the 97 are
+  // null and 9 hold the starting purse of 250 with no stock, no supply wait,
+  // no commission and no trade under way. Such an entry goes here, once: one
+  // the history no longer names, whose plugin is one revision 7 dropped, and
+  // in which nothing names a character (a trade under way, a supply wait, a
+  // commission promise or its cooling down, a quest giver's work). Its purse
+  // and stock are the trader's own and go with the trader. Any other entry
+  // the history does not name, and any of these that names a character, is
+  // still refused, by name, below or here.
+  function letGoOfRevision7Traders(saved) {
+    const dropped=new Set(['anotheroakwood.esp','arena - markarth side.esp','jks skyrim.esp','north keep.esp',
+      'oarsrest.esp','populated cities towns villages legendary.esp','riften expansion.esp','skyrimsewers.esp',
+      'solitude arena.esp','the great city of solitude.esp','windhelmsse.esp','aaagranitehill.esp']);
+    const rows=book=>!!book && typeof book==='object' && Object.keys(book).length>0;
+    const entries=Object.assign({},saved.entries),gone=[];
+    for(const reference of Object.keys(entries)) {
+      if(references.has(reference)) continue;
+      const at=reference.indexOf(':');
+      if(at<1 || !dropped.has(reference.slice(at+1).toLowerCase())) continue;
+      const state=entries[reference];
+      if(state!==null) {
+        if(!state || typeof state!=='object' || Array.isArray(state) || state.reference!==reference)
+          throw new Error('Saved merchant ledger entry '+reference+' cannot be verified');
+        const names=[];
+        if(state.pending!==undefined && state.pending!==null) names.push('a trade under way');
+        if(rows(state.supply)) names.push('a supply wait');
+        if(state.commissions!==undefined && (rows(state.commissions && state.commissions.held) || rows(state.commissions && state.commissions.cool)))
+          names.push('a commission');
+        if(state.giver!==undefined && state.giver!==null) names.push('quest work');
+        if(names.length) throw new Error('Saved merchant ledger entry '+reference+' is of a mod revision 7 dropped but holds '+names.join(', ')+' of a character, so it cannot go');
+      }
+      delete entries[reference];
+      gone.push(reference);
+    }
+    return {ledger:gone.length ? Object.assign({},saved,{entries}) : saved,gone};
   }
   function prepare(id,owner) {
     return mutate(()=>prepareState(id,owner));
