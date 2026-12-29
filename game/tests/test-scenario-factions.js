@@ -117,7 +117,7 @@ const BEE = storedBook('The Bee').id, COMP = storedBook('The Companions').id;
 
 // ------------------------------------------------------------ C. an invite --
 LAST = send(YSOLDA, 'invite', BEE, near(VILKAS));
-yes('C1 Ysolda invites Vilkas (' + LAST + ')', LAST === 'You asked Vilkas. They have 45 seconds.');
+yes('C1 Ysolda invites Vilkas, whose name nobody has told her, so she is told she asked a stranger (' + LAST + ')', LAST === 'You asked Stranger. They have 45 seconds.');
 const offer = JSON.stringify((w.prop(VILKAS, 'thornswoodSocialView') || {}).offer || (w.prop(VILKAS, 'thornswoodSocialView') || {}).prompt || {});
 yes('C1 it comes up on his P prompt, naming the book (' + offer.slice(0, 160) + ')', /the business The Bee/.test(offer));
 let heardAt = w.heard(YSOLDA).length;

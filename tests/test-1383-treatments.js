@@ -252,6 +252,8 @@ function rig() {
   };
   G.__thornswoodSocial = {
     nameOfPerson: function (id) { return ex(id).name || 'somebody'; },
+    // Everybody here is a friend; what a stranger reads is test-7705-down-way-out.js's.
+    nameSeenBy: function (viewer, other) { return ex(other).name || 'somebody'; },
     findPerson: function (who) {
       const n = parseInt(who, 16);
       if (extra[n] && extra[n].pid) { return { actorId: n, why: '' }; }
