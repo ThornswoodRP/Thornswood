@@ -15,6 +15,14 @@ static class TurnPermissionCases {
         public void Add(string line) {
             lock (lines) lines.Add($"+{elapsed.ElapsedMilliseconds} ms {line}");
         }
+        // The ICE reader can finish a refusal as soon as SendTo returns.
+        // A snapshot of that result must include the relay's reply.
+        public void Send(Socket socket, byte[] bytes, EndPoint to, string line) {
+            lock (lines) {
+                socket.SendTo(bytes, to);
+                lines.Add($"+{elapsed.ElapsedMilliseconds} ms {line}");
+            }
+        }
         public string Snapshot() {
             lock (lines) return string.Join(Environment.NewLine, lines);
         }
@@ -55,14 +63,26 @@ static class TurnPermissionCases {
             ((Timer)typeof(VoiceIce).GetField("timer", Private).GetValue(ice)).Dispose(drained);
             if (!drained.WaitOne(3000)) throw new Exception("The periodic ICE timer did not drain.");
         }
-        using var gotRelay = new ManualResetEventSlim();
-        ice.OnCandidate = line => { if (line.Contains(" typ relay ")) gotRelay.Set(); };
+        bool gotRelay = false;
+        ice.OnCandidate = line => { if (line.Contains(" typ relay ")) gotRelay = true; };
         var server = new IceServer { Turn = true, Host = local.ToString(), Port = relay.Port, User = Relay.User, Pass = Relay.Password };
         trace.Add("fixture called Gather");
         ice.Gather(new List<IceServer> { server });
-        if (!gotRelay.Wait(3000)) {
-            trace.Add("fixture reached the candidate deadline");
-            throw new Exception("The isolated relay did not allocate." + Environment.NewLine +
+        // #10165. Allocate calls Gathered in finally, after OnCandidate or
+        // the reason it refused. Its lock publishes the callback's result.
+        // Only a stuck worker needs a guard: each of the two Ask rounds
+        // can use six seconds on top of waiting for a thread to run.
+        var gate = typeof(VoiceIce).GetField("gate", Private).GetValue(ice);
+        var gathered = typeof(VoiceIce).GetField("gathered", Private);
+        bool ended = SpinWait.SpinUntil(() => {
+            if (relay.Failure != null) return true;
+            lock (gate) return (bool)gathered.GetValue(ice);
+        }, TimeSpan.FromSeconds(30));
+        if (!ended || relay.Failure != null || !gotRelay) {
+            // Only a completed refusal can satisfy the wrapper's negative case.
+            string result = !ended ? "ICE gathering did not finish." : relay.Failure != null
+                ? "The isolated relay stopped reading." : "The isolated relay did not allocate.";
+            throw new Exception(result + Environment.NewLine +
                 "Relay Failure: " + (relay.Failure ?? "none recorded") + Environment.NewLine + trace.Snapshot());
         }
         if (refuseAllocation) throw new Exception("The fixture unexpectedly allocated.");
@@ -253,14 +273,15 @@ static class TurnPermissionCases {
                             answer.AddUInt(StunMessage.AttrLifetime, granted);
                         }
                     }
-                    socket.SendTo(answer.Write(authenticated ? key : null, true), from);
-                    trace.Add("relay sent " + method + (answer.Class == StunMessage.Error
+                    trace.Send(socket, answer.Write(authenticated ? key : null, true), from,
+                        "relay sent " + method + (answer.Class == StunMessage.Error
                         ? " Error " + answer.ErrorCode() : " Success"));
                 }
             } catch (Exception ex) {
                 if (!closed) {
-                    Failure = ex is SocketException se ? "SocketException (" + se.SocketErrorCode + ")" : ex.GetType().Name;
-                    trace.Add("relay reader stopped: " + Failure);
+                    string reason = ex is SocketException se ? "SocketException (" + se.SocketErrorCode + ")" : ex.GetType().Name;
+                    trace.Add("relay reader stopped: " + reason);
+                    Failure = reason;
                 }
             }
         }
