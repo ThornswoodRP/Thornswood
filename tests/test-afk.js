@@ -99,7 +99,7 @@ function game() {
     guard: function (name, fn) { return fn; },
     WORLD_WINDOWS: capCloses(front),
     nameTags: function () { return null; }, clearOverhead: function () { },
-    T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; } },
+    T: { js: function (s) { g.js.push(s); return true; }, placing() {}, claimFocus: function (who, on) { g.claims[who] = !!on; } },
     inject: function (f) { g.injected.push(f); },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return g.keysDown; },

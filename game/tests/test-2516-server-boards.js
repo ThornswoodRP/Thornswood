@@ -28,7 +28,8 @@
     - a board whose reference is gone, in a cell with no anchor, is not
       placed at Tamriel's middle, and says why;
     - a steward's move takes the cell or worldspace, the point and the
-      facing where they stand, and turns the board to face them;
+      angle the board is put down with (#10727: the carrying itself is
+      test-10727-placing.js), and moves its box with it;
     - E on the board opens only the board, E on the box only the box;
     - after a restart the same references are used, not new ones;
     - there is no timer: boardTick, somebodyIn and the ten seconds are gone;
@@ -169,6 +170,7 @@ const mp = standInEngine({
 });
 
 const logged = [];
+let inHand = null;
 function makeBlock() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.slice.call(arguments).join(' ')); } },
@@ -178,6 +180,7 @@ function makeBlock() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodPlacing: { start: function (actor, thing) { inHand = thing; } },
     __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } },
     // Proventus holds the Steward of Whiterun role (#2551), and nobody else holds an office.
     __thornswoodOffices: function (pid) {
@@ -243,15 +246,21 @@ yes('S5 a board that is gone is stood again, once, and its box with it',
 
 // ---------------------------------------------------------- a steward's move
 const before = { ref: W.boards().whiterun.ref, box: W.boards().whiterun.boxRef };
-world[STEWARD.a].worldOrCellDesc = WHITERUN_WORLD;
-world[STEWARD.a].pos = [100, 200, -50];
-world[STEWARD.a].angle = [3, 0, 90];
+world[STEWARD.a].worldOrCellDesc = W.boards().whiterun.cell;
+world[STEWARD.a].pos = W.boards().whiterun.pos.slice();
+world[STEWARD.a].angle = [3, 0, 200];
 const said = [];
-inDir(function () { W.command('/board', ['/board', 'move', 'whiterun'], STEWARD.a, STEWARD.pid, function (p, m) { said.push(m); }); });
+inDir(function () { W.command('/board', ['/board', 'move'], STEWARD.a, STEWARD.pid, function (p, t) { said.push(t); }); });
+yes('S6 a steward picks up the board with its box, at the angle it has', near([inHand.angle], [W.boardAngle('whiterun')]) &&
+    inHand.hide.join() === [before.ref, before.box].join() && inHand.parts.length === 2 && near(world[before.ref].pos, WR_SPOT));
+world[STEWARD.a].worldOrCellDesc = WHITERUN_WORLD;
+world[STEWARD.a].pos = [160, 100, -40];
+let put = '?';
+inDir(function () { put = inHand.put({ cell: WHITERUN_WORLD, pos: [100, 200, -50], angle: 270 }); });
 const moved = W.boards().whiterun;
-yes('S6 a steward\'s move records the worldspace, the point and the way they look',
+yes('  and putting it down records the worldspace, the point and the facing', put === '' &&
     moved.cell === WHITERUN_WORLD && near(moved.pos, [100, 200, -50]) && moved.facing === 90 && moved.placed);
-yes('  and moves the same board there, inside the walls, turned to face them',
+yes('  and moves the same board there, inside the walls, turned as it was put down',
     moved.ref === before.ref && world[moved.ref].worldOrCellDesc === WHITERUN_WORLD &&
     near(world[moved.ref].pos, [100, 200, -50]) && near(world[moved.ref].angle, [0, 0, 270]) &&
     near(world[moved.ref].sent, [0, 0, 270]));

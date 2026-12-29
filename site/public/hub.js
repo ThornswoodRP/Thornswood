@@ -1895,6 +1895,7 @@ function liveWhat(a) {
   if (a.act === 'silence') return named + ' ' + a.minutes + ' min';
   if (a.act === 'give') return named + ' ' + a.count + ' ' + (a.item || '');
   if (a.act === 'teleport') return named + ' to ' + (a.place || a.toName || ('profile ' + a.toPid));
+  if (a.act === 'board') return 'Move the notice board in ' + (a.place || '').replace(/^./, function (c) { return c.toUpperCase(); });
   return named;
 }
 function profileOf(p) {
@@ -1935,7 +1936,7 @@ function liveParts() {
   paint('liveasks', !asks.length ? none('Nothing in the last half hour')
     : table([['Asked'], ['What'], ['Who'], ['By'], ['Why'], ['Done']], asks.map(function (a) {
       return '<tr>' + cell('Asked', esc(liveWhen(a.at))) + cell('What', esc(liveWhat(a))) +
-        cell('Who', a.pid ? profileOf(a) : 'everybody') + cell('By', esc(a.byName)) +
+        cell('Who', a.pid ? profileOf(a) : a.act === 'board' ? '' : 'everybody') + cell('By', esc(a.byName)) +
         cell('Why', esc(a.text || a.why || '')) +
         cell('Done', esc((LIVE_STATE[a.state] || a.state) + (a.said ? ': ' + a.said : '')), a.state === 'done' ? 'ok' : a.state === 'waiting' ? '' : 'bad') + '</tr>';
     }).join('')));

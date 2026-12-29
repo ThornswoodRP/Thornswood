@@ -49013,6 +49013,110 @@ module.exports = {
 })();
 // ==== end thornswood company terms ====
 
+// ==== thornswood placing ====
+/*
+  PUTTING SOMETHING WHERE YOU PLACE IT, NOT WHERE YOU STAND (#10727).
+
+  Patrick, 28 Dec 2026, of a notice board: "it free's you from the board and it
+  let's you physical see moving the board and it gets placed where you place it
+  instead of stand and you can use q and e to turn it before placing it down".
+
+  A block that lets somebody move a thing starts it here, with what the thing is
+  made of and the angle it has now. Their own game then draws it on the ground
+  they aim at while they walk (game/plugins/thornswood-front.js, over the
+  fork's updatePlacement), and hides the one that still stands. Nothing in the
+  world changes until they put it down: then the point and the angle come back
+  on /place-v1 and the block that started it decides, as it did at the start.
+
+    start(actorId, thing)   thing: { name, parts: [{ base, at }], angle, hide,
+                            put(at, cmd) }. base is a record's descriptor, at
+                            its offset from the thing's point before it is
+                            turned; angle is degrees, clockwise from north;
+                            hide is the references that are the thing now.
+                            put is given { cell, pos, angle } and answers '' or
+                            why it may not stand there.
+
+  The page's lines, never typed:
+    /place-v1 put <id> <x> <y> <z> <angle>
+    /place-v1 stop <id> [why]
+
+  One thing a person at a time, held in memory: a restart puts nobody back to
+  carrying something.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var PROPERTY = 'thornswoodPlacing';
+  // How far from the person a thing may be put. Their game draws it within 512 units of where they look from.
+  var REACH = 1024;
+  var carrying = {};
+  var lastId = Date.now();
+
+  function show(actorId, thing) {
+    mp.set(actorId, PROPERTY, thing ? { id: thing.id, at: ++lastId, name: thing.name, parts: thing.parts, angle: thing.angle, hide: thing.hide } : null);
+  }
+
+  function start(actorId, thing) {
+    carrying[actorId] = { id: ++lastId, name: thing.name, parts: thing.parts, angle: thing.angle, hide: thing.hide, put: thing.put };
+    show(actorId, carrying[actorId]);
+  }
+
+  function stop(actorId) {
+    delete carrying[actorId];
+    show(actorId, null);
+  }
+
+  function dead(actorId) {
+    var hurt = g.__thornswoodHurt;
+    return mp.get(actorId, 'isDead') === true || !!(hurt && hurt.read && (hurt.read(actorId) || {}).down);
+  }
+
+  /* Why it may not be put here, or ''. */
+  function put(actorId, thing, words, cmd) {
+    var n = words.map(Number);
+    if (n.length !== 4 || !n.every(isFinite)) { return 'That is not a place.'; }
+    if (dead(actorId)) { return 'You cannot do that now.'; }
+    var from = mp.get(actorId, 'pos'), cell = mp.get(actorId, 'worldOrCellDesc');
+    if (!from || !cell) { return 'The server cannot tell where you are.'; }
+    if (Math.hypot(n[0] - from[0], n[1] - from[1], n[2] - from[2]) > REACH) { return 'That is too far from you.'; }
+    return thing.put({ cell: cell, pos: n.slice(0, 3), angle: ((n[3] % 360) + 360) % 360 }, cmd);
+  }
+
+  function command(parts, actorId, profileId, toProfile, cmd) {
+    var thing = carrying[actorId];
+    // Nothing here by that number: the server restarted since. Their game lets go of it too.
+    if (!thing || String(thing.id) !== parts[2]) { if (!thing) { show(actorId, null); } return; }
+    if (parts[1] === 'put') {
+      var no = put(actorId, thing, parts.slice(3), cmd);
+      // Said again, so their game knows this press was answered and shows it at their aim once more.
+      if (no) { toProfile(profileId, no); show(actorId, thing); return; }
+      stop(actorId);
+    } else if (parts[1] === 'stop') {
+      if (parts[3] === 'old') { toProfile(profileId, 'Your game is older than the server. Restart it from the launcher, then move this.'); }
+      stop(actorId);
+    }
+  }
+
+  try {
+    mp.makeProperty(PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
+      updateOwner: [
+        '(function(){',
+        '  try {',
+        '    var v = ctx.value, st = ctx.state, T = globalThis.Thornswood, at = v ? v.at : 0;',
+        '    if (!st || !T || !T.placing || (st.thornswoodPlacingAt || 0) === at) { return; }',
+        '    st.thornswoodPlacingAt = at;',
+        '    T.placing(v || null);',
+        '  } catch (e) { /* an owner script has nowhere to say it; the plugin logs what it draws */ }',
+        '})();'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (e) { /* made by an earlier load: a property is made once a server run */ }
+
+  g.__thornswoodPlacing = { start: start, command: command, carrying: function (actorId) { return !!carrying[actorId]; } };
+})();
+// ==== end thornswood placing ====
 // ==== thornswood property ====
 /*
   PROPERTY: CLAIMING A BUILDING, AND THE DEED THAT SAYS SO.
@@ -55863,8 +55967,8 @@ module.exports = {
     inside a rock.
 
     So the board in each hold starts at that hold's inn, which is where a
-    notice board belongs anyway, and a steward moves it with /board here the
-    moment somebody decides it should be by the keep instead. That is the
+    notice board belongs anyway, and its Court moves it the moment
+    somebody decides it should be by the keep instead. That is the
     adjustment Patrick asked for, done by walking to the spot rather than by
     editing a file and shipping a release.
 
@@ -55909,8 +56013,8 @@ module.exports = {
     DELIBERATELY RATHER THAN DROPPED OR CORRECTED: correcting it would be me
     inventing a number, which is the thing the inn seeding existed to avoid,
     and dropping it would leave Solitude on its inn with nothing saying why.
-    It is on the To Do List to walk to. If it is wrong, /board move solitude
-    fixes it from the chair in one line.
+    It is on the To Do List to walk to. If it is wrong, Move the
+    board on it fixes it.
 
     THE Z AND THE FACING ARE THE SAME KIND OF UNVERIFIED. BOARD_REACH is 400,
     so a height that is out by more than that leaves a board nobody can reach
@@ -55934,9 +56038,8 @@ module.exports = {
         (243 in WhiterunWorld, 14 in Tamriel), so the city is SolitudeWorld;
       - Falkreath, Morthal and Winterhold have NPCs in Tamriel, and Dawnstar
         is an open town, so those four stay Tamriel.
-    A steward standing where a board should be and pressing Move it here on
-    the Office tab still moves it anywhere in one press: moveBoard records
-    the cell or worldspace, the point and the facing where they stand.
+    Whoever moves a board (moveBoard) puts it anywhere: putBoard records the
+    cell or worldspace, the point and the facing it was put down with.
 
     EACH SPOT OUTSIDE TAMRIEL CARRIES AN ANCHOR (#2516, 15 Oct). The server
     stands a board with the fork's ObjectReference.MoveTo, which can only take
@@ -55984,7 +56087,7 @@ module.exports = {
       which is the same short walk the other eight are from their capitals.
 
       Still worth standing at: -64867 is where those digits point, and only
-      somebody in the world can say whether it is a wall. /board move solitude
+      somebody in the world can say whether it is a wall. Moving it there
       settles it for good and a deploy will never touch it again.
     */
     solitude:   { cell: '37edf:Skyrim.esm', pos: [-64867, 104407.2, -8405.9], facing: 9.9, where: 'Solitude',
@@ -56023,7 +56126,7 @@ module.exports = {
     Raven Rock is not in the chargen table, so the inn fallback in
     seededBoards never found it and only nine boards were ever seeded. A town
     in here is seeded only when that table did not already give it a board.
-    A steward's /board move takes it over for good, the same as any other
+    Moving it (moveBoard) takes it over for good, the same as any other
     board, because seedBoards keeps a placed board whatever the seeding says.
   */
   var BOARD_INNS = {
@@ -56043,8 +56146,8 @@ module.exports = {
 
     So a seeded board carries the seed it came from and is replaced when that
     number moves. 1 is the inn seeding and is what every board written before
-    today has, by not carrying the field at all. A board a STEWARD placed with
-    /board move carries no seed and is never touched again, because that is
+    today has, by not carrying the field at all. A board somebody MOVED
+    (moveBoard) carries no seed and is never touched again, because that is
     somebody's decision about their own hold and a deploy must not walk over
     it. The next time these coordinates change, this number goes up and the
     boards follow, except the ones people have moved on purpose.
@@ -56418,6 +56521,8 @@ module.exports = {
       steward: steward,
       guard: guard,
       staff: here && isStaffHere(profileId),
+      mover: here ? boardMover(profileId, hold) : '',
+      live: here && onDev() && isStaffHere(profileId),
       company: company,
       road: company ? haulsOnRoad() : [],
       posted: here ? postedOf(hold, profileId) : [],
@@ -56494,73 +56599,106 @@ module.exports = {
     return true;
   }
 
+  /* As whom this profile moves a hold's board (Patrick, 28 Dec 2026): 'office' its Steward, Jarl or Court, 'staff', or ''. */
+  function boardMover(profileId, hold) {
+    return isStewardOf(profileId, hold) || isCourtOf(profileId, hold) ? 'office' : isStaffHere(profileId) ? 'staff' : '';
+  }
+
   /*
-    A steward moves a hold's board to where they stand. Move it here, beside
-    each board on the Office tab of the Esc menu, sends /board move <hold>
-    (#1638); nobody types it. Only that hold's board (#2551): a steward is the
-    Steward of one hold, so they move its board and no other, and its Jarl
-    keeps the hold too.
+    Move the board, on the board's own panel and nowhere else, sends /board move
+    (#1638, #10727); staff who are not of its hold's court say why first. The
+    board is then carried to where it is put down, as placing.ts says, its box
+    with it.
   */
-  function moveBoard(hold, actorId, profileId, toProfile, rotation, reason, cmd) {
-    var staff = isStaffHere(profileId);
-    if (!isSteward(profileId) && !staff) {
-      toProfile(profileId, 'Only a steward moves a board.');
-      return true;
+  function moveBoard(hold, actorId, profileId, toProfile, reason, cmd) {
+    var why = String(reason || '').trim().slice(0, 200);
+    /* Why they may not, or ''. Asked when they pick it up and again when they put it down. */
+    function refused(line) {
+      var as = boardMover(profileId, hold), staff = g.__thornswoodStaff;
+      if (!as) { return 'That is ' + boards[hold].where + '\'s board. Its Court, its Steward or its ' + seatTitle(hold) + ' moves it.'; }
+      if (as === 'office') { return ''; }
+      if (!staff || typeof staff.unproven !== 'function') { return 'Staff proof is unavailable.'; }
+      return staff.unproven(line, profileId) || (why ? '' : 'Staff must give a reason to move a board.');
     }
-    /*
-      ONLY A BOARD THAT IS THERE, #1374. One board a town, ten towns. This
-      took any word, so '/board move whiterum' saved an eleventh board that no
-      hold's ledger knows about.
-    */
-    if (!Object.prototype.hasOwnProperty.call(boards, hold)) {
-      toProfile(profileId, 'No board in ' + hold + '. The boards are ' +
-                Object.keys(boards).join(', ') + '.');
-      return true;
-    }
-    if (!isStewardOf(profileId, hold) && !staff) {
-      toProfile(profileId, 'That is ' + ((boards[hold] && boards[hold].where) || hold) +
-                '\'s board. Its Steward or its ' + seatTitle(hold) + ' moves it.');
-      return true;
-    }
-    if(staff){
-      var authority=g.__thornswoodStaff;
-      var denied=!authority||typeof authority.unproven!=='function'?'Staff proof is unavailable.':authority.unproven(cmd,profileId);
-      if(denied){toProfile(profileId,denied);return true;}
-    }
-    if (staff && !String(reason || '').trim()) { toProfile(profileId, 'Staff must give a reason to move a board.'); return true; }
-    var cell = null, pos = null;
-    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { cell = null; }
-    try { pos = mp.get(actorId, 'pos'); } catch (e) { pos = null; }
-    if (!cell || !pos) {
-      toProfile(profileId, 'The server cannot tell where you are standing.');
-      return true;
-    }
-    /*
-      `placed` is what stops a later deploy moving this back. seedBoards reads
-      it: a board somebody walked to and put down is theirs, and a new seeding
-      replaces only boards that are still sitting where this file put them.
-      Keep the name the board already had rather than the hold key, so a board
-      moved twice does not lose 'Whiterun' and become 'whiterun'.
-    */
-    if (staff) {
-      try { g.__thornswoodStaff.record('boardmove', profileId, personName(actorId), 0, hold, String(reason).slice(0,200), 0, { hold:hold }); }
-      catch (e) { toProfile(profileId, 'Could not record this staff move.'); return true; }
-    }
-    var was = boards[hold];
-    // The facing too (#2516): the way the steward looks is the way a reader
-    // looks, so the board is turned to face them (boardAngle, facing + 180).
-    var face = null;
-    try { var ang = mp.get(actorId, 'angle'); face = ang ? Number(ang[2]) : null; } catch (e) { face = null; }
-    boards[hold] = { cell: cell, pos: [pos[0], pos[1], pos[2]],
-                     where: (was && was.where) || hold, placed: Date.now(), placedBy: staff ? 'staff' : personName(actorId) };
-    if (face !== null && isFinite(face)) { boards[hold].facing = (((face + (Number(rotation) || 0)) % 360) + 360) % 360; }
-    if (was && was.ref) { boards[hold].ref = was.ref; }
-    if (was && was.boxRef) { boards[hold].boxRef = was.boxRef; }
-    if (!save(true)) { boards[hold] = was; toProfile(profileId, 'Could not save the board placement.'); return true; }
-    plog(staff ? 'staff moved board: ' + String(reason).slice(0, 200) : 'a steward put', hold + '\'s board where they stood, at',
-         cell, pos[0] + ',' + pos[1] + ',' + pos[2], 'facing', boards[hold].facing);
-    standBoard(hold, actorId);
+    var no = refused(cmd);
+    if (no) { toProfile(profileId, no); return true; }
+    g.__thornswoodPlacing.start(actorId, {
+      name: 'notice board', angle: boardAngle(hold), hide: [boards[hold].ref, boards[hold].boxRef].filter(Boolean),
+      parts: [{ base: BOARD_BASE_DESC, at: [0, 0, 0] }, { base: BOX_BASE_DESC, at: BOX_AT }],
+      put: function (at, line) { return refused(line) || putBoard(hold, at, actorId, profileId, why); }
+    });
     return true;
+  }
+
+  /*
+    The board put down there. `placed` is what stops a later deploy moving this
+    back. seedBoards reads it: a board somebody put down is theirs, and a new
+    seeding replaces only boards that are still sitting where this file put
+    them. Answers '' or what went wrong.
+  */
+  function putBoard(hold, at, actorId, profileId, why) {
+    var was = boards[hold], staff = boardMover(profileId, hold) === 'staff';
+    if (staff) {
+      try { g.__thornswoodStaff.record('boardmove', profileId, personName(actorId), 0, hold, why, 0, { hold: hold }); }
+      catch (e) { plog('could not record a staff board move:', e); return 'Could not record this staff move.'; }
+    }
+    boards[hold] = Object.assign({}, was, { cell: at.cell, pos: at.pos, facing: (at.angle + 180) % 360,
+                                            placed: Date.now(), placedBy: staff ? 'staff' : personName(actorId) });
+    if (!save(true)) { boards[hold] = was; return 'Could not save the board placement.'; }
+    plog(staff ? 'staff moved: ' + why + ':' : personName(actorId) + ' moved', hold + '\'s board, to', at.cell, at.pos.join(','), 'facing', boards[hold].facing);
+    return standBoard(hold, actorId) ? '' : 'The board could not be put there.';
+  }
+
+  /*
+    THE SAME PLACE ON THE LIVE SERVER (Patrick, 28 Dec 2026, #10727). Staff at
+    a board on Dev press one button, /board live <why>, and that hold's board on
+    the live server moves to where this one stands. Nothing here writes to the
+    live server. Dev asks the site (/dev/api/staff/game/boards), which checks
+    who they are on both servers and keeps the ask for the live server's next
+    turn (staff-live.ts); the live server checks its own list of roles again
+    (fromSite in staff.ts) and moves its own board, boardFromDev below. The
+    site closes an ask nobody answered within a minute, so the asking ends.
+  */
+  var LIVE_ASK_MS = 2000;
+  function onDev() { return String((mp.getServerSettings() || {}).thornswoodServer || '').trim().toLowerCase() === 'dev'; }
+  function boardToLive(hold, profileId, toProfile, reason, cmd) {
+    var b = boards[hold], staff = g.__thornswoodStaff, why = String(reason || '').trim().slice(0, 200);
+    var no = !onDev() || !isStaffHere(profileId) ? 'Only staff on the Dev server do that.'
+      : !staff || typeof staff.unproven !== 'function' || typeof staff.boardCall !== 'function' ? 'Staff proof is unavailable.'
+        : staff.unproven(cmd, profileId) || (why ? '' : 'Staff must give a reason to move a board.');
+    if (no) { toProfile(profileId, no); return true; }
+    function answered(ok, found, doc) {
+      if (!ok) { toProfile(profileId, 'The live server: ' + String(doc && doc.error || found || 'no answer') + ' The staff log says if the board moved.'); return; }
+      if (found.state !== 'waiting') { toProfile(profileId, 'The live server: ' + String(found.said || found.state)); return; }
+      setTimeout(function () { staff.boardCall({ byProfileId: profileId, act: 'status', id: found.id }, answered); }, LIVE_ASK_MS);
+    }
+    staff.boardCall({ byProfileId: profileId, act: 'place', hold: hold, cell: b.cell, pos: b.pos, facing: boardFacing(hold), why: why }, answered);
+    return true;
+  }
+
+  /*
+    What the live server does with it: a hold it has a board for, a cell or
+    worldspace in its own load order, a point and a way to face, and nothing
+    else is read. Answers { ok, said }, and is on this server's staff record.
+  */
+  function boardFromDev(ask, why, byName, extra) {
+    var hold = String(ask && ask.hold || ''), cell = String(ask && ask.cell || ''), pos = ask && ask.pos, facing = ask && ask.facing;
+    if (!Object.prototype.hasOwnProperty.call(boards, hold)) { return { ok: false, said: 'There is no board for that hold here.' }; }
+    if (!Array.isArray(pos) || pos.length !== 3 || !pos.concat(facing).every(function (n) { return typeof n === 'number' && isFinite(n); }) || !why) {
+      return { ok: false, said: 'That is not a place. Nothing was moved.' };
+    }
+    var was = boards[hold], kind = '';
+    try { kind = String(((mp.lookupEspmRecordById(mp.getIdFromDesc(cell) >>> 0) || {}).record || {}).type || ''); } catch (e) { kind = ''; }
+    if (kind !== 'WRLD' && kind !== 'CELL') { return { ok: false, said: 'This server does not have that place. Nothing was moved.' }; }
+    if (!boardAnchor(hold, cell, refStands(was.ref, BOARD_BASE_DESC, '') ? was.ref : 0)) {
+      return { ok: false, said: was.where + '\'s board cannot be sent to that place from here. Move it at the board itself.' };
+    }
+    try { g.__thornswoodStaff.record('boardmove', 0, byName, 0, hold, why + ' (to its place on Dev)', 0, Object.assign({}, extra, { hold: hold })); }
+    catch (e2) { plog('could not record a staff board move:', e2); return { ok: false, said: 'Could not record this staff move. Nothing was moved.' }; }
+    boards[hold] = Object.assign({}, was, { cell: cell, pos: pos.slice(), facing: ((facing % 360) + 360) % 360, placed: Date.now(), placedBy: 'staff' });
+    if (!save(true)) { boards[hold] = was; return { ok: false, said: 'Could not save the board placement. Nothing was moved.' }; }
+    plog('staff moved from Dev: ' + why + ':', hold + '\'s board, to', cell, pos.join(','), 'facing', boards[hold].facing);
+    return standBoard(hold, 0) ? { ok: true, said: was.where + '\'s board stands there now.' } : { ok: false, said: 'The board could not be put there.' };
   }
 
   /*
@@ -56584,7 +56722,7 @@ module.exports = {
     actor. MoveTo moves a reference next to another one, by an offset from
     where that other one is, and into its cell or worldspace. So each board
     moves next to an anchor that is already where it should go:
-      - the steward who moved it, when one did;
+      - whoever moved it, when somebody did;
       - else its spot's anchor (BOARD_SITES, BOARD_INNS), a vanilla door,
         container or bench that never moves, for the five walled cities and
         Raven Rock's inn;
@@ -56699,9 +56837,19 @@ module.exports = {
   }
 
   /*
+    What a hold's board is moved next to when nobody stands there: its spot's
+    anchor, -1 for the board itself where it is in that cell already, -2 for a
+    new one, which is made in Tamriel (mp.place), or 0 for nothing. id is the
+    board that stands, or 0.
+  */
+  function boardAnchor(hold, cell, id) {
+    return siteAnchor(hold, cell) || (id && refStands(id, BOARD_BASE_DESC, cell) ? -1 : cell === TAMRIEL_DESC ? -2 : 0);
+  }
+
+  /*
     Stand this hold's board and box where boards[hold] says, or move them
-    there. anchor is the steward who just moved it, standing where it goes,
-    when there is one. Answers whether the board stands.
+    there. anchor is whoever just moved it, near where it goes, when there is
+    one. Answers whether the board stands.
   */
   function standBoard(hold, anchor) {
     var b = boards[hold];
@@ -56710,10 +56858,7 @@ module.exports = {
     var changed = false;
     if (anchor || !refAt(b.ref, BOARD_BASE_DESC, b.cell, b.pos, turn)) {
       var id = refStands(b.ref, BOARD_BASE_DESC, '') ? b.ref : 0;
-      // A new reference is made in Tamriel (mp.place), so in Tamriel it can
-      // be its own anchor, the same as one already standing in its cell.
-      var nextTo = anchor || siteAnchor(hold, b.cell) ||
-        ((id ? refStands(id, BOARD_BASE_DESC, b.cell) : b.cell === TAMRIEL_DESC) ? -1 : 0);
+      var nextTo = anchor || boardAnchor(hold, b.cell, id);
       if (!nextTo) {
         // Only a board a steward put down in a cell with no anchor, whose
         // reference the server no longer has. Said, not guessed at.
@@ -56722,12 +56867,13 @@ module.exports = {
         return false;
       }
       try {
-        if (!id) {
+        if (!id || nextTo === -2) {
           var base = placedBase(BOARD_BASE_DESC);
           if (!base) { plog('boards: the message board record is not in the load order'); return false; }
+          if (id) { dropBoard(id); }
           id = mp.place(base);
         }
-        if (nextTo === -1) { nextTo = id; }
+        if (nextTo < 0) { nextTo = id; }
         refCall('SetAngle', id, [0, 0, turn]);
         moveOnto(id, nextTo, b.pos);
       } catch (e) {
@@ -56764,20 +56910,29 @@ module.exports = {
   }
 
   /*
-    THE BOARD IN A GROUP'S HALL (office.ts), the same board with no box. It
-    stands where this person stands, facing them. ref is the one it has, moved
-    when it still stands. Answers the reference, or 0.
+    THE BOARD IN A GROUP'S HALL (office.ts), the same board with no box, carried
+    to where it is put down (placing.ts). ref is the one it has, moved when it
+    still stands; a new one faces whoever puts it up. hung(ref, cell) keeps it,
+    and answers why not; where may refuse the place first.
   */
-  function hangBoard(ref, actorId) {
-    try {
-      var id = refStands(ref, BOARD_BASE_DESC, '') ? ref : 0, base = id ? 0 : placedBase(BOARD_BASE_DESC);
-      if (!id && !base) { plog('boards: the message board record is not in the load order'); return 0; }
-      var pos = mp.get(actorId, 'pos'), look = Number((mp.get(actorId, 'angle') || [])[2]) || 0;
-      if (!id) { id = mp.place(base) >>> 0; }
-      refCall('SetAngle', id, [0, 0, (((look + 180) % 360) + 360) % 360]);
-      moveOnto(id, actorId, pos);
-      return id;
-    } catch (e) { plog('boards: could not stand a hall\'s board:', e); return 0; }
+  function hangBoard(ref, actorId, where, hung) {
+    var had = refStands(ref, BOARD_BASE_DESC, '') ? ref : 0;
+    var turned = had ? mp.get(had, 'angle')[2] : mp.get(actorId, 'angle')[2] + 180;
+    g.__thornswoodPlacing.start(actorId, {
+      name: 'notice board', angle: ((turned % 360) + 360) % 360, hide: had ? [had] : [], parts: [{ base: BOARD_BASE_DESC, at: [0, 0, 0] }],
+      put: function (at) {
+        var no = where(at.cell);
+        if (no) { return no; }
+        try {
+          var id = refStands(had, BOARD_BASE_DESC, '') ? had : 0, base = id ? 0 : placedBase(BOARD_BASE_DESC);
+          if (!id && !base) { plog('boards: the message board record is not in the load order'); return 'The board could not be put there.'; }
+          if (!id) { id = mp.place(base) >>> 0; }
+          refCall('SetAngle', id, [0, 0, at.angle]);
+          moveOnto(id, actorId, at.pos);
+          return hung(id, at.cell);
+        } catch (e) { plog('boards: could not stand a hall\'s board:', e); return 'The board could not be put there.'; }
+      }
+    });
   }
   function boardUp(ref, cell) { return refStands(ref, BOARD_BASE_DESC, cell); }
   function dropBoard(ref) {
@@ -56850,7 +57005,7 @@ module.exports = {
   // reload does not renew an exhausted seam, an empty plot or a fishing spot.
   var roomStations = {};
   try {
-    if (String((mp.getServerSettings() || {}).thornswoodServer || '').trim().toLowerCase() === 'dev') {
+    if (onDev()) {
       var roomStation = function (base, kind, x, y) {
         return { base: base, kind: kind, beside: '101972:Skyrim.esm', cell: '32ae7:Skyrim.esm',
                  pos: [x, y, 6976], angle: 0 };
@@ -57814,36 +57969,13 @@ module.exports = {
     }
     if (arg === 'letter' || arg === 'forget') { return letterCmd(arg, String(parts[2] || ''), actorId, profileId, toProfile); }
     if (arg === 'reopen') { return reopenBounty(standing, parts, actorId, profileId, toProfile); }
-    // /board here moves it, and only a steward may.
-    if (arg === 'here') {
-      if (!standing) {
-        toProfile(profileId, 'Stand at the board you are moving.');
-        return true;
-      }
-      return moveBoard(standing, actorId, profileId, toProfile);
-    }
-    /*
-      MOVING NEEDS THE WORD 'move', AND READING IS THE DEFAULT.
-
-      This used to move a hold's board whenever a STEWARD named that hold. So a
-      steward standing in Riften who said '/board whiterun' to see what was on
-      Whiterun's board picked it up and put it down in Riften, was told only
-      "whiterun's board is here now", and it was saved. There was no
-      confirmation, no way back but walking to the right spot, and no way for a
-      steward to read another hold's board at all. The destructive reading of
-      the word was the default one, and only for the people trusted with it.
-
-      Found by the audit of 21 September. Placing a board is rare and reading
-      one is constant, so the rare thing is the one that has to be spelled out.
-    */
     if (arg === 'move') {
-      var which = (parts && parts.length > 2)
-        ? String(parts[2]).trim().toLowerCase() : standing;
-      if (!which) {
-        toProfile(profileId, 'Move a board on Notice board, under Office in the Esc menu, standing where you want it.');
-        return true;
-      }
-      return moveBoard(which, actorId, profileId, toProfile, Number(parts[3]) || 0, parts.slice(4).join(' '), cmd);
+      if (!standing) { toProfile(profileId, 'Stand at the board you are moving.'); return true; }
+      return moveBoard(standing, actorId, profileId, toProfile, parts.slice(2).join(' '), cmd);
+    }
+    if (arg === 'live') {
+      if (!standing) { toProfile(profileId, 'Stand at the board you are moving.'); return true; }
+      return boardToLive(standing, profileId, toProfile, parts.slice(2).join(' '), cmd);
     }
 
     // A board is read standing at it, on its panel (boardPanel). Only staff read one from
@@ -61905,8 +62037,8 @@ module.exports = {
     So the offices' powers are buttons on a page of the K panel, for anybody
     who holds an office: name and remove a hold's Court, Steward and Guards
     (the Jarl), evict and set or clear the rent at the door the steward just
-    opened, and move their hold's board to where they stand. Each button
-    sends the server's own line (/office, /evict, /rent, /board move), and
+    opened, and set their hold's board fees. Each button
+    sends the server's own line (/office, /evict, /rent, /board fees), and
     every rule is checked again when it arrives. This only says what is
     true, so the page can draw it. A steward no longer marks a container as a hold's box: the drop box
     on the board is the only one (#2298, Patrick, 15 Oct).
@@ -61969,13 +62101,6 @@ module.exports = {
     return out;
   }
 
-  /* The place somebody stands in and the way they look, for turning a board before it is set down. */
-  function standsNow(actorId) {
-    try {
-      var turn = mp.get(actorId, 'angle');
-      return { near: storagePlace(mp.get(actorId, 'worldOrCellDesc'), mp.get(actorId, 'pos')), facing: Math.round(Number(turn && turn[2]) || 0) };
-    } catch (e) { plog('could not read where somebody stands:', e); return { near: '', facing: 0 }; }
-  }
   function officeBuildings(actorId,holds,viewer) {
     var current=here(actorId), seen={}, rows=[];
     rentDue();
@@ -62121,7 +62246,6 @@ module.exports = {
                          moved: Number(boards[bh].placed) || 0, movedBy: String(boards[bh].placedBy || ''),
                          fees: BOARD_FEE_KINDS.map(function (kind) { return { kind: kind, amount: boardFeeNow(bh, kind) }; }) });
     }
-    view.stand = standsNow(actorId);
     // Who in the world a free building may be given to (#6894), not the steward themselves.
     view.grant = order.filter(function (op) { return op !== pid; }).map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
     return view;
@@ -62432,7 +62556,7 @@ module.exports = {
     boardRuleRows:boardRuleRows, setBoardRule:setBoardRule,
     jobsOf:jobsOf, finishedOf:finishedOf, owedGold:owedGold, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
     submitBoard: submitBoard, boardSubmissions: boardSubmissions,
-    hangBoard: hangBoard, boardUp: boardUp, dropBoard: dropBoard,
+    hangBoard: hangBoard, boardFromDev: boardFromDev, boardUp: boardUp, dropBoard: dropBoard,
     standBoard: standBoard, standBoards: standBoards, boardActivated: boardActivated,
     boxOffset: boxOffset, boardAngle: boardAngle,
     standBench: standBench, standBenches: standBenches,
@@ -89471,22 +89595,27 @@ function thornswoodOffice(env) {
     if (hit.pid !== pid && !can(key, pid, 'Board')) { return 'Your role may not take that down.'; }
     return edit(key, function (row) { row.notes = row.notes.filter(function (n) { return n.id !== args[0]; }); });
   }
-  /* The board stands where this person stands, in the group's hall. */
+  /* The board, carried to where this person puts it down, in the group's hall. */
   function hang(key, actorId, pid) {
-    if (!can(key, pid, 'Board')) { return 'Your role may not pin notes.'; }
-    var hall = providerOf(key).hall(key), old = rowOf(key).board;
-    if (!hall) { return 'Pick the hall on Overview first.'; }
-    if (String(mp.get(actorId, 'worldOrCellDesc') || '') !== hall) { return 'Stand in the hall, where the board should be.'; }
-    var ref = env.property().hangBoard(old ? old.ref : 0, actorId);
-    if (!ref) { return 'The board could not be put here.'; }
-    var no = edit(key, function (row) { row.board = { ref: ref, cell: hall }; });
-    if (no) {
-      if (!old || old.ref !== ref) { env.property().dropBoard(ref); }
-      return no;
+    function refused(cell) {
+      if (!providerOf(key) || !can(key, pid, 'Board')) { return 'Your role may not pin notes.'; }
+      var hall = providerOf(key).hall(key);
+      return !hall ? 'Pick the hall on Overview first.' : cell !== hall ? 'Stand in the hall, where the board should be.' : '';
     }
-    if (old) { delete byBoard[old.ref]; }
-    byBoard[ref] = key;
-    return 'The board is here now.';
+    var no = refused(String(mp.get(actorId, 'worldOrCellDesc') || '')), had = rowOf(key).board;
+    if (no) { return no; }
+    env.property().hangBoard(had ? had.ref : 0, actorId, refused, function (ref, cell) {
+      var old = rowOf(key).board, unsaved = edit(key, function (row) { row.board = { ref: ref, cell: cell }; });
+      if (unsaved) {
+        if (!old || old.ref !== ref) { env.property().dropBoard(ref); }
+        return unsaved;
+      }
+      if (old && old.ref !== ref) { delete byBoard[old.ref]; env.property().dropBoard(old.ref); }
+      byBoard[ref] = key;
+      refresh(key);
+      return '';
+    });
+    return '';
   }
   function unhang(key, pid) {
     if (!can(key, pid, 'Board')) { return 'Your role may not take that down.'; }
@@ -90800,8 +90929,8 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                '/dropbox',
                // The notice board (#1627). Sent by the board panel's buttons
                // and Hand it back on Quests, never typed, and so NOT in PLAYER_WORDS:
-               // Patrick, 4 October, nothing people do is a chat command. A
-               // steward's /board move and /board here are #1638's. Make a
+               // Patrick, 4 October, nothing people do is a chat command. Move
+               // the board sends /board move (#10727). Make a
                // post sends /notice and /job with a title and a body, and Pay
                // the reward sends /job done (#2554).
                '/notice', '/job', '/board', '/take', '/dropjob', '/unpin',
@@ -90821,6 +90950,9 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // propose, confirm and drop a move of the world stage. Sent by
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
+               // Putting down or letting go of what they carry to where it will
+               // stand (#10727). Sent by the plugin, never typed. See placing.ts.
+               '/place-v1',
                '/tp', '/goto', '/face', '/restart', '/shutdown',
                // Playtesters', like /tp, and gated the same way. Deliberately
                // absent from PLAYER_WORDS: naming them in /help would be an
@@ -92432,6 +92564,13 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (!needCharacter()) return;
       var officeSaid = g.__thornswoodOffice.command(actorId, profileId, String(cmd.text || ''));
       if (officeSaid) toProfile(profileId, officeSaid);
+      return;
+    }
+
+    // What somebody carries to where it will stand, put down or let go: the placing block.
+    if (word === '/place-v1') {
+      if (!needCharacter()) return;
+      g.__thornswoodPlacing.command(parts, actorId, profileId, toProfile, cmd);
       return;
     }
 
@@ -116709,7 +116848,7 @@ module.exports = {
     findPlace with its "Which one" and "No place called that", the frozen
     and Soul Cairn rules a staff move keeps.
   */
-  var SITE_RANK = { give: 'staff', heal: 'admin', teleport: 'staff', freeze: 'staff', unfreeze: 'staff' };
+  var SITE_RANK = { give: 'staff', heal: 'admin', teleport: 'staff', freeze: 'staff', unfreeze: 'staff', board: 'staff' };
   function siteRankWhy(ask, need) {
     var account = oneLine(ask.byId, 25);
     if (!/^\d{5,25}$/.test(account)) { return 'The site did not say who asked, so nothing was done.'; }
@@ -116793,11 +116932,17 @@ module.exports = {
     var reason = oneLine(ask.why, 300);
     var text = oneLine(ask.text, 500);
     var more = Object.prototype.hasOwnProperty.call(SITE_RANK, act);
-    var policy=g.__thornswoodStaffPermissions, key={give:'items',heal:'progression',teleport:'movement',freeze:'movement',unfreeze:'movement',kick:'kick',warn:'reports',silence:'reports',unsilence:'reports',message:'reports',announce:'world'}[act];
+    var policy=g.__thornswoodStaffPermissions, key={give:'items',heal:'progression',teleport:'movement',freeze:'movement',unfreeze:'movement',kick:'kick',warn:'reports',silence:'reports',unsilence:'reports',message:'reports',announce:'world',board:'claims'}[act];
     if(policy&&policy.siteActive()&&key&&!policy.siteAllows(extra.byId,key,SITE_RANK[act]||'staff'))return {ok:false,said:REFUSED};
     if (more && !(policy&&policy.siteActive())) {
       var rankWhy = siteRankWhy(ask, SITE_RANK[act]);
       if (rankWhy) { return { ok: false, said: rankWhy }; }
+    }
+    // A hold's notice board, to where it stands on Dev (boardFromDev in property.ts, #10727).
+    if (act === 'board') {
+      var property = g.__thornswoodProperty;
+      if (!property || typeof property.boardFromDev !== 'function') { return { ok: false, said: 'The notice boards are not running on this server.' }; }
+      return property.boardFromDev(ask.board, reason, byName, extra);
     }
     if (act === 'announce') {
       if (!text) { return { ok: false, said: 'An announcement needs something to say.' }; }
@@ -118114,7 +118259,7 @@ module.exports = {
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},boardCall:function(row,done){siteCall('boards',row,done);},
     noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     endForGood: endForGood, giveBack: giveBack,

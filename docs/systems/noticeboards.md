@@ -39,13 +39,31 @@ archives before every Play (`launcher/app/MadeFromGame.cs`), byte for
 byte. `scripts/mods/Build-NoticeBoard.py` writes the recipe it follows,
 `launcher/app/FromGameBoard.cs`, on a machine with the game.
 
-A Steward or staff member moves it. Staff enter a reason. Standing where it should be, facing the way its
-notices should face, a Steward presses Move it here on Notice board, under
-Office in the Esc menu, and staff press Move the board on the board itself. On the Office page the board is shown where it
-will stand, turned with Z, X and C, and Set it here puts it down. The server records the cell
-or worldspace, the point and the facing where they stand, and moves the
-board and its box there. A board a steward has walked to is saved, and a
-later seeding does not put it back. The board's placement panel offers Q and E rotation, with Shift for one-degree turns.
+The hold's Court, its Steward, its Jarl and staff move it, with Move the board
+on the board itself and nowhere else (Patrick, 28 Dec 2026, #10727). Staff who
+hold none of those offices enter a reason first, which goes on the staff
+record. The panel closes and the board and its box are drawn on the ground
+they aim at while they walk about, turned as they are now. Q and E turn it: a
+tap is 5 degrees, and held it keeps turning. A left click puts it down exactly
+where it is drawn, and Escape leaves it where it was. Others see it move when
+it is put down. The server checks who they are again then, refuses a spot more
+than 1,024 units from them, and keeps the cell or worldspace, the point and the
+facing; a later seeding does not put a moved board back. The carrying is
+`game/gamemode/placing.ts`, and a group's hall board uses it too.
+
+On the Dev server staff have a second button there, Use this place on the live
+server too (Patrick, 28 Dec 2026, #10727). It says what it does, asks for a
+reason, and moves the same hold's board on the live server to where Dev's
+stands, turned the same way, at once: no release and no restart. Its papers
+stay on it. A Court has no such button, and neither has a group's hall board,
+because groups are each server's own. Every hold has its one board on both
+servers, so there is always one to move. A place the live server does not have
+is refused, and so is a room inside a building it has no board in yet, since a
+board is stood beside something the server already has there; the button says
+so, and staff move it at the board itself. Dev writes nothing on the live
+server: it asks the site, which checks that the person is staff who may act on
+claims on both, and the live server checks its own list again, moves its own
+board and writes it in its own staff record.
 
 Solitude, Whiterun, Windhelm, Riften and Markarth are walled cities, each
 its own worldspace inside the walls, and their boards stand inside them:
@@ -57,7 +75,7 @@ Falkreath, Morthal, Dawnstar and Winterhold are open towns in Tamriel.
 The nine mainland towns have a spot each: Solitude, Whiterun, Riften,
 Windhelm, Markarth, Falkreath, Morthal, Dawnstar, Winterhold. Raven
 Rock's board starts at that town's inn, The Retching Netch, where
-Geldis Sadri stands, until a steward walks it somewhere better. Ten
+Geldis Sadri stands, until somebody moves it somewhere better. Ten
 boards: one in each of the nine towns of [Creation](creation.md), and
 Raven Rock's, which is not a starting town.
 

@@ -191,10 +191,10 @@ const expression = C.readText + ';(' + (function (sources) {
   press('Take Down'); agree();
   yes('Take down asks first', last() === sent('unpin', 'book:a', 'n1'));
   view([bee({ hallBoard: { up: false, here: false } })]);
-  yes('the hall board goes up only from inside the hall', named('Put the Hall Board Here').disabled && !named('Take the Hall Board Down'));
-  view([bee({ hallBoard: { up: false, here: true } })]); press('Put the Hall Board Here');
+  yes('the hall board goes up only from inside the hall', named('Put Up the Hall Board').disabled && !named('Take the Hall Board Down'));
+  view([bee({ hallBoard: { up: false, here: true } })]); press('Put Up the Hall Board');
   yes('and from there it is one press', last() === sent('hang', 'book:a'));
-  view([bee({ hallBoard: { up: true, here: true } })]); press('Move the Hall Board Here');
+  view([bee({ hallBoard: { up: true, here: true } })]); press('Move the Hall Board');
   yes('one that is up is moved', last() === sent('hang', 'book:a'));
   press('Take the Hall Board Down'); agree();
   yes('or taken down, asked first', last() === sent('unhang', 'book:a'));

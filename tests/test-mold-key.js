@@ -296,7 +296,7 @@ function client(opt) {
     // repair kit in the inventory (#1384). Nobody is looked at and no
     // inventory is open here; test-1603-beds.js and test-1384-condition.js
     // have what they do.
-    'function sleepPress() { return false; }',
+    'function sleepPress() { return false; }', 'function placingKey() { return false; }',
     'function repairPress() { return false; }',
     // The furniture keys (#2679): a piece in hand or under the crosshair, and
     // Arrange furniture in the inventory. No piece and no inventory here;

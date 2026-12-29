@@ -92,6 +92,8 @@ const SITES = {
   "'/treat me giveup'": { n: 1, kind: 'kept', lines: ['/treat me giveup'] },
   // the preserving panel, from the friend key in the inventory (#3163)
   "'/preserve'": { n: 1, kind: 'kept', lines: ['/preserve'] },
+  // a notice board carried to where it will stand (#10727): put down, or let go of
+  "'/place-v1 ' + rest": { n: 1, kind: 'kept', lines: ['/place-v1 put 7 134265.1 35842.3 -12397.5 270', '/place-v1 stop 7'] },
   // furniture in a held building (#2679): the line asked for, the panel, a piece's keys
   "'/furniture look'": { n: 1, kind: 'report', lines: ['/furniture look'] },
   "'/furniture'": { n: 1, kind: 'kept', lines: ['/furniture'] },

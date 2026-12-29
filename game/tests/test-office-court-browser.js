@@ -141,7 +141,7 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('nothing is posted empty', lines.length === before);
   all('.g-pin')[1].querySelector('button').click(); agree();
   yes('Take down sends which', last() === sent('takedown', 1000));
-  press('Put the Hall Board Here'); yes('Put the hall board here sends it', last() === sent('hang'));
+  press('Put Up the Hall Board'); yes('Put up the hall board sends it', last() === sent('hang'));
   yes('the court\'s own notes are below, with Pin a note', /Two at the gate/.test(words()) && !!named('Pin a Note'));
   yes('words are text, never page', !root.querySelector('.g-pin div b'));
   view([guard]);

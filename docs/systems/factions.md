@@ -189,10 +189,11 @@ Board. A note can also be on the board in the hall, where anybody can read
 it; that tick is on to begin with. Whoever pinned a note takes it down, and
 so does anybody with Board.
 
-A member with Board puts the hall's board up from the same page: they stand
-in the hall, where it should be, and press Put the hall board here. Pressed
-again elsewhere in the hall it moves, and Take the hall board down is beside
-it. E on it opens the notes marked for the hall, for anybody. It does not
+A member with Board puts the hall's board up from the same page: in the
+hall they press Put up the hall board, carry it to where it should be and put
+it down there, as a hold's board is moved ([Notice boards](noticeboards.md)).
+Move the hall board does the same with the one that is up, and Take the hall
+board down is beside it. E on it opens the notes marked for the hall, for anybody. It does not
 say whose board it is; only the notes do. It comes down when the group picks
 another hall, loses the building or is disbanded.
 

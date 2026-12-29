@@ -59,7 +59,7 @@ function game(flag) {
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false, relogAt: 5,
     globalThis: { __thornswoodLoadRefused: flag },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
-    T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { } },
+    T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { }, placing: function () { } },
     WORLD_WINDOWS: capCloses(front),
     nameTags: function () { return null; }, clearOverhead: function () { },
     sp: { mpClientPlugin: {

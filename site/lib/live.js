@@ -9,7 +9,7 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers };
+module.exports = { askBoard, askLive, boardAsk, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers };
 
 const crypto = require('crypto');
 const http   = require('http');
@@ -156,7 +156,7 @@ function liveTurn(server, o, now) {
   const waiting = s.asks.filter((a) => a.state === 'waiting').map((a) => ({
     id: a.id, act: a.act, pid: a.pid, name: a.name, why: a.why, minutes: a.minutes, text: a.text,
     item: a.item, count: a.count, place: a.place, toPid: a.toPid, toName: a.toName,
-    byName: a.byName, byId: a.by, byRank: a.byRank
+    byName: a.byName, byId: a.by, byRank: a.byRank, board: a.board
   }));
   return { waiting, next: now - s.watched <= WATCHED_FOR_MS ? WATCHED_MS : IDLE_MS };
 }
@@ -230,6 +230,37 @@ function askLive(ask, w, now) {
   // Asked counts as watching: the next answer tells the server to come back soon.
   s.watched = now;
   return row;
+}
+
+/*
+  A HOLD'S NOTICE BOARD, TO WHERE IT STANDS ON DEV (Patrick, 28 Dec 2026,
+  #10727). Staff at a board on Dev ask for the same hold's board on the live
+  server to stand in the same place. It is an ask like the others, but only
+  Dev's game server makes one, for a person serve.js has checked on both
+  servers; no page can (it is not in ACTS). It holds which board, where, which
+  way it faces and why, and the live server checks who asked again and moves
+  its own board. Answers { code, body } or { code, error }.
+*/
+function askBoard(o, w, now) {
+  const s = servers.main;
+  const hold = String(o.hold || ''), cell = String(o.cell || ''), why = line(o.why, 200);
+  const numbers = Array.isArray(o.pos) && o.pos.length === 3 ? o.pos.concat(o.facing) : [];
+  if (!/^[a-z]{2,20}$/.test(hold) || !/^[0-9a-f]{1,8}:[^:\/\\\u0000-\u001f]{1,80}\.es[lmp]$/i.test(cell) || !why ||
+      numbers.length !== 4 || !numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e7)) {
+    return { code: 400, error: 'That is not a place for a notice board.' };
+  }
+  if (!(s.at > 0) || now - s.at > STALE_MS) return { code: 503, error: 'It is not answering the site right now, so nothing was asked.' };
+  age(s, now);
+  if (s.asks.some((a) => a.act === 'board' && a.state === 'waiting' && a.place === hold)) return { code: 409, error: 'That board is being moved already.' };
+  const row = askLive({ server: 'main', act: 'board', pid: 0, name: '', why, minutes: 0, text: '', item: '', count: 0, place: hold, toPid: 0, toName: '',
+                        board: { hold, cell, pos: o.pos.slice(), facing: o.facing } }, w, now);
+  return { code: 200, body: { ok: true, id: row.id, state: row.state, said: '' } };
+}
+/* How it went, for whoever asked. */
+function boardAsk(id, w, now) {
+  age(servers.main, now);
+  const row = servers.main.asks.find((a) => a.act === 'board' && a.id === id && a.by === String(w.id || ''));
+  return row ? { code: 200, body: { ok: true, id: row.id, state: row.state, said: row.said } } : { code: 404, error: 'The site no longer has that ask.' };
 }
 
 /* The asks on one server, newest first. A look's pack only for whoever asked it. */

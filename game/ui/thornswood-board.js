@@ -48,7 +48,6 @@
   var jobOpen = {};
   var pricesOf = '';
   var query = '';
-  var rotation = 0;
   var takedownArm = null, takedownTimer = 0, takedownHeld = '';
   var boardFieldError = null;
   var submissionDrafts = {
@@ -169,8 +168,6 @@
     ['.sheet .paper h4', 'font-size:calc(var(--size) + 4px)'],
     ['.sheet textarea.in', 'min-height:150px;resize:none'],
     ['.sheet .in.full', 'width:100%'],
-    ['.dial', 'width:90px;height:90px;border-radius:50%;border:2px solid var(--accline);position:relative;flex:none'],
-    ['.dial i', 'position:absolute;left:50%;top:6px;width:3px;height:38px;margin-left:-1.5px;background:var(--acc);transform-origin:50% 39px'],
     ['.kc', 'display:inline-block;min-width:20px;padding:0 5px;border:1px solid var(--accline);border-radius:4px;font-size:12px;line-height:18px'],
     ['.words', 'white-space:pre-wrap;color:var(--muted)'],
     ['.status', 'position:absolute;z-index:4;left:50%;bottom:16px;transform:translateX(-50%);max-width:640px;background:var(--sheet)']
@@ -502,10 +499,10 @@
       under('Guard', b.guard ? go('wanted', 'Post a bounty') : '') +
       under(biz.length === 1 ? biz[0].name : 'Your businesses', biz.length ? go('haul', 'Ask for a haul') + go('biz', 'Post a job for the business') + go('prices', 'Pin the price list') : '') +
       under((b.where || '') + ' Court', (b.court ? go('law', 'Post a proclamation') : '') + (b.steward ? go('takings', 'Board takings') + go('fees', 'Board fees') : '') +
-        (b.steward ? go('move', 'Move the board') : '')) +
+        (b.mover === 'office' ? btn('Move the board', 'data-do="moveboard" data-focus-key="moveboard"') : '')) +
       under('Trading Company', b.company ? go('hauls', 'Haul requests', hauls) + go('road', 'On the road', road) : '') +
       under('Keeping order', b.guard || b.steward || b.staff ? go('bounties', 'Taken bounties', taken) +
-        btn(takingDown ? 'Done taking down' : 'Take down a paper', 'data-do="downmode" data-focus-key="down"', takingDown ? 'on' : '') + (b.staff && !b.steward ? go('move', 'Move the board') : '') : '') +
+        btn(takingDown ? 'Done taking down' : 'Take down a paper', 'data-do="downmode" data-focus-key="down"', takingDown ? 'on' : '') + (b.mover === 'staff' ? go('move', 'Move the board') : '') + (b.live ? go('live', 'Use this place on the live server too') : '') : '') +
       btn('Close', 'data-do="close" data-focus-key="close"', 'shut');
   }
 
@@ -672,11 +669,14 @@
       })) + saidLine() + backRow(doing('setfees', 'Set fees', 'main go'));
     },
     move: function (b) {
-      return heading('Move the board') + '<div class="row"><span class="dim">To</span><span>Where you stand</span></div>' +
-        '<div class="row" style="justify-content:center">' + btn('<span class="kc">Q</span> Turn Left', 'data-do="rotate" data-angle="-15"') +
-        '<div class="dial"><i id="' + ID + '-needle" style="transform:rotate(' + rotation + 'deg)"></i></div>' + btn('Turn Right <span class="kc">E</span>', 'data-do="rotate" data-angle="15"') + '</div>' +
-        '<div class="row" style="justify-content:center"><span class="dim">Facing</span><b id="' + ID + '-angle">' + rotation + '°</b><span class="dim">Shift turns by 1°</span></div>' +
-        (b.staff ? area('move-reason', 'Reason for moving the board', '', 200, 'Reason, kept in the staff record') : '') + saidLine() + backRow(doing('moveboard', 'Put it here', 'main go'));
+      return heading('Move the board') + area('move-reason', 'Reason for moving the board', '', 200, 'Reason, kept in the staff record') +
+        saidLine() + backRow(doing('moveboard', 'Move it', 'main go'));
+    },
+    live: function (b) {
+      return heading('Use this place on the live server too') + '<div class="dim">' + esc((b.where || 'This hold') + '\'s board on the live server moves to exactly where this one stands, turned the same way. ' +
+        'It moves at once, for everybody there, with no release or restart. Its papers stay on it.') + '</div>' +
+        area('live-reason', 'Reason for moving the board on the live server', '', 200, 'Reason, kept in the live server\'s staff record') +
+        saidLine() + backRow(doing('liveboard', 'Move it on the live server', 'main go'));
     }
   };
   var NO_FRIENDS = '<div class="dim">You have no friends to write to yet.</div>';
@@ -852,12 +852,18 @@
       back();
       return;
     }
-    if (verb === 'rotate') { rotateBoard(Number(this.getAttribute('data-angle'))); return; }
-    if (verb === 'moveboard' && (b.steward || b.staff)) {
-      var why = field(ID + '-move-reason');
-      if (b.staff && !why) { say('Give a reason.'); return; }
-      net('/board move ' + b.hold + ' ' + rotation + ' ' + why);
-      close();
+    if (verb === 'moveboard' && b.mover) {
+      var why = b.mover === 'staff' ? field(ID + '-move-reason') : '';
+      if (b.mover === 'staff' && !why) { say('Give a reason.'); return; }
+      // The plugin closes this panel once the board is in their hands (#10727).
+      net('/board move' + (why ? ' ' + why : ''));
+      return;
+    }
+    if (verb === 'liveboard' && b.live) {
+      var because = field(ID + '-live-reason');
+      if (!because) { say('Give a reason.'); return; }
+      net('/board live ' + because);
+      back();
       return;
     }
     if (verb === 'letter') {
@@ -985,16 +991,8 @@
     tell('closed');
   }
 
-  function rotateBoard(delta) {
-    rotation = ((rotation + delta) % 360 + 360) % 360;
-    if (part('angle')) { part('angle').textContent = rotation + '°'; }
-    if (part('needle')) { part('needle').style.transform = 'rotate(' + rotation + 'deg)'; }
-  }
   document.addEventListener('keydown', function (ev) {
     if (!shown) { return; }
-    if (sheet === 'move' && !/INPUT|TEXTAREA|SELECT/.test((ev.target && ev.target.tagName) || '') && /^[qe]$/i.test(ev.key)) {
-      ev.preventDefault(); rotateBoard((ev.key.toLowerCase() === 'q' ? -1 : 1) * (ev.shiftKey ? 1 : 15)); return;
-    }
     if (ev.key === 'Escape') {
       ev.preventDefault(); if (ev.repeat) return;
       if (takedownArm) { resetTakedown(); } else if (sheet) { back(); } else if (takingDown) { takingDown = false; draw(); } else { close(); }

@@ -116,6 +116,7 @@ function rig(opts) {
     'function wantTyping() { }\n' +
     'function creationPress() { return false; }\n' +
     'function moldPress() { return false; }\nfunction masterPress() { return false; }\n' +
+    'function placingKey() { return false; }\n' +
     'function sleepPress() { return false; }\n' +
     'function repairPress() { return false; }\n' +
     'function furniturePress() { return false; }\n' +

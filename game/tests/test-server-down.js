@@ -68,7 +68,7 @@ const noteFn = lift('  function note(text) {');
 const titleFn = lift('  function returnedToTitle() {');
 // What every way back to the choice takes off the screen (#8932): backToChoice
 // calls it first, so the stand-in below does too.
-const offFn = lift('  function worldOffScreen() {');
+const offFn = lift('  function closeWindows(windows) {') + '\n' + lift('  function worldOffScreen() {');
 const capCloses = between('  const WORLD_WINDOWS = ', '\n  T.claimFocus = ');
 const titleState = between('  let outageTitlePending = ', '  function returnedToTitle() {') || '';
 const server = between('  /*\n    The last connection event of the engine', "  sp.on('browserMessage'");
@@ -174,7 +174,7 @@ function harness(opts) {
     'return { frame: frame, nativeTitle: returnedToTitle, worldOffScreen: worldOffScreen };');
   const api = fn(sp, log, guard, probe, world, clockDate, true, 4242,
     result => { api.worldOffScreen(); choices.push(result); }, () => sp.storage.idTextNickname, () => {},
-    { js: () => {}, claimFocus: () => {} });
+    { js: () => {}, claimFocus: () => {}, placing: () => {} });
 
   const h = {
     clock: clock, screen: screen, refused: refused, logs: logs, quits: quits,

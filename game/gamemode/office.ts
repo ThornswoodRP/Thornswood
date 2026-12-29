@@ -343,22 +343,27 @@ function thornswoodOffice(env) {
     if (hit.pid !== pid && !can(key, pid, 'Board')) { return 'Your role may not take that down.'; }
     return edit(key, function (row) { row.notes = row.notes.filter(function (n) { return n.id !== args[0]; }); });
   }
-  /* The board stands where this person stands, in the group's hall. */
+  /* The board, carried to where this person puts it down, in the group's hall. */
   function hang(key, actorId, pid) {
-    if (!can(key, pid, 'Board')) { return 'Your role may not pin notes.'; }
-    var hall = providerOf(key).hall(key), old = rowOf(key).board;
-    if (!hall) { return 'Pick the hall on Overview first.'; }
-    if (String(mp.get(actorId, 'worldOrCellDesc') || '') !== hall) { return 'Stand in the hall, where the board should be.'; }
-    var ref = env.property().hangBoard(old ? old.ref : 0, actorId);
-    if (!ref) { return 'The board could not be put here.'; }
-    var no = edit(key, function (row) { row.board = { ref: ref, cell: hall }; });
-    if (no) {
-      if (!old || old.ref !== ref) { env.property().dropBoard(ref); }
-      return no;
+    function refused(cell) {
+      if (!providerOf(key) || !can(key, pid, 'Board')) { return 'Your role may not pin notes.'; }
+      var hall = providerOf(key).hall(key);
+      return !hall ? 'Pick the hall on Overview first.' : cell !== hall ? 'Stand in the hall, where the board should be.' : '';
     }
-    if (old) { delete byBoard[old.ref]; }
-    byBoard[ref] = key;
-    return 'The board is here now.';
+    var no = refused(String(mp.get(actorId, 'worldOrCellDesc') || '')), had = rowOf(key).board;
+    if (no) { return no; }
+    env.property().hangBoard(had ? had.ref : 0, actorId, refused, function (ref, cell) {
+      var old = rowOf(key).board, unsaved = edit(key, function (row) { row.board = { ref: ref, cell: cell }; });
+      if (unsaved) {
+        if (!old || old.ref !== ref) { env.property().dropBoard(ref); }
+        return unsaved;
+      }
+      if (old && old.ref !== ref) { delete byBoard[old.ref]; env.property().dropBoard(old.ref); }
+      byBoard[ref] = key;
+      refresh(key);
+      return '';
+    });
+    return '';
   }
   function unhang(key, pid) {
     if (!can(key, pid, 'Board')) { return 'Your role may not take that down.'; }

@@ -163,6 +163,12 @@ link, and the old line goes.
   there; a board is moved at the board, by staff and its Court. A job taken off
   a board is on Quests in the Esc menu.** 28 Dec 2026,
   [#10715](https://github.com/ThornswoodRP/Thornswood/issues/10715).
+- **A notice board is moved with the button on the board itself, by the hold's
+  Court and by staff, and it goes where it is put down, not where they stand.**
+  They walk about with it in sight and turn it with Q and E first. Staff go to
+  a far board with a button on their own page. On Dev, staff have a second
+  button that puts the same board there on the live server. 28 Dec 2026,
+  [#10727](https://github.com/ThornswoodRP/Thornswood/issues/10727).
 - **Anybody can ask for a haul at a board; the Trading Company carries it.**
   (q-ui-haul-who) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).

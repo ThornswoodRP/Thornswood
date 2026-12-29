@@ -88,6 +88,13 @@ function send(a) {
   w.say(a, '/group-v1 ' + JSON.stringify(Array.prototype.slice.call(arguments, 1)));
   return (LAST = w.heardSince(a, before).join(' '));
 }
+/* Puts what this person carries down there (#10727), and what they were told. */
+function putDown(a, pos, angle) {
+  const before = w.heard(a).length, thing = w.prop(a, 'thornswoodPlacing');
+  w.say(a, '/place-v1 put ' + (thing && thing.id) + ' ' + pos.join(' ') + ' ' + angle);
+  w.run(100);
+  return w.heardSince(a, before).join(' ');
+}
 function view(a) { w.run(6000); return w.prop(a, 'thornswoodOfficeView') || { rows: [], can: {} }; }
 function row(a) { return view(a).rows.find(function (r) { return r.key === KEY; }) || {}; }
 function gold(id) { return w.count(id, GOLD); }
@@ -212,9 +219,10 @@ yes('K2 the owner picks the hall (' + send(YSOLDA, 'look', KEY, LOOK) + ')', LAS
 yes('K3 it goes up only in the hall (' + send(AELA, 'hang', KEY) + ')', LAST === 'Stand in the hall, where the board should be.' && !row(AELA).hallBoard.here);
 [AELA, VILKAS, KODLAK].forEach(function (a) { w.moveTo(a, HALL, [100, 0, 0]); });
 yes('K4 not by a role that may not pin (' + send(VILKAS, 'hang', KEY) + ')', LAST === 'Your role may not pin notes.' && !row(VILKAS).hallBoard);
-yes('K5 the Clerk puts it up where she stands (' + send(AELA, 'hang', KEY) + ')', LAST === 'The board is here now.' && row(AELA).hallBoard.up && row(AELA).hallBoard.here);
+yes('K5 the Clerk picks up a new one, and none is up yet (' + send(AELA, 'hang', KEY) + ')', LAST === '' && !!w.prop(AELA, 'thornswoodPlacing') && !row(AELA).hallBoard.up);
+yes('K5 it goes up where she puts it down', putDown(AELA, [160, 20, 0], 90) === '' && !w.prop(AELA, 'thornswoodPlacing') && row(AELA).hallBoard.up && row(AELA).hallBoard.here);
 const REF = board().ref;
-yes('K6 it stands there (' + JSON.stringify([w.prop(REF, 'worldOrCellDesc'), w.prop(REF, 'pos')]) + ')', w.prop(REF, 'worldOrCellDesc') === HALL && w.prop(REF, 'pos')[0] === 100);
+yes('K6 it stands there (' + JSON.stringify([w.prop(REF, 'worldOrCellDesc'), w.prop(REF, 'pos')]) + ')', w.prop(REF, 'worldOrCellDesc') === HALL && w.prop(REF, 'pos')[0] === 160 && w.prop(REF, 'angle')[2] === 90);
 w.activate(REF, KODLAK);
 yes('K7 anybody who presses it reads the note marked for the hall (' + JSON.stringify(shown(KODLAK)) + ')',
     (shown(KODLAK).notes || []).map(function (n) { return n.title + ' ' + n.name; }).join() === 'Hives Aela');
@@ -225,12 +233,15 @@ const seen = shown(KODLAK).at;
 w.moveTo(KODLAK, CITY, at(60, 60));
 send(AELA, 'unpin', KEY, row(AELA).notes[0].id);
 yes('K10 and none once they have left', shown(KODLAK).at === seen);
-w.moveTo(AELA, HALL, [400, 0, 0]);
 send(AELA, 'hang', KEY);
-yes('K11 put up again it moves, and there is one', board().ref === REF && w.prop(REF, 'pos')[0] === 400);
+yes('K11 picked up again, it is the one that hangs, at the angle it has', w.prop(AELA, 'thornswoodPlacing').hide.join() === String(REF) && w.prop(AELA, 'thornswoodPlacing').angle === 90);
+w.moveTo(AELA, CITY, at(120));
+yes('K11 and it is not put down outside the hall (' + putDown(AELA, at(120), 0) + ')', !!w.prop(AELA, 'thornswoodPlacing') && w.prop(REF, 'pos')[0] === 160);
+w.moveTo(AELA, HALL, [400, 0, 0]);
+yes('K11 in the hall it moves, and there is one', putDown(AELA, [400, 0, 0], 0) === '' && board().ref === REF && w.prop(REF, 'pos')[0] === 400);
 yes('K12 a role that may not pin does not take it down (' + send(VILKAS, 'unhang', KEY) + ')', LAST === 'Your role may not take that down.' && stands(REF));
 yes('K13 the Clerk does', send(AELA, 'unhang', KEY) === '' && board() === null && !stands(REF) && !row(AELA).hallBoard.up);
-send(AELA, 'hang', KEY);
+send(AELA, 'hang', KEY); putDown(AELA, [400, 0, 0], 0);
 [AELA, VILKAS].forEach(function (a) { w.moveTo(a, CITY, at(120)); });
 w.moveTo(AELA, CITY, at(0, 90));
 
@@ -294,7 +305,7 @@ send(YSOLDA, 'found', 'business', 'The Wasp');
 KEY = 'book:' + w.readPrivate('books.json').books[0].id;
 send(YSOLDA, 'look', KEY, Object.assign({}, LOOK, { name: 'The Wasp' }));
 w.moveTo(YSOLDA, HALL, [0, 0, 0]);
-send(YSOLDA, 'hang', KEY);
+send(YSOLDA, 'hang', KEY); putDown(YSOLDA, [0, 60, 0], 0);
 const wasp = board().ref;
 yes('K15 a board is up in another group\'s hall', stands(wasp));
 w.say(YSOLDA, '/giveup property ' + HALL);

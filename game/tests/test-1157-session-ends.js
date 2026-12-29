@@ -387,7 +387,7 @@ function game() {
     guard: function (name, fn) { return fn; },
     WORLD_WINDOWS: capCloses(front),
     nameTags: function () { return null; }, clearOverhead: function () { },
-    T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { } },
+    T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { }, placing: function () { } },
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
