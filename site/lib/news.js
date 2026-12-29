@@ -7,7 +7,7 @@
 
 const { DATA } = require('./base');
 const path = require('path');
-const { newestSetup, releaseNotes } = require('./feed');
+const { newestSetup, releaseNotes, serverCollection, clientCommit } = require('./feed');
 const { putJson } = require('./store');
 const newsPictures = require('../public/news-pictures');
 
@@ -171,6 +171,11 @@ async function refreshNews() {
   try {
     const main = newestSetup('main');
     if (!main || typeof main.tag !== 'string') return;    // GitHub not answered yet: asked again next time
+    // Start these cached reads before someone asks for Downloads or
+    // Credits. Neither page has to wait for the other, or for the news.
+    serverCollection();
+    clientCommit('main');
+    clientCommit('dev');
     const releases = await releaseNotes();
     if (!releases) return;
     const page = publicNews(releases, main.tag, new Date());

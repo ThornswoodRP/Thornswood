@@ -10,18 +10,19 @@ const base = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/'
 const project = 'ThornswoodRP/Thornswood';
 const commit = 'a'.repeat(40), other = 'b'.repeat(40);
 let now = 1000;
-let setup;
+let setup, dev;
 const requests = [];
 const records = [];
 const errors = [];
 let news = { launcher: '1.3.10', collection: 'https://example.invalid/obsolete/revisions/99', collectionRevision: 99 };
 const newestSetup = (channel) => {
+  if (channel === 'dev') return dev;
   assert.equal(channel, 'main');
   return setup;
 };
 const feed = read('feed');
-const clock = vm.runInNewContext(feed.slice(feed.indexOf('const collections = new Map();'),
-  feed.indexOf('/* ---- end release copies ---- */')) + '\nserverCollection', {
+const { serverCollection, clientCommit } = vm.runInNewContext(feed.slice(feed.indexOf('const byBuild = new Map();'),
+  feed.indexOf('/* ---- end release copies ---- */')) + '\n({ serverCollection, clientCommit })', {
   newestSetup, Buffer, Date: { now: () => now }, RELEASE_REPO: project,
   githubSigned: true, LIST_SIGNED_MS: 60000, RELEASE_LOOK_MS: 600000,
   console: { log() {}, error(message) { errors.push(message); } },
@@ -42,7 +43,7 @@ const imports = {
   fs: { existsSync: () => false }, path,
   './base': { FILES: 'unused' }, './config': { cfg: { discord: {} } },
   './pages': { escAttr: String, pageMarkdown: () => '' }, './store': { jsonFile: () => ({}) },
-  './feed': { newestSetup, serverCollection: clock }, './news': {},
+  './feed': { newestSetup, serverCollection }, './news': {},
   './written': { needTable: () => '' },
   './limits': { publicJson: () => news }
 };
@@ -92,6 +93,90 @@ function check(label, revision, slug) {
     console.log('FAIL  ' + label + ': ' + error.message.replace(/\n/g, '\n      '));
   }
 }
+const fork = 'https://github.com/ThornswoodRP/skymp';
+async function clientRecord(ref, forkCommit, projectUrl = fork) {
+  await turn();
+  const path = 'records/client-build.json';
+  const request = records.shift();
+  assert.equal(request?.path, '/contents/' + path + '?ref=' + ref);
+  const content = Buffer.from(JSON.stringify({ fork: projectUrl, forkCommit })).toString('base64');
+  request.resolve({ status: 200, body: { type: 'file', path, encoding: 'base64', content } });
+  await turn();
+}
+async function pin(ref, sha, extra = {}) {
+  const request = records.shift();
+  assert.equal(request?.path, '/contents/engine/skymp?ref=' + ref);
+  request.resolve({ status: 200, body: { path: 'engine/skymp', type: 'submodule',
+    submodule_git_url: fork + '.git', sha, ...extra } });
+  await turn();
+}
+async function credits() {
+  install('build-1.3.17', 'build-1.3.16');
+  dev = { tag: 'build-1.3.17', build: 'build-1.3.18' };
+  const a = 'c'.repeat(40), b = 'd'.repeat(40);
+  assert.equal(clientCommit('main'), null);
+  assert.equal(clientCommit('main'), null);
+  check('the new collection and both installer pins can load together', 0);
+  assert.equal(clientCommit('dev'), null);
+  await answer('build-1.3.16', 200, { commit: other });
+  await clientRecord(other, a.slice(0, 8));
+  await pin(other, a);
+  assert.equal(clientCommit('main'), a);
+  assert.equal(clientCommit('dev'), null);
+  console.log('PASS  the public client follows the reused installer, independently of Dev');
+  await answer('build-1.3.17', 200, { collectionRevision: 12 });
+  await record(commit, 'shared', 12);
+  await clientRecord(commit, b.slice(0, 8));
+  await pin(commit, b);
+  assert.equal(clientCommit('dev'), b);
+  assert.equal(clientCommit('main'), a);
+  assert.equal(requests.length + records.length, 0);
+  check('Dev installer and Main collection share one manifest for the same tag', 12, 'shared');
+  dev = { tag: 'build-1.3.19' };
+  assert.equal(clientCommit('dev'), null);
+  await answer(dev.tag, 200);
+  dev = null;
+  await clientRecord(commit, b.slice(0, 8));
+  await pin(commit, b);
+  assert.equal(clientCommit('dev'), null);
+  console.log('PASS  a late reply cannot restore an installer the site no longer offers');
+
+  install('build-1.3.17', 'build-1.3.20');
+  const next = 'build-1.3.20';
+  assert.equal(clientCommit('main'), null);
+  await answer(next, 503);
+  assert.equal(clientCommit('main'), null);
+  assert.equal(requests.length + records.length, 0);
+  now += 60000;
+  assert.equal(clientCommit('main'), null);
+  await answer(next, 200);
+  await clientRecord(commit, a, 'https://example.invalid/fork');
+  assert.equal(clientCommit('main'), null);
+  assert.equal(records.length, 0);
+  now += 60000;
+  clientCommit('main');
+  await clientRecord(commit, 'unknown');
+  assert.equal(clientCommit('main'), null);
+  assert.equal(records.length, 0);
+  for (const [hash, extra] of [[b, {}], [a, { type: 'file' }], [a, { path: 'engine/other' }],
+      [a, { submodule_git_url: 'another project' }], [a.slice(0, 8), {}]]) {
+    now += 60000;
+    clientCommit('main');
+    await clientRecord(commit, a.slice(0, 8));
+    await pin(commit, hash, extra);
+    assert.equal(clientCommit('main'), null);
+    await turn();
+    assert.equal(requests.length + records.length, 0);
+  }
+  check('missing or conflicting client sources do not affect the collection link', 12, 'shared');
+  now += 60000;
+  clientCommit('main');
+  await clientRecord(commit, a);
+  await pin(commit, a);
+  assert.equal(clientCommit('main'), a);
+  assert.equal(requests.length + records.length, 0);
+  console.log('PASS  installer credits recover only when both source records agree on the full pin');
+}
 async function main() {
   check('cold start without a Main setup', 0);
   install('build-1.3.10');
@@ -123,10 +208,13 @@ async function main() {
   downloadsFacts();
   await answer('build-1.3.13', 200, {});
   check('manifest with no revision leaves no link', 0);
+  // Once a manifest identifies a build, both pages reuse it. Each bad
+  // revision here belongs to a different immutable release.
+  let badBuild = 100;
   for (const bad of [{ tag: 'build-1.3.1' }, { repo: 'other/project' }, { commit: 'main' },
     { collectionRevision: true }, { collectionRevision: '8' }, { collectionRevision: 2.5 }]) {
     now += 60000;
-    install('build-1.3.14');
+    install('build-1.3.' + badBuild++);
     downloadsFacts();
     await answer(setup.build, 200, { collectionRevision: 8, ...bad });
     check('an invalid manifest cannot select a collection (' + JSON.stringify(bad) + ')', 0);
@@ -142,8 +230,10 @@ async function main() {
   ]) {
     now += 60000;
     downloadsFacts();
-    await answer(setup.build, 200, { collectionRevision: 8 });
+    if (status === 503) await answer(setup.build, 200, { collectionRevision: 8 });
     downloadsFacts();
+    await turn();
+    assert.equal(requests.length, 0);
     assert.equal(records.length, 1);
     await record(commit, slug, revision, status);
     check(label, expected, slug);
@@ -151,6 +241,7 @@ async function main() {
     await turn();
     assert.equal(requests.length + records.length, 0);
   }
+  await credits();
   process.exitCode = failures ? 1 : 0;
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

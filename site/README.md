@@ -104,6 +104,17 @@ the revisions disagree, the installer remains available and the page
 omits the collection link. An older installer can serve a newer Main
 build. Its version and the news cache never choose the collection.
 
+On Credits, each installer's build tag selects its own manifest. At
+that commit the site checks the client build record against the full
+SkyMP pin before linking to source. It leaves the row without a hash
+while either record is unavailable. Server commits still come from
+`data/deployed-build.json`.
+
+The live server supplies the seat count. If it omits the limit, the
+site uses Main's people and staff seats in `records/most-online.json`.
+The site package carries the file in `data/site`, outside the public
+folder. This fallback can precede a change to the live limit.
+
 Every request that is not a GET has to come from this site (#1367). A
 browser names the page that sent it in `Origin`, or in `Referer` when an old
 one leaves `Origin` off, and either has to be this site's own address, the

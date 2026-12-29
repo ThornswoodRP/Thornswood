@@ -11,7 +11,7 @@
 // file).
 module.exports = { askReleaseCopies, assetLocation, feedFile, feedReleaseTag, feedSettings,
   feedMove, feedMoveVersion, feedView, launcherStanding, nativePublished, nativeTag, newestSetup, readJsonQuiet, releaseAsset, releaseCopy,
-  releaseList, releaseNotes, serverCollection, setupChannel };
+  releaseList, releaseNotes, serverCollection, clientCommit, setupChannel };
 
 const https  = require('https');
 const fs     = require('fs');
@@ -881,27 +881,47 @@ async function launcherStanding(channel, said) {
    The launcher checks the signature (VeloRecord.cs). For the Downloads
    link, read the same record at that exact commit, even when Main reuses
    an older installer. Never take a slug from Dev, the feed or the news. */
-const collections = new Map();
+const byBuild = new Map();
+// Downloads follows the server. Credits follow each channel's installer,
+// which can stay on the previous build across a server-only release.
 function serverCollection() {
   const setup = newestSetup('main');
   if (!setup || !setup.build) return null;
   const tag = setup.build;
-  const cached = collections.get(tag);
+  return buildFact(tag, 'collection', readCollection);
+}
+function clientCommit(channel) {
+  const setup = newestSetup(channel);
+  if (!setup || !setup.tag) return null;
+  return buildFact(setup.tag.replace(/^main-/, ''), 'client', readClientCommit);
+}
+// Tags come only from the site's setup list. Share the immutable manifest
+// across lookups. A failed record does not hide the other page's result.
+function buildFact(tag, key, read) {
+  if (!byBuild.has(tag)) byBuild.set(tag, {});
+  const build = byBuild.get(tag);
+  const cached = build[key];
   if (cached && (!cached.retryAt || Date.now() < cached.retryAt)) return cached.value;
   const entry = { value: null };
-  collections.set(tag, entry);
-  readManifestCollection(tag).then((value) => {
+  build[key] = entry;
+  if (!build.manifest) {
+    build.manifest = readBuildManifest(tag).catch((error) => {
+      delete build.manifest;
+      throw error;
+    });
+  }
+  build.manifest.then(read).then((value) => {
     entry.value = value;
-    console.log('[thornswood-docs] main runs ' + tag + ', collection revision ' + (value ? value.revision : 0));
+    if (key === 'collection') {
+      console.log('[thornswood-docs] main runs ' + tag + ', collection revision ' + (value ? value.revision : 0));
+    }
   }, (e) => {
-    // An unavailable GitHub record must not strand the page, or let each
-    // visitor spend a call. Reuse the site's normal GitHub refresh interval.
     entry.retryAt = Date.now() + (githubSigned ? LIST_SIGNED_MS : RELEASE_LOOK_MS);
-    console.error('[thornswood-docs] the collection revision of ' + tag + ': ' + (e && e.message));
+    console.error('[thornswood-docs] ' + key + ' of ' + tag + ': ' + e.message);
   });
   return null;
 }
-async function readManifestCollection(tag) {
+async function readBuildManifest(tag) {
   const where = await releaseAsset(tag, 'manifest.json');
   if (!where.url) throw new Error(where.missing ? 'it has no manifest.json' : (where.why || 'its manifest.json could not be found'));
   const text = await new Promise((resolve, reject) => {
@@ -921,22 +941,46 @@ async function readManifestCollection(tag) {
       typeof doc.commit !== 'string' || !/^[0-9a-f]{40}$/.test(doc.commit)) {
     throw new Error('its manifest.json does not identify this Release and commit');
   }
-  const revision = doc.collectionRevision;
-  if (revision === undefined) return null; // Releases from before #5767.
-  if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('invalid collection revision');
-  const path = 'records/collection-plugins.json';
+  return doc;
+}
+async function readRecord(doc, path) {
   const answer = await releaseGitHub('/contents/' + path + '?ref=' + doc.commit);
   const file = answer.body;
   if (answer.status !== 200 || !file || file.path !== path || file.type !== 'file' ||
       file.encoding !== 'base64' || typeof file.content !== 'string') {
-    throw new Error(answer.why || 'the collection record could not be read');
+    throw new Error(answer.why || path + ' could not be read');
   }
-  const record = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
+  return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
+}
+async function readCollection(doc) {
+  const revision = doc.collectionRevision;
+  if (revision === undefined) return null; // Releases from before #5767.
+  if (!Number.isSafeInteger(revision) || revision < 1) throw new Error('invalid collection revision');
+  const path = 'records/collection-plugins.json';
+  const record = await readRecord(doc, path);
   if (!record || record.version !== 1 || record.revision !== revision ||
       typeof record.collection !== 'string' || !/^[A-Za-z0-9]+$/.test(record.collection)) {
     throw new Error('the collection record does not match the manifest');
   }
   return { slug: record.collection, revision };
+}
+// The launcher embeds client-build.json. Its abbreviated commit must
+// identify the same source as the full engine pin (EnginePin.ps1).
+async function readClientCommit(doc) {
+  const client = await readRecord(doc, 'records/client-build.json');
+  if (!client || client.fork !== 'https://github.com/ThornswoodRP/skymp' ||
+      typeof client.forkCommit !== 'string' || !/^[0-9a-f]{7,40}$/.test(client.forkCommit)) {
+    throw new Error('invalid client build record');
+  }
+  const path = 'engine/skymp';
+  const answer = await releaseGitHub('/contents/' + path + '?ref=' + doc.commit);
+  const pin = answer.body;
+  if (answer.status !== 200 || !pin || pin.type !== 'submodule' || pin.path !== path ||
+      pin.submodule_git_url !== client.fork + '.git' || typeof pin.sha !== 'string' ||
+      !/^[0-9a-f]{40}$/.test(pin.sha) || !pin.sha.startsWith(client.forkCommit)) {
+    throw new Error(answer.why || 'the engine pin does not match the client build');
+  }
+  return pin.sha;
 }
 /* ---- end release copies ---- */
 

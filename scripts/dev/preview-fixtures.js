@@ -207,6 +207,15 @@ function github(p) {
   const commit = 'a'.repeat(40);
   if (p === new URL(MANIFEST).pathname) return { schema: 1, repo: 'ThornswoodRP/Thornswood',
     tag: 'build-1.3.250', commit, collectionRevision: 9 };
+  const client = 'records/client-build.json';
+  const fork = 'https://github.com/ThornswoodRP/skymp';
+  if (p.endsWith('/contents/' + client + '?ref=' + commit)) return {
+    type: 'file', path: client, encoding: 'base64',
+    content: Buffer.from(JSON.stringify({ fork, forkCommit: 'b'.repeat(8) })).toString('base64')
+  };
+  if (p.endsWith('/contents/engine/skymp?ref=' + commit)) return {
+    type: 'submodule', path: 'engine/skymp', sha: 'b'.repeat(40), submodule_git_url: fork + '.git'
+  };
   const record = 'records/collection-plugins.json';
   if (p.endsWith('/contents/' + record + '?ref=' + commit)) return {
     type: 'file', path: record, encoding: 'base64',

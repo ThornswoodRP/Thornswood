@@ -59,12 +59,14 @@ function load(opts) {
     releases: opts.releases || null,
     newestSetup: (ch) => { env.askedSetup.push(ch); return env.setup; },
     releaseNotes: async () => env.releases,
+    serverCollection: () => env.warmed.push('collection'),
+    clientCommit: (channel) => env.warmed.push(channel), warmed: [],
     putJson: (p, o) => { env.writes++; fs.writeFileSync(p, JSON.stringify(o, null, 2)); return true; },
     askedSetup: [], writes: 0, log: []
   };
   const quiet = { log: (m) => env.log.push(m), error: (m) => env.log.push(m) };
   const make = new Function('env', 'console',
-    'const { NEWS, newestSetup, releaseNotes, putJson, newsPictures } = env;\n' +
+    'const { NEWS, newestSetup, releaseNotes, putJson, newsPictures, serverCollection, clientCommit } = env;\n' +
     block + '\nreturn { publicNews, refreshNews, noteOf, newsOf, newsKey, newsVersion, newsDate, NEWS_KEEP, NEWS_QUIET };');
   env.api = make(env, quiet);
   env.page = () => { try { return JSON.parse(fs.readFileSync(env.NEWS, 'utf8')); } catch (e) { return null; } };
@@ -167,6 +169,8 @@ async function main() {
   t.releases = null;
   await t.api.refreshNews();
   yes('before the Release list has been read, the page stays as it was', t.page().launcher === 'old');
+  yes('the first known setup starts each public lookup before a visitor requests it',
+      t.warmed.join(',') === 'collection,main,dev');
   t.releases = list;
   await t.api.refreshNews();
   yes('once both have, the page is written from main\'s Release', t.page().launcher === '1.3.20' &&
