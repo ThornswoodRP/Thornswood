@@ -463,7 +463,8 @@ steward who forgives it marks it paid.
 
 Rent is optional. A steward picks the building on the Door page,
 sets 50 and the place owes 50 gold every 7 real days, or presses No
-rent and it owes nothing. Setting a new amount on a place that already
+rent and nothing more falls due. What was owed up to then stays owed
+by the holder, the same way an eviction leaves it (#10986). Setting a new amount on a place that already
 pays rent changes what the coming weeks cost: what is owed stays owed,
 and the clock goes on. The page shows the steward who owes what there:
 the holder, and anybody who held it before and still owes from then.

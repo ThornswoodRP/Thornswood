@@ -512,15 +512,22 @@ try {
         $messages = [Collections.Generic.List[string]]::new()
         function Say($text, $colour) { $messages.Add([string]$text) }
         $install = Join-Path $Work 'Install-NexusRevision.ps1'
-        [IO.File]::WriteAllLines($install, [string[]]@(
+        # Include the real top-level trap. It must pass the original error on
+        # to the publisher, even though a direct run writes its own STOP.
+        $installer = Join-Path $Repo 'scripts/release/Install-NexusRevision.ps1'
+        $layout = [Management.Automation.Language.Parser]::ParseFile($installer, [ref]$null, [ref]$null)
+        $fixture = @(
             'param([string]$Marker)'
             '$ErrorActionPreference = "Stop"'
+            $layout.EndBlock.Traps[0].Extent.Text
             'Write-Host "Installing, as Vortex would"'
             'Write-Host "STOP. https://example.invalid/$Marker"'
             '[IO.File]::ReadAllText((Join-Path $PSScriptRoot $Marker))'
-        ), $utf8)
+        ) -join "`n"
+        [IO.File]::WriteAllText($install, $fixture, $utf8)
+        $failedLine = ($fixture -split "`n").Count
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{ Marker = 'PRIVATE-MARK' }
-        Yes 'D5 an uncaught layout error identifies the operation, source line and cause' ($rc -eq 1 -and $messages.Count -eq 1 -and $messages[0] -match 'Install-NexusRevision: STOP\. Installing, as Vortex would.*line 5.*FileNotFoundException \(0x80070002\)') ($messages -join ' | ')
+        Yes 'D5 an uncaught layout error identifies the operation, source line and cause' ($rc -eq 1 -and $messages.Count -eq 1 -and $messages[0] -match "Install-NexusRevision: STOP\. Installing, as Vortex would, line $failedLine, FileNotFoundException \(0x80070002\)") ($messages -join ' | ')
         Yes 'D6 child output, including a STOP in it, and exception details stay private' (($messages -join ' ') -notmatch 'PRIVATE-MARK|https?:|publisher' -and [IO.File]::ReadAllText((Join-Path $Work 'step-1-Install-NexusRevision.txt')).Contains('PRIVATE-MARK'))
         $messages.Clear()
         [IO.File]::WriteAllText($install, 'Write-Host "The modlist"; Write-Host "STOP. PRIVATE-MARK"; [Console]::Error.WriteLine("LayoutException 73 PrivateException 0x00000000"); exit 5', $utf8)
@@ -541,7 +548,7 @@ try {
         $Here = Split-Path -Parent $pubPath
         $bad = Join-Path $tmp 'PRIVATE-MARK'
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{ Game = $bad; Record = $bad; NoPause = $true }
-        $at = (Select-String -LiteralPath (Join-Path $Repo 'scripts/release/Install-NexusRevision.ps1') -SimpleMatch 'if ($Game -and $Record) { Die').LineNumber
+        $at = (Select-String -LiteralPath $installer -SimpleMatch 'if ($Game -and $Record) { Die').LineNumber
         Yes 'D10 a real refusal identifies the failing line without printing the arguments' ($rc -eq 1 -and $at -gt 0 -and $messages.Count -eq 1 -and $messages[0].Trim() -eq "Install-NexusRevision: STOP. Reading the collection, line $at" -and -not (Test-Path -LiteralPath $bad)) ($messages -join ' | ')
     }
 }

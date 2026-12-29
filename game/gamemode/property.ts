@@ -5740,6 +5740,10 @@
       return true;
     }
     if (arg === '-') {
+      // Taking the rent off ends what falls due from now on, not what is owed
+      // already: that stays the holder's in arrears, counted up to now, the
+      // same way an eviction or a lapse leaves it (#3950, #10986).
+      keepOwed(building, held, Date.now());
       delete held.rent;
       save();
       if (asStaff) {
@@ -11203,10 +11207,13 @@
     // A dungeon that is a world of its own, the Tribune (#10189) and Blackreach, is a dungeon place.
     return isDungeonPlace(cell) || isDungeonRoom(cell);
   }
-  /* This container stands in a dungeon, or on the ground of one outdoors. */
+  /* This container stands in a dungeon, on the ground of one outdoors, or is a dungeon's or a camp's own out in the world. */
   function inDungeon(id, cell) {
     if (isPublicDungeonSpace(cell)) { return true; }
-    try { return isDungeonGround(cell, mp.get(id, 'pos')); } catch (e) { return false; }
+    var loot = g.__thornswoodDungeonLoot;
+    try {
+      return isDungeonGround(cell, mp.get(id, 'pos')) || !!(loot && loot.roomOfChestOutdoors && loot.roomOfChestOutdoors(mp.getDescFromId(id)));
+    } catch (e) { return false; }
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */

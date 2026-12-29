@@ -255,6 +255,8 @@ function Die($m) {
     $caller = Get-PSCallStack | Where-Object { $_.ScriptName -eq $PSCommandPath -and $_.FunctionName -notin 'Die', 'Step' } | Select-Object -First 1
     if ($caller) { [Console]::Error.WriteLine(('{0} {1}' -f $env:THORNSWOOD_LAYOUT_STEP, $caller.ScriptLineNumber)) }
   }
+  # The message may quote a download link or the key: say it fit for the public log.
+  if (Get-Command Format-NexusPublicText -ErrorAction SilentlyContinue) { $m = Format-NexusPublicText ([string]$m) }
   Write-Host ''
   Write-Host "STOP. $m" -ForegroundColor Red
   if ($script:Changed) { Write-Host $script:Changed -ForegroundColor Yellow }
@@ -266,6 +268,13 @@ function Die($m) {
   exit 1
 }
 function Step([scriptblock]$b) { try { return (& $b) } catch { Die $_.Exception.Message } }
+# The publisher logs only the phase, line, exception type and error number.
+# Let its catch see the original error. Direct runs still get a scrubbed STOP.
+trap {
+  if ($env:THORNSWOOD_LAYOUT_STEP -cmatch '^[a-f0-9]{32}$') { break }
+  $at = if ($_.InvocationInfo -and $_.InvocationInfo.ScriptLineNumber) { ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')' } else { '' }
+  Die ($_.Exception.Message + $at)
+}
 
 if ($PSVersionTable.PSVersion.Major -lt 7) { Die 'This needs PowerShell 7 (pwsh): NexusLayout.cs reads collection.json with System.Text.Json, which Windows PowerShell 5.1 does not have.' }
 . (Join-Path $Here 'Nexus.ps1')

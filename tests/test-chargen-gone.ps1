@@ -425,11 +425,14 @@ Yes 'OwnGame.Rules moved for it, so every folder made under the old rules refres
 
 # The model of Refresh below has two branches: a name Skip lets through that
 # the folder lacks is copied in, and one it holds is left alone. That is only
-# true while Refresh's own loop reads that way.
+# true while Refresh's own loop reads that way. SkipOf also checks the
+# launcher payload and deployed PDBs, neither of which can be a UI script.
 $refresh = Get-CsMember $og 'static string RefreshNow(Config cfg, Action<string> say)'
+$skipOf = Get-CsMember $og 'static string SkipOf(Found f, Record mods)'
+Yes 'SkipOf still applies Skip to the UI scripts' ($null -ne $skipOf -and $skipOf.Contains('return Skip(f.Rel);'))
 $order = @(
     'foreach (Found f in all)',
-    'string skip = Skip(f.Rel);',
+    'string skip = SkipOf(f, currentRec);',
     'if (skip != null) { left.Add(f.Rel + "  (" + skip + ")"); continue; }',
     'bool exists = File.Exists(dest);',
     'if (exists && (',

@@ -396,6 +396,56 @@ namespace Thornswood
             return s;
         }
 
+        // #8723: these are text fixtures, never real debug files.
+        static void Symbols()
+        {
+            Scene s = NewScene("symbols");
+            const string runtime = @"Data\SKSE\Plugins\SkyrimSE.pdb", logger = @"Data\skse\plugins\CRASHLOGGER.PDB";
+            Files.Add(new string[] { runtime.Substring(5), "Symbols", "RUNTIME", "2" });
+            Files.Add(new string[] { logger.Substring(5), "Logger", "LOGGER", "2" });
+            Files.Add(new string[] { @"SKSE\Plugins\Other.pdb", "Other", "OTHER", "2" });
+            Files.Add(new string[] { @"SKSE\Plugins\old\SkyrimSE.pdb", "Old", "OLD", "2" });
+            Files.Add(new string[] { @"SKSE\Plugins\SkyrimSE.log", "Other", "LOG", "2" });
+            Deploy(s, DateTime.UtcNow.AddMinutes(-3));
+            OwnGame.Make(s.Cfg, null);
+            MadeNowRuns();
+            string own = OwnGame.Folder;
+            string exe = Path.Combine(own, runtime), dll = Path.Combine(own, logger);
+            var files = Record();
+            Yes("Make keeps both deployed Crash Logger symbols as collection files",
+                files.ContainsKey(runtime) && files[runtime].Contains("|V|") && File.Exists(exe) && File.ReadAllText(exe) == "RUNTIME" &&
+                files.ContainsKey(logger) && files[logger].Contains("|V|") && File.Exists(dll) && File.ReadAllText(dll) == "LOGGER");
+            Yes("other symbols, lookalike paths and logs stay out",
+                !File.Exists(Path.Combine(own, @"Data\SKSE\Plugins\Other.pdb")) &&
+                !File.Exists(Path.Combine(own, @"Data\SKSE\Plugins\old\SkyrimSE.pdb")) &&
+                !File.Exists(Path.Combine(own, @"Data\SKSE\Plugins\SkyrimSE.log")));
+
+            // Rule 18 recorded the deployment but rejected both files as logs.
+            foreach (string rel in new string[] { runtime, logger })
+            {
+                string at = Path.Combine(own, rel);
+                if (File.Exists(at)) File.Delete(at);
+                files.Remove(rel);
+                File.AppendAllText(LeftOutTxt, rel + "  (log)\r\n");
+            }
+            File.WriteAllLines(FilesTxt, files.Values);
+            SetRecorded("rules", "18");
+            Yes("an unchanged deployment on rule 18 needs a refresh", OwnGame.NeedsRefresh(s.Cfg));
+            string said = Refreshed(s);
+            string left = File.ReadAllText(LeftOutTxt);
+            Yes("one scoped refresh restores both and clears their old exclusions",
+                said != null && said.Contains("looking only at") && File.Exists(exe) && File.ReadAllText(exe) == "RUNTIME" &&
+                File.Exists(dll) && File.ReadAllText(dll) == "LOGGER" && !left.Contains(runtime) && !left.Contains(logger) &&
+                left.Contains("Other.pdb") && !OwnGame.NeedsRefresh(s.Cfg));
+
+            s = NewScene("loose-symbols");
+            Put(Path.Combine(s.Game, runtime), "LOOSE");
+            Put(Path.Combine(Paths.Payload, logger), "BUILD");
+            OwnGame.Make(s.Cfg, null);
+            Yes("the same names from loose Steam files and launcher payload stay out",
+                !File.Exists(Path.Combine(OwnGame.Folder, runtime)) && !File.Exists(Path.Combine(OwnGame.Folder, logger)));
+        }
+
         static void Scoped()
         {
             Scene s = Prepared("scoped", "15");
@@ -682,6 +732,7 @@ namespace Thornswood
                 Moved();
                 Refused();
                 OneWriter();
+                Symbols();
             }
             catch (Exception ex)
             {
