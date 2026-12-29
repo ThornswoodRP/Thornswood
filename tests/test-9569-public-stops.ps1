@@ -17,7 +17,11 @@
   It checks:
     S  Format-NexusPublicText (Nexus.ps1) keeps a link's host and path and
        drops its query, cuts the key in use and any apikey=, key:, token:,
-       md5= or expires= value, and leaves a plain sentence as it is
+       md5= or expires= value, and leaves a plain sentence as it is; and
+       Select-NexusStopText gives a step's whole STOP message, every line
+       of it and nothing printed before it, each line made fit for the
+       public log (the 29 Dec stop that listed mods with no rule between
+       them showed only its first line, so it named none)
     T  Install-NexusRevision.ps1 and New-NexusRevision.ps1 each have a trap
        that hands an uncaught error to Die, and their Die says the message
        through Format-NexusPublicText
@@ -53,6 +57,12 @@ try {
     $d = 'The value cannot be an empty string. (Parameter ''path'') (line 572)'
     Yes 'S5 a plain sentence is left as it is' ((Format-NexusPublicText $d) -eq $d) (Format-NexusPublicText $d)
     Yes 'S6 nothing in, nothing out' ((Format-NexusPublicText '') -eq '')
+    $out = "laying out revision 7`n  412 archives`nSTOP. No mod rule says which of these Vortex deploys last, and they share files, so which copy Vortex keeps depends on its own state:`n  Bowgasm SE / Hunterborn (3 files)`n  Common Clothes / Immersive Armors (12 files)`nGive each pair a mod rule, from $link`n`n"
+    $st = @(Select-NexusStopText $out)
+    Yes 'S7 a stop keeps every line of its message' ($st.Count -eq 4 -and $st[1] -match 'Bowgasm SE / Hunterborn' -and $st[2] -match 'Common Clothes' -and $st[3] -match '^Give each pair') ($st -join ' | ')
+    Yes 'S8 and nothing printed before it' ($st[0] -match '^STOP\.' -and ($st -join ' ') -notmatch '412 archives') ($st -join ' | ')
+    Yes 'S9 each line is made fit for a public log' (($st -join ' ') -notmatch 'md5|expires|Zq9x8Aa' -and ($st -join ' ') -match 'Hunterborn\.7z\?\.\.\.') ($st -join ' | ')
+    Yes 'S10 output with no stop gives nothing' (@(Select-NexusStopText "all laid out`n").Count -eq 0)
     Remove-Item Env:THORNSWOOD_NEXUS_API_KEY
 
     # ---------------------------------------------------------- T and R ----
