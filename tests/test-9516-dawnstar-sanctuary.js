@@ -28,16 +28,22 @@ yes('the tier table opens the black door', !!sanctuary?.opened?.['1951a:Skyrim.e
 yes('and it is the way in the tiers are picked at', !!sanctuary?.waysIn?.['1951a:Skyrim.esm']);
 yes('the talking door in front of it is taken out', !!sanctuary?.takenOut?.['19517:Skyrim.esm']);
 
-// What each of the last plugin's modules says it switches, out of the module.
+// What each of the last plugin's modules says it switches, out of every
+// module Build-LastPlugin.py imports that says so, a new one's too.
 const code = `
-import importlib, json, sys
+import ast, importlib, json, os, sys
 sys.path[:0] = ['scripts/mods', 'scripts/dev']
 policy = json.load(open('game/data/last-plugin-policy.json', encoding='utf-8-sig'))
+tree = ast.parse(open('scripts/mods/Build-LastPlugin.py', encoding='utf-8-sig').read())
+names = sorted({a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names
+                if any(os.path.isfile(d + '/' + a.name + '.py') for d in sys.path[:2])})
 done = {}
-for name in ('cistern_passage', 'kolbjorn_dig', 'kept_switch_offs', 'quest_gates'):
-    done[name] = [ref for refs in (importlib.import_module(name).receipt(policy) or {}).values() for ref in refs]
-for name in ('riftweald', 'claimable_doors'):
-    done[name] = [str(ref) for ref in importlib.import_module(name).policy_refs(policy)]
+for name in names:
+    module = importlib.import_module(name)
+    if hasattr(module, 'receipt'):
+        done[name] = [ref for refs in (module.receipt(policy) or {}).values() for ref in refs]
+    elif hasattr(module, 'policy_refs'):
+        done[name] = [str(ref) for ref in module.policy_refs(policy)]
 print(json.dumps(done))
 `;
 let run;
@@ -47,6 +53,8 @@ for (const command of ['python', 'python3']) {
 }
 yes('the last plugin\'s modules say what they switch', !run.error && run.status === 0, String(run.error || run.stderr).slice(-300));
 const last = run.status === 0 ? JSON.parse(run.stdout) : {};
+const known = ['cistern_passage', 'claimable_doors', 'kept_switch_offs', 'kolbjorn_dig', 'quest_gates', 'riftweald'];
+yes('all six that switch placed things are among them', known.every(name => last[name]), known.filter(name => !last[name]).join(', '));
 for (const [name, refs] of Object.entries(last)) {
   yes(name + ' names what it switches (' + refs.length + ')', refs.length > 0 && refs.every(r => /^[0-9a-f]+:.+\.es[mpl]$/i.test(r)), refs[0]);
 }
