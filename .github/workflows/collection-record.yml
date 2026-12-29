@@ -63,7 +63,8 @@ jobs:
       actions: read
       contents: read
       issues: write
-    # Install-NexusRevision downloads every mod of the collection (its
+    # Install-NexusRevision downloads the mods that changed, and every mod of
+    # the collection when its own rules did (LayoutFacts.ps1, #11021; its
     # timeoutMinutes in nexus-verbs.json), and the draft and publish around it.
     timeout-minutes: 180
     steps:

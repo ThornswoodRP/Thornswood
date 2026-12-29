@@ -128,6 +128,7 @@ jobs:
             'THIRD-PARTY.md'
             'docs/COLLECTION-REVISIONS.md'
             'records/collection-dropped.json'
+            'records/collection-facts.json'
             'records/collection-modlist.wabbajack'
             'records/collection-page.json'
             'records/collection-permissions.json'
