@@ -1160,8 +1160,39 @@
       return '';
     }
 
+    /*
+      A RENAMED CHARACTER'S NAME ON THE ROOM LISTS (#10894). A room's list of
+      who may arrange it keeps the name each person had when they were let
+      in, and a bedroll laid on the road keeps its owner's, so a staff
+      rename left the old name on both. renamed(pid, name) puts the new name
+      on every list they are on and on every road bedroll they own, and
+      answers { counts, saved }; a refused write puts the rooms back as they
+      were and answers saved false.
+    */
+    function renamed(pid, name) {
+      var key = String(Number(pid) || 0), n = String(name || '');
+      var counts = { grants: 0, bedrolls: 0 };
+      if (key === '0' || !n) { return { counts: counts, saved: true }; }
+      var nextRooms = copy(rooms), nextPieces = copy(pieces);
+      Object.keys(nextRooms).forEach(function (b) {
+        var room = nextRooms[b];
+        if (room && room.grants && own(room.grants, key) && room.grants[key] !== n) { room.grants[key] = n; counts.grants++; }
+      });
+      Object.keys(nextPieces).forEach(function (k) {
+        var p = nextPieces[k];
+        if (p && p.road && String(Number(p.owner) || 0) === key && p.ownerName !== n) { p.ownerName = n; counts.bedrolls++; }
+      });
+      if (!counts.grants && !counts.bedrolls) { return { counts: counts, saved: true }; }
+      var wasRooms = rooms;
+      rooms = nextRooms;
+      if (!api.writePackRegister(payload(nextPieces, debits))) { rooms = wasRooms; return { counts: counts, saved: false }; }
+      pieces = nextPieces;
+      return { counts: counts, saved: true };
+    }
+
     return {
       command: command, look: look, lineFor: lineFor, view: view, place: place, move: move,
+      renamed: renamed,
       down: down, turn: turn, pick: pick, leaving: leaving, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
       buildingView: function(building){return api.isBuilding(building)?{here:piecesIn(building).length+waitingIn(building),cap:capOf(building),bedrollHours:bedrollHours}:null;},
       settle: function () {
@@ -1914,6 +1945,8 @@
   // A server that starts, not a gamemode loaded again into a running one, takes the road's bedrolls (#8129).
   var restart = !g.__thornswoodFurnitureStartedAt;
   if (restart) { g.__thornswoodFurnitureStartedAt = Date.now(); }
+  // A staff rename puts the new name on the room lists (#10894).
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).furniture = g.__thornswoodFurniture.renamed;
   try { g.__thornswoodFurniture.standAll(restart); } catch (e) { plog('furniture: standing the pieces failed:', e); }
 
   // A piece is set down once its item is saved out of the pack (#4901): see packFirst.
