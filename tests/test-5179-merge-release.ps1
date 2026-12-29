@@ -756,9 +756,12 @@ function gh {
     Yes '  and it fails when that run cannot be started' ($r.Code -eq 1 -and -not $r.Out)
     $r = RunStep $hold @{ there = $branch; reply = @(403, $denied, $rid); main = @(0, $mine) }
     Yes '  a refusal on main''s own tip is an error, never a run started again' ($r.Code -eq 1 -and -not $r.Out -and $r.Said -match 'could not be put on')
+    $r = RunStep $hold @{ there = $branch; reply = @(403, $denied, $rid); main = @(0, 'test-only') }
+    Yes '  a malformed main commit cannot start another release or leak into the log' ($r.Code -eq 1 -and -not $r.Out -and $r.Asked -notmatch 'workflow run' -and $r.Said -notmatch 'test-only')
+    $arrayReply = @{ ref = 'refs/heads/release-build'; object = @(@{ sha = $mine }) } | ConvertTo-Json -Depth 4 -Compress
     foreach ($case in @(
         @(502, ''), @(200, ''), @(403, ''), @(502, $denied), @(403, '{"message":"other test-only"}'),
-        @(200, 'truncated test-only'), @(200, $moved.Replace($mine, $newer)), @(200, $moved.Replace('release-build', 'elsewhere'))
+        @(200, $arrayReply), @(200, 'truncated test-only'), @(200, $moved.Replace($mine, $newer)), @(200, $moved.Replace('release-build', 'elsewhere'))
     )) {
         $r = RunStep $hold @{ there = $branch; reply = @($case[0], $case[1], $rid) }
         Yes "  HTTP $($case[0]) preserves the request ID even for an empty or unusable reply, without a second write" (

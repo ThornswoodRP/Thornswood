@@ -682,6 +682,7 @@ jobs:
           }
           if ($code -eq 0 -and $status -in '200', '201' -and $result -is [Collections.IDictionary] -and
               $result.ref -is [string] -and $result.ref -ceq 'refs/heads/release-build' -and
+              $result.object -is [Collections.IDictionary] -and
               $result.object.sha -is [string] -and $result.object.sha -ceq $env:RELEASE_SHA) {
             Write-Host "release-build is on $($env:RELEASE_SHA), so its tags can be made whatever main does while this is built"
             Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'held=yes'
@@ -693,8 +694,8 @@ jobs:
             Write-Host "::error::$failed. $reason"
             exit 1
           }
-          $head = gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha
-          if ($LASTEXITCODE -ne 0 -or -not $head) { Write-Host '::error::GitHub did not say what main is'; exit 1 }
+          $head = gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha 2>$null
+          if ($LASTEXITCODE -ne 0 -or $head -isnot [string] -or $head -cnotmatch '\A[0-9a-f]{40}\z') { Write-Host '::error::GitHub did not say what main is'; exit 1 }
           if ([string]$head -eq $env:RELEASE_SHA) { Write-Host "::error::$failed. Resource not accessible by integration on main's own tip"; exit 1 }
           gh workflow run merge-release.yml --repo $env:GITHUB_REPOSITORY --ref main
           if ($LASTEXITCODE -ne 0) { Write-Host "::error::this merge's workflow files are on no branch any more, and the run that releases main's newest merge ($head) could not be started"; exit 1 }
