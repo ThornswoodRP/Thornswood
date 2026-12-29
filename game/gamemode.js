@@ -131311,8 +131311,9 @@ function questItemBlocked(baseId) {
   }
 
   // --------------------------------------------------------- the trade log --
-  // The site keeps it, and answers one search a second.
-  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
+  // The site keeps it, and answers one search a second. The kinds are the
+  // site's LEDGER_KINDS, which tests\test-10901-ledger-kinds.js holds them to.
+  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff', 'theft'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
   function askTrades(sub) {
     var st = g.__thornswoodStaff, p = sub.pick, key = JSON.stringify(p);
     if (sub.asking || Date.now() - (sub.asked || 0) < (sub.askedFor === key ? TRADES_MS : SITE_EACH_MS)) { return; }
