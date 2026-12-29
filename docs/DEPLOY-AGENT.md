@@ -713,10 +713,10 @@ one drops it from the queue.
   no build.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
-  how the limited run is measured on the box. No release waits for it, so
-  the gate runs it as it runs a station trial: it steps behind a content
-  build a release or a merge group waits for, and one that runs when such a
-  build comes into line is ended and starts again after it (#7624).
+  how the limited run is measured on the box. The gate runs it as it runs a
+  station trial (#7624): at its first turn it lets every content build a
+  release or a merge group was waiting for go first, then it runs to its
+  end, and builds asked after that wait behind it (#10833).
 
 ### A hotfix's content
 

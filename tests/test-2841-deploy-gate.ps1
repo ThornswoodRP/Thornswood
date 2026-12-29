@@ -478,6 +478,19 @@ $headsOf = { param([string]$json) (@(Get-ThornswoodGateQueueHeads ($json | Conve
 Yes 'the queue''s heads are the commits of its branches, and nothing else' ((& $headsOf ('[{"ref":"refs/heads/gh-readonly-queue/main/pr-1-' + $qb + '","object":{"sha":"' + $qa + '"}},{"ref":"refs/heads/main","object":{"sha":"' + $qb + '"}},{"ref":"refs/heads/gh-readonly-queue/main/pr-2-x","object":{"sha":"short"}}]')) -eq $qa -and (& $headsOf '[]') -eq '')
 Yes 'a -Queued line names its commit, and no other line does' ((Get-ThornswoodGateQueuedCommit ('Build-Content -Server dev -Queued ' + $qa)) -eq $qa -and (Get-ThornswoodGateQueuedCommit 'Build-Content -Server dev') -eq '' -and (Get-ThornswoodGateQueuedCommit 'Build-Content -Queued x') -eq '' -and (Get-ThornswoodGateQueuedCommit 'Build-Content "') -eq '')
 Yes '  and an ask the agent would refuse unbuilt is none, nor is no ask at all' ((& $asksOf '[{"id":4,"task":"deploy","payload":{"content":"short","server":"dev"}}]') -eq '' -and (& $asksOf '[]') -eq '')
+# What a trial lets go first, and how the asks it let go are found again (#10833).
+Yes 'a release''s build and a held merge''s go before a trial, and a merge''s whose group left, another trial or another verb do not' (
+    (@('Build-Content -Server dev', 'Build-Content -Server main -Hotfix x', ('Build-Content -Server dev -Queued ' + $qa), ('Build-Content -Server dev -Queued ' + $qb), 'Build-Content -Stations', 'Build-Content -Limited', 'Get-Logs -Dev' | ForEach-Object { Test-ThornswoodGateGoesBeforeTrial $_ @($qa) }) -join ',') -eq 'True,True,True,False,False,False,False')
+$keyOf = { param([string]$json) Get-ThornswoodGateBuildKey ($json | ConvertFrom-Json) }
+Yes 'an ask and the line the agent sends for it name the same build' (
+    (& $keyOf ('{"id":1,"payload":{"content":"' + $k + '","server":"dev","queued":"' + $qa + '"}}')) -eq (Get-ThornswoodGateLineKey ('Build-Content -Server dev -Queued ' + $qa)) -and
+    (& $keyOf ('{"id":2,"payload":{"content":"' + $k + '","server":"dev","hotfix":true,"commit":"' + $qb + '"}}')) -eq (Get-ThornswoodGateLineKey ('Build-Content -Server dev -Hotfix ' + $qb)) -and
+    (& $keyOf ('{"id":3,"payload":"{\"content\":\"' + $k + '\",\"server\":\"main\"}"}')) -eq (Get-ThornswoodGateLineKey 'Build-Content -Server main') -and
+    (Get-ThornswoodGateLineKey 'Build-Content -Server dev') -ne (Get-ThornswoodGateLineKey 'Build-Content -Server main') -and
+    (Get-ThornswoodGateLineKey 'Get-Logs -Dev') -eq '')
+$endedOf = { param([string]$json) Test-ThornswoodGateAskEnded ($json | ConvertFrom-Json) }
+Yes 'an ask has ended once GitHub says success, failure, error or inactive, and not while it has no status or is taken' (
+    (@('[{"state":"success"}]', '[{"state":"failure"}]', '[{"state":"error"}]', '[{"state":"inactive"},{"state":"in_progress"}]', '[]', '[{"state":"in_progress"}]', '[{"state":"queued"}]', '[{"state":"pending"}]' | ForEach-Object { & $endedOf $_ }) -join ',') -eq 'True,True,True,True,False,False,False,False')
 # The lanes (#6231): ping and a verb marked onlyReads read; every other verb
 # changes, and only the boolean true marks one.
 $laneOf = { param($l) (Test-ThornswoodGateRequest -Line $l -Verbs $verbs).Lane }
