@@ -72,6 +72,14 @@ Yes 'Shell.DoUninstall and its first question are found' $do.Success
 $d = $do.Groups[1].Value
 Yes 'the first question names each parked folder with its size' ($d -match '(?s)foreach \(string parked in Uninstall\.Parked\(\)\).*?Uninstall\.Measure\(parked, ref pf\).*?the old Game folder an earlier install moved aside')
 Yes 'among what goes with the game files, and what stays without them' ($d -match 'if \(dropMods\) goes\.AppendLine\(line\); else stays\.AppendLine\(line\);')
+Yes 'uninstall checks for an active modlist install before asking and again after the answer' (
+    $d -match 'if \(WaitForModlist\(\)\) return;' -and
+    $shellSrc -match '(?s)static bool WaitForModlist\(\)\s*\{\s*if \(!modlistRunning\) return false;.*?return true;' -and
+    $shellSrc -match '(?s)Task RunUninstall\(bool dropMods\)\s*\{\s*if \(WaitForModlist\(\)\) return;.*?removing = true;.*?await OffThread')
+Yes 'a new modlist install cannot start during removal' (
+    (Read 'launcher\app\ShellModlist.cs') -match '(?s)static async void InstallModlist\(\)\s*\{\s*if \(removing\) return;.*?modlistRunning = true;')
+Yes 'a direct Velopack uninstall holds the same install lock before touching the files' (
+    (Read 'launcher\app\Uninstall.cs') -match '(?s)void FromVelopack\(\).*?new System.Threading.Mutex\(true, Shell.MutexName\(.*?out bool fresh\);.*?if \(!fresh\).*?return;.*?Begin\(cfg, true,.*?Finish\(rest, true, false\);.*?RemoveNow\(new\[\] \{ OwnGame.ModsFolder \}')
 $installSrc = Read 'launcher\app\InstallSteps.cs'
 Yes 'the install parks the old Game folder under ParkedName, the name the uninstall looks for' ($installSrc.Contains('string parked = Path.Combine(Root, ParkedName(DateTime.Now));'))
 
@@ -142,7 +150,8 @@ namespace Thornswood
             w.Inline(Encoding.UTF8.GetBytes("+Sample\n"), @"profiles\Thornswood\modlist.txt", false);
             w.Inline(Encoding.UTF8.GetBytes("default"), @"mods\Sample\sample.ini", false);
             w.Inline(Encoding.UTF8.GetBytes("plugin"), @"mods\Sample\sample.esp", false);
-            w.Inline(Encoding.UTF8.GetBytes("{--||MO2_PATH_MAGIC_BACK||--}"), "ModOrganizer.ini", true);
+            const string template = "{--||MO2_PATH_MAGIC_BACK||--} {--||GAME_PATH_MAGIC_DOUBLE_BACK||--}";
+            w.Inline(Encoding.UTF8.GetBytes(template), "ModOrganizer.ini", true);
             w.AddNexusArchive("sample.zip", new FileInfo(source).Length, XxHash64.OfFile(source),
                               "skyrimspecialedition", 1, 1, "Sample", "1.0");
             w.Save(file);
@@ -175,6 +184,12 @@ namespace Thornswood
             Yes("keep preserves the deployment, mods and downloads",
                 File.Exists(record) && File.Exists(settings) && File.Exists(archive));
             File.Copy(Uninstall.WriteFarewell(false), Path.Combine(t, "kept.ps1"));
+            Put(record, "modlist=" + new string('0', 64) + " revision=18");
+            Yes("a list contradicting the active deployment is never selected", !Has(Uninstall.Targets(true), mods));
+            Apply(remove);
+            Yes("replacing the record after selection leaves the instance alone",
+                File.Exists(file) && File.Exists(archive) && File.Exists(settings) && File.Exists(record));
+            File.WriteAllLines(record, ModlistSetup.Deployment(m, sha));
             string moved = Path.Combine(t, "moved");
             Directory.Move(mods, moved);
             Yes("made a scratch junction to the same valid instance", Junction.Create(mods, moved, out _));
@@ -210,18 +225,30 @@ namespace Thornswood
             m = CollectionModlist.Read(file);
             sha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).ToLowerInvariant();
             File.WriteAllLines(record, ModlistSetup.Deployment(m, sha));
+            string ini = Path.Combine(mods, "ModOrganizer.ini");
+            Put(ini, ModlistInstall.Remap(template, steam, mods, downloads));
             using (File.OpenRead(settings))
             {
                 Apply(Uninstall.Targets(true));
                 Yes("a held file retains the list and record while the other files go",
                     File.Exists(settings) && File.Exists(file) && File.Exists(record) && !File.Exists(archive));
             }
+            Put(ini, ModlistInstall.Remap(template, steam, mods, downloads));
+            Paths.SteamCopy = "";
+            try
+            {
+                Apply(Uninstall.Targets(true));
+                Yes("without the Steam path a remapped setting keeps the list for a retry",
+                    File.Exists(ini) && File.Exists(file) && File.Exists(record) && !File.Exists(settings));
+            }
+            finally { Paths.SteamCopy = steam; }
             Apply(Uninstall.Targets(true));
-            Yes("retrying after closing the file removes the remaining install", !Directory.Exists(mods));
+            Yes("retrying after closing the file and restoring the Steam path removes the rest", !Directory.Exists(mods));
 
             // An interrupted update, with a personal file, an edited setting and linked downloads.
             if (Directory.Exists(mods)) Directory.Move(mods, Path.Combine(t, "held-install"));
             Directory.CreateDirectory(mods);
+            w.Version = "19.0.0.0";
             w.Save(file);
             Put(settings, "changed");
             string unchanged = Path.Combine(mods, "mods", "Sample", "sample.esp");
@@ -238,6 +265,19 @@ namespace Thornswood
                     Junction.IsLink(downloads) && File.ReadAllText(source) == "archive");
             }
             finally { if (Junction.IsLink(downloads)) Directory.Delete(downloads); }
+
+            // Even a collection with a familiar name must never own personal
+            // profiles, saves, overwrite files or the launcher's records.
+            string save = Path.Combine(mods, "profiles", "Thornswood", "saves", "mine.ess");
+            string overwrite = Path.Combine(mods, "overwrite", "mine.txt");
+            Put(save, "save");
+            Put(overwrite, "my output");
+            w.Inline(Encoding.UTF8.GetBytes("save"), @"profiles\Thornswood\saves\mine.ess", false);
+            w.Inline(Encoding.UTF8.GetBytes("my output"), @"overwrite\mine.txt", false);
+            w.Save(file);
+            Apply(remove);
+            Yes("a replacement list cannot claim personal files or saves",
+                File.ReadAllText(save) == "save" && File.ReadAllText(overwrite) == "my output");
         }
 
         static int Main(string[] args)

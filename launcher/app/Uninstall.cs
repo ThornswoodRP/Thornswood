@@ -897,6 +897,10 @@ namespace Thornswood
             {
                 string root = InstallPlace.Recorded();
                 if (string.IsNullOrEmpty(root)) return;
+                // This callback runs before Main takes the install lock. Do
+                // not race another launcher writing a modlist into this root.
+                using var mutex = new System.Threading.Mutex(true, Shell.MutexName(Array.Empty<string>(), root), out bool fresh);
+                if (!fresh) { Swallow.Say("Uninstall.FromVelopack", "The launcher is still using this install."); return; }
                 Paths.Init(root);
                 string why = WhyNot();
                 if (why != null) { Swallow.Say("Uninstall.FromVelopack", why); return; }
@@ -1120,7 +1124,7 @@ namespace Thornswood
             ps.AppendLine("$why = @{}");
             ps.AppendLine("$why['_quarantine'] = 'files taken out of your game and set aside, another server''s among them. Not ours to delete.'");
             if (deleteMods)
-                ps.AppendLine("$why['Mods'] = 'Only verified Mod Organizer 2 files can be removed. Personal files, edits, linked folders and files the launcher could not check or finish removing stay here.'");
+                ps.AppendLine("$why['Mods'] = 'Personal files, edits and linked folders stay. If cleanup stopped early or a file was busy, review the remaining Mod Organizer 2 files here. Remove only those you no longer need.'");
             else if (ModlistUninstall.Ours())
                 ps.AppendLine("$why['Mods'] = 'Thornswood''s Mod Organizer 2 files and downloads. You chose to keep them.'");
             if (!deleteMods)

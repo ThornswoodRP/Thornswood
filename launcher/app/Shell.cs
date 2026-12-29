@@ -298,12 +298,11 @@ namespace Thornswood
         /// install's (Velo.InstallRoot), else the one given with -root, else
         /// the folder above the exe's, as Run picks it for Paths.Init.
         /// </summary>
-        static string MutexName(string[] args)
+        internal static string MutexName(string[] args, string root = null)
         {
-            string root = null;
             try
             {
-                root = Velo.InstallRoot;
+                if (string.IsNullOrEmpty(root)) root = Velo.InstallRoot;
                 if (string.IsNullOrEmpty(root))
                     for (int i = 0; i < args.Length - 1; i++)
                         if (args[i].Equals("-root", StringComparison.OrdinalIgnoreCase)) root = args[i + 1];
@@ -4439,8 +4438,19 @@ namespace Thornswood
             if (await Ask.YesNoAsync(why, "Connect Discord first", Ask.Icon.Info, yes: "Connect Discord", no: "Close")) ConnectDiscord();
         }
 
+        // Installing a modlist runs on its own worker while the rest of the
+        // window stays usable. Both entry points change state on the UI thread.
+        static bool WaitForModlist()
+        {
+            if (!modlistRunning) return false;
+            Ask.Tell("Wait for the mods to finish installing, or press Stop on the Mod Organizer 2 card and wait for it to finish. Then uninstall again.",
+                     "Mod Organizer 2 is still installing files", Ask.Icon.Info);
+            return true;
+        }
+
         static async void DoUninstall()
         {
+            if (WaitForModlist()) return;
             string why = Uninstall.WhyNot();
             if (why != null)
             {
@@ -4638,6 +4648,7 @@ namespace Thornswood
         /// </summary>
         static async System.Threading.Tasks.Task RunUninstall(bool dropMods)
         {
+            if (WaitForModlist()) return;
             btnUninstall.IsEnabled = false;
             // The two second tick watches for the game and pings the server.
             // Neither belongs in an install being taken apart, and the game

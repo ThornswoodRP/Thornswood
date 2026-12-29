@@ -17,6 +17,27 @@ namespace Thornswood
         public static bool Ours() => Inspect(false);
         public static void Remove() => Inspect(true);
 
+        // The revision builder puts mods under mods\, four files in one
+        // profile and the portable MO2 distribution beside them. A directive
+        // naming a save, another profile or our own records is never valid.
+        static bool InstallFile(ModlistFile f, CollectionModlist m)
+        {
+            string[] p = f.To.Split('\\');
+            if (Names.Equals(p[0], "mods")) return p.Length >= 3;
+            if (Names.Equals(p[0], "profiles"))
+                return p.Length == 3 && Names.Equals(p[1], ModlistSetup.Profile) && f.Kind == "InlineFile" &&
+                       (Names.Equals(p[2], "modlist.txt") || Names.Equals(p[2], "plugins.txt") ||
+                        Names.Equals(p[2], "loadorder.txt") || Names.Equals(p[2], "settings.ini"));
+            if (Names.Equals(p[0], "downloads") || Names.Equals(p[0], "tools") ||
+                Names.Equals(p[0], "overwrite") || Names.Equals(p[0], "saves") ||
+                Names.Equals(p[0], ModlistSetup.ModlistName) || Names.Equals(p[0], OwnGame.ModsRecordName) ||
+                Names.Equals(p[0], ModlistSetup.LastRecordName) || Names.Equals(p[0], OwnGame.ModsRecordName + ".part"))
+                return false;
+            if (Names.Equals(f.To, "ModOrganizer.ini")) return f.Kind == "RemappedInlineFile";
+            if (Names.Equals(f.To, "portable.txt")) return f.Kind == "InlineFile";
+            return f.Kind == "FromArchive" && m.Archive(f.ArchiveHash)?.Kind == "http" && Names.Equals(f.To, f.InArchive);
+        }
+
         static bool Inspect(bool remove)
         {
             var held = new Stack<IDisposable>();
@@ -48,11 +69,19 @@ namespace Thornswood
                 using (var input = File.OpenRead(list))
                 {
                     CollectionModlist m = CollectionModlist.Read(list);
-                    if (m.Name != "Thornswood" || !m.Files.Any(f => f.Kind == "InlineFile" &&
+                    if (m.Name != "Thornswood" || !Version.TryParse(m.Version, out var version) || version.Major < 1 ||
+                        !m.Files.All(f => InstallFile(f, m)) || !m.Files.Any(f => f.Kind == "InlineFile" &&
                         Names.Equals(f.To, @"profiles\" + ModlistSetup.Profile + @"\modlist.txt"))) return false;
-                    if (!remove) return true;
                     digest = SHA256.HashData(input);
-                    if (!RemoveFiles(mods, m, digest)) return true;
+                    // Before the first install or between updates the active
+                    // record can be absent. If it exists it must agree with
+                    // the list before anything goes, not just at cleanup.
+                    string active = Path.Combine(mods, OwnGame.ModsRecordName);
+                    var lines = ModlistSetup.Deployment(m, Convert.ToHexString(digest).ToLowerInvariant());
+                    if (Directory.Exists(active) || (File.Exists(active) &&
+                        ((File.GetAttributes(active) & FileAttributes.ReparsePoint) != 0 ||
+                         !File.ReadLines(active).SequenceEqual(lines)))) return false;
+                    if (!remove || !RemoveFiles(mods, m, lines)) return true;
                 }
                 // Leave the list in place for a retry if any file was busy
                 // or the uninstall was interrupted. Never blindly delete a
@@ -68,7 +97,7 @@ namespace Thornswood
             finally { while (held.Count != 0) held.Pop().Dispose(); }
         }
 
-        static bool RemoveFiles(string mods, CollectionModlist m, byte[] digest)
+        static bool RemoveFiles(string mods, CollectionModlist m, List<string> lines)
         {
             var files = new Dictionary<string, Func<Stream, bool>>(Names);
             var folders = new HashSet<string>(Names);
@@ -85,7 +114,8 @@ namespace Thornswood
             foreach (var f in m.Files)
             {
                 if (f.Kind != "RemappedInlineFile") Listed(f.To, f.Size, f.Hash);
-                else if (!string.IsNullOrEmpty(Paths.SteamCopy))
+                else if (string.IsNullOrEmpty(Paths.SteamCopy)) Add(f.To, _ => false);
+                else
                 {
                     string remapped = ModlistInstall.Remap(Encoding.UTF8.GetString(m.Data(f.DataId)),
                         Paths.SteamCopy, mods, Path.Combine(mods, "downloads"));
@@ -131,7 +161,6 @@ namespace Thornswood
 
             // Only records this install could have produced. A changed or
             // earlier revision's record is not authority to delete files.
-            var lines = ModlistSetup.Deployment(m, Convert.ToHexString(digest).ToLowerInvariant());
             byte[] record = Encoding.UTF8.GetBytes(string.Join(Environment.NewLine, lines) + Environment.NewLine);
             ulong hash = XxHash64.OfBytes(record);
             foreach (var name in new[] { ModlistSetup.LastRecordName, OwnGame.ModsRecordName + ".part", OwnGame.ModsRecordName })
