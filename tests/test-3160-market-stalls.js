@@ -284,6 +284,16 @@ r = stall(ALICE, ['open', 'whiterun-1']);
 const swordStack = r.view.pack.filter(function (x) { return x.what === 'Iron Sword'; });
 yes('S4 her panel lists what she carries to lay out: not gold, not the sword she wears',
     swordStack.length === 1 && swordStack[0].count === 3 && r.view.pack.every(function (x) { return x.what !== 'Gold'; }));
+{
+  // More stacks than the old list held (#10884): every one is offered, the
+  // last as much as the first.
+  const kept = refs[ALICE.a].inventory.entries;
+  refs[ALICE.a].inventory.entries = kept.concat(Array.from({ length: 250 }, function (_, i) { return { baseId: 0x10000 + i, count: 1 }; }));
+  const all = stall(ALICE, ['open', 'whiterun-1']).view.pack;
+  yes('S4b a pack of 252 stacks to lay out offers all 252 (' + all.length + ')', all.length === 252);
+  refs[ALICE.a].inventory.entries = kept;
+  r = stall(ALICE, ['open', 'whiterun-1']);
+}
 r = stall(ALICE, ['lay', w(SWORD), stackMark({ baseId: SWORD }), '2', 'gold', '30']);
 yes('S5 she lays out 2 swords at 30 gold: they leave her pack and are on the stall',
     count(ALICE, SWORD) === 1 && r.view.lines.length === 1 && r.view.lines[0].count === 2 && r.view.lines[0].words === '30 gold');
