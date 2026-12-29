@@ -27,7 +27,7 @@ const EVENT = 'held-markarth', HOME = '13a73:Skyrim.esm', GOLD = 0xf, SACK = '7b
 const BASE = path.join(__dirname, '..'), made = [];
 /* The built gamemode, with forGood on Markarth's event. */
 function gamemode(ends) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'for-good-')), was = fs.readFileSync(path.join(BASE, 'gamemode.js'), 'utf8');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'for-good-')), was = standIn.builtGamemode();
   const row = JSON.stringify({ ends: ends, cells: [CITY, INN], doors: [GATE], outside: OUT, words: ['Whoever dies inside the walls is dead for good.', 'Do you accept that?'] });
   const at = '"id": "' + EVENT + '",';
   if (was.split(at).length !== 2) throw new Error('the event is not in the build once');

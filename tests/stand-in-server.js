@@ -2373,4 +2373,4 @@ function checks() {
   return c;
 }
 
-module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, realmClock: realmClock, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };
+module.exports = { world: world, checks: checks, builtGamemode: builtGamemode, npcCatalogue: npcCatalogue, realmClock: realmClock, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };

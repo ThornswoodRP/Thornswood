@@ -48,7 +48,7 @@ const WAYS = [{ key: 'test-in', ref: '4:Skyrim.esm', to: 'test-out', event: ID, 
   { key: 'test-out', ref: '5:Skyrim.esm', to: 'test-in', event: ID, when: 'freed', cell: INN, pos: [0, 500, 0], turn: 0, stand: [0, 580, 0], face: 0 }];
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'event-story-'));
-const built = fs.readFileSync(path.join(BASE, 'gamemode.js'), 'utf8'), at = built.indexOf('\n};', built.indexOf('const STAFF_DATA = {')) + 3;
+const built = standIn.builtGamemode(), at = built.indexOf('\n};', built.indexOf('const STAFF_DATA = {')) + 3;
 fs.writeFileSync(path.join(dir, 'gamemode.js'), built.slice(0, at) + '\nSTAFF_DATA["world-events.json"].events.push(' + JSON.stringify(EVENT) + '); STAFF_DATA["event-stories.json"].stories.push(' + JSON.stringify(STORY) + '); STAFF_DATA["own-rooms.json"].ways.push(...' + JSON.stringify(WAYS) + ');' + built.slice(at));
 fs.symlinkSync(path.join(BASE, 'gamemode-tables'), path.join(dir, 'gamemode-tables'), 'junction');
 const w = standIn.world({ name: 'event-story', gm: path.join(dir, 'gamemode.js'), settings: { thornswoodAdmins: [101] } });

@@ -75,6 +75,18 @@ for (const stale of [false, true]) {
       if (gm !== undefined) process.env.GM = gm;
     }
   });
+  check('a scenario can adapt the build with the joined file ' + state, stale, ({ standIn, joined }) => {
+    const before = stale ? fs.readFileSync(joined, 'utf8') : null;
+    const file = path.join(path.dirname(joined), 'event-fixture.js');
+    fs.writeFileSync(file, standIn.builtGamemode() + '\nconsole.log("fixture", n);\n');
+    const w = standIn.world({ loadOrder: ['Skyrim.esm'], settings: { thornswoodServer: 'scenario' }, gm: file });
+    try {
+      assert.ok(w.boot(), w.loadError());
+      assert.deepEqual(w.logged(/^fixture/), ['fixture 42']);
+      assert.equal(w.SRC, file);
+    } finally { w.done(); }
+    assert.equal(stale ? fs.readFileSync(joined, 'utf8') : fs.existsSync(joined), stale ? before : false);
+  });
   check('NPC catalogue reads the build with the joined file ' + state, stale, ({ standIn }) => {
     assert.equal(standIn.npcCatalogue().population.mark, 'current');
   });
