@@ -292,7 +292,7 @@ yes('S4 her panel lists what she carries to lay out: not gold, not the sword she
   const all = stall(ALICE, ['open', 'whiterun-1']).view.pack;
   yes('S4b a pack of 252 stacks to lay out offers all 252 (' + all.length + ')', all.length === 252);
   refs[ALICE.a].inventory.entries = kept;
-  r = stall(ALICE, ['open', 'whiterun-1']);
+  stall(ALICE, ['open', 'whiterun-1']);
 }
 r = stall(ALICE, ['lay', w(SWORD), stackMark({ baseId: SWORD }), '2', 'gold', '30']);
 yes('S5 she lays out 2 swords at 30 gold: they leave her pack and are on the stall',
