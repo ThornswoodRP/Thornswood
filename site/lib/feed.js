@@ -575,7 +575,7 @@ function newestSetup(channel) {
    which every build and main Release has.
 
    Which asset a name is comes from what GitHub already said: the list of the
-   newest hundred Releases (releaseList) and the setup programs' Releases
+   published Releases (releaseList) and the setup programs' Releases
    (newestSetup). Only a build Release older than both, the record of a main
    release promoted from far behind dev, is asked for by its tag, kept
    RELEASE_KEEP_MS whatever GitHub answered. Any other tag is a 404 without
@@ -589,16 +589,21 @@ const releaseFiles = {};    // tag -> { files: { name: id } or null when GitHub 
 function releaseRoute(tag, name) {
   return '/release/' + tag + '/' + name;
 }
-// The asset id of a file of a published Release, by its tag, or 0.
-function knownAsset(tag, name) {
-  const held = releaseListHeld.files[tag];
-  if (held && Object.prototype.hasOwnProperty.call(held, name)) return held[name];
+function knownSetupFile(tag, name) {
   for (const ch of Object.keys(SETUP_KINDS)) {
     const st = setups[ch];
     if (!st || st.tag !== tag) continue;
     if (st.name === name) return st.id;
     if (st.move && st.move.name === name) return st.move.id;
   }
+  return 0;
+}
+// The asset id of a file of a published Release, by its tag, or 0.
+function knownAsset(tag, name) {
+  const held = releaseListHeld.files[tag];
+  if (held && Object.prototype.hasOwnProperty.call(held, name)) return held[name];
+  const setup = knownSetupFile(tag, name);
+  if (setup) return setup;
   const looked = releaseFiles[tag];
   if (looked && looked.files && Object.prototype.hasOwnProperty.call(looked.files, name)) return looked.files[name];
   return 0;
@@ -608,7 +613,9 @@ function knownAsset(tag, name) {
 // could not be asked.
 async function releaseAsset(tag, name) {
   if (!RELEASE_ROUTE_TAG.test(String(tag)) || !RELEASE_ROUTE_NAME.test(String(name))) return { missing: true };
-  if (releaseListHeld.body === null) await askReleaseList();
+  // #7877. The channel already identified its published setup and move
+  // programs. Neither needs to wait for every page of the Release list.
+  if (releaseListHeld.body === null && !knownSetupFile(tag, name)) await askReleaseList();
   askSetups();
   let id = knownAsset(tag, name);
   if (!id && RELEASE_BUILD_TAG.test(tag) && !releaseListHeld.files[tag]) {

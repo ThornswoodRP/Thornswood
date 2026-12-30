@@ -514,14 +514,40 @@ async function main() {
       !!mv && !!mv.move && mv.move.url === SITE + 'main-build-1.3.0/Thornswood-Move.exe');
   got = await t.api.releaseAsset('main-build-1.3.0', 'Thornswood-Move.exe');
   yes('  and that route sends it on to where GitHub keeps it', got.url === where(mv.move.id));
+  yes('  the known move program never starts a second list of Releases',
+      t.calls.filter((p) => p.startsWith('/releases?')).length === 1);
+
+  // #7877. News can still be waiting on the first complete list when an
+  // older launcher asks for the two files the deployment already identified.
+  let answerList;
+  const pendingList = new Promise((resolve) => { answerList = resolve; });
   let lists = 0;
-  t = load((p) => p.startsWith('/releases?') ? releases(++lists === 1 ? [mainRel] : [])
+  t = load((p) => p.startsWith('/releases?') ? (++lists === 1 ? releases([mainRel]) : pendingList)
     : /^\/releases\/assets\/\d+$/.test(p) ? { status: 302, location: where(p.split('/').pop()) }
     : { status: 404, why: 'GitHub answered 404' }, {});
   t.api.newestSetup('main'); await tick(); await tick();
+  const news = t.api.releaseNotes();
+  const known = Promise.all(mainRel.assets.map((a) => t.api.releaseAsset(mainRel.tag_name, a.name)));
+  const other = t.api.releaseAsset(mainRel.tag_name, 'Thornswood-Dev-Move.exe');
+  const wrongTag = t.api.releaseAsset('build-1.3.0', 'Thornswood-Move.exe');
+  await tick();
+  yes('the setup and move downloads reach just their known IDs while News waits',
+      lists === 2 && t.calls.filter((p) => !p.startsWith('/releases?')).join('|') ===
+        mainRel.assets.map((a) => '/releases/assets/' + a.id).join('|'));
+  answerList(releases([]));
+  await news;
+  const downloads = await known;
+  yes('both known downloads use GitHub storage', downloads.every((r, i) => r.url === where(mainRel.assets[i].id)));
+  yes('another channel cannot borrow either the tag or the file name',
+      (await other).missing === true && (await wrongTag).missing === true);
+
+  // The complete list omitted this setup. Ask again after the saved
+  // storage address expires so the route must still resolve its ID.
+  t.clock.now += t.api.ASSET_KEEP_MS;
   got = await t.api.releaseAsset('main-build-1.3.0', 'Thornswood-Setup.exe');
-  yes('  a setup program\'s Release past the newest hundred still has its route, from what newestSetup found',
-      lists === 2 && got.url === where(mainRel.assets[0].id));
+  yes('a setup missing from the list still has its route from what newestSetup found',
+      lists === 2 && got.url === where(mainRel.assets[0].id) &&
+      t.calls.filter((p) => p === '/releases/assets/' + mainRel.assets[0].id).length === 2);
 
   // The site's routes for the two (serve.js).
   const listRoute = server.indexOf("route === '/api/launcher/releases'");
