@@ -46,6 +46,25 @@ return
     if ($failed.Code -ne 1 -or ($failed.Lines -join '|') -ne 'started|failed' -or
         $env:TS_SWAP_ORIGINAL -cne 'before') { throw 'throw lost earlier output, failure status or deleted environment variable' }
     Write-Host 'PASS  terminating error keeps earlier output and restores the environment'
+
+    # A try inside the session can turn a statement error into a script
+    # failure, cutting off rollback and replacing the script's own exit.
+    [IO.File]::WriteAllText($file, @'
+function Get-Detail { [CmdletBinding()] param() }
+Get-Detail -UnexpectedArgument value
+'rolled back'
+exit 85
+'@)
+    $rollback = Invoke-SwapHost -File $file -Work $work
+    if ($rollback.Code -ne 85 -or ($rollback.Lines -join '|') -notmatch 'UnexpectedArgument.*\|rolled back$') {
+        throw 'statement error hid the diagnostic, rollback or exit status'
+    }
+    Write-Host 'PASS  a statement error leaves the rest of the file to run'
+
+    [IO.File]::WriteAllText($file, "function broken {")
+    $invalid = Invoke-SwapHost -File $file -Work $work
+    if ($invalid.Code -ne 1 -or -not $invalid.Lines.Count) { throw 'invalid file passed without a diagnostic' }
+    Write-Host 'PASS  a parse error still fails the file'
 } finally {
     Remove-Item Env:TS_SWAP_ORIGINAL, Env:TS_SWAP_NEW -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue

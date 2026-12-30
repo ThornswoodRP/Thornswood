@@ -12,19 +12,25 @@ function Invoke-SwapHost([string]$File, [string]$Work) {
         $null = $session.AddScript({
             param($swapHostFile, $swapHostWork, $swapHostResult)
             Set-Location -LiteralPath $swapHostWork -ErrorAction Stop
-            try {
-                # Call the complete file, guards included. A normal return can
-                # leave a native command's LASTEXITCODE behind. Only a failing
-                # explicit exit passes its code through the script invocation.
-                & $swapHostFile *>&1
-                $swapHostResult.Code = if ($?) { 0 } else { $LASTEXITCODE }
-            } catch {
-                # Keep the output before an uncaught error and the default 1.
-                $_
-            }
+            # Like pwsh -File, let the file decide whether a statement error
+            # stops it. An enclosing try here can cut off a rollback.
+            & $swapHostFile *>&1
+            # A normal return can leave a native command's LASTEXITCODE behind.
+            if ($?) { $swapHostResult.Code = 0 }
+            elseif ($LASTEXITCODE) { $swapHostResult.Code = $LASTEXITCODE }
         }).AddArgument($File).AddArgument($Work).AddArgument($result)
-        $output = $session.Invoke()
-        if ($session.Streams.Error.Count) { throw $session.Streams.Error[0] }
+        # Keep the lines before a throw. Parse errors can arrive separately
+        # on the error stream, before the file's redirection takes effect.
+        $output = [Collections.Generic.List[psobject]]::new()
+        try { $session.Invoke($null, $output) }
+        catch [System.Management.Automation.RuntimeException] {
+            $output.Add($_.Exception.ErrorRecord)
+            $result.Code = 1
+        }
+        foreach ($diagnostic in $session.Streams.Error) {
+            $output.Add($diagnostic)
+            $result.Code = 1
+        }
         $result.Lines = @(foreach ($item in $output) { "$item".TrimEnd() -split '\r?\n' })
         return $result
     } finally {
