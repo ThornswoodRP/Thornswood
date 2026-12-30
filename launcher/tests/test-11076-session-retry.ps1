@@ -6,12 +6,13 @@
 #>
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-. (Join-Path $repo 'tests/Launcher-Csc.ps1')
+. (Join-Path (Join-Path $repo 'tests') 'Windows.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the launcher protects pending reports with Windows DPAPI'
     Write-Host '0 passed, 0 failed, 1 skipped'
     exit 0
 }
+. (Join-Path $repo 'tests/Launcher-Csc.ps1')
 $app = Join-Path $repo 'launcher/app'
 $source = @'
 using System;
