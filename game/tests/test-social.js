@@ -1025,6 +1025,27 @@ if (social && trade) {
   event('social:unavailable',{},()=>{},()=>{},text=>notes.push(text));
   yes('D5: missing transport gets a native visible retry instruction',notes.length===1&&/Try again/.test(notes[0]));
 }
+// #11171: the view tells a refused creation apart from a refused edit.
+{
+  const w = world(), id = w.person(0xff011171, 'Brenna', 701);
+  const book = w.soc.newJournal(id, 'Notes').journal;
+  const set = w.mp.set;
+  w.mp.set = function (actor, prop, value) {
+    if (actor === id && prop === 'thornswoodSocial') throw new Error('save refused');
+    return set.call(this, actor, prop, value);
+  };
+  const failed = w.soc.writePageExact(id, book.id, '', 'New page', '');
+  const first = w.soc.journalView(id).journalSave;
+  yes('a refused new page gives its journal and a numbered creation result without adding a page',
+    /could not be saved/.test(failed) && first.status === 'refused' && first.newPage === true &&
+    first.journalId === book.id && first.seq > 0 && w.soc.findJournal(w.soc.stateOf(id), book.id).pages.length === 0);
+  w.mp.set = set;
+  const saved = w.soc.writePageExact(id, book.id, '', 'New page', '');
+  const next = w.soc.journalView(id).journalSave;
+  yes('a later successful new page has a newer result and its page is present',
+    saved === '' && next.status === 'saved' && next.seq > first.seq &&
+    w.soc.findJournal(w.soc.stateOf(id), book.id).pages.some(p => p.id === next.pageId));
+}
 // #11169: an engine read that throws is not a first visit.
 {
   const w = world(), id = w.person(0xff011169, 'Brenna', 1000);
