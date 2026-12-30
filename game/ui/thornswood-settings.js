@@ -202,6 +202,7 @@
     return row(label, '<input type="number" class="num" data-set="' + name + '" aria-label="' + esc(label) + '" min="' + low + '" max="' + high + '" step="1" value="' + value + '">');
   }
   function full(value, low, high) { return Math.round(100 * (value - low) / (high - low)) + '%'; }
+  function fovLabel(value) { return Number(value) === state.fov.def ? 'Default' : String(value); }
   function slider(name, label, value, low, high, words) {
     return '<input type="range" style="--at:' + full(value, low, high) + '" data-set="' + name + '" aria-label="' + esc(label) + '" min="' + low + '" max="' + high + '" step="1" value="' + value + '"><span class="much">' + esc(words) + '</span>';
   }
@@ -366,7 +367,7 @@
     if (typeof state.partyStrip === 'boolean') rows.push(show('Party strip', 'set', 'PartyStrip ' + (state.partyStrip ? 0 : 1), state.partyStrip));
     if (first) rows.push(show('First steps', 'first', first === 'shown' ? 'hide' : 'show', first === 'shown'));
     return '<div class="col"><h4>On the Screen</h4>' + table(rows) +
-      '<h4>Camera</h4>' + table([row('Field of view', slider('Fov', 'Field of view', f.value, f.min, f.max, f.value))]) + '</div>' +
+      '<h4>Camera</h4>' + table([row('Field of view', slider('Fov', 'Field of view', f.value, f.min, f.max, fovLabel(f.value)))]) + '</div>' +
       '<div class="col"><h4>Look Prompt Rows</h4>' + table(LOOK_KEYS.map(function (r) {
         var on = state.look.visible[r[0]] !== false;
         return show(r[1], 'set', 'LookShow' + r[0] + ' ' + (on ? 0 : 1), on);
@@ -562,7 +563,7 @@
     t.style.setProperty('--at', full(Number(t.value), Number(t.min), Number(t.max)));
     var name = t.getAttribute('data-set'), mix = t.getAttribute('data-mix');
     var much = t.nextElementSibling;
-    if (name && much && much.className === 'much') { much.textContent = t.value + (name === 'Fov' ? '' : '%'); }
+    if (name && much && much.className === 'much') { much.textContent = name === 'Fov' ? fovLabel(t.value) : t.value + '%'; }
     if (name === 'MenuOpacity') { theme.set(Object.assign({}, state.menuLook, { opacity: 100 - Number(t.value) })); }
     if (mix) {
       var c = mixed(mix), at = root.querySelector('button.swatch[data-what="' + mix + '"]'), box = root.querySelector('input[data-hex="' + mix + '"]');

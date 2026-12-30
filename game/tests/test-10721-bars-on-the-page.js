@@ -91,7 +91,7 @@ function game(withFront) {
     },
     nameTags: function () { return null; }, clearOverhead: function () {}, log: function () {},
     gameMenuOpen: function () { return false; }, choiceUp: function () { return false; },
-    menuGone: function () {}, setMenuPhase: function () {}, placeSaid: '',
+    menuGone: function () {}, setMenuPhase: function () {}, placeSaid: '', applyFov: function () {},
     state: {}, needs: null, hurt: null
   };
   vm.createContext(box);

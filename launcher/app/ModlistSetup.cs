@@ -72,33 +72,39 @@ namespace Thornswood
         public static int Run(string modlist, string mods, string tools, string game, Steps s)
         {
             Action<string> say = s.Say ?? (_ => { });
+            ModlistStop.Check(s.Stop);
             CollectionModlist m = CollectionModlist.Read(modlist);
             string downloads = Path.Combine(mods, "downloads");
-            string sevenZip = SevenZip.Ensure(tools, say);
+            string sevenZip = SevenZip.Ensure(tools, say, s.Stop);
 
-            List<ModlistArchive> missing = ModlistInstall.Missing(m, downloads);
+            List<ModlistArchive> missing = ModlistInstall.Missing(m, downloads, s.Stop);
             say(missing.Count == 0 ? "Every archive of the modlist is here" : missing.Count + " of the modlist's " + m.Archives.Count + " archives to get");
             foreach (ModlistArchive a in missing.Where(a => a.Kind == "http"))
             {
+                ModlistStop.Check(s.Stop);
                 say("Downloading " + a.Say());
-                ModlistFetch.ByAddress(a, downloads, null);
+                ModlistFetch.ByAddress(a, downloads, null, s.Stop);
             }
 
+            ModlistStop.Check(s.Stop);
             List<ModlistArchive> nexus = missing.Where(a => a.Kind == "nexus").ToList();
-            if (nexus.Count > 0) nexus = ModlistFetch.FromPlaces(nexus, s.Places(), downloads, say);
+            if (nexus.Count > 0) nexus = ModlistFetch.FromPlaces(nexus, s.Places(), downloads, say, s.Stop);
+            ModlistStop.Check(s.Stop);
             Nexus.Account who = nexus.Count > 0 ? Nexus.Who : null;
             if (who != null && who.Premium)
             {
                 foreach (ModlistArchive a in nexus)
                 {
-                    if (s.Stop()) throw new ModlistStop("The install was stopped. What it got is kept; press Install again to go on.");
+                    ModlistStop.Check(s.Stop);
                     say("Downloading " + a.Say() + " from Nexus");
+                    ModlistStop.Check(s.Stop);
                     Nexus.Download(a, downloads, null);
                 }
                 nexus.Clear();
             }
             if (nexus.Count > 0)
             {
+                ModlistStop.Check(s.Stop);
                 if (s.Open == null) throw new ModlistStop(nexus.Count + " of the modlist's Nexus files are not on this PC, and nothing here can open Nexus for them.");
                 nexus = ModlistFetch.ByHand(nexus, s.HandFolder(), downloads, s.Open, say, s.Stop, s.EveryMs);
             }
@@ -112,20 +118,29 @@ namespace Thornswood
             // (LastRecordName): it is also what the last whole install wrote,
             // which says which settings files the person has changed since
             // (Wrote), a run cut short and pressed again included.
+            ModlistStop.Check(s.Stop);
             List<string> record = Deployment(m, Sha256Of(modlist));
             string recordFile = Path.Combine(mods, OwnGame.ModsRecordName);
             string lastFile = Path.Combine(mods, LastRecordName);
             bool same = File.Exists(recordFile) && File.ReadAllLines(recordFile).SequenceEqual(record);
+            say("Putting in Mod Organizer 2 and the mods");
+            ModlistStop.Check(s.Stop);
             if (!same && File.Exists(recordFile)) File.Move(recordFile, lastFile, true);
             Dictionary<string, ulong> wrote = Wrote(File.Exists(recordFile) ? recordFile : lastFile);
 
-            say("Putting in Mod Organizer 2 and the mods");
-            int written = ModlistInstall.Install(m, downloads, mods, game, SevenZip.With(sevenZip), say, wrote);
+            int written = ModlistInstall.Install(m, downloads, mods, game, SevenZip.With(sevenZip), say, wrote, s.Stop);
             if (!same)
             {
                 string part = recordFile + ".part";
-                File.WriteAllLines(part, record, new UTF8Encoding(false));
-                File.Move(part, recordFile, true);
+                try
+                {
+                    File.WriteAllLines(part, record, new UTF8Encoding(false));
+                    // The rename publishes this revision. Until then only
+                    // the last whole install may identify edited settings.
+                    ModlistStop.Check(s.Stop);
+                    File.Move(part, recordFile, true);
+                }
+                finally { if (File.Exists(part)) File.Delete(part); }
             }
             if (File.Exists(lastFile)) File.Delete(lastFile);
             return written;
@@ -229,12 +244,14 @@ namespace Thornswood
         /// </summary>
         public static int FromRelease(Velopack.SemanticVersion on, Steps s)
         {
+            ModlistStop.Check(s.Stop);
             if (on == null)
                 throw new ModlistStop("The launcher has not read which Release its channel is on yet, so it does not know which modlist to install. Press it again once the update check has run.");
             if (string.IsNullOrEmpty(Paths.SteamCopy))
                 throw new ModlistStop("Steam lists no Skyrim Special Edition on this PC, and the mods are installed for that copy. Install Skyrim Special Edition in Steam first.");
             string said;
             VeloRecord.Manifest m = VeloRecord.Get(on, out said);
+            ModlistStop.Check(s.Stop);
             string mods = OwnGame.ModsFolder;
             string file = Path.Combine(mods, ModlistName);
             VeloRecord.Modlist(m, file);

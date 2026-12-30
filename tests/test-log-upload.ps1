@@ -80,6 +80,7 @@ $want = [ordered]@{
   ScrubFor      = 'static string ScrubFor('
   ReadLogTail   = 'static string ReadLogTail('
   ReadLogEnds   = 'static string ReadLogEnds('
+  ReadInputExcerpt = 'static string ReadInputExcerpt('
   CrashLogText  = 'static string CrashLogText('
   CrashLogHead  = 'static string CrashLogHead('
   SendSessionLogs = 'static void SendSessionLogs('
@@ -238,6 +239,51 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
     Yes 'no session id dates nothing' ($T::PendingSince($pending, '') -eq [DateTime]::MinValue)
     $T::ClearPending('0123456789abcdef0123456789abcdef')
     Yes 'the matching upload receipt removes its own marker' (!(Test-Path -LiteralPath $pending))
+  }
+
+  # #7763. The five-second meter used to push all startup mouse reads out
+  # of the uploaded tail during longer sessions.
+  if ($T -and $have.ReadLogTail) {
+    $inputFile = Join-Path $root 'thornswood-input.log'
+    $utf8 = [Text.UTF8Encoding]::new($false)
+    $first = "[mouse] acquired the mouse`r`n[mouse] read 1 after the data load`r`n"
+    $last = "[input] last meter`r`n"
+    $mark = "... middle of input log omitted ...`n"
+    $short = $first + $last
+    [IO.File]::WriteAllText($inputFile, $short, $utf8)
+    Yes 'a short input log is unchanged' ($T::ReadLogTail($inputFile) -ceq $short)
+    $meters = ('[input] ' + ('x' * 300) + "`r`n") * 770
+    $long = $first + $meters + $last
+    [IO.File]::WriteAllText($inputFile, $long, $utf8)
+    $kept = $T::ReadLogTail($inputFile)
+    Yes 'a long input log keeps both the first mouse reads and the latest meters' (
+      $kept.StartsWith($first) -and $kept.EndsWith($last) -and $kept.Contains($mark) -and
+      $utf8.GetByteCount($kept) -le 192KB -and $kept.IndexOf($mark) -le 24KB)
+    $other = Join-Path $root 'thornswood-voice.log'
+    [IO.File]::WriteAllText($other, $long, $utf8)
+    $tailOnly = $T::ReadLogTail($other)
+    Yes 'other logs still keep only their tail' (
+      -not $tailOnly.Contains($first) -and -not $tailOnly.Contains($mark) -and $tailOnly.EndsWith($last))
+    $giant = ([string][char]0x754c) * 70000
+    [IO.File]::WriteAllText($inputFile, $first + $giant + "`n" + $last, $utf8)
+    Yes 'a multibyte line cut at both ends is omitted completely' (
+      $T::ReadLogTail($inputFile) -ceq ($first + $mark + $last))
+    $full = $first + ('h' * (24KB - $first.Length - 1)) + "`n"
+    $recent = ('t' * (168KB - $last.Length - $mark.Length - 1)) + "`n" + $last
+    [IO.File]::WriteAllText($inputFile, $full + $giant + "`n" + $recent, $utf8)
+    Yes 'both complete boundary lines and the omission note fit exactly in 192 KiB' (
+      $T::ReadLogTail($inputFile) -ceq ($full + $mark + $recent))
+    $exact = $full + ('a' * ($mark.Length - 1)) + "`n" + $recent
+    [IO.File]::WriteAllText($inputFile, $exact, $utf8)
+    Yes 'a file at the limit needs no omission' ($T::ReadLogTail($inputFile) -ceq $exact)
+    $secret = 'jp1.ABCDEFGH.IJKLMNOP'
+    [IO.File]::WriteAllText($inputFile, $first + $secret + "`n" + $meters + $secret + "`n" + $last + 'incomplete', $utf8)
+    $clean = $T::ScrubFor($T::ReadLogTail($inputFile), '', '', '')
+    Yes 'both ends are scrubbed and no unfinished meter is sent' (
+      $clean.StartsWith($first + "jp1.[join pass removed]`n") -and
+      $clean.EndsWith("jp1.[join pass removed]`n" + $last) -and -not $clean.Contains($secret))
+    [IO.File]::WriteAllText($inputFile, $giant, $utf8)
+    Yes 'a single oversized line leaves no fragment' ($T::ReadLogTail($inputFile) -ceq '')
   }
 
   # ---- which crash log ------------------------------------------------------

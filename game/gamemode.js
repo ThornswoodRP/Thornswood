@@ -40777,14 +40777,9 @@ log('gamemode loaded:',
   game makes by itself (#10720), and renews it every minute.
   Kept on globalThis, so a hot reload keeps every binding; a restart loses
   them, and then a pass can be shown again only within ISSUED_MS of its
-  issue. Measured on 5 Oct: the pass never travels on the game's own port.
-  It goes launcher to site over https, through a file, and over the relay's
-  socket, which is wss through Caddy whenever the voice address is https; a
-  launcher with no https voice address gets no join token, and with the hold
-  on the relay refuses it. What the gamemode cannot do is tie that socket to
-  the game connection: both only name the profile. Binding the pass into the
-  game login itself, checked before the engine hands over the character, is a
-  fork change, written out on #1320.
+  issue. The engine also asks the game for a proof at login. This checks
+  admission to the world before a character exists. It does not use up the
+  pass the relay needs to prove the session or take its seat (#4122).
 
   ONE DISCORD ACCOUNT, ONE SEAT (#2887). Patrick, 20 Oct, on both servers,
   dev included: a second game from an account already in the world is told
@@ -40872,6 +40867,7 @@ log('gamemode loaded:',
   if (!g.__thornswoodPassSeen) { g.__thornswoodPassSeen = { passes: {}, online: {}, said: {} }; }
   var seen = g.__thornswoodPassSeen;
   if (!seen.used) { seen.used = {}; }
+  if (!seen.logins) { seen.logins = {}; }
   if (!seen.serial) { seen.serial = 0; }
   // behind: profile -> when a keep pass that proves nothing came from it (#10247);
   // release: the stamp of the release this server runs, and when it was first seen.
@@ -41160,6 +41156,7 @@ log('gamemode loaded:',
     text) says a line. Returns the profiles judged to have no pass this sweep.
   */
   function sweep(now, online, tell) {
+    sweepLogins(now);
     var here = {};
     var judged = [];
     for (var i = 0; i < online.length; i++) {
@@ -41271,35 +41268,21 @@ log('gamemode loaded:',
   function trusts(pid, now) { return !requiring() || proven(pid, now); }
 
   /*
-    THE LOGIN PROVES THE PASS ON ITS OWN CONNECTION (#1320), watched only.
-
-    The pass reaches this block over the relay's socket, which names a profile
-    and nothing else, so this block cannot tie a pass to the game connection
-    that holds the character. The fork's login (skymp5-server,
-    thornswoodLogin.ts) can: with mp.onThornswoodLogin set, it sends every
-    offline login a fresh nonce, and a client of that engine answers with the
-    pass and HMAC-SHA256 of "jlp1." + nonce under the pass's own key. The site
-    gives the launcher that key over https beside the pass (passLoginKey in
-    site/server.js: HMAC-SHA256 of "jpk1." and the pass's mac, keyed on
-    passKey), so it never travels on the game's port, and a pass and mac seen
-    on the wire prove nothing on another connection, whose nonce is another.
-
-    WATCHED ONLY, ON PURPOSE. A launcher and an engine that answer are not on
-    everybody's machine yet, and a client that does not know the challenge
-    never answers. So the login hands over the profile asked for, exactly as
-    before, and the proof, when one comes, is checked and logged: good, or
-    why not. Nothing is refused here. Waiting for a good proof, and handing
-    over the pass's profile rather than the one asked for, is the next step,
-    once main's launcher and engine carry all of it and these lines show a
-    good proof for every login; it is written out on #1320.
-
-    loginProof(e, now) is what that step will ask: { ok, p } or { why }.
+    THE LOGIN PROVES THE PASS ON ITS OWN CONNECTION (#1320, #4122).
+    The fork's thornswoodLogin.ts gives each login its own nonce. The site
+    gives the launcher the key for the pass over HTTPS. Only the signed pass
+    and its proof for that nonce travel on the game connection. Use the
+    verified profile for staff restraints and character selection. The
+    isolated bot and restore copies explicitly turn the pass hold off.
   */
   function loginProof(e, now) {
     var key = passKey(now);
     if (!e || !e.proof) { return { why: 'no proof' }; }
     var r = readPass(e.proof.pass, key, now, serverName());
     if (!r.ok) { return { why: r.why, p: r.p }; }
+    // A keep pass only extends an already proven game across a release
+    // (#10247). A fresh challenge is always a new connection.
+    if (r.keep) { return { why: 'a pass to continue an earlier game', p: r.p }; }
     var own = b64u(crypto.createHmac('sha256', key).update('jpk1.' + r.id).digest());
     var want = Buffer.from(b64u(crypto.createHmac('sha256', own).update('jlp1.' + String(e.nonce)).digest()));
     var got = Buffer.from(String(e.proof.mac || ''));
@@ -41312,23 +41295,81 @@ log('gamemode loaded:',
     return { ok: true, p: r.p };
   }
 
-  function onLogin(e) {
-    var now = Date.now();
-    var asked = Number(e && e.profileId) || 0;
+  // The engine calls this hook before there is an actor. Only it can match an
+  // answer to its own challenge. Keep just the outstanding challenges across
+  // reloads and expire them even when onlinePlayers is empty (#4122).
+  function admitProfile(pid) {
     var staff = g.__thornswoodStaff;
-    if (!staff || typeof staff.restraintAdmission !== 'function' || !staff.restraintAdmission(asked)) {
-      console.log('[thornswood] login of profile ' + asked + ' refused: staff restraint authority is unavailable or movement awaits staff resolution');
+    try {
+      if (staff && typeof staff.restraintAdmission === 'function' && staff.restraintAdmission(pid)) {
+        return pid;
+      }
+    } catch (err) {
+      console.log('[thornswood] login of profile ' + pid + ' refused: the staff restraint check failed');
       return 0;
     }
-    if (!e || !e.proof) {
-      console.log('[thornswood] login of profile ' + asked + ' on user ' + (e && e.userId) +
-                  ' challenged; handed over as asked (watching, #1320)');
-      return asked;
+    console.log('[thornswood] login of profile ' + pid + ' refused: staff restraint authority is unavailable or movement awaits staff resolution');
+    return 0;
+  }
+
+  function sweepLogins(now) {
+    for (var key of Object.keys(seen.logins)) {
+      var user = Number(key);
+      var pending = seen.logins[key];
+      try {
+        // Slots can be reused before the next sweep. No profile broadcast
+        // here: the owner of the number a client asked for may be elsewhere.
+        if (!mp.isConnected(user) || mp.getUserGuid(user) !== pending.guid) {
+          delete seen.logins[key];
+        } else if (pending.closeAt) {
+          if (now >= pending.closeAt) {
+            mp.kick(user);
+            delete seen.logins[key];
+          }
+        } else if (now >= pending.until) {
+          // The engine sends this packet itself when the hook returns 0.
+          // For a missing answer there is no second hook, so do it here.
+          pending.closeAt = now + SWEEP_MS;
+          console.log('[thornswood] login on user ' + user + ' ended without a proof');
+          mp.sendCustomPacket(user, JSON.stringify({ customPacketType: 'thornswoodLoginRefused' }));
+        }
+      } catch (err) {
+        if (fresh('login sweep ' + user, now)) {
+          console.log('[thornswood] could not check or end the pending login on user ' + user + ', trying again at the next sweep');
+        }
+      }
     }
-    var v = loginProof(e, now);
-    console.log('[thornswood] login proof from profile ' + asked + ' on user ' + e.userId + ': ' +
-                (v.ok ? (v.why ? 'good, but ' + v.why : 'good') : v.why) + ' (watching, nothing refused)');
-    return -1;
+  }
+
+  function onLogin(e) {
+    if (!e || !Number.isSafeInteger(e.userId) || e.userId < 0) { return 0; }
+    var user = e.userId;
+    var now = Date.now();
+    var asked = Number(e.profileId) || 0;
+    if (!e.proof) {
+      // Only a fresh engine login replaces a previous occupant of this slot.
+      delete seen.logins[user];
+      if (!requiring()) { return admitProfile(asked); }
+      var guid = mp.getUserGuid(user);
+      if (!guid || !e.nonce) { return 0; }
+      seen.logins[user] = { nonce: e.nonce, guid: guid, until: now + GRACE_MS, closeAt: 0 };
+      console.log('[thornswood] login of profile ' + asked + ' on user ' + user + ' challenged, waiting for proof');
+      return -1;
+    }
+    var pending = seen.logins[user];
+    if (!pending || pending.closeAt || pending.nonce !== e.nonce || mp.getUserGuid(user) !== pending.guid) {
+      return -1;
+    }
+
+    // The normal client closes on the refusal packet. Close a lingering
+    // connection on the next sweep as well, including if admission throws.
+    pending.closeAt = now + SWEEP_MS;
+    var v = now < pending.until ? loginProof(e, now) : { why: 'the login timed out' };
+    console.log('[thornswood] login proof from profile ' + asked + ' on user ' + user + ': ' +
+                (v.ok ? (v.why ? 'good, using profile ' + v.p : 'good') : v.why));
+    if (!v.ok || !Number.isSafeInteger(v.p) || !admitProfile(v.p)) { return 0; }
+    delete seen.logins[user];
+    return v.p;
   }
   // Set again on every load, so a hot reload's hook is this one. An engine
   // older than the fork's login challenge never calls it.
@@ -83539,6 +83580,14 @@ return module.exports;
     return false;
   }
 
+  // Only the nearby list passes a map (#11220). Offers, answers and work
+  // always read the current record, even just after the list was drawn.
+  function apprenticeshipState(actorId, records) {
+    if (!records) { return readState(actorId); }
+    if (!records.has(actorId)) { records.set(actorId, readState(actorId)); }
+    return records.get(actorId);
+  }
+
   /*
     The Master to hand the rules when work in a half is counted, or null.
 
@@ -83547,10 +83596,10 @@ return module.exports;
     at the threshold again. Ranks already earned are in the person's own
     record and are not touched.
   */
-  function masterFor(actorId, s, key) {
+  function masterFor(actorId, s, key, records) {
     var rec = (s && s.masters && P.has(s.masters, key)) ? s.masters[key] : null;
     if (!rec || !rec.id || rec.id === actorId) { return null; }
-    var ms = readState(rec.id);
+    var ms = apprenticeshipState(rec.id, records);
     if (!ms || P.rankOf(ms, key) !== 'master' || !lists(ms, actorId, key)) { return null; }
     return ms;
   }
@@ -83609,7 +83658,7 @@ return module.exports;
     A record of a Master that no longer stands (ended on their side, or the
     character gone) is not in the way of a new one.
   */
-  function arrange(learnerId, ls, ms, half, who) {
+  function arrange(learnerId, ls, ms, half, who, records) {
     if (isClass(half)) {
       var c = P.teachClass(ls, ms, half, who);
       c.kind = 'class';
@@ -83620,7 +83669,7 @@ return module.exports;
     var r;
     if (own || (sister && sister === half)) {
       var s = ls;
-      if (s && s.masters && P.has(s.masters, half) && !masterFor(learnerId, s, half)) {
+      if (s && s.masters && P.has(s.masters, half) && !masterFor(learnerId, s, half, records)) {
         s = P.clone(s);
         delete s.masters[half];
       }
@@ -83637,24 +83686,24 @@ return module.exports;
     THE LOOK PROMPT'S ROW (#1634). The social block builds the near list
     every pass and asks these two, so the prompt offers a Master "Take on as
     apprentice" for exactly the people arrange lets them offer to, with the
-    halves it could be. masterRecord is asked once per person per pass, and
-    somebody who is a Master of nothing costs that one read and no more.
+    halves it could be. masterRecord is asked only when somebody is in
+    reach, once per person per pass even if they have no mastery (#11220).
     takeOnMark is asked for each person near a Master and answers
     [{ h: half, k: 'sister' | 'outside' | 'class' }], or null when there is none. The
     list decides only what is drawn: offerIt asks all of it again when the
     line arrives.
   */
-  function masterRecord(actorId) {
-    var ms = readState(actorId);
+  function masterRecord(actorId, records) {
+    var ms = apprenticeshipState(actorId, records);
     return (ms && mastered(ms).length) ? ms : null;
   }
-  function takeOnMark(ms, learnerId) {
-    var ls = readState(learnerId);
+  function takeOnMark(ms, learnerId, records) {
+    var ls = apprenticeshipState(learnerId, records);
     if (!ms || !ls || !(ls.prof || ls.cls)) { return null; }
     var mine = mastered(ms);
     var out = [];
     for (var i = 0; i < mine.length; i++) {
-      var r = arrange(learnerId, ls, ms, mine[i], null);
+      var r = arrange(learnerId, ls, ms, mine[i], null, records);
       if (r.ok) { out.push({ h: mine[i], k: r.kind }); }
     }
     return out.length ? out : null;
@@ -97018,6 +97067,11 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       var mine = soc.profileOf(actorId);
       var rest = parts.slice(1).join(' ').trim();
 
+      function socialSave(result, refusal) {
+        if (result === null) { toProfile(profileId, refusal); }
+        soc.push(actorId);
+      }
+
       // An unqualified answer takes the newest offer. A prompt supplies its
       // own ID and an expired or repeated answer cannot take another offer.
       if (word === '/yes' || word === '/no' || word === '/request-answer-v1') {
@@ -97222,8 +97276,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (word === '/mute' && rest.indexOf('text ') === 0) {
         var textWho = soc.resolveKnown(actorId, rest.slice(5).trim());
         if (!textWho.pid) { toProfile(profileId, textWho.why); return true; }
-        soc.toggleText(actorId, textWho.pid, textWho.name);
-        soc.push(actorId);
+        socialSave(soc.toggleText(actorId, textWho.pid, textWho.name), 'The text mute change could not be saved.');
         return true;
       }
       if (word === '/hidename' && (rest === '' || rest === 'list')) {
@@ -97238,15 +97291,13 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         return true;
       }
       if (word === '/hidename' && rest === 'all') {
-        soc.toggleNamesAll(actorId);
-        soc.push(actorId);
+        socialSave(soc.toggleNamesAll(actorId), 'The change to hidden names could not be saved.');
         return true;
       }
       if (word === '/hidename') {
         var nameWho = soc.resolveKnown(actorId, rest);
         if (!nameWho.pid) { toProfile(profileId, nameWho.why); return true; }
-        soc.toggleName(actorId, nameWho.pid, nameWho.name);
-        soc.push(actorId);
+        socialSave(soc.toggleName(actorId, nameWho.pid, nameWho.name), 'The change to hidden names could not be saved.');
         return true;
       }
       /*
@@ -97258,8 +97309,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (word === '/captions') {
         var capM = /^(share|see) (on|off)$/.exec(rest);
         if (!capM) { toProfile(profileId, 'Use the switches on Voice, on Settings in the Esc menu.'); return true; }
-        soc.setCaptions(actorId, capM[1], capM[2] === 'on');
-        soc.push(actorId);
+        socialSave(soc.setCaptions(actorId, capM[1], capM[2] === 'on'), 'The change to Voice as words could not be saved.');
         return true;
       }
       /*
@@ -97285,13 +97335,12 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         // Mute all strangers on Online in the Esc menu: the state its button names.
         var strangers = /^strangers (on|off)$/.exec(rest);
         if (strangers) {
-          soc.setStrangersOff(actorId, strangers[1] === 'on');
-          soc.push(actorId); return true;
+          socialSave(soc.setStrangersOff(actorId, strangers[1] === 'on'), 'The change to muting strangers could not be saved.');
+          return true;
         }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
-        soc.toggleMute(actorId, muteWho.pid, muteWho.name);
-        soc.push(actorId);
+        socialSave(soc.toggleMute(actorId, muteWho.pid, muteWho.name), 'The voice mute change could not be saved.');
         return true;
       }
 
@@ -97302,8 +97351,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         var gonePid = Number(rest.slice(7));
         var sfp = soc.stateOf(actorId);
         if (!sfp.friends[gonePid]) { toProfile(profileId, 'They are not on your friends list.'); return true; }
-        soc.dropFriend(actorId, gonePid);
-        soc.push(actorId);
+        socialSave(soc.dropFriend(actorId, gonePid), 'Removing the friend could not be saved.');
         return true;
       }
 
@@ -97311,18 +97359,15 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (word === '/friend' && rest.indexOf('remove ') === 0) {
         var gone = rest.slice(7).trim().toLowerCase();
         var sf = soc.stateOf(actorId);
-        var dropped = '';
         for (var fk in sf.friends) {
           if (!Object.prototype.hasOwnProperty.call(sf.friends, fk)) { continue; }
           var fname = String((sf.friends[fk] && sf.friends[fk].name) || '');
           if (fname.toLowerCase() === gone || fname.toLowerCase().indexOf(gone) === 0) {
-            soc.dropFriend(actorId, Number(fk));
-            dropped = fname;
-            break;
+            socialSave(soc.dropFriend(actorId, Number(fk)), 'Removing the friend could not be saved.');
+            return true;
           }
         }
-        if (!dropped) { toProfile(profileId, 'Nobody on your list by that name.'); }
-        soc.push(actorId);
+        toProfile(profileId, 'Nobody on your list by that name.');
         return true;
       }
 
@@ -97402,8 +97447,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       // Not a friend in a disguise (#10549): they are asked like any stranger,
       // or the ask would take them off the list and give them away.
       if (word === '/friend' && soc.isFriend(actorId, theirPid) && soc.knowsName(actorId, them)) {
-        soc.dropFriend(actorId, theirPid);
-        soc.push(actorId);
+        socialSave(soc.dropFriend(actorId, theirPid), 'Removing the friend could not be saved.');
         return true;
       }
 
@@ -114704,8 +114748,10 @@ module.exports = {
     var props = g.__thornswoodProperty;
     var letters = (props && props.lettersCarried) ? props.lettersCarried() : null;
     // And whether it offers a Master "Take on as apprentice" (#1634). See
-    // takeOnMark in the character block.
+    // takeOnMark in the character block. Share only the records this pass
+    // needs, whether someone is a Master, a learner or both (#11220).
     var ch = g.__thornswoodCharacter;
+    var apprenticeships = new Map();
     // And the spells they could teach them, for Teach a spell in the Esc
     // menu (#10541). See teachMark in magic-for-others.ts.
     var forOthers = g.__thornswoodMagicForOthers;
@@ -114722,7 +114768,7 @@ module.exports = {
       var dyeing = -1;   // asked once, and only with somebody near
       var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
-      var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
+      var teacher = null;   // #11220: read only for a visible person in reach
       var mage = null;   // asked once, and only with somebody near
       var w = {};
       for (var b = 0; b < at.length; b++) {
@@ -114759,7 +114805,8 @@ module.exports = {
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
         // a: the halves this Master could take them on in (#1634).
-        var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
+        if (teacher === null) { teacher = (ch && ch.masterRecord && ch.masterRecord(me.id, apprenticeships)) || false; }
+        var canTake = teacher ? ch.takeOnMark(teacher, them.id, apprenticeships) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
         // ts: the spells you could teach them (#10541).
         if (forOthers) {
@@ -115035,7 +115082,7 @@ module.exports = {
     if (!s.friends[pid]) { return false; }
     delete s.friends[pid];
     endShares(s, function (k) { return String(k) === String(pid); });
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     knownPass();
     return true;
   }
@@ -115134,11 +115181,12 @@ module.exports = {
     }
     return out;
   }
+  // The switches answer their saved setting, or null when the write fails.
   function toggleMute(actorId, pid, name) {
     var s = stateOf(actorId);
     var on = !s.muted[pid];
     if (on) { s.muted[pid] = name || true; } else { delete s.muted[pid]; }
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return on;
   }
@@ -115146,7 +115194,7 @@ module.exports = {
   function setStrangersOff(actorId, on) {
     var s = stateOf(actorId);
     s.strangersOff = !!on;
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return s.strangersOff;
   }
@@ -115156,7 +115204,7 @@ module.exports = {
     if (!s.textOff) { s.textOff = {}; }
     var on = !s.textOff[pid];
     if (on) { s.textOff[pid] = name || true; } else { delete s.textOff[pid]; }
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return on;
   }
@@ -115166,15 +115214,13 @@ module.exports = {
     if (!s.namesOff) { s.namesOff = {}; }
     var on = !s.namesOff[pid];
     if (on) { s.namesOff[pid] = name || true; } else { delete s.namesOff[pid]; }
-    write(actorId, s);
-    return on;
+    return write(actorId, s) ? on : null;
   }
 
   function toggleNamesAll(actorId) {
     var s = stateOf(actorId);
     s.namesAll = !s.namesAll;
-    write(actorId, s);
-    return !!s.namesAll;
+    return write(actorId, s) ? s.namesAll : null;
   }
 
   /*
@@ -115191,8 +115237,7 @@ module.exports = {
   function setCaptions(actorId, which, on) {
     var s = stateOf(actorId);
     if (which === 'share') { s.captionShare = !!on; } else { s.captionSee = !!on; }
-    write(actorId, s);
-    return !!on;
+    return write(actorId, s) ? !!on : null;
   }
 
   /*
@@ -115841,6 +115886,10 @@ module.exports = {
       else if (status === 'saved') recordConfirmed(resultState, digest);
       resultState.result = {journalId:journalId,pageId:page.id,title:page.title,text:body,status:status};
       resultState.seq = saveSeqNow();
+      if (pageId === '') {
+        resultState.result.newPage = true;
+        resultState.result.seq = resultState.seq;
+      }
     }
     if (!ok || status === 'uncertain') return status === 'uncertain'
       ? 'The page save could not be confirmed. Keep the unsaved draft and check it before trying again.'
@@ -128631,10 +128680,12 @@ function createNpcNavigation(api, now, report, ready, kept) {
     const bank={cell,ids,meshes:new Map(),tiles:cellTiles.get(cell),remaining:ids.length,ready:!ids.length,waiting:[]};
     banks.set(key,bank);
     for(const id of ids) {
+      // Only an unfinished mesh needs a job. sharedMeshes already records
+      // success. A null entry remembers a rejected record without its job.
       let entry=meshEntries.get(id);
-      if(!entry) {entry={id,cell,banks:[],complete:false};meshEntries.set(id,entry);meshWork.push(entry);}
-      if(entry.complete) finishMesh(bank,id);
-      else entry.banks.push(bank);
+      if(sharedMeshes.has(id) || entry===null) {finishMesh(bank,id);continue;}
+      if(!entry) {entry={id,cell,banks:[]};meshEntries.set(id,entry);meshWork.push(entry);}
+      entry.banks.push(bank);
     }
     return bank;
   }
@@ -128712,10 +128763,12 @@ function createNpcNavigation(api, now, report, ready, kept) {
         }
       }
       if(!done) {meshWork.unshift(job);return;}
-    } catch(e) { report('NPC mesh '+id.toString(16)+' rejected: '+e); }
-    job.complete=true;job.work=null;job.mesh=null;
+      meshEntries.delete(id);
+    } catch(e) {
+      meshEntries.set(id,null);
+      report('NPC mesh '+id.toString(16)+' rejected: '+e);
+    }
     for(const bank of job.banks) finishMesh(bank,id);
-    job.banks=[];
   }
   // The triangle this load uses for one the previous load handed over.
   function nodeAt(node) {
@@ -128894,12 +128947,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
   const tile=(cell,p)=>cell+':'+Math.floor(p[0]/512)+':'+Math.floor(p[1]/512);
+  function leaveTile(a) {
+    const occupants=a && a.tile && npcTiles.get(a.tile);
+    if(!occupants) return;
+    occupants.delete(a.id);
+    if(!occupants.size) npcTiles.delete(a.tile);
+  }
   function indexActor(a) {
     const key=tile(a.cell,a.pos);
     if (a.tile===key) return;
-    if (a.tile && npcTiles.has(a.tile)) {
-      const old=npcTiles.get(a.tile); old.delete(a.id); if(!old.size) npcTiles.delete(a.tile);
-    }
+    leaveTile(a);
     if(!npcTiles.has(key)) npcTiles.set(key,new Set());
     npcTiles.get(key).add(a.id); a.tile=key;
   }
@@ -129087,7 +129144,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       Number.isFinite(s.meleeReach) && s.meleeReach>=0 && Number.isFinite(s.meleeAllowance) &&
       s.meleeAllowance>=16 && s.meleeAllowance<=96;
   }
-  function walkable(n,s) { return npcWalkable(n.flags,s) && npcSwimRoom(n.points,s); }
+  function walkable(n,s) { return npcWalkable(n.flags,s) && (!s.swims || npcSwimRoom(n.points,s)); }
   // The engine's state knows a race can swim, not that it cannot walk; the
   // catalogue does (policy.swims), and where it was placed bounds its depth.
   function swimming(s,policy) {
@@ -129317,12 +129374,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // A walker found off its navmesh (placed above or below it, or moved there)
   // is put down onto it where it stands, as the game drops a placed actor
   // onto the floor.
-  function setDown(a,s) {
-    if(s.swims) return;
-    const floor=npcSurface(a.node,a.pos);
+  function setDown(a,points,rot) {
+    const floor=npcSurfaceOf(points,a.pos);
     if(floor===null || Math.abs(a.pos[2]-floor)<=1) return;
     const pos=[a.pos[0],a.pos[1],floor];
-    nativeCall('updateNpcMovement',a.id,pos,s.rot,0);
+    nativeCall('updateNpcMovement',a.id,pos,rot,0);
     a.pos=pos;a.path=[];
   }
   // Where an actor stands over a navmesh point: its lift above the floor, and
@@ -129515,7 +129571,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function passable(a,n) {
     let known=nodeGates.get(n);
     if(!known || known.bank!==a.bank) {
-      known={bank:a.bank,gates:gatesOf(a.bank,a.pos).filter(g=>covers(g,n.points))};
+      const gates=gatesOf(a.bank,a.pos);
+      // The mesh keeps each visited triangle alive. One empty list for the bank is enough.
+      if(!gates.length) return true;
+      known={bank:a.bank,gates:gates.filter(g=>covers(g,n.points))};
       nodeGates.set(n,known);
     }
     return !known.gates.some(gateShut);
@@ -130284,7 +130343,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       a.cell=s.cellOrWorld;a.bank=bank;a.node=node;a.pos=s.pos.slice();
       a.lift=liftOf(s,node,s.pos);a.path=[];a.target=0;indexActor(a);
     }
-    setDown(a,s);
+    // Reuse this step's three corners for the destination if the actor stays
+    // on this triangle. Keeping them on the node would retain them between steps.
+    const startNode=a.node,startPoints=s.swims ? null : startNode.points;
+    if(startPoints) setDown(a,startPoints,s.rot);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
     const shotAt=a.mode==='combat' ? a.target : 0;
@@ -130619,16 +130681,27 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(owner && owner.cellOrWorld===a.cell && distance(pos,owner.pos)<=FOLLOW_CLOSE) a.path=[];
     // Overlapping floors can contain the same point. Retain the current
     // triangle or a verified neighbor instead of selecting an unrelated one.
-    const options=[a.node,...a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh)).map(l=>l.node)];
-    const node=options.find(n=>walkable(n,s) && npcSurface(n,pos)!==null &&
-      (s.swims || Math.abs(pos[2]-npcSurface(n,pos)-a.lift)<2));
-    // A swimmer keeps its height over the bed, never above its depth.
-    if(node && s.swims) pos[2]=Math.min(npcSurface(node,pos)+a.lift,s.swimTop);
+    const links=a.node.links;
+    let node;
+    for(let i=-1;i<links.length;i++) {
+      const n=i<0 ? a.node : links[i].node;
+      if(i>=0 && !a.bank.meshes.has(n.mesh)) continue;
+      if(!npcWalkable(n.flags,s)) continue;
+      const points=n===startNode && startPoints ? startPoints : n.points;
+      if(!npcSwimRoom(points,s)) continue;
+      const height=npcSurfaceOf(points,pos);
+      if(height===null) continue;
+      // A swimmer keeps its height over the bed, never above its depth.
+      if(s.swims) pos[2]=Math.min(height+a.lift,s.swimTop);
+      else if(!(Math.abs(pos[2]-height-a.lift)<2)) continue;
+      node=n;
+      break;
+    }
     // Only a fight, what comes of one or the walk back after it leaves the
     // home circle (#8985, #10552).
     if(!(a.command || a.mode!=='ambient' && a.mode!=='follow' ? withinCell(a,pos) : withinHome(a,pos)))
       throw new Error('Movement would leave the home leash');
-    if(!node || (node!==a.node && !a.node.links.some(l=>l.node===node))) {
+    if(!node || (node!==a.node && !links.some(l=>l.node===node))) {
       throw new Error('Movement crossed an unverified navigation edge');
     }
     const delta=pos.map((v,j)=>v-a.pos[j]);
@@ -130663,7 +130736,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!a) return;
     try {update(a,longest);} catch(e) {
       reject(id,e);actors.delete(id);
-      if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+      leaveTile(a);
     }
   }
   function backgroundPass() {
@@ -130722,6 +130795,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // ownership is done again, because the engine kept it.
   const resuming=[];
   if(carry) {
+    // Older handovers could keep the empty sets of NPCs that left (#11201).
+    for(const [key,occupants] of npcTiles) if(!occupants.size) npcTiles.delete(key);
     const again=id=>{if(!preparing.includes(id)) preparing.push(id);};
     for(const [id,a] of actors) {
       const node=navigation.nodeAt(a.node);
@@ -130729,7 +130804,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // on the navmesh from its next step, as one taken on now does (#6474).
       if(node) {a.node=node;if(a.state) a.lift=liftOf(a.state,node,a.pos);continue;}
       actors.delete(id);
-      if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+      leaveTile(a);
       again(id);
     }
     for(const [id,h] of held) {
@@ -130771,8 +130846,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // Takes an actor out of everything that would step it, set it down or
   // prepare it, and keeps what is known about it.
   function idle(id) {
-    const a=actors.get(id);
-    if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+    leaveTile(actors.get(id));
     actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);hiding.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;

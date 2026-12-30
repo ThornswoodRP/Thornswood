@@ -170,6 +170,50 @@ if (social && trade) {
     yes('ordinary roster receives neither staff roster nor Discord account facts',other.staffOnline===null&&!JSON.stringify(other.online).includes('12345'));
   }
 
+  // #11220. Only read a potential teacher's full record once another
+  // visible player is actually in range. A miss counts as a read too.
+  {
+    const w = world(), reads = [], learners = [];
+    const a = w.person(0xff000011, 'Asta', 301);
+    let master = true, hidden = 0;
+    w.g.__thornswoodStaffTools = { isInvisible: id => id === hidden };
+    w.g.__thornswoodCharacter = {
+      masterRecord(id) {
+        reads.push(id);
+        return master && id === a ? { id } : null;
+      },
+      takeOnMark(record, id) {
+        learners.push([record.id, id]);
+        return [{ h: 'smith', k: 'outside' }];
+      }
+    };
+    const passForA = () => {
+      reads.length = learners.length = 0;
+      w.soc.nearTick();
+      return reads.filter(id => id === a).length;
+    };
+    yes('alone needs no apprenticeship lookup', passForA() === 0);
+    const b = w.person(0xff000012, 'Birna', 302, 'inn:X.esm');
+    const c = w.person(0xff000013, 'Cai', 303, null, [2601, 0, 0]);
+    yes('another cell and a distant person need no apprenticeship lookup', passForA() === 0);
+    w.moveTo(b, [300, 0, 0], 'cell:X.esm');
+    hidden = b;
+    yes('invisible staff do not cause a teacher lookup for the bystander', passForA() === 0);
+    hidden = 0;
+    w.moveTo(c, [2600, 0, 0]);
+    yes('one teacher read covers both learners, including the edge of reach',
+      passForA() === 1 && learners.length === 2 && learners.every(pair => pair[0] === a) &&
+      learners.some(pair => pair[1] === b) && learners.some(pair => pair[1] === c));
+    yes('both prompts show the apprenticeship option',
+      [b, c].every(id => w.near(a)[id.toString(16)].a[0].h === 'smith'));
+    master = false;
+    yes('the next pass rechecks mastery once even when the answer is no',
+      passForA() === 1 && learners.length === 0 && !w.near(a)[b.toString(16)].a);
+    w.gone(b); w.gone(c);
+    yes('when both leave the list clears without an apprenticeship lookup',
+      passForA() === 0 && Object.keys(w.near(a)).length === 0);
+  }
+
   // --------------------------------------------- who is near, which is the loop
   {
     const w = world();
@@ -725,6 +769,45 @@ if (social && trade) {
       function (pid, line) { w.said.push({ to: w.soc.actorForProfile(pid), line: line }); },
       function (to, line) { w.said.push({ to: to, line: line }); }, function () {}, function () {});
   }
+  // #11170: drive the real commands with the social property setter refused.
+  {
+    const cases = [
+      ['/mute 702', s => !!s.muted[702]],
+      ['/mute text 702', s => !!s.textOff[702]],
+      ['/hidename 702', s => !!s.namesOff[702]],
+      ['/hidename all', s => s.namesAll],
+      ['/mute strangers on', s => s.strangersOff],
+      ['/captions share off', s => !s.captionShare],
+      ['/captions see off', s => !s.captionSee],
+      ['/friend remove 702', s => !s.friends[702]],
+      ['/friend remove Second', s => !s.friends[702]],
+      ['/friend ff000004', s => !s.friends[702]]
+    ];
+    for (const [line, changed] of cases) {
+      const w = world(), A = w.person(0xff000003, 'First', 701), B = w.person(0xff000004, 'Second', 702);
+      const key = 'thornswoodSocial';
+      w.soc.befriend(A, B);
+      const get = w.mp.get, set = w.mp.set;
+      w.mp.get = function (actor, prop) {
+        const value = get.call(this, actor, prop);
+        return prop === key && value ? JSON.parse(JSON.stringify(value)) : value;
+      };
+      const before = JSON.stringify(w.mp.get(A, key));
+      let attempts = 0;
+      w.mp.set = function (actor, prop, value) {
+        if (actor === A && prop === key) { attempts++; throw new Error('save refused'); }
+        return set.call(this, actor, prop, value);
+      };
+      command(w, A, line);
+      yes(line + ': one refused save is reported and the record stays the same', attempts === 1 &&
+        w.lines(A).some(s => /could not be saved/.test(s)) && JSON.stringify(w.mp.get(A, key)) === before);
+      w.mp.set = set;
+      const said = w.lines(A).length;
+      command(w, A, line);
+      yes(line + ': the normal change is saved without a refusal', changed(w.mp.get(A, key)) &&
+        !w.lines(A).slice(said).some(s => /could not be saved/.test(s)));
+    }
+  }
   function deliver(w, property, actor, page, state) {
     const ctx = { value: w.store[actor][property], state: state, sp: {
       browser: { executeJavaScript(code) { new Function('window', code)(page); } }
@@ -941,6 +1024,27 @@ if (social && trade) {
   yes('D5: open events still claim the correct keyboard focus', JSON.stringify(focus)==='[["party",true],["journal",true]]');
   event('social:unavailable',{},()=>{},()=>{},text=>notes.push(text));
   yes('D5: missing transport gets a native visible retry instruction',notes.length===1&&/Try again/.test(notes[0]));
+}
+// #11171: the view tells a refused creation apart from a refused edit.
+{
+  const w = world(), id = w.person(0xff011171, 'Brenna', 701);
+  const book = w.soc.newJournal(id, 'Notes').journal;
+  const set = w.mp.set;
+  w.mp.set = function (actor, prop, value) {
+    if (actor === id && prop === 'thornswoodSocial') throw new Error('save refused');
+    return set.call(this, actor, prop, value);
+  };
+  const failed = w.soc.writePageExact(id, book.id, '', 'New page', '');
+  const first = w.soc.journalView(id).journalSave;
+  yes('a refused new page gives its journal and a numbered creation result without adding a page',
+    /could not be saved/.test(failed) && first.status === 'refused' && first.newPage === true &&
+    first.journalId === book.id && first.seq > 0 && w.soc.findJournal(w.soc.stateOf(id), book.id).pages.length === 0);
+  w.mp.set = set;
+  const saved = w.soc.writePageExact(id, book.id, '', 'New page', '');
+  const next = w.soc.journalView(id).journalSave;
+  yes('a later successful new page has a newer result and its page is present',
+    saved === '' && next.status === 'saved' && next.seq > first.seq &&
+    w.soc.findJournal(w.soc.stateOf(id), book.id).pages.some(p => p.id === next.pageId));
 }
 // #11169: an engine read that throws is not a first visit.
 {

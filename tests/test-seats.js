@@ -355,7 +355,10 @@ yes('the seat is held for the first, with the 60 seconds to press Join now', r.l
 for (let s = 0; s < 5; s++) { r.tick(10000); r.want(327); }
 yes('a held seat is still held just under a minute on',
     !/the seat held for profile 326 went unused/.test(r.log()) && r.lastLine(327).go !== true);
-for (let s = 0; s < 2; s++) { r.tick(10000); r.want(327); }
+r.tick(10000); r.want(327); r.want(326);
+yes('asking at the exact deadline reports zero seconds before the next sweep (#11190)',
+    r.lastLine(326).go === true && r.lastLine(326).secs === 0);
+r.tick(10000); r.want(327);
 yes('held for a minute and not taken, it goes to the next in line',
     /the seat held for profile 326 went unused for 60s/.test(r.log()) && r.lastLine(327).go === true);
 yes('somebody whose seat is held is told again when they ask', (function () {
@@ -520,7 +523,8 @@ yes('the page shows "You are 3rd of 7 in line" from the server place and count',
     /var of = Math\.max\(Number\(what\.of\) \|\| 0, Number\(what\.place\)\);/.test(page) &&
     /return n \+ \(t === 1 \? 'st' : t === 2 \? 'nd' : t === 3 \? 'rd' : 'th'\);/.test(page));
 yes('on their turn the page shows Join now with the seconds the server holds the seat',
-    /if \(msg\.go\) \{ if \(!turnUntil\) tell\('line: our turn'\); turn\(msg\.secs\); return; \}/.test(page) &&
+    /if \(msg\.go\) \{ turn\(msg\.secs\); return; \}/.test(page) &&
+    /var first = !turnUntil;[\s\S]{0,280}if \(first\) tell\('line: our turn'\);/.test(page) &&
     /<button class="btn2 main turn" type="button">Join Now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
 yes('pressing Join now joins; the turn passing puts them back to waiting',
     /tell\('line: joined on our turn'\);\s*go\(\);/.test(page) && /elPlace\.textContent = 'Your turn passed';/.test(page));

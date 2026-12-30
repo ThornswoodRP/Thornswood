@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Threading;
@@ -179,6 +180,7 @@ namespace Thornswood.Tests
             });
 
             PlayBarRuns(win);
+            Check("Dev News keeps its version line without posts, and Main stays empty", () => EmptyNews(win));
 
             win.Close();
 
@@ -186,6 +188,64 @@ namespace Thornswood.Tests
 
             Console.WriteLine(fails == 0 ? "the window starts" : fails + " check(s) failed");
             return fails == 0 ? 0 : 1;
+        }
+
+        // #11216. Give the real News page the two answers separately, without
+        // starting a launcher session or asking GitHub for either one.
+        static void EmptyNews(MainWindow win)
+        {
+            const BindingFlags any = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+            var assembly = typeof(App).Assembly;
+            var shell = assembly.GetType("Thornswood.Shell", true);
+            var draw = shell.GetMethod("DrawNews", any);
+            var answer = shell.GetMethod("MainVersionRead", any);
+            var list = win.FindControl<StackPanel>("NewsList");
+            var count = win.FindControl<TextBlock>("TxtNewsCount");
+            var version = (string)assembly.GetType("Thornswood.Updater", true).GetField("Version", any).GetValue(null);
+            string mine = version == "0.0.0" ? "This is the dev build." : "This is the dev build, on " + version + ".";
+            string both = mine + " Main is on 1.3.12.";
+
+            void Draw(bool dev, params NewsItem[] items) =>
+                draw.Invoke(null, new object[] { items, dev, DateTime.MinValue });
+            void Expect(string posts, params string[] lines)
+            {
+                var shown = list.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text).ToArray();
+                if (count.Text != posts || !shown.SequenceEqual(lines))
+                    throw new InvalidOperationException("News showed " + count.Text + " / " + string.Join(" / ", shown));
+            }
+
+            var saved = new[] { "win", "newsList", "newsHead", "mainLive", "mainReading", "mainFailSaid" }
+                .Select(name => shell.GetField(name, any)).ToDictionary(field => field, field => field.GetValue(null));
+            try
+            {
+                shell.GetField("win", any).SetValue(null, win);
+                shell.GetField("newsList", any).SetValue(null, list);
+                // The failure log is checked in test-2434-main-version-live.
+                // Treat it as already written so this check writes no log.
+                shell.GetField("mainFailSaid", any).SetValue(null, true);
+                Draw(true);
+                Expect("", mine, "Release notes are unavailable.");
+                answer.Invoke(null, new object[] { "1.3.12", null });
+                Expect("", both, "Release notes are unavailable.");
+                Draw(true);
+                Expect("", both, "Release notes are unavailable.");
+                answer.Invoke(null, new object[] { null, "offline" });
+                Expect("", mine, "Release notes are unavailable.");
+                Draw(true, new NewsItem { title = "New artwork" });
+                Expect("1 post", mine, "Nothing here that Main lacks.", "New artwork");
+                var devPost = new NewsItem { title = "New settings", channel = "dev" };
+                Draw(true, devPost);
+                Expect("1 post", mine, "1 note marked DEV: on this build, not on Main yet.", "DEV", devPost.title);
+                Draw(false);
+                Expect("0 posts", "Nothing posted yet.");
+                Draw(false, devPost);
+                answer.Invoke(null, new object[] { "1.3.12", null });
+                Expect("0 posts", "Nothing posted yet.");
+            }
+            finally
+            {
+                foreach (var pair in saved) pair.Key.SetValue(null, pair.Value);
+            }
         }
 
         // The Settings music slider from the keyboard, the way a person uses

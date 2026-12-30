@@ -256,6 +256,65 @@ person(srv, MASTER, 'Eorlund', 101, 'miner', 'smith', 'platewright', function (s
 person(srv, LINA, 'Lina', 102, 'miner', 'smith', 'edgewright');
 person(srv, EDGE2, 'Bryn', 103, 'miner', 'smith', 'edgewright');
 
+// #11220. Two Masters can both offer a lesson to the same learner. The
+// near list only previews offers. Read each participant once in this pass,
+// then fetch fresh records when the next list is drawn.
+{
+  const mp = srv.ctx.mp, get = mp.get, key = srv.C.PROPERTY;
+  const original = store[EDGE2][key];
+  const reads = new Map();
+  const offers = id => JSON.parse(store[id][srv.soc.NEAR_PROPERTY]).w[LINA.toString(16)].a || [];
+  const plate = id => offers(id).some(m => m.h === 'platewright');
+  mp.get = function (id, prop) {
+    if (prop === key) { reads.set(id, (reads.get(id) || 0) + 1); }
+    return get.apply(this, arguments);
+  };
+  try {
+    store[EDGE2][key] = store[MASTER][key];
+    srv.soc.nearTick();
+    yes('two nearby Masters each get their own offer for the learner', plate(MASTER) && plate(EDGE2));
+    yes('the three participants need just three record reads (' + Array.from(reads.values()) + ')',
+      [MASTER, LINA, EDGE2].every(id => reads.get(id) === 1));
+    store[EDGE2][key] = original;
+    reads.clear();
+    srv.soc.nearTick();
+    yes('mastery is read again at the next pass', plate(MASTER) && !plate(EDGE2) && reads.get(EDGE2) === 1);
+    const learner = store[LINA][key];
+    try {
+      const teacher = store[MASTER][key];
+      try {
+        const linked = JSON.parse(teacher);
+        linked.apprentices = [{ id: LINA, half: 'platewright', kind: 'sister' }];
+        store[MASTER][key] = JSON.stringify(linked);
+        store[EDGE2][key] = teacher;
+        const apprentice = JSON.parse(learner);
+        apprentice.masters = { platewright: { id: MASTER } };
+        store[LINA][key] = JSON.stringify(apprentice);
+        reads.clear();
+        srv.soc.nearTick();
+        yes('a standing apprenticeship rules out both offers without rereading the Master',
+          !plate(MASTER) && !plate(EDGE2) && reads.get(MASTER) === 1);
+        store[MASTER][key] = teacher;
+        yes('an apprenticeship ended since the preview stops counting immediately',
+          srv.C.masterFor(LINA, apprentice, 'platewright') === null);
+        reads.clear();
+        srv.soc.nearTick();
+        yes('both prompts offer a new Master when the old one ends it',
+          plate(MASTER) && plate(EDGE2) && reads.get(MASTER) === 1);
+      } finally { store[MASTER][key] = teacher; }
+      delete store[LINA][key];
+      store[EDGE2][key] = store[MASTER][key];
+      reads.clear();
+      srv.soc.nearTick();
+      yes('both prompts skip a missing learner after one read',
+        !plate(MASTER) && !plate(EDGE2) && reads.get(LINA) === 1 && !(key in store[LINA]));
+    } finally { store[LINA][key] = learner; }
+  } finally {
+    mp.get = get;
+    store[EDGE2][key] = original;
+  }
+}
+
 work(srv, LINA, 'platewright', 130);
 yes('B1: Lina\'s sister half count waits at 100 with nobody taking her on',
     P.rankOf(st(srv, LINA), 'platewright') === 'novice' && P.workDone(st(srv, LINA), 'platewright') === 100);

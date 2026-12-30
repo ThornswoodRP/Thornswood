@@ -128,7 +128,7 @@ const { requestCopy, copyTurn } = require('./staff-policy-copy');
 const staffLedgerReads = new Map();
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
-  putSessionLogs, putSessions, retentionSay, sessionKey,
+  putSessionLogs, putSessions, retentionSay, sessionForStaff, sessionKey,
   sessionRows, SLOG_ALL, slogFile } = require('./sessions');
 const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
@@ -1985,10 +1985,9 @@ async function handle(req, res) {
     return streamFile(res, file, 200, whole);
   }
   // ------------------------------------------------------ release files
-  // The launcher reads the Releases and fetches every file of one through
-  // the site, so it asks GitHub nothing itself (#5608, feed.js THE RELEASE
-  // ROUTE). The list is JSON in GitHub's own shape; a file is a 302 to
-  // where GitHub keeps it, good for minutes, so neither is kept by a cache.
+  // Launchers from before #5796 can still get the release list and
+  // files here. Older installs also use this route for the move program.
+  // GitHub's storage redirects expire in minutes.
   if (route === '/api/launcher/releases' && req.method === 'GET') {
     const list = await releaseList();
     if (list === null) return send(res, 503, JSON.stringify({ error: 'GitHub has not said which Releases there are yet. Try again in a minute.' }),
@@ -4165,7 +4164,7 @@ async function handle(req, res) {
         // the last 30 days (pcs.js), for staff only like the rest.
         linked: w.admin && staffPolicy.allowed('main', w, 'record', Date.now(), 'admin') ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
         records: w.admin && staffPolicy.allowed('main', w, 'record', Date.now(), 'admin') ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
-        sessions: w.admin ? sessionRows() : [],
+        sessions: w.admin ? sessionRows().map(sessionForStaff) : [],
         inbox: w.admin && staffPolicy.allowed('main', w, 'reports', Date.now(), 'admin') ? reportInboxFor(trimInbox(jsonFile(INBOX, []), Date.now()),w.id) : []
       });
     }
