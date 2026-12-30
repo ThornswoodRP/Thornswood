@@ -1,3 +1,7 @@
+# VoiceIce against a stand-in relay on this machine (TurnPermissionCases.cs).
+# A change to how either end reads its socket has to be seen on Windows: a
+# read that times out lost datagrams there (#11146), and a pass on Linux says
+# nothing of that.
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'tests/Launcher-Csc.ps1')
