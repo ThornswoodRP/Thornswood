@@ -1932,6 +1932,14 @@
     return false;
   }
 
+  // Only the nearby list passes a map (#11220). Offers, answers and work
+  // always read the current record, even just after the list was drawn.
+  function apprenticeshipState(actorId, records) {
+    if (!records) { return readState(actorId); }
+    if (!records.has(actorId)) { records.set(actorId, readState(actorId)); }
+    return records.get(actorId);
+  }
+
   /*
     The Master to hand the rules when work in a half is counted, or null.
 
@@ -1940,10 +1948,10 @@
     at the threshold again. Ranks already earned are in the person's own
     record and are not touched.
   */
-  function masterFor(actorId, s, key) {
+  function masterFor(actorId, s, key, records) {
     var rec = (s && s.masters && P.has(s.masters, key)) ? s.masters[key] : null;
     if (!rec || !rec.id || rec.id === actorId) { return null; }
-    var ms = readState(rec.id);
+    var ms = apprenticeshipState(rec.id, records);
     if (!ms || P.rankOf(ms, key) !== 'master' || !lists(ms, actorId, key)) { return null; }
     return ms;
   }
@@ -2002,7 +2010,7 @@
     A record of a Master that no longer stands (ended on their side, or the
     character gone) is not in the way of a new one.
   */
-  function arrange(learnerId, ls, ms, half, who) {
+  function arrange(learnerId, ls, ms, half, who, records) {
     if (isClass(half)) {
       var c = P.teachClass(ls, ms, half, who);
       c.kind = 'class';
@@ -2013,7 +2021,7 @@
     var r;
     if (own || (sister && sister === half)) {
       var s = ls;
-      if (s && s.masters && P.has(s.masters, half) && !masterFor(learnerId, s, half)) {
+      if (s && s.masters && P.has(s.masters, half) && !masterFor(learnerId, s, half, records)) {
         s = P.clone(s);
         delete s.masters[half];
       }
@@ -2030,24 +2038,24 @@
     THE LOOK PROMPT'S ROW (#1634). The social block builds the near list
     every pass and asks these two, so the prompt offers a Master "Take on as
     apprentice" for exactly the people arrange lets them offer to, with the
-    halves it could be. masterRecord is asked once per person per pass, and
-    somebody who is a Master of nothing costs that one read and no more.
+    halves it could be. masterRecord is asked only when somebody is in
+    reach, once per person per pass even if they have no mastery (#11220).
     takeOnMark is asked for each person near a Master and answers
     [{ h: half, k: 'sister' | 'outside' | 'class' }], or null when there is none. The
     list decides only what is drawn: offerIt asks all of it again when the
     line arrives.
   */
-  function masterRecord(actorId) {
-    var ms = readState(actorId);
+  function masterRecord(actorId, records) {
+    var ms = apprenticeshipState(actorId, records);
     return (ms && mastered(ms).length) ? ms : null;
   }
-  function takeOnMark(ms, learnerId) {
-    var ls = readState(learnerId);
+  function takeOnMark(ms, learnerId, records) {
+    var ls = apprenticeshipState(learnerId, records);
     if (!ms || !ls || !(ls.prof || ls.cls)) { return null; }
     var mine = mastered(ms);
     var out = [];
     for (var i = 0; i < mine.length; i++) {
-      var r = arrange(learnerId, ls, ms, mine[i], null);
+      var r = arrange(learnerId, ls, ms, mine[i], null, records);
       if (r.ok) { out.push({ h: mine[i], k: r.kind }); }
     }
     return out.length ? out : null;

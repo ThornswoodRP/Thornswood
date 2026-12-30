@@ -2040,6 +2040,9 @@
   function hudPageUp() {
     hudPages += 1;
     globalThis.thornswoodHudPage = hudPages;
+    // A character can arrive by moving directly into the world, without
+    // loadGame. Retry only if the first update had no camera yet (#4642).
+    applyFov();
   }
 
   /*
@@ -13132,83 +13135,54 @@
   }));
 
   /*
-    Field of view, from the Settings panel in the game.
-
-    Skyrim's own fDefaultWorldFOV is not enough here. The game rewrites it at
-    various points, mods fight over it, and a value in an ini only lands when
-    the game reads that ini. Setting it at runtime and putting it back whenever
-    the camera changes is the only version that holds, which is why the working
-    RP servers carry a service to do exactly this.
-
-    Read from Thornswood.ini, the same file the keys come from, which the
-    Settings panel in the game writes (#3126) and reads again through
-    fovChanged. Absent or nonsense leaves the game alone entirely rather than
-    forcing a default on anybody.
+    Field of view, from the Settings panel in the game. The session preference
+    supplies both angles when Skyrim resets the view. Rewriting a live camera
+    every second used to fight temporary zoom and leave a visible gap (#4642).
   */
-  const FOV_INI = 'Data/SKSE/Plugins/Thornswood.ini';
   const FOV_MIN = 60;
   const FOV_MAX = 140;
-  // Skyrim's own. A setting equal to this is the same as no setting, and the
-  // panel does not write it at all, but checking here as well means a file
-  // edited by hand costs nothing either.
+  // 65 is the slider's existing "use Skyrim's settings" position. The actual
+  // world and first person defaults can differ from it and from each other.
   const FOV_DEFAULT = 65;
 
-  /* The field of view a Thornswood.ini asks for, or 0 for Skyrim's own. */
   function fovOf(text) {
-    const m = String(text || '').match(/^\s*Fov\s*=\s*(\d+(?:\.\d+)?)\s*$/m);
+    const m = String(text || '').replace(/^\uFEFF/, '').match(/^[ \t]*Fov[ \t]*=[ \t]*(\d+(?:\.\d+)?)[ \t]*(?:[;#].*)?$/im);
     if (!m) { return 0; }
     const v = Number(m[1]);
-    if (v === FOV_DEFAULT) {
-      log('fov is set to Skyrim\'s own ' + FOV_DEFAULT + ', leaving the camera alone');
-      return 0;
-    }
+    if (v === FOV_DEFAULT) { return 0; }
     if (v >= FOV_MIN && v <= FOV_MAX) { return v; }
     log('fov ' + v + ' is outside ' + FOV_MIN + ' to ' + FOV_MAX + ', ignoring it');
     return 0;
   }
 
-  let wantedFov = fovOf(readText(FOV_INI));
-  let fovOverrideApplied = false;
+  let wantedFov = fovOf(ini);
+  let appliedFov = 0;
 
-  function setFov(v) {
-    if (typeof sp.setCameraFOV !== 'function') { return false; }
-    try { sp.setCameraFOV(v, v); }
+  function applyFov() {
+    if (wantedFov === appliedFov) { return true; }
+    if (typeof sp.setCameraFOVPreference !== 'function') { return false; }
+    try { sp.setCameraFOVPreference(wantedFov || null); }
     catch (e) { return false; }
-    fovOverrideApplied = v !== FOV_DEFAULT;
+    appliedFov = wantedFov;
     return true;
   }
 
-  function applyFov() {
-    if (!wantedFov && !fovOverrideApplied) { return true; }
-    return setFov(wantedFov || FOV_DEFAULT);
-  }
-
-  /*
-    Apply a saved preference immediately. When removing one, restore the
-    default if the previous setting reached the camera.
-  */
   function fovChanged(text) {
-    wantedFov = fovOf(text);
-    if (!wantedFov && !fovOverrideApplied) { return true; }
-    const applied = applyFov();
-    if (applied) { say(wantedFov ? 'field of view set to ' + wantedFov : 'field of view back to Skyrim\'s own ' + FOV_DEFAULT); }
-    else { log('settings: Skyrim Platform could not set the field of view'); }
-    return applied;
+    const next = fovOf(text);
+    if (next === wantedFov) { return wantedFov === appliedFov; }
+    wantedFov = next;
+    if (!applyFov()) {
+      log('settings: Skyrim Platform could not set the field of view');
+      return false;
+    }
+    say(wantedFov ? 'field of view set to ' + wantedFov : 'field of view back to Skyrim\'s own');
+    return true;
   }
 
-  let fovAt = 0;
-  sp.on('update', guard('fov', () => {
-    if (!wantedFov && !fovOverrideApplied) { return; }
-    // Cheap, and it has to be repeated: loading, a menu, mounting a horse
-    // and anything that swaps the camera all put it back to the game's own
-    // number. Once a second is under the noise floor and is not noticeable
-    // when something else has just reset it.
-    const now = Date.now();
-    if (now - fovAt < 1000) { return; }
-    fovAt = now;
-    applyFov();
-  }));
-  try { sp.on('cameraStateChanged', guard('fovcam', () => { applyFov(); })); } catch (e) { }
+  sp.once('update', guard('fov', applyFov));
+  // A load may be the first time a camera and both display settings exist.
+  // Once installed the preference needs no further native calls.
+  sp.on('loadGame', guard('fov after load', applyFov));
 
   /*
     HOW FAR PEOPLE AND NPCS ARE DRAWN, the same for everybody (#963).

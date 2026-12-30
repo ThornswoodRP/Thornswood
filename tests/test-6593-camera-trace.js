@@ -52,7 +52,11 @@ function fixture(trace = true, options = {}) {
 }
 
 test('ordinary test runs never read camera state or emit a trace', () => {
-  const f = fixture(false); f.frame(); f.wheel(); f.frame();
+  const f = fixture(false);
+  let angleReads = 0;
+  f.sp.getCameraFOV = () => { angleReads++; };
+  f.frame(); f.wheel(); f.frame();
+  assert.equal(angleReads, 0);
   assert.equal(f.reads, 0); assert.equal(f.receipts().length, 0);
 });
 test('opt-in baseline separates actual actor height from authoritative target without private names', () => {
@@ -64,6 +68,31 @@ test('opt-in baseline separates actual actor height from authoritative target wi
   assert.equal(r.sample.cameraWorldXYZ, null); assert.equal(r.sample.cameraActorDistance, null);
   assert.ok(!JSON.stringify(f.receipts()).includes('PRIVATE'));
   assert.ok(!JSON.stringify(f.receipts()).includes('profileId'));
+});
+test('the two live angles and both defaults stay separate even if camera mode never changes', () => {
+  const f = fixture();
+  const angles = { world: 90, firstPerson: 90, defaultWorld: 90, defaultFirstPerson: 90 };
+  f.sp.getCameraFOV = () => ({ ...angles, extra: 'PRIVATE' });
+  f.frame(); f.frame(300);
+  assert.equal(f.receipts().length, 1);
+  assert.deepEqual(f.receipts()[0].sample.fov, angles);
+  for (const key of Object.keys(angles)) {
+    angles[key] = key === 'world' ? 35 : 74;
+    f.frame(250);
+    assert.equal(f.receipts().at(-1).phase, 'fov');
+    assert.deepEqual(f.receipts().at(-1).sample.fov, angles);
+  }
+  assert.equal(f.receipts().length, 5);
+  assert.ok(!JSON.stringify(f.receipts()).includes('PRIVATE'));
+});
+test('a missing, invalid or failed angle read leaves no invented field of view', () => {
+  for (const read of [undefined, () => null, () => { throw Error('PRIVATE'); },
+    () => ({ world: NaN, firstPerson: 90, defaultWorld: 80, defaultFirstPerson: 74 }),
+    () => ({ world: 90, firstPerson: 90, defaultWorld: 0, defaultFirstPerson: 74 })]) {
+    const f = fixture(); f.sp.getCameraFOV = read; f.frame();
+    assert.equal(f.receipts()[0].sample.fov, null);
+    assert.ok(!JSON.stringify(f.receipts()).includes('PRIVATE'));
+  }
 });
 test('wheel pairs a prior update sample with next and settled updates, never calling game APIs on buttonEvent', () => {
   const f = fixture(); f.frame(); f.elapse(25); const n = f.reads; f.wheel(); assert.equal(f.reads, n);
@@ -225,7 +254,7 @@ foreach($case in $cases){
 Write-Output '3 actual guard cases passed; no runner execution'
 `;
   const result = require('node:child_process').spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand',
-    Buffer.from(probe, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 15000 });
+    Buffer.from(probe, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 15000, windowsHide: true });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /3 actual guard cases passed/);
 });

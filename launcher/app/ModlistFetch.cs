@@ -127,8 +127,9 @@ namespace Thornswood
         /// Throws ModlistStop with the reason, and keeps nothing it did not
         /// hold to its pin.
         /// </summary>
-        public static string Ensure(string tools, Action<string> say)
+        public static string Ensure(string tools, Action<string> say, Func<bool> stop)
         {
+            ModlistStop.Check(stop);
             string dir = Path.Combine(tools, Folder);
             string exe = Path.Combine(dir, Kept[0].Name);
             if (Kept.All(k => Holds(Path.Combine(dir, k.Name), k))) return exe;
@@ -139,11 +140,13 @@ namespace Thornswood
             try
             {
                 if (say != null) say("Downloading 7-Zip " + Tag + " from its GitHub release");
+                ModlistStop.Check(stop);
                 GitHub.Release r;
                 try { r = GitHub.TagOf(Repo, Tag); }
                 catch (Exception ex) { throw new ModlistStop("7-Zip " + Tag + " could not be read from GitHub: " + Failure.Why("SevenZip.Ensure, read the Release", ex) + "."); }
                 foreach (Pin pin in new[] { Unpacker, Installer })
                 {
+                    ModlistStop.Check(stop);
                     GitHub.Asset a = r.File(pin.Name);
                     if (a == null) throw new ModlistStop("7-Zip's Release " + Tag + " on GitHub has no " + pin.Name + ".");
                     string to = Path.Combine(work, pin.Name);
@@ -154,8 +157,10 @@ namespace Thornswood
                 string into = Path.Combine(work, "out");
                 var args = new List<string> { "x", "-sccUTF-8", "-y", "-bso0", "-bsp0", "-o" + into, Path.Combine(work, Installer.Name) };
                 foreach (Pin k in Kept) args.Add(k.Name);
+                ModlistStop.Check(stop);
                 Tuple<int, string> ran = Run(Path.Combine(work, Unpacker.Name), args);
                 if (ran.Item1 != 0) throw new ModlistStop("7zr could not take 7-Zip out of its installer (exit " + ran.Item1 + "): " + ran.Item2.Trim());
+                ModlistStop.Check(stop);
                 foreach (Pin k in Kept)
                     if (!Holds(Path.Combine(into, k.Name), k)) throw new ModlistStop(k.Name + " in 7-Zip's installer is not the file the launcher pins, so it was not used.");
                 Directory.CreateDirectory(dir);
@@ -188,8 +193,9 @@ namespace Thornswood
         /// ModlistStop with the reason, and leaves nothing under the name when
         /// it did not hold.
         /// </summary>
-        public static void ByAddress(ModlistArchive a, string downloads, Action<long> onBytes)
+        public static void ByAddress(ModlistArchive a, string downloads, Action<long> onBytes, Func<bool> stop)
         {
+            ModlistStop.Check(stop);
             if (a == null || a.Kind != "http") throw new ModlistStop("Only an archive the modlist gets by address is downloaded here.");
             Match m = ReleaseFile.Match(a.Url ?? "");
             if (!m.Success) throw new ModlistStop("The modlist would download " + a.Name + " from " + a.Url + ", which is not a file of a Release on GitHub.");
@@ -200,6 +206,7 @@ namespace Thornswood
             GitHub.Asset x = r.File(name);
             if (x == null) throw new ModlistStop("The Release " + tag + " of " + repo + " on GitHub has no " + name + ", which the modlist downloads as " + a.Name + ".");
             if (x.Size != a.Size) throw new ModlistStop(name + " in the Release " + tag + " of " + repo + " is " + x.Size + " bytes, and the modlist names " + a.Size + ".");
+            ModlistStop.Check(stop);
             Directory.CreateDirectory(downloads);
             string to = Path.Combine(downloads, a.Name);
             string got = to + ".got";
@@ -240,25 +247,27 @@ namespace Thornswood
         /// one of <paramref name="places"/> (the folder itself, not below it,
         /// under any name) into <paramref name="downloads"/> under its own name:
         /// only a file of the archive's size whose xxHash64 is the modlist's.
-        /// Returns the ones still missing, in their order.
+        /// Returns the ones still missing, in their order, including when
+        /// the person stops while looking for files already on this PC.
         /// </summary>
-        public static List<ModlistArchive> FromPlaces(IList<ModlistArchive> missing, IList<Place> places, string downloads, Action<string> say)
+        public static List<ModlistArchive> FromPlaces(IList<ModlistArchive> missing, IList<Place> places, string downloads, Action<string> say, Func<bool> stop)
         {
-            return FromPlaces(missing, places, downloads, say, new Dictionary<string, Seen>());
+            return FromPlaces(missing, places, downloads, say, stop, new Dictionary<string, Seen>());
         }
 
-        static List<ModlistArchive> FromPlaces(IList<ModlistArchive> missing, IList<Place> places, string downloads, Action<string> say, Dictionary<string, Seen> seen)
+        static List<ModlistArchive> FromPlaces(IList<ModlistArchive> missing, IList<Place> places, string downloads, Action<string> say, Func<bool> stop, Dictionary<string, Seen> seen)
         {
             var left = new List<ModlistArchive>(missing);
             foreach (Place p in places)
             {
-                if (left.Count == 0) break;
+                if (left.Count == 0 || stop()) break;
                 if (string.IsNullOrEmpty(p.Folder) || !Directory.Exists(p.Folder)) continue;
                 var bySize = new Dictionary<long, List<FileInfo>>();
                 try
                 {
                     foreach (FileInfo f in new DirectoryInfo(p.Folder).EnumerateFiles())
                     {
+                        if (stop()) return left;
                         List<FileInfo> l;
                         if (!bySize.TryGetValue(f.Length, out l)) bySize[f.Length] = l = new List<FileInfo>();
                         l.Add(f);
@@ -273,14 +282,20 @@ namespace Thornswood
                 }
                 foreach (ModlistArchive a in left.ToList())
                 {
+                    if (stop()) return left;
                     List<FileInfo> files;
                     if (!bySize.TryGetValue(a.Size, out files)) continue;
-                    FileInfo hit = files.OrderBy(f => f.Name == a.Name ? 0 : 1).FirstOrDefault(f => HashOf(f, seen) == a.Hash);
-                    if (hit == null) continue;
-                    Take(a, hit.FullName, p.Move, downloads);
-                    files.Remove(hit);
-                    left.Remove(a);
-                    if (say != null) say((p.Move ? "Took " : "Found ") + a.Say() + " in " + p.Folder);
+                    foreach (FileInfo hit in files.OrderBy(f => f.Name == a.Name ? 0 : 1))
+                    {
+                        if (stop()) return left;
+                        if (HashOf(hit, seen) != a.Hash) continue;
+                        if (stop()) return left;
+                        Take(a, hit.FullName, p.Move, downloads);
+                        files.Remove(hit);
+                        left.Remove(a);
+                        if (say != null) say((p.Move ? "Took " : "Found ") + a.Say() + " in " + p.Folder);
+                        break;
+                    }
                 }
             }
             return left;
@@ -407,7 +422,7 @@ namespace Thornswood
                 if (a.Kind != "nexus") throw new ModlistStop(a.Say() + " is not a Nexus file, so it is not downloaded by hand.");
             var seen = new Dictionary<string, Seen>();
             var places = new[] { new Place { Folder = folder, Move = true } };
-            List<ModlistArchive> left = FromPlaces(missing, places, downloads, say, seen);
+            List<ModlistArchive> left = FromPlaces(missing, places, downloads, say, stop, seen);
             string opened = null;
             while (left.Count > 0 && !stop())
             {
@@ -415,11 +430,13 @@ namespace Thornswood
                 if (page != opened)
                 {
                     if (say != null) say("Press Manual Download on Nexus for " + left[0].Say() + "; it is taken from " + folder + " when it lands (" + left.Count + " to go)");
+                    if (stop()) break;
                     open(page);
                     opened = page;
                 }
+                if (stop()) break;
                 Thread.Sleep(everyMs);
-                left = FromPlaces(left, places, downloads, say, seen);
+                left = FromPlaces(left, places, downloads, say, stop, seen);
             }
             return left;
         }

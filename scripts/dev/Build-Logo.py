@@ -38,15 +38,24 @@ A 3 to 1 banner does not fill a 16 to 9 picture without cutting the name. Where
 one is needed, the sides are cut close to the name and the stone pattern goes
 on above and below as its own mirror image.
 
-Pillow, and ffmpeg for banner.webm, the still loop the game's menus play. The
-video is written only when banner.jpg changes, since two ffmpeg versions do not
-write the same bytes. Never connects to anything.
+Pillow, and ffmpeg only to make a missing or stale banner.webm, the still loop
+the game's menus play. Commit records/banner-loop.sha256 with the two files.
+Two ffmpeg versions can write different bytes for one picture, so --check
+compares the pair with that record without running ffmpeg. Never connects to
+anything.
+
+PNG compression can vary across machines. Keep the existing picture when
+its scanlines and all other chunks match, including every frame in an icon.
 """
+import hashlib
 import io
 import os
+from pathlib import Path
 import struct
 import subprocess
 import sys
+import tempfile
+import zlib
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
@@ -57,6 +66,9 @@ PAPER = (233, 224, 200)         # behind the logo where a picture can't be see-t
 
 ICO = (16, 24, 32, 48, 64, 128, 256)
 FAVICON = (16, 32, 48)
+JPEG = 'site/public/banner.jpg'
+LOOP = 'site/public/banner.webm'
+LOOP_RECORD = 'records/banner-loop.sha256'
 
 # (output, size, 'clear', 'dev' or 'round')
 PICTURES = [
@@ -203,6 +215,68 @@ def ico(frames):
     return head + body
 
 
+def png_contents(data, limit=0):
+    """Ignore only the compression and chunk boundaries of one IDAT stream."""
+    start = end = None
+    compressed = bytearray()
+    pos = 8
+    while pos < len(data):
+        size, kind = struct.unpack_from('>I4s', data, pos)
+        after = pos + 12 + size
+        if kind == b'IDAT':
+            crc, = struct.unpack_from('>I', data, after - 4)
+            if crc != zlib.crc32(data[pos + 4:after - 4]):
+                raise ValueError('damaged PNG data')
+            if start is None:
+                start = pos
+            elif end != pos:
+                raise ValueError('interrupted PNG data')
+            compressed.extend(data[pos + 8:after - 4])
+            end = after
+        pos = after
+    stream = zlib.decompressobj()
+    rows = stream.decompress(compressed, limit)
+    if not stream.eof or stream.unused_data:
+        raise ValueError('expected one complete PNG stream')
+    # The signature, dimensions, mode, metadata and end must match byte for byte.
+    return data[:start], rows, data[end:]
+
+
+def same_png(old, made):
+    expected = png_contents(made)
+    # Bound decompression of the file on disk by the picture we just built.
+    return png_contents(old, len(expected[1]) + 1) == expected
+
+
+def icon_frames(data, sizes):
+    frames = []
+    for i, size in enumerate(sizes):
+        length, offset = struct.unpack_from('<II', data, 6 + 16 * i + 8)
+        frames.append((size, data[offset:offset + length]))
+    # Reuse the writer to check the whole directory, offsets and file length.
+    if ico(frames) != data:
+        raise ValueError('invalid icon directory')
+    return [frame for _, frame in frames]
+
+
+def same_output(name, old, made):
+    """Compare one named build() output. JPEG and WebP stay byte-exact."""
+    if old == made:
+        return True
+    if not old:
+        return False
+    try:
+        if name.endswith('.png'):
+            return same_png(old, made)
+        for icon, sizes, _ in ICONS:
+            if name == icon:
+                frames = zip(icon_frames(old, sizes), icon_frames(made, sizes))
+                return all(same_png(a, b) for a, b in frames)
+    except (ValueError, zlib.error, struct.error):
+        return False
+    return False
+
+
 def held_still(im, seconds=60):
     """The WebP the launcher plays on its Play page: one picture, twice.
 
@@ -230,7 +304,7 @@ def build():
     for name, sizes, dev in ICONS:
         made[name] = ico([(size, png(logo(drawn, size, 'dev' if dev else 'clear'))) for size in sizes])
     jpg = dict(quality=90, subsampling=0, optimize=True)
-    made['site/public/banner.jpg'] = saved(tall_banner(1600, 900), 'JPEG', **jpg)
+    made[JPEG] = saved(tall_banner(1600, 900), 'JPEG', **jpg)
     made['site/public/og.png'] = png(link_picture())
     made['launcher/launcher-banner.jpg'] = saved(launcher_banner(1600, 900), 'JPEG', **jpg)
     made['launcher/launcher-banner.webp'] = held_still(launcher_banner(1280, 720))
@@ -241,14 +315,56 @@ def build():
     return made
 
 
-def write_loop(out):
-    """banner.webm, a minute of banner.jpg, for the game's menus and loading screens."""
+def loop_record(jpeg, video):
+    """Record the exact picture ffmpeg read and the bytes it produced together."""
+    return (f'{hashlib.sha256(jpeg).hexdigest()}  {JPEG}\n'
+            f'{hashlib.sha256(video).hexdigest()}  {LOOP}\n').encode('ascii')
+
+
+def write_loop(jpeg, video):
+    """Encode one minute in a private folder. A failed run can leave a partial file."""
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-loop', '1', '-framerate', '1',
-                    '-i', os.path.join(out, 'site/public/banner.jpg'), '-t', '60',
+                    '-i', str(jpeg), '-t', '60',
                     '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '18', '-pix_fmt', 'yuv420p',
                     '-fflags', '+bitexact', '-flags:v', '+bitexact', '-map_metadata', '-1',
-                    os.path.join(out, 'site/public/banner.webm')], check=True)
-    print('wrote  site/public/banner.webm')
+                    str(video)], check=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    if not video.is_file() or not video.stat().st_size:
+        raise ValueError('ffmpeg produced no banner.webm')
+
+
+def existing(path):
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return b''
+
+
+def publish(out, changed, jpeg, encode):
+    # #11214. Previously a failed encode left the new JPEG in place. The
+    # next build saw no JPEG change and never tried to make its video.
+    # Stage on the destination volume. Each rename publishes a complete
+    # file, with the record last so an interruption is visible to --check.
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out) as folder:
+        stage = Path(folder)
+        for name, data in changed.items():
+            path = stage / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        ready = list(changed)
+        if encode:
+            if JPEG not in changed:
+                (stage / JPEG).parent.mkdir(parents=True, exist_ok=True)
+                (stage / JPEG).write_bytes(jpeg)
+            write_loop(stage / JPEG, stage / LOOP)
+            (stage / LOOP_RECORD).parent.mkdir(parents=True, exist_ok=True)
+            (stage / LOOP_RECORD).write_bytes(loop_record(jpeg, (stage / LOOP).read_bytes()))
+            ready.extend([LOOP, LOOP_RECORD])
+        for name in ready:
+            target = out / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            (stage / name).replace(target)
+            print('wrote  %s (%d bytes)' % (name, target.stat().st_size))
 
 
 def drawings():
@@ -265,29 +381,28 @@ def main(argv):
             print('wrote  ' + name)
         return 0
     check = '--check' in argv
-    out = argv[argv.index('--out') + 1] if '--out' in argv else ROOT
-    stale = 0
-    loop = False
-    for name, data in build().items():
-        path = os.path.join(out, name)
-        have = None
-        if os.path.exists(path):
-            with open(path, 'rb') as f:
-                have = f.read()
-        if have == data:
+    out = Path(argv[argv.index('--out') + 1] if '--out' in argv else ROOT)
+    made = build()
+    changed = {}
+    for name, data in made.items():
+        if same_output(name, existing(out / name), data):
             print('same   ' + name)
-        elif check:
-            stale += 1
-            print('STALE  ' + name + ' is not what the drawings build')
         else:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, 'wb') as f:
-                f.write(data)
-            print('wrote  %s (%d bytes)' % (name, len(data)))
-            loop = loop or name == 'site/public/banner.jpg'
-    if loop:
-        write_loop(out)
-    return 1 if stale else 0
+            changed[name] = data
+            if check:
+                print('STALE  ' + name + ' is not what the drawings build')
+    video = existing(out / LOOP)
+    record = existing(out / LOOP_RECORD).replace(b'\r\n', b'\n')
+    encode = not video or record != loop_record(made[JPEG], video)
+    if not encode:
+        print('same   ' + LOOP)
+    elif check:
+        print('STALE  ' + LOOP + ' is missing or the pair does not match ' + LOOP_RECORD)
+    if check:
+        return int(bool(changed) or encode)
+    if changed or encode:
+        publish(out, changed, made[JPEG], encode)
+    return 0
 
 
 if __name__ == '__main__':

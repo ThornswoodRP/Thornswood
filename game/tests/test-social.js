@@ -170,6 +170,50 @@ if (social && trade) {
     yes('ordinary roster receives neither staff roster nor Discord account facts',other.staffOnline===null&&!JSON.stringify(other.online).includes('12345'));
   }
 
+  // #11220. Only read a potential teacher's full record once another
+  // visible player is actually in range. A miss counts as a read too.
+  {
+    const w = world(), reads = [], learners = [];
+    const a = w.person(0xff000011, 'Asta', 301);
+    let master = true, hidden = 0;
+    w.g.__thornswoodStaffTools = { isInvisible: id => id === hidden };
+    w.g.__thornswoodCharacter = {
+      masterRecord(id) {
+        reads.push(id);
+        return master && id === a ? { id } : null;
+      },
+      takeOnMark(record, id) {
+        learners.push([record.id, id]);
+        return [{ h: 'smith', k: 'outside' }];
+      }
+    };
+    const passForA = () => {
+      reads.length = learners.length = 0;
+      w.soc.nearTick();
+      return reads.filter(id => id === a).length;
+    };
+    yes('alone needs no apprenticeship lookup', passForA() === 0);
+    const b = w.person(0xff000012, 'Birna', 302, 'inn:X.esm');
+    const c = w.person(0xff000013, 'Cai', 303, null, [2601, 0, 0]);
+    yes('another cell and a distant person need no apprenticeship lookup', passForA() === 0);
+    w.moveTo(b, [300, 0, 0], 'cell:X.esm');
+    hidden = b;
+    yes('invisible staff do not cause a teacher lookup for the bystander', passForA() === 0);
+    hidden = 0;
+    w.moveTo(c, [2600, 0, 0]);
+    yes('one teacher read covers both learners, including the edge of reach',
+      passForA() === 1 && learners.length === 2 && learners.every(pair => pair[0] === a) &&
+      learners.some(pair => pair[1] === b) && learners.some(pair => pair[1] === c));
+    yes('both prompts show the apprenticeship option',
+      [b, c].every(id => w.near(a)[id.toString(16)].a[0].h === 'smith'));
+    master = false;
+    yes('the next pass rechecks mastery once even when the answer is no',
+      passForA() === 1 && learners.length === 0 && !w.near(a)[b.toString(16)].a);
+    w.gone(b); w.gone(c);
+    yes('when both leave the list clears without an apprenticeship lookup',
+      passForA() === 0 && Object.keys(w.near(a)).length === 0);
+  }
+
   // --------------------------------------------- who is near, which is the loop
   {
     const w = world();
