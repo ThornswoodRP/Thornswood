@@ -2040,6 +2040,9 @@
   function hudPageUp() {
     hudPages += 1;
     globalThis.thornswoodHudPage = hudPages;
+    // A character can arrive by moving directly into the world, without
+    // loadGame. Retry only if the first update had no camera yet (#4642).
+    applyFov();
   }
 
   /*
@@ -13136,7 +13139,6 @@
     supplies both angles when Skyrim resets the view. Rewriting a live camera
     every second used to fight temporary zoom and leave a visible gap (#4642).
   */
-  const FOV_INI = 'Data/SKSE/Plugins/Thornswood.ini';
   const FOV_MIN = 60;
   const FOV_MAX = 140;
   // 65 is the slider's existing "use Skyrim's settings" position. The actual
@@ -13153,7 +13155,7 @@
     return 0;
   }
 
-  let wantedFov = fovOf(readText(FOV_INI));
+  let wantedFov = fovOf(ini);
   let appliedFov = 0;
 
   function applyFov() {

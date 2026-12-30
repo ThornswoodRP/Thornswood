@@ -702,7 +702,8 @@ attempt('C', function () {
   yes('C5 and both ask the front which key a second one stands for', /T\.mainKey\(e\.code\)/.test(emotes) && /front\.mainKey\(e\.code\)/.test(voice));
 
   // Run the whole camera block. Saving a key must not touch the camera.
-  const fovBlock = between(front, '  const FOV_INI = ', '\n  /*\n    HOW FAR PEOPLE AND NPCS ARE DRAWN');
+  const hudUp = liftFrom(front, 'function hudPageUp() {', '  ');
+  const fovBlock = between(front, '  const FOV_MIN = ', '\n  /*\n    HOW FAR PEOPLE AND NPCS ARE DRAWN');
   function cameraFixture(text, available = true) {
     const on = {}, once = {}, writes = [], messages = [];
     let time = 30000, ready = true;
@@ -713,10 +714,11 @@ attempt('C', function () {
       setCameraFOVPreference(v) { writes.push(v); if (!ready) throw new Error('no camera'); }
     };
     if (!available) delete sp.setCameraFOVPreference;
-    const hooks = new Function('sp', 'guard', 'readText', 'say', 'log', 'Date',
-      "'use strict';\n" + fovBlock + '\nreturn { changed: fovChanged, wanted: () => wantedFov };')(
-      sp, (_, fn) => fn, () => text, t => messages.push(t), () => {}, { now: () => time });
-    return { writes, messages, changed: hooks.changed, wanted: hooks.wanted, ready(value) { ready = value; },
+    const hooks = new Function('sp', 'guard', 'ini', 'say', 'log', 'Date', 'globalThis',
+      "'use strict';\nlet hudPages = 0;\n" + fovBlock + '\n' + hudUp +
+      '\nreturn { changed: fovChanged, wanted: () => wantedFov, arrived: hudPageUp };')(
+      sp, (_, fn) => fn, text, t => messages.push(t), () => {}, { now: () => time }, {});
+    return { writes, messages, ...hooks, ready(value) { ready = value; },
       emit(name) {
         time += 1500;
         const first = once[name];
@@ -733,6 +735,13 @@ attempt('C', function () {
   startup.emit('menuClose');
   startup.emit('loadGame');
   yes('C6 an installed preference costs no timer, menu, state or load rewrites', startup.writes.length === 1);
+  const noLoadJoin = cameraFixture('Fov = 96\n');
+  noLoadJoin.ready(false);
+  noLoadJoin.emit('update');
+  noLoadJoin.ready(true);
+  noLoadJoin.arrived();
+  noLoadJoin.arrived();
+  yes('C6 arrival without a load retries a pending preference only once', noLoadJoin.writes.join() === '96,96');
   const beforeSave = startup.writes.length;
   startup.changed('Fov = 94\nChatFade = 30\n');
   yes('C6 an unrelated save makes no camera call or announcement',

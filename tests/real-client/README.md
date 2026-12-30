@@ -313,10 +313,10 @@ are 250 ms apart, so they can miss a shorter change.
 
 With the slider at Default, record both original settings. Choose 90, then
 check both views after a door, a menu, the map, a horse ride and a load.
-Use separate timed waits if needed. Both defaults should stay at 90 through
-the transitions. A temporary zoom can change a live angle. Check the view
-after the zoom ends. Returning to Default should restore each original
-setting, even if they differed.
+Use separate runs for checks that span more than 30 seconds. Both defaults
+should stay at 90 through the transitions. A temporary zoom can change a
+live angle. Check the view after the zoom ends. Returning to Default should
+restore each original setting, even if they differed.
 
 A game mouse-wheel down records the preceding update sample, then the next
 update and a sample at least 250ms later. `beforeSampleAgeMs` makes the timing
