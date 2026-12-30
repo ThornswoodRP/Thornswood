@@ -350,7 +350,7 @@ try {
     # Main's package on GitHub Packages, through a stand-in registry: blobs
     # by digest, manifests by tag, a token for anybody who asks.
     function New-Registry {
-        $st = @{ blobs = @{}; manifests = @{}; asked = [Collections.Generic.List[string]]::new() }
+        $st = @{ uploads = 0; blobs = @{}; manifests = @{}; asked = [Collections.Generic.List[string]]::new() }
         $http = {
             param($Method, $Uri, $Headers, $InFile, $OutFile, $Body, $ContentType)
             $st.asked.Add("$Method $Uri")
@@ -364,8 +364,11 @@ try {
                 if ($st.manifests.ContainsKey($tag)) { return [pscustomobject]@{ Status = 200; Location = ''; Text = $st.manifests[$tag] } }
                 return [pscustomobject]@{ Status = 404; Location = ''; Text = '' }
             }
-            if ($path -eq '/v2/thornswoodrp/thornswood-launcher-main/blobs/uploads/' -and $Method -eq 'POST') { return [pscustomobject]@{ Status = 202; Location = '/v2/thornswoodrp/thornswood-launcher-main/blobs/uploads/u1?state=x'; Text = '' } }
-            if ($path -eq '/v2/thornswoodrp/thornswood-launcher-main/blobs/uploads/u1' -and $Method -eq 'PUT') {
+            if ($path -eq '/v2/thornswoodrp/thornswood-launcher-main/blobs/uploads/' -and $Method -eq 'POST') {
+                $st.uploads++
+                return [pscustomobject]@{ Status = 202; Location = "/v2/thornswoodrp/thornswood-launcher-main/blobs/uploads/u$($st.uploads)?state=x"; Text = '' }
+            }
+            if ($path -eq "/v2/thornswoodrp/thornswood-launcher-main/blobs/uploads/u$($st.uploads)" -and $Method -eq 'PUT') {
                 $d = [uri]::UnescapeDataString(([string]@($u.Query.TrimStart('?') -split '&' | Where-Object { $_ -like 'digest=*' })[0]).Substring(7))
                 $bytes = $(if ($InFile) { [IO.File]::ReadAllBytes($InFile) } else { $Body })
                 $sha = 'sha256:' + [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
@@ -401,6 +404,81 @@ try {
     Put (Join-Path $other 'releases.main.json') '{"Assets":[]}'
     $why = ''; try { Push-MainPackage -Folder $other -Tag 'build-1.3.21' -Commit $c40 @pp | Out-Null } catch { $why = $_.Exception.Message }
     Yes ('  and never replaced with other files: ' + $why) ($why -match 'never replaced')
+    # #11193. A 503 on the upload request stopped 1.3.362 after trial.
+    # Lose an answer before or after the registry actually keeps the bytes.
+    function Try-InterruptedPush([string]$At, [int]$Status = 503, [int]$Times = 1, [switch]$Stored) {
+        $r = New-Registry
+        $fault = @{ left = $Times; delays = @(); calls = @(); result = ''; error = '' }
+        $broken = {
+            $op = "$($args[0]) $(([uri]$args[1]).AbsolutePath)"
+            $fault.calls += $op
+            if ($fault.left -gt 0 -and $op -match $At) {
+                $fault.left--
+                if ($Stored -and $fault.left -eq 0) { $null = & $r.Http @args }
+                if ($Status -eq 0) { throw [Net.Http.HttpRequestException]::new('connection reset') }
+                return [pscustomobject]@{ Status = $Status; Location = ''; Text = '' }
+            }
+            return & $r.Http @args
+        }.GetNewClosure()
+        $opts = $pp.Clone()
+        $opts.Http = $broken
+        function Start-Sleep([int]$Seconds) { $fault.delays += $Seconds }
+        try { $fault.result = Push-MainPackage -Folder $held -Tag 'build-1.3.21' -Commit $c40 @opts }
+        catch { $fault.error = $_.Exception.Message }
+        $fault.saved = $r.State.manifests.Count
+        return $fault
+    }
+    $post = '^POST .*/blobs/uploads/$'
+    $blob = '^PUT .*/blobs/uploads/'
+    $manifest = '^PUT .*/manifests/'
+    $f = Try-InterruptedPush $post
+    Yes 'a 503 opening an upload waits and retries the missing layer (#11193)' (
+        $f.result -eq 'pushed' -and $f.saved -eq 1 -and $f.delays.Count -eq 1 -and ($f.calls -match $post).Count -eq 4)
+    $f = Try-InterruptedPush $blob -Status 502
+    $uploads = @($f.calls -match $blob)
+    Yes 'an unfinished upload starts again at a fresh address' (
+        $f.result -eq 'pushed' -and $uploads.Count -eq 4 -and ($uploads | Select-Object -Unique).Count -eq 4)
+    $f = Try-InterruptedPush $blob -Stored
+    Yes 'lost receipt for stored bytes never sends them twice' (
+        $f.result -eq 'pushed' -and ($f.calls -match $blob).Count -eq 3 -and ($f.calls -match '^HEAD ').Count -ge 4)
+    $f = Try-InterruptedPush $manifest -Stored -Status 0
+    Yes 'a reset after storing the manifest reads it back without replacing it' (
+        $f.result -eq 'already' -and ($f.calls -match $manifest).Count -eq 1 -and $f.saved -eq 1)
+    $f = Try-InterruptedPush $manifest -Times 3 -Status 504
+    Yes 'a persistent failure stops with its last status and never resends accepted layers' (
+        $f.error -match '504' -and $f.delays.Count -eq 2 -and $f.delays[1] -gt $f.delays[0] -and
+        ($f.calls -match $manifest).Count -eq 3 -and ($f.calls -match $blob).Count -eq 3 -and $f.saved -eq 0)
+    $f = Try-InterruptedPush '^HEAD ' -Times 6
+    Yes 'a failed blob lookup is never proof of absence' (
+        $f.error -match '503' -and ($f.calls -match '^HEAD ').Count -eq 3 -and ($f.calls -match $post).Count -eq 0)
+    $f = Try-InterruptedPush '^HEAD ' -Status 403
+    Yes 'a forbidden lookup stops at once without opening an upload' (
+        $f.error -match '403' -and $f.delays.Count -eq 0 -and ($f.calls -match $post).Count -eq 0)
+    $f = Try-InterruptedPush $post -Status 401
+    Yes 'an authorization failure on upload is final' ($f.error -match '401' -and $f.delays.Count -eq 0)
+    $f = Try-InterruptedPush '^GET /token' -Status 503
+    Yes 'a temporary token service failure recovers' ($f.result -eq 'pushed' -and $f.delays.Count -eq 1)
+    $f = Try-InterruptedPush '^GET .*/manifests/' -Status 503
+    Yes 'a temporary manifest lookup failure recovers before any upload' (
+        $f.result -eq 'pushed' -and ($f.calls -match $post).Count -eq 3 -and $f.delays.Count -eq 1)
+    $why = ''; try { Push-MainPackage -Folder $held -Tag 'build-1.3.21' -Commit ('d' * 40) @pp | Out-Null } catch { $why = $_.Exception.Message }
+    Yes 'a matching set of files from another commit cannot satisfy a push' ($why -match 'another commit')
+    $f = Try-InterruptedPush $manifest -Stored -Times 3
+    Yes 'one last read recognizes a receipt lost on the final attempt' (
+        $f.result -eq 'already' -and ($f.calls -match $manifest).Count -eq 3 -and $f.saved -eq 1)
+    $f = Try-InterruptedPush $blob -Status 503 -Times 3
+    Yes 'an exhausted upload reports the operation without registry state or query' (
+        $f.error -match '503.*PUT .*/blobs/uploads/' -and $f.error -notmatch 'state=|digest=|Bearer' -and $f.saved -eq 0)
+    $f = Try-InterruptedPush '^GET .*/manifests/' -Status 200
+    Yes 'an empty successful reply cannot stand in for a missing manifest' (
+        $f.error -match 'empty manifest' -and ($f.calls -match $post).Count -eq 0)
+    $previous = $reg.State.manifests['build-1.3.21']
+    $short = $previous | ConvertFrom-Json
+    $short.layers[0].size++
+    $reg.State.manifests['build-1.3.21'] = $short | ConvertTo-Json -Depth 9 -Compress
+    $why = ''; try { Push-MainPackage -Folder $held -Tag 'build-1.3.21' -Commit $c40 @pp | Out-Null } catch { $why = $_.Exception.Message }
+    Yes 'a tag with the same names and digests but other sizes is never replaced' ($why -match 'never replaced')
+    $reg.State.manifests['build-1.3.21'] = $previous
     # #8862: a request that gets no answer names itself, what it sent, how
     # long it ran and the reasons under the top one, and never its query.
     $one = Join-Path $held 'Thornswood-1.3.21-full.nupkg'
