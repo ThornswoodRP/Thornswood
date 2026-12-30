@@ -189,6 +189,21 @@ const expression = '(' + (async function (source, UI, PICK) {
     q.relay({ t: 'line', go: true, secs: 0 });
     yes('L9 a first message with zero remaining offers no seat and makes no sound', !q.up(q.$('.turn')) &&
       q.$('.place').textContent === 'Your turn passed' && !q.clocks() && !q.chimes && !q.lines('our turn'));
+    q.relay({ t: 'line', go: true });
+    yes('L9 missing time cannot renew an expired hold', !q.up(q.$('.turn')) && !q.clocks() && !q.chimes);
+    q.frame.remove();
+  }
+  {
+    const q = await waiting();
+    q.relay({ t: 'line', go: true, secs: 1 });
+    q.elapse(1001);
+    q.relay({ t: 'line', go: true, secs: 12 });
+    yes('L9 a new grant before the old timer ticks gets its own clock and focus',
+      q.$('.why').textContent === 'Seat held 12 s' && q.up(q.$('.turn')) && q.doc.activeElement === q.$('.turn') &&
+      q.lines('our turn') === 2 && q.chimes === 2 && q.clocks() === 1);
+    q.relay({ t: 'line', go: true, secs: 0 });
+    yes('L9 the server can end a live hold immediately', !q.up(q.$('.turn')) && !q.clocks() &&
+      q.$('.place').textContent === 'Your turn passed' && q.lines('our turn') === 2);
     q.frame.remove();
   }
   {
