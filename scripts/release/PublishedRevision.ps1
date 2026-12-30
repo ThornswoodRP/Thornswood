@@ -51,8 +51,8 @@ function Get-CollectionPublishedProblem($R, $Kept) {
 
 # The swaps New-NexusRevision.ps1 builds for the change $Cs on the kept
 # revision, in its order, with the record's facts where it reads Nexus or an
-# archive: an archive's md5, size and version are not known here and are
-# not what the swaps stop on; a file's list of what it installs is the one
+# archive. A new archive's md5, size and version are not known here.
+# A file's list of what it installs is the one
 # the revision gives it now, and a mod taken out with no list brings the
 # plugins the record of that revision gives it. Its context (the plugins
 # installed off the list, each plugin's master flag and masters) is the
@@ -61,6 +61,21 @@ function Get-CollectionPublishedProblem($R, $Kept) {
 function Get-CollectionPublishSwaps($R, $Kept, $Cs, $Page) {
     $pub = $Kept.published
     $stand = '0' * 32
+    # Vortex identifies each side of a mod rule by archive md5. Give every
+    # add and move its own placeholder, distinct from the published ones,
+    # or two new files can look like the same dependency (#11185).
+    $used = @{}
+    foreach ($m in $pub.mods) { if ($m.source.md5) { $used[[string]$m.source.md5] = $true } }
+    foreach ($rule in $pub.modRules) {
+        if ($rule.source.fileMD5) { $used[[string]$rule.source.fileMD5] = $true }
+        if ($rule.reference.fileMD5) { $used[[string]$rule.reference.fileMD5] = $true }
+    }
+    $archiveHash = {
+        $n = $used.Count
+        do { $hash = '{0:x32}' -f $n; $n++ } while ($used.ContainsKey($hash))
+        $used[$hash] = $true
+        $hash
+    }
     $swaps = New-Object Collections.Generic.List[object]
     $byFile = @{}
     foreach ($m in @($R.mods)) { $byFile[[string]$m.fileId] = $m }
@@ -73,7 +88,7 @@ function Get-CollectionPublishSwaps($R, $Kept, $Cs, $Page) {
         $from = if ((Get-CollectionKeys $mv) -contains 'from' -and $mv.from) { [string]$mv.from } else { '' }
         $e = @(& $entryOf $mv.modId $from) | Select-Object -First 1
         $rm = $byFile[[string]$mv.fileId]
-        $sw = [ordered]@{ modId = [string]$mv.modId; fileId = [string]$mv.fileId; version = $(if ($e -and $e.version) { [string]$e.version } else { 'record' }); md5 = $stand; fileSize = 0
+        $sw = [ordered]@{ modId = [string]$mv.modId; fileId = [string]$mv.fileId; version = $(if ($e -and $e.version) { [string]$e.version } else { 'record' }); md5 = (& $archiveHash); fileSize = 0
             logicalFilename = [string]$rm.name; fileExpression = $(if ($e -and (& $has $e.source 'fileExpression')) { [string]$e.source.fileExpression } else { [string]$rm.name }) }
         if ($from) { $sw.from = $from }
         if ($e -and (& $has $e 'patches')) {
@@ -91,13 +106,15 @@ function Get-CollectionPublishSwaps($R, $Kept, $Cs, $Page) {
         $pl = @(@($a.plugins) | ForEach-Object {
                 $rp = $pluginBy[([string]$_.name).ToLowerInvariant()]
                 [ordered]@{ name = [string]$_.name; master = [bool]($rp -and $rp.master); after = [string[]]@(@($_.after) | Where-Object { $_ }) } })
-        $sw = [ordered]@{ add = $true; modId = [string]$a.modId; fileId = [string]$a.fileId; version = 'record'; md5 = $stand; fileSize = 0
+        $sw = [ordered]@{ add = $true; modId = [string]$a.modId; fileId = [string]$a.fileId; version = 'record'; md5 = (& $archiveHash); fileSize = 0
             logicalFilename = [string]$rm.name; name = [string]$rm.name; author = 'record'; category = 'record'; plugins = [object[]]$pl }
         if ((Get-CollectionKeys $a) -contains 'choices') { $sw.choices = $a.choices }
         $swaps.Add($sw)
     }
     foreach ($an in @($Cs.Answers)) { $swaps.Add([ordered]@{ answers = $true; modId = [string]$an.modId; fileId = [string]$an.fileId; choices = $an.choices }) }
     foreach ($ru in @($Cs.Rule)) { $swaps.Add([ordered]@{ rule = $true; name = [string]$ru.name; after = [string[]]@(@($ru.after) | Where-Object { $_ }) }) }
+    # Both files must be in the draft before New-NexusRevision applies the rule.
+    foreach ($mr in $Cs.ModRule) { $swaps.Add([ordered]@{ modRule = $true; fileId = [long]$mr.fileId; after = [long[]]$mr.after }) }
     foreach ($dp in @($Cs.DropPlugin)) { $swaps.Add([ordered]@{ dropPlugin = $true; modId = [string]$dp.modId; fileId = [string]$dp.fileId; name = [string]$dp.name }) }
     $removals = @(@($Cs.Remove | ForEach-Object { [pscustomobject]@{ ModId = [string]$_; FileId = '' } }) + @($Cs.RemoveFile | ForEach-Object {
                 $f = [string]$_; $h = @(@($pub.mods) | Where-Object { $_.source -and [string]$_.source.fileId -eq $f }) | Select-Object -First 1

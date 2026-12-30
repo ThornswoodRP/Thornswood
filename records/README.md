@@ -229,6 +229,10 @@ folder here is named below, under the heading it belongs to.
   watcher reads it once a day and tells #staff-updates two weeks before a
   written date, or when a token has none; `tests\test-4175-access-expiry.ps1`
   holds every secret a workflow here names to an entry.
+- `banner-loop.sha256` holds the hashes of the menu picture and the video
+  made from it (#11214). `python scripts/dev/Build-Logo.py` writes it after
+  ffmpeg finishes. Commit it with the two files. Add `--check` to verify
+  the pair without writing anything or needing ffmpeg.
 - `asset-provenance.json`: the asset provenance register (issue #2177). Every
   picture, video, sound, font, mesh, texture, interface file and plugin
   Thornswood hands to people or shows them: where it came from, who made it,

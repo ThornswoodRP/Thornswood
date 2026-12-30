@@ -17,7 +17,8 @@
 //   2. the header it writes, given the committed records, is the committed
 //      header byte for byte;
 //   3. the committed top groups stand in GROUP_ORDER, and differences()
-//      finds nothing between a plugin and itself and names a changed record;
+//      finds nothing between a plugin and itself and names a changed record,
+//      and everything placed in a room is read after the record it places;
 //   4. with no game it stops, names the masters it lacks and writes nothing;
 //      Collapse-DwarvenIngots.py, which edited the plugin in place, is gone.
 // With the game (THORNSWOOD_DATA, or C:\Thornswood\Game\Data):
@@ -96,6 +97,7 @@ print(json.dumps({
   'header': m.header(text, count) == raw[:24 + hs] and not unnamed,
   'groups': [g.label[:4].decode() for g in tree],
   'groupOrder': [t.decode() for t in m.GROUP_ORDER],
+  'early': m.read_before_their_base(tree, len(m.PLUGIN_MASTERS)),
   'same': m.differences(raw, raw),
   'changed': m.differences(bytes(changed), raw),
   'first': '%s 0x%07X' % (made[0].tag.decode(), made[0].fid),
@@ -121,6 +123,8 @@ if (a) {
   yes('3 the committed top groups stand in GROUP_ORDER: ' + a.groups.join(' '),
       JSON.stringify(a.groups) === JSON.stringify(a.groupOrder.filter(t => a.groups.indexOf(t) >= 0)) &&
       a.groups.length === new Set(a.groups).size);
+  yes('3 everything placed in a room is read after the record it places' +
+      (a.early.length ? ' (' + a.early.length + ' are not): ' + a.early.slice(0, 3).join('; ') : ''), a.early.length === 0);
   yes('3 differences() finds nothing between the plugin and itself', a.same.length === 0);
   yes('3 and names the one record changed: ' + JSON.stringify(a.changed),
       a.changed.length === 1 && a.changed[0].indexOf(a.first) >= 0);

@@ -104,7 +104,9 @@ function Test-Plain {
         $t -match '(?i)\b(anvil|herald|waystone|wyrd|smeagle|codex|grok)( bot)? (audit|lane)s?\b' -or
         $t -match '(?i)\bclaude (thread|session)s?\b|\b(cloud|local) desk\b') { $broken += 'byline' }
     if ($t -match '(?i)\b[a-z]:\\+users\\+(?!(public|default)\b)(?!<)[a-z0-9._-]+') { $broken += 'personal path' }
-    if ($t -match '(?<![\d.])\d{17,20}(?![\d.])') { $broken += 'Discord id' }
+    # A commit can have as many digits between letters as an id (#11040).
+    # Keep dotted version numbers out, but allow a full stop after a link.
+    if ($t -match '(?<![\p{L}\d.])\d{17,20}(?![\p{L}\d]|\.\d)') { $broken += 'Discord id' }
     if ($Team -and $t -notmatch '^\s*Test task:') {
         $lines = @($t -split "`r?`n" | Where-Object { $_.Trim() }).Count
         if ($lines -gt $MaxLines) { $broken += ('longer than the plain shape (' + $lines + ' lines)') }

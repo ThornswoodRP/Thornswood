@@ -33,7 +33,7 @@ const STAFF_DATA = {
 "dungeon-camps.json":{
   "issue": 9587,
   "decided": "Patrick, 27 Dec 2026, on the designer's 16 outdoor camps: \"when you walk a certain distance to it than it bring up the same door menu popup, you can than choose the tier, this only comes up like the dungeons if the camp is active otherwise the camp is empty\"; active, inactive and cooldown are the dungeons', there are no copies, and a second party that comes while people are fighting fights at the same tier and shares the same loot. The easiest tier's enemies stand at an active camp, and a higher tier brings more and makes all of them tougher.",
-  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
+  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called, boss, what one is called that guards an end chest (the guild's work there says it), and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
   "ask": 8400,
   "leave": 14000,
   "inside": 2400,
@@ -60,6 +60,7 @@ const STAFF_DATA = {
     },
     "bandit-chief": {
       "word": "bandits",
+      "boss": "a bandit chief",
       "base": [
         "3dee2:Skyrim.esm"
       ]
@@ -86,12 +87,14 @@ const STAFF_DATA = {
     },
     "draugr-overlord": {
       "word": "draugr",
+      "boss": "a draugr overlord",
       "base": [
         "ddd57:Skyrim.esm"
       ]
     },
     "ghost": {
       "word": "ghosts",
+      "boss": "a ghost",
       "base": [
         "9cb62:Skyrim.esm",
         "9cb62:Skyrim.esm",
@@ -100,6 +103,7 @@ const STAFF_DATA = {
     },
     "necromancer": {
       "word": "necromancers",
+      "boss": "a necromancer",
       "base": [
         "551b0:Skyrim.esm",
         "551b8:Skyrim.esm",
@@ -134,12 +138,14 @@ const STAFF_DATA = {
     },
     "bear": {
       "word": "bears",
+      "boss": "a bear",
       "base": [
         "23a8a:Skyrim.esm"
       ]
     },
     "snow-bear": {
       "word": "snow bears",
+      "boss": "a snow bear",
       "base": [
         "23a8c:Skyrim.esm"
       ]
@@ -152,6 +158,7 @@ const STAFF_DATA = {
     },
     "frost-troll": {
       "word": "frost trolls",
+      "boss": "a frost troll",
       "base": [
         "23abb:Skyrim.esm"
       ]
@@ -170,12 +177,14 @@ const STAFF_DATA = {
     },
     "wispmother": {
       "word": "a wispmother",
+      "boss": "a wispmother",
       "base": [
         "23abd:Skyrim.esm"
       ]
     },
     "giant": {
       "word": "giants",
+      "boss": "a giant",
       "base": [
         "30437:Skyrim.esm",
         "30438:Skyrim.esm"
@@ -215,6 +224,7 @@ const STAFF_DATA = {
     },
     "spriggan-matron": {
       "word": "spriggans",
+      "boss": "a spriggan matron",
       "base": [
         "f3905:Skyrim.esm"
       ]
@@ -458,7 +468,7 @@ const STAFF_DATA = {
     {
       "id": "yorgrim-overlook",
       "name": "Yorgrim Overlook",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "barrow",
       "at": [94400, 53300, -3546],
       "reach": 2200,
@@ -486,7 +496,7 @@ const STAFF_DATA = {
     {
       "id": "stonehill-bluff",
       "name": "Stonehill Bluff",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [17300, 43900, -1700],
       "reach": 3300,
@@ -506,7 +516,7 @@ const STAFF_DATA = {
     {
       "id": "red-road-pass",
       "name": "Red Road Pass",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "bandit",
       "at": [21305, 80094, -10229],
       "reach": 2200,
@@ -534,7 +544,7 @@ const STAFF_DATA = {
     {
       "id": "windward-ruins",
       "name": "Windward Ruins",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "bandit",
       "at": [19350, 93300, -11843],
       "reach": 2200,
@@ -562,7 +572,7 @@ const STAFF_DATA = {
     {
       "id": "helas-folly",
       "name": "Hela's Folly",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [51458, 122100, -13911],
       "reach": 4400,
@@ -603,7 +613,7 @@ const STAFF_DATA = {
     {
       "id": "tumble-arch-pass",
       "name": "Tumble Arch Pass",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [67430, 30700, -7100],
       "reach": 2800,
@@ -635,7 +645,7 @@ const STAFF_DATA = {
     {
       "id": "blizzard-rest",
       "name": "Blizzard Rest",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [38921, 38885, -8581],
       "reach": 2800,
@@ -957,13 +967,69 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock.",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock. quiet (Patrick, 6 Dec 2026: a few dungeons are made for stealth and escape): some of its enemies walk rounds, and none starts a fight before it sees or hears somebody (npc-server-runtime.ts, notices). solo (Patrick, 6 Dec 2026: a few tier 3 dungeons for lone wolves): the tiers of a place that take one person at a time (dungeon-entry.ts, soloTaken).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
     "activeMinutes": 60,
     "restMinutes": 30,
     "leftMinutes": 5
+  },
+  "omens": {
+    "about": "Patrick, 27 Dec 2026: each Sunday one active dungeon in each hold gets a change for a week, its end chest pays a little more and the traders talk about it, and staff can put a change on any dungeon. health: what share of its health each enemy keeps where there are twice as many. chestGold: how many times its gold the end chest pays, and chestThings: how many more things it holds. Read by game/gamemode/dungeon-omens.ts.",
+    "health": 0.6,
+    "chestGold": 1.25,
+    "chestThings": 1
+  },
+  "roadside": {
+    "about": "Patrick, 6 Dec 2026: beginners find something in somewhat hidden containers by the roads and the cities too, not only in dungeons. Each is one Skyrim stands outdoors with nobody hostile near it, unlocked or with a Novice or Apprentice lock. It pays each character a tier 1 chest once, and uses none of their tier 1 runs (dungeon-loot.ts, onRoadside). where is for people who read this file.",
+    "containers": {
+      "365d6:skyrim.esm": "near Brinewater Grotto, outside Solitude",
+      "c76c6:skyrim.esm": "on the shore by Dawnstar",
+      "c76b3:skyrim.esm": "on the slopes above Dawnstar",
+      "e93eb:skyrim.esm": "by the Abandoned Prison, in Eastmarch",
+      "fcb27:skyrim.esm": "in the pass near Fort Neugrad",
+      "99782:skyrim.esm": "by the road east of Falkreath",
+      "3e8a7:skyrim.esm": "by the road near Lost Valley Redoubt",
+      "993fb:skyrim.esm": "by the road near Halldir's Cairn",
+      "993a6:skyrim.esm": "in the woods north of Falkreath",
+      "643e1:skyrim.esm": "in the woods by Lakeview Manor",
+      "9790c:skyrim.esm": "near Bonechill Passage",
+      "99535:skyrim.esm": "by the road between Falkreath and Riverwood",
+      "231b8:skyrim.esm": "by the East Empire warehouse, under Solitude",
+      "d95e8:skyrim.esm": "near Chillwind Depths",
+      "60a8f:skyrim.esm": "by the road near Labyrinthian",
+      "60a57:skyrim.esm": "above the road near Labyrinthian",
+      "613f6:skyrim.esm": "by the road into Labyrinthian",
+      "61430:skyrim.esm": "on the rocks by Labyrinthian",
+      "6cd44:skyrim.esm": "near Ironbind Barrow",
+      "10e7d6:skyrim.esm": "by the road near Kolskeggr Mine",
+      "45a3d:skyrim.esm": "near Purewater Run, by Markarth",
+      "106900:skyrim.esm": "by the road near Old Hroldan",
+      "c260a:skyrim.esm": "in the marsh by Morthal",
+      "1068ed:skyrim.esm": "in the west of the plains of Whiterun",
+      "cd6df:skyrim.esm": "near Anga's Mill",
+      "a7362:skyrim.esm": "near Hillgrund's Tomb",
+      "476cc:skyrim.esm": "by Treva's Watch",
+      "4e1f4:skyrim.esm": "by the river at Treva's Watch",
+      "10689f:skyrim.esm": "near Stendarr's Beacon",
+      "8a81c:skyrim.esm": "by the road near Fort Greenwall",
+      "10e7ad:skyrim.esm": "near Angarvunde",
+      "cf306:skyrim.esm": "by the road south of Riften",
+      "6b4be:skyrim.esm": "on the arch over the bay at Solitude",
+      "988da:skyrim.esm": "by the road into Solitude",
+      "ef53b:skyrim.esm": "by the road near Fort Greymoor",
+      "10e7d0:skyrim.esm": "near Whitewatch Tower",
+      "10e5b9:skyrim.esm": "under the walls of Whiterun",
+      "dc579:skyrim.esm": "near Battle-Born Farm",
+      "db5a6:skyrim.esm": "by the road in the west of the plains of Whiterun",
+      "10e7cf:skyrim.esm": "by the road near Brittleshin Pass",
+      "f18d6:skyrim.esm": "by the road near Loreius Farm",
+      "c740c:skyrim.esm": "near Greenspring Hollow",
+      "10e77b:skyrim.esm": "by the road near Barleydark Farm",
+      "73fd3:skyrim.esm": "by the road west of Anga's Mill",
+      "ecabe:skyrim.esm": "near Mixwater Mill"
+    }
   },
   "copyIds": {
     "first": "200000",
@@ -1483,6 +1549,7 @@ const STAFF_DATA = {
     {
       "name": "Pinewatch",
       "hold": "Falkreath",
+      "quiet": true,
       "location": "1928a:Skyrim.esm",
       "tiers": [
         1,
@@ -1692,6 +1759,7 @@ const STAFF_DATA = {
     {
       "name": "Serpent's Bluff Redoubt",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "192c4:Skyrim.esm",
       "tiers": [
         1,
@@ -3106,6 +3174,7 @@ const STAFF_DATA = {
     {
       "name": "Redoran's Retreat",
       "hold": "Whiterun",
+      "quiet": true,
       "location": "19295:Skyrim.esm",
       "tiers": [
         1,
@@ -3187,6 +3256,7 @@ const STAFF_DATA = {
     {
       "name": "Broken Fang Cave",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "1914d:Skyrim.esm",
       "tiers": [
         1,
@@ -3268,6 +3338,7 @@ const STAFF_DATA = {
     {
       "name": "Brittleshin Pass",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "19197:Skyrim.esm",
       "tiers": [
         1,
@@ -3433,6 +3504,7 @@ const STAFF_DATA = {
     {
       "name": "Movarth's Lair",
       "hold": "Hjaalmarch",
+      "quiet": true,
       "location": "1bdfc:Skyrim.esm",
       "tiers": [
         1,
@@ -6838,7 +6910,7 @@ const STAFF_DATA = {
   ]
 },
 "dungeon-work.json":{
-  "about": "The guild's work in the tier 3 and 4 dungeons (#10510). One row is one work, done once for each account. id never changes once it is on a server: it is what a character's record keeps. place and tier are a row of dungeon-tiers.json. role is the guild trader who gives it, in the place's own hold unless hold names another. story is what they say of it, one to three sentences; game/gamemode/custom-quests.ts adds what to do, what guards the end chest, and where to return, and pays the tier's pay unless gold says another. With nothing more the work is to beat what guards the end chest and open it. kills asks for that many of anything there instead, and for the end chest as well with chest. fetch names the guild token that lies in the end chest: satchel, ledger, signet, locket, case, dispatch or seal. room names the one room of the place whose end chest counts, for a place with another end chest that nothing guards. after names the work that has to be finished first, whose tier door stays shut until it is. Every tier 3 and 4 needs a row (game/tests/test-1621-quest-state.js), here or in custom-quests.ts.",
+  "about": "The guild's work in the tier 3 and 4 dungeons (#10510). One row is one work, done once for each account. id never changes once it is on a server: it is what a character's record keeps. place and tier are a row of dungeon-tiers.json, or of dungeon-camps.json for an outdoor camp. role is the guild trader who gives it, in the place's own hold unless hold names another. story is what they say of it, one to three sentences; game/gamemode/custom-quests.ts adds what to do, what guards the end chest, and where to return, and pays the tier's pay unless gold says another. With nothing more the work is to beat what guards the end chest and open it. kills asks for that many of anything there instead, and for the end chest as well with chest. fetch names the guild token that lies in the end chest: satchel, ledger, signet, locket, case, dispatch or seal. room names the one room of the place whose end chest counts, for a place with another end chest that nothing guards. after names the work that has to be finished first, whose tier door stays shut until it is; a camp has no door, so its work takes none. Every tier 3 and 4 needs a row (game/tests/test-1621-quest-state.js), here or in custom-quests.ts.",
   "pay": { "3": 60, "4": 150 },
   "work": [
     {"id": "d-serpent-3", "place": "Serpent's Bluff Redoubt", "tier": 3, "role": "Alchemist", "name": "Feathers from the redoubt", "story": "A hagraven has settled in the redoubt with warlocks who keep her fed, and the herb pickers will not work the tundra below it while she lives."},
@@ -6922,7 +6994,21 @@ const STAFF_DATA = {
     {"id": "d-knifepoint-4", "place": "Knifepoint Ridge", "tier": 4, "role": "Smith", "name": "The priest of the Ridge", "story": "Those left at Knifepoint Ridge are the ones who killed the rest. A priest of Boethiah has chosen them, and the way they went in is known now.", "after": "d-knifepoint-3"},
     {"id": "d-moss-mother-3", "place": "Moss Mother Cavern", "tier": 3, "role": "Woodworker", "name": "Bears in the wood", "story": "The bears of Moss Mother Cavern have learned what time the woodcutters eat.", "kills": 3},
     {"id": "d-moss-mother-4", "place": "Moss Mother Cavern", "tier": 4, "role": "Woodworker", "name": "The camp in the cavern", "story": "The woodcutters kept their pay in a chest in Moss Mother Cavern until the biggest bears in the hold moved in on top of it."},
-    {"id": "d-ancestor-4", "place": "Ancestor Glade", "tier": 4, "role": "Enchanter", "name": "The earth mother", "story": "The spriggans of Ancestor Glade have an earth mother with them. Nobody who has gone in for the moths has come out."}
+    {"id": "d-ancestor-4", "place": "Ancestor Glade", "tier": 4, "role": "Enchanter", "name": "The earth mother", "story": "The spriggans of Ancestor Glade have an earth mother with them. Nobody who has gone in for the moths has come out."},
+    {"id": "d-hamvir-3", "place": "Hamvir's Rest", "tier": 3, "role": "Woodworker", "name": "Webs over the graves", "story": "Spiders have spun over the old graves at Hamvir's Rest, and the dead get up whenever a strand is cut. The timber carts go the long way round it now.", "kills": 8},
+    {"id": "d-hamvir-4", "place": "Hamvir's Rest", "tier": 4, "role": "Smith", "name": "Who wakes the graves", "story": "Necromancers have come to Hamvir's Rest for the dead who are buried there. They robbed a guild runner on the way and took the signet the runner carried.", "fetch": "signet"},
+    {"id": "d-robbers-gorge-3", "place": "Robber's Gorge", "tier": 3, "role": "Tailor", "name": "The toll at the gorge", "story": "The bandits of Robber's Gorge stop every cart on the road below them. The last one carried the guild's cloth and the ledger it was written down in.", "fetch": "ledger"},
+    {"id": "d-eldersblood-3", "place": "Eldersblood Peak", "tier": 3, "role": "Cook", "name": "The top of the peak", "story": "Frost trolls have settled on Eldersblood Peak with ice wolves and spiders below them. The hunters who sell the guild its goat meat have stopped going up."},
+    {"id": "d-skyborn-3", "place": "Skyborn Altar", "tier": 3, "role": "Alchemist", "name": "Lights at the altar", "story": "Lights dance at Skyborn Altar after dark. The herb pickers who follow them up the mountain do not come down again."},
+    {"id": "d-skyborn-4", "place": "Skyborn Altar", "tier": 4, "role": "Enchanter", "name": "The mage on the mountain", "story": "There are more wisps at Skyborn Altar than anybody has counted before. A mage of the guild went up to learn what draws them, and all we ask for now is the locket the mage wore.", "fetch": "locket"},
+    {"id": "d-talking-stone-3", "place": "Talking Stone Camp", "tier": 3, "role": "Woodworker", "name": "Giants at the stones", "story": "Giants have brought their herd to Talking Stone Camp. The mammoths strip the bark from every tree they pass, and the woodcutters will not go near them."},
+    {"id": "d-stonehill-3", "place": "Stonehill Bluff", "tier": 3, "role": "Cook", "name": "The drover's satchel", "story": "The giants on Stonehill Bluff took four cows from a guild drover. The drover went up to ask for them back, and left without the cows or the satchel.", "fetch": "satchel"},
+    {"id": "d-hela-3", "place": "Hela's Folly", "tier": 3, "role": "Tailor", "name": "Cloth from the wreck", "story": "Hela's Folly was wrecked with the guild's cloth aboard. Bandits are picking over what is left of it, and horkers have settled all round them."},
+    {"id": "d-hela-4", "place": "Hela's Folly", "tier": 4, "role": "Smith", "name": "The captain's case", "story": "The captain of Hela's Folly carried a sealed case for the guild. The bandits at the wreck have a stronger chief now, and there are too many slaughterfish in the water for our divers.", "fetch": "case"},
+    {"id": "d-tumble-arch-3", "place": "Tumble Arch Pass", "tier": 3, "role": "Woodworker", "name": "The pass is shut", "story": "Snow bears and sabre cats have the run of Tumble Arch Pass, and ice wolves follow whoever gets by them. No timber has come through since.", "kills": 8},
+    {"id": "d-blizzard-3", "place": "Blizzard Rest", "tier": 3, "role": "Alchemist", "name": "Bad neighbors", "story": "The giants at Blizzard Rest used to let the guild's gatherers pass. The last two came back running, and the one before them did not come back."},
+    {"id": "d-falkreath-tower-3", "place": "Falkreath Watchtower", "tier": 3, "role": "Enchanter", "name": "The watch goes on", "story": "The dead of Falkreath Watchtower are standing watch again, bones and ghosts together. A necromancer has set them to it."},
+    {"id": "d-evergreen-3", "place": "Evergreen Grove", "tier": 3, "role": "Cook", "name": "A matron in the grove", "story": "Nobody gathers in Evergreen Grove any more. The spriggans there have a matron with them now, and they come at anybody who breaks a twig."}
   ]
 },
 "event-stories.json":{

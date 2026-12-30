@@ -136,8 +136,19 @@ Until step 3 is whole the launcher makes no game folder: the empty `Mods\mods`
 the script leaves tells it the mods come from there and not from Vortex, whose
 mods are Main's.
 
-A new Dev release needs step 2 again, for the launcher to update itself, and
+A new Dev release needs step 2 again when it ships a new launcher, and
 step 3 when its collection revision is new.
+
+The server and launcher can have different build numbers. For example,
+Dev 1.3.361 kept the launcher from 1.3.360. Keep the run pointed at the
+Dev Deployment for 1.3.361. The installer and runner check the signed
+records back to the first full Dev package on that build's line. Every
+launcher file, the launcher source version, `game.zip`, the collection
+revision and the modlist must match. The scripts also compare the two
+`game-files.json` lists, including locked and removed files, after checking
+each list's hash and setting aside its commit stamp. Both scripts refuse a broken record or a different
+package. The launcher and its cached package keep their original version.
+The modlist, test steps and results belong to the requested Dev build.
 
 To take the install away, close its launcher and delete the folder. Do not use
 Uninstall in it: that leaves `Mods`, the mods and their archives, behind
@@ -294,6 +305,19 @@ contents from the native diagnostic. Missing APIs or target data are `null`.
 `actorTargetZ` is reported only when the target location matches the actual
 world/cell; an old target is not a current walking destination. Read its age.
 
+For #4642, `sample.fov` records the current `world` and `firstPerson` angles
+and the two Display settings, `defaultWorld` and `defaultFirstPerson`, in
+degrees. A missing or invalid read gives `null`. A change between samples
+gets a `fov` line even if the camera mode stays the same. Ordinary samples
+are 250 ms apart, so they can miss a shorter change.
+
+With the slider at Default, record both original settings. Choose 90, then
+check both views after a door, a menu, the map, a horse ride and a load.
+Use separate runs for checks that span more than 30 seconds. Both defaults
+should stay at 90 through the transitions. A temporary zoom can change a
+live angle. Check the view after the zoom ends. Returning to Default should
+restore each original setting, even if they differed.
+
 A game mouse-wheel down records the preceding update sample, then the next
 update and a sample at least 250ms later. `beforeSampleAgeMs` makes the timing
 explicit: the first sample is not a synchronous pre-native-input measurement.
@@ -360,13 +384,14 @@ puts the weapon away, turns to third person with F, opens the wheel with G and
 clicks Dance in its list as a person does. It takes pictures from one to
 twenty-one seconds. For twenty seconds after a wheel emote starts,
 `thornswood-emotes.js` logs every change of the graph variables it watches, so
-its log says which one marks the end of the dance. The bedroll (#9514) goes to
-Iron-Breaker Mine in Dawnstar with `/tp`, faces its bedroll, and lies down and
-gets up with E. Pictures are taken in third person.
-`thornswood-front.js` logs every event the character's graph is sent for four
-seconds after getting in and out, and the sit and sleep state on getting out
-and two seconds later. Both logs come back with the run under `game\`. Nobody
-else is needed.
+its log under `game\` says which one marks the end of the dance.
+
+For the bedroll (#9514), the character goes to Iron-Breaker Mine in Dawnstar
+with `/tp`, faces the bedroll and presses E to lie down and again to get up.
+The furniture entries in `results.jsonl` record those two events. Check the
+third-person pictures `bedroll-lying`, `bedroll-getting-up` and `bedroll-up-5s`
+for the pose and open eyes. If the face is out of view, the pictures cannot
+confirm whether the eyes opened.
 
 ## A punch at nothing
 
@@ -451,6 +476,17 @@ twelve seconds in no armour, twelve in iron armour, and nine blocking with a
 shield. The numbers are in the Dev server log, one line a blow (`weapon hit`,
 and `weapon hit refused as too fast`), by their time. The task names begin
 with the issue and name the weapon, so one that fails leaves the others.
+
+## Archers
+
+`archers.json` is the check for #10192. It is not added to any automatic
+run, and runs only on a tick on the shared game card. Outside Morthal it
+spawns a bandit with a bow and a dagger, then a skeleton with only a bow.
+The character stands 300 units off for sixteen seconds and right beside it
+for twelve, and strikes neither. Both are expected to shoot from a distance;
+up close the bandit takes its dagger and the skeleton goes on shooting. The
+Dev server log has each arrow and blow that hits (`weapon hit`), by its time,
+and the server's own line in thornswood.log counts the shots.
 
 ## A throne's camera
 

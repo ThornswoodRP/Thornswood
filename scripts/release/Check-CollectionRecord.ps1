@@ -168,7 +168,7 @@ if (-not (Test-Path -LiteralPath $kept -PathType Leaf)) {
                 Say "  on $on, the publisher's change:" 'White'
                 foreach ($line in ($said | Where-Object { $_ })) {
                     $c = $line.Split("`t")
-                    if ($c[1] -in @('added', 'removed', 'plugin', 'patch', 'dropPlugin')) { Say ('    ' + $c[0] + ', ' + $c[1] + ': ' + $c[3]) }
+                    if ($c[1] -in @('added', 'removed', 'plugin', 'patch', 'dropPlugin', 'mod rule')) { Say ('    ' + $c[0] + ', ' + $c[1] + ': ' + $c[3]) }
                     else { Say ('    ' + $c[0] + ', ' + $c[1] + ': ' + $c[2] + ' -> ' + $c[3]) }
                 }
             }

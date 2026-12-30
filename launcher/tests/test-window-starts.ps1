@@ -28,6 +28,9 @@
   it is made and keeps the others, Play writes them into the game's files,
   and every dropdown's list is drawn in the launcher's own colours.
 
+  On the News tab (#11216), the answer about Main's version can arrive
+  before any posts. The window gets both answers here without using GitHub.
+
   Builds under out\harness\ (which git ignores) and deletes its own folder.
 #>
 $ErrorActionPreference = 'Stop'

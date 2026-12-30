@@ -27,8 +27,11 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const roster = require('../game/data/merchant-roster.json');
 const standInEngine = require('./stand-in-engine');
-let failed = 0;
-function check(name, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + name); if (!ok) failed++; }
+let passed = 0, failed = 0;
+function check(name, ok) {
+  console.log((ok ? 'PASS ' : 'FAIL ') + name);
+  if (ok) passed++; else failed++;
+}
 function throwsLike(name, fn, re) {
   try { fn(); check(name + ' (it did not stop)', false); }
   catch (e) { check(name, re.test(String(e && e.message))); if (!re.test(String(e && e.message))) console.log('  said: ' + (e && e.message)); }
@@ -137,5 +140,5 @@ for (const [what, change] of owed) {
   check('and lets nothing more go', w.logged(/let go of 97 traders/).length === 1);
   w.done();
 }
-console.log(failed ? 'FAIL ' + failed + ' check(s)' : 'PASS all checks');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

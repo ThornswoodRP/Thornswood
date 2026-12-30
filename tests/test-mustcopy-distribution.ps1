@@ -19,14 +19,11 @@
        inputs: the 67 Distribution rows marked V come out linked; the two
        recorded Distribution paths come out copied whether or not they are in
        the deployed set; other Data\Platform paths stay copied.
-    3. On this machine, where Profile\OwnGame\files.txt exists, every real
-       Distribution V row is a file of the Client Runtime the collection
-       installs, each one that is not named (#4263), and there are as many
-       as THIRD-PARTY.md's Client Runtime section says the mod has. Text
-       only, so it runs before the compiler, on any machine. On Windows the
-       rows are then asked the same way as in 2.
-
-  -FilesList names a files.txt to read in 3 in place of this machine's.
+    3. Check the Distribution rows by name and count against the current
+       Client Runtime in THIRD-PARTY.md. The default list represents 1.0.1.
+       With -FilesList, check the file supplied by the caller (#4263).
+       The list is read before compilation on every platform. Windows also
+       asks MustCopy about each file.
 
   Read only apart from the compiled dll, under the temp folder and removed
   once loaded. Off Windows, 2 and the asking in 3 say SKIP: the build's
@@ -43,17 +40,6 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $Repo = Split-Path -Parent $Here
 if (-not $AppPath) { $AppPath = Join-Path $Repo 'launcher\app' }
-# This machine's files.txt, unless one is named. Asked here rather than in the
-# param block, and joined as text (#8559): Join-Path checks that the answer's
-# drive is there, and a default that fails in a param block leaves FilesList
-# empty or stops the harness before its first check. On 10 December a hosted
-# Windows run stopped here on "Cannot find drive. A drive with the name 'Y'
-# does not exist." The install folder is only where 3 looks; 1 and 2 never
-# depend on it.
-if (-not $PSBoundParameters.ContainsKey('FilesList')) {
-    $install = [string](& (Join-Path $PSScriptRoot '..\scripts\release\Where.ps1') Install)
-    $FilesList = $install.TrimEnd('\', '/') + '\Profile\OwnGame\files.txt'
-}
 . (Join-Path $PSScriptRoot 'Launcher-Csc.ps1')   # the build's compiler and C# version (#2821)
 
 $script:pass = 0
@@ -175,45 +161,55 @@ foreach ($k in @($lifted.Keys)) {
 }
 if (@($lifted.Values | Where-Object { -not $_ }).Count -gt 0) { Done }
 
-# 3, the rows. This machine's files.txt, when present: its Distribution rows
-# from Vortex, by name and by count against the Client Runtime THIRD-PARTY.md
-# describes. Text only, so it runs on any machine and before the compiler.
-# Until #4263 it gave only the count, after the Windows-only part: a team
-# machine with 68 against 67 failed and nobody could tell which row was the
-# extra one. Client Runtime 1.0.0, which revisions 1 and 2 still install,
-# carries ___systemPolyfill.js under Distribution as well, which is one more.
-# A row is a Client Runtime file when the section names it, by its file name,
-# or is a CEF locale, which the section gives as CEF\locales\*.pak, as
-# tests\test-third-party.js reads it.
-$realDist = @()
-if (Test-Path -LiteralPath $FilesList) {
-    $rows = @(Get-Content -LiteralPath $FilesList | ForEach-Object {
-        $p = $_ -split '\|', 5
-        if ($p.Count -eq 5) {
-            [pscustomobject]@{ Kind = $p[0]; Origin = $p[1]; Rel = $p[4] }
-        }
-    })
-    $realDist = @($rows | Where-Object { $_.Rel -like 'Data\Platform\Distribution\*' -and $_.Origin -eq 'V' })
-    $notices = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\THIRD-PARTY.md'))
-    $at = $notices.IndexOf("`n## Thornswood Client Runtime")
-    $next = if ($at -ge 0) { $notices.IndexOf("`n## ", $at + 4) } else { -1 }
-    $section = if ($at -lt 0) { '' } elseif ($next -lt 0) { $notices.Substring($at) } else { $notices.Substring($at, $next - $at) }
-    Yes 'THIRD-PARTY.md has the Client Runtime section' ($section.Length -gt 0)
-    # What the version the collection installs carries: the section up to its
-    # part on an older version, which names ___systemPolyfill.js as 1.0.0's.
-    $older = $section.IndexOf("`n### Version ")
-    $current = if ($older -ge 0) { $section.Substring(0, $older) } else { $section }
-    $modCount = if ($current -match 'It is the largest thing somebody else wrote that Thornswood hands out: (\d+)\s+files,') { [int]$Matches[1] } else { -1 }
-    $notRuntime = @($realDist | Where-Object {
-        if ($_.Rel -match '\\CEF\\locales\\[^\\]+\.pak$') { -not $current.Contains('`CEF\locales\*.pak`') }
-        else { -not $current.Contains(($_.Rel -split '\\')[-1]) }
-    })
-    foreach ($n in $notRuntime) { Write-Host ('      not a Client Runtime file: ' + $n.Rel) }
-    Yes ("every Data\Platform\Distribution row from Vortex is a Client Runtime file ({0} is not)" -f $notRuntime.Count) ($notRuntime.Count -eq 0)
-    Yes ("this machine's files.txt has the Client Runtime's {0} Distribution rows from Vortex (has {1})" -f $modCount, $realDist.Count) ($modCount -gt 0 -and $realDist.Count -eq $modCount)
+# #10024. The default run should be the same on a hosted machine and
+# a PC that still has Client Runtime 1.0.0. Use the 67 paths from 1.0.1
+# here and for MustCopy below, independent of what the notices say.
+$dist = 'Data\Platform\Distribution\'
+$redis = @(
+    'chrome_elf.dll', 'd3dcompiler_47.dll', 'icudtl.dat', 'libcef.dll',
+    'libEGL.dll', 'libGLESv2.dll', 'libnode.dll', 'snapshot_blob.bin', 'v8_context_snapshot.bin'
+) | ForEach-Object { $dist + 'RuntimeDependencies\' + $_ }
+$redis += @('chrome_100_percent.pak', 'chrome_200_percent.pak', 'resources.pak') | ForEach-Object { $dist + 'CEF\' + $_ }
+$languages = 'af am ar bg bn ca cs da de el en-GB en-US es-419 es et fa fi fil fr gu he hi hr hu id it ja kn ko lt lv ml mr ms nb nl pl pt-BR pt-PT ro ru sk sl sr sv sw ta te th tr uk ur vi zh-CN zh-TW'
+$redis += $languages.Split(' ') | ForEach-Object { $dist + 'CEF\locales\' + $_ + '.pak' }
+
+# An explicit audit must name extra rows, including the ___systemPolyfill.js
+# that was in 1.0.0, and fail even when the file is missing (#4263, #8559).
+$inventory = 'the fixture'
+if ($PSBoundParameters.ContainsKey('FilesList')) {
+    if (-not $FilesList -or -not (Test-Path -LiteralPath $FilesList -PathType Leaf)) {
+        Yes 'the requested files.txt exists' $false
+        Done
+    }
+    $inventory = "this machine's files.txt"
+    $inputLines = Get-Content -LiteralPath $FilesList
 } else {
-    Write-Host "SKIP  no files.txt at $FilesList (synthetic 67 still checked)"
+    $inputLines = $redis | ForEach-Object { 'F|V|0|0|' + $_ }
 }
+$rows = @($inputLines | ForEach-Object {
+    $p = $_ -split '\|', 5
+    if ($p.Count -eq 5) {
+        [pscustomobject]@{ Kind = $p[0]; Origin = $p[1]; Rel = $p[4] }
+    }
+})
+$realDist = @($rows | Where-Object { $_.Rel -like 'Data\Platform\Distribution\*' -and $_.Origin -eq 'V' })
+$notices = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\THIRD-PARTY.md'))
+$at = $notices.IndexOf("`n## Thornswood Client Runtime")
+$next = if ($at -ge 0) { $notices.IndexOf("`n## ", $at + 4) } else { -1 }
+$section = if ($at -lt 0) { '' } elseif ($next -lt 0) { $notices.Substring($at) } else { $notices.Substring($at, $next - $at) }
+Yes 'THIRD-PARTY.md has the Client Runtime section' ($section.Length -gt 0)
+# What the version the collection installs carries: the section up to its
+# part on an older version, which names ___systemPolyfill.js as 1.0.0's.
+$older = $section.IndexOf("`n### Version ")
+$current = if ($older -ge 0) { $section.Substring(0, $older) } else { $section }
+$modCount = if ($current -match 'It is the largest thing somebody else wrote that Thornswood hands out: (\d+)\s+files,') { [int]$Matches[1] } else { -1 }
+$notRuntime = @($realDist | Where-Object {
+    if ($_.Rel -match '\\CEF\\locales\\[^\\]+\.pak$') { -not $current.Contains('`CEF\locales\*.pak`') }
+    else { -not $current.Contains(($_.Rel -split '\\')[-1]) }
+})
+foreach ($n in $notRuntime) { Write-Host ('      not a Client Runtime file: ' + $n.Rel) }
+Yes ("every Data\Platform\Distribution row from Vortex is a Client Runtime file ({0} is not)" -f $notRuntime.Count) ($notRuntime.Count -eq 0)
+Yes ("$inventory has the Client Runtime's {0} Distribution rows from Vortex (has {1})" -f $modCount, $realDist.Count) ($modCount -gt 0 -and $realDist.Count -eq $modCount)
 
 if (-not $OnWindows) {
     Write-Host 'SKIP  2 and 3, MustCopy and its helpers compiled and asked: its compiler is the Roslyn csc that comes with Visual Studio''s Build Tools, which only Windows has'
@@ -251,22 +247,6 @@ $T = [type]("$ns.OwnGame")
 $impl = 'Data\Platform\Distribution\RuntimeDependencies\SkyrimPlatformImpl.dll'
 $cef  = 'Data\Platform\Distribution\RuntimeDependencies\SkyrimPlatformCEF.exe.hidden'
 
-# Synthetic files.txt-shaped set: 67 redistributables + 2 recorded + other Platform.
-$redis = @(
-    'Data\Platform\Distribution\RuntimeDependencies\chrome_elf.dll',
-    'Data\Platform\Distribution\RuntimeDependencies\d3dcompiler_47.dll',
-    'Data\Platform\Distribution\RuntimeDependencies\icudtl.dat',
-    'Data\Platform\Distribution\RuntimeDependencies\libcef.dll',
-    'Data\Platform\Distribution\RuntimeDependencies\libEGL.dll',
-    'Data\Platform\Distribution\RuntimeDependencies\libGLESv2.dll',
-    'Data\Platform\Distribution\RuntimeDependencies\libnode.dll',
-    'Data\Platform\Distribution\RuntimeDependencies\snapshot_blob.bin',
-    'Data\Platform\Distribution\RuntimeDependencies\v8_context_snapshot.bin'
-)
-# Pad to 67 with distinct fake names under Distribution so the count is the mod's.
-while ($redis.Count -lt 67) {
-    $redis += ('Data\Platform\Distribution\RuntimeDependencies\pad{0:d2}.dll' -f $redis.Count)
-}
 $otherPlatform = @(
     'Data\Platform\Plugins\skymp5-client.js',
     'Data\Platform\UI\index.html',
@@ -303,8 +283,8 @@ if ($lifted.Contains('IsArchive')) {
     Yes 'one of Skyrim''s archives is not copied: Share decides' (-not $T::MustCopy('Data\Skyrim - Textures0.bsa', $deployed))
 }
 
-# The real Distribution rows, read above, asked the same way.
-if ($realDist.Count -gt 0) {
+# The explicit install also has to respect the copy and link rules.
+if ($PSBoundParameters.ContainsKey('FilesList') -and $realDist.Count -gt 0) {
     $realDeployed = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($r in $realDist) { [void]$realDeployed.Add($r.Rel) }
     $realLinked = @($realDist | Where-Object { -not $T::MustCopy($_.Rel, $realDeployed) })

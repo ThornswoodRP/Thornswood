@@ -34,7 +34,7 @@
        passes to Corvin; when he leaves the lead passes on, and a party of
        one ends. Disband ends it for everyone.
     D  Remove beside a friend takes him off her list and not her off his.
-    E  The server restarts: the party is gone; friends and journals are not.
+    E  The server restarts: the party, friends and journals are all kept.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
@@ -279,10 +279,14 @@ yes('D1 Remove beside Corvin takes him off her list, and not her off his (' + an
 // -------------------------------------------------------------- E. restart --
 const r = w.restart();
 yes('E1 the server comes back up', r.loaded);
-EVERYONE.forEach(w.arrive);
+EVERYONE.filter(function (a) { return a !== CORVIN; }).forEach(w.arrive);
+w.run(30000);
+refresh(BRENNA);
+yes('E2 the party is kept, with a place for who is not back yet (' + partyNames(BRENNA).join() + ')', partyNames(BRENNA).join() === 'Brenna*,Stranger');
+w.arrive(CORVIN);
 w.run(30000);
 refresh(BRENNA); refresh(CORVIN);
-yes('E2 the party is gone (' + partyNames(BRENNA).join() + ')', partyNames(BRENNA).length === 0 && partyNames(CORVIN).length === 0);
+yes('E2 and he is in it when he is (' + partyNames(CORVIN).join() + ')', partyNames(BRENNA).length === 2 && partyNames(CORVIN).join() === 'Brenna*,Corvin');
 yes('E3 his friend and her journals are not (' + friendPids(CORVIN).join() + ', ' + stored(BRENNA).journals.length + ')',
   friendPids(CORVIN).join() === '1000' && stored(BRENNA).journals.length === 12 &&
   stored(BRENNA).journals[0].pages[0].text === 'Four of them.\nOne by the fire.');

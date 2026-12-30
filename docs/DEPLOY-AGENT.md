@@ -212,17 +212,16 @@ promoted or older than main. A deploy by tag asks the App for
    so the reload the old gamemode.js starts reads the old tables, and the
    old gamemode has to load again. The Deployment says **failure** and that
    the previous gamemode is back. If even that does not take, it says
-   **error**, and the agent finishes it later
+   **error**. On Dev the agent retries later
    ([A swap that did not end](#a-swap-that-did-not-end)).
 7. On success the agent writes the deploy record
    (`thornswood-deploy.json`, the same shape the deploy scripts write), and
    the Deployment says **success**. A success marks the Deployment before it
    inactive.
 
-Every Deployment's log but a content build's
-([The content build](#the-content-build)) is left in the dev server's data folder as
-`deploy-<id>.log` (`deploy-<tag>-<stamp>.log` for a deploy by tag), the
-newest ten. The status's log link points there:
+Each game server keeps its ten newest Deployment logs in its data folder
+as `deploy-<id>.log` (`deploy-<tag>-<stamp>.log` for a deploy by tag).
+On Dev the status links to the log at
 `http://play.thornswood.net:7788/deploy-<id>.log`. That folder is served to
 anybody, so the log holds the agent's own lines and none of the game
 server's (#5268): what `server.log` said while a gamemode loaded or before
@@ -314,8 +313,8 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
 7. If any of that fails: the stop again, the new files out, the old ones in,
    the old server started and asked the same way. The Deployment says
    **failure** and that the previous server build is back and answering. If
-   even that does not take it says **error**, keeps `.prev-<stamp>`, and the
-   agent finishes it later
+   even that does not take it says **error** and keeps `.prev-<stamp>`.
+   On Dev the agent retries later
    ([A swap that did not end](#a-swap-that-did-not-end)).
 8. The hold is taken away on every way out, and the notice is moved on to
    "back" (the server answers, on the new build or the old one put back) or
@@ -894,9 +893,15 @@ byte for byte, held to the same signature.
    folder whose settings do not name the live port, 7777. There is no bot
    pass; the Release passed one on dev, or a hotfix on a copy of this server.
 
-Main goes back the same way: promote the Release main ran before. The gate's
-`Deploy-Release` verb puts a tag on dev only, and the agent refuses a tag
-for main.
+If the agent cannot restore the previous gamemode or server build on Main,
+it reports **error**. Main has no automatic retry. The tag after `Tried`
+identifies the failed attempt. Run `scripts/vps/Get-Logs.ps1 -Deployment <id>` for
+the full tag and both failures. Resolve any startup or health failure first.
+
+To go back, find the last successful **Main** server Deployment and use its
+`build-*` tag in a new promotion on `main` (step 1). Patrick must approve
+that run. The gate's `Deploy-Release` cannot target Main. Main launchers
+keep the newer package.
 
 ### A hotfix
 

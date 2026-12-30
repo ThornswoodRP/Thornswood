@@ -13,8 +13,8 @@
   - a carried runtime does none of the load again (no batch, no ownership, no
     policy, no navigation read) and every NPC is active at once and moving;
   - a reload in the middle of loading goes on from where the batches were;
-  - what is carried holds no function or triangle of the old load, so none of
-    the old load stays in memory;
+  - what is carried holds no function or triangle of the old load, and
+    the location index keeps only tiles with occupants (#11201);
   - the startup carries only when both loads' NPC code and catalogue match,
     and otherwise takes the full load and says why.
 */
@@ -170,6 +170,35 @@ function heldFrom(root, ctx) {
 }
 
 {
+  // An ordinary step in the middle of a route. With links already known
+  // and no new path to find, checking the floor needs one set of corners.
+  const world = engine(1), active = start(world, load());
+  world.advance(60000);
+  const carried = handover(active);
+  const actor = carried.runtime.actors.get(1);
+  assert.ok(actor);
+  const here = actor.pos.slice();
+  const center = actor.node.center;
+  actor.path = [center.map((v,i) => (v + here[i]) / 2)];
+  actor.dwell = 0;
+  const ctx = load();
+  const next = start(world, ctx, carried);
+  const step = next.runtime.getActorStatus(1);
+  // Warm the link cache after the handover, before counting point reads.
+  const mesh = carried.runtime.navigation.sharedMeshes.get(step.mesh);
+  assert.ok(ctx.npcTriangleAt(mesh,step.triangle).links.length);
+  const points = ctx.npcTrianglePoints;
+  let reads = 0;
+  ctx.npcTrianglePoints = (g,i) => { reads++; return points(g,i); };
+  const before = world.moves.length;
+  for(let elapsed=0; elapsed<18000 && world.moves.length===before; elapsed+=100) world.advance(100);
+  assert.equal(world.moves.length, before + 1, 'One background step on the existing path');
+  assert.equal(reads, 1, 'The current position and its destination share the same three corners');
+  handover(next);
+  console.log('PASS a step on a known triangle reads its corners once after reload (#9718)');
+}
+
+{
   // A loaded cast, carried to the next load.
   const world = engine(40), first = load();
   const a = start(world, first);
@@ -220,6 +249,54 @@ function heldFrom(root, ctx) {
   c.runtime.stop();
 }
 console.log('PASS a reload carries every NPC on: nothing loaded, owned or read again, and nothing of the old load kept');
+
+// The new runtime uses the carried map itself. Check it before stopping the
+// runtime so a cleanup at shutdown cannot conceal a leak between reloads.
+function indexedCast(count) {
+  const world = engine(count), a = start(world, load());
+  world.advance(1000);
+  const carried = handover(a);
+  assert.deepEqual(carried.runtime.npcTiles, new Map([['60:0:0', new Set(world.ids)]]));
+  return {world, carried, tiles:carried.runtime.npcTiles};
+}
+{
+  const {world, carried, tiles} = indexedCast(2);
+  const b = start(world, load(), carried);
+  b.runtime.forget(1);
+  assert.deepEqual(tiles.get('60:0:0'), new Set([2]), 'the other occupant keeps its place');
+  b.runtime.forget(2);
+  assert.equal(tiles.size, 0, 'forgetting the last occupant releases its tile');
+  assert.equal(handover(b).runtime.npcTiles.size, 0, 'the tile stays gone at the next reload');
+}
+{
+  const {world, carried, tiles} = indexedCast(1);
+  tiles.set('60:0:1', new Set());
+  const b = start(world, load(), carried);
+  assert.deepEqual(tiles, new Map([['60:0:0', new Set([1])]]), 'only the inherited empty tile is discarded');
+  // Move to the next tile on the same floor and stay there for one turn.
+  const state = world.states.get(1);
+  state.pos = [560,100,0];
+  state.walkSpeed = 0;
+  world.advance(16000);
+  assert.deepEqual(tiles, new Map([['60:1:0', new Set([1])]]), 'moving replaces the old tile');
+  state.walkSpeed = -1;
+  world.advance(16000);
+  assert.equal(b.runtime.getStatus().unavailable, 1, 'the step with an invalid speed was rejected');
+  assert.equal(b.runtime.getStatus().controlled, 1, 'the server still owns the stationary NPC');
+  assert.equal(tiles.size, 0, 'a rejected step releases the last occupant from the index');
+  b.runtime.stop();
+}
+{
+  const {world, carried, tiles} = indexedCast(1);
+  carried.runtime.actors.get(1).node = {mesh:-1, index:0};
+  const b = start(world, load(), carried);
+  assert.equal(b.runtime.getStatus().preparing, 1, 'a missing mesh sends its occupant back for preparation');
+  assert.equal(tiles.size, 0, 'the tile is empty while the NPC is prepared again');
+  world.advance(1000);
+  assert.deepEqual(tiles, new Map([['60:0:0', new Set([1])]]), 'the prepared NPC is indexed again');
+  b.runtime.stop();
+}
+console.log('PASS the NPC location index keeps shared tiles and releases empty ones between and across reloads');
 
 {
   // A reload while the cast is still loading goes on from the old cursor.
@@ -297,7 +374,7 @@ console.log('PASS held and searching NPCs carry on, and their searches start aga
         legacy ? {} : {handover() { made1.handed++; return {key:options.key, mark:'runtime'}; }});
     },
     STAFF_DATA:{'quest-givers.json':{givers:{}}},
-    MERCHANT_TRADING: {prepareRoles: population => ({population, catalog:{byRef:{}}, roleTables:{}}),
+    MERCHANT_TRADING: {createSalesBook: () => ({release: () => ({counts: {sales: 0}, saved: true})}), prepareRoles: population => ({population, catalog:{byRef:{}}, roleTables:{}}),
       installMerchantTrading: () => ({nativeReady: () => true, start() {}, shutdown() {}})}
   };
   vm.createContext(ctx);

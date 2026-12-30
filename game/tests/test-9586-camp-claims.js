@@ -174,7 +174,7 @@ go(ANN, FAR); go(BOB, FAR);
 wake(RIVER);
 go(CID, by(RIVER));
 foes(RIVER).forEach(id => w.die(id, CID, null));
-yes('F1 cleared, it is refused to somebody who is no Bandit (' + claim(BOB, RIVER) + ')', last(BOB) === 'Riverside Bandit Camp is claimed by anybody of the Bandits, and you are not one of them.');
+yes('F1 cleared, it is refused to somebody who is no Bandit (' + claim(BOB, RIVER) + ')', last(BOB) === 'Riverside Bandit Camp is claimed by anybody in a bandit gang, and you are in none.');
 yes('F2 and one Bandit claims it, for themselves (' + claim(CID, RIVER) + ')', P().holderOf('camp:riverside-bandit-camp').by === 2002 && !P().holderOf('camp:riverside-bandit-camp').faction);
 go(BOB, FAR); go(CID, FAR);
 

@@ -774,6 +774,9 @@
     if (kind === 'ritual') { return 'asks you to join ' + (about || 'a ritual') + '.'; }
     // A group book invite, "the business The Bee" (#1591). Accept joins it.
     if (kind === 'book') { return 'invites you into ' + (about || 'a group book') + '.'; }
+    // A faction the party founds, "a bandit gang called The Red Lantern Band", and one handed to a member (#10471).
+    if (kind === 'found') { return 'asks you to found ' + about + '.'; }
+    if (kind === 'hand') { return 'offers you ' + about + ' to lead.'; }
     return 'is offering to trade.';
   }
 
