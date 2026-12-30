@@ -179,6 +179,7 @@ Yes 'the bar reaches 100 only when Skyrim is on 1.6.1170' ($run -match 'status\(
 # download that was not the build.
 Yes 'no line under the button sends the person to the launcher log' ($text -notmatch '(?i)status\("[^"]*see the log')
 Yes 'the deadline says how long, which part, and what to do' ($run -match 'return Stop\("Steam did nothing for " \+ GiveUpMinutes' -and $run -match 'press Try again')
+Yes 'retry restarts this part and keeps completed parts' ($run.Contains('This part starts over. Completed parts are kept.') -and -not $run.Contains('What is already down is kept'))
 Yes 'a download that is not the build says so and what to do' ($run -match 'return Stop\("Steam''s download is not the build we need')
 Yes 'Steam that cannot be asked at all says so rather than waiting ninety seconds' ($wait -match 'if \(!AskSteam\("steam://open/main", log\)\)\s*return Stop\("Steam could not be started')
 
