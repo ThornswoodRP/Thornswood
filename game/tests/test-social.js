@@ -769,6 +769,45 @@ if (social && trade) {
       function (pid, line) { w.said.push({ to: w.soc.actorForProfile(pid), line: line }); },
       function (to, line) { w.said.push({ to: to, line: line }); }, function () {}, function () {});
   }
+  // #11170: drive the real commands with the social property setter refused.
+  {
+    const cases = [
+      ['/mute 702', s => !!s.muted[702]],
+      ['/mute text 702', s => !!s.textOff[702]],
+      ['/hidename 702', s => !!s.namesOff[702]],
+      ['/hidename all', s => s.namesAll],
+      ['/mute strangers on', s => s.strangersOff],
+      ['/captions share off', s => !s.captionShare],
+      ['/captions see off', s => !s.captionSee],
+      ['/friend remove 702', s => !s.friends[702]],
+      ['/friend remove Second', s => !s.friends[702]],
+      ['/friend ff000004', s => !s.friends[702]]
+    ];
+    for (const [line, changed] of cases) {
+      const w = world(), A = w.person(0xff000003, 'First', 701), B = w.person(0xff000004, 'Second', 702);
+      const key = 'thornswoodSocial';
+      w.soc.befriend(A, B);
+      const get = w.mp.get, set = w.mp.set;
+      w.mp.get = function (actor, prop) {
+        const value = get.call(this, actor, prop);
+        return prop === key && value ? JSON.parse(JSON.stringify(value)) : value;
+      };
+      const before = JSON.stringify(w.mp.get(A, key));
+      let attempts = 0;
+      w.mp.set = function (actor, prop, value) {
+        if (actor === A && prop === key) { attempts++; throw new Error('save refused'); }
+        return set.call(this, actor, prop, value);
+      };
+      command(w, A, line);
+      yes(line + ': one refused save is reported and the record stays the same', attempts === 1 &&
+        w.lines(A).some(s => /could not be saved/.test(s)) && JSON.stringify(w.mp.get(A, key)) === before);
+      w.mp.set = set;
+      const said = w.lines(A).length;
+      command(w, A, line);
+      yes(line + ': the normal change is saved without a refusal', changed(w.mp.get(A, key)) &&
+        !w.lines(A).slice(said).some(s => /could not be saved/.test(s)));
+    }
+  }
   function deliver(w, property, actor, page, state) {
     const ctx = { value: w.store[actor][property], state: state, sp: {
       browser: { executeJavaScript(code) { new Function('window', code)(page); } }
@@ -985,6 +1024,27 @@ if (social && trade) {
   yes('D5: open events still claim the correct keyboard focus', JSON.stringify(focus)==='[["party",true],["journal",true]]');
   event('social:unavailable',{},()=>{},()=>{},text=>notes.push(text));
   yes('D5: missing transport gets a native visible retry instruction',notes.length===1&&/Try again/.test(notes[0]));
+}
+// #11171: the view tells a refused creation apart from a refused edit.
+{
+  const w = world(), id = w.person(0xff011171, 'Brenna', 701);
+  const book = w.soc.newJournal(id, 'Notes').journal;
+  const set = w.mp.set;
+  w.mp.set = function (actor, prop, value) {
+    if (actor === id && prop === 'thornswoodSocial') throw new Error('save refused');
+    return set.call(this, actor, prop, value);
+  };
+  const failed = w.soc.writePageExact(id, book.id, '', 'New page', '');
+  const first = w.soc.journalView(id).journalSave;
+  yes('a refused new page gives its journal and a numbered creation result without adding a page',
+    /could not be saved/.test(failed) && first.status === 'refused' && first.newPage === true &&
+    first.journalId === book.id && first.seq > 0 && w.soc.findJournal(w.soc.stateOf(id), book.id).pages.length === 0);
+  w.mp.set = set;
+  const saved = w.soc.writePageExact(id, book.id, '', 'New page', '');
+  const next = w.soc.journalView(id).journalSave;
+  yes('a later successful new page has a newer result and its page is present',
+    saved === '' && next.status === 'saved' && next.seq > first.seq &&
+    w.soc.findJournal(w.soc.stateOf(id), book.id).pages.some(p => p.id === next.pageId));
 }
 // #11169: an engine read that throws is not a first visit.
 {
