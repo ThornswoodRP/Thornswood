@@ -584,10 +584,66 @@ door(null);
   broken.box.__thornswoodStaff = null;
   yes('no restraint authority fails closed for a good proof',
       begin(broken, good) === -1 && answer(broken, good) === 0);
+  const unreliable = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  unreliable.box.__thornswoodStaff.restraintAdmission = () => { throw new Error('unavailable'); };
+  let failedClosed = false;
+  try { failedClosed = begin(unreliable, good) === -1 && answer(unreliable, good) === 0; }
+  catch (err) { failedClosed = false; }
+  yes('a failed restraint check still returns the refusal to the engine', failedClosed);
+  let kicks = 0;
+  unreliable.box.mp.kick = () => { if (++kicks === 1) throw new Error('disconnected during sweep'); };
+  unreliable.sweep(Date.now() + 6000);
+  unreliable.sweep(Date.now() + 12000);
+  unreliable.sweep(Date.now() + 18000);
+  yes('a failed disconnect retries once the engine is available and then stops', kicks === 2);
+  const renewal = mint({ p: 700, s: 'dev', i: now, x: now + 600000, k: 1 });
+  const keepOnly = { ...good, proof: { pass: renewal, mac: macOf(ownKey(renewal), N1) } };
+  const newGame = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  yes('a pass limited to keeping a running game cannot admit a new game',
+      begin(newGame, keepOnly) === -1 && answer(newGame, keepOnly) === 0);
   const invalid = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
   for (const item of [old, forged, mint({ p: 700, s: 'main', i: now, x: now + 600000 })]) {
     const e = { ...good, proof: { pass: item, mac: macOf(ownKey(item), N1) } };
     yes('a refused pass never gives out a profile', begin(invalid, e) === -1 && answer(invalid, e) === 0);
+  }
+  // Run the pinned engine's two calls into the real hook as well. Some
+  // hosted checks lay down only the gamemode and skip the engine checkout.
+  const engine = path.join(ROOT, 'engine', 'skymp', 'skymp5-server', 'ts', 'systems', 'thornswoodLogin.ts');
+  if (!fs.existsSync(engine)) {
+    console.log('SKIP  the pinned engine login is not checked out here');
+  } else {
+    const source = fs.readFileSync(engine, 'utf8').replace(/^export /gm, '');
+    const js = require('node:module').stripTypeScriptTypes(source, { mode: 'transform' });
+    const Login = vm.runInNewContext(js + '\nThornswoodLogin', {}, { filename: engine });
+    const game = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+    const handed = [];
+    const mp = game.box.mp;
+    const nonces = [N1, N2, 'no-answer'];
+    const login = new Login(mp, () => mp.onThornswoodLogin,
+      (u, pid) => handed.push([u, pid]), () => {}, () => nonces.shift());
+    yes('the engine sends the challenge without spawning the requested profile',
+        login.login(7, 701) && game.packets[0][1].n === N1 && !handed.length);
+    login.proof(7, good.proof);
+    login.proof(7, good.proof);
+    yes('the engine spawns only the signed profile, exactly once',
+        JSON.stringify(handed) === '[[7,700]]');
+    login.disconnect(7);
+    game.guid = 'next-connection';
+    login.login(7, 701);
+    login.proof(7, good.proof);
+    login.proof(7, fresh.proof);
+    const refusals = () => game.packets.filter(x => x[1].customPacketType === 'thornswoodLoginRefused');
+    yes('a refused connection gets one refusal and no character',
+        handed.length === 1 && refusals().length === 1 && refusals()[0][0] === 7);
+    login.disconnect(7);
+    game.guid = 'new-occupant';
+    login.login(7, 700);
+    game.sweep(Date.now() + 10000);
+    yes('the old refusal cannot end a new login on the same slot', !game.kicked.length);
+    game.sweep(Date.now() + game.jp.grace + 1000);
+    game.sweep(Date.now() + game.jp.grace + 7000);
+    yes('the engine and gamemode together expire an unanswered login before spawn',
+        handed.length === 1 && refusals().length === 2 && game.kicked.join() === '7');
   }
   yes('neither the pass nor the key is ever written to the log',
       !r.logged.some(function (s) { return s.indexOf('jp1.') >= 0 || s.indexOf(ownKey(p)) >= 0; }));
