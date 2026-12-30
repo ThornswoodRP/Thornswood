@@ -360,13 +360,14 @@ puts the weapon away, turns to third person with F, opens the wheel with G and
 clicks Dance in its list as a person does. It takes pictures from one to
 twenty-one seconds. For twenty seconds after a wheel emote starts,
 `thornswood-emotes.js` logs every change of the graph variables it watches, so
-its log says which one marks the end of the dance. The bedroll (#9514) goes to
-Iron-Breaker Mine in Dawnstar with `/tp`, faces its bedroll, and lies down and
-gets up with E. Pictures are taken in third person.
-`thornswood-front.js` logs every event the character's graph is sent for four
-seconds after getting in and out, and the sit and sleep state on getting out
-and two seconds later. Both logs come back with the run under `game\`. Nobody
-else is needed.
+its log under `game\` says which one marks the end of the dance.
+
+For the bedroll (#9514), the character goes to Iron-Breaker Mine in Dawnstar
+with `/tp`, faces the bedroll and presses E to lie down and again to get up.
+The furniture entries in `results.jsonl` record those two events. Check the
+third-person pictures `bedroll-lying`, `bedroll-getting-up` and `bedroll-up-5s`
+for the pose and open eyes. If the face is out of view, the pictures cannot
+confirm whether the eyes opened.
 
 ## A punch at nothing
 
