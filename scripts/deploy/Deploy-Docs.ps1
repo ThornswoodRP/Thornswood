@@ -1152,13 +1152,16 @@ if ($PutBack) { Restore-SwapRecord "$User@$Vps" $ssh $Root $swapOut '' 'site' }
 else {
   Save-SwapPreviousRecord "$User@$Vps" $ssh $Root $prevName
   $null = Set-ThornswoodArtifactCurrent -Artifact $artifact -Target "$User@$Vps" -SshArgs $ssh -Root $Root
-  # #9798. Only the documents actually copied reached this site. Keep a
-  # separate receipt for each, including runs with no app swap.
-  if ($sentDocs.Count -and $rootWin -eq 'C:\Thornswood-Docs') {
-    $receiptFiles = @($sentDocs | Where-Object { $_ -cmatch '^[a-z0-9_-]+\.(md|json)$' })
-    if ($receiptFiles.Count -and $artifact.Commit -cmatch '^[a-f0-9]{40}$') {
-      $names = $receiptFiles -join ','
-      Remote @"
+}
+}
+
+# #9798. The agent owns the site app, so a document copy usually swaps
+# nothing. Record each copy after any required restart or swap succeeds.
+if (-not $PutBack -and $sentDocs.Count -and $rootWin -eq 'C:\Thornswood-Docs') {
+  $receiptFiles = @($sentDocs | Where-Object { $_ -cmatch '^[a-z0-9_-]+\.(md|json)$' })
+  if ($receiptFiles.Count -and $artifact.Commit -cmatch '^[a-f0-9]{40}$') {
+    $names = $receiptFiles -join ','
+    Remote @"
 `$ErrorActionPreference = 'Stop'
 `$folder = 'C:\Thornswood-Bot\data'
 if (Test-Path -LiteralPath `$folder -PathType Container) {
@@ -1170,9 +1173,7 @@ if (Test-Path -LiteralPath `$folder -PathType Container) {
   }
 }
 "@ | Out-Null
-    }
   }
-}
 }
 
 Write-Host ''
