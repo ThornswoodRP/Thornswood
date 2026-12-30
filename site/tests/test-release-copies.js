@@ -514,14 +514,73 @@ async function main() {
       !!mv && !!mv.move && mv.move.url === SITE + 'main-build-1.3.0/Thornswood-Move.exe');
   got = await t.api.releaseAsset('main-build-1.3.0', 'Thornswood-Move.exe');
   yes('  and that route sends it on to where GitHub keeps it', got.url === where(mv.move.id));
+  yes('  the known move program never starts a second list of Releases',
+      t.calls.filter((p) => p.startsWith('/releases?')).length === 1);
+
+  // #7877. News can still be waiting on the first complete list when an
+  // older launcher asks for the two files the deployment already identified.
+  let answerList;
+  const pendingList = new Promise((resolve) => { answerList = resolve; });
   let lists = 0;
-  t = load((p) => p.startsWith('/releases?') ? releases(++lists === 1 ? [mainRel] : [])
+  t = load((p) => p.startsWith('/releases?') ? (++lists === 1 ? releases([mainRel]) : pendingList)
     : /^\/releases\/assets\/\d+$/.test(p) ? { status: 302, location: where(p.split('/').pop()) }
     : { status: 404, why: 'GitHub answered 404' }, {});
   t.api.newestSetup('main'); await tick(); await tick();
+  const news = t.api.releaseNotes();
+  const known = Promise.all(mainRel.assets.map((a) => t.api.releaseAsset(mainRel.tag_name, a.name)));
+  const other = t.api.releaseAsset(mainRel.tag_name, 'Thornswood-Dev-Move.exe');
+  const wrongTag = t.api.releaseAsset('build-1.3.0', 'Thornswood-Move.exe');
+  await tick();
+  yes('the setup and move downloads reach just their known IDs while News waits',
+      lists === 2 && t.calls.filter((p) => !p.startsWith('/releases?')).join('|') ===
+        mainRel.assets.map((a) => '/releases/assets/' + a.id).join('|'));
+  answerList(releases([]));
+  await news;
+  const downloads = await known;
+  yes('both known downloads use GitHub storage', downloads.every((r, i) => r.url === where(mainRel.assets[i].id)));
+  yes('another channel cannot borrow either the tag or the file name',
+      (await other).missing === true && (await wrongTag).missing === true);
+
+  // The complete list omitted this setup. Ask again after the saved
+  // storage address expires so the route must still resolve its ID.
+  t.clock.now += t.api.ASSET_KEEP_MS;
   got = await t.api.releaseAsset('main-build-1.3.0', 'Thornswood-Setup.exe');
-  yes('  a setup program\'s Release past the newest hundred still has its route, from what newestSetup found',
-      lists === 2 && got.url === where(mainRel.assets[0].id));
+  yes('a setup missing from the list still has its route from what newestSetup found',
+      lists === 2 && got.url === where(mainRel.assets[0].id) &&
+      t.calls.filter((p) => p === '/releases/assets/' + mainRel.assets[0].id).length === 2);
+
+  // #7877. The same move program can be published with two different
+  // asset IDs. Only the server's selected files can skip the pending list.
+  const split = list5b.map((item) => ({ ...item, assets: [...item.assets] }));
+  const [dev22, main21, main22] = split.slice(1);
+  dev22.assets.push(setupAsset(dev22.tag_name, 'Thornswood-Dev-Move.exe', C, 6));
+  main21.assets.push(setupAsset(main21.tag_name, 'Thornswood-Move.exe', C, 6));
+  const manifest = setupAsset(dev22.tag_name, 'manifest.json', B, 3);
+  dev22.assets.push(manifest);
+  t = load((p) => p.startsWith('/releases?') ? releases(split)
+    : /^\/releases\/assets\/\d+$/.test(p) ? { status: 302, location: where(p.split('/').pop()) }
+    : { status: 404 }, {});
+  t.env.deploys = deploysOf({ Dev: [[903, 'build-1.3.22', 'success']],
+    Main: [[812, 'build-1.3.22', 'in_progress'], [811, 'build-1.3.21', 'success']] });
+  t.api.newestSetup('main');
+  await tick();
+  const serve = t.env.answer;
+  let finish;
+  const waiting = new Promise((resolve) => { finish = resolve; });
+  t.env.answer = (p) => p.startsWith('/releases?') ? waiting : serve(p);
+  const loading = t.api.releaseNotes();
+  const selected = [main21, dev22].flatMap((r) => r.assets.slice(0, 2).map((a) => [r.tag_name, a]));
+  const requests = [...selected, [main22.tag_name, main22.assets[0]], [dev22.tag_name, manifest]];
+  const fetching = Promise.all(requests.map(([tag, file]) => t.api.releaseAsset(tag, file.name)));
+  await tick();
+  yes('while News waits, only the live setup and move IDs are fetched for each channel',
+      t.calls.filter((p) => p.startsWith('/releases/assets/')).join('|') ===
+        selected.map(([, a]) => '/releases/assets/' + a.id).join('|'));
+  finish(releases(split));
+  await loading;
+  const results = await fetching;
+  yes('the pending Main build and manifest still get their own published IDs after the list arrives',
+      results.every((r, i) => r.url === where(requests[i][1].id)));
 
   // The site's routes for the two (serve.js).
   const listRoute = server.indexOf("route === '/api/launcher/releases'");
