@@ -128,22 +128,31 @@ namespace Thornswood
             bool same = File.Exists(recordFile) && File.ReadAllLines(recordFile).SequenceEqual(record);
             say("Putting in Mod Organizer 2 and the mods");
             ModlistStop.Check(s.Stop);
-            bool setAside = !same && File.Exists(recordFile);
-            if (setAside) File.Move(recordFile, lastFile, true);
-            if (publishTo != null)
+            Dictionary<string, ulong> wrote = Wrote(File.Exists(recordFile) ? recordFile : lastFile);
+
+            // Verifying the cache, unpacking and preparing the first .part
+            // can take a while. Until the first change the old files still
+            // need their own list and active record, including on Stop.
+            bool started = false;
+            void BeginChange()
             {
-                // Do not expose the incoming list while the old deployment
-                // is active. No mod files have changed if the rename fails.
-                try { File.Move(modlist, publishTo, true); }
+                if (started) return;
+                ModlistStop.Check(s.Stop);
+                bool setAside = !same && File.Exists(recordFile);
+                if (setAside) File.Move(recordFile, lastFile, true);
+                try
+                {
+                    if (publishTo != null) File.Move(modlist, publishTo, true);
+                }
                 catch
                 {
                     if (setAside) File.Move(lastFile, recordFile);
                     throw;
                 }
+                started = true;
             }
-            Dictionary<string, ulong> wrote = Wrote(File.Exists(recordFile) ? recordFile : lastFile);
 
-            int written = ModlistInstall.Install(m, downloads, mods, game, SevenZip.With(sevenZip), say, wrote, s.Stop);
+            int written = ModlistInstall.Install(m, downloads, mods, game, SevenZip.With(sevenZip), say, wrote, s.Stop, BeginChange);
             if (!same)
             {
                 string part = recordFile + ".part";
@@ -153,10 +162,12 @@ namespace Thornswood
                     // The rename publishes this revision. Until then only
                     // the last whole install may identify edited settings.
                     ModlistStop.Check(s.Stop);
+                    BeginChange(); // A new revision may need no file changes.
                     File.Move(part, recordFile, true);
                 }
                 finally { if (File.Exists(part)) File.Delete(part); }
             }
+            else if (publishTo != null) BeginChange();
             if (File.Exists(lastFile)) File.Delete(lastFile);
             return written;
         }
@@ -270,9 +281,9 @@ namespace Thornswood
             string mods = OwnGame.ModsFolder;
             string list = Path.Combine(mods, ModlistName);
             // A first install needs its list even if it stops while downloading.
-            // An existing deployment needs its own list until installation
-            // starts, or uninstall cannot identify the previous revision.
-            bool stage = File.Exists(Path.Combine(mods, OwnGame.ModsRecordName));
+            // Keep an existing list even when a previous run ended between
+            // setting its record aside and replacing its list.
+            bool stage = File.Exists(list) || File.Exists(Path.Combine(mods, OwnGame.ModsRecordName));
             string file = stage ? list + "." + Guid.NewGuid().ToString("N") + ".pending" : list;
             try
             {
