@@ -294,7 +294,13 @@ function putSessionLogs(key, who, logs) {
         isObjectLike(first.chat) && Array.isArray(first.chat.lines) && first.chat.lines.every(isObjectLike);
       const received = matches && (first.chatOnly === undefined || first.chatOnly === false) &&
         texts.length > 0 && texts.every((v) => typeof v === 'string' && v.trim()) &&
-        (first.bytes === undefined || first.bytes === texts.reduce((n, v) => n + v.length, 0));
+        (first.bytes === undefined || first.bytes === texts.reduce((n, v) => n + v.length, 0)) &&
+        // Older sets may have no hashes. When present, they must account
+        // for every saved file, even if damage left its length unchanged.
+        (first.sha256 === undefined || (isObjectLike(first.sha256) &&
+          Object.keys(first.sha256).length === texts.length &&
+          Object.entries(first.logs).every(([name, text]) =>
+            first.sha256[name] === crypto.createHash('sha256').update(text, 'utf8').digest('hex'))));
       if (!received && !chatOnly) {
         console.error('[thornswood-docs] session-logs ' + JSON.stringify({ event: 'set-unreadable', session: key, code: code || 'invalid-set' }));
         return 'failed';

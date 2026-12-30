@@ -818,7 +818,11 @@ yes('a second note for the same session is not added twice', again.length === 1)
       ['wrong chat owner', { ...held, who: '222' }], ['chat with logs', { ...held, logs: previous.logs }],
       ['inconsistent chat marker', { ...held, chatOnly: 'true' }], ['chat with recorded log bytes', { ...held, bytes: 5 }],
       ['damaged chat line', { ...held, chat: { lines: [null] } }], ['chat with recorded log hashes', { ...held, sha256: { 'crash.log': 'hash' } }],
-      ['partial set', { ...previous, bytes: 10 }]
+      ['partial set', { ...previous, bytes: 10 }],
+      ['missing recorded log', { ...previous, sha256: { 'crash.log': 'a'.repeat(64) } }],
+      ['truncated hash list', { ...previous, sha256: {} }],
+      ['same length damage', { ...previous,
+        sha256: { 'thornswood-dress.log': crypto.createHash('sha256').update('bad').digest('hex') } }]
     ]) {
       const raw = JSON.stringify(bad);
       fs.writeFileSync(slogFile(BADK), raw);
