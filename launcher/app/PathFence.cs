@@ -86,8 +86,8 @@ namespace Thornswood
             if (OperatingSystem.IsWindows())
             {
                 using var file = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                if (GetFileInformationByHandle(file, out WindowsFile info) && (info.IndexLow != 0 || info.IndexHigh != 0))
-                    return FormattableString.Invariant($"w:{info.Volume:x}:{info.IndexHigh:x}:{info.IndexLow:x}:{info.CreatedHigh:x}:{info.CreatedLow:x}");
+                string id = WindowsFileId.Read(file, includeCreation: true);
+                if (id != null) return id;
             }
             else if (OperatingSystem.IsLinux())
             {
@@ -98,13 +98,6 @@ namespace Thornswood
                 File.GetAttributes(path); // keep missing-path errors distinct from unknown identity
             }
             throw new IOException("Could not identify the setup copy at " + path + ".");
-        }
-
-        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-        struct WindowsFile
-        {
-            public uint Attributes, CreatedLow, CreatedHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
-            public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
         }
 
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit, Size = 256)]
@@ -118,11 +111,32 @@ namespace Thornswood
             [System.Runtime.InteropServices.FieldOffset(140)] public uint Minor;
         }
 
-        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
-        static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, out WindowsFile info);
-
         [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "statx", SetLastError = true)]
         static extern int Statx(int dir, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPUTF8Str)] string path,
                                 int flags, uint mask, out LinuxFile info);
+    }
+
+    // Read the same open file whose length and bytes the caller is using.
+    // Setup receipts also record creation time. A running log only needs its
+    // volume and file index, which follow it through a rename.
+    static class WindowsFileId
+    {
+        internal static string Read(Microsoft.Win32.SafeHandles.SafeFileHandle file, bool includeCreation)
+        {
+            if (!GetFileInformationByHandle(file, out WindowsFile info) || (info.IndexLow == 0 && info.IndexHigh == 0))
+                return null;
+            string id = FormattableString.Invariant($"w:{info.Volume:x}:{info.IndexHigh:x}:{info.IndexLow:x}");
+            return includeCreation ? id + FormattableString.Invariant($":{info.CreatedHigh:x}:{info.CreatedLow:x}") : id;
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct WindowsFile
+        {
+            public uint Attributes, CreatedLow, CreatedHigh, AccessLow, AccessHigh, WriteLow, WriteHigh;
+            public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, out WindowsFile info);
     }
 }

@@ -548,7 +548,7 @@ namespace Thornswood
                             (size / 1048576).ToString("n0") + " MB, so it was given up on. " +
                             (size == 0
                                 ? "Nothing came down at all, so Steam most likely refused the command; its console window says why. Check Steam is open and signed in, then press Try again."
-                                : "Check Steam is open and signed in, then press Try again. What is already down is kept, so it carries on from here."), log, status);
+                                : "Check Steam is open and signed in, then press Try again. This part starts over. Completed parts are kept."), log, status);
                     }
                     Thread.Sleep(2000);
                 }
@@ -1346,50 +1346,95 @@ namespace Thornswood
         /// </summary>
         sealed class SteamLog
         {
-            readonly string[] files;
-            readonly long[] from;
+            readonly Log[] files;
 
             public SteamLog(string steam)
             {
                 files = new[] {
-                    Path.Combine(steam, "logs\\console_log.txt"),
-                    Path.Combine(steam, "logs\\content_log.txt"),
+                    new Log(Path.Combine(steam, "logs\\console_log.txt")),
+                    new Log(Path.Combine(steam, "logs\\content_log.txt")),
                 };
-                from = new long[files.Length];
-                for (int i = 0; i < files.Length; i++)
-                {
-                    try { if (File.Exists(files[i])) from[i] = new FileInfo(files[i]).Length; }
-                    catch (Exception ex) { Swallow.Note("Downgrade, measuring " + files[i], ex); }
-                }
             }
 
-            /// <summary>
-            /// What Steam wrote to one log since the command. A log shorter
-            /// than it was then has been started again, which Steam does when
-            /// it restarts (the old one becomes .previous), so that one is read
-            /// from the top.
-            /// </summary>
-            string Read(int i)
+            // Steam can rotate and refill a log between two polls. The offset
+            // belongs to one file, even after Steam names it .previous.txt.
+            sealed class Log
             {
-                try
+                public readonly string FileName;
+                string id;
+                long from;
+                bool measured;
+                string earlier = "";
+
+                public Log(string fileName)
                 {
-                    if (!File.Exists(files[i])) return "";
-                    using (var fs = new FileStream(files[i], FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    FileName = fileName;
+                    try
                     {
-                        long start = fs.Length < from[i] ? 0 : from[i];
-                        if (fs.Length <= start) return "";
-                        fs.Seek(start, SeekOrigin.Begin);
-                        var buf = new byte[fs.Length - start];
-                        int n = fs.Read(buf, 0, buf.Length);
-                        return Encoding.UTF8.GetString(buf, 0, n);
+                        using var file = Open(FileName);
+                        Measure(file);
                     }
+                    catch (Exception ex) { Swallow.Note("Downgrade, measuring " + FileName, ex); }
                 }
-                catch (Exception ex)
+
+                static FileStream Open(string path)
                 {
-                    // Steam holds these open and rotates them; the next turn
-                    // of the loop reads again.
-                    Swallow.Note("Downgrade, reading " + files[i], ex);
-                    return "";
+                    try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
+                    catch (FileNotFoundException) { return null; }
+                    catch (DirectoryNotFoundException) { return null; }
+                }
+
+                static string Id(FileStream file) =>
+                    WindowsFileId.Read(file.SafeFileHandle, includeCreation: false) ?? throw new IOException("Could not identify the Steam log.");
+
+                void Measure(FileStream file)
+                {
+                    id = file == null ? null : Id(file);
+                    from = file?.Length ?? 0;
+                    measured = true;
+                }
+
+                static string After(FileStream file, long offset)
+                {
+                    long count = file.Length - offset;
+                    if (count <= 0) return "";
+                    file.Position = offset;
+                    var bytes = new byte[count];
+                    file.ReadExactly(bytes);
+                    return Encoding.UTF8.GetString(bytes);
+                }
+
+                public string Read()
+                {
+                    try
+                    {
+                        using var file = Open(FileName);
+                        // A busy log at command time has an unknown offset. Its
+                        // first readable contents cannot prove a new download.
+                        if (!measured) { Measure(file); return ""; }
+                        string active = file == null ? null : Id(file);
+                        if (id != null && active != id)
+                        {
+                            using var old = Open(Path.ChangeExtension(FileName, "previous.txt"));
+                            if (old != null && Id(old) == id)
+                            {
+                                string last = After(old, from);
+                                // During the rename gap poll the same file again
+                                // next time in case Steam is still writing to it.
+                                if (file == null) return earlier + last;
+                                if (last.Length != 0) earlier += last + "\n";
+                            }
+                        }
+                        if (file == null) return earlier;
+                        if (active != id || file.Length < from) from = 0;
+                        id = active;
+                        return earlier + After(file, from);
+                    }
+                    catch (Exception ex)
+                    {
+                        Swallow.Note("Downgrade, reading " + FileName, ex);
+                        return earlier;
+                    }
                 }
             }
 
@@ -1397,7 +1442,7 @@ namespace Thornswood
             public string Since()
             {
                 var sb = new StringBuilder();
-                for (int i = 0; i < files.Length; i++) sb.Append(Read(i)).Append('\n');
+                foreach (Log file in files) sb.Append(file.Read()).Append('\n');
                 return sb.ToString();
             }
 
@@ -1411,15 +1456,15 @@ namespace Thornswood
             public string Tail(int lines)
             {
                 var sb = new StringBuilder();
-                for (int i = 0; i < files.Length; i++)
+                foreach (Log file in files)
                 {
                     var kept = new List<string>();
-                    foreach (string line in Read(i).Replace("\r", "").Split('\n'))
+                    foreach (string line in file.Read().Replace("\r", "").Split('\n'))
                         if (line.Trim().Length > 0) kept.Add(line.Trim());
                     if (kept.Count == 0) continue;
                     int take = Math.Min(kept.Count, lines);
                     if (sb.Length > 0) sb.Append(Environment.NewLine);
-                    sb.Append(Path.GetFileName(files[i])).Append(':').Append(Environment.NewLine);
+                    sb.Append(Path.GetFileName(file.FileName)).Append(':').Append(Environment.NewLine);
                     sb.Append(string.Join(Environment.NewLine, kept.GetRange(kept.Count - take, take).ToArray()));
                 }
                 return sb.ToString();
