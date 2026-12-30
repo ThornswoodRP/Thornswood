@@ -136,8 +136,19 @@ Until step 3 is whole the launcher makes no game folder: the empty `Mods\mods`
 the script leaves tells it the mods come from there and not from Vortex, whose
 mods are Main's.
 
-A new Dev release needs step 2 again, for the launcher to update itself, and
+A new Dev release needs step 2 again when it ships a new launcher, and
 step 3 when its collection revision is new.
+
+The server and launcher can have different build numbers. For example,
+Dev 1.3.361 kept the launcher from 1.3.360. Keep the run pointed at the
+Dev Deployment for 1.3.361. The installer and runner check the signed
+records back to the first full Dev package on that build's line. Every
+launcher file, the launcher source version, `game.zip`, the collection
+revision and the modlist must match. The scripts also compare the two
+`game-files.json` lists, including locked and removed files, after checking
+each list's hash and setting aside its commit stamp. Both scripts refuse a broken record or a different
+package. The launcher and its cached package keep their original version.
+The modlist, test steps and results belong to the requested Dev build.
 
 To take the install away, close its launcher and delete the folder. Do not use
 Uninstall in it: that leaves `Mods`, the mods and their archives, behind
