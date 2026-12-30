@@ -1,6 +1,6 @@
 {
-  "forkCommit": "325ccba2a6043e0ac52afa42a7329d884f9642c5",
-  "builtUtc": "2026-12-30T09:42:47Z",
+  "forkCommit": "734576ebc9842a8cbd1c8df25e8afe58c9a505c2",
+  "builtUtc": "2026-12-30T10:32:53Z",
   "builtWith": "node v22.24.0, yarn@1.22.22",
   "files": {
     "02687b2110d1a50a6b4e194282ab8deb.svg": {
@@ -419,7 +419,7 @@
     }
   },
   "platformCalls": {
-    "commit": "325ccba2a6043e0ac52afa42a7329d884f9642c5",
+    "commit": "734576ebc9842a8cbd1c8df25e8afe58c9a505c2",
     "file": "skyrim-platform/src/platform_se/codegen/convert-files/skyrimPlatform.ts",
     "calls": {
       "Action": "from",
