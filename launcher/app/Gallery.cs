@@ -387,10 +387,10 @@ namespace Thornswood
             if (described == null) return why;
             if (string.IsNullOrWhiteSpace(path))
                 return "Choose a picture or video to send first.";
-            if (!Discord.Linked)
+            string ticket = Discord.Ticket;
+            if (ticket == null)
                 return "Connect Discord first, so the site knows who is sending this.";
-            string ticket = accountTicket ?? Discord.Ticket;
-            if (ticket != Discord.Ticket) return "Your Discord account changed. Choose the files again.";
+            if (accountTicket != null && accountTicket != ticket) return "Your Discord account changed. Choose the files again.";
 
             string fileProblem = GalleryUpload.FileProblem(path);
             if (fileProblem.Length > 0) return fileProblem;
@@ -434,7 +434,7 @@ namespace Thornswood
 
             string reply = "";
             int code;
-            try { code = Discord.PostBytes(url, data, ContentTypeFor(ext), 60000, true, out reply); }
+            try { code = Discord.PostBytes(url, data, ContentTypeFor(ext), 60000, ticket, out reply); }
             catch (Exception ex)
             {
                 Swallow.Note("Gallery.Submit", ex);

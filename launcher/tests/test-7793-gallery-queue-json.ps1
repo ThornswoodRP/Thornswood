@@ -19,7 +19,16 @@ namespace Thornswood
         public static string Response;
         public static string Escape(string value) => value;
         public static int PostJson(string url, string body, out string reply) => throw new NotSupportedException();
-        public static int PostBytes(string url, byte[] data, string type, int timeout, bool signed, out string reply) => throw new NotSupportedException();
+        public static string SubmitSignIn;
+        public static int PostBytes(string url, byte[] data, string type, int timeout, bool signed, out string reply)
+            => PostBytes(url, data, type, timeout, signed ? Ticket : null, out reply);
+        public static int PostBytes(string url, byte[] data, string type, int timeout, string ticket, out string reply)
+        {
+            if (!url.StartsWith(Site + "/api/gallery/submit?", StringComparison.Ordinal)) throw new InvalidOperationException("Wrong upload request");
+            SubmitSignIn = ticket;
+            reply = "{}";
+            return 200;
+        }
         public static System.Net.Http.HttpRequestMessage Signed(System.Net.Http.HttpMethod method, string url) => throw new NotSupportedException();
         // The sign-in goes in a header (#4701): the queue is asked for signed,
         // at an address with nothing after the door's name.
@@ -40,11 +49,26 @@ namespace Thornswood
     static class Updater { public const string Version = "fixture"; }
     static class MediaStrip
     {
-        public static byte[] Clean(byte[] data, string ext, out Exception error) => throw new NotSupportedException();
+        public static byte[] Clean(byte[] data, string ext, out Exception error)
+        {
+            // Submit has already accepted the selected account by this point.
+            Discord.Ticket = "fixture-account-two";
+            error = null;
+            return data;
+        }
     }
 
     public static class GalleryQueueFixture
     {
+        public static bool SubmitKeepsSelectedAccount(string path)
+        {
+            Discord.Ticket = "fixture-account-one";
+            Discord.SubmitSignIn = null;
+            string result = Gallery.Submit(path, "Fixture", "", "A fixture picture", out _, Discord.Ticket);
+            return result == "" && Discord.Ticket == "fixture-account-two" &&
+                Discord.SubmitSignIn == "fixture-account-one";
+        }
+
         public static bool PreservesEntries()
         {
             Discord.Response = """
@@ -105,5 +129,17 @@ $checks = [ordered]@{
 foreach ($check in $checks.GetEnumerator()) {
     if ($driver.GetMethod($check.Key).Invoke($null, @())) { Write-Host "PASS  $($check.Value)" }
     else { $fail++; Write-Host "FAIL  $($check.Value)" }
+}
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('gallery-account-' + [Guid]::NewGuid().ToString('N') + '.gif')
+try {
+    [IO.File]::WriteAllBytes($scratch, [byte[]]@(1))
+    if ($driver.GetMethod('SubmitKeepsSelectedAccount').Invoke($null, @($scratch))) {
+        Write-Host 'PASS  Submit keeps the checked sign-in after the account changes during file preparation'
+    } else {
+        $fail++
+        Write-Host 'FAIL  Submit did not send with the checked sign-in after the account changed'
+    }
+} finally {
+    [IO.File]::Delete($scratch)
 }
 if ($fail) { exit 1 }

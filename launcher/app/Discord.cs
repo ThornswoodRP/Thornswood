@@ -1701,9 +1701,13 @@ namespace Thornswood
         /// </summary>
         public static HttpRequestMessage Signed(HttpMethod method, string url)
         {
+            return Signed(method, url, Ticket);
+        }
+
+        static HttpRequestMessage Signed(HttpMethod method, string url, string ticket)
+        {
             var req = new HttpRequestMessage(method, url);
-            string t = Ticket;
-            if (!string.IsNullOrEmpty(t)) req.Headers.TryAddWithoutValidation("Authorization", TicketScheme + " " + t);
+            if (!string.IsNullOrEmpty(ticket)) req.Headers.TryAddWithoutValidation("Authorization", TicketScheme + " " + ticket);
             return req;
         }
 
@@ -1795,11 +1799,17 @@ namespace Thornswood
 
         public static int PostBytes(string url, byte[] data, string contentType, int timeoutMs, bool signed, out string reply)
         {
+            return PostBytes(url, data, contentType, timeoutMs, signed ? Ticket : null, out reply);
+        }
+
+        // A caller that already checked the account sends with that sign-in.
+        internal static int PostBytes(string url, byte[] data, string contentType, int timeoutMs, string ticket, out string reply)
+        {
             reply = "";
             if (data == null) data = new byte[0];
             try
             {
-                using (var req = signed ? Signed(HttpMethod.Post, url) : new HttpRequestMessage(HttpMethod.Post, url))
+                using (var req = Signed(HttpMethod.Post, url, ticket))
                 {
                     req.Headers.TryAddWithoutValidation("User-Agent", "Thornswood");
                     req.Content = new ByteArrayContent(data);

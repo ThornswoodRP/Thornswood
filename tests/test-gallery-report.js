@@ -136,7 +136,7 @@ yes('Gallery.Submit is there', submit.length > 0);
 yes('Submit posts to /api/gallery/submit?credit=1 with no sign-in in the address',
     /"\/api\/gallery\/submit\?credit=1"/.test(GALLERY) && /string url = SubmitUrl\(/.test(submit) && !/ticket=/.test(GALLERY));
 yes('Submit uses Discord.PostBytes (body is the file), signed',
-    /Discord\.PostBytes\(url, data, ContentTypeFor\(ext\), 60000, true, out reply\)/.test(submit));
+    /Discord\.PostBytes\(url, data, ContentTypeFor\(ext\), 60000, ticket, out reply\)/.test(submit));
 yes('Submit allowlist matches the site images and recordings',
     /GalleryUpload\.FileProblem\(path\)/.test(submit) &&
     /extensions = \{ \"\.png\", \"\.jpg\", \"\.jpeg\", \"\.webp\", \"\.gif\", \"\.mp4\", \"\.webm\" \}/.test(UPLOAD));

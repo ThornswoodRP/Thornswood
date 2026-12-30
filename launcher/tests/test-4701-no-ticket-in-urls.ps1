@@ -59,10 +59,13 @@ Yes ('Gallery.cs reads the sign-in only to ask whether there is one, or whether 
     $uses.Count -gt 0 -and @($uses | Where-Object { $_.Value -notmatch '^Discord\.Ticket(\s*==\s*null|$|\) return "Your Discord account changed)' }).Count -eq 0)
 Yes 'and every gallery call that needs it is signed: report, submit, copies, the staff doors and /up' (
     $gallery.Contains('Discord.Send("POST", url, body, true, out reply)') -and
-    $gallery.Contains('Discord.PostBytes(url, data, ContentTypeFor(ext), 60000, true, out reply)') -and
     $gallery.Contains('Discord.PostBytes(url, jpg, "image/jpeg", 60000, true, out reply)') -and
     $gallery.Contains('Discord.Send(method, Discord.Site + door, body, true, out reply)') -and
     $gallery.Contains('GetBytes(UpUrl(name, width), 8000, true)'))
+
+$submit = Member $gallery 'public static string Submit('
+Yes 'the upload hands the sign-in it checked to the request sender' (
+    $submit.Contains('Discord.PostBytes(url, data, ContentTypeFor(ext), 60000, ticket, out reply)'))
 
 $connect = (Member $discord 'public static void Connect(Action<bool, string> onDone)') + "`n" +
             (Member $discord 'internal static void Listen(HttpListener listener')
@@ -145,6 +148,19 @@ try {
         $hasAuth -and $auth.Count -eq 1 -and $auth[0] -ceq ('Bearer ' + $T))
     Yes '  and not in its address' (-not $req.RequestUri.AbsoluteUri.Contains($T))
     $req.Dispose()
+
+    # The explicit sign-in used by Submit must not come from current state.
+    $otherBody = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"d":"100000000000000002","x":' + $end + '}')).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+    $second = 'tk1.' + $otherBody + '.fixture-signature-not-real'
+    if ($OnWindows) { $dt.GetMethod('Save', $all).Invoke($null, @($second, 'Second fixture', '')) }
+    else { [IO.File]::WriteAllText($ticketFile, $second); $folder.SetValue($null, $work) }
+    $explicit = $dt.GetMethod('Signed', $all, $null, [type[]]@([Net.Http.HttpMethod], [string], [string]), $null)
+    $req = $explicit.Invoke($null, @([Net.Http.HttpMethod]::Post, $sub, $T))
+    try {
+        Yes 'the upload header keeps its explicit sign-in after the current account changes' (
+            [string]$dt.GetProperty('Ticket').GetValue($null) -ceq $second -and
+            $req.Headers.Authorization.Scheme -ceq 'Bearer' -and $req.Headers.Authorization.Parameter -ceq $T)
+    } finally { $req.Dispose() }
 
     $N = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6'
     $C = 'one-time-code_' + ('x' * 30)
