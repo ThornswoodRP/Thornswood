@@ -457,6 +457,28 @@ for (const clock of ['fixed','counting']) {
   assert.ok(links.some(l => l.node.mesh === 0x1001), 'Reciprocal external edges link the two grids');
   assert.ok([...nav.cellTiles.get(60).keys()].some(k => typeof k === 'string'), 'A tile outside the packed key range');
   assert.ok(nav.tiles.stats().chunks > nav.tiles.stats().tiles, 'Tiles that need more than one chunk');
+  // #9718. A finished mesh is already indexed for the next bank. Neither
+  // it nor a handover needs to retain a second entry for the old read job.
+  const carry = nav.carry();
+  assert.equal([...carry.sharedMeshes.keys()].filter(id => carry.meshEntries.has(id)).length, 0,
+    'No completed job remains for a mesh already in the shared index');
+  const nextApi = recordApi(meshes,cells)();
+  let reads = 0;
+  const lookup = nextApi.lookupEspmRecordById;
+  nextApi.lookupEspmRecordById = id => { reads++; return lookup(id); };
+  const notified = [], rejected = [];
+  const next = context.createNpcNavigation(nextApi, () => 0, e => rejected.push(e), b => notified.push(b), carry);
+  const late = next.ensureBank(60, [8192,0,0]);
+  assert.equal(late.ready, true);
+  assert.equal(late.remaining, 0);
+  assert.equal(late.meshes.size, 5);
+  for (const id of cells.get(60).slice(0,5)) assert.equal(late.meshes.get(id), nav.meshes.get(id));
+  assert.equal(next.ensureBank(60, [8200,0,0]), late);
+  assert.equal(notified.length, 1);
+  assert.equal(notified[0], late);
+  assert.equal(reads, 0);
+  assert.equal(next.pending(), 0);
+  assert.deepEqual(rejected, [], 'A rejected mesh is not tried or reported twice');
 }
 console.log('PASS generated navmeshes: the same tiles, slices, links, lookups and routes ('+checks+' checks)');
 
