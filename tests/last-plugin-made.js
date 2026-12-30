@@ -100,7 +100,7 @@ function made() {
 function doorReferenceOverrides(manifest) {
   return new Set(['gatesUnlocked', 'riftwealdUnlocked', 'claimableDoorsUnlocked',
     'authoredDoorsUnlocked', 'authoredDoorsDirectActivation'].flatMap(key => manifest[key] || [])
-    .concat(...['cisternPassage', 'kolbjornDig', 'dawnstarSanctuary', 'keptSwitchOffs', 'questGates'].flatMap(key =>
+    .concat(...['cisternPassage', 'kolbjornDig', 'keptSwitchOffs', 'questGates', 'unusedDoors'].flatMap(key =>
       ['enabled', 'disabled', 'untied', 'stair'].map(how => manifest[key]?.[how] || []))));
 }
 
@@ -110,10 +110,28 @@ function declaredReferenceEdits(manifest) {
     manifest.newSeams?.seams, manifest.dwemerWreckage?.wreckage]) {
     for (const row of rows || []) { refs.add(row.ref); }
   }
-  for (const row of [manifest.harmugstahlChestLight, manifest.folgunthurIvoryClaw, manifest.harmugstahlCollision]) {
+  for (const row of [manifest.harmugstahlChestLight, manifest.folgunthurIvoryClaw]) {
     if (row) { refs.add(row.ref); }
   }
   return refs;
 }
 
-module.exports = { NAME, made, want, doorReferenceOverrides, declaredReferenceEdits };
+// #4176, #10781. The collection still has the files the server stops
+// loading before the next publish. Only this revision can name those drops.
+function collectionDifferences(file, record, order) {
+  const sibling = path.join(path.dirname(file), 'collection-dropped.json');
+  let drops = null;
+  try {
+    drops = JSON.parse(fs.readFileSync(sibling, 'utf8').replace(/^\ufeff/, ''));
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+  }
+  const same = drops && drops.version === 1 && record.collection && record.revision &&
+    drops.collection === record.collection && drops.revision === record.revision;
+  const off = new Set(same ? drops.dropped.map(r => r.name.toLowerCase()) : []);
+  const names = new Set(order.map(r => r.name.toLowerCase()));
+  return record.plugins.filter(r => !names.has(r.name.toLowerCase()) && !off.has(r.name.toLowerCase()))
+    .map(r => r.name).concat(order.filter(r => off.has(r.name.toLowerCase())).map(r => 'still loaded: ' + r.name));
+}
+
+module.exports = { NAME, made, want, doorReferenceOverrides, declaredReferenceEdits, collectionDifferences };

@@ -70,7 +70,7 @@ marks that say a step was already done.
 
 We keep the items, spells and shouts you mark as favourites, your emote
 wheel, the buildings you can enter, your pet, the quests you finished,
-your titles and renown.
+the world event whose work you took, your titles and renown.
 
 Your purse records your last 30 changes in gold, including the amount,
 balance, time, reason and who else was involved when known. For each of
@@ -188,12 +188,6 @@ report or a ban about that session rests on:
   report of it, which can name your Windows version, processor, graphics card
   and memory, what the game was doing when it went down and the mods it had
   loaded. The full crash snapshot beside it stays on your PC.
-- **thornswood-outfit.log**, how the game put your character's pack and
-  clothes on at each login and character switch: every step of that check,
-  your character's position, place and race as numbers, the place the server
-  put them, and, while the check was still waiting, which pieces of the pack
-  or which worn pieces it was waiting for, by their number in the game's
-  data and how many, never a name.
 - **thornswood-front.log**, the game's menus and panels: your profile and
   character names, the server it connected to, the names of things you
   looked at or used, what you pressed in its panels, any error, and lines

@@ -180,6 +180,12 @@
                  unit: 'pieces of work', min: 1, max: 100000, step: 1, integer: true, def: Number(T.workPerRank[r]),
                  set: function (v) { T.workPerRank[r] = v; } });
     });
+    ['advanced', 'expert', 'master'].forEach(function (r) {
+      if (!own(T.rankCheaper, r)) { return; }
+      out.push({ key: 'magic.cheaper.' + r, label: RANK_WORDS[r] + ' in a school takes off its spells\' price', group: 'Magic',
+                 unit: 'percent', min: 0, max: 100, step: 1, integer: true, def: Number(T.rankCheaper[r]),
+                 set: function (v) { T.rankCheaper[r] = v; } });
+    });
     if (T.study) {
       out.push({ key: 'study.perSpell', label: 'Work a spell learned counts in its school', group: 'Study',
                  unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perSpell),
@@ -187,9 +193,23 @@
       out.push({ key: 'study.perRank', label: 'Work a rank gained elsewhere counts in each of a mage\'s schools', group: 'Study',
                  unit: 'pieces of work', min: 0, max: 1000, step: 1, integer: true, def: Number(T.study.perRank),
                  set: function (v) { T.study.perRank = v; } });
+      [['perTaught', 'Work a spell taught counts for the mage who taught it', 'pieces of work', 1000],
+       ['perHealed', 'Work healing somebody counts, once a day for each person', 'pieces of work', 1000],
+       ['perClear', 'Work clearing a dungeon counts in each school cast there', 'pieces of work', 1000],
+       ['perLesson', 'Work somebody\'s semester at a lesson counts for its master', 'pieces of work', 1000]].forEach(function (r) {
+        out.push({ key: 'study.' + r[0], label: r[1], group: 'Study', unit: r[2], min: 0, max: r[3], step: 1, integer: true, def: Number(T.study[r[0]]),
+                   set: function (v) { T.study[r[0]] = v; } });
+      });
+    }
+    if (T.lesson) {
+      out.push({ key: 'lesson.minutes', label: 'A College lesson takes', group: 'Study', unit: 'minutes', min: 1, max: 240, step: 1, integer: true,
+                 def: Number(T.lesson.minutes), set: function (v) { T.lesson.minutes = v; } });
+      out.push({ key: 'lesson.extra', label: 'A lesson gives over a study desk', group: 'Study', unit: 'spell points', min: 0, max: 20, step: 1, integer: true,
+                 def: Number(T.lesson.extra), set: function (v) { T.lesson.extra = v; } });
     }
     [['freezePerson', 'A person is held still for at most', 10], ['freezeSafe', 'Then nobody can hold them still again for', 600],
      ['freezeByEnemy', 'An enemy\'s spell holds a person still for at most', 10],
+     ['enemyFreezeEvery', 'One enemy\'s frost holds somebody still once in', 600],
      ['freezeBoss', 'A boss is held still for at most', 10]].forEach(function (row) {
       if (!T.magic || typeof T.magic[row[0]] !== 'number') { return; }
       out.push({ key: 'magic.' + row[0], label: row[1], group: 'Spells that hold somebody', unit: 'seconds',
@@ -713,7 +733,7 @@
     });
     if(events&&events.refresh)events.refresh();
   }
-  if(typeof setInterval==='function')setInterval(function(){
+  function checkPermissions() {
     if(g.__thornswoodServerMenu!==apiRef)return;
     var c=g.__thornswoodCharacter,social=g.__thornswoodSocial,next={};
     online().forEach(function(actor){
@@ -725,7 +745,7 @@
       if(g.__thornswoodEvents&&g.__thornswoodEvents.refresh)g.__thornswoodEvents.refresh();
     });
     permissionSignatures=next;
-  },10000);
+  }
   // ------------------------------------------------------------ the lines --
   /*
     From the staff block's command, once it has said this is staff with the
@@ -899,6 +919,14 @@
     roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
     command: command, rolesRead:refreshPermissions, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
+  // Retire the previous menu's clock once its replacement is ready. The
+  // apiRef check also protects a tick already queued at reload (#9718).
+  if (typeof setInterval === 'function') {
+    if (g.__thornswoodMenuTimer !== undefined && typeof clearInterval === 'function') {
+      clearInterval(g.__thornswoodMenuTimer);
+    }
+    g.__thornswoodMenuTimer = setInterval(checkPermissions, 10000);
+  }
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));
 })();

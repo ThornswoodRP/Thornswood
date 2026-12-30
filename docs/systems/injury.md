@@ -67,6 +67,13 @@ open 10 minutes, the chance of wound fever is 40%. A bandage makes
 that 10%. A poultice makes it 5%. Torn cloth does not change the
 chance. See [Disease](disease.md).
 
+**Falls.** A single fall that costs at least half your maximum health
+breaks your leg, even if the fall puts you down. Smaller falls never add
+up. A hit or a spell as you land does not count toward the fall. If your
+leg is already broken, the splint and healing time stay as they were.
+A fall can still break a leg when you have twelve other wounds. You
+keep those wounds and their treatment (#8899).
+
 **Break.** An arm: -0.15 melee damage, a block costs twice the stamina,
 and crafting that needs both hands is refused. A leg: -8 speed, and
 sprint is refused. Sleep does not set it. A splint holds it. A
@@ -162,6 +169,9 @@ Somebody else's are tended from the look prompt: Treat, on
 X, opens the same panel for them, within about 4 metres. Torn cloth and
 setting a bone take no item. A bandage, a splint, a poultice or a
 remedy comes out of your pack only when it helps a wound.
+The panel and each line about tending name a friend and call anybody else
+Stranger, each side as its own reader knows the other
+([#10881](https://github.com/ThornswoodRP/Thornswood/issues/10881)).
 
 | Item | Asks for | Bench | Made by |
 | --- | --- | --- | --- |

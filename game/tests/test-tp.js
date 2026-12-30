@@ -246,8 +246,10 @@ if (api && NAME && BYDOOR) {
       const words = String(NAME[k]).toLowerCase().split(/[^a-z0-9]+/);
       words.forEach(function (w) { if (w.length >= 6) { counts[w] = (counts[w] || 0) + 1; } });
     }
+    // A word in the name of a place /tp keeps by hand (Forgotten Vale) finds that place first.
+    const byHand = Object.keys(api.places()).join(' ');
     for (const w in counts) {
-      if (counts[w] === 1) {
+      if (counts[w] === 1 && byHand.indexOf(w) === -1) {
         uniqueWord = w;
         for (const k in NAME) {
           if (String(NAME[k]).toLowerCase().indexOf(w) !== -1) { expect = asked(k); break; }

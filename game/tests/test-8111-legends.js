@@ -32,6 +32,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -85,6 +86,7 @@ function box(priv) {
   };
   const props = {}, said = [], logs = [];
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: priv }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -127,8 +129,8 @@ function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'legends-')); }
   yes('A: the last one down clears the place (the switched-off one is not standing)', place === 'Labyrinthian');
   const a = w.props[A] && w.props[A][L.LEGEND_PROPERTY], b = w.props[B] && w.props[B][L.LEGEND_PROPERTY];
   yes('A: the person in the hall is its champion with renown',
-    !!a && a.titles.length === 1 && a.titles[0].place === 'Labyrinthian' && a.renown === L.RENOWN_PER_LEGEND);
-  yes('A: and the one down in the crypt is too', !!b && b.titles.length === 1 && b.renown === 1);
+    !!a && a.titles.length === 1 && a.titles[0].place === 'Labyrinthian' && L.fameOf(A) === 'Champion of Labyrinthian. Renown ' + L.RENOWN_PER_LEGEND);
+  yes('A: and the one down in the crypt is too', !!b && b.titles.length === 1 && L.fameOf(B) === 'Champion of Labyrinthian. Renown 1');
   yes('A: nobody outside the place is', !(w.props[C] && w.props[C][L.LEGEND_PROPERTY]) && !(w.props[D] && w.props[D][L.LEGEND_PROPERTY]));
   // Everybody in the world also hears of it (#8112, test-8112-legend-world.js): these are the champions' own lines.
   const own = () => w.said.filter(s => /^[^:]+ is cleared\. You are Champion of /.test(s.line));
@@ -172,6 +174,28 @@ function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'legends-')); }
     w.logs.some(l => /not readable/.test(l)) && fs.readFileSync(path.join(priv, 'legends.json'), 'utf8') === '{not json');
 }
 
+{
+  // Renown for other deeds, and the timeline's lines about a thing there is one of.
+  const priv = tmp();
+  const w = box(priv);
+  let L = w.load();
+  yes('A: a deed gives renown without a title', L.addRenown(C, 2) === 2 && L.fameOf(C) === 'Renown 2' && L.addRenown(C, 0) === 0);
+  w.kill(0x11); w.kill(0x12); w.kill(0x13);
+  yes('A: and adds to what a Legend gave', L.addRenown(A, 2) === 2 + L.RENOWN_PER_LEGEND && L.fameOf(A) === 'Champion of Labyrinthian. Renown 3');
+  w.props[B][L.LEGEND_PROPERTY].renown = 9;
+  L = w.load();
+  w.g.__thornswoodLegends = L;
+  yes('A: renown is counted from the titles and the deeds, never from a kept sum', L.addRenown(B, 1) === 2);
+  w.said.length = 0;
+  yes('A: a lost thing and a relic brought back are lines on the timeline',
+    L.note({ what: 'lost', item: 'Wuuthrad', place: "Ysgramor's Tomb" }) && L.note({ what: 'returned', item: 'Wuuthrad', place: "Ysgramor's Tomb", faction: 'Companions' }));
+  yes('A: everybody is told', w.said.filter(s => s.id === D).map(s => s.line).join('|') ===
+    "Word spreads: Wuuthrad is lost again. It was first found in Ysgramor's Tomb.|Word spreads: Wuuthrad was brought back to the Companions.");
+  yes('A: a line without its thing is refused', !L.note({ what: 'lost', place: 'x' }) && !L.note({ what: 'opened', item: 'x', place: 'x' }) && !L.note({ what: 'returned', item: 'x', place: 'x' }));
+  const back = w.load().timeline().slice(-2);
+  yes('A: and both are kept through a restart', back[0].what === 'lost' && back[0].item === 'Wuuthrad' && back[1].faction === 'Companions');
+}
+
 // ===================================================================== B. where it is asked
 const EV = read('game/gamemode/event-handlers.ts');
 const bodyAt = EV.indexOf('bodyLoot.onDeath(actorId, killerId)'), legendAt = EV.indexOf('legends.onDeath(actorId)');
@@ -199,6 +223,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
   yes('D: the social block is where this reads it', !!SOCIAL);
   const store = {};
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return [A, B].filter(x => store[x]);
@@ -276,7 +301,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
     while ((m = re.exec(text))) { sets.push(f); }
   });
   yes('F: only legends.ts sets the property, so what is held stays right (' + sets.join(', ') + ')',
-    sets.length === 1 && sets[0] === 'legends.ts');
+    sets.length > 0 && sets.every(function (f) { return f === 'legends.ts'; }));
 }
 
 done();

@@ -928,34 +928,46 @@
       if (sound.state === 'suspended') sound.resume().catch(failed);
     } catch (e) { failed(e); }
   }
+  function passTurn() {
+    if (turnPassed) return;
+    turnOff();
+    elPlace.textContent = 'Your turn passed';
+    elWhy.textContent = 'Back at the end';
+    turnPassed = true;
+    tell('line: turn passed');
+  }
   /* Their turn: Join now, with the seconds the server holds the seat. */
   function turn(secs) {
     clearEta();
-    var until = Date.now() + Math.max(0, Number(secs) || 60) * 1000;
+    var now = Date.now();
+    // A fresh grant can arrive before a busy page ticks the old one away.
+    if (turnUntil && now >= turnUntil) passTurn();
+    // Older servers omitted secs. Zero is an expired hold, including when
+    // the menu asks again just before the server releases it (#11190).
+    if (turnPassed && secs === undefined) return;
+    var seconds = secs === undefined ? 60 : Number(secs);
+    if (!(seconds > 0) || !isFinite(seconds)) { passTurn(); return; }
+    var until = now + seconds * 1000;
     var first = !turnUntil;
     if (!turnUntil || until < turnUntil) turnUntil = until;   // the server's clock wins
+    turnPassed = false;
     root.className = 'waiting turn';
+    if (first) tell('line: our turn');
     // The one thing to do now has the keyboard, so Enter joins (#4475).
     if (first && elTurn) { elTurn.focus(); chime(); }
     elPlace.textContent = 'It is your turn';
     elBar.style.width = '100%';
     function tick() {
       var left = Math.ceil((turnUntil - Date.now()) / 1000);
-      if (left <= 0) {
-        turnOff();
-        elPlace.textContent = 'Your turn passed';
-        elWhy.textContent = 'Back at the end';
-        turnPassed = true;
-        tell('line: turn passed');
-        return;
-      }
+      if (left <= 0) { passTurn(); return; }
       elWhy.textContent = 'Seat held ' + left + ' s';
     }
     tick();
-    if (!turnTimer) turnTimer = setInterval(tick, 1000);
+    if (turnUntil && !turnTimer) turnTimer = setInterval(tick, 1000);
   }
   if (elTurn) elTurn.addEventListener('click', function () {
     if (!turnUntil) return;
+    if (Date.now() >= turnUntil) { passTurn(); return; }
     turnOff();
     tell('line: joined on our turn');
     go();
@@ -1009,7 +1021,7 @@
   /* The server's word, over the relay: a place, or that it is their turn. */
   function onRelay(msg) {
     if (!msg || msg.t !== 'line' || !waiting || cleared) return;
-    if (msg.go) { if (!turnUntil) tell('line: our turn'); turn(msg.secs); return; }
+    if (msg.go) { turn(msg.secs); return; }
     lineSays(msg);
   }
   /*

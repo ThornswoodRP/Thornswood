@@ -13,6 +13,13 @@
   on 12 Oct (run 38204529995) the runner was 93 checks in, every one passing,
   when 300 s ran out and it was killed (#1273). nightly.yml reads this line.
 
+  FOUR HARNESSES, ONE FILE. This one runs the refusals and the site;
+  test-deploy-voice-swaps.ps1, test-deploy-bot-swaps.ps1 and
+  test-deploy-gamemode-swaps.ps1 call it for the others, each on a clock of
+  its own. The voice cases ran here until 29 Dec 2026: with them it took 375
+  to 498 s on GitHub's Windows runners and was killed at 600 s on a slow one,
+  every check passing, which stopped a merge that had nothing to do with it.
+
   WHY THIS EXISTS. Issue #446. Measured on 28 September: Deploy-DevGamemode
   stopped the dev server and then copied over it; Deploy-Docs, Install-Voice and
   Install-Bot copied over the running site, voice service and bot and then
@@ -70,7 +77,7 @@
   Connects to nothing but 127.0.0.1.
 #>
 [CmdletBinding()]
-param([ValidateSet('SiteVoice', 'Bot', 'Game')] [string]$Part = 'SiteVoice')
+param([ValidateSet('Site', 'Voice', 'Bot', 'Game')] [string]$Part = 'Site')
 # Scripts this runs whole go to a stand-in box, so the freshness guard lets them be (#2118).
 $env:THORNSWOOD_HARNESS = '1'
 
@@ -530,8 +537,17 @@ const http = require('http'), fs = require('fs');
 const BUILD = '@@V@@';
 if (BUILD.indexOf('will-not-start') >= 0) { console.error('this voice will not start'); process.exitCode = 1; return; }
 const port = Number(process.env.THORNSWOOD_VOICE_PORT);
+// An open port alone must not make the new service pass. Make the first
+// health read on the replacement say that the build is not ready yet.
+let warming = BUILD === 'voice-v2';
 const voice = http.createServer(function (q, r) {
-  if (q.url === '/health') { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ build: BUILD, bind: process.env.THORNSWOOD_VOICE_BIND, auth: process.env.THORNSWOOD_VOICE_AUTH, chatRange: 0, turn: '' })); return; }
+  if (q.url === '/health') {
+    const build = warming ? 'starting' : BUILD;
+    warming = false;
+    r.writeHead(200, { 'content-type': 'application/json' });
+    r.end(JSON.stringify({ build, bind: process.env.THORNSWOOD_VOICE_BIND, auth: process.env.THORNSWOOD_VOICE_AUTH, chatRange: 0, turn: '' }));
+    return;
+  }
   // /token as the real service answers a ticket nobody holds (#4467): 403
   // ticket when it has a site to ask, 503 when it has none.
   if (q.method === 'POST' && q.url === '/token') {
@@ -671,7 +687,7 @@ try {
         }
         Save-ThornswoodLaidBuild -Repo $repo -Server dev -Commit $head -Key $key -From 'the harness' -Files $files
     }
-if ($Part -eq 'SiteVoice') {
+if ($Part -eq 'Site') {
     $refusals = @(
         @{ Name = 'Deploy-Docs.ps1'; File = 'site/public/home.html'; How = 'changed'
            Args = $docs.Clone() },
@@ -832,11 +848,15 @@ if ($Part -eq 'SiteVoice') {
         ((@(Kept $docsRoot '.prev-*').Count) -eq $prevBefore) -and ((Live $docsRoot) -eq $live))
     if ($script:fail -gt $failed) { Show }
 
+} elseif ($Part -eq 'Voice') {
     # ==================================================== the voice service
     $voiceRoot = Join-Path $box 'Thornswood-Voice'
     $voicePort = PickPort
+    # Exercise the installer's own readiness deadline on start and on
+    # rollback. A shorter test-only deadline rolled back a good build on
+    # a busy Windows worker before it could answer (#10886).
     $voice = @{ VpsHost = '127.0.0.1'; VpsUser = 'nobody'; Root = $voiceRoot; Port = $voicePort; Site = 'https://thornswood.invalid'; Bind = '0.0.0.0'
-                ChatRange = 'off'; TurnUrl = ''; TaskName = ($TaskPrefix + ' Voice'); NoPause = $true; Wait = 10 }
+                ChatRange = 'off'; TurnUrl = ''; TaskName = ($TaskPrefix + ' Voice'); NoPause = $true }
     function Build { $h = Http $voicePort '/health'; if ($h) { try { return [string]($h | ConvertFrom-Json).build } catch { } }; return '' }
 
     Voice 'voice-v1'
@@ -849,6 +869,8 @@ if ($Part -eq 'SiteVoice') {
     $r = Deploy 'Install-Voice.ps1' $voice.Clone()
     $failed = $script:fail
     Yes 'Install-Voice: a good install is SWAP OK and the new build answers' ($r.Ok -and $r.Said -match 'SWAP OK' -and (WaitFor { (Build) -eq 'voice-v2' }))
+    Yes '  the installer waited for voice-v2 before it reported success' (
+        $r.Said -match "PASS: voice is up on $voicePort running voice-v2\b")
     $prev = @(Kept $voiceRoot '.prev-*')
     Yes '  and the old voice-server.js is kept in .prev' ($prev.Count -eq 1 -and (Get (Join-Path $prev[0] 'voice-server.js')) -match 'voice-v1')
     if ($script:fail -gt $failed) { Show }

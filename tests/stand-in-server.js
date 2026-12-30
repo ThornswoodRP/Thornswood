@@ -67,13 +67,16 @@
               GetNthSpell, excluding inherited entries. getActorLearnedSpells
               returns the full change form list used by atomic knowledge CAS.
     death     MpActor: onDying, then onDeath, then onRespawn after the delay.
+    quests    PapyrusQuest IsStageDone and SetStage: which stages are done,
+              until putRoomsBack puts the quest back.
     animate   ActionListener: an animation the client sends for its own
               character is kept as lastAnimEvent (OnUpdateAnimation); a
               movement that is not Standing clears it (OnUpdateMovement), and
               so does coming into the world (PartOne::SetUserActor).
     login     ts/systems/thornswoodLogin.ts: mp.onThornswoodLogin({ userId,
               profileId, nonce, proof: null }) at the login; > 0 hands that
-              profile over, 0 refuses, anything else waits for the proof.
+              profile over, 0 refuses. When it waits, the client answers once
+              on the same connection before the actor enters onlinePlayers.
     mp        cpp/addon/ScampServer.cpp: the methods the server object has,
               from the one list in stand-in-engine.js (#9753). A method it
               does not have is not there here either, so calling one throws
@@ -105,6 +108,7 @@ const crypto = require('crypto');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('./stand-in-engine');
+const { mintPass, passLoginKey, loginMac } = require('../scripts/bot/bot.js');
 
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -267,12 +271,18 @@ function slots(order) {
   });
 }
 
+// The clock a world starts at when it names none: a Monday.
+const STARTS_AT = Date.UTC(2026, 9, 26, 12, 0, 0);
+
 /*
   A world. opts:
     name      what the harness is, for the temp folder
     start     the clock at the start, ms since 1970 (default 26 Oct 2026, noon)
     settings  more server-settings.json
     files     { 'private/property.json': object or text } written before boot
+    omens     true: the holds draw their omens of the week by chance, as the
+              server does. Otherwise they have drawn for the week the world
+              starts in, and none is there (drawnOmens below)
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
     before    code run in front of the gamemode, in its scope: what a harness
@@ -313,7 +323,7 @@ function world(opts) {
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
   const files = Object.assign({ 'private/door.json': Object.assign({ passKey: PASS_KEY }, opts.site ? { site: 'https://site.invalid', key: 'door-key' } : {}) },
-    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
+    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.omens ? {} : drawnOmens(opts.start || STARTS_AT), opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
     fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -323,16 +333,19 @@ function world(opts) {
     The gamemode's tables (#5191, #5427): the server reads them from
     <root>\gamemode-tables as it loads, the folder Swap.ps1 moves in beside
     gamemode.js, so the stand-in's root has the same folder, copied from the
-    one beside the gamemode it runs.
+    one beside the gamemode it runs. The files themselves, also when that
+    folder is a junction to the repository's own: copied as a link, a harness's
+    tables below would be written into the repository, and Windows refuses the
+    link to an ordinary account (EPERM).
   */
-  fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true, dereference: true });
   for (const t in (opts.tables || {})) {
     require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
   }
   process.chdir(dir);
 
   const SLOTS = slots(LOAD_ORDER);
-  let clock = opts.start || Date.UTC(2026, 9, 26, 12, 0, 0);
+  let clock = opts.start || STARTS_AT;
   class FakeDate extends Date {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
     static now() { return clock; }
@@ -639,6 +652,7 @@ function world(opts) {
   let madeNeighbors = new Set();
   let online = [];               // actor ids, by user id order
   let users = new Map();         // actor -> user id
+  const loggingIn = new Set();  // connected, no actor handed over yet
   let observations = new Map(); // the native observation lease, per observing actor
   let nextUser = 0;
   let nextPlaced = 0xff100000;
@@ -946,7 +960,12 @@ function world(opts) {
           row.hitMods = out;
           return;
         }
-        case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
+        // IsOpenBinding::Set -> MpObjectReference::SetOpen.
+        case 'isOpen':
+          if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+          row.isOpen = v;
+          return;
+        case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
           throw new Error('Property \'' + k + '\' is read-only');
         case 'percentages': {
           // PercentagesBinding::Set -> MpActor::NetSetPercentages: a write that
@@ -1082,8 +1101,23 @@ function world(opts) {
       actorRow(id).serverControlled = on;
     },
     setNpcDifficultyTier: function (id, tier) {
-      if (!Number.isInteger(tier) || tier < 0 || tier > 4) { throw new Error('tier must be an integer from 0 to 4'); }
+      if (!Number.isInteger(tier) || tier < 0 || tier > 5) { throw new Error('tier must be an integer from 0 to 5'); }
       actorRow(id).difficultyTier = tier;
+    },
+    // MpActor::SetNpcCombatStats: a server owned NPC's only, null for its own.
+    setNpcCombatStats: function (id, json) {
+      const row = actorRow(id);
+      if (!row.serverControlled || row.profileId >= 0) { throw new Error('Combat stats require a server owned NPC'); }
+      const stats = json === null || json === undefined ? null : JSON.parse(json);
+      for (const k of ['healthMultiplier', 'damageMultiplier']) {
+        if (stats && stats[k] !== undefined && !(stats[k] >= 0.1 && stats[k] <= 100)) { throw new Error(k + ' must be 0.1 to 100'); }
+      }
+      row.npcCombatStats = stats;
+    },
+    // MpActor::SetRisen (Thornswood #10494).
+    setRisen: function (id, on) {
+      if (typeof on !== 'boolean') { throw new Error('risen must be boolean'); }
+      actorRow(id).risen = on;
     },
     // MpActor::UpdateServerMovement: no faster than the NPC's run (#7312);
     // above its walk the games are sent a run.
@@ -1259,7 +1293,7 @@ function world(opts) {
     getUserByActor: function (a) { return users.has(a >>> 0) && online.indexOf(a >>> 0) >= 0 ? users.get(a >>> 0) : -1; },
     getUserActor: function (u) { for (const [a, uu] of users) { if (uu === u && online.indexOf(a) >= 0) { return a; } } return 0; },
     getUserGuid: function (u) { return 'guid-' + u; },
-    isConnected: function (u) { return impl.getUserActor(u) !== 0; },
+    isConnected: function (u) { return loggingIn.has(u) || impl.getUserActor(u) !== 0; },
     getActorsByProfileId: function (pid) {
       const out = [];
       for (const [id, row] of store) { if (row.type === 'NPC_' && row.profileId === pid) { out.push(id); } }
@@ -1286,6 +1320,14 @@ function world(opts) {
         if (r && r.type !== 'NPC_' && r.worldOrCellDesc === cell && out.indexOf(rid) < 0) { out.push(rid); }
       }
       return out;
+    },
+    // WorldState::PutRoomsBack refuses while somebody is near. It keeps the rooms asked for: no script runs here.
+    putRoomsBack: function (rooms, quests) {
+      const near = online.find(function (a) { const r = store.get(a); return r && rooms.indexOf(String(r.worldOrCellDesc).toLowerCase()) >= 0; });
+      if (near) { throw new Error('Somebody is near ' + near.toString(16) + ', so its room is not put back'); }
+      saw(0, 'putRoomsBack', '', rooms.slice());
+      (quests || []).forEach(function (q) { saw(0, 'questPutBack', '', q); delete stagesDone[w.idOf(q)]; });
+      return rooms.length;
     },
     setRaceMenuOpen: function (a, open) { saw(a >>> 0, 'raceMenu', '', !!open); },
     sendCustomPacket: function (u, text) { saw(impl.getUserActor(u), 'packet', '', String(text)); },
@@ -1330,13 +1372,18 @@ function world(opts) {
     getLocalizedString: function (s) { return String(s); }
   };
 
+  const stagesDone = {};   // a quest's stages that are done, by its id: { stage: true }
   function selfId(self) { return self && self.desc !== undefined ? w.idOf(self.desc) : 0; }
   function papyrus(kind, cls, fn, self, args) {
     const key = kind + ' ' + cls + '.' + fn;
     if (key === 'global Debug.Notification') { w.notified.push(String(args[0])); return undefined; }
     const id = selfId(self);
     const row = store.get(id);
+    // A quest's stages, which putRoomsBack takes back with it (PapyrusQuest.cpp).
+    if (key === 'method Quest.IsStageDone') { return !!(stagesDone[id] || {})[args[0]]; }
+    if (key === 'method Quest.SetStage') { (stagesDone[id] = stagesDone[id] || {})[args[0]] = true; return true; }
     if (kind === 'method' && cls === 'ObjectReference' && row) {
+      // The press alone, which nothing here answers: no script runs.
       switch (fn) {
         case 'SetAngle': row.angle = [Number(args[0]), Number(args[1]), Number(args[2])]; return undefined;
         case 'SetPosition': row.pos = [Number(args[0]), Number(args[1]), Number(args[2])]; return undefined;
@@ -1349,9 +1396,14 @@ function world(opts) {
         }
         // MpObjectReference::SetDisplayName keeps the name on the change form, and every listener is told.
         case 'SetDisplayName': row.displayName = String(args[0]); saw(id, 'set', 'displayName', String(args[0])); return undefined;
+        // MpObjectReference::GetLockLevel and SetLockLevel: one level for both halves of a load door.
+        case 'GetLockLevel': return Number(row.lockLevel) || 0;
+        case 'SetLockLevel': row.lockLevel = Number(args[0]); if (row.teleport && store.has(row.teleport.door >>> 0)) { store.get(row.teleport.door >>> 0).lockLevel = row.lockLevel; } return undefined;
         case 'Disable': row.isDisabled = true; return undefined;
         case 'Enable': row.isDisabled = false; return undefined;
         case 'Delete': store.delete(id); return undefined;
+        // PapyrusObjectReference::Activate presses it for that actor, through onActivate again.
+        case 'Activate': saw(id, 'pressedByScript', '', selfId(args[0])); w.activate(id, selfId(args[0])); return undefined;
         case 'GetPositionX': return row.pos[0];
         case 'GetPositionY': return row.pos[1];
         case 'GetPositionZ': return row.pos[2];
@@ -1449,8 +1501,10 @@ function world(opts) {
     if (h.end) { h.end(); }
   }
   function fakeHttp() {
-    function request(o, cb) {
+    // request(options, cb), and request(url, options, cb), whose options say the method.
+    function request(o, cb, last) {
       if (typeof o === 'string') { o = new URL(o); }
+      if (typeof last === 'function') { o = { hostname: o.hostname, path: o.pathname + o.search, method: (cb || {}).method }; cb = last; }
       let failed = null;
       const r = {
         on: function (ev, fn) { if (ev === 'error') { failed = fn; } return r; }, setTimeout: function () { return r; }, destroy: function () { }, write: function () { },
@@ -1557,7 +1611,11 @@ function world(opts) {
       queue.push(t);
       return t;
     }
-    function clear(t) { timers.delete(t); }
+    function clear(t) {
+      // Like Node, drop the callback now. The queue can keep its slot for
+      // hours of simulated time, long past the reload that cancelled it.
+      if (timers.delete(t)) t.fn = null;
+    }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
     // Give the gamemode its own ordinary global object. Over the two
     // days of #7738 the same timers read globals millions of times. Going
@@ -1722,8 +1780,18 @@ function world(opts) {
     let handed = row.profileId;
     if (typeof hook === 'function') {
       let r;
-      try { r = hook({ userId: user, profileId: row.profileId, nonce: 'n' + user + '-' + clock, proof: null }); }
+      const nonce = crypto.randomBytes(24).toString('base64url');
+      loggingIn.add(user);
+      try {
+        r = hook({ userId: user, profileId: row.profileId, nonce, proof: null });
+        if (r === -1) {
+          const pass = passFor(row.profileId);
+          const mac = loginMac(passLoginKey(PASS_KEY, pass), nonce);
+          r = hook({ userId: user, profileId: row.profileId, nonce, proof: { pass, mac } });
+        }
+      }
       catch (e) { fault('onThornswoodLogin threw: ' + e.message); return false; }
+      finally { loggingIn.delete(user); }
       if (!(typeof r === 'number' && r > 0)) { saw(actorId, 'login', 'not handed over', r); return false; }
       handed = r;
     }
@@ -1765,15 +1833,15 @@ function world(opts) {
   const engineTimers = [];
   const SAVE_EVERY = 100;
   let saveAt = clock + SAVE_EVERY;
-  function b64u(b) { return Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function passFor(pid) {
+    let server = 'main';
+    try { server = String(JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')).thornswoodServer || '').trim().toLowerCase() || 'main'; } catch (e) { }
+    return mintPass(PASS_KEY, { p: pid, s: server, v: '9.9.9', d: 'discord-' + pid, i: clock, x: clock + 600000 });
+  }
   function sendPass(actorId) {
     const row = store.get(actorId >>> 0);
     if (!row || !row.profileId) { return; }
-    let server = 'main';
-    try { server = String(JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')).thornswoodServer || '').trim().toLowerCase() || 'main'; } catch (e) { }
-    const body = b64u(JSON.stringify({ p: row.profileId, s: server, v: '9.9.9', d: 'discord-' + row.profileId, i: clock, x: clock + 600000 }));
-    const mac = b64u(crypto.createHmac('sha256', PASS_KEY).update('jp1.' + body).digest());
-    waiting.push({ profileId: row.profileId, text: '/joinpass jp1.' + body + '.' + mac, proven: true });
+    waiting.push({ profileId: row.profileId, text: '/joinpass ' + passFor(row.profileId), proven: true });
   }
   /*
     The idle prompt's watcher (thornswood-afk.js): while somebody is at the
@@ -1804,6 +1872,11 @@ function world(opts) {
   w.heard = function (actorId) {
     const pid = store.get(actorId >>> 0).profileId;
     return w.said.filter(function (s) { return s.profileId === pid && s.channel !== 'loot'; }).map(function (s) { return s.text; });
+  };
+  /* The last thing somebody of a world event said that they heard (POST /speak): { name, lines, actor }, or null. */
+  w.spokenTo = function (actorId) {
+    const pid = store.get(actorId >>> 0).profileId;
+    return w.toVoice.filter(function (s) { return s.path === '/speak' && s.body.to.indexOf(pid) >= 0; }).map(function (s) { return s.body; }).pop() || null;
   };
   w.heardSince = function (actorId, n) { return w.heard(actorId).slice(n); };
 
@@ -2229,6 +2302,20 @@ function alphaLedgerFiles() {
       require('../game/data/merchant-roster.json'), require('../game/data/npc-population.json'));
   }
   return { 'private/merchant-ledger.json': ledgerCache, 'private/merchant-ledger.initialized': '1' };
+}
+/*
+  The omens' file once every hold has drawn for the week of this moment
+  (dungeon-omens.ts). Which dungeon gets an omen, and which one, is chance: a
+  second of every enemy, or of the boss, keeps a dungeon from being cleared
+  until they fall too, so a harness that clears one passed or failed by the
+  draw (#11103). test-dungeon-omens.js draws, and holds what each omen does.
+*/
+function drawnOmens(start) {
+  const week = Math.floor((start - Date.UTC(1970, 0, 4, 7)) / (7 * 24 * 3600000)), drawn = {};
+  require('../game/data/dungeon-tiers.json').places.forEach(function (p) {
+    drawn[p.hold.replace(/^the /, 'The ')] = { week: week, key: '' };
+  });
+  return { 'private/dungeon-omens.json': { version: 1, omens: {}, drawn: drawn } };
 }
 let catalogueCache = null;
 function npcCatalogue() {

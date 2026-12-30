@@ -500,7 +500,7 @@
     var W = g.__thornswoodProperty;
     if (!W || !W.holderOf) { return null; }
     // Who may sleep in each place you hold tonight, with a Stop beside each
-    // name (#1603). See guestsOf in the beds, in the property block.
+    // name (#1603), as you know them (#10904). See guestsOf in the beds, in the property block.
     var B = g.__thornswoodBeds;
     var rows = [], seen = {};
     try {
@@ -525,7 +525,7 @@
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
                     upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
                     keyed: W.holdsKey(actorId, b), b: b,
-                    sleep: (B && B.guestsOf) ? B.guestsOf(b) : [] });
+                    sleep: (B && B.guestsOf) ? B.guestsOf(b, actorId) : [] });
       }
       // And the farm, one a person: ground with no building on it, which is
       // the farming block's own claim (#1637). See farmOf there.
@@ -726,9 +726,13 @@
   }
 
   /* The College page in the Esc menu (#1387): what a semester hands this character and when the next one opens. */
-  function collegeView(s) {
+  function collegeView(actorId, s) {
     var co = g.__thornswoodCollege;
-    return (co && co.view) ? co.view(s) : null;
+    var v = (co && co.view) ? co.view(s) : null;
+    // The lessons they may see, and could open where they stand (#10543).
+    var lessons = g.__thornswoodLessons;
+    if (v && actorId && lessons) { v.lessons = lessons.viewFor(actorId, s); }
+    return v;
   }
 
   /*
@@ -944,7 +948,7 @@
       spellPoints: P.spellPoints(s),
       spellFrom: s.spellFrom || {},
       // The College page: absent for somebody magic is not open to.
-      college: collegeView(s),
+      college: collegeView(actorId, s),
       // Rank and progress per key. See workView.
       work: workView(s),
       home: s.home || null,
@@ -1338,9 +1342,6 @@
       s = active.state;
     }
     s.v = 1;
-    // A class, a profession, a half or a school once placed points of its own
-    // and kept a record of them (placed). Nothing places points now (Patrick,
-    // 17 and 23 Dec 2026); settleEveryone below takes them back once.
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // A pre-upgrade merchant purchase may still be waiting for its credit.
@@ -1538,6 +1539,8 @@
       // like valueAdds, so it is written with every write too.
       try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
       catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
+      // And Quiet Casting, which every game near has to know of (skill-perks.ts).
+      if (g.__thornswoodPerks) { g.__thornswoodPerks.tellQuiet(actorId, s); }
     }
     return s;
   }
@@ -2653,24 +2656,18 @@
       */
       if (what === 'firststeps') {
         var FSH = g.__thornswoodFirstSteps;
-        var hid = false;
         var firstAction = String(parts[2] || '').toLowerCase();
         try {
-          if (FSH && firstAction === 'hide' && FSH.hide) hid = FSH.hide(actorId);
-          if (FSH && firstAction === 'show' && FSH.show) hid = FSH.show(actorId);
+          if (FSH && firstAction === 'hide' && FSH.hide) FSH.hide(actorId);
+          if (FSH && firstAction === 'show' && FSH.show) FSH.show(actorId);
         }
-        catch (eHide) { hid = false; clog('first steps threw at put away:', eHide); }
+        catch (eHide) { clog('first steps threw at put away:', eHide); }
         writeState(actorId, s, true);
-        if (hid) { toProfile(profileId, firstAction === 'show' ? 'First steps are available again.' : 'Put away. The first steps are off your panel.'); }
         return true;
       }
       if (what === 'later') {
-        var pushed = false;
-        try { pushed = !!(chargen && chargen.remindLater && chargen.remindLater(actorId)); }
-        catch (e) { pushed = false; }
-        toProfile(profileId, pushed
-          ? 'Closed. Press Escape when you want it back; nothing has been chosen.'
-          : 'Closed. Press Escape to open it again.');
+        try { if (chargen && chargen.remindLater) { chargen.remindLater(actorId); } }
+        catch (e) { clog('could not put creation off:', e); }
         return true;
       }
       /*
@@ -2694,6 +2691,19 @@
         if (s.note) { s.note = null; writeState(actorId, s, true); }
         toProfile(profileId, used.line);
         clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
+        return true;
+      }
+      /*
+        Teach a spell (#10541), and the lessons of a master (#10543): each
+        answers with its own line and writes what it changes itself.
+      */
+      if (what === 'teach' || what === 'lesson') {
+        var MAG = what === 'teach' ? g.__thornswoodMagicForOthers : g.__thornswoodLessons;
+        var answered = MAG ? MAG.pick(actorId, parts.slice(2)) : { ok: false, why: 'the College is not running on this server right now' };
+        var after = stateOf(actorId);
+        after.note = answered.ok ? null : { text: answered.why, at: Date.now(), about: what };
+        writeState(actorId, after, true);
+        toProfile(profileId, answered.ok ? answered.line : 'No: ' + answered.why + '.');
         return true;
       }
       if (what === 'changeclass' || what === 'changeprofession') {
@@ -2996,7 +3006,6 @@
 
     if (spellPicked) {
       grantSpell(actorId, spellPicked, true);
-      toProfile(profileId, 'You learn ' + spellPicked + '.');
       // The hours a spell is worth in its school can be the ones that reach
       // a threshold, and a rank reached is something a person is told.
       var climbed = raiseLines(actorId, r);
@@ -3014,10 +3023,6 @@
       } catch (eStaff) {
         clog('could not put staff spell', staffPicked.desc, 'on', actorId.toString(16), eStaff);
       }
-      var left = P.staffPoints(st);
-      toProfile(profileId, 'You unlock ' + staffPicked.name + ' for staves, and you can bind it into a staff ' +
-                'at a staff enchanter now. ' + (left ? left + ' staff spell point' + (left === 1 ? '' : 's') + ' left.'
-                                                      : 'No staff spell points left; more come with every Bladebinder rank.'));
     }
 
     // The home is the one pick that ends creation. Class and profession may
@@ -3130,73 +3135,6 @@
     }
     return writeState(actorId, stateOf(actorId));
   }
-
-  /*
-    THE STARTING POINTS SETTLED, ONCE, AT SERVER START (Patrick, page answer
-    B on q-placed-points-main, 23 Dec 2026). P.settleStartingPoints says what
-    is taken back and given. The world has every saved character in memory
-    before the gamemode runs (PartOne::AttachSaveStorage reads them all), so
-    every one is settled here, the offline ones too: the profiles in this
-    server's character register and in the site's allowed list, each looked
-    up. Each changed character gets a notice in its Inbox, waiting for them.
-    A character is marked settled, so a restart or a reload does nothing
-    twice. ONE RELEASE ONLY: the release after Main has run it takes this and
-    P.settleStartingPoints out.
-  */
-  function settledNotice(r) {
-    var points = Number(r.state.points) || 0, words = [];
-    if (r.took) {
-      words.push('Everybody now starts with the same 5 skill points to place, so the ' + r.took +
-        (r.took === 1 ? ' point' : ' points') + ' your profession, half or class placed in your skill tree ' + (r.took === 1 ? 'was' : 'were') + ' taken back.');
-    }
-    if (r.gave) words.push((r.took ? 'You have been given the 5 starting points too.' : 'Everybody now starts with 5 skill points to place, and you have been given yours.'));
-    if (r.unfilled.length) {
-      words.push((r.unfilled.length === 1 ? r.unfilled[0] + ' is' : r.unfilled.join(' and ') + ' are') + ' at 4 now, so ' + (r.unfilled.length === 1 ? 'its perk waits' : 'their perks wait') + ' until you fill ' + (r.unfilled.length === 1 ? 'it' : 'them') + ' again.');
-    }
-    if (points > 0) words.push('You have ' + points + (points === 1 ? ' skill point' : ' skill points') + ' to spend on the Skill tree: Esc, then You, then Skill tree.');
-    return { id: 'starting-points', at: Date.now(), title: 'Your skill points', text: words.join(' ') };
-  }
-  function settleEveryone() {
-    if (typeof mp.getActorsByProfileId !== 'function' || !P.settleStartingPoints) return;
-    var fs = null, path = null;
-    try { fs = require('fs'); path = require('path'); } catch (e) { return; }
-    var priv = 'private';
-    try { var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8')); if (cfg && cfg.privDir) priv = String(cfg.privDir); }
-    catch (e) { clog('starting points: server-settings.json unread, so the private folder is', priv + ':', e && e.message); }
-    var pids = {};
-    try {
-      var book = JSON.parse(fs.readFileSync(path.join(priv, 'characters.json'), 'utf8').replace(/^\uFEFF/, ''));
-      Object.keys((book && book.who) || {}).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
-    } catch (e) { clog('starting points: no character register to read:', e && e.message); }
-    try {
-      var allowed = JSON.parse(fs.readFileSync(path.join(priv, 'allowed.json'), 'utf8').replace(/^\uFEFF/, ''));
-      ((allowed && allowed.profiles) || []).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
-    } catch (e) { clog('starting points: no allowed list to read:', e && e.message); }
-    var settled = 0, told = 0;
-    Object.keys(pids).forEach(function (pid) {
-      var actors = [];
-      try { actors = mp.getActorsByProfileId(Number(pid)) || []; } catch (e) { clog('starting points: the characters of', pid, 'could not be listed:', e); actors = []; }
-      actors.forEach(function (actorId) {
-        var s = readState(actorId);
-        if (!s) return;
-        var chargen = null;
-        try { chargen = mp.get(actorId, 'thornswoodChargen'); } catch (e) { clog('starting points: no creation record for', actorId.toString(16) + ':', e); chargen = null; }
-        var creating = !(chargen && chargen.stage === 'done');
-        var r = P.settleStartingPoints(s, creating);
-        if (!r.ran) return;
-        // Somebody still making their character sees the tree as it is now.
-        if (!creating && (r.took || r.gave)) {
-          r.state.notices = (Array.isArray(r.state.notices) ? r.state.notices : []).filter(function (n) { return n && n.id !== 'starting-points'; });
-          r.state.notices.push(settledNotice(r));
-          told++;
-        }
-        try { mp.set(actorId, CHAR_PROPERTY, r.state); settled++; }
-        catch (e) { clog('starting points: could not settle', actorId.toString(16) + ':', e); }
-      });
-    });
-    clog('starting points: settled ' + settled + ' character(s), ' + told + ' told in their Inbox');
-  }
-  settleEveryone();
 
   /*
     A notice in a character's Inbox, in the world or not, waiting until they

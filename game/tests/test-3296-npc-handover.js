@@ -280,7 +280,7 @@ console.log('PASS held and searching NPCs carry on, and their searches start aga
     require, setTimeout, clearTimeout, Date, serverRunId: () => 'run', removeSpawned() {}, mintedEntry: () => false,
     __filename: GAMEMODE, log: line => logs.push(line),
     mp: standInEngine({getServerSettings: () => ({thornswoodServer:'dev', loadOrder:['Skyrim.esm']}), prepareNpcLoad() {}, setAttackTimings() {}}),
-    ATTACK_TIMINGS: {},
+    ATTACK_TIMINGS: {}, __thornswoodNpcFight: {options: {}},
     NPC_POPULATION_DATA: {plugins:['Skyrim.esm'], keep:[['1:Skyrim.esm','a:Skyrim.esm',0,0,0,0,'trader']]},
     createPrivateMerchantLedger: () => ({}),
     createNpcMerchantPurses: () => ({shutdown() {}}),
@@ -296,7 +296,8 @@ console.log('PASS held and searching NPCs carry on, and their searches start aga
       return Object.assign({start: () => true, stop() { made1.stopped++; }},
         legacy ? {} : {handover() { made1.handed++; return {key:options.key, mark:'runtime'}; }});
     },
-    MERCHANT_TRADING: {prepareRoles: population => ({population, catalog:{byRef:{}}, roleTables:{}}),
+    STAFF_DATA:{'quest-givers.json':{givers:{}}},
+    MERCHANT_TRADING: {createSalesBook: () => ({release: () => ({counts: {sales: 0}, saved: true})}), prepareRoles: population => ({population, catalog:{byRef:{}}, roleTables:{}}),
       installMerchantTrading: () => ({nativeReady: () => true, start() {}, shutdown() {}})}
   };
   vm.createContext(ctx);

@@ -71,16 +71,16 @@
 //              door and looks at it (/doorlook, as a game asks at the
 //              crosshair), and the line there offers it the cell's lock. It turns
 //              the cell both ways (/lock and /unlock, as the lock key sends
-//              them): each is answered, the law register on disk
-//              (private/law.json) says so, the engine tells its game the
-//              cell's lock (isLocked), and the line follows. It leaves
+//              them): the engine tells its game the cell's lock
+//              (isLocked), the line follows, and then the law register on
+//              disk (private/law.json) says so. It leaves
 //              the cell in the opposite of how it found it (the engine's
 //              word on the cell's lock as it came in), so the restart has
 //              something to keep;
-//   saved      the world on disk holds the character with that name;
-//   restart    the server is asked to stop as the box asks it (stop.json,
-//              #9056), writes every save it holds and ends with 0, and is
-//              started again and loads again;
+//   saved      the server is asked to stop as the box asks it (stop.json,
+//              #9056), writes every save it holds and ends with 0, and the
+//              world on disk holds the character with that name;
+//   restart    it is started again and loads again;
 //   loads back a second bot logs in as the same profile and is sent the same
 //              character: its name, where it stood, and no race menu;
 //   kept       it joins the relay again, is still in the jail, still the
@@ -994,8 +994,8 @@ async function pass(opts) {
       const lineAt = first.inbox.length;
       log('the bot presses Lock');
       relay.say('/lock ' + STABLES.inside.toString(16));
-      const answer = await relay.until(() => relay.said(heardAt).find((t) => t.indexOf('You lock ' + stables.name + '.') === 0),
-        stepMs, 'an answer to /lock over the relay');
+      // A turned lock is not said in the chat (property.ts, SAID IN THE CHAT,
+      // OR SEEN AT THE DOOR): the engine and the line at the door show it.
       // The engine tells the games that have a door's cell when its lock
       // turns (SendLockProperty, to that door's listeners), so a game that
       // has just come out of the stables hears of the outside door it stands
@@ -1004,8 +1004,8 @@ async function pass(opts) {
         stepMs, 'the engine telling its game the stables\' outside door is locked');
       await first.until(() => first.inbox.slice(lineAt).some((x) => { const l = x.message && doorLineOf(x.message, me.idx); return l && l.x === 'unlock'; }),
         stepMs, 'the line at the door offering Unlock');
-      say('keys', true, 'the master key came with the deed; Lock at the inside door was answered (' + answer.slice(0, 80) +
-        '), the engine says the door is locked and it now offers Unlock');
+      say('keys', true, 'the master key came with the deed; Lock was pressed at the inside door' +
+        ', the engine says the door is locked and it now offers Unlock');
     } catch (e) { say('keys', false, e.message + told(heardAt)); return result(); }
 
     // A station: shut to somebody with no trade, open once they have one.
@@ -1076,8 +1076,11 @@ async function pass(opts) {
     heardAt = relay.heard.length;
     try {
       log('the bot takes the office its role gives, ' + JAIL.role);
+      // Taking it is shown on the Office page and not said (#10757). Asked for
+      // again, the server answers that this character holds it already.
       relay.say('/office hold guard ' + JAIL.hold);
-      const held = await relay.until(() => relay.said(heardAt).find((t) => t.indexOf('This character holds ' + JAIL.role + ' now') === 0),
+      relay.say('/office hold guard ' + JAIL.hold);
+      const held = await relay.until(() => relay.said(heardAt).find((t) => t === 'This character holds ' + JAIL.role + ' already.'),
         stepMs, 'an answer to /office hold over the relay');
       await through(first, me.idx, JAIL.outside, JAIL.barracks, 'the barracks\' outside door');
       const downAt = first.inbox.length;
@@ -1096,55 +1099,52 @@ async function pass(opts) {
         throw new Error('the line at the cell door offers ' + JSON.stringify(line.x) + ' at ' + JSON.stringify(line.n) +
                         ', not ' + firstX + ' at the cell, to a guard of the hold');
       }
-      const turn = async (word, answer, on, x) => {
-        const from = relay.heard.length;
+      const turn = async (word, on, x) => {
         const lineAt = first.inbox.length;
         log('the bot presses ' + word.slice(1) + ' at the cell');
         relay.say(word + ' ' + JAIL.cell.toString(16));
-        const a = await relay.until(() => relay.said(from).find((t) => t.indexOf(answer) === 0), stepMs, 'an answer to ' + word + ' over the relay');
-        await first.until(() => cellOn(root, settings) === on, stepMs, 'the law register saying the cell is ' + (on ? 'locked' : 'unlocked'));
         await first.until(() => first.inbox.slice(lineAt).some((m) => m.message && lockOf(m.message, JAIL.cell) === on),
           stepMs, 'the engine telling its game the cell is ' + (on ? 'locked' : 'unlocked'));
         await first.until(() => first.inbox.slice(lineAt).some((m) => { const l = m.message && doorLineOf(m.message, me.idx); return l && l.x === x; }),
           stepMs, 'the line at the cell door offering ' + x);
-        return a;
+        // The register is opened only now, and once. The gamemode saves it and
+        // then draws that line (property.ts, /lock and /unlock at a cell), so the
+        // save is over; Windows refuses to replace a file somebody has open,
+        // and reading it from the press on lost the save it was read for
+        // (#10942).
+        if (cellOn(root, settings) !== on) {
+          throw new Error('the line at the cell door followed, without the law register saying the cell is ' + (on ? 'locked' : 'unlocked'));
+        }
       };
       if (jail.startsLocked) {
-        await turn('/unlock', 'You unlock the cell.', false, 'lock');
-        const locked = await turn('/lock', 'You lock the cell, for everyone.', true, 'unlock');
-        await turn('/unlock', 'You unlock the cell.', false, 'lock');
+        await turn('/unlock', false, 'lock');
+        await turn('/lock', true, 'unlock');
+        await turn('/unlock', false, 'lock');
         say('jail', true, 'it holds ' + JAIL.role + ' (' + held.slice(0, 60) + '), went down into Falkreath Jail, and the cell door ' +
-          'unlocked, locked (' + locked.slice(0, 60) + ') and unlocked again for it, the law register and the line at the door following each');
+          'unlocked, locked and unlocked again for it, the law register and the line at the door following each');
       } else {
-        const locked = await turn('/lock', 'You lock the cell, for everyone.', true, 'unlock');
-        await turn('/unlock', 'You unlock the cell.', false, 'lock');
-        await turn('/lock', 'You lock the cell, for everyone.', true, 'unlock');
+        await turn('/lock', true, 'unlock');
+        await turn('/unlock', false, 'lock');
+        await turn('/lock', true, 'unlock');
         say('jail', true, 'it holds ' + JAIL.role + ' (' + held.slice(0, 60) + '), went down into Falkreath Jail, and the cell door ' +
-          'locked (' + locked.slice(0, 60) + '), unlocked and locked again for it, the law register and the line at the door following each');
+          'locked, unlocked and locked again for it, the law register and the line at the door following each');
       }
     } catch (e) { say('jail', false, e.message + told(heardAt)); return result(); }
     relay.close();
-
-    let form = null;
-    log('waiting for the world on disk to hold ' + name);
-    const end = Date.now() + stepMs;
-    while (Date.now() < end) {
-      form = formOf(root, settings, profileId);
-      if (form && nameIn(form) === name) { break; }
-      await new Promise((r) => setTimeout(r, 200));
-    }
-    if (!say('saved', !!form && nameIn(form) === name, form
-      ? (nameIn(form) === name ? 'the world holds ' + name : 'the world holds the character as "' + nameIn(form) + '", not ' + name)
-      : 'the world holds no character for profile ' + profileId + ' after ' + Math.round(stepMs / 1000) + ' s')) {
-      return result();
-    }
     first.close();
 
+    // The world is read once the server has written every save and ended:
+    // the engine replaces those files too, and a file open here is one it
+    // cannot replace (#10942).
     log('the server is stopped');
     const stopped = await server.stop(stepMs);
     if (stopped) { say('restart', false, stopped); return result(); }
-    // What it was saved as, read once it has ended and written its last.
-    form = formOf(root, settings, profileId) || form;
+    const form = formOf(root, settings, profileId);
+    if (!say('saved', !!form && nameIn(form) === name, form
+      ? (nameIn(form) === name ? 'the world holds ' + name : 'the world holds the character as "' + nameIn(form) + '", not ' + name)
+      : 'the world holds no character for profile ' + profileId)) {
+      return result();
+    }
     server.start();
     log('the server started again; it has ' + Math.round(loadMs / 1000) + ' s to say gamemode.js loaded');
     why = await server.awaitLoad(blob, loadMs);

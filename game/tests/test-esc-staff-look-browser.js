@@ -216,13 +216,24 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
 
   // The dungeons people walk into (#9570)
   go('staff-dungeons');
-  yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4Open34/.test(text()), text().slice(0, 300));
-  yes('a cooldown says what is left of it', /Halted Stream CampWhiterun2Cooldown 1:\d\d/.test(text()), text().slice(0, 400));
+  yes('each dungeon says what it is, how it stands and who is inside', /131 places with a tier/.test(text()) && /Bleak Falls Barrow\s*Falkreath1 to 4OpenOmenTwice as many34/.test(text()), text().slice(0, 300));
+  // The page's clock is held for this, so what it says does not depend on how fast the machine is.
+  var clock = Date.now, held = D.world.dungeons.rows[2].until - 95000;
+  Date.now = function () { return held; };
+  world('dungeons');
+  yes('a cooldown says what is left of it', /Halted Stream CampWhiterun2Cooldown 1:35/.test(text()), text().slice(0, 400));
+  held += 1000; await wait(1100);
+  yes('and counts down', /Halted Stream CampWhiterun2Cooldown 1:34/.test(text()), text().slice(0, 400));
+  Date.now = clock;
   function wire(v) { return encodeURIComponent(JSON.stringify(v)); }
   yes('one whose cooldown is over waits its turn, and the page says how many are active', /PinewatchFalkreath1 to 2Waits its turn/.test(text()) && /Active Now\s*30 of 30/.test(text()), text().slice(-600));
   sends('an empty one goes on its cooldown at once', '/staffworld dungeons cooldown ' + wire('Ironbind Barrow'), function () { inRow('Ironbind Barrow', 'Close Now'); });
   silent('one with people inside says how many first', /Press Again: 3 Inside/, function () { inRow('Bleak Falls Barrow', 'Close Now'); });
   sends('and goes on the second press', '/staffworld dungeons cooldown ' + wire('Bleak Falls Barrow'), function () { inRow('Bleak Falls Barrow', 'Press Again: 3 Inside'); });
+  yes('the omen over a place somebody is in is only read', !box('Omen over Bleak Falls Barrow') && /Bleak Falls Barrow.*Twice as many/.test(all('tr').filter(function (r) { return r.cells[0].textContent === 'Bleak Falls Barrow'; })[0].textContent));
+  yes('an empty place offers the omens that fit it, and says which is this week\'s', offered('Omen over Ironbind Barrow').join() === 'None,Twice as many,No light, this week,Two bosses', offered('Omen over Ironbind Barrow').join());
+  sends('an admin puts another over it', '/staffworld dungeons omen ' + wire(['Ironbind Barrow', 'bosses']), function () { pick('Omen over Ironbind Barrow', 'Two bosses'); });
+  sends('or takes it off', '/staffworld dungeons omen ' + wire(['Ironbind Barrow', '']), function () { pick('Omen over Ironbind Barrow', 'None'); });
   sends('Open Now', '/staffworld dungeons open ' + wire('Halted Stream Camp'), function () { inRow('Halted Stream Camp', 'Open Now'); });
   sends('Teleport goes to its door', '/staffworld dungeons goto ' + wire('Halted Stream Camp'), function () { inRow('Halted Stream Camp', 'Teleport'); });
   yes('a dungeon staff built says Custom Dungeon, open or with the time left, and has the same buttons',
@@ -230,7 +241,7 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   sends('and opens at once', '/staffworld dungeons open ' + wire('Old Hall'), function () { inRow('Old Hall', 'Open Now'); });
   silent('Shut Down asks for a second press', /Press Again/, function () { inRow('Ironbind Barrow', 'Shut Down'); });
   sends('and goes on it', '/staffworld dungeons shut ' + wire('Ironbind Barrow'), function () { inRow('Ironbind Barrow', 'Press Again'); });
-  yes('one that is shut down says so, and only opens', /Kilkreath RuinsHaafingar1 to 3Shut DownTeleportOpen Now/.test(text()), text().slice(0, 700));
+  yes('one that is shut down says so, and only opens', /Kilkreath RuinsHaafingar1 to 3Shut DownOmenNoneTeleportOpen Now/.test(text()), text().slice(0, 700));
   silent('Close All says how many are inside', /Press Again: 11 Inside/, function () { press('Close All'); });
   sends('and goes on the second press', '/staffworld dungeons closeall ' + wire(''), function () { press('Press Again: 11 Inside'); });
   silent('Open All asks for a second press', /Press Again to Open All/, function () { press('Open All'); });
@@ -242,11 +253,12 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   silent('which asks for a second press', /Press Again to Reopen All/, function () { press('Reopen All'); });
   sends('and goes on it', '/staffworld dungeons reopenall ' + wire(''), function () { press('Press Again to Reopen All'); });
   world('dungeons');
+  yes('who a door turned away is under them, with why', /Turned Away at the Door/.test(text()) && /Imani Saadia 1204Bleak Falls Barrow4Tier 4 needs 3 or more.* 2 times/.test(text()), text().slice(-900));
   sends('the next page is asked for', '/staffworld dungeons query ' + wire(['', 20]), function () { press('More'); });
   type('Find a place', 'barrow'); await wait(400);
   yes('and a place by name', last() === '/staffworld dungeons query ' + wire(['barrow', 0]), last());
   world('dungeons', {admin: false});
-  yes('who is not an admin reads and goes there', !button('Open Now') && !button('Close Now') && !button('Shut Down') && !button('Open All') && !button('Close All') && !button('Shut Down All') && !!button('Teleport') && /Bleak Falls Barrow/.test(text()));
+  yes('who is not an admin reads and goes there', !button('Open Now') && !button('Close Now') && !button('Shut Down') && !button('Open All') && !button('Close All') && !button('Shut Down All') && !!button('Teleport') && !box('Omen over Ironbind Barrow') && /Ironbind Barrow.*No light/.test(text()) && /Bleak Falls Barrow/.test(text()));
 
   // The world events (#9721, #9722)
   go('staff-worldevents');
@@ -261,8 +273,22 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   press('Switch Every Event On');
   sends('every event at once', '/staffworld worldevents all ' + wire([12, true]), function () { press('Press Again: Every One Stands, and 3 Claims Are Lost'); });
   yes('the uprising, on, has no Bring Its People Back', !all('tr').filter(function (r) { return /The Undead Uprising/.test(r.textContent); })[0].textContent.includes('Bring Its People Back'));
+  // A friend's prayer for somebody who dropped out and died for good (#9581).
+  yes('with no prayer there is nothing about them', !/Prayers to Arkay/.test(text()));
+  var prayed = copy(D.world.worldevents); prayed.mayGive = true;
+  prayed.prayers = [{id: 'p', at: 1798000300000, name: 'Imani Saadia', said: 'Arkay, the line fell and Kesh fell with it.', about: [{pid: 2300, who: 'Kesh Ironhand', event: 'The Siege of Markarth', at: 1798000060000, droppedAt: 1798000000000}]}];
+  world('worldevents', {worldevents: prayed, admin: false});
+  yes('a prayer says who dropped out, when, where they died and who prays', /Kesh Ironhand/.test(text()) && text().indexOf(new Date(1798000000000).toLocaleString()) > 0 && /The Siege of Markarth/.test(text()) && /the line fell/.test(text()) && /Imani Saadia/.test(text()), text().slice(0, 400));
+  sends('one press gives them back', '/staffworld worldevents giveback ' + wire([2300]), function () { inRow('Kesh Ironhand', 'Give Back'); });
+  prayed.mayGive = false; world('worldevents', {worldevents: prayed, admin: false});
+  yes('staff who may not end a character read it and press nothing', /Kesh Ironhand/.test(text()) && !button('Give Back'));
+  // Which factions fight the undead and the plague (#10494).
+  world('worldevents', {});
+  yes('the factions that always count are named, and the event that asks for one', /Vigilants of Stendarr and Dawnguard always count/.test(text()) && /The Cleansing of Falkreath/.test(text()));
+  sends('any other faction has a tick', '/staffworld worldevents fighter ' + wire([12, 'Silver Hand', true]), function () { root.querySelector('[aria-label="Silver Hand"]').click(); });
+  sends('and it can be taken away', '/staffworld worldevents fighter ' + wire([12, 'The Companions', false]), function () { root.querySelector('[aria-label="The Companions"]').click(); });
   world('worldevents', {admin: false});
-  yes('who is not an admin only reads the events', !button('Switch On') && !button('Switch Off') && !button('Switch Every Event On') && /Whiterun Held/.test(text()));
+  yes('who is not an admin only reads the events', !root.querySelector('[aria-label="Silver Hand"]') && !button('Switch On') && !button('Switch Off') && !button('Switch Every Event On') && /Whiterun Held/.test(text()));
 
   // ------------------------------------------------------------------- C --
   menu.setCharacter({creating: false, identity: {name: 'Brynja Ice-Veil', profile: 2155}});
@@ -279,14 +305,24 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   silent('Evict asks first', /What is inside stays/, function () { press('Evict'); });
   sends('and then names the building', '/evict a:S', function () { sure(); });
   type('Weekly rent in gold', 'lots'); silent('a rent that is not a whole number of gold is not sent', /whole number of gold/, function () { press('Set Rent'); });
-  type('Weekly rent in gold', '45'); sends('Set rent', '/rent building a:S 45', function () { press('Set Rent'); });
-  sends('No rent', '/rent building a:S -', function () { press('No Rent'); });
+  type('Weekly rent in gold', '45'); sends('Set Rent', '/rent building a:S 45', function () { press('Set Rent'); });
+  sends('No Rent', '/rent building a:S -', function () { press('No Rent'); });
   press('Rent Paid'); asked().querySelector('input').value = 'some'; silent('gold handed over is a whole number', /whole number above 0/, function () { asked().querySelector('.primary').click(); });
   menu.setOffice(copy(S)); if (asked()) asked().querySelector('button:not(.primary)').click();
   press('Rent Paid'); yes('it starts at all that is owed', asked().querySelector('input').value === '50');
   asked().querySelector('input').value = '30'; sends('Rent paid sends who paid and how much', '/rent building a:S paid 5 30', function () { asked().querySelector('.primary').click(); });
   all('tr').filter(function (r) { return /Severio Pelagia/.test(r.textContent); })[0].click();
-  sends('a free building is given to somebody in the world', '/office grant 7 d:S', function () { inRow('Imani Saadia', 'Give'); sure(); });
+  sends('a free building is given to somebody near', '/office grant 7 d:S', function () { press('Give'); Array.from(asked().querySelectorAll('tr')).filter(function (r) { return /Imani Saadia/.test(r.textContent); })[0].click(); sure(); });
+  all('tr').filter(function (r) { return /The Drunken Huntsman/.test(r.textContent); })[0].click();
+  press('Give'); yes('whoever holds it is not on the list, and has it taken from them', !/Imani Saadia/.test(asked().querySelector('table').textContent) && /Imani Saadia loses it/.test(asked().textContent));
+  asked().querySelector('button:not(.primary)').click();
+  sends('it is taken back', '/office take b:S', function () { press('Take Back'); sure(); });
+  function claimOf() { return all('button').filter(function (b) { return b.textContent === 'Claim'; })[0]; }
+  all('tr').filter(function (r) { return /Hall of the Dead/.test(r.textContent); })[0].click();
+  yes('what only the Steward claims is listed, and not claimed away from its doors', claimOf().disabled && /Stand at one of its doors to claim it/.test(text()));
+  var at = copy(S); at.buildings.filter(function (b) { return b.id === 'e:S'; })[0].near = true; menu.setOffice(at);
+  sends('at its door it is', '/office take e:S', function () { claimOf().click(); sure(); });
+  menu.setOffice(copy(S));
   all('tr').filter(function (r) { return /Stall 1,/.test(r.textContent); })[0].click();
   type('Weekly rent in gold', '20'); sends('a stall\'s rent is the stall\'s own line', '/stall rentby st1 20', function () { press('Set Rent'); });
   sends('and so is ending its claim', '/stall endby st1', function () { press('End the Claim'); sure(); });
@@ -311,9 +347,11 @@ const expression = C.readText + ';(' + (async function (sources, made, css) {
   // An office is one character's (#2551), and a role two accounts hold acts for neither.
   var two = copy(S); two.toHold = [{office: 'steward', hold: 'riften', where: 'Riften', role: 'Steward of Riften', by: null}]; two.clash = [{hold: 'markarth', where: 'Markarth', seat: 'Jarl'}]; menu.setOffice(two);
   menu.openTab('office'); look('office');
-  yes('an office none of the account\'s characters holds is offered, and one held twice says why it does nothing', /Held by none of your characters yet/.test(text()) && /neither of you acts as Jarl/.test(text()));
+  yes('an office none of the account\'s characters holds is offered', /Held by none of your characters yet/.test(text()) && !/neither of you acts as Jarl/.test(text()));
   silent('Hold it here asks first', /Hold Steward of Riften with this character/, function () { press('Hold It Here'); });
   sends('and then takes it', '/office hold steward riften', function () { sure(); });
+  menu.openTab('office-markarth'); look('office-markarth');
+  yes('and one held twice says in its own court why it does nothing', /neither of you acts as Jarl/.test(text()) && !/Hold It Here/.test(text()));
   menu.setOffice({staff: true, pages: []});
   yes('an office taken away takes its pages', !menu.availableTabs().some(function (t) { return t.group === 'Office'; }));
   yes('nothing on any page threw', !errors.length, errors.slice(0, 3).join(' | '));

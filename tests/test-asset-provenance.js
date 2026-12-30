@@ -86,22 +86,55 @@ function hashOf(rel) {
   return crypto.createHash('sha256').update(b).digest('hex');
 }
 
-// Every file git tracks; the folders walked when git is not there to ask.
-function tracked() {
+// Every file Git tracks; an archive or a machine without Git has no index.
+function tracked(root = ROOT, runGit = execFileSync, readDir = fs.readdirSync) {
   try {
-    return execFileSync('git', ['-C', ROOT, 'ls-files'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-      .split(/\r?\n/).filter(Boolean);
+    return runGit('git', ['-C', root, 'ls-files'], {
+      encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LC_ALL: 'C' },
+    }).split(/\r?\n/).filter(Boolean);
   } catch (e) {
-    const out = [];
-    (function walk(rel) {
-      for (const d of fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true })) {
-        const r = rel ? rel + '/' + d.name : d.name;
-        if (d.isDirectory()) { if (!/^(\.git|node_modules|out|local|engine)$/.test(d.name)) walk(r); }
-        else out.push(r);
-      }
-    })('');
-    return out;
+    // A broken index is a failure, not a reason to audit a different list.
+    if (e.code !== 'ENOENT' && !/^fatal: not a git repository\b/.test(e.stderr || '')) throw e;
   }
+  const out = [];
+  (function walk(rel) {
+    for (const d of readDir(path.join(root, rel), { withFileTypes: true })) {
+      const r = rel ? rel + '/' + d.name : d.name;
+      if (d.isDirectory()) {
+        if (!/^(\.git|node_modules|out|local|engine|temp|worktrees)$/.test(d.name)) walk(r);
+      } else out.push(r);
+    }
+  })('');
+  return out;
+}
+
+// Check which directories the fallback opens, not just the files it returns.
+{
+  const missingGit = () => { throw Object.assign(new Error('Git not installed'), { code: 'ENOENT' }); };
+  const fixture = path.join(ROOT, 'fixture');
+  const dir = (name) => ({ name, isDirectory: () => true });
+  const file = (name) => ({ name, isDirectory: () => false });
+  const opened = [];
+  const read = (folder) => {
+    const rel = path.relative(fixture, folder).split(path.sep).join('/');
+    opened.push(rel);
+    if (rel === '') return [dir('temp'), dir('worktrees'), dir('assets'), file('root.svg')];
+    if (rel === 'assets') return [dir('temp'), file('kept.svg')];
+    return [file('scratch.png')];
+  };
+  const fallback = tracked(fixture, missingGit, read);
+  yes('without Git the audit opens only the intended folders', opened.join('|') === '|assets');
+  yes('without Git the audit keeps the intended files', fallback.sort().join('|') === 'assets/kept.svg|root.svg');
+  const noIndex = () => { throw Object.assign(new Error('Source archive'), { stderr: 'fatal: not a git repository (or any of the parent directories): .git\n' }); };
+  yes('a source archive uses the same fallback', tracked(fixture, noIndex, read).sort().join('|') === fallback.join('|'));
+  let error;
+  try { tracked(__filename, missingGit); } catch (e) { error = e; }
+  yes('a real file listing error in the fallback is reported', error && error.code === 'ENOTDIR' && error.path === __filename);
+  const failedGit = new Error('Git could not read its index');
+  error = null;
+  try { tracked(fixture, () => { throw failedGit; }, read); } catch (e) { error = e; }
+  yes('a Git listing error is not replaced by a filesystem walk', error === failedGit);
 }
 
 // The quoted paths of one list in Ship-Rules.ps1, $<name> = @( ... ).

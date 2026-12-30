@@ -248,12 +248,17 @@ function withinResourceReach(actorId,refrId) {
 }
 
 function addItemsAtomic(actorId,goods) {
-  const resolved=goods.map(g=>({baseId:idOf(g.item),count:g.count}));
+  const resolved=goods.map(g=>({baseId:idOf(g.item),count:g.count,cond:g.cond}));
   if(resolved.some(g=>!g.baseId || !Number.isSafeInteger(g.count) || g.count<=0)) return false;
   const inventory=mp.get(actorId,'inventory');
   if(!inventory || !Array.isArray(inventory.entries)) throw new Error('Inventory unavailable');
   const entries=inventory.entries.map(entry=>({...entry}));
   for(const good of resolved) {
+    // A worn piece from a dungeon is a stack of its own: its condition is on its name (durability.ts).
+    if(good.cond) {
+      entries.push(globalThis.__thornswoodDurability.withCondition({baseId:good.baseId,count:good.count},good.cond));
+      continue;
+    }
     // A reward has no item extras. Match the plain stack rather than
     // copying the condition, enchantment or worn state from a held piece.
     const existing = entries.find(entry => entry.baseId === good.baseId && !mintedEntry(entry) &&
@@ -327,6 +332,8 @@ function removeSpawned(actorId) {
     const runtime = globalThis.__thornswoodNpcRuntime;
     if (runtime && runtime.forget) runtime.forget(actorId);
   } catch (e) { log('removeSpawned', actorId.toString(16), 'could not leave the NPC runtime:', e); }
+  const omens = globalThis.__thornswoodDungeonOmens;
+  if (omens) omens.forget(actorId);
   try {
     mp.callPapyrusFunction('method', 'ObjectReference', 'Delete',
       { type: 'form', desc: mp.getDescFromId(actorId) }, []);
@@ -422,16 +429,40 @@ function takeItem(actorId, itemDesc, count) {
   const baseId = idOf(itemDesc);
   if (!baseId) return false;
   const inv = mp.get(actorId, 'inventory') || { entries: [] };
-  const entries = inv.entries || [];
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].baseId !== baseId || mintedEntry(entries[i])) continue;
-    if (entries[i].count < count) return false;
-    entries[i].count -= count;
-    if (entries[i].count <= 0) entries.splice(i, 1);
-    mp.set(actorId, 'inventory', { entries: entries });
-    return true;
+  const entries = takeFromStacks(inv.entries || [], baseId, count);
+  if (!entries) return false;
+  mp.set(actorId, 'inventory', { entries: entries });
+  return true;
+}
+
+/*
+  The pack's entries with count of baseId taken out, or null when there are
+  fewer than count (#10675). A stolen piece, or one with any other mark, keeps
+  a stack of its own, so the count is over every stack of the item no block
+  holds as its own, and the plain stacks are taken from first: a take that is
+  given back is given back as a plain stack. It used to take the whole count
+  from the first stack it found and say there were too few when that one
+  stack was short, so two iron ingots in two stacks cut no master key.
+*/
+function takeFromStacks(entries, baseId, count) {
+  if (!(count > 0)) return null;
+  const mine = (e) => e && e.baseId === baseId && !mintedEntry(e);
+  const plain = (e) => Object.keys(e).every((k) => k === 'baseId' || k === 'count' ||
+    e[k] === undefined || e[k] === null || e[k] === false || e[k] === '');
+  let held = 0;
+  for (const e of entries) { if (mine(e)) held += Number(e.count) || 0; }
+  if (held < count) return null;
+  let left = count;
+  for (const pass of [true, false]) {
+    for (const e of entries) {
+      if (!left) break;
+      if (!mine(e) || plain(e) !== pass || !(e.count > 0)) continue;
+      const take = Math.min(e.count, left);
+      e.count -= take;
+      left -= take;
+    }
   }
-  return false;
+  return entries.filter((e) => !(e && e.baseId === baseId && e.count <= 0));
 }
 
 /*
@@ -450,16 +481,10 @@ function takeItemById(actorId, baseId, count) {
   } catch (e) {
     return false;
   }
-  const entries = (inv && inv.entries) || [];
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].baseId !== baseId || mintedEntry(entries[i])) { continue; }
-    if (entries[i].count < count) { return false; }
-    entries[i].count -= count;
-    if (entries[i].count <= 0) { entries.splice(i, 1); }
-    mp.set(actorId, 'inventory', { entries: entries });
-    return true;
-  }
-  return false;
+  const entries = takeFromStacks((inv && inv.entries) || [], baseId, count);
+  if (!entries) { return false; }
+  mp.set(actorId, 'inventory', { entries: entries });
+  return true;
 }
 
 function randInt(min, max) {

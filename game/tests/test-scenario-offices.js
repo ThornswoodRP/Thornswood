@@ -81,12 +81,9 @@ yes('A1 Corvin cannot name anybody to anything (' + last(CORVIN) + ')', /Only th
 w.say(SVANA, '/office hold jarl windhelm');
 yes('A2 Svana chooses this character for Jarl of Windhelm (' + last(SVANA) + ')', P().isJarlOf(3000, 'windhelm'));
 yes('A2 Torvar is no guard until somebody puts a character in the office', !P().isGuard(3001, 'windhelm'));
-// #4836: no office holds the jail building since #7071, so the Jarl is not told they claim it.
-yes('A2 what the Jarl office does names no jail claim (' + last(SVANA) + ')',
-    /You name and remove Windhelm's Court, Steward and Guards/.test(last(SVANA)) && !/jail/.test(last(SVANA)));
 w.say(SVANA, '/office guard windhelm 3001');
 yes('A3 she names Torvar Guard of Windhelm, a role his account holds (' + last(SVANA) + ')',
-    /Torvar holds Guard of Windhelm now/.test(last(SVANA)) && P().isGuard(3001, 'windhelm'));
+    P().isGuard(3001, 'windhelm'));
 yes('A3 and he is told', w.heard(TORVAR).some(function (l) { return /names this character Guard of Windhelm/.test(l); }));
 
 // ------------------------------------------------------------- B. a cell --
@@ -100,7 +97,7 @@ w.say(TORVAR, '/lock ' + hex);
 yes('B2 and locks it: law.json has the cell locked (' + last(TORVAR) + ')', (law().cells || {})[CELL_DESC] === true);
 yes('B2 the server\'s lock on the cell is shut, for Corvin and the guard alike', locked(CELL) &&
     !w.activate(CELL, TORVAR).opened);
-yes('B2 Corvin, standing by, hears it lock', w.heardSince(CORVIN, heardAt).indexOf('The cell door is locked.') >= 0);
+yes('B2 Corvin, standing by, is told nothing in the chat: the door shows it (#10722)', w.heardSince(CORVIN, heardAt).length === 0);
 
 // ---------------------------------------------------------- C. shut in --
 yes('C1 Corvin\'s honest client never sends the press on the locked cell', w.honestActivate(CELL, CORVIN).notSent === true);
@@ -126,11 +123,11 @@ yes('D2 nor can Svana, the Jarl (' + last(SVANA) + ')',
     last(SVANA) === 'Only the steward of this hold can claim a jail.' && !P().holderOf(BARRACKS));
 yes('D2 and her claim leaves the cell as the guard left it', (law().cells || {})[CELL_DESC] === true);
 w.record('3c:Skyrim.esm', 'WRLD');
-const JORN_DOOR = w.ref(w.idOf('11aeda:WindhelmSSE.esp'), { base: DOOR_BASE, cell: '3c:Skyrim.esm', pos: [130000, -9000, 9000] });
+const JORN_DOOR = w.ref(w.idOf('1696a:Skyrim.esm'), { base: DOOR_BASE, cell: '3c:Skyrim.esm', pos: [130000, -9000, 9000] });
 w.moveTo(CORVIN, '3c:Skyrim.esm', [130040, -9000, 9000]);
 w.activate(JORN_DOOR, CORVIN);
 w.say(CORVIN, '/claim');
-yes('D3 and Corvin claims a house (' + last(CORVIN) + ')', P().holderOf('115c21:WindhelmSSE.esp')?.by === 1002);
+yes('D3 and Corvin claims a house (' + last(CORVIN) + ')', P().holderOf('16780:Skyrim.esm')?.by === 1002);
 w.moveTo(CORVIN, BARRACKS, [-40, 0, 0]);
 
 // ----------------------------------------------------------- E. restart --

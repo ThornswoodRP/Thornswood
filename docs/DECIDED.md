@@ -101,10 +101,28 @@ link, and the old line goes.
   storage inside palaces and jails. 23 Dec 2026,
   [#10371](https://github.com/ThornswoodRP/Thornswood/issues/10371).
 - **Everybody claims one free storage, like one free property.** Whoever
-  holds a property holds the storage inside it and on its porch. 23 Dec 2026,
+  holds a property holds the storage inside it and in its yard. 23 Dec 2026,
   [#10371](https://github.com/ThornswoodRP/Thornswood/issues/10371).
+- **What is a hold's own is its Steward's to claim, and then to give**: walls,
+  entrances and gates, temples and Halls of the Dead, guard and army
+  buildings, the hold's working buildings, and the homes of guilds and orders.
+  Tombs, sewers, holy ground and graveyards are nobody's. A building's own gate
+  goes with the building. 27 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
+- **Every city and hold gate locks, for whoever holds it.** 27 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
+- **A Steward gives any place in their hold to somebody, evicts whoever holds
+  it and takes it back.** Whoever is given a place has to be near the Steward,
+  and a place is claimed only by standing at it; whoever loses one can be
+  anywhere. 27 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
+- **A bandit is a member of a bandit faction.** 27 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
 - **Nobody claims a permanent dungeon, or storage in one.** 23 Dec 2026,
   [#10371](https://github.com/ThornswoodRP/Thornswood/issues/10371).
+- **Some dungeons and camps may be claimed, by the designer's hold lists**:
+  each by its own rule, most of them once cleared. 17 Dec 2026,
+  [#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586).
 - **House and shop upkeep is due weekly**, in goods or labour. 22 Oct 2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
 - **Missed upkeep never takes the claim away;** it brings a penalty, the way
@@ -158,6 +176,11 @@ link, and the old line goes.
 - **Only a Guard of a hold pins a wanted poster on its board, in the hold's
   name.** (q-ui-wanted-poster) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **A board's posts are read only at that hold's own board. Staff alone read
+  and post on every board from anywhere, on their own page, and go to a board from
+  there; a board is moved at the board, by staff and its Court. A job taken off
+  a board is on Quests in the Esc menu.** 28 Dec 2026,
+  [#10715](https://github.com/ThornswoodRP/Thornswood/issues/10715).
 - **Anybody can ask for a haul at a board; the Trading Company carries it.**
   (q-ui-haul-who) 21 Dec 2026,
   [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
@@ -392,6 +415,16 @@ link, and the old line goes.
 - **About 100 dungeons near towns and roads offer tiers 1 and 2, and about 50
   of them tier 3 too. About 50 far and hidden ones are the hard ones.** 6 Dec
   2026, [#8101](https://github.com/ThornswoodRP/Thornswood/issues/8101).
+- **Somewhat hidden containers by the roads and the cities hold something for
+  people who are starting, and never nothing.** Each pays a character once,
+  so nobody farms them. 6 Dec 2026,
+  [#8101](https://github.com/ThornswoodRP/Thornswood/issues/8101).
+- **A few dungeons are made for stealth and escape, where some enemies patrol
+  rather than attack at once.** 6 Dec 2026,
+  [#8100](https://github.com/ThornswoodRP/Thornswood/issues/8100).
+- **A few tier 3 dungeons are for one person, short and led by a quest.** 6 Dec
+  2026, [#8100](https://github.com/ThornswoodRP/Thornswood/issues/8100),
+  [#8108](https://github.com/ThornswoodRP/Thornswood/issues/8108).
 - **A character gets three tier 1 runs in a dungeon.** It counts for the
   character, not the person. After that its chests pay that character nothing
   at tier 1. 6 and 13 Dec 2026,
@@ -402,10 +435,16 @@ link, and the old line goes.
   [#8105](https://github.com/ThornswoodRP/Thornswood/issues/8105),
   [#8854](https://github.com/ThornswoodRP/Thornswood/issues/8854).
 - **Tier 3 has no minimum party, and says 2 to 4 people are best. Tier 4 needs
-  3 or more.** Anybody may join a tier 4 fight while 3 or more are fighting. 13
-  and 27 Dec 2026,
+  3 or more, and a Legend 4 or more.** Anybody may join while that many are
+  fighting. 13 and 27 Dec 2026,
   [#8107](https://github.com/ThornswoodRP/Thornswood/issues/8107),
   [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **A bigger group meets the same enemies.** Nothing in a dungeon is scaled by
+  how many go in. 27 Dec 2026.
+- **There is no limit on the gold a character takes out of dungeons in a day.**
+  27 Dec 2026.
+- **Gear found at tiers 1 to 3 is worn, at 30 to 60%. At tiers 4 and 5 it is as
+  new.** 27 Dec 2026.
 - **What is in a dungeon fits the place.** Burial goods lie in a barrow and
   hunting gear in a den, each body has one thing that fits it, and the
   designer's tables for Bleak Falls Barrow are the template for every dungeon.
@@ -437,6 +476,23 @@ link, and the old line goes.
   one that is active opens the same panel. The easiest tier's enemies stand
   there, and a harder tier brings more and makes the ones standing stronger. 27
   Dec 2026, [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **Each Sunday one active dungeon in each hold has an omen for a week, and staff
+  can put one on any dungeon.** Twice as many enemies with less health, no light,
+  or a second boss. Its end chest pays a little more, and the traders talk about
+  it. 27 Dec 2026.
+- **The bosses of tiers 4 and 5 fight with moves of their own, both tiers
+  together.** Four or five moves are shared by all of them, by the kind of boss.
+  27 Dec 2026.
+- **A fifth of tier 4 end chests and every tier 5 one hold an old plan.** It is for
+  a piece nobody can make without it, and a crafter of the right trade uses it up
+  to make that piece once. 27 Dec 2026.
+- **From tier 3 some dungeons have a side room that needs a trade:** a fallen wall
+  for a miner, an old ward for a mage, a broken gate for a smith. One more chest is
+  behind it, and nobody needs it to finish the dungeon. 27 Dec 2026.
+- **An Expeditions page in the Esc menu keeps where a character has been:** the
+  dungeons, the tiers cleared and every clue found. 27 Dec 2026.
+- **The notice board gets no paper for finding a group.** A notice is enough. 27 Dec
+  2026.
 
 ### Legends, clues and quests
 
@@ -444,17 +500,33 @@ link, and the old line goes.
   opens.** Whoever clears one is its champion, and the lore timeline says so. 6
   Dec 2026, [#8111](https://github.com/ThornswoodRP/Thornswood/issues/8111),
   [#8112](https://github.com/ThornswoodRP/Thornswood/issues/8112).
+- **Legends run out.** None wakes again and no more are made to fill the list.
+  After the last, tier 5 is only the taken cities the designer writes. 27 Dec 2026.
+- **The group that clears a Legend writes its story.** Its party's leader writes it
+  in the game, and the timeline shows it with the names of those who say yes to
+  being named. Staff can change it or take it down. 27 Dec 2026.
+- **Renown opens doors, and each town's board names the hold's most renowned, if
+  they say yes to being named.** The first clear of each tier 4 counts too. 27 Dec
+  2026.
 - **A faction's Legend is its winner's to keep as a base.** 6 Dec 2026,
   [#8110](https://github.com/ThornswoodRP/Thornswood/issues/8110).
-- **Tiers 4 and 5 give things there is one of in the world, made once and never
-  again.** Wuuthrad, at Ysgramor's Tomb, is the first. 6 Dec 2026,
+- **Tiers 4 and 5 give things there is one of in the world.** Wuuthrad at
+  Ysgramor's Tomb, Morokei at Labyrinthian, Harkon's Sword at Volkihar Ruins,
+  the Jagged Crown at Korvanjund and Chillrend at Snow Veil Sanctum. None is
+  stronger than what the best smiths make. 6 and 27 Dec 2026,
   [#8114](https://github.com/ThornswoodRP/Thornswood/issues/8114).
+- **One of those goes home when whoever has it stays away for 60 days.** It lies
+  in its place's end chest again, and the timeline says it is lost again. They
+  keep their title. 27 Dec 2026.
+- **A faction's relic brought back to the faction is worth more than keeping
+  it.** It gives renown and a line on the timeline. 6 Dec 2026.
 - **A place that is a Legend keeps its lower tiers.** Labyrinthian has tiers 1
   to 5, and Morokei's chamber is its tier 5. 13, 20 and 23 Dec 2026,
   [#9540](https://github.com/ThornswoodRP/Thornswood/issues/9540),
   [#9583](https://github.com/ThornswoodRP/Thornswood/issues/9583).
 - **Clues lead up: tier 1 to tier 3, tier 3 to tier 4, tier 4 to a Legend.** A
-  clue only points, and the guild's traders tell rumours. Some tier 4 places
+  clue only points, and the guild's traders tell rumours. The traders and each
+  hold's notice board name only places that are active now. Some tier 4 places
   ask for a key, a clue or an earlier quest. 6 and 7 Dec 2026,
   [#8113](https://github.com/ThornswoodRP/Thornswood/issues/8113).
 - **Dungeon quests come from the Merchant's Guild's traders.** Tier 3 has short
@@ -482,6 +554,11 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **The chat does not say what somebody can see happen.** A door, a cell or
+  a chest that is locked or unlocked shows it, so no line says it. A line
+  that says why something was refused stays. Patrick: "you can see with your
+  eyes that it is locked or unlocked". 28 Dec 2026,
+  [#10722](https://github.com/ThornswoodRP/Thornswood/issues/10722).
 - **Voice-to-words captions use Build 1.** Patrick chose the speech-to-text
   engine in [#8469](https://github.com/ThornswoodRP/Thornswood/pull/8469)
   and the launcher integration in [#8477](https://github.com/ThornswoodRP/Thornswood/pull/8477),
@@ -548,6 +625,13 @@ link, and the old line goes.
   the list; Reopen All lifts what Shut Down All shut and nothing else. A
   dungeon staff built has the same ones and says Custom Dungeon. 27 Dec 2026,
   [#10372](https://github.com/ThornswoodRP/Thornswood/issues/10372).
+- **Office has one entry for each court, faction and business, and New group
+  after them all.** What somebody may do in one is a tab inside it, never a page
+  of its own beside it: the jail ledger, which is called Jails, is in the hold's
+  court, and the College's page in its faction. 28 Dec 2026,
+  [#10717](https://github.com/ThornswoodRP/Thornswood/issues/10717).
+- **No page says how long something has been locked.** 28 Dec 2026,
+  [#10717](https://github.com/ThornswoodRP/Thornswood/issues/10717).
 
 ## The box
 
@@ -1362,6 +1446,14 @@ issue where the card did.
   runners, a comments and docs change held by a test.**
   (dec_myE98wj5D9SY7lcMzgMO3Q) 12 Nov 2026,
   [#4157](https://github.com/ThornswoodRP/Thornswood/issues/4157#issuecomment-6830936876).
+- **A measurement on the box (a station trial or a limited build) gets a sure
+  turn at the gate: it lets the content builds already waiting go first, then
+  runs to its end, and builds asked after that wait behind it, about 20
+  minutes at most.** It replaces the 22 Dec rule that a measurement gave way
+  to every release's and merge group's build, newer ones included, which on
+  28 Dec kept one that a Dev release needed from starting for over half an
+  hour (q-10833-measurement-turn: A). 28 Dec 2026,
+  [#10833](https://github.com/ThornswoodRP/Thornswood/issues/10833).
 - **A Dev release uses the content build the merge queue already made when
   its key is the same, and builds its own when it is not.**
   (dec_lxzmc0XFokLjC5bJSpg_kA) 27 Dec 2026,
@@ -1780,9 +1872,10 @@ issue where the card did.
 - **The report page is not drawn from issues**: it would put private to-dos on
   the public repository (q-p03-page-from-issues). 31 Oct 2026,
   [#5179](https://github.com/ThornswoodRP/Thornswood/issues/5179).
-- **No batched releases**: a release per change stays
-  (q-p09-batch-releases). 31 Oct 2026,
-  [#5179](https://github.com/ThornswoodRP/Thornswood/issues/5179).
+- **No batched releases**: each merge that changes what ships stays its own
+  Dev update, not two a day, one a day or only when Patrick says
+  (q-p09-batch-releases, kept by q-10374-dev-grouping). 27 Dec 2026,
+  [#10374](https://github.com/ThornswoodRP/Thornswood/issues/10374#issuecomment-8128773017).
 - **No box runner on the public repository** (q-p10-public-box-runner). 31 Oct
   2026, [#4013](https://github.com/ThornswoodRP/Thornswood/issues/4013).
 - **No separate dev server**: it costs money (q-p11-separate-dev-box). 31 Oct
@@ -1870,12 +1963,61 @@ issue where the card did.
 - **A Thane is an honour only, and a Jarl may name several. A Housecarl and a
   Court wizard are of the Court.** 21 Dec 2026,
   [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
+- **Five or more of a party found a faction of their own in the game: a bandit
+  gang, a Daedric cult or another kind. They agree standing together, a
+  Gamemaster, a Loremaster or the Council approves it, and it costs nothing.
+  It has no Discord role, and it ends after 30 days with nobody of it in the
+  world.** The kind is how the game knows a bandit. (q-10471-fac-01 to 15)
+  27 Dec 2026, [#10471](https://github.com/ThornswoodRP/Thornswood/issues/10471).
+- **A bandit camp nobody holds is a founded gang's once they cleared it. A
+  fort, and a place somebody else holds, needs staff's yes. A held place is
+  taken by standing in it without its holders for 30 minutes, and they are
+  told at once.** (q-10471-fac-11, 16 and 17) 27 Dec 2026,
+  [#10471](https://github.com/ThornswoodRP/Thornswood/issues/10471).
 - **Staff can hold one character in the Misty Grove or Pelagius' Mind for a
   set time instead of a ban. The time runs on the real clock, like /ban;
   dying and /stuck leave them there, staff can end it early, and then they go
   back to where they were taken from.**
   (q-9767-realm-sentence) 21 Dec 2026,
   [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
+- **The broken oath, White River Watch's quest, is given by a lieutenant of
+  the Skyrim Army who stands on the road outside it, as the designer wrote
+  it. That is an exception to the 6 Dec rule that dungeon quests come from
+  the Merchant's Guild traders and no new kind of NPC is added, for this
+  quest only.** (q-9578-white-river-quest) 27 Dec 2026,
+  [#9578](https://github.com/ThornswoodRP/Thornswood/issues/9578).
+- **An outdoor camp with tiers follows the dungeon rules on the real ground,
+  with no copies.** The dungeon panel comes up as you come near an active
+  camp, and you pick the tier there; a resting camp is empty. The easiest
+  tier's enemies stand there, and a higher tier brings more and makes all of
+  them tougher. A second party fights at the same tier and shares the loot;
+  after a clear the camp rests until its turn comes.
+  (q-9587-outdoor-tiers-2, q-9587-camp-passing) 27 Dec 2026,
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **The people inside a dungeon when it is cleared keep its loot until they
+  leave.** For anybody who comes after, it is resting.
+  (q-9587-loot-after-clear) 27 Dec 2026,
+  [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+- **Anybody may join a tier 4 fight that has 3 or more people in it.**
+  Starting one still takes 3 or more of one party. (q-9587-tier4-join) 27
+  Dec 2026, [#9587](https://github.com/ThornswoodRP/Thornswood/issues/9587).
+
+### Fallen cities, and the Legends in them
+
+- **Dying inside the walls in the Siege of Markarth ends the character for
+  good, the way the designer wrote it** (Patrick: "change the seaige of
+  markarth one and you can die here too"). It replaces the answer of earlier
+  that day, that they wake in a temple. As for every character that ends, the
+  person has said yes before they go in. (q-10494-falk-1-undead, which
+  replaces q-9581-siege-death) 27 Dec 2026,
+  [#9581](https://github.com/ThornswoodRP/Thornswood/issues/9581).
+- **Dying inside fallen Falkreath ends the character for good.** They rise as
+  undead until the fight is over, and then they are dead.
+  (q-10494-falk-1-undead) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **Somebody who comes near fallen Falkreath without the right party gets
+  sick, and never dies of it.** (q-10494-falk-2-nearby) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
 - **When Falkreath falls, everybody loses their property and storage there,
   and nothing there can be claimed until it is over.** Each owner gets a
   notice that says to speak with staff to reclaim what they had and lists the
@@ -1883,9 +2025,51 @@ issue where the card did.
   come back to them. It is the same in every city an event takes, every
   time. (q-10494-falk-3-homes, q-10494-falk-9-cities) 27 Dec 2026,
   [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **What an NPC of an event says goes in the text chat and above their head,**
+  the way people's lines do. No dialogue boxes and no voice acting. (#10494)
+  28 Dec 2026, [docs/systems/world-events.md](systems/world-events.md).
+- **No two events keep each other off a city:** the story of a city takes it
+  over from the plain hold in one press. Patrick, on events that cannot be on
+  together: "thats a problem and you will fix it". (#10494) 28 Dec 2026,
+  [docs/systems/world-events.md](systems/world-events.md).
+- **While an event holds a city, its houses are locked and nothing there can
+  be claimed.** Patrick: "go ahead and lock the doors, start the events over
+  the places make them all unclaimble". The halls the event uses, the city's
+  gates and the dungeons under it stay open, and anybody inside a locked house
+  can walk out. (#10494) 28 Dec 2026,
+  [docs/systems/world-events.md](systems/world-events.md).
 - **When a character dies for good, what they carried stays where they fell,
   and their home is free at once,** with everything in it for whoever comes
   first. (q-10494-falk-8-belongings) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **The two women on the road give the Falkreath quest, and staff playing a
+  character can hand it over too.** Staff only switch on Falkreath's fall. When
+  a party loses, the women are back 24 hours later.
+  (q-10494-falk-10) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **The Vigilants of Stendarr and the Dawnguard always count as fighting the
+  undead and the plague, and staff can tick any other faction for it.**
+  (q-10494-falk-11) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **No whole mod for one armor if it can be helped.** The dungeon's designer
+  chooses for the Armor of Arkay between a mod of its own and the Paladin set
+  the server already has. (q-10494-falk-12) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **Falkreath's last chests hold the Dawnguard's gear:** the Dawnguard Rune
+  Axe, the Dawnguard Rune Hammer, one heavy and one light armor, one of each.
+  (q-10494-falk-13) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **The Vampire Master of Falkreath trades Tansing's whereabouts for a good
+  death.** (q-10494-falk-14) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **When somebody drops out of a place where dying is for good and dies from
+  it, a friend can pray at a shrine of Arkay and staff decide if they come
+  back.** Only for somebody who dropped out, in Falkreath and in the Siege of
+  Markarth. (q-10494-falk-15) 27 Dec 2026,
+  [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
+- **Start Over brings back the place and not the people,** and staff can
+  choose to bring back everybody who died in that try as well.
+  (q-10494-falk-16) 27 Dec 2026,
   [#10494](https://github.com/ThornswoodRP/Thornswood/issues/10494).
 
 ## Kept, after being asked

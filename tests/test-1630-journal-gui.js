@@ -99,11 +99,12 @@ const block = bStart >= 0 && bEnd > bStart ? gm.slice(bStart, bEnd) : '';
 yes('B0: the books block is in gamemode.js', /function thornswoodBooks\(/.test(block));
 
 const offered = [];
+const known = new Set();
 function makeBooks(dir) {
   const box = {
     globalThis: null,
     env: {
-      fs: fs, path: path, privDir: dir,
+      fs: fs, path: path, privDir: dir, saveWhole: require('./fixtures/write-whole'),
       now: function () { return 1700000000000; },
       roles: function (pid) {
         if (Number(pid) === 1) { return { business: true, faction: true, staff: false, account: 'acct-a' }; }
@@ -119,6 +120,8 @@ function makeBooks(dir) {
         return { actorId: 50 + n, pid: n, name: 'M' + n, why: '' };
       },
       offer: function (from, to, about) { offered.push({ from: from, to: to, about: about }); return ''; },
+      // Who knows whom (#7476): "viewer actor:profile" for each pair that does.
+      knows: function (viewerActor, pid) { return known.has(viewerActor + ':' + pid); },
       refresh: function () { },
       online: function () { return {}; },
       atBox: function () { return ''; }
@@ -148,7 +151,13 @@ if (block) {
 
   const asked = say(1, '/book invite ' + bee.id + ' ff000004');
   yes('B4: Invite for the person in front of you sends their form id, and the server finds them',
-      /You asked Bjorn/.test(asked));
+      /^You asked /.test(asked) && offered.length === 1 && offered[0].to === 0xff000004);
+  yes('B4b: ...and the answer calls a stranger Stranger, as the Invite button did', asked === 'You asked Stranger. They have 45 seconds.');
+  const waiting = (api.view(1, {}).books[0].asked || [])[0] || {};
+  yes('B4c: the Asked list calls them Stranger too', waiting.pid === 4 && waiting.name === 'Stranger');
+  known.add('51:4');
+  yes('B4d: once the one reading knows them, the Asked list names them',
+      ((api.view(1, {}).books[0].asked || [])[0] || {}).name === 'Bjorn');
   yes('B5: the offer carries which book, for the P prompt (#1591)',
       offered.length === 1 && offered[0].about === 'the business The Bee');
   yes('B6: and accepting joins it', api.accept(4, 'Bjorn').ok === true);
@@ -278,13 +287,10 @@ function parse(html) {
   };
   new Function('window', 'document', journalSrc)(win, doc);
   const J = win.thornswoodJournal;
-  const root = doc.body.children[0];
   yes('E0: the journal runs', !!J);
-  J.attachEsc(doc.body);
   J.setData({ journals: [{ id: 'b1', title: 'Road', pages: [{ id: 'p1', title: 'Day', text: '' }] }],
               shared: [], friends: [{ name: 'Sera', p: 7 }], group: { show: true, canBusiness: true, books: [{ id: 'g1', name: 'The Bee', kind: 'business' }] } });
-  const side = root.querySelector('#ts-journal-side');
-  yes('E18: a group is not here, its pages are its own', !/The Bee|New business/.test(root.innerHTML + side.innerHTML));
+  yes('E18: it draws nothing of its own, and holds who a journal can be shared with', doc.body.children.length === 0 && J.friends()[0].name === 'Sera');
 }
 {
   // The journal half, every verb the server's journalCommand answers and the page sends, on the real page.

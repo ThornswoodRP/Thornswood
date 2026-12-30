@@ -458,6 +458,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     yes('a valid prayer is saved in the private Dev outbox',
       prayers.length === 1 && prayers[0].deity === 'Kyne' && prayers[0].said === 'Guide my steps.' &&
       prayers[0].dev === true && prayerViews.get(actor).result === 'sent');
+    yes('and says nothing of anybody who dropped out when nobody did', !('dropped' in prayers[0]));
     yes('the regular staff report inbox never contains the prayer',
       !inbox().some((row) => row.id === draft.id || row.title === 'Guide my steps.'));
     const retry = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': KEY },

@@ -30,10 +30,944 @@
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
+"dungeon-camps.json":{
+  "issue": 9587,
+  "decided": "Patrick, 27 Dec 2026, on the designer's 16 outdoor camps: \"when you walk a certain distance to it than it bring up the same door menu popup, you can than choose the tier, this only comes up like the dungeons if the camp is active otherwise the camp is empty\"; active, inactive and cooldown are the dungeons', there are no copies, and a second party that comes while people are fighting fights at the same tier and shares the same loot. The easiest tier's enemies stand at an active camp, and a higher tier brings more and makes all of them tougher.",
+  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called, boss, what one is called that guards an end chest (the guild's work there says it), and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
+  "ask": 8400,
+  "leave": 14000,
+  "inside": 2400,
+  "leash": 1536,
+  "kinds": {
+    "bandit": {
+      "word": "bandits",
+      "base": [
+        "39cff:Skyrim.esm",
+        "37bfe:Skyrim.esm",
+        "3de6f:Skyrim.esm",
+        "39d03:Skyrim.esm",
+        "37c02:Skyrim.esm",
+        "1bcd8:Skyrim.esm",
+        "3de70:Skyrim.esm",
+        "39d33:Skyrim.esm"
+      ]
+    },
+    "argonian-bandit": {
+      "word": "Argonian bandits",
+      "base": [
+        "c3c9f:Skyrim.esm"
+      ]
+    },
+    "bandit-chief": {
+      "word": "bandits",
+      "boss": "a bandit chief",
+      "base": [
+        "3dee2:Skyrim.esm"
+      ]
+    },
+    "skeleton": {
+      "word": "skeletons",
+      "base": [
+        "2d1de:Skyrim.esm",
+        "2d1fc:Skyrim.esm",
+        "2d1e0:Skyrim.esm",
+        "2d1fd:Skyrim.esm"
+      ]
+    },
+    "draugr": {
+      "word": "draugr",
+      "base": [
+        "5593b:Skyrim.esm",
+        "1ff2a:Skyrim.esm",
+        "387c7:Skyrim.esm",
+        "1fe8b:Skyrim.esm",
+        "22400:Skyrim.esm",
+        "38922:Skyrim.esm"
+      ]
+    },
+    "draugr-overlord": {
+      "word": "draugr",
+      "boss": "a draugr overlord",
+      "base": [
+        "ddd57:Skyrim.esm"
+      ]
+    },
+    "ghost": {
+      "word": "ghosts",
+      "boss": "a ghost",
+      "base": [
+        "9cb62:Skyrim.esm",
+        "9cb62:Skyrim.esm",
+        "e77da:Skyrim.esm"
+      ]
+    },
+    "necromancer": {
+      "word": "necromancers",
+      "boss": "a necromancer",
+      "base": [
+        "551b0:Skyrim.esm",
+        "551b8:Skyrim.esm",
+        "551b1:Skyrim.esm",
+        "551bb:Skyrim.esm"
+      ]
+    },
+    "skeever": {
+      "word": "skeevers",
+      "base": [
+        "23ab7:Skyrim.esm"
+      ]
+    },
+    "spider": {
+      "word": "frostbite spiders",
+      "base": [
+        "41fb4:Skyrim.esm",
+        "23aaa:Skyrim.esm"
+      ]
+    },
+    "ice-wolf": {
+      "word": "ice wolves",
+      "base": [
+        "23abf:Skyrim.esm"
+      ]
+    },
+    "timber-wolf": {
+      "word": "wolves",
+      "base": [
+        "23abe:Skyrim.esm"
+      ]
+    },
+    "bear": {
+      "word": "bears",
+      "boss": "a bear",
+      "base": [
+        "23a8a:Skyrim.esm"
+      ]
+    },
+    "snow-bear": {
+      "word": "snow bears",
+      "boss": "a snow bear",
+      "base": [
+        "23a8c:Skyrim.esm"
+      ]
+    },
+    "snow-sabre-cat": {
+      "word": "snow sabre cats",
+      "base": [
+        "23ab6:Skyrim.esm"
+      ]
+    },
+    "frost-troll": {
+      "word": "frost trolls",
+      "boss": "a frost troll",
+      "base": [
+        "23abb:Skyrim.esm"
+      ]
+    },
+    "ice-wraith": {
+      "word": "ice wraiths",
+      "base": [
+        "23ab3:Skyrim.esm"
+      ]
+    },
+    "wisp": {
+      "word": "wisps",
+      "base": [
+        "2c3c7:Skyrim.esm"
+      ]
+    },
+    "wispmother": {
+      "word": "a wispmother",
+      "boss": "a wispmother",
+      "base": [
+        "23abd:Skyrim.esm"
+      ]
+    },
+    "giant": {
+      "word": "giants",
+      "boss": "a giant",
+      "base": [
+        "30437:Skyrim.esm",
+        "30438:Skyrim.esm"
+      ]
+    },
+    "mammoth": {
+      "word": "mammoths",
+      "base": [
+        "23ab4:Skyrim.esm"
+      ]
+    },
+    "mudcrab": {
+      "word": "mudcrabs",
+      "base": [
+        "e4010:Skyrim.esm",
+        "e4011:Skyrim.esm"
+      ]
+    },
+    "slaughterfish": {
+      "word": "slaughterfish",
+      "base": [
+        "23ab8:Skyrim.esm"
+      ],
+      "swims": true
+    },
+    "horker": {
+      "word": "horkers",
+      "base": [
+        "23ab1:Skyrim.esm"
+      ]
+    },
+    "spriggan": {
+      "word": "spriggans",
+      "base": [
+        "23ab9:Skyrim.esm"
+      ]
+    },
+    "spriggan-matron": {
+      "word": "spriggans",
+      "boss": "a spriggan matron",
+      "base": [
+        "f3905:Skyrim.esm"
+      ]
+    }
+  },
+  "camps": [
+    {
+      "id": "hamvirs-rest",
+      "name": "Hamvir's Rest",
+      "hold": "Whiterun",
+      "theme": "barrow",
+      "at": [-18800, 21700, -6860],
+      "reach": 2200,
+      "chests": {"ee601:Skyrim.esm": "end"},
+      "out": ["ee5fe:Skyrim.esm", "ee795:Skyrim.esm", "ee796:Skyrim.esm", "ee797:Skyrim.esm"],
+      "wants": {"1": {"skeever": 3, "skeleton": 3}, "2": {"draugr": 5, "skeleton": 6, "boss": "draugr-overlord"}, "3": {"draugr": 8, "spider": 7, "boss": "draugr-overlord"}, "4": {"draugr": 9, "spider": 5, "necromancer": 5, "boss": "draugr-overlord"}},
+      "seeds": [[-18399.4, 21582.9, -6878.0], [-18879.9, 21282.8, -6858.4], [-19257.8, 21672.5, -6872.0]],
+      "bossAt": [-18660.0, 22127.3, -6847.6],
+      "front": {"pos": [-18026.7, 12650.7, -7310.5], "rot": [0, 0, 356.2]},
+      "spots": [
+        {"key": "hamvirs-rest-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18660.0, 22127.3, -6848.3], "boss": true},
+        {"key": "hamvirs-rest-skeever-1", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-18399.4, 21582.9, -6876.2]},
+        {"key": "hamvirs-rest-skeever-2", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-18879.9, 21282.8, -6863.3]},
+        {"key": "hamvirs-rest-skeever-3", "kind": "skeever", "base": "23ab7:Skyrim.esm", "species": "skeever", "tiers": [1], "pos": [-19257.8, 21672.5, -6870.8]},
+        {"key": "hamvirs-rest-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18704, 21892, -6858.6]},
+        {"key": "hamvirs-rest-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18896, 21892, -6859.7]},
+        {"key": "hamvirs-rest-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [-18512, 21796, -6876.1]},
+        {"key": "hamvirs-rest-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18399.4, 21582.9, -6876.2]},
+        {"key": "hamvirs-rest-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18879.9, 21282.8, -6863.3]},
+        {"key": "hamvirs-rest-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-19257.8, 21672.5, -6870.8]},
+        {"key": "hamvirs-rest-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-18608, 21508, -6876.7]},
+        {"key": "hamvirs-rest-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "species": "draugr", "tiers": [2, 3, 4], "pos": [-19088, 21220, -6871.5]},
+        {"key": "hamvirs-rest-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18800, 21508, -6858.8]},
+        {"key": "hamvirs-rest-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-19280, 21892, -6836.3]},
+        {"key": "hamvirs-rest-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-19088, 21508, -6872.3]},
+        {"key": "hamvirs-rest-draugr-6", "kind": "draugr", "base": "38922:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18896, 21700, -6875.1]},
+        {"key": "hamvirs-rest-draugr-7", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18992, 21988, -6848.1]},
+        {"key": "hamvirs-rest-draugr-8", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [3, 4], "pos": [-18704, 21892, -6858.6]},
+        {"key": "hamvirs-rest-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18992, 21508, -6864.5]},
+        {"key": "hamvirs-rest-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18800, 21508, -6858.8]},
+        {"key": "hamvirs-rest-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-19184, 21892, -6846.4]},
+        {"key": "hamvirs-rest-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-18512, 21796, -6876.1]},
+        {"key": "hamvirs-rest-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3, 4], "pos": [-19184, 21412, -6878.5]},
+        {"key": "hamvirs-rest-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-18224, 21796, -6877.1]},
+        {"key": "hamvirs-rest-spider-7", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-18512, 21988, -6849.6]},
+        {"key": "hamvirs-rest-draugr-9", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [4], "pos": [-19376, 21508, -6882.3]},
+        {"key": "hamvirs-rest-necromancer-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18224, 21796, -6877.1]},
+        {"key": "hamvirs-rest-necromancer-2", "kind": "necromancer", "base": "551b8:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18608, 21220, -6871.9]},
+        {"key": "hamvirs-rest-necromancer-3", "kind": "necromancer", "base": "551b1:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-19376, 21220, -6872.7]},
+        {"key": "hamvirs-rest-necromancer-4", "kind": "necromancer", "base": "551bb:Skyrim.esm", "species": "darkelf", "tiers": [4], "pos": [-18416, 21220, -6877.6]},
+        {"key": "hamvirs-rest-necromancer-5", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [4], "pos": [-18512, 21988, -6849.6]}
+      ]
+    },
+    {
+      "id": "kjenstag-ruins",
+      "name": "Kjenstag Ruins",
+      "hold": "Hjaalmarch",
+      "theme": "barrow",
+      "at": [-18316, 72100, -13089],
+      "reach": 2200,
+      "chests": {"10f13e:Skyrim.esm": "end"},
+      "out": [],
+      "wants": {"2": {"draugr": 5, "skeleton": 6, "boss": "draugr-overlord"}},
+      "seeds": [],
+      "bossBy": [-18486.4, 71788.4, -13088.8],
+      "front": {"pos": [-18154.7, 81237.3, -13965.8], "rot": [0, 0, 181.5]},
+      "spots": [
+        {"key": "kjenstag-ruins-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18412, 71716, -13096.0], "boss": true},
+        {"key": "kjenstag-ruins-draugr-1", "kind": "draugr", "base": "5593b:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18220, 72292, -13097.7]},
+        {"key": "kjenstag-ruins-draugr-2", "kind": "draugr", "base": "1ff2a:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18604, 72004, -13096.0]},
+        {"key": "kjenstag-ruins-draugr-3", "kind": "draugr", "base": "387c7:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18412, 72196, -13095.0]},
+        {"key": "kjenstag-ruins-draugr-4", "kind": "draugr", "base": "1fe8b:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18508, 72388, -13094.2]},
+        {"key": "kjenstag-ruins-draugr-5", "kind": "draugr", "base": "22400:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-18028, 72004, -13094.6]},
+        {"key": "kjenstag-ruins-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-17836, 72292, -13096.1]},
+        {"key": "kjenstag-ruins-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18124, 72484, -13098.3]},
+        {"key": "kjenstag-ruins-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18412, 72676, -13091.5]},
+        {"key": "kjenstag-ruins-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18316, 72484, -13100.2]},
+        {"key": "kjenstag-ruins-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-18316, 71524, -13096.0]},
+        {"key": "kjenstag-ruins-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-17836, 72100, -13095.5]}
+      ]
+    },
+    {
+      "id": "robbers-gorge",
+      "name": "Robber's Gorge",
+      "hold": "Hjaalmarch",
+      "theme": "bandit",
+      "at": [-80300, 46600, -11900],
+      "reach": 2200,
+      "chests": {"78aa5:Skyrim.esm": "end"},
+      "out": ["78af7:Skyrim.esm", "78af8:Skyrim.esm", "78b01:Skyrim.esm", "78b02:Skyrim.esm", "e1352:Skyrim.esm", "ee52c:Skyrim.esm"],
+      "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}, "3": {"bandit": 15, "boss": "bandit-chief"}},
+      "seeds": [[-80440.7, 46139.6, -11939.8], [-79957.9, 46477.4, -11647.1], [-80308.9, 48745.8, -12109.5], [-81409.9, 46571.2, -11966.3], [-81964.2, 47127.2, -12252.4]],
+      "bossAt": [-79065.2, 45424.6, -11752.6],
+      "front": {"pos": [-90517.3, 48640.0, -12318.7], "rot": [0, 0, 105.7]},
+      "spots": [
+        {"key": "robbers-gorge-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2, 3], "pos": [-79065.2, 45424.6, -11755.4], "boss": true},
+        {"key": "robbers-gorge-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-80440.7, 46139.6, -11939.8]},
+        {"key": "robbers-gorge-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-79957.9, 46477.4, -11647.1]},
+        {"key": "robbers-gorge-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2, 3], "pos": [-80308.9, 48745.8, -12109.5]},
+        {"key": "robbers-gorge-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2, 3], "pos": [-81409.9, 46571.2, -11966.3]},
+        {"key": "robbers-gorge-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2, 3], "pos": [-81964.2, 47127.2, -12254.8]},
+        {"key": "robbers-gorge-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2, 3], "pos": [-80204, 46600, -11894.9]},
+        {"key": "robbers-gorge-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2, 3], "pos": [-80684, 46408, -12422.0]},
+        {"key": "robbers-gorge-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2, 3], "pos": [-80684, 46696, -12433.0]},
+        {"key": "robbers-gorge-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2, 3], "pos": [-80876, 46792, -12436.4]},
+        {"key": "robbers-gorge-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2, 3], "pos": [-80780, 46984, -12428.8]},
+        {"key": "robbers-gorge-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2, 3], "pos": [-80300, 46792, -11886.8]},
+        {"key": "robbers-gorge-bandit-12", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [3], "pos": [-80780, 47272, -12435.6]},
+        {"key": "robbers-gorge-bandit-13", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [3], "pos": [-80972, 46600, -12422.5]},
+        {"key": "robbers-gorge-bandit-14", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [3], "pos": [-80876, 46312, -12425.4]},
+        {"key": "robbers-gorge-bandit-15", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [3], "pos": [-80108, 47080, -11814.6]}
+      ]
+    },
+    {
+      "id": "eldersblood-peak",
+      "name": "Eldersblood Peak",
+      "hold": "Hjaalmarch",
+      "theme": "den",
+      "at": [-41300, 35300, 2580],
+      "reach": 2200,
+      "chests": {"c791e:Skyrim.esm": "end"},
+      "out": ["64819:Skyrim.esm", "6481a:Skyrim.esm", "6481b:Skyrim.esm", "6481c:Skyrim.esm"],
+      "wants": {"2": {"skeleton": 7, "ice-wolf": 4, "boss": "draugr-overlord"}, "3": {"spider": 6, "frost-troll": 4, "ice-wolf": 5, "boss": "frost-troll"}},
+      "seeds": [],
+      "bossBy": [-42106.6, 35160.9, 2587.7],
+      "front": {"pos": [-32061.8, 34183.8, -2163.2], "rot": [0, 0, 276.5]},
+      "spots": [
+        {"key": "eldersblood-peak-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [-41876, 35300, 2653.4], "boss": true},
+        {"key": "eldersblood-peak-frost-troll-boss-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41876, 35300, 2653.4], "boss": true},
+        {"key": "eldersblood-peak-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41300, 35300, 2638.6]},
+        {"key": "eldersblood-peak-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41492, 35300, 2653.4]},
+        {"key": "eldersblood-peak-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41012, 35108, 2606.8]},
+        {"key": "eldersblood-peak-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41204, 35492, 2522.8]},
+        {"key": "eldersblood-peak-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41492, 35012, 2655.2]},
+        {"key": "eldersblood-peak-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-40820, 35684, 2498.5]},
+        {"key": "eldersblood-peak-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [-41012, 35396, 2492.6]},
+        {"key": "eldersblood-peak-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41588, 35588, 2521.9]},
+        {"key": "eldersblood-peak-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41012, 35684, 2502.5]},
+        {"key": "eldersblood-peak-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41684, 35300, 2653.4]},
+        {"key": "eldersblood-peak-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [-41300, 35684, 2508.0]},
+        {"key": "eldersblood-peak-spider-1", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41396, 35492, 2525.9]},
+        {"key": "eldersblood-peak-spider-2", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41108, 35492, 2511.0]},
+        {"key": "eldersblood-peak-spider-3", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41492, 35204, 2653.4]},
+        {"key": "eldersblood-peak-spider-4", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41012, 35300, 2512.8]},
+        {"key": "eldersblood-peak-spider-5", "kind": "spider", "base": "41fb4:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41588, 35876, 2496.2]},
+        {"key": "eldersblood-peak-spider-6", "kind": "spider", "base": "23aaa:Skyrim.esm", "species": "spider", "tiers": [3], "pos": [-41300, 35300, 2638.6]},
+        {"key": "eldersblood-peak-frost-troll-1", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41684, 35012, 2661.5]},
+        {"key": "eldersblood-peak-frost-troll-2", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41588, 34820, 2656.3]},
+        {"key": "eldersblood-peak-frost-troll-3", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41012, 35108, 2606.8]},
+        {"key": "eldersblood-peak-frost-troll-4", "kind": "frost-troll", "base": "23abb:Skyrim.esm", "species": "troll", "tiers": [3], "pos": [-41396, 35876, 2493.9]},
+        {"key": "eldersblood-peak-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [-40916, 35492, 2493.0]}
+      ]
+    },
+    {
+      "id": "skyborn-altar",
+      "name": "Skyborn Altar",
+      "hold": "Hjaalmarch",
+      "theme": "den",
+      "at": [-5100, 48100, 360],
+      "reach": 2200,
+      "chests": {"5fa40:Skyrim.esm": "end", "8adf6:Skyrim.esm": "chest"},
+      "out": ["e4072:Skyrim.esm", "e407b:Skyrim.esm", "e407c:Skyrim.esm", "e407d:Skyrim.esm"],
+      "wants": {"1": {"ice-wraith": 3, "wisp": 2, "boss": "wispmother"}, "2": {"ice-wraith": 6, "wisp": 5, "boss": "wispmother"}, "3": {"ice-wraith": 8, "wisp": 7, "boss": "wispmother"}, "4": {"ice-wraith": 10, "wisp": 9, "boss": "wispmother"}},
+      "seeds": [[-5324.0, 48238.9, 344.0], [-5838.9, 47094.2, 361.7], [-4120.7, 47920.3, 629.0]],
+      "bossAt": [-4981.5, 48096.3, 331.3],
+      "front": {"pos": [-8234.7, 38379.3, -2965.6], "rot": [0, 0, 18.5]},
+      "spots": [
+        {"key": "skyborn-altar-wispmother-boss-1", "kind": "wispmother", "base": "23abd:Skyrim.esm", "species": "wisp", "tiers": [1, 2, 3, 4], "pos": [-4981.5, 48096.3, 359.0], "boss": true},
+        {"key": "skyborn-altar-ice-wraith-1", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-5324.0, 48238.9, 375.6]},
+        {"key": "skyborn-altar-ice-wraith-2", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-5838.9, 47094.2, 361.7]},
+        {"key": "skyborn-altar-ice-wraith-3", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [1, 2, 3, 4], "pos": [-4120.7, 47920.3, 629.0]},
+        {"key": "skyborn-altar-wisp-1", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [1, 2, 3, 4], "pos": [-5100, 48292, 368.6]},
+        {"key": "skyborn-altar-wisp-2", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [1, 2, 3, 4], "pos": [-5292, 48004, 355.8]},
+        {"key": "skyborn-altar-ice-wraith-4", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-5292, 48580, 350.8]},
+        {"key": "skyborn-altar-ice-wraith-5", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-5484, 48004, 346.1]},
+        {"key": "skyborn-altar-ice-wraith-6", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [2, 3, 4], "pos": [-4812, 48004, 363.5]},
+        {"key": "skyborn-altar-wisp-3", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5676, 48100, 344.7]},
+        {"key": "skyborn-altar-wisp-4", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5004, 48484, 373.9]},
+        {"key": "skyborn-altar-wisp-5", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [2, 3, 4], "pos": [-5388, 47716, 351.1]},
+        {"key": "skyborn-altar-ice-wraith-7", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [3, 4], "pos": [-5004, 48772, 353.1]},
+        {"key": "skyborn-altar-ice-wraith-8", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [3, 4], "pos": [-5580, 48292, 371.9]},
+        {"key": "skyborn-altar-wisp-6", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [3, 4], "pos": [-5484, 48580, 356.6]},
+        {"key": "skyborn-altar-wisp-7", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [3, 4], "pos": [-5676, 47908, 343.8]},
+        {"key": "skyborn-altar-ice-wraith-9", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [4], "pos": [-5484, 47524, 354.0]},
+        {"key": "skyborn-altar-ice-wraith-10", "kind": "ice-wraith", "base": "23ab3:Skyrim.esm", "species": "icewraith", "tiers": [4], "pos": [-5676, 47620, 355.4]},
+        {"key": "skyborn-altar-wisp-8", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [4], "pos": [-5580, 48868, 349.4]},
+        {"key": "skyborn-altar-wisp-9", "kind": "wisp", "base": "2c3c7:Skyrim.esm", "species": "witchlight", "tiers": [4], "pos": [-5676, 48676, 347.0]}
+      ]
+    },
+    {
+      "id": "riverside-bandit-camp",
+      "name": "Riverside Bandit Camp",
+      "hold": "Hjaalmarch",
+      "theme": "bandit",
+      "at": [-88370, 82980, -13564],
+      "reach": 2200,
+      "chests": {"10eb0c:Skyrim.esm": "end"},
+      "out": ["10eb0a:Skyrim.esm", "10eb0b:Skyrim.esm"],
+      "wants": {"2": {"bandit": 11, "boss": "bandit-chief"}},
+      "seeds": [[-88433.8, 83020.0, -13561.2], [-88305.2, 82946.5, -13567.1]],
+      "bossBy": [-88250.1, 82775.6, -13581.9],
+      "front": {"pos": [-79270.0, 84594.1, -13863.1], "rot": [0, 0, 259.2]},
+      "spots": [
+        {"key": "riverside-bandit-camp-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [-88274, 82884, -13577.9], "boss": true},
+        {"key": "riverside-bandit-camp-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88433.8, 83020.0, -13568.3]},
+        {"key": "riverside-bandit-camp-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88178, 83172, -13643.5]},
+        {"key": "riverside-bandit-camp-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-88466, 83364, -13636.9]},
+        {"key": "riverside-bandit-camp-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [-88274, 83460, -13691.6]},
+        {"key": "riverside-bandit-camp-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88370, 82596, -13254.8]},
+        {"key": "riverside-bandit-camp-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-88562, 83172, -13580.6]},
+        {"key": "riverside-bandit-camp-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [-88178, 82692, -13238.7]},
+        {"key": "riverside-bandit-camp-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [-87986, 83172, -13673.5]},
+        {"key": "riverside-bandit-camp-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88274, 82404, -13260.5]},
+        {"key": "riverside-bandit-camp-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [-88082, 83460, -13727.0]},
+        {"key": "riverside-bandit-camp-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [-87890, 83364, -13719.5]}
+      ]
+    },
+    {
+      "id": "talking-stone-camp",
+      "name": "Talking Stone Camp",
+      "hold": "Hjaalmarch",
+      "theme": "den",
+      "at": [-70776, 22400, -5900],
+      "reach": 4600,
+      "chests": {"b5f6e:Skyrim.esm": "end", "c4e5a:Skyrim.esm": "chest"},
+      "out": ["365ab:Skyrim.esm", "4bb23:Skyrim.esm", "4bb24:Skyrim.esm", "4bb31:Skyrim.esm"],
+      "wants": {"2": {"giant": 1, "mammoth": 3, "boss": "giant"}, "3": {"giant": 2, "mammoth": 4, "boss": "giant"}},
+      "seeds": [[-67199.7, 23631.9, -6672.0], [-68364.0, 24221.9, -6655.6], [-66479.6, 23548.3, -6718.5]],
+      "bossAt": [-72285.0, 22582.1, -5332.4],
+      "front": {"pos": [-71530.7, 13525.3, -5115.4], "rot": [0, 0, 355.2]},
+      "spots": [
+        {"key": "talking-stone-camp-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [2, 3], "pos": [-72285.0, 22582.1, -5317.9], "boss": true},
+        {"key": "talking-stone-camp-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [2, 3], "pos": [-67199.7, 23631.9, -6662.0]},
+        {"key": "talking-stone-camp-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-68364.0, 24221.9, -6655.6]},
+        {"key": "talking-stone-camp-mammoth-2", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-66479.6, 23548.3, -6705.4]},
+        {"key": "talking-stone-camp-mammoth-3", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [2, 3], "pos": [-70872, 22112, -5491.9]},
+        {"key": "talking-stone-camp-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [-70776, 22496, -5482.1]},
+        {"key": "talking-stone-camp-mammoth-4", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [3], "pos": [-70968, 22304, -5471.2]}
+      ]
+    },
+    {
+      "id": "yorgrim-overlook",
+      "name": "Yorgrim Overlook",
+      "hold": "the Pale",
+      "theme": "barrow",
+      "at": [94400, 53300, -3546],
+      "reach": 2200,
+      "chests": {"c332e:Skyrim.esm": "end"},
+      "out": ["9db20:Skyrim.esm", "9db29:Skyrim.esm"],
+      "wants": {"1": {"skeleton": 6}, "2": {"skeleton": 11, "boss": "draugr-overlord"}},
+      "seeds": [[94843.0, 53404.5, -3545.9], [93926.3, 53420.7, -3545.9]],
+      "bossBy": [94424.8, 53799.3, -3546.2],
+      "front": {"pos": [85354.7, 49856.0, -6526.7], "rot": [0, 0, 68.1]},
+      "spots": [
+        {"key": "yorgrim-overlook-draugr-overlord-boss-1", "kind": "draugr-overlord", "base": "ddd57:Skyrim.esm", "species": "draugr", "tiers": [2], "pos": [94400, 53492, -3535.9], "boss": true},
+        {"key": "yorgrim-overlook-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94843.0, 53404.5, -3486.9]},
+        {"key": "yorgrim-overlook-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [93926.3, 53420.7, -3544.2]},
+        {"key": "yorgrim-overlook-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94496, 53300, -3537.9]},
+        {"key": "yorgrim-overlook-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94592, 53012, -3554.0]},
+        {"key": "yorgrim-overlook-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94208, 53108, -3542.8]},
+        {"key": "yorgrim-overlook-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2], "pos": [94208, 52628, -3620.5]},
+        {"key": "yorgrim-overlook-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94304, 53300, -3537.2]},
+        {"key": "yorgrim-overlook-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94112, 53300, -3539.7]},
+        {"key": "yorgrim-overlook-skeleton-9", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94208, 52820, -3602.5]},
+        {"key": "yorgrim-overlook-skeleton-10", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94016, 52724, -3611.4]},
+        {"key": "yorgrim-overlook-skeleton-11", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2], "pos": [94688, 53300, -3542.7]}
+      ]
+    },
+    {
+      "id": "stonehill-bluff",
+      "name": "Stonehill Bluff",
+      "hold": "the Pale",
+      "theme": "den",
+      "at": [17300, 43900, -1700],
+      "reach": 3300,
+      "chests": {"88ff1:Skyrim.esm": "end", "88ff0:Skyrim.esm": "chest"},
+      "out": ["45d5d:Skyrim.esm", "88ff2:Skyrim.esm"],
+      "wants": {"3": {"giant": 3, "boss": "giant"}},
+      "seeds": [[18170.3, 40812.0, -2583.1]],
+      "bossAt": [17726.0, 44454.3, -1659.9],
+      "front": {"pos": [18410.7, 32234.7, -2501.3], "rot": [0, 0, 356.8]},
+      "spots": [
+        {"key": "stonehill-bluff-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17726.0, 44454.3, -1652.4], "boss": true},
+        {"key": "stonehill-bluff-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [18170.3, 40812.0, -2587.2]},
+        {"key": "stonehill-bluff-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17300, 43900, -1673.7]},
+        {"key": "stonehill-bluff-giant-3", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [17492, 43804, -1682.0]}
+      ]
+    },
+    {
+      "id": "red-road-pass",
+      "name": "Red Road Pass",
+      "hold": "the Pale",
+      "theme": "bandit",
+      "at": [21305, 80094, -10229],
+      "reach": 2200,
+      "chests": {"79b1e:Skyrim.esm": "end"},
+      "out": ["458bd:Skyrim.esm", "458e9:Skyrim.esm"],
+      "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}},
+      "seeds": [[21304.6, 80094.3, -10229.1], [21158.7, 81366.6, -10293.6]],
+      "bossBy": [20659.1, 79721.0, -10283.5],
+      "front": {"pos": [12043.3, 81976.4, -10538.4], "rot": [0, 0, 103.0]},
+      "spots": [
+        {"key": "red-road-pass-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [20633, 79998, -10292.0], "boss": true},
+        {"key": "red-road-pass-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21304.6, 80094.3, -10236.3]},
+        {"key": "red-road-pass-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21158.7, 81366.6, -10270.4]},
+        {"key": "red-road-pass-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [21305, 80286, -10236.8]},
+        {"key": "red-road-pass-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2], "pos": [21017, 80094, -10260.3]},
+        {"key": "red-road-pass-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [21017, 80286, -10256.4]},
+        {"key": "red-road-pass-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [21017, 79806, -10256.4]},
+        {"key": "red-road-pass-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [21497, 80190, -10226.9]},
+        {"key": "red-road-pass-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [21497, 80382, -10230.2]},
+        {"key": "red-road-pass-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [20825, 80094, -10274.7]},
+        {"key": "red-road-pass-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [21113, 80478, -10244.9]},
+        {"key": "red-road-pass-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [21977, 79902, -10195.7]}
+      ]
+    },
+    {
+      "id": "windward-ruins",
+      "name": "Windward Ruins",
+      "hold": "the Pale",
+      "theme": "bandit",
+      "at": [19350, 93300, -11843],
+      "reach": 2200,
+      "chests": {"6cf9d:Skyrim.esm": "end"},
+      "out": ["6cf9f:Skyrim.esm", "6cfa0:Skyrim.esm"],
+      "wants": {"1": {"bandit": 6}, "2": {"bandit": 11, "boss": "bandit-chief"}},
+      "seeds": [[19228.9, 93563.0, -11843.0], [19462.7, 93712.9, -11843.0]],
+      "bossBy": [19247.3, 93811.0, -11847.8],
+      "front": {"pos": [19328.6, 102485.3, -12901.3], "rot": [0, 0, 180.5]},
+      "spots": [
+        {"key": "windward-ruins-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2], "pos": [19254, 93876, -11722.2], "boss": true},
+        {"key": "windward-ruins-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19228.9, 93563.0, -11848.9]},
+        {"key": "windward-ruins-bandit-2", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19462.7, 93712.9, -11845.8]},
+        {"key": "windward-ruins-bandit-3", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [19542, 93492, -11524.2]},
+        {"key": "windward-ruins-bandit-4", "kind": "bandit", "base": "39d03:Skyrim.esm", "species": "orc", "tiers": [1, 2], "pos": [19542, 93012, -11815.0]},
+        {"key": "windward-ruins-bandit-5", "kind": "bandit", "base": "37c02:Skyrim.esm", "species": "imperial", "tiers": [1, 2], "pos": [19254, 93108, -11792.4]},
+        {"key": "windward-ruins-bandit-6", "kind": "bandit", "base": "1bcd8:Skyrim.esm", "species": "nord", "tiers": [1, 2], "pos": [19734, 93492, -11543.4]},
+        {"key": "windward-ruins-bandit-7", "kind": "bandit", "base": "3de70:Skyrim.esm", "species": "orc", "tiers": [2], "pos": [19446, 93300, -11851.5]},
+        {"key": "windward-ruins-bandit-8", "kind": "bandit", "base": "39d33:Skyrim.esm", "species": "breton", "tiers": [2], "pos": [19638, 93684, -11612.0]},
+        {"key": "windward-ruins-bandit-9", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [19350, 93492, -11527.4]},
+        {"key": "windward-ruins-bandit-10", "kind": "bandit", "base": "37bfe:Skyrim.esm", "species": "imperial", "tiers": [2], "pos": [18966, 93588, -11647.1]},
+        {"key": "windward-ruins-bandit-11", "kind": "bandit", "base": "3de6f:Skyrim.esm", "species": "nord", "tiers": [2], "pos": [19638, 93204, -11841.5]}
+      ]
+    },
+    {
+      "id": "helas-folly",
+      "name": "Hela's Folly",
+      "hold": "the Pale",
+      "theme": "den",
+      "at": [51458, 122100, -13911],
+      "reach": 4400,
+      "chests": {"54375:Skyrim.esm": "end", "5435d:Skyrim.esm": "chest"},
+      "out": [],
+      "wants": {"1": {"mudcrab": 5, "argonian-bandit": 1}, "2": {"slaughterfish": 5, "bandit": 1, "boss": "bandit-chief"}, "3": {"slaughterfish": 6, "bandit": 1, "horker": 6, "boss": "bandit-chief"}, "4": {"slaughterfish": 8, "bandit": 1, "horker": 9, "boss": "bandit-chief"}},
+      "seeds": [],
+      "bossBy": [51458.4, 121957.9, -13911.4],
+      "front": {"pos": [60458.7, 122112.0, -13942.2], "rot": [0, 0, 269.9]},
+      "spots": [
+        {"key": "helas-folly-bandit-chief-boss-1", "kind": "bandit-chief", "base": "3dee2:Skyrim.esm", "species": "redguard", "tiers": [2, 3, 4], "pos": [51458, 122100, -13903.1], "boss": true},
+        {"key": "helas-folly-mudcrab-1", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51554, 122100, -13897.7]},
+        {"key": "helas-folly-mudcrab-2", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51554, 121716, -13961.0]},
+        {"key": "helas-folly-mudcrab-3", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51170, 121908, -13930.8]},
+        {"key": "helas-folly-mudcrab-4", "kind": "mudcrab", "base": "e4011:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51362, 121716, -13978.1]},
+        {"key": "helas-folly-mudcrab-5", "kind": "mudcrab", "base": "e4010:Skyrim.esm", "species": "mudcrab", "tiers": [1], "pos": [51842, 122388, -13839.3]},
+        {"key": "helas-folly-argonian-bandit-1", "kind": "argonian-bandit", "base": "c3c9f:Skyrim.esm", "species": "argonian", "tiers": [1], "pos": [50978, 122292, -13930.2]},
+        {"key": "helas-folly-slaughterfish-1", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50114, 122100, -14120.0]},
+        {"key": "helas-folly-slaughterfish-2", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50978, 120852, -14120.0]},
+        {"key": "helas-folly-slaughterfish-3", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50210, 122484, -14120.0]},
+        {"key": "helas-folly-slaughterfish-4", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [50498, 123060, -14120.0]},
+        {"key": "helas-folly-slaughterfish-5", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [2, 3, 4], "pos": [51554, 123348, -14120.0]},
+        {"key": "helas-folly-bandit-1", "kind": "bandit", "base": "39cff:Skyrim.esm", "species": "imperial", "tiers": [2, 3, 4], "pos": [51650, 122196, -13894.5]},
+        {"key": "helas-folly-slaughterfish-6", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [3, 4], "pos": [50306, 121620, -14120.0]},
+        {"key": "helas-folly-horker-1", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51746, 122484, -13872.3]},
+        {"key": "helas-folly-horker-2", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51266, 121812, -13954.5]},
+        {"key": "helas-folly-horker-3", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51170, 122580, -13945.8]},
+        {"key": "helas-folly-horker-4", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51458, 121812, -13939.6]},
+        {"key": "helas-folly-horker-5", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51362, 122676, -13926.9]},
+        {"key": "helas-folly-horker-6", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [3, 4], "pos": [51554, 122484, -13902.0]},
+        {"key": "helas-folly-slaughterfish-7", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [4], "pos": [51266, 123444, -14120.0]},
+        {"key": "helas-folly-slaughterfish-8", "kind": "slaughterfish", "base": "23ab8:Skyrim.esm", "species": "slaughterfish", "tiers": [4], "pos": [50210, 121332, -14120.0]},
+        {"key": "helas-folly-horker-7", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [50882, 121812, -14016.3]},
+        {"key": "helas-folly-horker-8", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [51074, 121908, -13949.4]},
+        {"key": "helas-folly-horker-9", "kind": "horker", "base": "23ab1:Skyrim.esm", "species": "horker", "tiers": [4], "pos": [50978, 122388, -13940.3]}
+      ]
+    },
+    {
+      "id": "tumble-arch-pass",
+      "name": "Tumble Arch Pass",
+      "hold": "the Pale",
+      "theme": "den",
+      "at": [67430, 30700, -7100],
+      "reach": 2800,
+      "chests": {"16421:Skyrim.esm": "end"},
+      "out": ["163ff:Skyrim.esm", "46731:Skyrim.esm"],
+      "wants": {"2": {"snow-sabre-cat": 3, "ice-wolf": 5, "snow-bear": 2, "boss": "snow-bear"}, "3": {"snow-sabre-cat": 5, "ice-wolf": 7, "snow-bear": 3, "boss": "snow-bear"}},
+      "seeds": [[67430, 30910, -7153]],
+      "bossBy": [68817.0, 29984.9, -7047.8],
+      "front": {"pos": [77342.5, 33981.0, -8265.0], "rot": [0, 0, 245.8]},
+      "spots": [
+        {"key": "tumble-arch-pass-snow-bear-boss-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [68774, 30124, -7056.1], "boss": true},
+        {"key": "tumble-arch-pass-snow-sabre-cat-1", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67430, 30910, -7148.2]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-2", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67622, 30316, -6995.8]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-3", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [2, 3], "pos": [67334, 30700, -7104.4]},
+        {"key": "tumble-arch-pass-ice-wolf-1", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67142, 30604, -7083.0]},
+        {"key": "tumble-arch-pass-ice-wolf-2", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67430, 30412, -7010.6]},
+        {"key": "tumble-arch-pass-ice-wolf-3", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [66950, 30412, -6982.6]},
+        {"key": "tumble-arch-pass-ice-wolf-4", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67142, 30412, -6982.1]},
+        {"key": "tumble-arch-pass-ice-wolf-5", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [2, 3], "pos": [67430, 31180, -7180.1]},
+        {"key": "tumble-arch-pass-snow-bear-1", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [67238, 30988, -7138.5]},
+        {"key": "tumble-arch-pass-snow-bear-2", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [2, 3], "pos": [66950, 30892, -7112.5]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-4", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [3], "pos": [67622, 30988, -7160.0]},
+        {"key": "tumble-arch-pass-snow-sabre-cat-5", "kind": "snow-sabre-cat", "base": "23ab6:Skyrim.esm", "species": "sabre-cat", "tiers": [3], "pos": [67142, 30796, -7111.3]},
+        {"key": "tumble-arch-pass-ice-wolf-6", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [67238, 31180, -7161.2]},
+        {"key": "tumble-arch-pass-ice-wolf-7", "kind": "ice-wolf", "base": "23abf:Skyrim.esm", "species": "wolf", "tiers": [3], "pos": [67526, 30604, -7057.5]},
+        {"key": "tumble-arch-pass-snow-bear-3", "kind": "snow-bear", "base": "23a8c:Skyrim.esm", "species": "bear", "tiers": [3], "pos": [66758, 30796, -7114.7]}
+      ]
+    },
+    {
+      "id": "blizzard-rest",
+      "name": "Blizzard Rest",
+      "hold": "the Pale",
+      "theme": "den",
+      "at": [38921, 38885, -8581],
+      "reach": 2800,
+      "chests": {"c899c:Skyrim.esm": "end"},
+      "out": ["34165:Skyrim.esm", "34167:Skyrim.esm", "34168:Skyrim.esm"],
+      "wants": {"3": {"giant": 2, "mammoth": 1, "boss": "giant"}},
+      "seeds": [[39199.4, 37333.4, -9298.8], [39988.8, 37792.4, -9302.0]],
+      "bossAt": [38920.6, 38885.2, -8581.1],
+      "front": {"pos": [40768.0, 47445.3, -8781.3], "rot": [0, 0, 192.2]},
+      "spots": [
+        {"key": "blizzard-rest-giant-boss-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [38920.6, 38885.2, -8581.5], "boss": true},
+        {"key": "blizzard-rest-giant-1", "kind": "giant", "base": "30437:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [39199.4, 37333.4, -9289.0]},
+        {"key": "blizzard-rest-giant-2", "kind": "giant", "base": "30438:Skyrim.esm", "species": "giant", "tiers": [3], "pos": [39988.8, 37792.4, -9274.2]},
+        {"key": "blizzard-rest-mammoth-1", "kind": "mammoth", "base": "23ab4:Skyrim.esm", "species": "mammoth", "tiers": [3], "pos": [38633, 38885, -8550.2]}
+      ]
+    },
+    {
+      "id": "falkreath-watchtower",
+      "name": "Falkreath Watchtower",
+      "hold": "Falkreath",
+      "theme": "warlock",
+      "at": [-35219, -72845, 1461],
+      "reach": 2200,
+      "chests": {"9868d:Skyrim.esm": "end"},
+      "out": ["9868c:Skyrim.esm"],
+      "wants": {"1": {"skeleton": 6}, "2": {"skeleton": 7, "ghost": 4, "boss": "ghost"}, "3": {"skeleton": 8, "ghost": 7, "boss": "necromancer"}},
+      "seeds": [],
+      "bossBy": [-35249.2, -72989.6, 1449.8],
+      "front": {"pos": [-36787.8, -63852.9, 699.9], "rot": [0, 0, 169.7]},
+      "spots": [
+        {"key": "falkreath-watchtower-ghost-boss-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2], "pos": [-35123, -73037, 1471.5], "boss": true},
+        {"key": "falkreath-watchtower-necromancer-boss-1", "kind": "necromancer", "base": "551b0:Skyrim.esm", "species": "breton", "tiers": [3], "pos": [-35123, -73037, 1471.5], "boss": true},
+        {"key": "falkreath-watchtower-skeleton-1", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35123, -72941, 1053.3]},
+        {"key": "falkreath-watchtower-skeleton-2", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -72653, 731.6]},
+        {"key": "falkreath-watchtower-skeleton-3", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35123, -72557, 1389.9]},
+        {"key": "falkreath-watchtower-skeleton-4", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -72845, 1474.9]},
+        {"key": "falkreath-watchtower-skeleton-5", "kind": "skeleton", "base": "2d1de:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35315, -73037, 862.8]},
+        {"key": "falkreath-watchtower-skeleton-6", "kind": "skeleton", "base": "2d1fc:Skyrim.esm", "species": "skeleton", "tiers": [1, 2, 3], "pos": [-35219, -73229, 461.0]},
+        {"key": "falkreath-watchtower-skeleton-7", "kind": "skeleton", "base": "2d1e0:Skyrim.esm", "species": "skeleton", "tiers": [2, 3], "pos": [-35507, -72845, 703.0]},
+        {"key": "falkreath-watchtower-ghost-1", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35027, -72749, 1143.9]},
+        {"key": "falkreath-watchtower-ghost-2", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35411, -72653, 723.6]},
+        {"key": "falkreath-watchtower-ghost-3", "kind": "ghost", "base": "e77da:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35507, -73229, 443.9]},
+        {"key": "falkreath-watchtower-ghost-4", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [2, 3], "pos": [-35411, -72557, 1499.8]},
+        {"key": "falkreath-watchtower-skeleton-8", "kind": "skeleton", "base": "2d1fd:Skyrim.esm", "species": "skeleton", "tiers": [3], "pos": [-35507, -72461, 740.1]},
+        {"key": "falkreath-watchtower-ghost-5", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35795, -73229, 396.8]},
+        {"key": "falkreath-watchtower-ghost-6", "kind": "ghost", "base": "e77da:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35507, -73037, 724.6]},
+        {"key": "falkreath-watchtower-ghost-7", "kind": "ghost", "base": "9cb62:Skyrim.esm", "species": "skeletonnecro", "tiers": [3], "pos": [-35987, -72557, 678.7]}
+      ]
+    },
+    {
+      "id": "evergreen-grove",
+      "name": "Evergreen Grove",
+      "hold": "Falkreath",
+      "theme": "den",
+      "at": [-51000, -68100, -900],
+      "reach": 2200,
+      "chests": {"9460de:Thornswood-Content.esp": "end"},
+      "out": ["2c79d:Skyrim.esm", "2c79e:Skyrim.esm"],
+      "wants": {"1": {"timber-wolf": 6}, "2": {"timber-wolf": 10, "boss": "bear"}, "3": {"spriggan": 7, "boss": "spriggan-matron"}},
+      "seeds": [[-50074.9, -68564.9, -840.8]],
+      "bossAt": [-51799.0, -68364.7, -954.5],
+      "made": {"base": "20667:Skyrim.esm", "cell": "9be0:Skyrim.esm", "pos": [-51559, -68565, -957.5], "turn": 130},
+      "front": {"pos": [-60368.3, -67425.7, -452.2], "rot": [0, 0, 96.3]},
+      "spots": [
+        {"key": "evergreen-grove-bear-boss-1", "kind": "bear", "base": "23a8a:Skyrim.esm", "species": "bear", "tiers": [2], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
+        {"key": "evergreen-grove-spriggan-matron-boss-1", "kind": "spriggan-matron", "base": "f3905:Skyrim.esm", "species": "sprigganmatron", "tiers": [3], "pos": [-51799.0, -68364.7, -948.1], "boss": true},
+        {"key": "evergreen-grove-timber-wolf-1", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50074.9, -68564.9, -835.2]},
+        {"key": "evergreen-grove-timber-wolf-2", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50904, -68196, -1007.0]},
+        {"key": "evergreen-grove-timber-wolf-3", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51096, -68004, -1009.0]},
+        {"key": "evergreen-grove-timber-wolf-4", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51096, -68196, -1002.9]},
+        {"key": "evergreen-grove-timber-wolf-5", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-50904, -67716, -1023.9]},
+        {"key": "evergreen-grove-timber-wolf-6", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [1, 2], "pos": [-51288, -67908, -1008.7]},
+        {"key": "evergreen-grove-timber-wolf-7", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50712, -67908, -1030.7]},
+        {"key": "evergreen-grove-timber-wolf-8", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50712, -68100, -1031.2]},
+        {"key": "evergreen-grove-timber-wolf-9", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-51000, -68388, -983.5]},
+        {"key": "evergreen-grove-timber-wolf-10", "kind": "timber-wolf", "base": "23abe:Skyrim.esm", "species": "wolf", "tiers": [2], "pos": [-50904, -67908, -1022.0]},
+        {"key": "evergreen-grove-spriggan-1", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-50074.9, -68564.9, -835.2]},
+        {"key": "evergreen-grove-spriggan-2", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -68292, -994.6]},
+        {"key": "evergreen-grove-spriggan-3", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51192, -68388, -978.4]},
+        {"key": "evergreen-grove-spriggan-4", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -68100, -1008.7]},
+        {"key": "evergreen-grove-spriggan-5", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-50808, -68100, -1015.7]},
+        {"key": "evergreen-grove-spriggan-6", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51288, -67908, -1008.7]},
+        {"key": "evergreen-grove-spriggan-7", "kind": "spriggan", "base": "23ab9:Skyrim.esm", "species": "spriggan", "tiers": [3], "pos": [-51000, -67812, -1018.9]}
+      ]
+    }
+  ]
+},
+"dungeon-claims.json":{
+  "about": "Which dungeons and camps may be claimed, and by whom, from the designer's hold lists (#9586). A dungeon with no row here is claimed by nobody. hold: the hold it is in. rooms: the place's own rooms, the first its main one. area: its ground outdoors, a middle and a reach in game units; a place with ground and no rooms is claimed at a chest there. camp: the outdoor camp with tiers it is, by its id in dungeon-camps.json, whose enemies are the ones to clear. chest: only a chest there is claimed, as storage, never the place. clear: how many times it has to be cleared first, at which tier or higher (left out: any), and the hours to wait after that. people: how many of a party stand there. factions: the party is this faction's, or any one faction's. leader: only a Leader claims it. expert: one of them is an Expert of that trade. nobody: why nobody claims it. game/gamemode/dungeon-claims.ts reads it.",
+  "places": [
+    {"name": "Bleakwind Basin", "area": {"world": "3c:Skyrim.esm", "at": [917, 2351], "reach": 3840}, "hold": "whiterun"},
+    {"name": "Halted Stream Camp", "rooms": ["43fab:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [16100, 19048], "reach": 3584}, "clear": {"times": 1}, "people": 3, "factions": ["Bandits"], "hold": "whiterun"},
+    {"name": "Silent Moons Camp", "rooms": ["15211:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [2047, 15784], "reach": 4864}, "clear": {"times": 1}, "people": 4, "expert": "blacksmith", "hold": "whiterun"},
+    {"name": "Redoran's Retreat", "rooms": ["15224:Skyrim.esm"], "clear": {"tier": 4, "times": 10, "hours": 24}, "people": 5, "factions": ["Bandits"], "hold": "whiterun"},
+    {"name": "Fort Greymoor", "rooms": ["1527c:Skyrim.esm", "352c7:Skyrim.esm"], "nobody": "The Skyrim Army holds Fort Greymoor, so nobody claims it.", "hold": "whiterun"},
+    {"name": "Fellglow Keep", "rooms": ["3ff10:Skyrim.esm", "15283:Skyrim.esm", "c9dab:Skyrim.esm"], "clear": {"tier": 4, "times": 1, "hours": 24}, "people": 5, "factions": "any", "expert": "mage", "hold": "whiterun"},
+    {"name": "Fort Snowhawk", "rooms": ["15276:Skyrim.esm", "563e2:Skyrim.esm"], "factions": ["Skyrim Army"], "leader": true, "hold": "morthal"},
+    {"name": "Robber's Gorge", "camp": "robbers-gorge", "rooms": ["778f1:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-80515, 45382], "reach": 5632}, "clear": {"times": 1}, "hold": "morthal"},
+    {"name": "Kjenstag Ruins", "camp": "kjenstag-ruins", "chest": true, "area": {"world": "3c:Skyrim.esm", "at": [-18282, 72194], "reach": 2560}, "clear": {"times": 1}, "hold": "morthal"},
+    {"name": "Riverside Bandit Camp", "camp": "riverside-bandit-camp", "area": {"world": "3c:Skyrim.esm", "at": [-88370, 82980], "reach": 2560}, "clear": {"times": 1}, "factions": ["Bandits"], "hold": "morthal"},
+    {"name": "Talking Stone Camp", "camp": "talking-stone-camp", "area": {"world": "3c:Skyrim.esm", "at": [-69382, 23402], "reach": 5120}, "clear": {"times": 1}, "hold": "morthal"},
+    {"name": "Shrine of Mehrunes Dagon", "rooms": ["2529e:Skyrim.esm"], "clear": {"tier": 5, "times": 1, "hours": 24}, "people": 5, "factions": ["Daedric Cults"], "hold": "dawnstar"},
+    {"name": "Wreck of the Brinehammer", "rooms": ["94322:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-2483, 119159], "reach": 3072}, "clear": {"times": 5}, "people": 2, "hold": "dawnstar"},
+    {"name": "Rockwallow Mine", "rooms": ["2e760:Skyrim.esm"], "expert": "miner", "hold": "dawnstar"},
+    {"name": "Dawnstar Sanctuary", "rooms": ["193ee:Skyrim.esm"], "clear": {"tier": 5, "times": 3, "hours": 24}, "people": 5, "factions": ["Dark Brotherhood"], "hold": "dawnstar"},
+    {"name": "Nightcaller Temple", "rooms": ["9aa4a:Skyrim.esm"], "clear": {"tier": 4, "times": 5, "hours": 24}, "people": 5, "factions": ["Daedric Cults"], "hold": "dawnstar"},
+    {"name": "Fort Fellhammer", "rooms": ["15284:Skyrim.esm", "446bf:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [43548, 70434], "reach": 2816}, "clear": {"times": 1}, "people": 5, "hold": "dawnstar"},
+    {"name": "Fort Dunstad", "rooms": ["15282:Skyrim.esm", "52390:Skyrim.esm", "5258c:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [29566, 62600], "reach": 2304}, "clear": {"tier": 4, "times": 1, "hours": 24}, "people": 5, "factions": "any", "hold": "dawnstar"},
+    {"name": "Hela's Folly", "camp": "helas-folly", "area": {"world": "3c:Skyrim.esm", "at": [51503, 122473], "reach": 2560}, "clear": {"tier": 4, "times": 1}, "hold": "dawnstar"},
+    {"name": "Blizzard Rest", "camp": "blizzard-rest", "chest": true, "area": {"world": "3c:Skyrim.esm", "at": [39455, 38109], "reach": 3072}, "clear": {"times": 1}, "hold": "dawnstar"},
+    {"name": "Falkreath Watchtower", "camp": "falkreath-watchtower", "area": {"world": "3c:Skyrim.esm", "at": [-35219, -72845], "reach": 2560}, "clear": {"tier": 3, "times": 1}, "people": 2, "hold": "falkreath"},
+    {"name": "Fort Neugrad", "rooms": ["15277:Skyrim.esm", "1ce8a:Skyrim.esm"], "people": 5, "factions": ["Skyrim Army"], "hold": "falkreath"},
+    {"name": "Bloodlet Throne", "rooms": ["16ea1:Skyrim.esm"], "clear": {"tier": 4, "times": 5, "hours": 24}, "hold": "falkreath"},
+    {"name": "Embershard Mine", "rooms": ["b6be6:Skyrim.esm"], "clear": {"times": 1}, "expert": "miner", "hold": "falkreath"},
+    {"name": "Cracked Tusk Keep", "rooms": ["1526a:Skyrim.esm", "65ab6:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-54828, -87436], "reach": 3328}, "clear": {"tier": 4, "times": 3, "hours": 24}, "hold": "falkreath"},
+    {"name": "Dark Brotherhood Sanctuary", "rooms": ["ad5a1:Skyrim.esm"], "people": 5, "factions": ["Dark Brotherhood"], "hold": "falkreath"},
+    {"name": "Ilinalta's Deep", "rooms": ["15258:Skyrim.esm", "3fc8f:Skyrim.esm"], "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 2, "hold": "falkreath"},
+    {"name": "Knifepoint Ridge", "rooms": ["79f9f:Skyrim.esm"], "area": {"world": "3c:Skyrim.esm", "at": [-70685, -67289], "reach": 3584}, "clear": {"tier": 4, "times": 3, "hours": 24}, "people": 3, "hold": "falkreath"}
+  ]
+},
+"dungeon-people.json":{
+  "about": "People a dungeon needs that Skyrim has no record of (#9578, scripts/mods/dungeon_copies.py, PEOPLE OF ITS OWN). A row's key is its record's editor id, which its form id is worked out from, so a key is never changed. as is one of Skyrim's own people or leveled lists: whose face, race, fighting, health and factions the game gives them, picked for each one that stands. name, outfit and carries (item, how many) are their own; a creature has neither outfit nor carries and keeps what it is made after has (#9579). dressedAs is the form id of an animal's own record, by which a Hunter dresses its body as they do the animal it is made after (game/gamemode/scripted-activators.ts). loot is what their body always holds besides its pile (game/gamemode/dungeon-loot.ts, PLACE_GOODS). outfits are sets of armour Skyrim has no outfit of. The tier table (dungeon-tiers.json) names a row by its key where it names a base of Skyrim's.",
+  "outfits": {
+    "ThornswoodOutfitNordicCarved": ["1cd97:Dragonborn.esm", "1cd96:Dragonborn.esm", "1cd98:Dragonborn.esm"]
+  },
+  "fighters": {
+    "shadowscale-leader": {"like": "3def5:Skyrim.esm", "level": 16, "health": 100, "magicka": -25, "stamina": 50, "class": "1ce17:Skyrim.esm", "style": "86f4f:Skyrim.esm", "ai": "0204320300020000000000000000000000000000", "skills": "343a0f2a141a2a0f0f0f0f140f0f0f0f0f0f0000000000000000000000000000000000003b011900a000030000000000017e5400", "factions": ["1bcc0:Skyrim.esm"], "perks": ["52d50:Skyrim.esm", "52d51:Skyrim.esm", "3fffa:Skyrim.esm", "5f592:Skyrim.esm", "5f56f:Skyrim.esm", "c5c05:Skyrim.esm", "3af83:Skyrim.esm", "3af84:Skyrim.esm", "101075:Skyrim.esm", "51b1b:Skyrim.esm", "58f6c:Skyrim.esm"]},
+    "traveler": {"level": 1, "health": 0, "magicka": 0, "stamina": 0, "class": "17008:Skyrim.esm", "ai": "0002320300000000000000000000000000000000", "skills": "050505050505050505050505050505050505000000000000000000000000000000000000370025003100030000000000017e5400", "factions": [], "perks": []},
+    "companion": {"like": "3def5:Skyrim.esm", "level": 25, "health": 300, "magicka": 0, "stamina": 100, "class": "1ce17:Skyrim.esm", "style": "86f4f:Skyrim.esm", "ai": "0004320300020000000000000000000000000000", "skills": "343a0f2a141a2a0f0f0f0f140f0f0f0f0f0f0000000000000000000000000000000000003b011900a000030000000000017e5400", "factions": [], "perks": ["52d50:Skyrim.esm", "52d51:Skyrim.esm", "3fffa:Skyrim.esm", "5f592:Skyrim.esm", "5f56f:Skyrim.esm", "c5c05:Skyrim.esm", "3af83:Skyrim.esm", "3af84:Skyrim.esm", "101075:Skyrim.esm", "51b1b:Skyrim.esm", "58f6c:Skyrim.esm"]}
+  },
+  "people": {
+    "ThornswoodDeserterStuddedMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "37c52:Skyrim.esm", "carries": [["12eb7:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodDeserterStuddedMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "37c52:Skyrim.esm", "carries": [["1359d:Skyrim.esm", 1]]},
+    "ThornswoodDeserterStuddedMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "37c52:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodDeserterScaledMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "37c50:Skyrim.esm", "carries": [["13982:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodDeserterScaledMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "37c50:Skyrim.esm", "carries": [["13980:Skyrim.esm", 1]]},
+    "ThornswoodDeserterScaledMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "37c50:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSteelMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSteelMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSteelMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["3b562:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeatherMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "57a2d:Skyrim.esm", "carries": [["13983:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeatherMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "57a2d:Skyrim.esm", "carries": [["13984:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeatherMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "57a2d:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodDeserterCarvedMelee1H": {"name": "Skyrim Army Deserter", "as": "39cfc:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["2c66f:Skyrim.esm", 1]]},
+    "ThornswoodDeserterCarvedMelee2H": {"name": "Skyrim Army Deserter", "as": "3dec8:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["1cb64:Skyrim.esm", 1]]},
+    "ThornswoodDeserterCarvedMissile": {"name": "Skyrim Army Deserter", "as": "1e770:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["302ca:Skyrim.esm", 1], ["34182:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLeader": {"name": "Deserter Leader", "as": "3df16:Skyrim.esm", "outfit": "57a24:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodDeserterLieutenant": {"name": "Deserter Lieutenant", "as": "3df16:Skyrim.esm", "outfit": "ThornswoodOutfitNordicCarved", "carries": [["236a5:Skyrim.esm", 1]], "loot": ["deserters' ledger"]},
+    "ThornswoodArmyLieutenant": {"name": "Army Lieutenant", "as": "770af:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodDeserterSergeant": {"name": "Deserter Sergeant", "as": "3df16:Skyrim.esm", "outfit": "28b43:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodArmySoldier": {"name": "Army Soldier", "as": "770af:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodAlphaWolf": {"name": "Alpha Wolf", "as": "23abe:Skyrim.esm", "dressedAs": "91b7b5:Thornswood-Content.esp"},
+    "ThornswoodHuntingWerewolf": {"name": "Hunting Werewolf", "as": "a1981:Skyrim.esm", "loot": ["werewolf pelt"]},
+    "ThornswoodFeralWerewolf": {"name": "Feral Werewolf", "as": "1e791:Skyrim.esm", "loot": ["werewolf pelt"]},
+    "ThornswoodImperialRenegadeMelee1H": {"name": "Imperial Renegade", "as": "39cfc:Skyrim.esm", "outfit": "ad23e:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["13ab2:Skyrim.esm", 1]]},
+    "ThornswoodImperialRenegadeMelee2H": {"name": "Imperial Renegade", "as": "3dec8:Skyrim.esm", "outfit": "ad23e:Skyrim.esm", "carries": [["1359d:Skyrim.esm", 1]]},
+    "ThornswoodImperialRenegadeMissile": {"name": "Imperial Renegade", "as": "1e770:Skyrim.esm", "outfit": "ad23e:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeMercenaryMelee1H": {"name": "Renegade Mercenary", "as": "39cfc:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeMercenaryMelee2H": {"name": "Renegade Mercenary", "as": "3dec8:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeMercenaryMissile": {"name": "Renegade Mercenary", "as": "1e770:Skyrim.esm", "outfit": "28b44:Skyrim.esm", "carries": [["3b562:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodRenegadeCaptain": {"name": "Renegade Captain", "as": "3df16:Skyrim.esm", "outfit": "ad241:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterMelee1H": {"name": "Imperial Deserter", "as": "39cfc:Skyrim.esm", "outfit": "57a28:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["13ab2:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterMelee2H": {"name": "Imperial Deserter", "as": "3dec8:Skyrim.esm", "outfit": "57a28:Skyrim.esm", "carries": [["1359d:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterMissile": {"name": "Imperial Deserter", "as": "1e770:Skyrim.esm", "outfit": "57a28:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodImperialDefectorMelee1H": {"name": "Imperial Defector", "as": "39cfc:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodImperialDefectorMelee2H": {"name": "Imperial Defector", "as": "3dec8:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodImperialDefectorMissile": {"name": "Imperial Defector", "as": "1e770:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodImperialDeserterCaptain": {"name": "Deserter Captain", "as": "3df16:Skyrim.esm", "outfit": "ad241:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodLegionSoldierMelee1H": {"name": "Imperial Legion Soldier", "as": "39cfc:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodLegionSoldierMelee2H": {"name": "Imperial Legion Soldier", "as": "3dec8:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodLegionSoldierMissile": {"name": "Imperial Legion Soldier", "as": "1e770:Skyrim.esm", "outfit": "ad23c:Skyrim.esm", "carries": [["13841:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodLegionOfficer": {"name": "Imperial Legion Officer", "as": "3df16:Skyrim.esm", "outfit": "ad241:Skyrim.esm", "carries": [["135b8:Skyrim.esm", 1], ["135ba:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakRenegadeMelee1H": {"name": "Stormcloak Renegade", "as": "39cfc:Skyrim.esm", "outfit": "ad244:Skyrim.esm", "carries": [["13983:Skyrim.esm", 1], ["12eb6:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakRenegadeMelee2H": {"name": "Stormcloak Renegade", "as": "3dec8:Skyrim.esm", "outfit": "ad244:Skyrim.esm", "carries": [["13984:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakRenegadeMissile": {"name": "Stormcloak Renegade", "as": "1e770:Skyrim.esm", "outfit": "ad244:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397d:Skyrim.esm", 24], ["1397e:Skyrim.esm", 1]]},
+    "ThornswoodStormcloakCommander": {"name": "Stormcloak Commander", "as": "3df16:Skyrim.esm", "outfit": "8cf6b:Skyrim.esm", "carries": [["13984:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMelee1H": {"name": "Mythic Dawn Cultist", "as": "39cfc:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13988:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMelee2H": {"name": "Mythic Dawn Cultist", "as": "3dec8:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMissile": {"name": "Mythic Dawn Cultist", "as": "1e770:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMage": {"name": "Mythic Dawn Cultist", "as": "1e7cd:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodMythicDawnMaster": {"name": "Mythic Dawn Master", "as": "e1050:Skyrim.esm", "outfit": "10b009:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodDremoraMelee": {"name": "Dremora", "as": "1e7af:Skyrim.esm"},
+    "ThornswoodDremoraMissile": {"name": "Dremora", "as": "25d39:Skyrim.esm"},
+    "ThornswoodDremoraWarlock": {"name": "Dremora", "as": "25d3a:Skyrim.esm"},
+    "ThornswoodDremoraLord": {"name": "Dremora Lord", "as": "16f40:Skyrim.esm"},
+    "ThornswoodMehrunesDagon": {"name": "Mehrunes Dagon", "as": "16ff8:Skyrim.esm", "outfit": "f1abf:Skyrim.esm", "carries": [["240d2:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMelee1H": {"name": "Boethiah Cultist", "as": "39cfc:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMelee2H": {"name": "Boethiah Cultist", "as": "3dec8:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMissile": {"name": "Boethiah Cultist", "as": "1e770:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahCultistMage": {"name": "Boethiah Cultist", "as": "1e7cd:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodBoethiahPriest": {"name": "Priest of Boethiah", "as": "e1050:Skyrim.esm", "outfit": "1093b0:Skyrim.esm", "carries": [["139ae:Skyrim.esm", 1]]},
+    "ThornswoodVaerminaPriest": {"name": "Priest of Vaermina", "as": "e1050:Skyrim.esm", "outfit": "341fd:Skyrim.esm", "carries": [["13986:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinMelee1H": {"name": "Rogue Assassin", "as": "39cfc:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinMelee2H": {"name": "Rogue Assassin", "as": "3dec8:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13987:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinMissile": {"name": "Rogue Assassin", "as": "1e770:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["13985:Skyrim.esm", 1], ["1397f:Skyrim.esm", 24], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodRogueAssassinLeader": {"name": "Rogue Assassin Leader", "as": "3df16:Skyrim.esm", "outfit": "d3bf8:Skyrim.esm", "carries": [["139b1:Skyrim.esm", 1]]},
+    "ThornswoodThalmorJusticiarMelee1H": {"name": "Thalmor Justiciar", "as": "2b35e:Skyrim.esm"},
+    "ThornswoodThalmorAgentMelee1H": {"name": "Thalmor Agent", "as": "2b35e:Skyrim.esm"},
+    "ThornswoodThalmorJusticiarMissile": {"name": "Thalmor Justiciar", "as": "2b361:Skyrim.esm"},
+    "ThornswoodThalmorAgentMissile": {"name": "Thalmor Agent", "as": "2b361:Skyrim.esm"},
+    "ThornswoodThalmorJusticiarMage": {"name": "Thalmor Justiciar", "as": "2b362:Skyrim.esm"},
+    "ThornswoodThalmorAgentMage": {"name": "Thalmor Agent", "as": "2b362:Skyrim.esm"},
+    "ThornswoodCallerGhost": {"name": "The Caller's Ghost", "as": "d93a7:Skyrim.esm"},
+    "ThornswoodSiegeSuartez": {"name": "Suartez", "face": "e9dc0:Skyrim.esm", "fighter": "traveler", "outfit": "9595b:Skyrim.esm"},
+    "ThornswoodSiegeKarthResident": {"name": "Karthwasten Resident", "face": "45805:Skyrim.esm", "fighter": "traveler", "outfit": "1dc10:Skyrim.esm", "female": true},
+    "ThornswoodSiegeKarthMiner": {"name": "Karthwasten Miner", "face": "48118:Skyrim.esm", "fighter": "traveler", "outfit": "10698f:Skyrim.esm"},
+    "ThornswoodSiegeKarthMercenary": {"name": "Karthwasten Mercenary", "face": "d95f4:Skyrim.esm", "fighter": "traveler", "outfit": "1e608:Skyrim.esm"},
+    "ThornswoodSiegeRoadPrisoner": {"name": "Prisoner", "face": "457f6:Skyrim.esm", "fighter": "traveler", "outfit": "a1983:Skyrim.esm"},
+    "ThornswoodSiegeCampPrisoner": {"name": "Prisoner", "face": "457f5:Skyrim.esm", "fighter": "traveler", "outfit": "a1983:Skyrim.esm", "female": true},
+    "ThornswoodSiegeStableHand": {"name": "Stable-hand", "face": "457fc:Skyrim.esm", "fighter": "traveler", "outfit": "1dc10:Skyrim.esm"},
+    "ThornswoodSiegeSiora": {"name": "Siora Raven-Eye", "face": "4428c:Skyrim.esm", "fighter": "traveler", "outfit": "43bd9:Skyrim.esm", "female": true},
+    "ThornswoodSiegeDefector": {"name": "Forsworn Defector", "face": "ad7b4:Skyrim.esm", "fighter": "traveler", "outfit": "43bd9:Skyrim.esm"},
+    "ThornswoodSiegeBlacksmith": {"name": "Markarth Blacksmith", "face": "45806:Skyrim.esm", "fighter": "traveler", "outfit": "a1983:Skyrim.esm", "female": true},
+    "ThornswoodSiegeMinePrisonerElf": {"name": "Cidhna Mine Prisoner", "face": "45800:Skyrim.esm", "fighter": "traveler", "outfit": "a1983:Skyrim.esm"},
+    "ThornswoodSiegeMinePrisonerBreton": {"name": "Cidhna Mine Prisoner", "face": "457ff:Skyrim.esm", "fighter": "traveler", "outfit": "a1983:Skyrim.esm", "female": true},
+    "ThornswoodSiegeMinePrisonerNord": {"name": "Cidhna Mine Prisoner", "face": "45804:Skyrim.esm", "fighter": "traveler", "outfit": "a1983:Skyrim.esm"},
+    "ThornswoodSiegeSellsword": {"name": "Uneasy Sellsword", "face": "45802:Skyrim.esm", "fighter": "traveler", "outfit": "1e608:Skyrim.esm", "female": true},
+    "ThornswoodSiegeOutlaw": {"name": "Uneasy Outlaw", "face": "457fd:Skyrim.esm", "fighter": "traveler", "outfit": "1e608:Skyrim.esm"},
+    "ThornswoodSiegeMaeric": {"name": "Maeric Blood-Reed", "face": "442e5:Skyrim.esm", "fighter": "traveler", "outfit": "7eabc:Skyrim.esm"},
+    "ThornswoodSiegeMaericPeace": {"name": "Maeric Blood-Reed", "face": "442e5:Skyrim.esm", "fighter": "traveler", "outfit": "dab7a:Skyrim.esm"},
+    "ThornswoodSiegeClaren": {"name": "Master Claren", "face": "39d4c:Skyrim.esm", "fighter": "shadowscale-leader", "outfit": "3ded3:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13986:Skyrim.esm", 1]]},
+    "ThornswoodSiegeResidentNordMan": {"name": "Markarth Resident", "face": "45804:Skyrim.esm", "fighter": "traveler", "outfit": "9d4b5:Skyrim.esm"},
+    "ThornswoodSiegeResidentNordWoman": {"name": "Markarth Resident", "face": "d95fc:Skyrim.esm", "fighter": "traveler", "outfit": "2d75d:Skyrim.esm", "female": true},
+    "ThornswoodSiegeResidentRedguardWoman": {"name": "Markarth Resident", "face": "48117:Skyrim.esm", "fighter": "traveler", "outfit": "1dc10:Skyrim.esm", "female": true},
+    "ThornswoodSiegeResidentRedguardMan": {"name": "Markarth Resident", "face": "48118:Skyrim.esm", "fighter": "traveler", "outfit": "2d75e:Skyrim.esm"},
+    "ThornswoodSiegeResidentDarkElfMan": {"name": "Markarth Resident", "face": "45800:Skyrim.esm", "fighter": "traveler", "outfit": "9d4b5:Skyrim.esm"},
+    "ThornswoodSiegeResidentImperialWoman": {"name": "Markarth Resident", "face": "45802:Skyrim.esm", "fighter": "traveler", "outfit": "1dc10:Skyrim.esm", "female": true},
+    "ThornswoodSiegeResidentHighElfMan": {"name": "Markarth Resident", "face": "45801:Skyrim.esm", "fighter": "traveler", "outfit": "2d75d:Skyrim.esm"},
+    "ThornswoodSiegeResidentOldNord": {"name": "Markarth Resident", "face": "e9dc0:Skyrim.esm", "fighter": "traveler", "outfit": "2d75e:Skyrim.esm"},
+    "ThornswoodSiegeResidentBretonWoman": {"name": "Markarth Resident", "face": "457ff:Skyrim.esm", "fighter": "traveler", "outfit": "9d4b5:Skyrim.esm", "female": true},
+    "ThornswoodSiegeResidentBretonMan": {"name": "Markarth Resident", "face": "457f6:Skyrim.esm", "fighter": "traveler", "outfit": "1dc10:Skyrim.esm"},
+    "ThornswoodFalkreathWoman": {"name": "Fleeing Woman", "face": "d95fc:Skyrim.esm", "fighter": "traveler", "outfit": "2d75d:Skyrim.esm", "female": true},
+    "ThornswoodFalkreathSickWoman": {"name": "Pale Woman", "face": "45802:Skyrim.esm", "fighter": "traveler", "outfit": "1dc10:Skyrim.esm", "female": true},
+    "ThornswoodFalkreathHunter": {"name": "Wandering Hunter", "face": "73fbd:Skyrim.esm", "fighter": "traveler", "outfit": "73fc7:Skyrim.esm"},
+    "ThornswoodFalkreathSoldier": {"name": "Wounded Soldier", "face": "45804:Skyrim.esm", "fighter": "traveler", "outfit": "28b44:Skyrim.esm"},
+    "ThornswoodFalkreathVigilant": {"name": "Old Vigilant", "face": "10c454:Skyrim.esm", "fighter": "traveler", "outfit": "b3290:Skyrim.esm"},
+    "ThornswoodFalkreathFarmWoman": {"name": "Falkreath Farmer", "face": "45805:Skyrim.esm", "fighter": "traveler", "outfit": "9d4b5:Skyrim.esm", "female": true},
+    "ThornswoodFalkreathFarmMan": {"name": "Falkreath Farmer", "face": "457f6:Skyrim.esm", "fighter": "traveler", "outfit": "1dc10:Skyrim.esm"},
+    "ThornswoodFalkreathInnMaid": {"name": "Falkreath Serving Maid", "face": "457ff:Skyrim.esm", "fighter": "traveler", "outfit": "2d75e:Skyrim.esm", "female": true},
+    "ThornswoodFalkreathTrader": {"name": "Sick Trader", "face": "45801:Skyrim.esm", "fighter": "traveler", "outfit": "2d75d:Skyrim.esm"},
+    "ThornswoodFalkreathJailMan": {"name": "Sick Prisoner", "face": "457fc:Skyrim.esm", "fighter": "traveler", "outfit": "a1983:Skyrim.esm"},
+    "ThornswoodFalkreathJailWoman": {"name": "Sick Prisoner", "face": "457f5:Skyrim.esm", "fighter": "traveler", "outfit": "a1983:Skyrim.esm", "female": true},
+    "ThornswoodFalkreathWoodcutter": {"name": "Wounded Woodcutter", "face": "e9dc0:Skyrim.esm", "fighter": "traveler", "outfit": "2d75e:Skyrim.esm"},
+    "ThornswoodFalkreathArmed": {"name": "Falkreath Mill Hand", "face": "48118:Skyrim.esm", "fighter": "traveler", "outfit": "1e608:Skyrim.esm"},
+    "ThornswoodFalkreathClerk": {"name": "Falkreath Clerk", "face": "48117:Skyrim.esm", "fighter": "traveler", "outfit": "1dc10:Skyrim.esm", "female": true},
+    "ThornswoodFalkreathVampireMaster": {"name": "Vampire Master", "face": "2e519:Skyrim.esm", "fighter": "traveler", "outfit": "33840:Skyrim.esm"},
+    "ThornswoodFalkreathHunterFights": {"name": "Wandering Hunter", "face": "73fbd:Skyrim.esm", "fighter": "companion", "outfit": "73fc7:Skyrim.esm", "carries": [["13983:Skyrim.esm", 1]]},
+    "ThornswoodFalkreathSoldierFights": {"name": "Kingdom Soldier", "face": "45804:Skyrim.esm", "fighter": "companion", "outfit": "28b44:Skyrim.esm", "carries": [["13989:Skyrim.esm", 1], ["13955:Skyrim.esm", 1]]},
+    "ThornswoodFalkreathVigilantFights": {"name": "Old Vigilant", "face": "10c454:Skyrim.esm", "fighter": "companion", "outfit": "b3290:Skyrim.esm", "carries": [["13988:Skyrim.esm", 1]]},
+    "ThornswoodFalkreathArmedFights": {"name": "Falkreath Mill Hand", "face": "48118:Skyrim.esm", "fighter": "companion", "outfit": "1e608:Skyrim.esm", "carries": [["13790:Skyrim.esm", 1]]}
+  }
+},
+"dungeon-quests.json":{
+ "about": "Skyrim's dungeon quests and every room whose things ask them (#10116): scripts/dev/Measure-DungeonQuests.py --data <Data> --out game/data/dungeon-quests.json",
+ "quests": [
+  {"quest": "89cd1:skyrim.esm", "name": "DA01dunIlinaltasDeepQST", "rooms": ["3fc8f:skyrim.esm"]},
+  {"quest": "955cf:skyrim.esm", "name": "DA05_dunBloatedMansGrottoQST", "rooms": ["1fae2:skyrim.esm"]},
+  {"quest": "c6020:skyrim.esm", "name": "DB11_dunKatariahQST", "rooms": ["bbb2f:skyrim.esm", "c350d:skyrim.esm"]},
+  {"quest": "6bda:dawnguard.esm", "name": "DLC1_BF_DunTempleQST", "rooms": ["bb5:dawnguard.esm"]},
+  {"quest": "7c4f:dawnguard.esm", "name": "DLC1dunRedwaterDenQST", "rooms": ["5eaa:dawnguard.esm", "5eab:dawnguard.esm"]},
+  {"quest": "3b0fb:skyrim.esm", "name": "dunAlftandQST", "rooms": ["152c3:skyrim.esm", "69857:skyrim.esm"]},
+  {"quest": "7ede5:skyrim.esm", "name": "dunAngarvundeQST", "rooms": ["152c1:skyrim.esm"]},
+  {"quest": "3d721:skyrim.esm", "name": "dunAnsilvundQST", "rooms": ["152c0:skyrim.esm", "1f358:skyrim.esm"]},
+  {"quest": "80b66:skyrim.esm", "name": "dunBlackreachDragonQST", "rooms": ["1ee62:skyrim.esm"]},
+  {"quest": "354cc:skyrim.esm", "name": "dunBleakFallsBarrowQST", "rooms": ["371dd:skyrim.esm"]},
+  {"quest": "39b3b:skyrim.esm", "name": "dunBlindCliffQST", "rooms": ["152b7:skyrim.esm"]},
+  {"quest": "c19f8:skyrim.esm", "name": "dunBloodletThroneQST", "rooms": ["16ea1:skyrim.esm"]},
+  {"quest": "1e437:skyrim.esm", "name": "dunBrokenOarQST", "rooms": ["ba599:skyrim.esm"]},
+  {"quest": "64701:skyrim.esm", "name": "dunBthardamzQST", "rooms": ["361fa:skyrim.esm", "5a856:skyrim.esm", "5a857:skyrim.esm"]},
+  {"quest": "427a0:skyrim.esm", "name": "dunDA14MorvunskarQST", "rooms": ["15239:skyrim.esm"]},
+  {"quest": "3fa89:skyrim.esm", "name": "dunDarklightQST", "rooms": ["1529f:skyrim.esm", "3cbcb:skyrim.esm"]},
+  {"quest": "5b0ea:skyrim.esm", "name": "dunDuskglowQST", "rooms": ["15290:skyrim.esm"]},
+  {"quest": "15cc2:skyrim.esm", "name": "dunEldergleamT03", "rooms": ["3a9d6:skyrim.esm"]},
+  {"quest": "b6fef:skyrim.esm", "name": "dunEmbershardQST", "rooms": ["b6be6:skyrim.esm"]},
+  {"quest": "4cede:skyrim.esm", "name": "dunFolgunthurQST", "rooms": ["ab531:skyrim.esm"]},
+  {"quest": "35354:skyrim.esm", "name": "dunForelhostQST", "rooms": ["22f53:skyrim.esm"]},
+  {"quest": "48121:skyrim.esm", "name": "dunFrostflowAbyssQST", "rooms": ["15274:skyrim.esm"]},
+  {"quest": "cf915:skyrim.esm", "name": "dunFrostmereCryptQST", "rooms": ["abd31:skyrim.esm", "c97eb:skyrim.esm"]},
+  {"quest": "2aa57:skyrim.esm", "name": "dunFrostmereToggleQST", "rooms": ["c97eb:skyrim.esm"]},
+  {"quest": "e4d31:skyrim.esm", "name": "dunGauldursonQST", "rooms": ["13810:skyrim.esm", "13a78:skyrim.esm", "13a80:skyrim.esm", "15226:skyrim.esm", "165a3:skyrim.esm", "165b2:skyrim.esm", "16777:skyrim.esm", "16788:skyrim.esm", "16a04:skyrim.esm", "16a06:skyrim.esm", "16a0c:skyrim.esm", "16bd8:skyrim.esm", "16df2:skyrim.esm", "193ee:skyrim.esm", "198e2:skyrim.esm", "36a72:skyrim.esm", "3b696:skyrim.esm", "3ff10:skyrim.esm", "65ab6:skyrim.esm", "7dcfc:skyrim.esm", "803:dawnguard.esm", "80c6a:skyrim.esm", "97299:skyrim.esm", "9aa4a:skyrim.esm", "ad5a1:skyrim.esm", "c350d:skyrim.esm"]},
+  {"quest": "e738f:skyrim.esm", "name": "dunGeirmundQST", "rooms": ["a5a71:skyrim.esm"]},
+  {"quest": "3ad4a:skyrim.esm", "name": "dunHalldirsCairnQST", "rooms": ["15265:skyrim.esm"]},
+  {"quest": "39bb5:skyrim.esm", "name": "DunHarmugstahlQST", "rooms": ["5f536:skyrim.esm"]},
+  {"quest": "443f4:skyrim.esm", "name": "dunHighGateRuinsQST", "rooms": ["15262:skyrim.esm", "2f83d:skyrim.esm", "2f83e:skyrim.esm"]},
+  {"quest": "3e897:skyrim.esm", "name": "dunHillgrundsTombQST", "rooms": ["15261:skyrim.esm"]},
+  {"quest": "d7370:skyrim.esm", "name": "dunHillgrundsTombQSTFIN", "rooms": ["15261:skyrim.esm"]},
+  {"quest": "82fbb:skyrim.esm", "name": "dunHobsFallQST", "rooms": ["1525f:skyrim.esm"]},
+  {"quest": "18601:skyrim.esm", "name": "dunHunterQST", "rooms": ["1526c:skyrim.esm", "18460:skyrim.esm"]},
+  {"quest": "6cd54:skyrim.esm", "name": "dunIronbindQST", "rooms": ["35604:skyrim.esm"]},
+  {"quest": "91f1a:skyrim.esm", "name": "dunLabyrinthian", "rooms": ["21edb:skyrim.esm", "83559:skyrim.esm"]},
+  {"quest": "aa5d6:skyrim.esm", "name": "dunLiarsRetreatQST", "rooms": ["aa20c:skyrim.esm"]},
+  {"quest": "34c90:skyrim.esm", "name": "dunLostKnifeQST", "rooms": ["15251:skyrim.esm", "1a337:skyrim.esm"]},
+  {"quest": "d8e56:skyrim.esm", "name": "dunMasterQST", "rooms": ["151f9:skyrim.esm", "83559:skyrim.esm", "91872:skyrim.esm", "ab531:skyrim.esm"]},
+  {"quest": "55977:skyrim.esm", "name": "dunMidden01QST", "rooms": ["ae783:skyrim.esm"]},
+  {"quest": "30b36:skyrim.esm", "name": "dunMistwatchQST", "rooms": ["3f516:skyrim.esm", "42bec:skyrim.esm"]},
+  {"quest": "ddf8d:skyrim.esm", "name": "dunPOITundraWitchShackQST", "rooms": ["ddf7c:skyrim.esm"]},
+  {"quest": "3763c:skyrim.esm", "name": "dunRagnvaldQST", "rooms": ["1522a:skyrim.esm"]},
+  {"quest": "5160c:skyrim.esm", "name": "dunRannveigQST", "rooms": ["15229:skyrim.esm"]},
+  {"quest": "3d26c:skyrim.esm", "name": "dunRavenscarQST", "rooms": ["a87c5:skyrim.esm"]},
+  {"quest": "c1acc:skyrim.esm", "name": "dunRebelsCairnQST", "rooms": ["13810:skyrim.esm", "13a79:skyrim.esm", "151fa:skyrim.esm", "1526a:skyrim.esm", "15274:skyrim.esm", "15276:skyrim.esm", "15283:skyrim.esm", "1529c:skyrim.esm", "16209:skyrim.esm", "165a3:skyrim.esm", "16779:skyrim.esm", "1677d:skyrim.esm", "16789:skyrim.esm", "16a0c:skyrim.esm", "16a11:skyrim.esm", "16df2:skyrim.esm", "16dfe:skyrim.esm", "193ee:skyrim.esm", "1f359:skyrim.esm", "213a0:skyrim.esm", "21594:skyrim.esm", "29ab7:skyrim.esm", "3b87d:skyrim.esm", "5258c:skyrim.esm", "59398:skyrim.esm", "7947a:skyrim.esm", "803:dawnguard.esm", "80c6a:skyrim.esm", "97298:skyrim.esm", "a8b23:skyrim.esm", "a9194:skyrim.esm", "bbb2f:skyrim.esm"]},
+  {"quest": "72206:skyrim.esm", "name": "dunShroudHearthBarrowQST", "rooms": ["6ccbb:skyrim.esm"]},
+  {"quest": "fee11:skyrim.esm", "name": "dunSkillBooksQST", "rooms": ["193ee:skyrim.esm", "29ab7:skyrim.esm", "55215:skyrim.esm", "5b91b:skyrim.esm", "ad5a1:skyrim.esm"]},
+  {"quest": "3a74a:skyrim.esm", "name": "dunSouthfringeQST", "rooms": ["20bfe:skyrim.esm"]},
+  {"quest": "4ba6c:skyrim.esm", "name": "dunTalkingStoneQST", "rooms": ["15233:skyrim.esm"]},
+  {"quest": "3cd36:skyrim.esm", "name": "dunTolvaldsCaveQST", "rooms": ["15201:skyrim.esm", "275d8:skyrim.esm"]},
+  {"quest": "4b2a1:skyrim.esm", "name": "dunTrevasWatchQST", "rooms": ["15200:skyrim.esm"]},
+  {"quest": "2125b:skyrim.esm", "name": "dunUstengravQST", "rooms": ["152aa:skyrim.esm", "270ab:skyrim.esm"]},
+  {"quest": "3ed82:skyrim.esm", "name": "dunValthumeQST", "rooms": ["336fb:skyrim.esm", "33d68:skyrim.esm"]},
+  {"quest": "35384:skyrim.esm", "name": "dunVolskyggeQST", "rooms": ["151fc:skyrim.esm"]},
+  {"quest": "8adfa:skyrim.esm", "name": "dunVolunruudQST", "rooms": ["151fb:skyrim.esm"]},
+  {"quest": "434a3:skyrim.esm", "name": "dunYngolBarrowQST", "rooms": ["151f5:skyrim.esm"]},
+  {"quest": "7d8fb:skyrim.esm", "name": "dunYngvildQST", "rooms": ["151f4:skyrim.esm", "227b9:skyrim.esm"]},
+  {"quest": "76c30:skyrim.esm", "name": "MG03_dunFellglowKeepQST", "rooms": ["15283:skyrim.esm"]},
+  {"quest": "30b15:skyrim.esm", "name": "MQ201ThalmorEmbassy", "rooms": ["7c98b:skyrim.esm"]},
+  {"quest": "16c8d:skyrim.esm", "name": "MS05_dunDeadMensRespiteQST", "rooms": ["1529d:skyrim.esm"]},
+  {"quest": "1f142:skyrim.esm", "name": "MS06PotemasCatacombsDungeon", "rooms": ["261c6:skyrim.esm", "263ef:skyrim.esm", "68b99:skyrim.esm"]}
+ ]
+},
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock.",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock. quiet (Patrick, 6 Dec 2026: a few dungeons are made for stealth and escape): some of its enemies walk rounds, and none starts a fight before it sees or hears somebody (npc-server-runtime.ts, notices). solo (Patrick, 6 Dec 2026: a few tier 3 dungeons for lone wolves): the tiers of a place that take one person at a time (dungeon-entry.ts, soloTaken).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
     "activeAtOnce": 30,
@@ -41,14 +975,92 @@ const STAFF_DATA = {
     "restMinutes": 30,
     "leftMinutes": 5
   },
+  "omens": {
+    "about": "Patrick, 27 Dec 2026: each Sunday one active dungeon in each hold gets a change for a week, its end chest pays a little more and the traders talk about it, and staff can put a change on any dungeon. health: what share of its health each enemy keeps where there are twice as many. chestGold: how many times its gold the end chest pays, and chestThings: how many more things it holds. Read by game/gamemode/dungeon-omens.ts.",
+    "health": 0.6,
+    "chestGold": 1.25,
+    "chestThings": 1
+  },
+  "roadside": {
+    "about": "Patrick, 6 Dec 2026: beginners find something in somewhat hidden containers by the roads and the cities too, not only in dungeons. Each is one Skyrim stands outdoors with nobody hostile near it, unlocked or with a Novice or Apprentice lock. It pays each character a tier 1 chest once, and uses none of their tier 1 runs (dungeon-loot.ts, onRoadside). where is for people who read this file.",
+    "containers": {
+      "365d6:skyrim.esm": "near Brinewater Grotto, outside Solitude",
+      "c76c6:skyrim.esm": "on the shore by Dawnstar",
+      "c76b3:skyrim.esm": "on the slopes above Dawnstar",
+      "e93eb:skyrim.esm": "by the Abandoned Prison, in Eastmarch",
+      "fcb27:skyrim.esm": "in the pass near Fort Neugrad",
+      "99782:skyrim.esm": "by the road east of Falkreath",
+      "3e8a7:skyrim.esm": "by the road near Lost Valley Redoubt",
+      "993fb:skyrim.esm": "by the road near Halldir's Cairn",
+      "993a6:skyrim.esm": "in the woods north of Falkreath",
+      "643e1:skyrim.esm": "in the woods by Lakeview Manor",
+      "9790c:skyrim.esm": "near Bonechill Passage",
+      "99535:skyrim.esm": "by the road between Falkreath and Riverwood",
+      "231b8:skyrim.esm": "by the East Empire warehouse, under Solitude",
+      "d95e8:skyrim.esm": "near Chillwind Depths",
+      "60a8f:skyrim.esm": "by the road near Labyrinthian",
+      "60a57:skyrim.esm": "above the road near Labyrinthian",
+      "613f6:skyrim.esm": "by the road into Labyrinthian",
+      "61430:skyrim.esm": "on the rocks by Labyrinthian",
+      "6cd44:skyrim.esm": "near Ironbind Barrow",
+      "10e7d6:skyrim.esm": "by the road near Kolskeggr Mine",
+      "45a3d:skyrim.esm": "near Purewater Run, by Markarth",
+      "106900:skyrim.esm": "by the road near Old Hroldan",
+      "c260a:skyrim.esm": "in the marsh by Morthal",
+      "1068ed:skyrim.esm": "in the west of the plains of Whiterun",
+      "cd6df:skyrim.esm": "near Anga's Mill",
+      "a7362:skyrim.esm": "near Hillgrund's Tomb",
+      "476cc:skyrim.esm": "by Treva's Watch",
+      "4e1f4:skyrim.esm": "by the river at Treva's Watch",
+      "10689f:skyrim.esm": "near Stendarr's Beacon",
+      "8a81c:skyrim.esm": "by the road near Fort Greenwall",
+      "10e7ad:skyrim.esm": "near Angarvunde",
+      "cf306:skyrim.esm": "by the road south of Riften",
+      "6b4be:skyrim.esm": "on the arch over the bay at Solitude",
+      "988da:skyrim.esm": "by the road into Solitude",
+      "ef53b:skyrim.esm": "by the road near Fort Greymoor",
+      "10e7d0:skyrim.esm": "near Whitewatch Tower",
+      "10e5b9:skyrim.esm": "under the walls of Whiterun",
+      "dc579:skyrim.esm": "near Battle-Born Farm",
+      "db5a6:skyrim.esm": "by the road in the west of the plains of Whiterun",
+      "10e7cf:skyrim.esm": "by the road near Brittleshin Pass",
+      "f18d6:skyrim.esm": "by the road near Loreius Farm",
+      "c740c:skyrim.esm": "near Greenspring Hollow",
+      "10e77b:skyrim.esm": "by the road near Barleydark Farm",
+      "73fd3:skyrim.esm": "by the road west of Anga's Mill",
+      "ecabe:skyrim.esm": "near Mixwater Mill"
+    }
+  },
   "copyIds": {
     "first": "200000",
     "step": "4000"
   },
   "enemies": {
-    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all.",
-    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$",
+    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all. A base with no plugin after it is one of the server's own people, by its editor id in dungeon-people.json (#9578). with, on a boss row, names the bosses that stand beside the first; the end chest waits for them all.",
+    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer|Hare)$|^DA05|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$|^MS08|^Orthorn$|^MG03Caller$|^MQ103|^dunKorvanjund|^Anska$|^DBInitiate|^DBTortureVictim|Mannequin|^Enc(Goat|Chicken|Dog)|^VerenDuleri|^Thorek|^DBContractMaluril$|^AmaundMotierre$|^Rexus$|^dunVolunruudGenealogist$|^IsabelleRolaine$|^DA02Champion$|^dunHalldirsDeadBandit|^(Swanhvir|Jesper|TeebaEi|GesturRockbreaker)$|^dunSouthfringe(SelveniNethri|PetFox)$|^dunMossMotherHunter|^dunRannLvlWarlockAssistant$|^dunFellglowJailor$|^DLC1LvlDawnguard|^Enc(Elk|Deer)(Female|Male)$",
     "kinds": {
+      "imperial-renegade": "^ThornswoodImperialRenegade",
+      "mercenary": "^ThornswoodRenegadeMercenary",
+      "imperial-deserter": "^ThornswoodImperialDeserter",
+      "imperial-defector": "^ThornswoodImperialDefector",
+      "legion": "^ThornswoodLegion",
+      "stormcloak": "^ThornswoodStormcloak",
+      "mythic-dawn": "^ThornswoodMythicDawn",
+      "boethian": "^ThornswoodBoethiah",
+      "assassin": "^ThornswoodRogueAssassin",
+      "thalmor": "^ThornswoodThalmorJusticiar",
+      "thalmor-agent": "^ThornswoodThalmorAgent",
+      "dremora": "^ThornswoodDremora",
+      "named-dremora": "dremora",
+      "sanctuary-guardian": "BrotherhoodSentry",
+      "halldir": "^dunHalldirsBoss",
+      "volunruud-boss": "^DunVolunruudBoss",
+      "southfringe-warlock": "^dunSouthfringe(Boss|Spellsword)$",
+      "vaermina": "VaerminaDevotee",
+      "dwarven": "dwarven",
+      "mudcrab": "mudcrab",
+      "horker": "horker",
+      "atronach": "atronach|familiar",
       "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
       "skeleton": "skeleton",
       "bandit": "bandit|^dunFrostmereCryptBridgeGuard$",
@@ -69,7 +1081,18 @@ const STAFF_DATA = {
       "sabrecat": "sabrecat|AnimalMountainSnowPredator",
       "wisp": "wisp",
       "icewraith": "icewraith",
-      "dragon": "^dunLabyrinthianUndeadDragon$"
+      "dragon": "^dunLabyrinthianUndeadDragon$",
+      "deserter-studded": "^ThornswoodDeserterStudded",
+      "deserter-scaled": "^ThornswoodDeserterScaled",
+      "deserter-steel": "^ThornswoodDeserterSteel",
+      "deserter-leather": "^ThornswoodDeserterLeather",
+      "deserter-carved": "^ThornswoodDeserterCarved",
+      "timber-wolf": "^EncWolf_Indoor$",
+      "spriggan": "spriggan",
+      "feral-werewolf": "^ThornswoodFeralWerewolf$",
+      "frost-troll": "trollfrost",
+      "brown-bear": "^EncBear$",
+      "cave-bear": "bearcave"
     },
     "roles": {
       "missile": "missile|archer",
@@ -246,6 +1269,221 @@ const STAFF_DATA = {
         "melee2h": "9192c:Skyrim.esm",
         "missile": "9192c:Skyrim.esm",
         "magic": "9192c:Skyrim.esm"
+      },
+      "deserter-studded": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterStuddedMelee1H",
+        "melee2h": "ThornswoodDeserterStuddedMelee2H",
+        "missile": "ThornswoodDeserterStuddedMissile",
+        "magic": "ThornswoodDeserterStuddedMelee1H"
+      },
+      "deserter-scaled": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterScaledMelee1H",
+        "melee2h": "ThornswoodDeserterScaledMelee2H",
+        "missile": "ThornswoodDeserterScaledMissile",
+        "magic": "ThornswoodDeserterScaledMelee1H"
+      },
+      "deserter-steel": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterSteelMelee1H",
+        "melee2h": "ThornswoodDeserterSteelMelee2H",
+        "missile": "ThornswoodDeserterSteelMissile",
+        "magic": "ThornswoodDeserterSteelMelee1H"
+      },
+      "deserter-leather": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterLeatherMelee1H",
+        "melee2h": "ThornswoodDeserterLeatherMelee2H",
+        "missile": "ThornswoodDeserterLeatherMissile",
+        "magic": "ThornswoodDeserterLeatherMelee1H"
+      },
+      "deserter-carved": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterCarvedMelee1H",
+        "melee2h": "ThornswoodDeserterCarvedMelee2H",
+        "missile": "ThornswoodDeserterCarvedMissile",
+        "magic": "ThornswoodDeserterCarvedMelee1H"
+      },
+      "timber-wolf": {
+        "word": "wolves",
+        "melee1h": "10f2a2:Skyrim.esm",
+        "melee2h": "10f2a2:Skyrim.esm",
+        "missile": "10f2a2:Skyrim.esm",
+        "magic": "10f2a2:Skyrim.esm"
+      },
+      "spriggan": {
+        "word": "spriggans",
+        "melee1h": "23ab9:Skyrim.esm",
+        "melee2h": "23ab9:Skyrim.esm",
+        "missile": "23ab9:Skyrim.esm",
+        "magic": "23ab9:Skyrim.esm"
+      },
+      "feral-werewolf": {
+        "word": "feral werewolves",
+        "melee1h": "ThornswoodFeralWerewolf",
+        "melee2h": "ThornswoodFeralWerewolf",
+        "missile": "ThornswoodFeralWerewolf",
+        "magic": "ThornswoodFeralWerewolf"
+      },
+      "imperial-renegade": {
+        "word": "Imperial renegades",
+        "melee1h": "ThornswoodImperialRenegadeMelee1H",
+        "melee2h": "ThornswoodImperialRenegadeMelee2H",
+        "missile": "ThornswoodImperialRenegadeMissile",
+        "magic": "ThornswoodImperialRenegadeMelee1H"
+      },
+      "mercenary": {
+        "word": "mercenaries",
+        "melee1h": "ThornswoodRenegadeMercenaryMelee1H",
+        "melee2h": "ThornswoodRenegadeMercenaryMelee2H",
+        "missile": "ThornswoodRenegadeMercenaryMissile",
+        "magic": "ThornswoodRenegadeMercenaryMelee1H"
+      },
+      "imperial-deserter": {
+        "word": "Imperial deserters",
+        "melee1h": "ThornswoodImperialDeserterMelee1H",
+        "melee2h": "ThornswoodImperialDeserterMelee2H",
+        "missile": "ThornswoodImperialDeserterMissile",
+        "magic": "ThornswoodImperialDeserterMelee1H"
+      },
+      "imperial-defector": {
+        "word": "Imperial defectors",
+        "melee1h": "ThornswoodImperialDefectorMelee1H",
+        "melee2h": "ThornswoodImperialDefectorMelee2H",
+        "missile": "ThornswoodImperialDefectorMissile",
+        "magic": "ThornswoodImperialDefectorMelee1H"
+      },
+      "legion": {
+        "word": "Imperial Legion soldiers",
+        "melee1h": "ThornswoodLegionSoldierMelee1H",
+        "melee2h": "ThornswoodLegionSoldierMelee2H",
+        "missile": "ThornswoodLegionSoldierMissile",
+        "magic": "ThornswoodLegionSoldierMelee1H"
+      },
+      "stormcloak": {
+        "word": "Stormcloak renegades",
+        "melee1h": "ThornswoodStormcloakRenegadeMelee1H",
+        "melee2h": "ThornswoodStormcloakRenegadeMelee2H",
+        "missile": "ThornswoodStormcloakRenegadeMissile",
+        "magic": "ThornswoodStormcloakRenegadeMelee1H"
+      },
+      "mythic-dawn": {
+        "word": "Mythic Dawn cultists",
+        "melee1h": "ThornswoodMythicDawnMelee1H",
+        "melee2h": "ThornswoodMythicDawnMelee2H",
+        "missile": "ThornswoodMythicDawnMissile",
+        "magic": "ThornswoodMythicDawnMage"
+      },
+      "boethian": {
+        "word": "Boethiah cultists",
+        "melee1h": "ThornswoodBoethiahCultistMelee1H",
+        "melee2h": "ThornswoodBoethiahCultistMelee2H",
+        "missile": "ThornswoodBoethiahCultistMissile",
+        "magic": "ThornswoodBoethiahCultistMage"
+      },
+      "assassin": {
+        "word": "rogue assassins",
+        "melee1h": "ThornswoodRogueAssassinMelee1H",
+        "melee2h": "ThornswoodRogueAssassinMelee2H",
+        "missile": "ThornswoodRogueAssassinMissile",
+        "magic": "ThornswoodRogueAssassinMelee1H"
+      },
+      "thalmor": {
+        "word": "Thalmor Justiciars",
+        "melee1h": "ThornswoodThalmorJusticiarMelee1H",
+        "melee2h": "ThornswoodThalmorJusticiarMelee1H",
+        "missile": "ThornswoodThalmorJusticiarMissile",
+        "magic": "ThornswoodThalmorJusticiarMage"
+      },
+      "thalmor-agent": {
+        "word": "Thalmor agents",
+        "melee1h": "ThornswoodThalmorAgentMelee1H",
+        "melee2h": "ThornswoodThalmorAgentMelee1H",
+        "missile": "ThornswoodThalmorAgentMissile",
+        "magic": "ThornswoodThalmorAgentMage"
+      },
+      "dremora": {
+        "word": "Dremora",
+        "melee1h": "ThornswoodDremoraMelee",
+        "melee2h": "ThornswoodDremoraMelee",
+        "missile": "ThornswoodDremoraMissile",
+        "magic": "ThornswoodDremoraWarlock"
+      },
+      "vaermina": {
+        "word": "Vaermina cultists",
+        "melee1h": "9ddcd:Skyrim.esm",
+        "melee2h": "9ddcd:Skyrim.esm",
+        "missile": "9ddcd:Skyrim.esm",
+        "magic": "9ddcd:Skyrim.esm",
+        "ambush": {
+          "melee1h": "9ddd2:Skyrim.esm",
+          "melee2h": "9ddd2:Skyrim.esm",
+          "missile": "9ddd2:Skyrim.esm",
+          "magic": "9ddd2:Skyrim.esm"
+        }
+      },
+      "dwarven": {
+        "word": "Dwarven automatons",
+        "melee1h": "10ec92:Skyrim.esm",
+        "melee2h": "10ec92:Skyrim.esm",
+        "missile": "10ec91:Skyrim.esm",
+        "magic": "10ec91:Skyrim.esm",
+        "ambush": {
+          "melee1h": "10ee51:Skyrim.esm",
+          "melee2h": "10ee51:Skyrim.esm",
+          "missile": "10ee4d:Skyrim.esm",
+          "magic": "10ee4d:Skyrim.esm"
+        }
+      },
+      "chaurus": {
+        "word": "chaurus",
+        "melee1h": "1fa28:Skyrim.esm",
+        "melee2h": "1fa28:Skyrim.esm",
+        "missile": "1fa28:Skyrim.esm",
+        "magic": "1fa28:Skyrim.esm"
+      },
+      "mudcrab": {
+        "word": "mudcrabs",
+        "melee1h": "8cacc:Skyrim.esm",
+        "melee2h": "8cacc:Skyrim.esm",
+        "missile": "8cacc:Skyrim.esm",
+        "magic": "8cacc:Skyrim.esm"
+      },
+      "horker": {
+        "word": "horkers",
+        "melee1h": "23ab1:Skyrim.esm",
+        "melee2h": "23ab1:Skyrim.esm",
+        "missile": "23ab1:Skyrim.esm",
+        "magic": "23ab1:Skyrim.esm"
+      },
+      "atronach": {
+        "word": "flame atronachs",
+        "melee1h": "23aa6:Skyrim.esm",
+        "melee2h": "23aa6:Skyrim.esm",
+        "missile": "23aa6:Skyrim.esm",
+        "magic": "23aa6:Skyrim.esm"
+      },
+      "frost-troll": {
+        "word": "frost trolls",
+        "melee1h": "23abb:Skyrim.esm",
+        "melee2h": "23abb:Skyrim.esm",
+        "missile": "23abb:Skyrim.esm",
+        "magic": "23abb:Skyrim.esm"
+      },
+      "brown-bear": {
+        "word": "bears",
+        "melee1h": "23a8a:Skyrim.esm",
+        "melee2h": "23a8a:Skyrim.esm",
+        "missile": "23a8a:Skyrim.esm",
+        "magic": "23a8a:Skyrim.esm"
+      },
+      "cave-bear": {
+        "word": "cave bears",
+        "melee1h": "23a8b:Skyrim.esm",
+        "melee2h": "23a8b:Skyrim.esm",
+        "missile": "23a8b:Skyrim.esm",
+        "magic": "23a8b:Skyrim.esm"
       }
     },
     "endChestLock": {
@@ -300,11 +1538,18 @@ const STAFF_DATA = {
           "spider",
           "skeever"
         ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a giant frostbite spider",
+          "base": "23aab:Skyrim.esm"
+        }
       }
     },
     {
       "name": "Pinewatch",
       "hold": "Falkreath",
+      "quiet": true,
       "location": "1928a:Skyrim.esm",
       "tiers": [
         1,
@@ -514,6 +1759,7 @@ const STAFF_DATA = {
     {
       "name": "Serpent's Bluff Redoubt",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "192c4:Skyrim.esm",
       "tiers": [
         1,
@@ -1019,7 +2265,25 @@ const STAFF_DATA = {
             "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
             "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
             "1cdd9:Skyrim.esm": "2f8002:Thornswood-Content.esp"
+          },
+          "shared": {
+            "21edb:Skyrim.esm": {
+              "why": "The Tribune, Morokei's chamber: a worldspace only tier 5 gets into (doorsFor and lockedOutside), so it is tier 5's own, with a boss and the end chest (Patrick's answer A on the tenth dungeon question, 13 Dec 2026, #9540).",
+              "bossRef": "86cf4:Skyrim.esm",
+              "bossChest": {
+                "ref": "ca310:Skyrim.esm",
+                "base": "20671:Skyrim.esm",
+                "why": "The chest behind Morokei is Labyrinthian's end chest. Skyrim gives it a boss chest's base and no mark."
+              }
+            }
           }
+        }
+      },
+      "bosses": {
+        "5": {
+          "word": "a dragon priest",
+          "base": "2025c:Skyrim.esm",
+          "species": "dragonpriest"
         }
       },
       "enemies": {
@@ -1097,6 +2361,9 @@ const STAFF_DATA = {
           "ambush": "b7989:Skyrim.esm",
           "species": "draugr"
         }
+      },
+      "joins": {
+        "5": ["draugr", "spider"]
       }
     },
     {
@@ -1110,7 +2377,10 @@ const STAFF_DATA = {
         "15208:Skyrim.esm",
         "25e24:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["draugr"]
+      }
     },
     {
       "name": "Raldbthar",
@@ -1123,13 +2393,20 @@ const STAFF_DATA = {
         "15257:Skyrim.esm",
         "78124:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["falmer", "bandit"]
+      }
     },
     {
       "name": "Mzinchaleft",
       "hold": "Hjaalmarch",
+      "design": "The designer's hold list, #9583",
       "location": "19280:Skyrim.esm",
       "tiers": [
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
@@ -1137,7 +2414,104 @@ const STAFF_DATA = {
         "be46a:Skyrim.esm",
         "58663:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15e51:Skyrim.esm": {
+          "room": "1523d:Skyrim.esm",
+          "pos": [
+            261.5511779785156,
+            -1025.77783203125,
+            0.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "58e24:Skyrim.esm": {
+          "room": "58663:Skyrim.esm",
+          "why": "the lift from Blackreach, which comes up beside the end chest; inside, it leads down to Blackreach"
+        },
+        "bfef6:Skyrim.esm": {
+          "room": "58663:Skyrim.esm",
+          "why": "the lift from the hillside, which comes down beside the end chest; inside, it leads up and out"
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "374000",
+          "cells": {
+            "1523d:Skyrim.esm": "374000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "374001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "374002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "378000",
+          "cells": {
+            "1523d:Skyrim.esm": "378000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "378001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "378002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "37c000",
+          "cells": {
+            "1523d:Skyrim.esm": "37c000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "37c001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "37c002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "bandit"
+        ],
+        "3": [
+          "warlock",
+          "skeleton",
+          "ghost"
+        ],
+        "4": [
+          "falmer",
+          "dwarven",
+          "chaurus"
+        ],
+        "5": [
+          "falmer",
+          "bandit",
+          "dwarven",
+          "chaurus"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "4": {
+          "word": "a Dwarven centurion",
+          "base": "10fce6:Skyrim.esm",
+          "ambush": "10fce7:Skyrim.esm"
+        }
+      },
+      "plainChests": {
+        "172b4:Skyrim.esm": {
+          "base": "2069a:Skyrim.esm",
+          "why": "A chest near the front of the ruin. The end chest is the one beside the centurion, in the last room."
+        },
+        "bfd61:Skyrim.esm": {
+          "base": "20659:Skyrim.esm",
+          "why": "The Falmer's chest halfway down. The end chest is the one beside the centurion, in the last room."
+        }
+      }
     },
     {
       "name": "Dead Men's Respite",
@@ -1368,14 +2742,82 @@ const STAFF_DATA = {
     {
       "name": "Nightcaller Temple",
       "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
       "location": "192b9:Skyrim.esm",
       "tiers": [
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
         "9aa4a:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "17081:Skyrim.esm": {
+          "room": "9aa4a:Skyrim.esm",
+          "pos": [
+            4701.27685546875,
+            -157.0880126953125,
+            -649.0882568359375
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -0.785398006439209
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3bc000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3bc000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3c0000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3c0000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3c4000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3c4000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "vaermina"
+        ],
+        "3": [
+          "vaermina"
+        ],
+        "4": [
+          "vaermina"
+        ],
+        "5": [
+          "orc",
+          "vaermina",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        },
+        "3": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        },
+        "4": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        }
+      }
     },
     {
       "name": "Volkihar Ruins",
@@ -1391,7 +2833,10 @@ const STAFF_DATA = {
         "Volkihar Clan",
         "Dawnguard"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["skeleton", "vampire"]
+      }
     },
     {
       "name": "Dustman's Cairn",
@@ -1493,25 +2938,89 @@ const STAFF_DATA = {
       "cells": [
         "15239:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["warlock"]
+      }
     },
     {
       "name": "Hob's Fall Cave",
       "hold": "Winterhold",
+      "design": "The designer's hold list, #9584",
       "location": "19198:Skyrim.esm",
       "tiers": [
+        2,
+        3,
         5
       ],
       "cells": [
         "1525f:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15e09:Skyrim.esm": {
+          "room": "1525f:Skyrim.esm",
+          "pos": [
+            2481.666259765625,
+            899.5316772460938,
+            7646.185546875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.4207881689071655
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3c8000",
+          "cells": {
+            "1525f:Skyrim.esm": "3c8000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3cc000",
+          "cells": {
+            "1525f:Skyrim.esm": "3cc000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "skeleton",
+          "icewraith"
+        ],
+        "3": [
+          "skeleton",
+          "icewraith",
+          "warlock"
+        ],
+        "5": [
+          "warlock",
+          "skeleton"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
     },
     {
       "name": "Korvanjund",
       "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
       "location": "19261:Skyrim.esm",
       "tiers": [
+        1,
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
@@ -1519,7 +3028,94 @@ const STAFF_DATA = {
         "2954c:Skyrim.esm",
         "2954d:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15d85:Skyrim.esm": {
+          "room": "152a1:Skyrim.esm",
+          "pos": [
+            -255.9997100830078,
+            -5952.0,
+            608.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "380000",
+          "cells": {
+            "152a1:Skyrim.esm": "380000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "380001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "380002:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "384000",
+          "cells": {
+            "152a1:Skyrim.esm": "384000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "384001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "384002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "388000",
+          "cells": {
+            "152a1:Skyrim.esm": "388000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "388001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "388002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "38c000",
+          "cells": {
+            "152a1:Skyrim.esm": "38c000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "38c001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "38c002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "skeever"
+        ],
+        "2": [
+          "skeleton",
+          "skeever",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "draugr"
+        ],
+        "4": [
+          "stormcloak"
+        ],
+        "5": [
+          "draugr"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a Stormcloak commander",
+          "base": "ThornswoodStormcloakCommander"
+        }
+      }
     },
     {
       "name": "Graywinter Watch",
@@ -1578,6 +3174,7 @@ const STAFF_DATA = {
     {
       "name": "Redoran's Retreat",
       "hold": "Whiterun",
+      "quiet": true,
       "location": "19295:Skyrim.esm",
       "tiers": [
         1,
@@ -1659,6 +3256,7 @@ const STAFF_DATA = {
     {
       "name": "Broken Fang Cave",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "1914d:Skyrim.esm",
       "tiers": [
         1,
@@ -1740,6 +3338,7 @@ const STAFF_DATA = {
     {
       "name": "Brittleshin Pass",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "19197:Skyrim.esm",
       "tiers": [
         1,
@@ -1905,6 +3504,7 @@ const STAFF_DATA = {
     {
       "name": "Movarth's Lair",
       "hold": "Hjaalmarch",
+      "quiet": true,
       "location": "1bdfc:Skyrim.esm",
       "tiers": [
         1,
@@ -2044,10 +3644,12 @@ const STAFF_DATA = {
           "bandit"
         ],
         "3": [
-          "bandit"
+          "bandit",
+          "thalmor-agent"
         ],
         "4": [
-          "bandit"
+          "bandit",
+          "thalmor-agent"
         ]
       },
       "bosses": {
@@ -2125,10 +3727,12 @@ const STAFF_DATA = {
           "bandit"
         ],
         "3": [
-          "bandit"
+          "bandit",
+          "deserter-studded"
         ],
         "4": [
           "bandit",
+          "deserter-scaled",
           "wolf"
         ]
       },
@@ -3056,17 +4660,17 @@ const STAFF_DATA = {
       },
       "enemies": {
         "1": [
-          "bandit"
+          "deserter-studded"
         ],
         "2": [
-          "bandit"
+          "deserter-scaled",
+          "stormcloak"
         ]
       },
       "bosses": {
         "2": {
-          "word": "a bandit chief",
-          "base": "3df17:Skyrim.esm",
-          "ambush": "f31e2:Skyrim.esm"
+          "word": "a deserter leader",
+          "base": "ThornswoodDeserterLeader"
         }
       }
     },
@@ -3091,16 +4695,4346 @@ const STAFF_DATA = {
     {
       "name": "White River Watch",
       "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
       "location": "192c5:Skyrim.esm",
       "tiers": [
-        1
+        1,
+        2,
+        3
       ],
       "cells": [
         "151f9:Skyrim.esm"
       ],
-      "copies": {}
+      "holds": {
+        "1": [
+          5,
+          7
+        ],
+        "2": [
+          8,
+          12
+        ],
+        "3": [
+          10,
+          14
+        ]
+      },
+      "waysIn": {
+        "15ed2:Skyrim.esm": {
+          "room": "151f9:Skyrim.esm",
+          "pos": [
+            2700.36328125,
+            -1967.7919921875,
+            -225.94552612304688
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.10000002384185791
+          ]
+        }
+      },
+      "waysOut": {
+        "1c3df:Skyrim.esm": {
+          "room": "151f9:Skyrim.esm",
+          "why": "the door on the overlook opens beside the upper chamber, where the leaders and the end chest are; inside, it leads out to the overlook"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "32c000",
+          "cells": {
+            "151f9:Skyrim.esm": "32c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "330000",
+          "cells": {
+            "151f9:Skyrim.esm": "330000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "stays": {
+        "86a88:Skyrim.esm": "the bandits' caged wolf, no deserter",
+        "1c401:Skyrim.esm": "Ulfr the Blind, one of Skyrim's named people, whom the NPC catalogue takes out of every tier by his name",
+        "e166a:Skyrim.esm": "a bandit who lies dead in the watch"
+      },
+      "enemies": {
+        "1": [
+          "deserter-studded"
+        ],
+        "2": [
+          "deserter-scaled"
+        ],
+        "3": [
+          "deserter-scaled",
+          "deserter-carved",
+          "deserter-leather",
+          "deserter-steel",
+          "deserter-studded"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a pair of deserter leaders",
+          "base": "ThornswoodDeserterLeader",
+          "with": [
+            {
+              "base": "ThornswoodDeserterLeader"
+            }
+          ]
+        },
+        "3": {
+          "word": "a deserter lieutenant and a sergeant",
+          "base": "ThornswoodDeserterLieutenant",
+          "with": [
+            {
+              "base": "ThornswoodDeserterSergeant"
+            }
+          ]
+        }
+      },
+      "loot": {
+        "1": {"urn": [1, 3], "chest": [3, 7], "end": [6, 10], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace"], ["studded armor"]], "body": {"things": 2, "gold": [1, 5], "of": ["skull", "iron dagger", "studded armor", "lockpick"]}},
+        "2": {"urn": [3, 6], "chest": [6, 10], "end": [11, 20], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace", "steel sword", "steel war axe", "steel dagger"], ["scaled armor", "scaled boots", "scaled bracers", "scaled helmet"]], "body": {"things": 4, "gold": [4, 9], "of": ["skull", "iron dagger", "lockpick", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet"]}},
+        "3": {"urn": [5, 9], "chest": [6, 12], "end": [15, 35], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace", "steel sword", "steel war axe", "steel dagger"], ["studded armor", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "nordic carved armor", "nordic carved boots", "nordic carved gauntlets", "leather armor", "leather helmet", "steel armor", "steel helmet"]], "body": {"things": 5, "gold": [6, 10], "of": ["skull", "iron dagger", "lockpick", "Ancient Nord Sword", "Ancient Nord Arrow", "studded armor", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "nordic carved armor", "nordic carved boots", "nordic carved gauntlets", "leather armor", "leather helmet", "steel armor", "steel helmet"]}}
+      },
+      "endChestLock": {
+        "1": 1
+      }
+    },
+    {
+      "name": "Bloated Man's Grotto",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "18eef:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "1fae2:Skyrim.esm"
+      ],
+      "holds": {
+        "2": [
+          6,
+          6
+        ],
+        "3": [
+          6,
+          6
+        ],
+        "4": [
+          3,
+          5
+        ]
+      },
+      "waysIn": {
+        "1bb3a:Skyrim.esm": {
+          "room": "1fae2:Skyrim.esm",
+          "pos": [
+            1912.2391357421875,
+            -2625.857666015625,
+            1774.46044921875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7999942302703857
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "334000",
+          "cells": {
+            "1fae2:Skyrim.esm": "334000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "338000",
+          "cells": {
+            "1fae2:Skyrim.esm": "338000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "stays": {
+        "85535:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85536:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85538:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85539:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552d:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552f:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85529:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a4e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a52:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a53:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a55:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on"
+      },
+      "plainChests": {
+        "f99cc:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "a second boss chest of Skyrim's; the designer's list has one final chest, which is 9530b:Skyrim.esm"
+        }
+      },
+      "enemies": {
+        "2": [
+          "timber-wolf"
+        ],
+        "3": [
+          "timber-wolf",
+          "timber-wolf",
+          "spriggan",
+          "timber-wolf",
+          "timber-wolf"
+        ],
+        "4": [
+          "feral-werewolf"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "an alpha wolf",
+          "base": "ThornswoodAlphaWolf"
+        },
+        "3": {
+          "word": "a hunting werewolf",
+          "base": "ThornswoodHuntingWerewolf"
+        },
+        "4": {
+          "word": "a feral werewolf and a spriggan",
+          "base": "ThornswoodFeralWerewolf",
+          "with": [
+            {
+              "base": "23ab9:Skyrim.esm"
+            }
+          ]
+        }
+      },
+      "loot": {
+        "2": {"urn": [2, 4], "chest": [5, 10], "end": [11, 25], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel sword", "steel war axe", "steel dagger"]], "common": ["wolf pelt", "leather", "leather strip", "iron arrow", "iron ore", "iron ingot"], "chances": [[0.05, ["silver sword", "silver greatsword"]]]},
+        "3": {"urn": [4, 6], "chest": [5, 10], "end": [25, 50], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "silver sword", "silver greatsword"]], "common": ["wolf pelt", "werewolf pelt", "leather", "leather strip", "iron arrow", "steel arrow", "lockpick"], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}},
+        "4": {"urn": [10, 25], "chest": [30, 60], "end": [70, 150], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel armor", "steel helmet"], ["silver sword", "silver greatsword"]], "common": ["silver ingot", "wolf pelt", "werewolf pelt", "leather", "leather strip", "steel arrow", "lockpick"], "chances": [[0.33, ["spell tome", "silver ingot", "greater soul gem"]]], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}}
+      }
+    },
+    {
+      "name": "Halted Stream Camp",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19193:Skyrim.esm",
+      "tiers": [
+        2
+      ],
+      "cells": [
+        "43fab:Skyrim.esm"
+      ],
+      "copies": {},
+      "enemies": {
+        "2": [
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Silent Moons Camp",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "192a9:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "15211:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15ea0:Skyrim.esm": {
+          "room": "15211:Skyrim.esm",
+          "pos": [
+            -704.0,
+            -160.0,
+            479.3550109863281
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        },
+        "53f99:Skyrim.esm": {
+          "room": "15211:Skyrim.esm",
+          "pos": [
+            1386.569580078125,
+            -1471.331298828125,
+            74.19436645507812
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "33c000",
+          "cells": {
+            "15211:Skyrim.esm": "33c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "imperial-renegade"
+        ],
+        "3": [
+          "imperial-renegade",
+          "mercenary"
+        ]
+      },
+      "bossChest": {
+        "ref": "5403c:Skyrim.esm",
+        "base": "2064f:Skyrim.esm",
+        "why": "The chest at the end, which Skyrim does not mark as one."
+      },
+      "bosses": {
+        "2": {
+          "word": "a renegade captain",
+          "base": "ThornswoodRenegadeCaptain"
+        },
+        "3": {
+          "word": "a renegade captain",
+          "base": "ThornswoodRenegadeCaptain"
+        }
+      }
+    },
+    {
+      "name": "Swindler's Den",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "18ee2:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "41777:Skyrim.esm"
+      ],
+      "waysIn": {
+        "42477:Skyrim.esm": {
+          "room": "41777:Skyrim.esm",
+          "pos": [
+            1444.3255615234375,
+            -1664.4248046875,
+            1958.389892578125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "340000",
+          "cells": {
+            "41777:Skyrim.esm": "340000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "imperial-deserter"
+        ],
+        "3": [
+          "imperial-deserter",
+          "imperial-defector"
+        ]
+      },
+      "bossRef": "42469:Skyrim.esm",
+      "bosses": {
+        "2": {
+          "word": "a deserter captain",
+          "base": "ThornswoodImperialDeserterCaptain"
+        },
+        "3": {
+          "word": "a deserter captain",
+          "base": "ThornswoodImperialDeserterCaptain"
+        }
+      }
+    },
+    {
+      "name": "Rannveig's Fast",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19290:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15229:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e71:Skyrim.esm": {
+          "room": "15229:Skyrim.esm",
+          "pos": [
+            -1984.4560546875,
+            1600.232421875,
+            64.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "104191:Skyrim.esm": {
+          "room": "15229:Skyrim.esm",
+          "why": "the back door from the lowest hall, beside the warlock; inside, it leads out to the hillside"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "344000",
+          "cells": {
+            "15229:Skyrim.esm": "344000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "348000",
+          "cells": {
+            "15229:Skyrim.esm": "348000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "34c000",
+          "cells": {
+            "15229:Skyrim.esm": "34c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "ghost",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "ghost",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "ghost",
+          "warlock"
+        ],
+        "4": [
+          "draugr",
+          "spider",
+          "ghost",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "4": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Moldering Ruins",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "3cfd:Dawnguard.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "285d:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "2801:Dawnguard.esm": {
+          "room": "285d:Dawnguard.esm",
+          "pos": [
+            3548.962646484375,
+            5989.5947265625,
+            7445.41064453125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -3.1415927410125732
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "350000",
+          "cells": {
+            "285d:Dawnguard.esm": "350000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Fellglow Keep",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19177:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15283:Skyrim.esm",
+        "3ff10:Skyrim.esm"
+      ],
+      "waysIn": {
+        "71aa3:Skyrim.esm": {
+          "room": "15283:Skyrim.esm",
+          "pos": [
+            -1146.9998779296875,
+            -230.9998779296875,
+            369.7230529785156
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.7853981852531433
+          ]
+        }
+      },
+      "waysOut": {
+        "71ae6:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the keep's front door, which opens into the middle floor past the cellars; inside, it leads out to the courtyard"
+        },
+        "71c05:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the same front door once a quest of Skyrim's locks it"
+        },
+        "c9e20:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the way down from the ring chamber, which nobody reaches: both doors up to it start switched off, and rubble stands in the hall"
+        },
+        "c9e21:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the other way down from the ring chamber"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "354000",
+          "cells": {
+            "15283:Skyrim.esm": "354000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "354001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "358000",
+          "cells": {
+            "15283:Skyrim.esm": "358000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "358001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "35c000",
+          "cells": {
+            "15283:Skyrim.esm": "35c000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "35c001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "ghost",
+          "skeever"
+        ],
+        "2": [
+          "ghost",
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "ghost",
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "4": [
+          "ghost",
+          "skeleton",
+          "draugr",
+          "warlock",
+          "atronach"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a ghost of the Caller",
+          "base": "ThornswoodCallerGhost"
+        }
+      }
+    },
+    {
+      "name": "Darkshade",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "1915e:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "15296:Skyrim.esm"
+      ],
+      "waysIn": {
+        "b6048:Skyrim.esm": {
+          "room": "15296:Skyrim.esm",
+          "pos": [
+            -2023.90283203125,
+            3572.53125,
+            -1652.1455078125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.0799930095672607
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "360000",
+          "cells": {
+            "15296:Skyrim.esm": "360000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "364000",
+          "cells": {
+            "15296:Skyrim.esm": "364000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit"
+        ],
+        "3": [
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Ustengrav",
+      "hold": "Hjaalmarch",
+      "design": "The designer's hold list, #9583",
+      "location": "192bf:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "270ab:Skyrim.esm",
+        "152aa:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15d7b:Skyrim.esm": {
+          "room": "270ab:Skyrim.esm",
+          "pos": [
+            -4358.294921875,
+            2150.989990234375,
+            505.8401184082031
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.5707963705062866
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "368000",
+          "cells": {
+            "270ab:Skyrim.esm": "368000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "368001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "36c000",
+          "cells": {
+            "270ab:Skyrim.esm": "36c000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "36c001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "370000",
+          "cells": {
+            "270ab:Skyrim.esm": "370000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "370001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "draugr"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "bandit"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "warlock",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Shrine of Mehrunes Dagon",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "240e6:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "cells": [
+        "2529e:Skyrim.esm"
+      ],
+      "waysIn": {
+        "240ec:Skyrim.esm": {
+          "room": "2529e:Skyrim.esm",
+          "pos": [
+            -128.0,
+            -154.09228515625,
+            63.999996185302734
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1415927410125732
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "390000",
+          "cells": {
+            "2529e:Skyrim.esm": "390000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "394000",
+          "cells": {
+            "2529e:Skyrim.esm": "394000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "398000",
+          "cells": {
+            "2529e:Skyrim.esm": "398000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "mythic-dawn"
+        ],
+        "3": [
+          "dremora",
+          "mythic-dawn"
+        ],
+        "4": [
+          "dremora",
+          "mythic-dawn"
+        ],
+        "5": [
+          "dremora",
+          "mythic-dawn"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a Mythic Dawn master",
+          "base": "ThornswoodMythicDawnMaster"
+        },
+        "3": {
+          "word": "a Dremora lord",
+          "base": "ThornswoodDremoraLord"
+        },
+        "4": {
+          "word": "a Dremora lord",
+          "base": "ThornswoodDremoraLord"
+        },
+        "5": {
+          "word": "Mehrunes Dagon",
+          "base": "ThornswoodMehrunesDagon"
+        }
+      },
+      "opened": {
+        "240ec:Skyrim.esm": "The shrine's only door, which Skyrim keeps locked with a key only its own quest gives, so nobody could get in (#9584)."
+      }
+    },
+    {
+      "name": "Wreck of the Brinehammer",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192a0:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "94322:Skyrim.esm"
+      ],
+      "waysIn": {
+        "56c25:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            2893.450439453125,
+            964.257080078125,
+            10514.337890625
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.4831936359405518
+          ]
+        },
+        "94483:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            1500.612548828125,
+            2519.28369140625,
+            10611.5751953125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7499977350234985
+          ]
+        },
+        "94bd0:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            1326.194580078125,
+            2366.227783203125,
+            10511.23046875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7499982714653015
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "39c000",
+          "cells": {
+            "94322:Skyrim.esm": "39c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3a0000",
+          "cells": {
+            "94322:Skyrim.esm": "3a0000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "mudcrab"
+        ],
+        "2": [
+          "mudcrab",
+          "skeever"
+        ],
+        "3": [
+          "mudcrab",
+          "skeever",
+          "horker"
+        ]
+      },
+      "bossChest": {
+        "ref": "95648:Skyrim.esm",
+        "base": "2064f:Skyrim.esm",
+        "why": "The chest at the end, which Skyrim does not mark as one."
+      }
+    },
+    {
+      "name": "High Gate Ruins",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19195:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "15262:Skyrim.esm",
+        "2f83e:Skyrim.esm",
+        "2f83d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e03:Skyrim.esm": {
+          "room": "15262:Skyrim.esm",
+          "pos": [
+            252.36541748046875,
+            -560.2540893554688,
+            0.00018310546875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            5.960465188081798e-08
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3a4000",
+          "cells": {
+            "15262:Skyrim.esm": "3a4000:Thornswood-Content.esp",
+            "2f83e:Skyrim.esm": "3a4001:Thornswood-Content.esp",
+            "2f83d:Skyrim.esm": "3a4002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "draugr",
+          "skeleton",
+          "ghost"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Dawnstar Sanctuary",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19429:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "cells": [
+        "193ee:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1951a:Skyrim.esm": {
+          "room": "193ee:Skyrim.esm",
+          "pos": [
+            1938.9210205078125,
+            2220.873046875,
+            6272.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.3207966089248657
+          ]
+        }
+      },
+      "waysOut": {
+        "84b2d:Skyrim.esm": {
+          "room": "193ee:Skyrim.esm",
+          "why": "the hole in the roof that a quest of Skyrim's opens; inside, it leads out to the hill"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3a8000",
+          "cells": {
+            "193ee:Skyrim.esm": "3a8000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3ac000",
+          "cells": {
+            "193ee:Skyrim.esm": "3ac000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3b0000",
+          "cells": {
+            "193ee:Skyrim.esm": "3b0000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3b4000",
+          "cells": {
+            "193ee:Skyrim.esm": "3b4000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever"
+        ],
+        "2": [
+          "assassin"
+        ],
+        "3": [
+          "assassin",
+          "legion"
+        ],
+        "4": [
+          "assassin",
+          "legion",
+          "thalmor"
+        ],
+        "5": [
+          "assassin",
+          "legion",
+          "thalmor",
+          "deserter-scaled"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a rogue assassin leader",
+          "base": "ThornswoodRogueAssassinLeader"
+        },
+        "3": {
+          "word": "a rogue assassin leader",
+          "base": "ThornswoodRogueAssassinLeader"
+        },
+        "4": {
+          "word": "an Imperial Legion officer",
+          "base": "ThornswoodLegionOfficer"
+        },
+        "5": {
+          "word": "an Imperial Legion officer",
+          "base": "ThornswoodLegionOfficer"
+        }
+      },
+      "plainChests": {
+        "e8a68:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "A chest off the main hall. The end chest is the one Skyrim marks."
+        }
+      },
+      "opened": {
+        "1951a:Skyrim.esm": "The Black Door, the sanctuary's way in from the shore, which Skyrim keeps switched off until its own quest opens it (#9584)."
+      },
+      "takenOut": {
+        "19517:Skyrim.esm": "The talking Black Door that stands in the same place until Skyrim's quest swaps it for the door that opens (#9584)."
+      }
+    },
+    {
+      "name": "Yngvild",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192ca:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "151f4:Skyrim.esm",
+        "227b9:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15edc:Skyrim.esm": {
+          "room": "151f4:Skyrim.esm",
+          "pos": [
+            -9174.9697265625,
+            5314.74267578125,
+            3526.3828125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -3.1415908336639404
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3b8000",
+          "cells": {
+            "151f4:Skyrim.esm": "3b8000:Thornswood-Content.esp",
+            "227b9:Skyrim.esm": "3b8001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "skeleton",
+          "skeever",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "skeever",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Duskglow Crevice",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19172:Skyrim.esm",
+      "tiers": [
+        2
+      ],
+      "cells": [
+        "15290:Skyrim.esm"
+      ],
+      "holds": {
+        "2": [
+          28,
+          28
+        ]
+      },
+      "copies": {},
+      "enemies": {
+        "2": [
+          "skeever"
+        ]
+      }
+    },
+    {
+      "name": "Irkngthand",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "1919d:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "52cb5:Skyrim.esm",
+        "7614c:Skyrim.esm",
+        "527f2:Skyrim.esm"
+      ],
+      "waysIn": {
+        "60777:Skyrim.esm": {
+          "room": "52cb5:Skyrim.esm",
+          "pos": [
+            -12977.3203125,
+            -9235.623046875,
+            -8608.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.5707964897155762
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3d0000",
+          "cells": {
+            "52cb5:Skyrim.esm": "3d0000:Thornswood-Content.esp",
+            "7614c:Skyrim.esm": "3d0001:Thornswood-Content.esp",
+            "527f2:Skyrim.esm": "3d0002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "bandit",
+          "skeever"
+        ],
+        "3": [
+          "dwarven",
+          "falmer",
+          "spider"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a Falmer warlord",
+          "base": "3e082:Skyrim.esm"
+        }
+      },
+      "plainChests": {
+        "bb1c6:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "The bandits' chest near the way in. The end chest is the one in the last hall."
+        },
+        "c745a:Skyrim.esm": {
+          "base": "2069a:Skyrim.esm",
+          "why": "A side chest of the last hall, which holds the end chest too."
+        }
+      },
+      "opened": {
+        "60777:Skyrim.esm": "The ruin's front door, which Skyrim keeps locked with no key until a quest of the Thieves Guild (#9584)."
+      }
+    },
+    {
+      "name": "Shrouded Grove",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192a6:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "15215:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e9a:Skyrim.esm": {
+          "room": "15215:Skyrim.esm",
+          "pos": [
+            -305.9479675292969,
+            -154.39089965820312,
+            -215.06069946289062
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.7853981852531433
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3d4000",
+          "cells": {
+            "15215:Skyrim.esm": "3d4000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3d8000",
+          "cells": {
+            "15215:Skyrim.esm": "3d8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "timber-wolf",
+          "cave-bear"
+        ],
+        "3": [
+          "spriggan",
+          "cave-bear",
+          "timber-wolf"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a spriggan",
+          "base": "23ab9:Skyrim.esm"
+        },
+        "3": {
+          "word": "a spriggan matron",
+          "base": "f3905:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Volunruud",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192c3:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "151fb:Skyrim.esm",
+        "2031a:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e05:Skyrim.esm": {
+          "room": "151fb:Skyrim.esm",
+          "pos": [
+            718.6843872070312,
+            -4099.095703125,
+            330.98468017578125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -0.30840253829956055
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3dc000",
+          "cells": {
+            "151fb:Skyrim.esm": "3dc000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3dc001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3e0000",
+          "cells": {
+            "151fb:Skyrim.esm": "3e0000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3e0001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3e4000",
+          "cells": {
+            "151fb:Skyrim.esm": "3e4000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3e4001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Rockwallow Mine",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "2e770:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "2e760:Skyrim.esm"
+      ],
+      "waysIn": {
+        "2e762:Skyrim.esm": {
+          "room": "2e760:Skyrim.esm",
+          "pos": [
+            -672.6660766601562,
+            843.6467895507812,
+            44.95587158203125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            2.356194496154785
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3e8000",
+          "cells": {
+            "2e760:Skyrim.esm": "3e8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "orc"
+        ],
+        "2": [
+          "orc"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "an orc chief",
+          "base": "e8b1f:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Lost Valkygg",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19262:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "1cdd3:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1d437:Skyrim.esm": {
+          "room": "1cdd3:Skyrim.esm",
+          "pos": [
+            -7570.88916015625,
+            45654.32421875,
+            4091.264404296875
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            9.5367431640625e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "1d43b:Skyrim.esm": {
+          "room": "1cdd3:Skyrim.esm",
+          "why": "the lower door, below the last hall; inside, it leads out"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3ec000",
+          "cells": {
+            "1cdd3:Skyrim.esm": "3ec000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "skeever"
+        ],
+        "2": [
+          "draugr",
+          "skeleton",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Southfringe Sanctum",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1914c:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "20bfe:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15d6b:Skyrim.esm": {
+          "room": "20bfe:Skyrim.esm",
+          "pos": [
+            144791.0625,
+            -68095.3828125,
+            9521.9970703125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.4499984979629517
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3f0000",
+          "cells": {
+            "20bfe:Skyrim.esm": "3f0000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "North Skybound Watch",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "4b679:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "47817:Skyrim.esm"
+      ],
+      "waysIn": {
+        "485a6:Skyrim.esm": {
+          "room": "47817:Skyrim.esm",
+          "pos": [
+            -3008.153564453125,
+            -12130.2978515625,
+            -641.8363647460938
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.541595220565796
+          ]
+        },
+        "49056:Skyrim.esm": {
+          "room": "47817:Skyrim.esm",
+          "pos": [
+            0.0,
+            1504.0,
+            256.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            3.092390775680542
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3f4000",
+          "cells": {
+            "47817:Skyrim.esm": "3f4000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3f8000",
+          "cells": {
+            "47817:Skyrim.esm": "3f8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit",
+          "warlock"
+        ],
+        "3": [
+          "bandit",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Greywater Grotto",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1918c:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "1526b:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15df1:Skyrim.esm": {
+          "room": "1526b:Skyrim.esm",
+          "pos": [
+            -1311.1575927734375,
+            1177.9730224609375,
+            -223.85482788085938
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.851593017578125
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3fc000",
+          "cells": {
+            "1526b:Skyrim.esm": "3fc000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "400000",
+          "cells": {
+            "1526b:Skyrim.esm": "400000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "wolf"
+        ],
+        "3": [
+          "icewraith",
+          "bear",
+          "sabrecat"
+        ]
+      }
+    },
+    {
+      "name": "Bloodlet Throne",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "16f85:Skyrim.esm",
+      "tiers": [
+        3,
+        4
+      ],
+      "cells": [
+        "16ea1:Skyrim.esm"
+      ],
+      "waysIn": {
+        "16eb1:Skyrim.esm": {
+          "room": "16ea1:Skyrim.esm",
+          "pos": [
+            1023.8604736328125,
+            -1890.3897705078125,
+            1032.9853515625
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.04159554839134216
+          ]
+        }
+      },
+      "copies": {
+        "4": {
+          "first": "404000",
+          "cells": {
+            "16ea1:Skyrim.esm": "404000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "3": [
+          "vampire",
+          "warlock"
+        ],
+        "4": [
+          "vampire",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "3": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "4": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Bonechill Passage",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "fda46:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "3538d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "5fc0e:Skyrim.esm": {
+          "room": "3538d:Skyrim.esm",
+          "pos": [
+            31.817317962646484,
+            513.9214477539062,
+            -98.98882293701172
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "5fc1f:Skyrim.esm": {
+          "room": "3538d:Skyrim.esm",
+          "pos": [
+            -5094.33544921875,
+            1056.43212890625,
+            1356.826416015625
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.1373989582061768
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "408000",
+          "cells": {
+            "3538d:Skyrim.esm": "408000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "40c000",
+          "cells": {
+            "3538d:Skyrim.esm": "40c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "wolf"
+        ],
+        "3": [
+          "icewraith",
+          "bear",
+          "sabrecat"
+        ],
+        "4": [
+          "icewraith",
+          "bear",
+          "sabrecat",
+          "frost-troll"
+        ]
+      }
+    },
+    {
+      "name": "Halldir's Cairn",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "19192:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15265:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15dfd:Skyrim.esm": {
+          "room": "15265:Skyrim.esm",
+          "pos": [
+            -736.0,
+            1935.8232421875,
+            -513.4904174804688
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.0999960899353027
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "410000",
+          "cells": {
+            "15265:Skyrim.esm": "410000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "414000",
+          "cells": {
+            "15265:Skyrim.esm": "414000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "418000",
+          "cells": {
+            "15265:Skyrim.esm": "418000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "ghost",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "ghost",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "wisp"
+        ],
+        "4": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "wisp"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a wispmother",
+          "base": "23abd:Skyrim.esm"
+        },
+        "4": {
+          "word": "a wispmother and Halldir's ghost",
+          "base": "64b1c:Skyrim.esm",
+          "with": [
+            {
+              "base": "23abd:Skyrim.esm"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Knifepoint Ridge",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "8e1b7:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "79f9f:Skyrim.esm"
+      ],
+      "waysIn": {
+        "7a1b4:Skyrim.esm": {
+          "room": "79f9f:Skyrim.esm",
+          "pos": [
+            808.6287841796875,
+            4646.8486328125,
+            7386.4453125
+          ],
+          "rot": [
+            -1.4993993602274713e-08,
+            -9.03258410289709e-07,
+            1.5873947143554688
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "41c000",
+          "cells": {
+            "79f9f:Skyrim.esm": "41c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "420000",
+          "cells": {
+            "79f9f:Skyrim.esm": "420000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "424000",
+          "cells": {
+            "79f9f:Skyrim.esm": "424000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "boethian"
+        ],
+        "2": [
+          "boethian"
+        ],
+        "3": [
+          "boethian"
+        ],
+        "4": [
+          "boethian"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        },
+        "3": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        },
+        "4": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        }
+      },
+      "plainChests": {
+        "a162e:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "A chest on the way in. The end chest is the one Skyrim marks, beside the boss."
+        }
+      }
+    },
+    {
+      "name": "Moss Mother Cavern",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1927e:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "1e49d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e4d:Skyrim.esm": {
+          "room": "1e49d:Skyrim.esm",
+          "pos": [
+            -55545.29296875,
+            -51327.0234375,
+            2419.02294921875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.9840517640113831
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "428000",
+          "cells": {
+            "1e49d:Skyrim.esm": "428000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "42c000",
+          "cells": {
+            "1e49d:Skyrim.esm": "42c000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "430000",
+          "cells": {
+            "1e49d:Skyrim.esm": "430000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "brown-bear"
+        ],
+        "3": [
+          "brown-bear",
+          "cave-bear"
+        ],
+        "4": [
+          "cave-bear",
+          "brown-bear"
+        ]
+      }
+    },
+    {
+      "name": "Ancestor Glade",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "3583:Dawnguard.esm",
+      "tiers": [
+        4,
+        5
+      ],
+      "cells": [
+        "48c7:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "48d7:Dawnguard.esm": {
+          "room": "48c7:Dawnguard.esm",
+          "pos": [
+            1069.55126953125,
+            -5623.06396484375,
+            1346.62109375
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.029204130172729492
+          ]
+        }
+      },
+      "copies": {
+        "5": {
+          "first": "434000",
+          "cells": {
+            "48c7:Dawnguard.esm": "434000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "4": [
+          "spriggan"
+        ],
+        "5": [
+          "spriggan"
+        ]
+      },
+      "bosses": {
+        "4": {
+          "word": "a spriggan earth mother",
+          "base": "13b74:Dawnguard.esm"
+        },
+        "5": {
+          "word": "a spriggan earth mother",
+          "base": "13b74:Dawnguard.esm"
+        }
+      }
     }
   ]
+},
+"dungeon-work.json":{
+  "about": "The guild's work in the tier 3 and 4 dungeons (#10510). One row is one work, done once for each account. id never changes once it is on a server: it is what a character's record keeps. place and tier are a row of dungeon-tiers.json, or of dungeon-camps.json for an outdoor camp. role is the guild trader who gives it, in the place's own hold unless hold names another. story is what they say of it, one to three sentences; game/gamemode/custom-quests.ts adds what to do, what guards the end chest, and where to return, and pays the tier's pay unless gold says another. With nothing more the work is to beat what guards the end chest and open it. kills asks for that many of anything there instead, and for the end chest as well with chest. fetch names the guild token that lies in the end chest: satchel, ledger, signet, locket, case, dispatch or seal. room names the one room of the place whose end chest counts, for a place with another end chest that nothing guards. after names the work that has to be finished first, whose tier door stays shut until it is; a camp has no door, so its work takes none. Every tier 3 and 4 needs a row (game/tests/test-1621-quest-state.js), here or in custom-quests.ts.",
+  "pay": { "3": 60, "4": 150 },
+  "work": [
+    {"id": "d-serpent-3", "place": "Serpent's Bluff Redoubt", "tier": 3, "role": "Alchemist", "name": "Feathers from the redoubt", "story": "A hagraven has settled in the redoubt with warlocks who keep her fed, and the herb pickers will not work the tundra below it while she lives."},
+    {"id": "d-serpent-4", "place": "Serpent's Bluff Redoubt", "tier": 4, "role": "Alchemist", "name": "The hagraven's brew", "story": "The hagraven brews something the warlocks carry out by night. A gatherer went in to take some of it in a sealed case, and only the talk of it came back.", "fetch": "case"},
+    {"id": "d-geirmund-3", "place": "Geirmund's Hall", "tier": 3, "role": "Smith", "name": "What the robbers carry", "story": "Bandits broke into Geirmund's Hall for what was buried there. They rob on the road as well, and their leader took a seal from the guild's strongbox.", "fetch": "seal"},
+    {"id": "d-kilkreath-3", "place": "Kilkreath Ruins", "tier": 3, "role": "Enchanter", "name": "Malkoran's shades", "story": "Shades have been seen on the road below Kilkreath. A necromancer named Malkoran is making them out of the dead he finds there.", "kills": 6},
+    {"id": "d-labyrinthian-3", "place": "Labyrinthian", "tier": 3, "role": "Enchanter", "name": "The school under the mountain", "story": "Mages once taught in Labyrinthian, and the dead who keep its halls have begun to come up to the road.", "kills": 8},
+    {"id": "d-labyrinthian-4", "place": "Labyrinthian", "tier": 4, "role": "Enchanter", "name": "What the dead still teach", "story": "The guild paid a scholar to write down what is carved in the deep halls of Labyrinthian. The scholar did not come out. The ledger may still be there.", "fetch": "ledger"},
+    {"id": "d-mzinchaleft-3", "place": "Mzinchaleft", "tier": 3, "role": "Smith", "name": "Lights in the old halls", "story": "There are lights in Mzinchaleft at night. Warlocks are taking the metal the guild has the claim to and raising the dead to carry it."},
+    {"id": "d-mzinchaleft-4", "place": "Mzinchaleft", "tier": 4, "role": "Smith", "name": "The centurion", "story": "With the warlocks beaten the way down is open, and something large has woken below. The Falmer have come up to it from the dark.", "kills": 10, "chest": true, "after": "d-mzinchaleft-3"},
+    {"id": "d-respite-3", "place": "Dead Men's Respite", "tier": 3, "role": "Woodworker", "name": "No rest at the Respite", "story": "The guild's woodcutters hear knocking from inside Dead Men's Respite and will not cut near it any more.", "kills": 6},
+    {"id": "d-respite-4", "place": "Dead Men's Respite", "tier": 4, "role": "Alchemist", "name": "The lord of the Respite", "story": "Warlocks have gone into Dead Men's Respite to learn from the dead, and one of the old lords has answered them."},
+    {"id": "d-dimhollow-3", "place": "Dimhollow Crypt", "tier": 3, "role": "Alchemist", "name": "Blood on the snow", "story": "Travelers on the road past Dimhollow are found pale and cold, with no wound but two small marks."},
+    {"id": "d-dimhollow-4", "place": "Dimhollow Crypt", "tier": 4, "role": "Enchanter", "name": "The master of Dimhollow", "story": "The vampires in Dimhollow Crypt have a master again, and more of them come to the crypt each night.", "kills": 10, "chest": true},
+    {"id": "d-nightcaller-3", "place": "Nightcaller Temple", "tier": 3, "role": "Alchemist", "name": "Bad dreams in Dawnstar", "story": "Nobody in Dawnstar sleeps well. The priests of Vaermina in the tower above the town are the reason, and no draught the guild sells helps.", "kills": 6},
+    {"id": "d-nightcaller-4", "place": "Nightcaller Temple", "tier": 4, "role": "Enchanter", "name": "The keepers of the dream", "story": "The priests of Vaermina have a new leader, and the dreams in Dawnstar have begun to agree with each other."},
+    {"id": "d-dustman-3", "place": "Dustman's Cairn", "tier": 3, "role": "Smith", "name": "Old iron in the cairn", "story": "The dead of Dustman's Cairn were buried with their arms, and one of their lords is up and handing them out.", "room": "2a03a:Skyrim.esm"},
+    {"id": "d-hobs-fall-3", "place": "Hob's Fall Cave", "tier": 3, "role": "Alchemist", "name": "The bodies from the shore", "story": "The sea leaves the drowned on the shore below Hob's Fall Cave. Lately they are gone by morning, and the tracks lead up to the cave."},
+    {"id": "d-korvanjund-3", "place": "Korvanjund", "tier": 3, "role": "Smith", "name": "The old kings' iron", "story": "Korvanjund was built for kings, and the lord who guards their hall has woken with the dead of his house."},
+    {"id": "d-korvanjund-4", "place": "Korvanjund", "tier": 4, "role": "Smith", "name": "Banners in the dark", "story": "Stormcloaks who will not accept the peace are holding Korvanjund under a commander of their own. They stopped a guild courier and kept the dispatch.", "fetch": "dispatch"},
+    {"id": "d-graywinter-3", "place": "Graywinter Watch", "tier": 3, "role": "Cook", "name": "Trolls on the goat path", "story": "Trolls have moved into Graywinter Watch, and the herders who sell the guild its cheese have lost half their goats.", "kills": 3},
+    {"id": "d-redoran-3", "place": "Redoran's Retreat", "tier": 3, "role": "Tailor", "name": "The stolen patterns", "story": "Bandits stopped a guild cart on the tundra and carried a satchel of patterns into Redoran's Retreat. The cloth can be woven again. The patterns cannot.", "fetch": "satchel"},
+    {"id": "d-redoran-4", "place": "Redoran's Retreat", "tier": 4, "role": "Tailor", "name": "The chief of the Retreat", "story": "The bandits at Redoran's Retreat have a stronger chief, and every cart west of Whiterun now pays them to pass.", "kills": 8, "chest": true},
+    {"id": "d-broken-fang-3", "place": "Broken Fang Cave", "tier": 3, "role": "Enchanter", "name": "Bones that walk", "story": "Bones have been walking the tundra near Broken Fang Cave. Somebody inside is sending them out."},
+    {"id": "d-broken-fang-4", "place": "Broken Fang Cave", "tier": 4, "role": "Enchanter", "name": "The necromancer's ledger", "story": "A necromancer in Broken Fang Cave buys soul gems from the guild under false names. The ledger that proves it is in there.", "fetch": "ledger"},
+    {"id": "d-brittleshin-3", "place": "Brittleshin Pass", "tier": 3, "role": "Woodworker", "name": "The pass under the hills", "story": "The timber carts saved a day by the pass under the hills until a necromancer closed it with the dead.", "kills": 6},
+    {"id": "d-cold-rock-3", "place": "Cold Rock Pass", "tier": 3, "role": "Tailor", "name": "Hides from Cold Rock", "story": "Beasts have made their dens all through Cold Rock Pass, and the drovers who bring in the guild's hides go the long way round.", "kills": 5},
+    {"id": "d-cold-rock-4", "place": "Cold Rock Pass", "tier": 4, "role": "Cook", "name": "The stores in the pass", "story": "The drovers left a winter's stores in a chest in Cold Rock Pass, and stronger beasts than before have settled around it."},
+    {"id": "d-movarth-3", "place": "Movarth's Lair", "tier": 3, "role": "Cook", "name": "The missing of Morthal", "story": "People have gone missing from Morthal, always at night and always from the houses at the edge of the marsh. A cave to the north is where the tracks stop."},
+    {"id": "d-movarth-4", "place": "Movarth's Lair", "tier": 4, "role": "Cook", "name": "The rest of the brood", "story": "The vampires of Movarth's Lair were not alone. The rest of the brood keeps deeper in the cave, with the dead they have raised to guard them.", "kills": 10, "chest": true, "after": "d-movarth-3"},
+    {"id": "d-brood-3", "place": "Brood Cavern", "tier": 3, "role": "Tailor", "name": "Silk and strangers", "story": "The bandits in Brood Cavern sell what they rob to strangers in fine robes, and the guild's silk is part of it."},
+    {"id": "d-brood-4", "place": "Brood Cavern", "tier": 4, "role": "Tailor", "name": "The strangers' dispatch", "story": "The strangers at Brood Cavern are Thalmor agents. They took a sealed dispatch from the guild, and it must not leave the marsh.", "fetch": "dispatch"},
+    {"id": "d-orotheim-3", "place": "Orotheim", "tier": 3, "role": "Woodworker", "name": "Smoke over Orotheim", "story": "Deserters have joined the bandits at Orotheim, and they burn the timber the guild has already paid for.", "kills": 6},
+    {"id": "d-orotheim-4", "place": "Orotheim", "tier": 4, "role": "Smith", "name": "The chief at Orotheim", "story": "The chief at Orotheim has bought better armor for the whole band, and wolves to watch the way in."},
+    {"id": "d-silverdrift-3", "place": "Silverdrift Lair", "tier": 3, "role": "Woodworker", "name": "The winter's orders", "story": "A timber buyer took shelter from a storm at Silverdrift Lair and did not come out. The satchel with the winter's orders is still in there.", "fetch": "satchel"},
+    {"id": "d-silverdrift-4", "place": "Silverdrift Lair", "tier": 4, "role": "Tailor", "name": "The lord in the drift", "story": "Warlocks have dug their way to a lord of the dead in Silverdrift Lair, and furs hung to dry a mile away are found cut to strips."},
+    {"id": "d-frostmere-3", "place": "Frostmere Crypt", "tier": 3, "role": "Tailor", "name": "Pale lights", "story": "Pale lights over the snow have led two of the guild's trappers to Frostmere Crypt. Neither has come home."},
+    {"id": "d-frostmere-4", "place": "Frostmere Crypt", "tier": 4, "role": "Alchemist", "name": "The lady of the crypt", "story": "The lights at Frostmere Crypt follow a pale lady, and she has called more of them to her since the snow came.", "kills": 8, "chest": true},
+    {"id": "d-ironbind-3", "place": "Ironbind Barrow", "tier": 3, "role": "Smith", "name": "The warlord's barrow", "story": "The warlord in Ironbind Barrow was buried with a guard, and the guard has started to leave the barrow."},
+    {"id": "d-cracked-tusk-3", "place": "Cracked Tusk Keep", "tier": 3, "role": "Smith", "name": "Tusks at the gate", "story": "Orcs and bandits hold Cracked Tusk Keep together and take a share of every load of ore that passes it.", "kills": 6},
+    {"id": "d-cracked-tusk-4", "place": "Cracked Tusk Keep", "tier": 4, "role": "Smith", "name": "The vault at Cracked Tusk", "story": "The orc chief of Cracked Tusk Keep took a guild signet from a smith on the road, and buys ore on the guild's credit with it.", "fetch": "signet"},
+    {"id": "d-shriekwind-3", "place": "Shriekwind Bastion", "tier": 3, "role": "Alchemist", "name": "Bitten in the night", "story": "Three people in Falkreath have come to be cured of the same bite in one week. The vampires of Shriekwind Bastion are above the town.", "kills": 6},
+    {"id": "d-shriekwind-4", "place": "Shriekwind Bastion", "tier": 4, "role": "Alchemist", "name": "The master of the bastion", "story": "A master vampire has come to Shriekwind Bastion and set the dead on its stairs, and warlocks have come to serve."},
+    {"id": "d-ilinalta-3", "place": "Ilinalta's Deep", "tier": 3, "role": "Woodworker", "name": "The drowned fort", "story": "The fort sank into Lake Ilinalta long ago, and the boats that go near it now come back with nobody aboard.", "room": "15258:Skyrim.esm"},
+    {"id": "d-ilinalta-4", "place": "Ilinalta's Deep", "tier": 4, "role": "Enchanter", "name": "Names in the water", "story": "The necromancer in Ilinalta's Deep keeps a ledger of everybody taken from the lake shore. Their families have asked the guild for it.", "room": "15258:Skyrim.esm", "fetch": "ledger"},
+    {"id": "d-dunstad-3", "place": "Fort Dunstad", "tier": 3, "role": "Cook", "name": "Toll on the north road", "story": "The road to Dawnstar runs through Fort Dunstad, and the bandits there take their toll in food.", "kills": 8},
+    {"id": "d-dunstad-4", "place": "Fort Dunstad", "tier": 4, "role": "Cook", "name": "The stores of Dunstad", "story": "The bandits of Fort Dunstad write down every cart they have robbed. With their ledger the guild can pay the drivers back.", "fetch": "ledger"},
+    {"id": "d-kolbjorn-4", "place": "Kolbjorn Barrow", "tier": 4, "role": "Smith", "name": "The priest under the ash", "story": "The ash has been dug away from Kolbjorn Barrow, and the dragon priest who was buried under it is awake."},
+    {"id": "d-bloated-man-3", "place": "Bloated Man's Grotto", "tier": 3, "role": "Tailor", "name": "The hunters' grotto", "story": "A werewolf hunts from Bloated Man's Grotto with a pack of wolves, and no trapper will go in for the skins."},
+    {"id": "d-bloated-man-4", "place": "Bloated Man's Grotto", "tier": 4, "role": "Tailor", "name": "What the moon left", "story": "The beast now in Bloated Man's Grotto no longer remembers that it was ever a person, and a spriggan stands with it."},
+    {"id": "d-silent-moons-3", "place": "Silent Moons Camp", "tier": 3, "role": "Smith", "name": "The renegades' forge", "story": "A renegade captain and hired blades hold Silent Moons Camp and the old forge there, and they arm anybody who pays."},
+    {"id": "d-swindler-3", "place": "Swindler's Den", "tier": 3, "role": "Cook", "name": "Bread for deserters", "story": "Deserters in Swindler's Den took a signet from a guild runner, and the bakers have been sending bread out on its word ever since.", "fetch": "signet"},
+    {"id": "d-rannveig-3", "place": "Rannveig's Fast", "tier": 3, "role": "Enchanter", "name": "The unwilling ghosts", "story": "The ghosts at Rannveig's Fast beg pardon as they strike. A necromancer has bound them there."},
+    {"id": "d-rannveig-4", "place": "Rannveig's Fast", "tier": 4, "role": "Alchemist", "name": "A gatherer at the Fast", "story": "A gatherer went into Rannveig's Fast for the mushrooms that grow there. The guild wants the gatherer's satchel back, for the family.", "fetch": "satchel"},
+    {"id": "d-fellglow-3", "place": "Fellglow Keep", "tier": 3, "role": "Enchanter", "name": "The dead of Fellglow", "story": "The mages of Fellglow Keep are gone and what they raised is not. Past its lord lies the way to the rooms they kept shut."},
+    {"id": "d-fellglow-4", "place": "Fellglow Keep", "tier": 4, "role": "Enchanter", "name": "The Caller", "story": "The way to the shut rooms of Fellglow Keep is known now. The mage who ruled there was named the Caller, and death has not ended it.", "after": "d-fellglow-3"},
+    {"id": "d-darkshade-3", "place": "Darkshade", "tier": 3, "role": "Woodworker", "name": "Axes in the dark", "story": "Bandits in Darkshade take the axes from the guild's woodcutters and sell them back the next day."},
+    {"id": "d-ustengrav-3", "place": "Ustengrav", "tier": 3, "role": "Alchemist", "name": "Robbers in Ustengrav", "story": "Bandits dug into Ustengrav for its gold and woke the lord of the tomb. Now neither will let anybody near the marsh there."},
+    {"id": "d-ustengrav-4", "place": "Ustengrav", "tier": 4, "role": "Enchanter", "name": "The deeper tomb", "story": "A necromancer has gone below the tomb at Ustengrav, wearing a locket that was made for the guild and never paid for.", "fetch": "locket"},
+    {"id": "d-dagon-3", "place": "Shrine of Mehrunes Dagon", "tier": 3, "role": "Enchanter", "name": "Red robes on the mountain", "story": "People in the red robes of the Mythic Dawn climb to the shrine of Mehrunes Dagon, and Dremora come down to meet them.", "kills": 4},
+    {"id": "d-dagon-4", "place": "Shrine of Mehrunes Dagon", "tier": 4, "role": "Enchanter", "name": "The lord at the shrine", "story": "A Dremora lord has answered the Mythic Dawn and stands in the shrine of Mehrunes Dagon as its keeper."},
+    {"id": "d-brinehammer-3", "place": "Wreck of the Brinehammer", "tier": 3, "role": "Cook", "name": "Salt from the wreck", "story": "The Brinehammer went down with a hold full of salt the guild had paid for. The crew is gone, and crabs, skeevers and horkers have moved in.", "kills": 8},
+    {"id": "d-high-gate-3", "place": "High Gate Ruins", "tier": 3, "role": "Alchemist", "name": "Past the high gate", "story": "A necromancer has got past the gate at High Gate Ruins and is waking whoever lies behind it."},
+    {"id": "d-sanctuary-3", "place": "Dawnstar Sanctuary", "tier": 3, "role": "Tailor", "name": "The black door", "story": "Killers who answer to nobody are hiding behind the black door on the shore at Dawnstar. Their leader has started taking work in the town."},
+    {"id": "d-sanctuary-4", "place": "Dawnstar Sanctuary", "tier": 4, "role": "Tailor", "name": "The next name", "story": "A Legion officer who would not lay down arms now pays the killers behind the black door. A sealed dispatch says whose name is next.", "fetch": "dispatch"},
+    {"id": "d-yngvild-3", "place": "Yngvild", "tier": 3, "role": "Cook", "name": "Empty graves", "story": "Fresh graves outside Dawnstar were found empty. The tracks go out over the ice to Yngvild."},
+    {"id": "d-irkngthand-3", "place": "Irkngthand", "tier": 3, "role": "Smith", "name": "The warlord under the ruin", "story": "The Falmer under Irkngthand have a warlord, and the metal hunters who sell to the guild have stopped coming back.", "room": "527f2:Skyrim.esm"},
+    {"id": "d-shrouded-grove-3", "place": "Shrouded Grove", "tier": 3, "role": "Woodworker", "name": "The grove fights back", "story": "The guild cut one tree too many near Shrouded Grove. Its spriggans and its bears have not stopped at the tree line since."},
+    {"id": "d-volunruud-3", "place": "Volunruud", "tier": 3, "role": "Smith", "name": "The outer tomb", "story": "The lord of Volunruud keeps the way to the older tomb behind it. The guild wants to know if the way can be opened."},
+    {"id": "d-volunruud-4", "place": "Volunruud", "tier": 4, "role": "Smith", "name": "The elder tomb", "story": "The way into the elder tomb of Volunruud is open, and the one it was built for has woken with the whole of his guard.", "kills": 10, "chest": true, "after": "d-volunruud-3"},
+    {"id": "d-southfringe-3", "place": "Southfringe Sanctum", "tier": 3, "role": "Enchanter", "name": "The sanctum in the south", "story": "The spellcasters of Southfringe Sanctum fell out, and the one who was left is a necromancer with a good many servants."},
+    {"id": "d-north-skybound-3", "place": "North Skybound Watch", "tier": 3, "role": "Woodworker", "name": "Fire on the high watch", "story": "The bandits on North Skybound Watch have a necromancer with them, and they took the satchel of a guild surveyor who camped below.", "fetch": "satchel"},
+    {"id": "d-greywater-3", "place": "Greywater Grotto", "tier": 3, "role": "Cook", "name": "Bear country", "story": "Bears and sabre cats have the run of Greywater Grotto, and nobody picks berries on that side of the hills now.", "kills": 3},
+    {"id": "d-bloodlet-3", "place": "Bloodlet Throne", "tier": 3, "role": "Cook", "name": "The locket at the throne", "story": "One of the guild's cooks went out for snowberries and was carried off to Bloodlet Throne. The family asks for the guild locket the cook wore.", "fetch": "locket"},
+    {"id": "d-bloodlet-4", "place": "Bloodlet Throne", "tier": 4, "role": "Alchemist", "name": "The throne itself", "story": "The vampires at Bloodlet Throne hold court there, and they keep people the way a farm keeps cattle.", "kills": 8, "chest": true},
+    {"id": "d-bonechill-3", "place": "Bonechill Passage", "tier": 3, "role": "Tailor", "name": "Furs from Bonechill", "story": "The best winter furs come through Bonechill Passage, when anybody can get through it. This year the beasts have it.", "kills": 3},
+    {"id": "d-bonechill-4", "place": "Bonechill Passage", "tier": 4, "role": "Cook", "name": "Trolls in the passage", "story": "Frost trolls have followed the bears into Bonechill Passage and sit on the stores the last caravan left behind."},
+    {"id": "d-halldir-3", "place": "Halldir's Cairn", "tier": 3, "role": "Alchemist", "name": "Voices at the cairn", "story": "People who pass Halldir's Cairn hear their own names called from inside. A few have gone in to answer."},
+    {"id": "d-halldir-4", "place": "Halldir's Cairn", "tier": 4, "role": "Alchemist", "name": "Halldir himself", "story": "The voice at the cairn was not only hers. Halldir is still in there, and with her gone once he has begun to call for himself.", "after": "d-halldir-3"},
+    {"id": "d-knifepoint-3", "place": "Knifepoint Ridge", "tier": 3, "role": "Smith", "name": "Ebony for Boethiah", "story": "Followers of Boethiah have taken the mine at Knifepoint Ridge and make its ebony into blades for each other's backs.", "kills": 6},
+    {"id": "d-knifepoint-4", "place": "Knifepoint Ridge", "tier": 4, "role": "Smith", "name": "The priest of the Ridge", "story": "Those left at Knifepoint Ridge are the ones who killed the rest. A priest of Boethiah has chosen them, and the way they went in is known now.", "after": "d-knifepoint-3"},
+    {"id": "d-moss-mother-3", "place": "Moss Mother Cavern", "tier": 3, "role": "Woodworker", "name": "Bears in the wood", "story": "The bears of Moss Mother Cavern have learned what time the woodcutters eat.", "kills": 3},
+    {"id": "d-moss-mother-4", "place": "Moss Mother Cavern", "tier": 4, "role": "Woodworker", "name": "The camp in the cavern", "story": "The woodcutters kept their pay in a chest in Moss Mother Cavern until the biggest bears in the hold moved in on top of it."},
+    {"id": "d-ancestor-4", "place": "Ancestor Glade", "tier": 4, "role": "Enchanter", "name": "The earth mother", "story": "The spriggans of Ancestor Glade have an earth mother with them. Nobody who has gone in for the moths has come out."},
+    {"id": "d-hamvir-3", "place": "Hamvir's Rest", "tier": 3, "role": "Woodworker", "name": "Webs over the graves", "story": "Spiders have spun over the old graves at Hamvir's Rest, and the dead get up whenever a strand is cut. The timber carts go the long way round it now.", "kills": 8},
+    {"id": "d-hamvir-4", "place": "Hamvir's Rest", "tier": 4, "role": "Smith", "name": "Who wakes the graves", "story": "Necromancers have come to Hamvir's Rest for the dead who are buried there. They robbed a guild runner on the way and took the signet the runner carried.", "fetch": "signet"},
+    {"id": "d-robbers-gorge-3", "place": "Robber's Gorge", "tier": 3, "role": "Tailor", "name": "The toll at the gorge", "story": "The bandits of Robber's Gorge stop every cart on the road below them. The last one carried the guild's cloth and the ledger it was written down in.", "fetch": "ledger"},
+    {"id": "d-eldersblood-3", "place": "Eldersblood Peak", "tier": 3, "role": "Cook", "name": "The top of the peak", "story": "Frost trolls have settled on Eldersblood Peak with ice wolves and spiders below them. The hunters who sell the guild its goat meat have stopped going up."},
+    {"id": "d-skyborn-3", "place": "Skyborn Altar", "tier": 3, "role": "Alchemist", "name": "Lights at the altar", "story": "Lights dance at Skyborn Altar after dark. The herb pickers who follow them up the mountain do not come down again."},
+    {"id": "d-skyborn-4", "place": "Skyborn Altar", "tier": 4, "role": "Enchanter", "name": "The mage on the mountain", "story": "There are more wisps at Skyborn Altar than anybody has counted before. A mage of the guild went up to learn what draws them, and all we ask for now is the locket the mage wore.", "fetch": "locket"},
+    {"id": "d-talking-stone-3", "place": "Talking Stone Camp", "tier": 3, "role": "Woodworker", "name": "Giants at the stones", "story": "Giants have brought their herd to Talking Stone Camp. The mammoths strip the bark from every tree they pass, and the woodcutters will not go near them."},
+    {"id": "d-stonehill-3", "place": "Stonehill Bluff", "tier": 3, "role": "Cook", "name": "The drover's satchel", "story": "The giants on Stonehill Bluff took four cows from a guild drover. The drover went up to ask for them back, and left without the cows or the satchel.", "fetch": "satchel"},
+    {"id": "d-hela-3", "place": "Hela's Folly", "tier": 3, "role": "Tailor", "name": "Cloth from the wreck", "story": "Hela's Folly was wrecked with the guild's cloth aboard. Bandits are picking over what is left of it, and horkers have settled all round them."},
+    {"id": "d-hela-4", "place": "Hela's Folly", "tier": 4, "role": "Smith", "name": "The captain's case", "story": "The captain of Hela's Folly carried a sealed case for the guild. The bandits at the wreck have a stronger chief now, and there are too many slaughterfish in the water for our divers.", "fetch": "case"},
+    {"id": "d-tumble-arch-3", "place": "Tumble Arch Pass", "tier": 3, "role": "Woodworker", "name": "The pass is shut", "story": "Snow bears and sabre cats have the run of Tumble Arch Pass, and ice wolves follow whoever gets by them. No timber has come through since.", "kills": 8},
+    {"id": "d-blizzard-3", "place": "Blizzard Rest", "tier": 3, "role": "Alchemist", "name": "Bad neighbors", "story": "The giants at Blizzard Rest used to let the guild's gatherers pass. The last two came back running, and the one before them did not come back."},
+    {"id": "d-falkreath-tower-3", "place": "Falkreath Watchtower", "tier": 3, "role": "Enchanter", "name": "The watch goes on", "story": "The dead of Falkreath Watchtower are standing watch again, bones and ghosts together. A necromancer has set them to it."},
+    {"id": "d-evergreen-3", "place": "Evergreen Grove", "tier": 3, "role": "Cook", "name": "A matron in the grove", "story": "Nobody gathers in Evergreen Grove any more. The spriggans there have a matron with them now, and they come at anybody who breaks a twig."}
+  ]
+},
+"event-stories.json":{
+ "version": 1,
+ "about": "What the people of a world event say and what comes of it (#9581), read by game/gamemode/event-story.ts, whose header says what each field is. Every story is of an event in world-events.json.",
+ "stories": [
+  {
+   "event": "markarth-siege",
+   "work": {
+    "name": "The Siege of Markarth",
+    "place": "Markarth",
+    "from": "The Army of the Kingdom of Skyrim",
+    "goals": [
+     {
+      "text": "Go to Karthwasten and speak with Suartez, the mine boss, with a party of five or more.",
+      "done": "band"
+     },
+     {
+      "text": "Free or question somebody who knows the city: a prisoner on the road or in the camp, or the stable-hand.",
+      "done": "informed",
+      "when": [
+       "band"
+      ]
+     },
+     {
+      "text": "Find a way into Markarth that is not its gate.",
+      "done": "way-known",
+      "when": [
+       "band"
+      ]
+     },
+     {
+      "text": "Defeat the patrol outside the walls, by the stables.",
+      "done": "patrol-dead",
+      "when": [
+       "band"
+      ]
+     },
+     {
+      "text": "Burn the supplies below the wall.",
+      "done": "cache-burned",
+      "when": [
+       "band"
+      ]
+     },
+     {
+      "text": "Silence the dwarven ballistas over the road.",
+      "done": "ballistas-quiet",
+      "when": [
+       "band"
+      ]
+     },
+     {
+      "text": "Find out who holds the city, and where. The people who still live there know.",
+      "done": "clues",
+      "when": [
+       "band"
+      ]
+     },
+     {
+      "text": "Defeat the leaders of the occupation: the bandit chief, the two hagravens and the three Briarhearts.",
+      "done": "leaders-dead",
+      "when": [
+       "band"
+      ]
+     },
+     {
+      "text": "Stop the ritual: free the prisoners of Cidhna Mine, defeat the Briarheart there, and break what is bound at the shrine.",
+      "done": "ritual-stopped",
+      "when": [
+       "knows-ritual"
+      ]
+     },
+     {
+      "text": "Take the records of the ritual.",
+      "done": "records",
+      "when": [
+       "knows-ritual"
+      ]
+     },
+     {
+      "text": "Answer Maeric Blood-Reed in Understone Keep.",
+      "done": "maeric-settled",
+      "when": [
+       "band"
+      ]
+     },
+     {
+      "text": "Pick the safe in Markarth's treasury.",
+      "done": "won",
+      "when": [
+       "city-won"
+      ]
+     }
+    ]
+   },
+   "people": {
+    "suartez": [
+     {
+      "words": [
+       "They call me Suartez. Ainethach ran this town until two years ago. He was my friend, and now I run it, a day's walk from the people who took Markarth.",
+       "I hear things. Miners drink, and carters talk."
+      ],
+      "choices": [
+       {
+        "text": "What do the Forsworn want with Markarth?",
+        "says": [
+         "The Forsworn still cannot agree on what to do with Markarth.",
+         "Some want an independent Reach kingdom again. Others want revenge against the Nords. And one group, the dangerous one, wants to make it a center of Daedric worship, necromancy and old blood rituals.",
+         "Somebody ought to take advantage of that."
+        ]
+       },
+       {
+        "text": "Who still lives in the city?",
+        "says": [
+         "Not everyone in Markarth is Forsworn, or even a friend of theirs. Some work on because they must. Some may even want to help you take it back."
+        ]
+       },
+       {
+        "text": "How do we get in?",
+        "says": [
+         "Not by the gate, not first. Free somebody who has been inside: they march prisoners up the road, and they keep one in their camp. The hand at the stables has eyes too.",
+         "Do what you can before you set foot in the city. Their patrol, their supplies, those dwarven ballistas. And do it quietly."
+        ]
+       },
+       {
+        "text": "We are ready to begin.",
+        "join": true,
+        "party": 5,
+        "few": "I will not send you to die. Come back to me with a party of five or more.",
+        "tell": [
+         "band"
+        ],
+        "says": [
+         "Then it is time. Free somebody who knows the city, weaken them outside the walls, and find a way in that is not the gate.",
+         "Two of mine want to go with you, a miner and a hired blade. Ask them."
+        ]
+       }
+      ]
+     }
+    ],
+    "karth-resident": [
+     {
+      "words": [
+       "My sister's family lived in Markarth. Some fled when it fell. The rest work for whoever holds the keep.",
+       "They took the court first, and the Silver-Bloods after. Nobody is left there who gave the old orders."
+      ],
+      "choices": [
+       {
+        "text": "Do you know the city?",
+        "says": [
+         "I know it is stone on stone, with a door behind every waterfall. The dead lie under the keep, in halls older than the keep. There were always stories of a tunnel out."
+        ]
+       }
+      ]
+     }
+    ],
+    "karth-hands": [
+     {
+      "not": [
+       "band"
+      ],
+      "words": [
+       "Suartez says somebody is going to Markarth at last. Talk to him first. If he says it is time, we are coming."
+      ]
+     },
+     {
+      "if": [
+       "band"
+      ],
+      "words": [
+       "We heard. Say the word and we go."
+      ],
+      "choices": [
+       {
+        "text": "Go ahead of us, and wait near the stables.",
+        "tell": [
+         "recruited"
+        ],
+        "says": [
+         "We will be in the rocks behind the stables, out of sight. Nobody will come up behind you while we stand there."
+        ]
+       }
+      ]
+     }
+    ],
+    "road-prisoner": [
+     {
+      "not": [
+       "escort-dead"
+      ],
+      "words": [
+       "Keep your voice down! They will cut my throat before they let me go."
+      ]
+     },
+     {
+      "if": [
+       "escort-dead"
+      ],
+      "words": [
+       "You came. I thought I would end under that mountain like the others."
+      ],
+      "choices": [
+       {
+        "text": "Cut the ropes.",
+        "tell": [
+         "road-freed"
+        ],
+        "says": [
+         "It is best you try to sneak in. There are over a hundred Forsworn occupiers.",
+         "Not many see the hagravens. But everyone in Markarth knows where the mercenary captain and the bandit chief are. The chief is a loudmouthed drunk, and the sellsword is feared almost as much as the Briarhearts.",
+         "I am going where there are no Forsworn. Divines keep you."
+        ]
+       }
+      ]
+     }
+    ],
+    "camp-prisoner": [
+     {
+      "words": [
+       "Quietly. They made me wind the ballistas over the road until my hands bled. Get me out of here and I will pay them back."
+      ],
+      "choices": [
+       {
+        "text": "Cut the ropes.",
+        "tell": [
+         "camp-freed"
+        ],
+        "says": [
+         "I will not run. I am coming with you.",
+         "I will be in the rocks behind the stables. Find me there. I know how those machines turn."
+        ]
+       }
+      ]
+     }
+    ],
+    "stable-hand": [
+     {
+      "not": [
+       "stable-clear"
+      ],
+      "words": [
+       "Not now. He is watching."
+      ]
+     },
+     {
+      "if": [
+       "stable-clear"
+      ],
+      "words": [
+       "Is he dead? Good. I will still have to sweep the stalls tomorrow, whoever sits in the keep.",
+       "Ask what you want, and ask it fast."
+      ],
+      "choices": [
+       {
+        "text": "What do they keep out here?",
+        "tell": [
+         "stable-told"
+        ],
+        "says": [
+         "Supplies, below the wall, south of the gate. Barrels by the workbench, and wooden arrows for the ballistas. It would go up in flames pretty well."
+        ]
+       },
+       {
+        "text": "Is there another way into the city?",
+        "tell": [
+         "stable-told",
+         "way-known"
+        ],
+        "says": [
+         "Behind the stables, up among the rocks. There is a slab under the brush. Push it toward the wall and then lift.",
+         "It comes out among the dead, under the keep. I only ever went once."
+        ]
+       },
+       {
+        "text": "Come with us.",
+        "says": [
+         "And who feeds the horses? No. My work is here, no matter who is in charge of the city."
+        ]
+       }
+      ]
+     }
+    ],
+    "ready": [
+     {
+      "not": [
+       "way-known"
+      ],
+      "words": [
+       "The slab is here, under the brush, and it will not lift for us. The hand at the stables might know why."
+      ]
+     },
+     {
+      "if": [
+       "way-known"
+      ],
+      "words": [
+       "The way is open. We hold it here. Go, and come back out if it turns bad."
+      ]
+     }
+    ],
+    "ready-prisoner": [
+     {
+      "not": [
+       "ballistas-out",
+       "ballistas-off"
+      ],
+      "words": [
+       "The ballistas still watch the road. Let me at them and they can watch somebody else."
+      ],
+      "choices": [
+       {
+        "text": "Turn them on the patrol below the gate.",
+        "tell": [
+         "ballistas-turned"
+        ],
+        "says": [
+         "With pleasure. Keep your heads down."
+        ]
+       }
+      ]
+     },
+     {
+      "words": [
+       "They are quiet now. That is the best sound I have heard in two years."
+      ]
+     }
+    ],
+    "siora": [
+     {
+      "not": [
+       "siora-trusted",
+       "siora-played"
+      ],
+      "words": [
+       "You come to take our city. You know nothing of what you are taking.",
+       "The old kings of the Reach were buried beneath these stones. Our ancestors bled for this land long before your Jarls drew their borders.",
+       "But Mother Hroldis... she has forgotten why we fought."
+      ],
+      "choices": [
+       {
+        "text": "We trust you. What waits up there?",
+        "tell": [
+         "siora-trusted",
+         "knows-ritual",
+         "way-known"
+        ],
+        "says": [
+         "If you wish to survive what waits inside Markarth, find the heart beneath the mountain. Destroy what she has made there.",
+         "They take prisoners from Cidhna Mine and make Briarhearts of them, and they draw on the shrine in the Abandoned House to make them stronger. The records of it are in the mine.",
+         "Break it, and I will speak for you to those of us who want the Reach and not her. There is a slab in the tunnel west of here, if you need a way out."
+        ]
+       },
+       {
+        "text": "Tell us more, then. (Pretend to be with her)",
+        "tell": [
+         "siora-played",
+         "knows-ritual"
+        ],
+        "says": [
+         "You smile too easily. But I will tell you, because she must be stopped.",
+         "They take prisoners from Cidhna Mine and make Briarhearts of them. The shrine in the Abandoned House feeds it. Do not expect me to vouch for you."
+        ]
+       },
+       {
+        "text": "We do not deal with Forsworn.",
+        "tell": [
+         "siora-gone",
+         "alarm"
+        ],
+        "says": [
+         "Then you are what she says you are. They will know you are here."
+        ]
+       }
+      ]
+     },
+     {
+      "if": [
+       "siora-trusted",
+       "ritual-stopped"
+      ],
+      "words": [
+       "You did it. I felt it stop, like a drum I had heard so long I forgot it was there.",
+       "Go to Maeric. Tell him Siora Raven-Eye says the Reach can live without the hagravens. He will hear you."
+      ]
+     },
+     {
+      "words": [
+       "Free the prisoners in the mine. Kill the Briarheart who guards it. Break what they bound at the shrine. Then we can talk of what comes after."
+      ]
+     }
+    ],
+    "defector": [
+     {
+      "not": [
+       "knows-ritual"
+      ],
+      "words": [
+       "Do not shout. I put my axe down. I did not fight for hagravens and altars.",
+       "Some of us who forage for them feel the same. But nobody wants to be the first to say it."
+      ]
+     },
+     {
+      "if": [
+       "knows-ritual"
+      ],
+      "words": [
+       "You know what they do in the mine, then. You have seen it, or somebody who has."
+      ],
+      "choices": [
+       {
+        "text": "Tell the others. Take them home.",
+        "tell": [
+         "foragers-gone"
+        ],
+        "says": [
+         "They will believe it from me. The foragers will be gone from the streets before you reach the stairs."
+        ]
+       }
+      ]
+     }
+    ],
+    "uneasy-sellsword": [
+     {
+      "not": [
+       "knows-ritual"
+      ],
+      "words": [
+       "Gathrik pays on time. That was enough, once.",
+       "I signed on to guard a bank. Not to stand outside a door and listen to that. Show me I am wrong about what they do down there, or show me I am right."
+      ]
+     },
+     {
+      "if": [
+       "knows-ritual"
+      ],
+      "words": [
+       "So it is true. They use the prisoners."
+      ],
+      "choices": [
+       {
+        "text": "Then stop taking their gold. Get your people out.",
+        "tell": [
+         "mercs-gone"
+        ],
+        "says": [
+         "Gathrik can guard his own vault. We are done here."
+        ]
+       }
+      ]
+     }
+    ],
+    "warrens-uneasy": [
+     {
+      "not": [
+       "knows-ritual"
+      ],
+      "words": [
+       "Easy. I only sleep down here.",
+       "Claren says it is a good bargain, all the ale we want and a city to drink it in. Then people started going missing out of the Warrens."
+      ]
+     },
+     {
+      "if": [
+       "knows-ritual"
+      ],
+      "words": [
+       "Out of the Warrens and into the mine. I knew it. I told them."
+      ],
+      "choices": [
+       {
+        "text": "Then get your friends out before they are next.",
+        "tell": [
+         "outlaws-gone"
+        ],
+        "says": [
+         "I do not have to be told twice. The Warrens are yours."
+        ]
+       }
+      ]
+     }
+    ],
+    "blacksmith": [
+     {
+      "not": [
+       "tower-clear"
+      ],
+      "words": [
+       "They want swords from me. I told them where to put their swords. Get rid of those three first."
+      ]
+     },
+     {
+      "if": [
+       "tower-clear"
+      ],
+      "words": [
+       "I have not seen the sky in two years."
+      ],
+      "choices": [
+       {
+        "text": "Cut the ropes.",
+        "tell": [
+         "smith-freed",
+         "clue-bank"
+        ],
+        "says": [
+         "The one called Gathrik sleeps in the treasury, on top of everything the Silver-Bloods left behind. He says a vault is the only wall in Markarth he trusts.",
+         "The safe in there takes a pick, if you have the hands for it. But not while their leaders live. They would be on you before it turned."
+        ]
+       }
+      ]
+     }
+    ],
+    "mine-prisoners": [
+     {
+      "not": [
+       "valthume-dead"
+      ],
+      "words": [
+       "Do not come closer! The old one hears everything. While Valthume lives, nobody walks out of here."
+      ]
+     },
+     {
+      "if": [
+       "valthume-dead"
+      ],
+      "words": [
+       "She is dead? You are sure? They took the others one at a time. They came back with a briar where the heart was, or they did not come back."
+      ],
+      "choices": [
+       {
+        "text": "Go. The way out is clear.",
+        "tell": [
+         "prisoners-freed",
+         "knows-ritual"
+        ],
+        "says": [
+         "Their records are in the chest here. She wrote down every name. Do not let anybody forget them."
+        ]
+       }
+      ]
+     }
+    ],
+    "maeric": [
+     {
+      "words": [
+       "So. The Nords have finally remembered that Markarth exists.",
+       "Tell me, what have you come to restore? The Silver-Bloods? The Empire? Another Jarl sitting upon a throne built by Reachmen hands?",
+       "You call this a liberation. I call it another invasion."
+      ],
+      "choices": [
+       {
+        "text": "Kneel, or die here.",
+        "tell": [
+         "maeric-fights"
+        ],
+        "says": [
+         "I will not kneel."
+        ]
+       },
+       {
+        "text": "Your leaders are falling. Take your people and go, and nobody will stop you.",
+        "if": [
+         "leaders-broken"
+        ],
+        "tell": [
+         "surrender"
+        ],
+        "says": [
+         "Four of them dead, and the rest shut up with their altars. I can count.",
+         "The Reachmen walk out, and Gathrik's hired blades with them. I will hold you to your word, as you will hold me to mine."
+        ]
+       },
+       {
+        "text": "Siora Raven-Eye sent us. The ritual is broken. Keep the Reach's place here under Skyrim's law, without the hagravens.",
+        "if": [
+         "siora-trusted",
+         "ritual-stopped",
+         "records"
+        ],
+        "tell": [
+         "settlement"
+        ],
+        "says": [
+         "You broke it. And you have her own records to show for it.",
+         "I took this city for the Reach, not for what they made of it. If Skyrim will give Reachmen their seat in this keep, by name and by law, then the Reach has what it bled for.",
+         "My people will stand down."
+        ]
+       },
+       {
+        "text": "We will come back.",
+        "says": [
+         "The door is behind you. It will not stay open."
+        ]
+       }
+      ]
+     }
+    ],
+    "maeric-peace": [
+     {
+      "words": [
+       "It is done, then. I keep the chair until a court is named, Reachmen and Nords both, and Skyrim's seal goes on the paper.",
+       "See to those who will not hear me. The hagravens never bowed to me, and Claren bows to a barrel."
+      ]
+     }
+    ],
+    "knows-tavern": [
+     {
+      "if": [
+       "leaders-dead"
+      ],
+      "words": [
+       "Is it over? Truly?"
+      ]
+     },
+     {
+      "words": [
+       "You do not look like one of theirs. Good."
+      ],
+      "choices": [
+       {
+        "text": "Who holds the tavern?",
+        "tell": [
+         "clue-tavern"
+        ],
+        "says": [
+         "Master Claren, a Breton, chief of the bandits. He took the Silver-Blood Inn the night the city fell and has not left the ale since.",
+         "He is loud and he is drunk, but he is no fool with a blade."
+        ]
+       }
+      ]
+     }
+    ],
+    "knows-temple": [
+     {
+      "if": [
+       "leaders-dead"
+      ],
+      "words": [
+       "The temple can be washed. It has been washed before."
+      ]
+     },
+     {
+      "words": [
+       "I served at the Temple of Dibella, fetching water. I do not go there now."
+      ],
+      "choices": [
+       {
+        "text": "What happened to the temple?",
+        "tell": [
+         "clue-temple"
+        ],
+        "says": [
+         "Mother Hroldis took it. She said a house of beauty was the right place to start again. The priestesses were gone by morning.",
+         "She keeps to the inner sanctum. Her witches keep to the door."
+        ]
+       }
+      ]
+     }
+    ],
+    "knows-house": [
+     {
+      "if": [
+       "leaders-dead"
+      ],
+      "words": [
+       "The house is quiet tonight. I had forgotten what that was like."
+      ]
+     },
+     {
+      "words": [
+       "Keep away from the window."
+      ],
+      "choices": [
+       {
+        "text": "What is it you watch?",
+        "tell": [
+         "clue-house"
+        ],
+        "says": [
+         "The Abandoned House. It was empty for years, and nobody would buy it. There is a shrine to Molag Bal under it. Everybody here knows that, and nobody says it.",
+         "A Briarheart went in with necromancers behind him. At night the stone hums."
+        ]
+       }
+      ]
+     }
+    ],
+    "knows-mine": [
+     {
+      "if": [
+       "leaders-dead"
+      ],
+      "words": [
+       "Then they will let the rest of them out. Say they will."
+      ]
+     },
+     {
+      "words": [
+       "I mixed potions for the mine, before. Now they send me lists, and I pretend not to know what the lists are for."
+      ],
+      "choices": [
+       {
+        "text": "What are they for?",
+        "tell": [
+         "clue-mine",
+         "knows-ritual"
+        ],
+        "says": [
+         "To keep a body alive with its chest open. Valthume the Hollow does the work, down in Cidhna Mine, where the prisoners are. One of the Briarhearts stands over her while she does it.",
+         "They count the prisoners every night. The count gets smaller."
+        ]
+       }
+      ]
+     }
+    ],
+    "trading-house": [
+     {
+      "if": [
+       "they-leave"
+      ],
+      "words": [
+       "They say the Forsworn are going. I will believe it when the gate is empty."
+      ]
+     },
+     {
+      "words": [
+       "We open the shop, we close the shop. Whoever holds the keep needs candles."
+      ]
+     }
+    ],
+    "endons": [
+     {
+      "if": [
+       "they-leave"
+      ],
+      "words": [
+       "Leaving? With their own feet? Then I will unlock the door tomorrow."
+      ]
+     },
+     {
+      "words": [
+       "Please. We do as we are told, and we stay inside after dark. Do not bring trouble to this house."
+      ]
+     }
+    ],
+    "cure": [
+     {
+      "if": [
+       "they-leave"
+      ],
+      "words": [
+       "Is it true, they are going?"
+      ]
+     },
+     {
+      "words": [
+       "I only sweep here. Ask the one at the counter."
+      ]
+     }
+    ],
+    "nepos": [
+     {
+      "if": [
+       "they-leave"
+      ],
+      "words": [
+       "The Forsworn are going, and we are to stay and serve the next ones. So it goes."
+      ]
+     },
+     {
+      "words": [
+       "Nepos kept a good house. He kept it for the Forsworn, all those years, and we never knew.",
+       "They are not all beasts. Some of them say please."
+      ]
+     }
+    ],
+    "talos": [
+     {
+      "if": [
+       "leaders-dead"
+      ],
+      "words": [
+       "Talos heard us. Two and a half years, and he heard us."
+      ]
+     },
+     {
+      "words": [
+       "Hush. They do not come in here. Kneel with us or go, but do it quietly."
+      ]
+     }
+    ],
+    "army-whiterun": [
+     {
+      "words": [
+       "The Army of the Kingdom of Skyrim has sent emissaries to Whiterun, Solitude and Windhelm. We receive reports that the Forsworn occupation of Markarth is growing, spreading to the lands around it.",
+       "The Kingdom of Skyrim seeks champions of the province to help free Markarth once again!"
+      ],
+      "choices": [
+       {
+        "text": "How was Markarth taken?",
+        "says": [
+         "Markarth was not taken by a professional army. It was taken by a savage people who murder, pillage and torture for their own twisted beliefs.",
+         "They control the gates, the keep, the stables and the mines. They have eyes on every road leading into the city."
+        ]
+       },
+       {
+        "text": "Will they stop at Markarth?",
+        "says": [
+         "There are rumors that they may move on Falkreath hold, or that they have infiltrated it already."
+        ]
+       },
+       {
+        "text": "What would you have us do?",
+        "says": [
+         "You want to reclaim Markarth? Then understand this: it will not be easy. Go in force, with no fewer than five.",
+         "Go to Karthwasten first and meet with the mine boss, Suartez. He has gathered word of what the Forsworn do in Markarth, and of what they quarrel over."
+        ]
+       },
+       {
+        "text": "We will free Markarth.",
+        "join": true,
+        "tell": [
+         "sworn"
+        ],
+        "says": [
+         "If your character dies beyond the walls of Markarth, they are permanently gone. Go only if your party is strong enough to defeat an army.",
+         "Find Suartez in Karthwasten. Your journal keeps the rest."
+        ]
+       }
+      ]
+     }
+    ],
+    "soldiers-whiterun": [
+     {
+      "words": [
+       "Speak with the commander if you mean to go to Markarth. We have lost enough people to that road."
+      ]
+     }
+    ],
+    "army-solitude": [
+     {
+      "words": [
+       "The Army of the Kingdom of Skyrim has sent emissaries to Whiterun, Solitude and Windhelm. We receive reports that the Forsworn occupation of Markarth is growing, spreading to the lands around it.",
+       "The Kingdom of Skyrim seeks champions of the province to help free Markarth once again!"
+      ],
+      "choices": [
+       {
+        "text": "How was Markarth taken?",
+        "says": [
+         "Markarth was not taken by a professional army. It was taken by a savage people who murder, pillage and torture for their own twisted beliefs.",
+         "They control the gates, the keep, the stables and the mines. They have eyes on every road leading into the city."
+        ]
+       },
+       {
+        "text": "Will they stop at Markarth?",
+        "says": [
+         "There are rumors that they may move on Falkreath hold, or that they have infiltrated it already."
+        ]
+       },
+       {
+        "text": "What would you have us do?",
+        "says": [
+         "You want to reclaim Markarth? Then understand this: it will not be easy. Go in force, with no fewer than five.",
+         "Go to Karthwasten first and meet with the mine boss, Suartez. He has gathered word of what the Forsworn do in Markarth, and of what they quarrel over."
+        ]
+       },
+       {
+        "text": "We will free Markarth.",
+        "join": true,
+        "tell": [
+         "sworn"
+        ],
+        "says": [
+         "If your character dies beyond the walls of Markarth, they are permanently gone. Go only if your party is strong enough to defeat an army.",
+         "Find Suartez in Karthwasten. Your journal keeps the rest."
+        ]
+       }
+      ]
+     }
+    ],
+    "soldiers-solitude": [
+     {
+      "words": [
+       "Speak with the commander if you mean to go to Markarth. We have lost enough people to that road."
+      ]
+     }
+    ],
+    "army-windhelm": [
+     {
+      "words": [
+       "The Army of the Kingdom of Skyrim has sent emissaries to Whiterun, Solitude and Windhelm. We receive reports that the Forsworn occupation of Markarth is growing, spreading to the lands around it.",
+       "The Kingdom of Skyrim seeks champions of the province to help free Markarth once again!"
+      ],
+      "choices": [
+       {
+        "text": "How was Markarth taken?",
+        "says": [
+         "Markarth was not taken by a professional army. It was taken by a savage people who murder, pillage and torture for their own twisted beliefs.",
+         "They control the gates, the keep, the stables and the mines. They have eyes on every road leading into the city."
+        ]
+       },
+       {
+        "text": "Will they stop at Markarth?",
+        "says": [
+         "There are rumors that they may move on Falkreath hold, or that they have infiltrated it already."
+        ]
+       },
+       {
+        "text": "What would you have us do?",
+        "says": [
+         "You want to reclaim Markarth? Then understand this: it will not be easy. Go in force, with no fewer than five.",
+         "Go to Karthwasten first and meet with the mine boss, Suartez. He has gathered word of what the Forsworn do in Markarth, and of what they quarrel over."
+        ]
+       },
+       {
+        "text": "We will free Markarth.",
+        "join": true,
+        "tell": [
+         "sworn"
+        ],
+        "says": [
+         "If your character dies beyond the walls of Markarth, they are permanently gone. Go only if your party is strong enough to defeat an army.",
+         "Find Suartez in Karthwasten. Your journal keeps the rest."
+        ]
+       }
+      ]
+     }
+    ],
+    "soldiers-windhelm": [
+     {
+      "words": [
+       "Speak with the commander if you mean to go to Markarth. We have lost enough people to that road."
+      ]
+     }
+    ]
+   },
+   "things": [
+    {
+     "name": "Forsworn supplies",
+     "refs": [
+      "61854:Skyrim.esm",
+      "61853:Skyrim.esm",
+      "61851:Skyrim.esm",
+      "61850:Skyrim.esm",
+      "6184f:Skyrim.esm",
+      "6184e:Skyrim.esm"
+     ],
+     "rows": [
+      {
+       "not": [
+        "cache-burned"
+       ],
+       "words": [
+        "Pitch, dry wood and bundles of long arrows for the ballistas. One torch would do it."
+       ],
+       "choices": [
+        {
+         "text": "Set it on fire.",
+         "tell": [
+          "cache-burned"
+         ],
+         "says": [
+          "It catches at once. Without these the ballistas have nothing left to loose."
+         ]
+        }
+       ]
+      }
+     ],
+     "pass": true
+    },
+    {
+     "name": "The records of the ritual",
+     "refs": [
+      "e7e8c:Skyrim.esm"
+     ],
+     "rows": [
+      {
+       "not": [
+        "records"
+       ],
+       "words": [
+        "Papers, tied with hair. Names, dates, and what was taken from each of them."
+       ],
+       "choices": [
+        {
+         "text": "Take the records.",
+         "tell": [
+          "records",
+          "knows-ritual"
+         ],
+         "says": [
+          "It is all here: the prisoners, the Briarhearts, the shrine under the Abandoned House, and who gave the order."
+         ]
+        }
+       ]
+      }
+     ],
+     "pass": true
+    },
+    {
+     "name": "The altar of Molag Bal",
+     "refs": [
+      "c7b73:Skyrim.esm"
+     ],
+     "rows": [
+      {
+       "not": [
+        "second-dead"
+       ],
+       "words": [
+        "The altar is warm, and something in the stone beats like a heart. The Briarheart who guards it will not leave you the time to break it."
+       ]
+      },
+      {
+       "if": [
+        "second-dead"
+       ],
+       "not": [
+        "shrine-broken"
+       ],
+       "words": [
+        "Briars run from the altar into the rock, down toward the mine. They beat like a heart."
+       ],
+       "choices": [
+        {
+         "text": "Tear them out.",
+         "tell": [
+          "shrine-broken",
+          "knows-ritual"
+         ],
+         "says": [
+          "The stone goes cold under your hands. Whatever was bound here is bound no more."
+         ]
+        }
+       ]
+      },
+      {
+       "words": [
+        "Torn briars, and cold stone."
+       ]
+      }
+     ]
+    }
+   ],
+   "news": {
+    "way-known": "You know a way into Markarth that is not its gate: a slab under the brush, in the rocks behind the stables.",
+    "ballistas-out": "The ballistas over the road have stopped.",
+    "ballistas-off": "The ballistas over the road are broken.",
+    "patrol-dead": "The patrol outside Markarth's walls is dead.",
+    "alarm": "The Forsworn know somebody is in the city. More of them are coming down to the streets.",
+    "foragers-gone": "The Forsworn foragers are slipping out of Markarth.",
+    "mercs-gone": "Gathrik's mercenaries have walked out on him.",
+    "outlaws-gone": "The Warrens have emptied.",
+    "prisoners-freed": "The prisoners of Cidhna Mine are free.",
+    "shrine-broken": "What was bound at the shrine is broken.",
+    "ritual-stopped": "The ritual beneath Markarth is stopped.",
+    "claren-dead": "Master Claren, chief of the bandits, is dead.",
+    "hroldis-dead": "Mother Hroldis is dead.",
+    "valthume-dead": "Valthume the Hollow is dead.",
+    "rhorik-dead": "Rhorik Briar-Born is dead.",
+    "second-dead": "The Briarheart of the Abandoned House is dead.",
+    "third-dead": "The Briarheart of Cidhna Mine is dead.",
+    "leaders-broken": "The occupation is coming apart. Maeric Blood-Reed may be ready to listen.",
+    "maeric-dead": "Maeric Blood-Reed is dead.",
+    "they-leave": "Word runs through Markarth: Maeric Blood-Reed's people are standing down.",
+    "city-won": "Nobody who led the occupation is left to hold it. The safe in Markarth's treasury can be opened."
+   },
+   "ends": [
+    {
+     "on": "won",
+     "if": [
+      "settlement"
+     ],
+     "name": "The political settlement",
+     "words": "Reachmen and Skyrim have made their peace in Markarth. The hagravens are dead, the names of those they took are written down, and Maeric Blood-Reed gives the keep to a new court with a place in it for his people.",
+     "title": "Peacemaker of the Reach"
+    },
+    {
+     "on": "won",
+     "if": [
+      "surrender",
+      "ritual-stopped"
+     ],
+     "name": "The conditional surrender",
+     "words": "The Forsworn have left Markarth on their own feet, and the hired blades with them. The ritual beneath the city is broken. Markarth is Skyrim's, and it needs a court.",
+     "title": "Liberator of Markarth"
+    },
+    {
+     "on": "won",
+     "if": [
+      "surrender"
+     ],
+     "name": "The surrender, and the cult survives",
+     "words": "The Forsworn have left Markarth on their own feet. But what was begun beneath the city was never broken, and somebody carried it away with them. Markarth is Skyrim's, and it needs a court.",
+     "title": "Liberator of Markarth"
+    },
+    {
+     "on": "won",
+     "if": [
+      "ritual-stopped",
+      "records"
+     ],
+     "name": "Total victory",
+     "words": "Markarth is reclaimed for the Kingdom of Skyrim. Maeric Blood-Reed is dead, the ritual is broken, and its records are in your hands. The city needs a court.",
+     "title": "Liberator of Markarth"
+    },
+    {
+     "on": "won",
+     "name": "Markarth reclaimed, and the cult survives",
+     "words": "Markarth is reclaimed for the Kingdom of Skyrim. But the Briarheart cult was not rooted out, and those who serve it know the way back. The city needs a court.",
+     "title": "Siegebreaker of Markarth"
+    }
+   ]
+  },
+  {
+   "event": "falkreath-cleansing",
+   "work": {
+    "name": "The Cleansing of Falkreath",
+    "place": "Falkreath",
+    "from": "Two women who got out",
+    "hand": [
+     "taken"
+    ],
+    "goals": [
+     {
+      "text": "Find a hidden way into Falkreath. Somebody in the forest around it knows one.",
+      "done": "way-known"
+     },
+     {
+      "text": "Find people in the forest who will fight beside you.",
+      "done": "helped"
+     },
+     {
+      "text": "Defeat the three Draugr Overlords: on the road, in the graveyard and in the Jarl's Longhouse.",
+      "done": "overlords-down"
+     },
+     {
+      "text": "Answer the Vampire Master in the temple of Arkay.",
+      "done": "master-settled"
+     },
+     {
+      "text": "Look for Tansing in the Hall of the Dead, under the temple. If he is hiding, he is in the side room at the east end.",
+      "done": "tansing-dead",
+      "when": [
+       "master-deal"
+      ]
+     },
+     {
+      "text": "Defeat Arch-necromancer Tansing in the Hall of the Dead.",
+      "done": "tansing-dead"
+     },
+     {
+      "text": "Find what makes Falkreath sick, in the Catacombs below the hall.",
+      "done": "shrine-read"
+     },
+     {
+      "text": "Defeat the Avatar of Peryite in the Catacombs.",
+      "done": "avatar-dead"
+     },
+     {
+      "text": "See five of the seven hiding places in Falkreath emptied, and the sick to the altar in the temple.",
+      "done": "survivors-safe"
+     },
+     {
+      "text": "Go back to the shrine of Peryite and break it.",
+      "done": "shrine-broken",
+      "when": [
+       "bosses-down"
+      ]
+     },
+     {
+      "text": "Cleanse Falkreath at the altar in the temple of Arkay.",
+      "done": "cleansed",
+      "when": [
+       "shrine-broken"
+      ]
+     },
+     {
+      "text": "Pick the lock of the chest in the temple.",
+      "done": "won",
+      "when": [
+       "cleansed"
+      ]
+     }
+    ]
+   },
+   "people": {
+    "woman": [
+     {
+      "not": [
+       "women-safe"
+      ],
+      "words": [
+       "Help us! They followed us out of the graveyard!"
+      ]
+     },
+     {
+      "if": [
+       "taken"
+      ],
+      "words": [
+       "We are safe here for now. Go. And be careful what you touch in there."
+      ],
+      "choices": [
+       {
+        "text": "What happened in Falkreath?",
+        "says": [
+         "It has been quiet since the middle of Morning Star. People who moved to the Hold stopped writing home. Then the graves opened, as they did last summer.",
+         "They beat the necromancer then, the one called Tansing. They never found him. There is a passage under the town, and he went down it. He has had half a year with the old dead under the forest."
+        ]
+       },
+       {
+        "text": "Is anybody still alive in there?",
+        "says": [
+         "Some. They hide where they can: the farm, the inn, the shops, the old Jarl's hall. The sick ones are locked in the jail, and somebody wants them kept alive. I do not know why.",
+         "The sick have to be brought to the altar in the temple of Arkay before anybody lets them near another town."
+        ]
+       },
+       {
+        "text": "Who else is out here?",
+        "says": [
+         "I saw a hunter north of here, by the rocks. A soldier was crawling along the slope to the south, bleeding. And there is an old man with a hammer who will not leave, east of him."
+        ]
+       }
+      ]
+     },
+     {
+      "words": [
+       "You stopped them. I thought that was the end of us.",
+       "We are from Falkreath. We are the last who got out."
+      ],
+      "choices": [
+       {
+        "text": "What happened in Falkreath?",
+        "says": [
+         "It has been quiet since the middle of Morning Star. People who moved to the Hold stopped writing home. Then the graves opened, as they did last summer.",
+         "They beat the necromancer then, the one called Tansing. They never found him. There is a passage under the town, and he went down it. He has had half a year with the old dead under the forest."
+        ]
+       },
+       {
+        "text": "Is anybody still alive in there?",
+        "says": [
+         "Some. They hide where they can: the farm, the inn, the shops, the old Jarl's hall. The sick ones are locked in the jail, and somebody wants them kept alive. I do not know why.",
+         "The sick have to be brought to the altar in the temple of Arkay before anybody lets them near another town."
+        ]
+       },
+       {
+        "text": "We will take Falkreath back.",
+        "rule": "party-fits",
+        "join": true,
+        "tell": [
+         "taken"
+        ],
+        "says": [
+         "Hear this first. Whoever dies in Falkreath rises with the rest of the dead, and when it is over there is nothing left to bury. Nobody comes back from it.",
+         "Do not go in by the road. If they see you, more of them come up, and the necromancer hides. There are two old ways in. Somebody out here in the forest must know one.",
+         "Your journal keeps the rest."
+        ]
+       },
+       {
+        "text": "We will take Falkreath back.",
+        "rule": "party-unfit",
+        "says": [
+         "Not like this. It took soldiers two weeks the last time.",
+         "Come back as three or more, and bring somebody who knows this work, a Vigilant of Stendarr or one of the Dawnguard. Anybody else sickens before they reach the first house."
+        ]
+       }
+      ]
+     }
+    ],
+    "sick-woman": [
+     {
+      "not": [
+       "women-safe"
+      ],
+      "words": [
+       "Do not let them touch you! Please, they are right behind us!"
+      ]
+     },
+     {
+      "words": [
+       "It is only a cough. The cold, that is all.",
+       "Do not look at me like that."
+      ],
+      "choices": [
+       {
+        "text": "That is no cold. Show us your arm.",
+        "not": [
+         "crypt-way"
+        ],
+        "rule": "kin",
+        "tell": [
+         "crypt-way"
+        ],
+        "says": [
+         "...All right. Yes. It is what they have in there. It came from the Hall of the Dead, not from the graves.",
+         "I carried food down for them, so I would be left alone. There is a hatch among the graves behind the temple. It goes down to the catacombs. Lift the ring and turn it. I am sorry."
+        ]
+       },
+       {
+        "text": "You should see a healer.",
+        "says": [
+         "And say what? Every town would shut its gate. Take back the temple, and I will come to the altar with the others."
+        ]
+       }
+      ]
+     }
+    ],
+    "hunter": [
+     {
+      "words": [
+       "Quiet. There is a patrol beyond those trees, and they do not sleep.",
+       "I have hunted these woods for thirty years. Now the wolves cough, and the deer are gone."
+      ],
+      "choices": [
+       {
+        "text": "Is there a way into the town that is not the road?",
+        "not": [
+         "forest-way"
+        ],
+        "tell": [
+         "forest-way"
+        ],
+        "says": [
+         "There is. The innkeeper's father brought his mead in without paying for it. There is a hatch southwest of the town, close to where those women ran, under the leaves. Pull the root beside it, not the ring.",
+         "It comes up behind the bar of Dead Man's Drink."
+        ]
+       },
+       {
+        "text": "We could use your bow.",
+        "if": [
+         "taken"
+        ],
+        "tell": [
+         "hunter-joined"
+        ],
+        "says": [
+         "I would rather die shooting than coughing. I will be above the road, where I can see them come."
+        ]
+       }
+      ]
+     }
+    ],
+    "soldier": [
+     {
+      "words": [
+       "Kingdom of Skyrim Army. What is left of it.",
+       "They sent forty of us to look into it. I have been lying here since yesterday."
+      ],
+      "choices": [
+       {
+        "text": "Drink this.",
+        "if": [
+         "taken"
+        ],
+        "rule": "potion",
+        "tell": [
+         "soldier-healed"
+        ],
+        "says": [
+         "Divines bless you. Give me a moment, and I will stand.",
+         "I know where they come up when somebody raises the alarm. I will be on the road, at your side."
+        ]
+       },
+       {
+        "text": "We have nothing for that wound.",
+        "rule": "no-potion",
+        "says": [
+         "Then find something that heals, and be quick. I am not going anywhere."
+        ]
+       },
+       {
+        "text": "What did you see in there?",
+        "says": [
+         "Three big ones in old armor give the orders in the streets: one on the road, one among the graves and one in the Longhouse.",
+         "When one of ours cut down a big one last summer, the necromancer screamed as if we had cut him. They are how he stays strong. Kill them first."
+        ]
+       }
+      ]
+     }
+    ],
+    "vigilant": [
+     {
+      "words": [
+       "I laid down the hammer eight years ago. Stendarr did not ask me whether I was finished.",
+       "Kneel a moment, if you mean to go in there."
+      ],
+      "choices": [
+       {
+        "text": "Give us your blessing.",
+        "rule": "blessing",
+        "says": [
+         "Stendarr's mercy on you. Whatever you carry is gone, and for a while nothing new will take hold. Come back when it wears off."
+        ]
+       },
+       {
+        "text": "What are we facing?",
+        "says": [
+         "Tansing raises the dead. He did not make this sickness. I have smelled it before, in a cellar in the Reach, and there was a shrine to Peryite in it.",
+         "He thinks the Taskmaster serves him. Find the shrine. Break it, or this will only move to the next town."
+        ]
+       },
+       {
+        "text": "Fight beside us.",
+        "if": [
+         "taken"
+        ],
+        "tell": [
+         "vigilant-joined"
+        ],
+        "says": [
+         "One more time, then. I will meet you above the road."
+        ]
+       }
+      ]
+     }
+    ],
+    "farm": [
+     {
+      "not": [
+       "east-open"
+      ],
+      "words": [
+       "Hush! They are right outside. We cannot go while they walk the street."
+      ]
+     },
+     {
+      "words": [
+       "It is quiet. Is it really quiet?"
+      ],
+      "choices": [
+       {
+        "text": "Run for the trees. The way out east is clear.",
+        "tell": [
+         "farm-safe"
+        ],
+        "says": [
+         "We are going. Divines keep you.",
+         "There is family in another Hold. We will not come back here."
+        ]
+       }
+      ]
+     }
+    ],
+    "inn": [
+     {
+      "not": [
+       "inn-open"
+      ],
+      "words": [
+       "Not now! They are at the tables. They sing to him at night."
+      ]
+     },
+     {
+      "words": [
+       "I hid behind the barrels for nine days. They drank everything but the water."
+      ],
+      "choices": [
+       {
+        "text": "There is a hatch behind the bar. Go down it and do not stop.",
+        "if": [
+         "forest-way"
+        ],
+        "tell": [
+         "inn-safe"
+        ],
+        "says": [
+         "The old mead hatch? I thought that was a story.",
+         "I am never pouring ale in this Hold again."
+        ]
+       },
+       {
+        "text": "The street is clear enough. Run for the trees.",
+        "not": [
+         "forest-way"
+        ],
+        "tell": [
+         "inn-safe"
+        ],
+        "says": [
+         "Clear enough. All right. All right.",
+         "I am never pouring ale in this Hold again."
+        ]
+       }
+      ]
+     }
+    ],
+    "goods": [
+     {
+      "not": [
+       "west-open"
+      ],
+      "words": [
+       "Keep your distance. I have it. It is in my hands now.",
+       "I would go to the temple, but not with those things in the street, and not with him sitting in it."
+      ]
+     },
+     {
+      "not": [
+       "master-settled"
+      ],
+      "words": [
+       "The street is quiet. But that vampire still sits in the temple, and I am in no state to argue with him."
+      ]
+     },
+     {
+      "words": [
+       "The street is quiet. I think I can walk that far."
+      ],
+      "choices": [
+       {
+        "text": "Go to the altar in the temple of Arkay. We will meet you there.",
+        "tell": [
+         "goods-sent"
+        ],
+        "says": [
+         "If I fall down, do not carry me. Do not touch me at all."
+        ]
+       }
+      ]
+     }
+    ],
+    "jail": [
+     {
+      "not": [
+       "jail-open"
+      ],
+      "words": [
+       "The guard has the key. Please, deal with the guard first."
+      ]
+     },
+     {
+      "if": [
+       "alarm"
+      ],
+      "not": [
+       "jail-quiet"
+      ],
+      "words": [
+       "More of them came down when the alarm went up. We cannot walk past those."
+      ]
+     },
+     {
+      "not": [
+       "master-settled"
+      ],
+      "words": [
+       "They keep us fed. Do you understand? They want us well enough to walk to the next town.",
+       "And that vampire has the temple. There is nowhere to go yet."
+      ]
+     },
+     {
+      "words": [
+       "They keep us fed. Do you understand? They want us well enough to walk to the next town."
+      ],
+      "choices": [
+       {
+        "text": "Not to the next town. To the altar, in the temple of Arkay.",
+        "tell": [
+         "jail-sent"
+        ],
+        "says": [
+         "We will wait there for you. We will not go any further like this."
+        ]
+       }
+      ]
+     }
+    ],
+    "woodcutter": [
+     {
+      "words": [
+       "The jars are all broken. I looked. I can hold it shut, but not much longer."
+      ],
+      "choices": [
+       {
+        "text": "Drink this.",
+        "rule": "potion",
+        "tell": [
+         "wounded-safe"
+        ],
+        "says": [
+         "That is better. That is so much better.",
+         "I can walk. There is family in another Hold. We will not come back here."
+        ]
+       },
+       {
+        "text": "Hold on. We will find something.",
+        "rule": "no-potion",
+        "says": [
+         "A healing potion. Any of them will do."
+        ]
+       }
+      ]
+     }
+    ],
+    "armed": [
+     {
+      "words": [
+       "Living people! I nearly put this axe in you.",
+       "I have been counting them through the shutters. Give me somebody to stand with."
+      ],
+      "choices": [
+       {
+        "text": "Stand with us, then.",
+        "tell": [
+         "armed-joined"
+        ],
+        "says": [
+         "I will hold the street by the Longhouse. They will not get behind you there."
+        ]
+       },
+       {
+        "text": "What have you seen?",
+        "says": [
+         "The big one in the Longhouse never leaves the hall, and it sits by the treasury. There are the robes in the inn. And vampires by the temple, who do not talk to the others at all.",
+         "I do not think they are on the same side."
+        ]
+       }
+      ]
+     }
+    ],
+    "clerk": [
+     {
+      "not": [
+       "east-open"
+      ],
+      "words": [
+       "I kept the Jarl's books. I have them here. Somebody has to know who owned what.",
+       "But I cannot go out while they walk the street."
+      ]
+     },
+     {
+      "words": [
+       "The names of everybody who lived here are in these books. Somebody has to bring them out."
+      ],
+      "choices": [
+       {
+        "text": "The street is clear. Take the books and go.",
+        "tell": [
+         "clerk-safe"
+        ],
+        "says": [
+         "I will keep them for whoever sits in the Longhouse next.",
+         "I will be in Whiterun, if a new court wants a clerk."
+        ]
+       }
+      ]
+     }
+    ],
+    "temple-goods": [
+     {
+      "words": [
+       "The altar. Please, do it soon."
+      ]
+     }
+    ],
+    "temple-jail": [
+     {
+      "words": [
+       "The altar. Please, do it soon."
+      ]
+     }
+    ],
+    "temple-master": [
+     {
+      "words": [
+       "Three hearts beating, at least. How brave. Or has nobody told you what happens to people here?",
+       "I took this town for its people, and that corpse-raiser let a Daedra spoil them. The blood here is poison. Mine are sick of it, and so am I.",
+       "Say what you came to say."
+      ],
+      "choices": [
+       {
+        "text": "What do you know of Tansing?",
+        "says": [
+         "He thinks he has an ally. He has an owner. When the living here have carried that plague to every hold in Skyrim, he will be thrown on the heap with the rest.",
+         "He draws on the three overlords he raised. While they stand, you will not enjoy meeting him. And below the hall, in the catacombs, is the thing that truly rules here."
+        ]
+       },
+       {
+        "text": "Tell us where he is. What do you want for it?",
+        "not": [
+         "tansing-dead"
+        ],
+        "tell": [
+         "master-deal"
+        ],
+        "says": [
+         "A sensible one. Then listen.",
+         "Under this floor, in the Hall of the Dead, is where he works. When somebody is seen in the town he goes to ground: the side room, at the east end, behind the last of the shelves. Look there.",
+         "I have sent mine away. Now give me what I asked for. A good death, on my feet, and one of you with the courage to stand in front of me."
+        ]
+       },
+       {
+        "text": "Tansing is dead. What is left for you here?",
+        "if": [
+         "tansing-dead"
+        ],
+        "tell": [
+         "master-deal"
+        ],
+        "says": [
+         "Nothing. Seven hundred years, and it ends in a town that smells of sick dogs.",
+         "I have sent mine away. On my feet, then. Do it well."
+        ]
+       },
+       {
+        "text": "Come with me to Castle Volkihar.",
+        "rule": "volkihar",
+        "tell": [
+         "master-recruited"
+        ],
+        "begins": "volkihar-guest",
+        "says": [
+         "Volkihar. I had wondered whether that name was still worth something.",
+         "Clean blood, and no necromancers. Very well. The temple is yours."
+        ]
+       },
+       {
+        "text": "Die, then.",
+        "tell": [
+         "master-fights"
+        ],
+        "says": [
+         "They all say that first."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "things": [
+    {
+     "name": "Shrine of Peryite",
+     "refs": [
+      "peryite-shrine"
+     ],
+     "rows": [
+      {
+       "if": [
+        "shrine-broken"
+       ],
+       "words": [
+        "The pillar is split down the middle. Whatever was in it is gone."
+       ]
+      },
+      {
+       "not": [
+        "bosses-down",
+        "shrine-read"
+       ],
+       "words": [
+        "A paper is pinned to the stone with a bone needle. It is not signed.",
+        "\"The dead are yours to command, Necromancer. The living are mine to claim. Do not kill them all. Let them carry the blessing beyond Falkreath.\"",
+        "The stone sweats, and it will not break. Its servants above and below still feed it: the three overlords, Tansing, and the thing that stands in front of it."
+       ],
+       "choices": [
+        {
+         "text": "Remember the words.",
+         "tell": [
+          "shrine-read"
+         ]
+        }
+       ]
+      },
+      {
+       "not": [
+        "bosses-down"
+       ],
+       "words": [
+        "A paper is pinned to the stone with a bone needle. It is not signed.",
+        "\"The dead are yours to command, Necromancer. The living are mine to claim. Do not kill them all. Let them carry the blessing beyond Falkreath.\"",
+        "The stone sweats, and it will not break. Its servants above and below still feed it: the three overlords, Tansing, and the thing that stands in front of it."
+       ]
+      },
+      {
+       "words": [
+        "A paper is pinned to the stone with a bone needle. It is not signed.",
+        "\"The dead are yours to command, Necromancer. The living are mine to claim. Do not kill them all. Let them carry the blessing beyond Falkreath.\"",
+        "Something speaks, and it is not a voice: \"You cleared my hall of its servants. Serve in their place. I will make you what Tansing only wished to be, and the town is yours to rule.\""
+       ],
+       "choices": [
+        {
+         "text": "Break the shrine.",
+         "tell": [
+          "shrine-broken",
+          "shrine-read"
+         ],
+         "says": [
+          "It cracks from the top to the foot, and the smell goes out of the air.",
+          "Now the altar of Arkay can do the rest."
+         ]
+        },
+        {
+         "text": "Listen to the offer.",
+         "rule": "offer-ask",
+         "says": [
+          "You would be a Lich, and Falkreath would stay fallen, with you on its throne. Your party may stay with you. Skyrim will call you its enemy.",
+          "Healing and everything holy would burn you. It lasts until somebody kills you.",
+          "You have asked. Staff have to say yes too. Come back to the stone when they have answered."
+         ]
+        },
+        {
+         "text": "Is the offer still open?",
+         "rule": "offer-wait",
+         "says": [
+          "The stone hums. It has not answered yet."
+         ]
+        },
+        {
+         "text": "Take the offer, and rule Falkreath as a Lich. This ends the cleansing for everybody.",
+         "rule": "offer-take",
+         "tell": [
+          "crowned"
+         ]
+        },
+        {
+         "text": "What about the offer?",
+         "rule": "offer-taken",
+         "says": [
+          "It is not made to you. It has somebody else in mind."
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Altar of Arkay",
+     "refs": [
+      "7185b:Skyrim.esm"
+     ],
+     "rows": [
+      {
+       "if": [
+        "master-settled"
+       ],
+       "not": [
+        "cleansed"
+       ],
+       "words": [
+        "The altar of Arkay is cold, but it is whole. It feels as if it is waiting."
+       ],
+       "choices": [
+        {
+         "text": "Ask Arkay's blessing.",
+         "rule": "blessing",
+         "says": [
+          "Warmth runs through your hands. Whatever you carried is gone, and it stays away for a while."
+         ]
+        },
+        {
+         "text": "Bring the sick trader to the altar.",
+         "if": [
+          "goods-sent"
+         ],
+         "not": [
+          "goods-cured"
+         ],
+         "tell": [
+          "goods-cured"
+         ],
+         "says": [
+          "The trader's breath comes easier, and then easy.",
+          "\"I owe you a shop. There is a cousin in Riverwood who will take me in.\""
+         ]
+        },
+        {
+         "text": "Bring the sick prisoners to the altar.",
+         "if": [
+          "jail-sent"
+         ],
+         "not": [
+          "jail-cured"
+         ],
+         "tell": [
+          "jail-cured"
+         ],
+         "says": [
+          "One after the other they stop shaking.",
+          "\"We are going north, both of us. As far from here as the road goes.\""
+         ]
+        },
+        {
+         "text": "Cleanse Falkreath.",
+         "if": [
+          "shrine-broken"
+         ],
+         "tell": [
+          "cleansed"
+         ],
+         "says": [
+          "The bell above you rings, and nobody is holding the rope.",
+          "Outside, what still walked the streets lies down. The sickness lifts off the town like fog.",
+          "In the corner of the temple a lock clicks. Something was kept there for whoever would do this."
+         ]
+        }
+       ]
+      }
+     ],
+     "pass": true
+    }
+   ],
+   "news": {
+    "forest-way": "You know a way into Falkreath: a hatch in the forest southwest of the town, which comes up in the inn.",
+    "crypt-way": "You know a way into Falkreath: a hatch among the graves behind the temple, which goes down to the Catacombs.",
+    "alarm": "Falkreath has seen you. More of the dead are coming up, and Tansing has gone to ground.",
+    "road-dead": "The overlord on the road has fallen. Somewhere below, somebody screams.",
+    "grave-dead": "The overlord in the graveyard has fallen. Somewhere below, somebody screams.",
+    "longhouse-dead": "The overlord in the Longhouse has fallen. Its treasury can be opened.",
+    "overlords-down": "The three overlords are down, and Tansing is as weak as he will be.",
+    "tansing-dead": "Arch-necromancer Tansing is dead.",
+    "avatar-dead": "The Avatar of Peryite is gone from the Catacombs.",
+    "bosses-down": "Nobody is left to feed the shrine of Peryite.",
+    "master-deal": "The Vampire Master has sent his own away, and waits for one of you.",
+    "master-dead": "The Vampire Master is dead, and the temple of Arkay is open.",
+    "master-recruited": "The Vampire Master has left for Castle Volkihar, and the temple of Arkay is open.",
+    "survivors-safe": "Most of those who still lived in Falkreath are out of it.",
+    "shrine-broken": "The shrine of Peryite is broken.",
+    "cleansed": "The dead of Falkreath lie down. The sickness is gone from the town.",
+    "crowned": "Somebody has taken Peryite's offer."
+   },
+   "ends": [
+    {
+     "on": "won",
+     "if": [
+      "survivors-safe"
+     ],
+     "name": "Falkreath reclaimed",
+     "words": "Tansing is dead, the shrine is broken, and the graves of Falkreath are quiet. Those who lived through it are safe in other Holds, and they will say who got them out. The Longhouse stands empty and needs a court.",
+     "title": "Champion of Falkreath"
+    },
+    {
+     "on": "won",
+     "name": "Falkreath reclaimed, and few to tell of it",
+     "words": "Tansing is dead, the shrine is broken, and the graves of Falkreath are quiet. Few who lived there got out. The Longhouse stands empty and needs a court.",
+     "title": "Cleanser of Falkreath"
+    },
+    {
+     "on": "crowned",
+     "name": "The Lich-King of Falkreath",
+     "words": "One of you took what Peryite offered. Falkreath has a king again, and he does not breathe. Those who will not serve him had better be gone. The Kingdom of Skyrim calls him its enemy.",
+     "begins": "falkreath-lich-king"
+    }
+   ]
+  },
+  {
+   "event": "falkreath-lich-king",
+   "work": {
+    "name": "The Lich-King of Falkreath",
+    "place": "Falkreath",
+    "from": "A woman who got out",
+    "hand": [
+     "taken"
+    ],
+    "goals": [
+     {
+      "text": "Kill the Lich who rules Falkreath.",
+      "done": "lich-beaten"
+     }
+    ]
+   },
+   "people": {
+    "witness": [
+     {
+      "if": [
+       "taken"
+      ],
+      "words": [
+       "Somebody has to end it. I will wait here for the news."
+      ]
+     },
+     {
+      "words": [
+       "We had it back. We nearly had it back. And then one of them took the offer.",
+       "A Lich sits in the Longhouse now, and the dead walk the streets again."
+      ],
+      "choices": [
+       {
+        "text": "We will end it.",
+        "rule": "party-fits",
+        "join": true,
+        "tell": [
+         "taken"
+        ],
+        "says": [
+         "Then hear it from me. The Lich was a person, and is one still, under all that. Kill the Lich and it is over: the dead lie down, and the town is free.",
+         "Bring what is holy. Healing hurts it too."
+        ]
+       },
+       {
+        "text": "We will end it.",
+        "rule": "party-unfit",
+        "says": [
+         "Come back as three or more, with a Vigilant of Stendarr or one of the Dawnguard among you. The sickness is still in there."
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "news": {
+    "lich-beaten": "The Lich-King of Falkreath has fallen."
+   },
+   "ends": [
+    {
+     "on": "lich-beaten",
+     "name": "Falkreath free of its Lich",
+     "words": "The Lich-King has fallen, and what he commanded has lain down with him. Falkreath is free. The Longhouse stands empty and needs a court.",
+     "title": "Lichslayer of Falkreath"
+    }
+   ]
+  },
+  {
+   "event": "volkihar-guest",
+   "people": {
+    "master-guest": [
+     {
+      "words": [
+       "The hall is drafty, and the company is old. I have known worse.",
+       "I hear Falkreath changed hands again. It is no concern of mine now."
+      ]
+     }
+    ]
+   }
+  }
+ ]
 },
 "furniture.json":{
   "_about": [
@@ -4578,6 +10512,134 @@ const STAFF_DATA = {
   ],
   "values": {}
 },
+"own-rooms.json":{
+ "version": 1,
+ "about": "Rooms of Thornswood's own, each a copy of one of Skyrim's with its walls, its light and its walkable ground, built into Thornswood-Content.esp by scripts/mods/own_rooms.py. Nobody who stands in the original stands in the copy, and nobody owns anything in it. first is where a room's form ids start, on a slot counted down from 5fc000, away from the dungeon tier copies that count up. doors gives every load door of the original the door it leads to here: another room's door, by its key, or a door of ways. leave takes a thing of the original out, with why. ways are the doors that lead in from places Skyrim already has: the door's form id, which its key works out to, its base, where it stands, and where somebody who comes back out of it stands. event is the world event a way in opens with, when the word of that event it waits for, and shut what it says until then; also are the events that come after, which it opens with at once; a way out always opens (game/gamemode/own-rooms.ts).",
+ "rooms": [
+  {
+   "key": "falkreath-hall",
+   "name": "Falkreath Hall of the Dead",
+   "editorId": "ThornswoodFalkreathHall",
+   "source": "165aa:Skyrim.esm",
+   "cell": "5fc000:Thornswood-Content.esp",
+   "first": "5fc000",
+   "place": "13a71:Skyrim.esm",
+   "doors": {
+    "16689:Skyrim.esm": {"key": "hall-up", "to": "temple-hatch"},
+    "94bd9:Skyrim.esm": {"key": "hall-down", "to": "catacombs-front"}
+   },
+   "leave": []
+  },
+  {
+   "key": "falkreath-catacombs",
+   "name": "Falkreath Catacombs",
+   "editorId": "ThornswoodFalkreathCatacombs",
+   "source": "dd216:Skyrim.esm",
+   "cell": "5f8000:Thornswood-Content.esp",
+   "first": "5f8000",
+   "place": "13a71:Skyrim.esm",
+   "doors": {
+    "dd429:Skyrim.esm": {"key": "catacombs-front", "to": "hall-down"},
+    "dd259:Skyrim.esm": {"key": "catacombs-back", "to": "crypt-hatch"}
+   },
+   "leave": []
+  }
+ ],
+ "ways": [
+  {
+   "key": "temple-hatch",
+   "ref": "70ea70:Thornswood-Content.esp",
+   "to": "hall-up",
+   "event": "falkreath-cleansing",
+   "also": ["falkreath-lich-king"],
+   "base": "10de06:Skyrim.esm",
+   "cell": "13a71:Skyrim.esm",
+   "pos": [-1307, -164, 2],
+   "turn": 0,
+   "stand": [-1385, -164, 0],
+   "face": 270,
+   "why": "the temple of Arkay is Falkreath's Hall of the Dead too, and has no room under it"
+  },
+  {
+   "key": "crypt-hatch",
+   "ref": "d26e4a:Thornswood-Content.esp",
+   "to": "catacombs-back",
+   "event": "falkreath-cleansing",
+   "also": ["falkreath-lich-king"],
+   "when": "crypt-way",
+   "shut": "A slab among the graves with a ring in it. It will not lift, and there are bread crumbs all around it.",
+   "base": "10de06:Skyrim.esm",
+   "world": "3c:Skyrim.esm",
+   "pos": [-35620, -84705, -3452],
+   "turn": 0,
+   "stand": [-35540, -84792, -3450],
+   "face": 135,
+   "why": "among the graves behind the temple: the first hidden way in"
+  },
+  {
+   "key": "forest-hatch",
+   "ref": "80877d:Thornswood-Content.esp",
+   "to": "inn-hatch",
+   "event": "falkreath-cleansing",
+   "also": ["falkreath-lich-king"],
+   "when": "forest-way",
+   "shut": "A hatch under the leaves. The ring turns and nothing gives. Somebody who knows these woods may know the trick of it.",
+   "base": "10de06:Skyrim.esm",
+   "world": "3c:Skyrim.esm",
+   "pos": [-38601, -90870, -3250],
+   "turn": 0,
+   "stand": [-38601, -90780, -3255],
+   "face": 0,
+   "why": "in the forest southwest of the town: the second hidden way in"
+  },
+  {
+   "key": "inn-hatch",
+   "ref": "d6ab9f:Thornswood-Content.esp",
+   "to": "forest-hatch",
+   "event": "falkreath-cleansing",
+   "also": ["falkreath-lich-king"],
+   "when": "forest-way",
+   "shut": "The hatch will not lift from this side either.",
+   "base": "10de06:Skyrim.esm",
+   "cell": "3a184:Skyrim.esm",
+   "pos": [-427, -312, 2],
+   "turn": 0,
+   "stand": [-440, -225, 0],
+   "face": 0,
+   "why": "behind the inn's bar"
+  },
+  {
+   "key": "siege-way",
+   "ref": "b0996a:Thornswood-Content.esp",
+   "to": "siege-back",
+   "event": "markarth-siege",
+   "when": "way-known",
+   "shut": "A slab under the brush, and it will not lift. Somebody who works out here may know the trick of it.",
+   "base": "10de06:Skyrim.esm",
+   "world": "3c:Skyrim.esm",
+   "pos": [-172759, 7733, -3406],
+   "turn": 0,
+   "stand": [-172855, 7685, -3374],
+   "face": 270,
+   "why": "behind Markarth's stables, among the rocks: the hidden way in"
+  },
+  {
+   "key": "siege-back",
+   "ref": "6413df:Thornswood-Content.esp",
+   "to": "siege-way",
+   "event": "markarth-siege",
+   "when": "way-known",
+   "shut": "The slab will not lift from this side either.",
+   "base": "10de06:Skyrim.esm",
+   "cell": "23fd4:Skyrim.esm",
+   "pos": [1203, 3365, 248],
+   "turn": 0,
+   "stand": [1299, 3413, 240],
+   "face": 90,
+   "why": "in the tunnel of Markarth's Hall of the Dead"
+  }
+ ]
+},
 "pets.json":{
   "version": 1,
   "about": [
@@ -4679,6 +10741,16 @@ const STAFF_DATA = {
  "maxPending": 20,
  "keepDays": 14,
  "everySeconds": 30
+},
+"quest-givers.json":{
+  "about": "People who stand somewhere to give a quest and trade nothing (#9578, docs/systems/quests.md, The Army's lieutenant). Quest givers are the Merchant's Guild's traders, except the ones the designer wrote into a dungeon of their own, who stand where the designer put them and can't be killed (Patrick, 27 Dec 2026, docs/DECIDED.md). A row's key is its editor id, which its form id is worked out from (scripts/mods/content_ids.py), so a key is never changed once it is on main. person is one of dungeon-people.json's, pos is on the ground of its cell and angle the way it faces, in degrees from north. scripts/mods/Add-ContentRecords.py places them, scripts/dev/Build-NpcPopulation.py keeps them, and game/merchant-trading.js opens their work.",
+  "givers": {
+    "ThornswoodGiverWhiteRiver": {
+      "ref": "9b6a02:Thornswood-Content.esp", "person": "ThornswoodArmyLieutenant", "base": "ace4a6:Thornswood-Content.esp",
+      "name": "Army Lieutenant", "role": "Army", "place": "White River Watch", "hold": "Whiterun",
+      "cell": "9616:Skyrim.esm", "world": "3c:Skyrim.esm", "pos": [38848, -11840, -3986], "angle": 262
+    }
+  }
 },
 "thalmor-patrols.json":{
   "version": 1,
@@ -8131,34 +14203,3230 @@ const STAFF_DATA = {
      "16e00:Skyrim.esm",
      "18be9:Skyrim.esm",
      "1c389:Skyrim.esm",
-     "200a:JKs Skyrim.esp",
      "23fd4:Skyrim.esm",
-     "2429d:Populated Cities Towns Villages Legendary.esp",
      "30313:Skyrim.esm",
      "36a72:Skyrim.esm",
      "3ea9d:Skyrim.esm",
      "46ff9:Skyrim.esm",
      "473ca:Skyrim.esm",
      "4740e:Skyrim.esm",
-     "49f:JK's Markarth Outskirts.esp",
-     "4a1:JK's Markarth Outskirts.esp",
-     "4bbac:SkyrimSewers.esp",
-     "4be:JK's Markarth Outskirts.esp",
-     "4d322:SkyrimSewers.esp",
      "547f0:Skyrim.esm",
      "597d4:Skyrim.esm",
-     "8ba:JK's Markarth Outskirts.esp",
-     "8e906:Skyrim.esm",
-     "961:JK's Markarth Outskirts.esp",
-     "980:JK's Markarth Outskirts.esp",
-     "981:JK's Markarth Outskirts.esp",
-     "991:JK's Markarth Outskirts.esp",
-     "99b:JK's Markarth Outskirts.esp"
+     "8e906:Skyrim.esm"
     ],
     "holds": [
      "markarth"
     ]
    }
+  },
+  {
+   "id": "markarth-siege",
+   "name": "The Siege of Markarth",
+   "about": "The Storyteller's Legend: the Forsworn have held Markarth for two and a half years. Told once, so it only goes on by its own switch, and it ends when its story does. Whoever dies in the city is gone for good, by the yes they gave at its gate. Its own people are dead, hidden or prisoners.",
+   "leash": 768,
+   "tier": 5,
+   "takes": true,
+   "apart": true,
+   "gold": [
+    1,
+    30
+   ],
+   "bodyMinutes": 5,
+   "town": {
+    "worlds": [
+     "16d71:Skyrim.esm",
+     "55215:Skyrim.esm",
+     "571b4:Skyrim.esm",
+     "58b4d:Skyrim.esm",
+     "58b4c:Skyrim.esm"
+    ],
+    "squares": {
+     "3c:Skyrim.esm": [
+      "-39,0",
+      "-39,2",
+      "-40,0",
+      "-41,1",
+      "-42,0",
+      "-42,1",
+      "-43,0",
+      "-43,1"
+     ]
+    }
+   },
+   "locks": {
+    "buildings": [
+     "15237:Skyrim.esm",
+     "161ed:Skyrim.esm",
+     "16203:Skyrim.esm",
+     "16d72:Skyrim.esm",
+     "16df2:Skyrim.esm",
+     "16df3:Skyrim.esm",
+     "16df4:Skyrim.esm",
+     "16df5:Skyrim.esm",
+     "16df6:Skyrim.esm",
+     "16df7:Skyrim.esm",
+     "16dfa:Skyrim.esm",
+     "16dfb:Skyrim.esm",
+     "16dfc:Skyrim.esm",
+     "16dfd:Skyrim.esm",
+     "16dfe:Skyrim.esm",
+     "16dff:Skyrim.esm",
+     "16e00:Skyrim.esm",
+     "18be9:Skyrim.esm",
+     "1c389:Skyrim.esm",
+     "23fd4:Skyrim.esm",
+     "30313:Skyrim.esm",
+     "36a72:Skyrim.esm",
+     "3ea9d:Skyrim.esm",
+     "46ff9:Skyrim.esm",
+     "473ca:Skyrim.esm",
+     "4740e:Skyrim.esm",
+     "547f0:Skyrim.esm",
+     "597d4:Skyrim.esm",
+     "8e906:Skyrim.esm"
+    ],
+    "holds": [
+     "markarth"
+    ]
+   },
+   "forGood": {
+    "ends": "death",
+    "words": [
+     "The Forsworn hold everything past these walls, and more than a hundred of them stand inside.",
+     "If your character dies in Markarth while the siege is on, they are gone for good. Nobody wakes them at a temple, and they cannot be played in Skyrim again.",
+     "Do not go in alone. The Army asks for five or more.",
+     "Do you go in?"
+    ],
+    "cells": [
+     "16d71:Skyrim.esm",
+     "55215:Skyrim.esm",
+     "571b4:Skyrim.esm",
+     "58b4d:Skyrim.esm",
+     "58b4c:Skyrim.esm",
+     "15237:Skyrim.esm",
+     "161ed:Skyrim.esm",
+     "16203:Skyrim.esm",
+     "16d72:Skyrim.esm",
+     "16df2:Skyrim.esm",
+     "16df3:Skyrim.esm",
+     "16df4:Skyrim.esm",
+     "16df5:Skyrim.esm",
+     "16df6:Skyrim.esm",
+     "16df7:Skyrim.esm",
+     "16dfa:Skyrim.esm",
+     "16dfb:Skyrim.esm",
+     "16dfc:Skyrim.esm",
+     "16dfd:Skyrim.esm",
+     "16dfe:Skyrim.esm",
+     "16dff:Skyrim.esm",
+     "16e00:Skyrim.esm",
+     "18be9:Skyrim.esm",
+     "1c389:Skyrim.esm",
+     "23fd4:Skyrim.esm",
+     "30313:Skyrim.esm",
+     "36a72:Skyrim.esm",
+     "3ea9d:Skyrim.esm",
+     "46ff9:Skyrim.esm",
+     "473ca:Skyrim.esm",
+     "4740e:Skyrim.esm",
+     "547f0:Skyrim.esm",
+     "597d4:Skyrim.esm",
+     "8e906:Skyrim.esm"
+    ],
+    "doors": [
+     "1c389:Skyrim.esm",
+     "b0996a:Thornswood-Content.esp"
+    ],
+    "outside": {
+     "world": "3c:Skyrim.esm",
+     "pos": [
+      -173158,
+      5467.8,
+      -3348.7
+     ],
+     "turn": 76
+    }
+   },
+   "opens": [
+    "dc537:Skyrim.esm",
+    "bf4d4:Skyrim.esm",
+    "c5a3b:Skyrim.esm",
+    "e7e6e:Skyrim.esm",
+    "505be:Skyrim.esm",
+    "7be26:Skyrim.esm",
+    "18bf9:Skyrim.esm",
+    "1cdd2:Skyrim.esm",
+    "5486b:Skyrim.esm",
+    "10531b:Skyrim.esm",
+    "88291:Skyrim.esm",
+    "69e96:Skyrim.esm",
+    "76c4a:Skyrim.esm",
+    "77d5b:Skyrim.esm"
+   ],
+   "sums": [
+    {
+     "tell": "ballistas-out",
+     "of": [
+      "ballistas-turned",
+      "cache-burned"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "they-leave",
+     "of": [
+      "surrender",
+      "settlement"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "foragers-out",
+     "of": [
+      "foragers-gone",
+      "they-leave"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "mercs-out",
+     "of": [
+      "mercs-gone",
+      "they-leave"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "informed",
+     "of": [
+      "road-freed",
+      "camp-freed",
+      "stable-told"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "ballistas-quiet",
+     "of": [
+      "ballistas-off",
+      "ballistas-out"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "clues",
+     "of": [
+      "clue-tavern",
+      "clue-temple",
+      "clue-house",
+      "clue-mine",
+      "clue-bank"
+     ],
+     "least": 2
+    },
+    {
+     "tell": "maeric-answered",
+     "of": [
+      "maeric-fights",
+      "surrender",
+      "settlement"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "maeric-settled",
+     "of": [
+      "maeric-dead",
+      "surrender",
+      "settlement"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "leaders-broken",
+     "of": [
+      "claren-dead",
+      "hroldis-dead",
+      "valthume-dead",
+      "rhorik-dead",
+      "second-dead",
+      "third-dead"
+     ],
+     "least": 4
+    },
+    {
+     "tell": "ritual-stopped",
+     "of": [
+      "prisoners-freed",
+      "third-dead",
+      "shrine-broken"
+     ],
+     "least": 3
+    },
+    {
+     "tell": "leaders-dead",
+     "of": [
+      "claren-dead",
+      "hroldis-dead",
+      "valthume-dead",
+      "rhorik-dead",
+      "second-dead",
+      "third-dead"
+     ],
+     "least": 6
+    },
+    {
+     "tell": "city-won",
+     "of": [
+      "leaders-dead",
+      "maeric-settled"
+     ],
+     "least": 2
+    }
+   ],
+   "loot": {
+    "rooms": [
+     "16df2:Skyrim.esm",
+     "16df3:Skyrim.esm",
+     "3ea9d:Skyrim.esm",
+     "16dfe:Skyrim.esm",
+     "16e00:Skyrim.esm",
+     "18be9:Skyrim.esm",
+     "16203:Skyrim.esm",
+     "597d4:Skyrim.esm",
+     "16d72:Skyrim.esm",
+     "16df4:Skyrim.esm",
+     "30313:Skyrim.esm",
+     "23fd4:Skyrim.esm",
+     "16df5:Skyrim.esm",
+     "16dfa:Skyrim.esm",
+     "16dfb:Skyrim.esm",
+     "16dfc:Skyrim.esm",
+     "16dfd:Skyrim.esm",
+     "16dff:Skyrim.esm",
+     "16df6:Skyrim.esm"
+    ],
+    "endChest": "c5f60:Skyrim.esm",
+    "when": "city-won",
+    "tells": "won",
+    "shut": "The treasury's safe will not give while the leaders of the occupation stand.",
+    "chests": {
+     "c5f60:Skyrim.esm": {
+      "theme": "forsworn",
+      "end": [
+       500,
+       1000
+      ],
+      "gear": [
+       [
+        "glass armor"
+       ],
+       [
+        "ebony armor"
+       ],
+       [
+        "Forsworn bow",
+        "Forsworn staff"
+       ],
+       [
+        "forsworn sword",
+        "forsworn axe"
+       ],
+       [
+        "Spell Tome: Fireball",
+        "Spell Tome: Ice Storm",
+        "Spell Tome: Chain Lightning"
+       ],
+       [
+        "Bloodthorn"
+       ],
+       [
+        "Eye of Melka"
+       ],
+       [
+        "armor of the Old Gods"
+       ],
+       [
+        "helmet of the Old Gods"
+       ],
+       [
+        "gauntlets of the Old Gods"
+       ],
+       [
+        "boots of the Old Gods"
+       ],
+       [
+        "Briarheart Geis"
+       ]
+      ]
+     }
+    },
+    "piles": {
+     "theme": "forsworn",
+     "urn": [
+      10,
+      30
+     ],
+     "chest": [
+      50,
+      100
+     ],
+     "things": {
+      "chest": [
+       5,
+       7
+      ]
+     }
+    }
+   },
+   "groups": [
+    {
+     "id": "army-whiterun",
+     "name": "The Army, its commander in Whiterun",
+     "world": "1a26f:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       20433,
+       -7561,
+       -3644
+      ],
+      "reach": 200,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       20433,
+       -7561,
+       -3644.5
+      ]
+     ],
+     "bases": [
+      "ace4a6:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "names": [
+      "Army Commander"
+     ],
+     "turns": [
+      278
+     ]
+    },
+    {
+     "id": "soldiers-whiterun",
+     "name": "The Army, two soldiers in Whiterun",
+     "world": "1a26f:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       20433,
+       -7561,
+       -3644
+      ],
+      "reach": 320,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       20305,
+       -7497,
+       -3644.2
+      ],
+      [
+       20433,
+       -7369,
+       -3641.4
+      ]
+     ],
+     "bases": [
+      "85faa8:Thornswood-Content.esp",
+      "85faa8:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "names": [
+      "Army Soldier",
+      "Army Soldier"
+     ],
+     "turns": [
+      275,
+      266
+     ]
+    },
+    {
+     "id": "army-solitude",
+     "name": "The Army, its commander in Solitude",
+     "world": "37edf:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -64400,
+       104227,
+       -8392
+      ],
+      "reach": 200,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -64400,
+       104227,
+       -8392.8
+      ]
+     ],
+     "bases": [
+      "ace4a6:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "names": [
+      "Army Commander"
+     ],
+     "turns": [
+      290
+     ]
+    },
+    {
+     "id": "soldiers-solitude",
+     "name": "The Army, two soldiers in Solitude",
+     "world": "37edf:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -64400,
+       104227,
+       -8392
+      ],
+      "reach": 320,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -64528,
+       104163,
+       -8397.1
+      ],
+      [
+       -64272,
+       104163,
+       -8393.6
+      ]
+     ],
+     "bases": [
+      "85faa8:Thornswood-Content.esp",
+      "85faa8:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "names": [
+      "Army Soldier",
+      "Army Soldier"
+     ],
+     "turns": [
+      297,
+      291
+     ]
+    },
+    {
+     "id": "army-windhelm",
+     "name": "The Army, its commander in Windhelm",
+     "world": "1691d:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       134845,
+       35452,
+       -12455
+      ],
+      "reach": 200,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       134845,
+       35452,
+       -12455.3
+      ]
+     ],
+     "bases": [
+      "ace4a6:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "names": [
+      "Army Commander"
+     ],
+     "turns": [
+      159
+     ]
+    },
+    {
+     "id": "soldiers-windhelm",
+     "name": "The Army, two soldiers in Windhelm",
+     "world": "1691d:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       134845,
+       35452,
+       -12455
+      ],
+      "reach": 320,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       134845,
+       35580,
+       -12430.5
+      ],
+      [
+       134653,
+       35580,
+       -12447.1
+      ]
+     ],
+     "bases": [
+      "85faa8:Thornswood-Content.esp",
+      "85faa8:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "names": [
+      "Army Soldier",
+      "Army Soldier"
+     ],
+     "turns": [
+      164,
+      148
+     ]
+    },
+    {
+     "id": "suartez",
+     "name": "Karthwasten: the mine boss",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -132350,
+       37900,
+       -6080
+      ],
+      "reach": 450,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -132414,
+       37900,
+       -6077.6
+      ]
+     ],
+     "bases": [
+      "95ec44:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      295
+     ]
+    },
+    {
+     "id": "karth-resident",
+     "name": "Karthwasten: a resident",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -133205,
+       39422,
+       -5961
+      ],
+      "reach": 200,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -133205,
+       39422,
+       -5961.9
+      ]
+     ],
+     "bases": [
+      "b997a6:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      214
+     ]
+    },
+    {
+     "id": "karth-hands",
+     "name": "Karthwasten: a miner and a mercenary",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -133700,
+       38064,
+       -6090
+      ],
+      "reach": 300,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -133700,
+       38064,
+       -6090.6
+      ],
+      [
+       -133572,
+       38320,
+       -6166.0
+      ]
+     ],
+     "bases": [
+      "711813:Thornswood-Content.esp",
+      "d93ed8:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "recruited",
+     "turns": [
+      95,
+      119
+     ]
+    },
+    {
+     "id": "road-escort",
+     "name": "The road: the escort",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -165920,
+       4234,
+       -4520
+      ],
+      "reach": 450,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -166304,
+       4042,
+       -4526.2
+      ],
+      [
+       -165536,
+       4170,
+       -4520.4
+      ],
+      [
+       -165984,
+       4490,
+       -4464.9
+      ],
+      [
+       -166240,
+       4234,
+       -4525.2
+      ]
+     ],
+     "bases": [
+      "43bde:Skyrim.esm",
+      "43be1:Skyrim.esm",
+      "43be8:Skyrim.esm",
+      "43be5:Skyrim.esm"
+     ],
+     "tells": "escort-dead",
+     "names": [
+      "Forsworn",
+      "Forsworn",
+      "Forsworn",
+      "Forsworn"
+     ]
+    },
+    {
+     "id": "road-prisoner",
+     "name": "The road: the prisoner",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -165920,
+       4234,
+       -4520
+      ],
+      "reach": 200,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -165920,
+       4106,
+       -4520.4
+      ]
+     ],
+     "bases": [
+      "9be141:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "road-freed",
+     "turns": [
+      83
+     ]
+    },
+    {
+     "id": "camp-foragers",
+     "name": "The camp: Forsworn",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -165100,
+       2050,
+       -4500
+      ],
+      "reach": 650,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -165484,
+       1858,
+       -4526.4
+      ],
+      [
+       -165356,
+       1602,
+       -4525.5
+      ],
+      [
+       -164908,
+       1602,
+       -4503.8
+      ],
+      [
+       -164716,
+       2370,
+       -4489.4
+      ],
+      [
+       -165164,
+       2370,
+       -4516.2
+      ],
+      [
+       -165100,
+       2690,
+       -4511.6
+      ],
+      [
+       -164908,
+       1858,
+       -4505.6
+      ]
+     ],
+     "bases": [
+      "43bdf:Skyrim.esm",
+      "43be0:Skyrim.esm",
+      "43be2:Skyrim.esm",
+      "43be9:Skyrim.esm",
+      "43be4:Skyrim.esm",
+      "43be6:Skyrim.esm",
+      "43bec:Skyrim.esm"
+     ],
+     "watch": true,
+     "names": [
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager"
+     ]
+    },
+    {
+     "id": "camp-bandits",
+     "name": "The camp: bandits",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -165100,
+       2050,
+       -4500
+      ],
+      "reach": 750,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -165036,
+       2178,
+       -4511.8
+      ],
+      [
+       -164780,
+       2178,
+       -4492.4
+      ],
+      [
+       -165292,
+       2178,
+       -4520.3
+      ],
+      [
+       -165100,
+       1922,
+       -4517.9
+      ],
+      [
+       -164652,
+       2562,
+       -4497.4
+      ]
+     ],
+     "bases": [
+      "39cf5:Skyrim.esm",
+      "39cf9:Skyrim.esm",
+      "3cf5e:Skyrim.esm",
+      "37bfe:Skyrim.esm",
+      "37bff:Skyrim.esm"
+     ],
+     "watch": true
+    },
+    {
+     "id": "camp-prisoner",
+     "name": "The camp: the prisoner",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -165100,
+       2050,
+       -4500
+      ],
+      "reach": 300,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -165164,
+       2050,
+       -4517.9
+      ]
+     ],
+     "bases": [
+      "c22d7b:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "camp-freed",
+     "turns": [
+      318
+     ]
+    },
+    {
+     "id": "stable-guard",
+     "name": "The stables: the guard",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -170821,
+       6485,
+       -3961
+      ],
+      "reach": 350,
+      "apart": 150,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -170693,
+       6357,
+       -3985.9
+      ]
+     ],
+     "bases": [
+      "44259:Skyrim.esm"
+     ],
+     "tells": "stable-clear",
+     "names": [
+      "Forsworn"
+     ]
+    },
+    {
+     "id": "stable-hand",
+     "name": "The stables: the hand",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -170821,
+       6485,
+       -3961
+      ],
+      "reach": 300,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -170821,
+       6229,
+       -3994.8
+      ]
+     ],
+     "bases": [
+      "d93f42:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      0
+     ]
+    },
+    {
+     "id": "patrol-stables",
+     "name": "The walls: a patrol by the stables",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -168719,
+       6383,
+       -4067
+      ],
+      "reach": 600,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -168591,
+       6447,
+       -4062.6
+      ],
+      [
+       -169103,
+       6191,
+       -4062.7
+      ],
+      [
+       -168271,
+       6127,
+       -4103.1
+      ],
+      [
+       -168271,
+       6703,
+       -4070.4
+      ],
+      [
+       -169103,
+       6767,
+       -4058.5
+      ],
+      [
+       -168911,
+       6063,
+       -4067.5
+      ]
+     ],
+     "bases": [
+      "43bdd:Skyrim.esm",
+      "43bde:Skyrim.esm",
+      "43be0:Skyrim.esm",
+      "43be7:Skyrim.esm",
+      "43be4:Skyrim.esm",
+      "43bed:Skyrim.esm"
+     ],
+     "tells": "patrol-dead",
+     "names": [
+      "Forsworn",
+      "Forsworn",
+      "Forsworn",
+      "Forsworn",
+      "Forsworn",
+      "Forsworn"
+     ]
+    },
+    {
+     "id": "patrol-gate",
+     "name": "The walls: a patrol below the gate",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -171562,
+       3925,
+       -4001
+      ],
+      "reach": 500,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -171498,
+       3925,
+       -4006.4
+      ],
+      [
+       -171434,
+       4309,
+       -3933.4
+      ],
+      [
+       -171754,
+       3989,
+       -3974.3
+      ],
+      [
+       -171498,
+       4117,
+       -3959.2
+      ],
+      [
+       -171946,
+       3605,
+       -4082.9
+      ]
+     ],
+     "bases": [
+      "43bdf:Skyrim.esm",
+      "43be1:Skyrim.esm",
+      "43be2:Skyrim.esm",
+      "43be8:Skyrim.esm",
+      "43be5:Skyrim.esm"
+     ],
+     "until": "ballistas-turned",
+     "names": [
+      "Forsworn",
+      "Forsworn",
+      "Forsworn",
+      "Forsworn",
+      "Forsworn"
+     ]
+    },
+    {
+     "id": "ballistas",
+     "name": "The walls: two dwarven ballistas",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -170331,
+       4605,
+       -4014
+      ],
+      "reach": 350,
+      "apart": 300,
+      "outside": true
+     },
+     "points": [
+      [
+       -170395,
+       4477,
+       -4055.2
+      ],
+      [
+       -170139,
+       4861,
+       -4095.9
+      ]
+     ],
+     "bases": [
+      "33252:Dragonborn.esm",
+      "33252:Dragonborn.esm"
+     ],
+     "until": "ballistas-out",
+     "tells": "ballistas-off"
+    },
+    {
+     "id": "ready",
+     "name": "Those who wait at the hidden way",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -172951,
+       7637,
+       -3333
+      ],
+      "reach": 450,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -172951,
+       7637,
+       -3326.9
+      ],
+      [
+       -173015,
+       7509,
+       -3297.9
+      ]
+     ],
+     "bases": [
+      "711813:Thornswood-Content.esp",
+      "d93ed8:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "when": "recruited",
+     "until": "won",
+     "turns": [
+      63,
+      49
+     ]
+    },
+    {
+     "id": "ready-prisoner",
+     "name": "The freed prisoner, waiting with them",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -172951,
+       7637,
+       -3333
+      ],
+      "reach": 450,
+      "apart": 130,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -173079,
+       7637,
+       -3291.5
+      ]
+     ],
+     "bases": [
+      "c22d7b:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "when": "camp-freed",
+     "until": "won",
+     "turns": [
+      73
+     ]
+    },
+    {
+     "id": "streets-gate",
+     "name": "The streets: looters at the gate",
+     "world": "16d71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -173897,
+       5595,
+       -3373
+      ],
+      "reach": 500,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -173769,
+       5339,
+       -3395.9
+      ],
+      [
+       -174345,
+       5531,
+       -3363.1
+      ],
+      [
+       -173833,
+       5979,
+       -3339.0
+      ],
+      [
+       -173961,
+       5403,
+       -3387.5
+      ],
+      [
+       -173769,
+       5147,
+       -3410.2
+      ]
+     ],
+     "bases": [
+      "44256:Skyrim.esm",
+      "44257:Skyrim.esm",
+      "4425a:Skyrim.esm",
+      "4425f:Skyrim.esm",
+      "4425c:Skyrim.esm"
+     ],
+     "watch": true,
+     "until": "they-leave",
+     "names": [
+      "Forsworn Looter",
+      "Forsworn Looter",
+      "Forsworn Looter",
+      "Forsworn Looter",
+      "Forsworn Looter"
+     ]
+    },
+    {
+     "id": "streets-south",
+     "name": "The streets: foragers, south",
+     "world": "16d71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -173792,
+       4258,
+       -3559
+      ],
+      "reach": 500,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -173408,
+       4130,
+       -3636.6
+      ],
+      [
+       -173472,
+       4642,
+       -3512.3
+      ],
+      [
+       -173920,
+       4130,
+       -3570.5
+      ],
+      [
+       -173984,
+       3938,
+       -3552.5
+      ],
+      [
+       -173344,
+       4450,
+       -3562.5
+      ]
+     ],
+     "bases": [
+      "43bdd:Skyrim.esm",
+      "43be0:Skyrim.esm",
+      "43be1:Skyrim.esm",
+      "43be7:Skyrim.esm",
+      "43be5:Skyrim.esm"
+     ],
+     "watch": true,
+     "until": "foragers-out",
+     "names": [
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager"
+     ]
+    },
+    {
+     "id": "streets-smelter",
+     "name": "The streets: pillagers at the smelter",
+     "world": "16d71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -172915,
+       2683,
+       -3873
+      ],
+      "reach": 500,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -172851,
+       2875,
+       -3864.1
+      ],
+      [
+       -172659,
+       2939,
+       -3851.1
+      ],
+      [
+       -172915,
+       2555,
+       -3851.6
+      ],
+      [
+       -173043,
+       2811,
+       -3871.1
+      ],
+      [
+       -172787,
+       3131,
+       -3858.4
+      ]
+     ],
+     "bases": [
+      "44258:Skyrim.esm",
+      "44259:Skyrim.esm",
+      "4425b:Skyrim.esm",
+      "44260:Skyrim.esm",
+      "4425d:Skyrim.esm"
+     ],
+     "until": "they-leave",
+     "names": [
+      "Forsworn Pillager",
+      "Forsworn Pillager",
+      "Forsworn Pillager",
+      "Forsworn Pillager",
+      "Forsworn Pillager"
+     ]
+    },
+    {
+     "id": "streets-riverside",
+     "name": "The streets: pillagers at the river",
+     "world": "16d71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -176048,
+       2942,
+       -3311
+      ],
+      "reach": 500,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -175664,
+       3070,
+       -3365.1
+      ],
+      [
+       -176240,
+       2878,
+       -3310.5
+      ],
+      [
+       -175984,
+       3006,
+       -3311.9
+      ],
+      [
+       -176176,
+       3390,
+       -3108.0
+      ],
+      [
+       -176048,
+       2750,
+       -3276.2
+      ]
+     ],
+     "bases": [
+      "44256:Skyrim.esm",
+      "4425a:Skyrim.esm",
+      "4425b:Skyrim.esm",
+      "44261:Skyrim.esm",
+      "4425e:Skyrim.esm"
+     ],
+     "until": "they-leave",
+     "names": [
+      "Forsworn Pillager",
+      "Forsworn Pillager",
+      "Forsworn Pillager",
+      "Forsworn Pillager",
+      "Forsworn Pillager"
+     ]
+    },
+    {
+     "id": "streets-treasury",
+     "name": "The streets: looters at the treasury",
+     "world": "16d71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -176427,
+       5774,
+       -3001
+      ],
+      "reach": 500,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -176683,
+       5710,
+       -3000.0
+      ],
+      [
+       -176107,
+       5774,
+       -3112.0
+      ],
+      [
+       -176875,
+       5966,
+       -2982.9
+      ],
+      [
+       -175979,
+       5838,
+       -3161.3
+      ],
+      [
+       -176427,
+       5710,
+       -3000.2
+      ]
+     ],
+     "bases": [
+      "44257:Skyrim.esm",
+      "44258:Skyrim.esm",
+      "44259:Skyrim.esm",
+      "4425f:Skyrim.esm",
+      "4425e:Skyrim.esm"
+     ],
+     "until": "they-leave",
+     "names": [
+      "Forsworn Looter",
+      "Forsworn Looter",
+      "Forsworn Looter",
+      "Forsworn Looter",
+      "Forsworn Looter"
+     ]
+    },
+    {
+     "id": "streets-ravagers",
+     "name": "The streets: ravagers below the keep",
+     "world": "16d71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -175763,
+       3867,
+       -2731
+      ],
+      "reach": 600,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -176019,
+       3803,
+       -2728.9
+      ],
+      [
+       -175891,
+       4059,
+       -2732.0
+      ],
+      [
+       -175763,
+       3803,
+       -2732.0
+      ],
+      [
+       -175763,
+       3547,
+       -2913.3
+      ],
+      [
+       -175507,
+       3867,
+       -2593.0
+      ]
+     ],
+     "bases": [
+      "f9617:Skyrim.esm",
+      "f9617:Skyrim.esm",
+      "f9618:Skyrim.esm",
+      "f9617:Skyrim.esm",
+      "f9618:Skyrim.esm"
+     ],
+     "until": "they-leave",
+     "names": [
+      "Forsworn Ravager",
+      "Forsworn Ravager",
+      "Forsworn Ravager",
+      "Forsworn Ravager",
+      "Forsworn Ravager"
+     ]
+    },
+    {
+     "id": "streets-thugs",
+     "name": "The streets: thugs at the upper houses",
+     "world": "16d71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -175437,
+       6399,
+       -2723
+      ],
+      "reach": 600,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -175245,
+       6463,
+       -2563.5
+      ],
+      [
+       -175117,
+       6207,
+       -2796.7
+      ],
+      [
+       -175821,
+       6207,
+       -2796.7
+      ],
+      [
+       -175309,
+       6207,
+       -2795.6
+      ],
+      [
+       -175117,
+       6015,
+       -2796.5
+      ]
+     ],
+     "bases": [
+      "3cf5d:Skyrim.esm",
+      "3de54:Skyrim.esm",
+      "3cf5e:Skyrim.esm",
+      "39d00:Skyrim.esm",
+      "39d05:Skyrim.esm"
+     ],
+     "names": [
+      "Bandit Thug",
+      "Bandit Thug",
+      "Bandit Thug",
+      "Bandit Thug",
+      "Bandit Thug"
+     ]
+    },
+    {
+     "id": "alarm-north",
+     "name": "Once somebody is seen: foragers, north",
+     "world": "16d71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -174410,
+       7015,
+       -3153
+      ],
+      "reach": 500,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -174410,
+       7015,
+       -3153.4
+      ],
+      [
+       -174090,
+       7143,
+       -3104.0
+      ],
+      [
+       -174538,
+       6567,
+       -2881.2
+      ],
+      [
+       -174218,
+       6759,
+       -3236.3
+      ]
+     ],
+     "bases": [
+      "43bde:Skyrim.esm",
+      "43be2:Skyrim.esm",
+      "43be8:Skyrim.esm",
+      "43be4:Skyrim.esm"
+     ],
+     "when": "alarm",
+     "until": "foragers-out",
+     "names": [
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager"
+     ]
+    },
+    {
+     "id": "alarm-south",
+     "name": "Once somebody is seen: foragers, south",
+     "world": "16d71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -176019,
+       1582,
+       -3311
+      ],
+      "reach": 500,
+      "apart": 150,
+      "outside": true
+     },
+     "points": [
+      [
+       -175699,
+       1518,
+       -3313.1
+      ],
+      [
+       -175955,
+       1390,
+       -3207.1
+      ],
+      [
+       -175891,
+       1774,
+       -3312.0
+      ],
+      [
+       -176275,
+       1454,
+       -2978.6
+      ]
+     ],
+     "bases": [
+      "43bdf:Skyrim.esm",
+      "43be1:Skyrim.esm",
+      "43be9:Skyrim.esm",
+      "43be6:Skyrim.esm"
+     ],
+     "when": "alarm",
+     "until": "foragers-out",
+     "names": [
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager",
+      "Forsworn Forager"
+     ]
+    },
+    {
+     "id": "keep-hall",
+     "name": "Understone Keep: the hall",
+     "world": "16df2:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1922,
+       1143,
+       6353
+      ],
+      "reach": 700,
+      "apart": 150
+     },
+     "points": [
+      [
+       -2050,
+       631,
+       6389.3
+      ],
+      [
+       -1538,
+       1463,
+       6482.0
+      ],
+      [
+       -2050,
+       823,
+       6386.9
+      ],
+      [
+       -1282,
+       1143,
+       6355.8
+      ],
+      [
+       -1538,
+       1079,
+       6358.6
+      ]
+     ],
+     "bases": [
+      "44269:Skyrim.esm",
+      "4426b:Skyrim.esm",
+      "4426d:Skyrim.esm",
+      "44272:Skyrim.esm",
+      "4426f:Skyrim.esm"
+     ],
+     "until": "they-leave",
+     "names": [
+      "Forsworn",
+      "Forsworn",
+      "Forsworn",
+      "Forsworn",
+      "Forsworn"
+     ]
+    },
+    {
+     "id": "keep-throne",
+     "name": "Understone Keep: the throne guard",
+     "world": "16df2:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -2012,
+       3165,
+       6880
+      ],
+      "reach": 600,
+      "apart": 150
+     },
+     "points": [
+      [
+       -2140,
+       3357,
+       6977.1
+      ],
+      [
+       -2076,
+       3037,
+       6888.7
+      ],
+      [
+       -2396,
+       2717,
+       6880.2
+      ],
+      [
+       -1948,
+       2653,
+       6880.0
+      ]
+     ],
+     "bases": [
+      "44268:Skyrim.esm",
+      "4426c:Skyrim.esm",
+      "44271:Skyrim.esm",
+      "4426e:Skyrim.esm"
+     ],
+     "until": "they-leave",
+     "names": [
+      "Forsworn",
+      "Forsworn",
+      "Forsworn",
+      "Forsworn"
+     ]
+    },
+    {
+     "id": "keep-shaman",
+     "name": "Understone Keep: a shaman",
+     "world": "16df2:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -2009,
+       2158,
+       6845
+      ],
+      "reach": 450,
+      "apart": 150
+     },
+     "points": [
+      [
+       -2137,
+       2286,
+       6879.0
+      ]
+     ],
+     "bases": [
+      "44265:Skyrim.esm"
+     ],
+     "until": "they-leave",
+     "names": [
+      "Forsworn Shaman"
+     ]
+    },
+    {
+     "id": "rhorik",
+     "name": "Understone Keep: the first Briarheart",
+     "world": "16df2:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1922,
+       1143,
+       6353
+      ],
+      "reach": 350,
+      "apart": 150,
+      "first": true
+     },
+     "points": [
+      [
+       -1922,
+       1143,
+       6353.3
+      ]
+     ],
+     "bases": [
+      "442df:Skyrim.esm"
+     ],
+     "tells": "rhorik-dead",
+     "names": [
+      "Rhorik Briar-Born"
+     ]
+    },
+    {
+     "id": "maeric",
+     "name": "Understone Keep: the leader, before he is answered",
+     "world": "16df2:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -2012,
+       3165,
+       6880
+      ],
+      "reach": 250,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       -2012,
+       3165,
+       6880.7
+      ]
+     ],
+     "bases": [
+      "63cf18:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "maeric-answered",
+     "turns": [
+      180
+     ]
+    },
+    {
+     "id": "maeric-fight",
+     "name": "Understone Keep: the leader, if it comes to a fight",
+     "world": "16df2:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -2012,
+       3165,
+       6880
+      ],
+      "reach": 250,
+      "apart": 150,
+      "first": true
+     },
+     "points": [
+      [
+       -1948,
+       3293,
+       6935.3
+      ]
+     ],
+     "bases": [
+      "442e5:Skyrim.esm"
+     ],
+     "when": "maeric-fights",
+     "tells": "maeric-dead",
+     "names": [
+      "Maeric Blood-Reed"
+     ]
+    },
+    {
+     "id": "maeric-peace",
+     "name": "Understone Keep: the leader, if a settlement is made",
+     "world": "16df2:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -2012,
+       3165,
+       6880
+      ],
+      "reach": 250,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       -2140,
+       3229,
+       6892.7
+      ]
+     ],
+     "bases": [
+      "c00892:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "when": "settlement",
+     "turns": [
+      173
+     ]
+    },
+    {
+     "id": "keep-apprentices",
+     "name": "The wizards' quarters: apprentices",
+     "world": "30313:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       3721,
+       -3953,
+       130
+      ],
+      "reach": 700,
+      "apart": 150
+     },
+     "points": [
+      [
+       4169,
+       -3441,
+       208.3
+      ],
+      [
+       3913,
+       -4529,
+       128.5
+      ],
+      [
+       3081,
+       -4209,
+       208.1
+      ]
+     ],
+     "bases": [
+      "551b2:Skyrim.esm",
+      "551b3:Skyrim.esm",
+      "551b6:Skyrim.esm"
+     ],
+     "names": [
+      "Apprentice Necromancer",
+      "Apprentice Necromancer",
+      "Apprentice Necromancer"
+     ]
+    },
+    {
+     "id": "hroldis",
+     "name": "The Temple of Dibella: the first hagraven",
+     "world": "3ea9d:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1844,
+       -2606,
+       -761
+      ],
+      "reach": 500,
+      "apart": 150,
+      "first": true
+     },
+     "points": [
+      [
+       -1844,
+       -2606,
+       -761.6
+      ]
+     ],
+     "bases": [
+      "23ab0:Skyrim.esm"
+     ],
+     "tells": "hroldis-dead",
+     "names": [
+      "Mother Hroldis"
+     ]
+    },
+    {
+     "id": "temple-witches",
+     "name": "The Temple of Dibella: witches",
+     "world": "16df3:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1825,
+       818,
+       83
+      ],
+      "reach": 600,
+      "apart": 150
+     },
+     "points": [
+      [
+       -2017,
+       626,
+       80.4
+      ],
+      [
+       -2017,
+       946,
+       75.7
+      ],
+      [
+       -1569,
+       562,
+       73.9
+      ],
+      [
+       -1825,
+       882,
+       82.5
+      ]
+     ],
+     "bases": [
+      "74f7b:Skyrim.esm",
+      "74f78:Skyrim.esm",
+      "74f82:Skyrim.esm",
+      "74f79:Skyrim.esm"
+     ],
+     "names": [
+      "Witch",
+      "Witch",
+      "Witch",
+      "Witch"
+     ]
+    },
+    {
+     "id": "temple-hags",
+     "name": "The Temple of Dibella: hags and a shaman",
+     "world": "3ea9d:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1919,
+       -8,
+       -573
+      ],
+      "reach": 600,
+      "apart": 150
+     },
+     "points": [
+      [
+       -1919,
+       -392,
+       -576.0
+      ],
+      [
+       -2047,
+       -200,
+       -566.6
+      ],
+      [
+       -1535,
+       376,
+       -511.8
+      ]
+     ],
+     "bases": [
+      "74f8f:Skyrim.esm",
+      "74f8d:Skyrim.esm",
+      "44266:Skyrim.esm"
+     ],
+     "names": [
+      "Hag",
+      "Hag",
+      "Forsworn Shaman"
+     ]
+    },
+    {
+     "id": "claren",
+     "name": "The Silver-Blood Inn: the bandit chief",
+     "world": "16dfe:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -5922,
+       -1207,
+       -10
+      ],
+      "reach": 350,
+      "apart": 150,
+      "first": true
+     },
+     "points": [
+      [
+       -5794,
+       -1335,
+       -8.0
+      ]
+     ],
+     "bases": [
+      "6003c3:Thornswood-Content.esp"
+     ],
+     "tells": "claren-dead"
+    },
+    {
+     "id": "inn-bandits",
+     "name": "The Silver-Blood Inn: bandits",
+     "world": "16dfe:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -5922,
+       -1207,
+       -10
+      ],
+      "reach": 800,
+      "apart": 130
+     },
+     "points": [
+      [
+       -6562,
+       -951,
+       144.0
+      ],
+      [
+       -5218,
+       -1527,
+       -10.9
+      ],
+      [
+       -5538,
+       -1463,
+       -8.0
+      ],
+      [
+       -6434,
+       -1719,
+       -11.6
+      ],
+      [
+       -5666,
+       -1911,
+       -12.9
+      ]
+     ],
+     "bases": [
+      "39cf7:Skyrim.esm",
+      "39cfa:Skyrim.esm",
+      "3cf5c:Skyrim.esm",
+      "37c00:Skyrim.esm",
+      "39d33:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "gathrik",
+     "name": "The treasury: the mercenary leader",
+     "world": "16e00:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -5968,
+       -1428,
+       -15
+      ],
+      "reach": 500,
+      "apart": 150,
+      "first": true
+     },
+     "points": [
+      [
+       -5968,
+       -1428,
+       -16.0
+      ]
+     ],
+     "bases": [
+      "3def8:Skyrim.esm"
+     ],
+     "until": "they-leave",
+     "names": [
+      "Gathrik Stone-Fist"
+     ]
+    },
+    {
+     "id": "mercenaries",
+     "name": "The treasury: mercenaries",
+     "world": "16e00:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -5968,
+       -1428,
+       -15
+      ],
+      "reach": 800,
+      "apart": 130
+     },
+     "points": [
+      [
+       -6160,
+       -1300,
+       -16.0
+      ],
+      [
+       -5200,
+       -1236,
+       -16.0
+      ],
+      [
+       -6160,
+       -724,
+       78.0
+      ],
+      [
+       -5584,
+       -1940,
+       128.2
+      ]
+     ],
+     "bases": [
+      "39d09:Skyrim.esm",
+      "39d0c:Skyrim.esm",
+      "39d07:Skyrim.esm",
+      "37c31:Skyrim.esm"
+     ],
+     "until": "mercs-out",
+     "names": [
+      "Mercenary",
+      "Mercenary",
+      "Mercenary",
+      "Mercenary"
+     ]
+    },
+    {
+     "id": "briarheart-two",
+     "name": "The Abandoned House: the second Briarheart",
+     "world": "18be9:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -908,
+       2081,
+       -598
+      ],
+      "reach": 500,
+      "apart": 150,
+      "first": true
+     },
+     "points": [
+      [
+       -908,
+       2081,
+       -598.0
+      ]
+     ],
+     "bases": [
+      "442de:Skyrim.esm"
+     ],
+     "tells": "second-dead",
+     "names": [
+      "Forsworn Briarheart"
+     ]
+    },
+    {
+     "id": "house-necromancers",
+     "name": "The Abandoned House: necromancers",
+     "world": "18be9:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -2820,
+       1798,
+       -398
+      ],
+      "reach": 900,
+      "apart": 150
+     },
+     "points": [
+      [
+       -2756,
+       1350,
+       -386.8
+      ],
+      [
+       -2692,
+       1798,
+       -400.0
+      ],
+      [
+       -3332,
+       1862,
+       -270.2
+      ]
+     ],
+     "bases": [
+      "e103a:Skyrim.esm",
+      "551be:Skyrim.esm",
+      "551bb:Skyrim.esm"
+     ],
+     "names": [
+      "Master Necromancer",
+      "Necromage",
+      "Necromage"
+     ]
+    },
+    {
+     "id": "house-apprentices",
+     "name": "The Abandoned House: apprentices",
+     "world": "18be9:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -4026,
+       1482,
+       -206
+      ],
+      "reach": 700,
+      "apart": 150
+     },
+     "points": [
+      [
+       -3642,
+       1226,
+       -206.5
+      ],
+      [
+       -4026,
+       1738,
+       -206.7
+      ]
+     ],
+     "bases": [
+      "551b7:Skyrim.esm",
+      "551b2:Skyrim.esm"
+     ],
+     "names": [
+      "Apprentice Necromancer",
+      "Apprentice Necromancer"
+     ]
+    },
+    {
+     "id": "valthume",
+     "name": "Cidhna Mine: the second hagraven",
+     "world": "16203:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -3594,
+       -4242,
+       -305
+      ],
+      "reach": 500,
+      "apart": 150,
+      "first": true
+     },
+     "points": [
+      [
+       -3594,
+       -4242,
+       -305.3
+      ]
+     ],
+     "bases": [
+      "23ab0:Skyrim.esm"
+     ],
+     "tells": "valthume-dead",
+     "names": [
+      "Valthume the Hollow"
+     ]
+    },
+    {
+     "id": "briarheart-three",
+     "name": "Cidhna Mine: the third Briarheart",
+     "world": "16203:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -2922,
+       -861,
+       -73
+      ],
+      "reach": 500,
+      "apart": 150,
+      "first": true
+     },
+     "points": [
+      [
+       -2922,
+       -861,
+       -73.6
+      ]
+     ],
+     "bases": [
+      "442dd:Skyrim.esm"
+     ],
+     "tells": "third-dead",
+     "names": [
+      "Forsworn Briarheart"
+     ]
+    },
+    {
+     "id": "mine-witches",
+     "name": "Cidhna Mine: witches",
+     "world": "16203:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -3341,
+       -3250,
+       -178
+      ],
+      "reach": 700,
+      "apart": 150
+     },
+     "points": [
+      [
+       -3533,
+       -3762,
+       -286.3
+      ],
+      [
+       -3213,
+       -3186,
+       -167.1
+      ],
+      [
+       -2829,
+       -3058,
+       -155.9
+      ]
+     ],
+     "bases": [
+      "74f7a:Skyrim.esm",
+      "74f80:Skyrim.esm",
+      "74f7c:Skyrim.esm"
+     ],
+     "names": [
+      "Witch",
+      "Witch",
+      "Witch"
+     ]
+    },
+    {
+     "id": "mine-hags",
+     "name": "Cidhna Mine: hags and a shaman",
+     "world": "16203:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -2959,
+       -1902,
+       -76
+      ],
+      "reach": 800,
+      "apart": 150
+     },
+     "points": [
+      [
+       -3023,
+       -1198,
+       -83.8
+      ],
+      [
+       -3087,
+       -1518,
+       -75.2
+      ],
+      [
+       -3087,
+       -1838,
+       -66.1
+      ]
+     ],
+     "bases": [
+      "74f91:Skyrim.esm",
+      "74f8a:Skyrim.esm",
+      "44267:Skyrim.esm"
+     ],
+     "names": [
+      "Hag",
+      "Hag",
+      "Forsworn Shaman"
+     ]
+    },
+    {
+     "id": "mine-prisoners",
+     "name": "Cidhna Mine: the prisoners",
+     "world": "16203:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -5361,
+       -1660,
+       -185
+      ],
+      "reach": 700,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       -5361,
+       -1660,
+       -185.1
+      ],
+      [
+       -5297,
+       -1788,
+       -178.9
+      ],
+      [
+       -5489,
+       -1596,
+       -183.5
+      ]
+     ],
+     "bases": [
+      "a6ec06:Thornswood-Content.esp",
+      "9a3294:Thornswood-Content.esp",
+      "6b8657:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "prisoners-freed",
+     "turns": [
+      92,
+      86,
+      94
+     ]
+    },
+    {
+     "id": "warrens-outlaws",
+     "name": "The Warrens: outlaws",
+     "world": "16d72:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -4146,
+       -1583,
+       -542
+      ],
+      "reach": 1300,
+      "apart": 150
+     },
+     "points": [
+      [
+       -4338,
+       -815,
+       -540.1
+      ],
+      [
+       -4018,
+       -2031,
+       -535.5
+      ],
+      [
+       -4082,
+       -1583,
+       -543.7
+      ],
+      [
+       -3186,
+       -1455,
+       -541.2
+      ],
+      [
+       -3570,
+       -1007,
+       -547.2
+      ],
+      [
+       -4338,
+       -2671,
+       -538.1
+      ]
+     ],
+     "bases": [
+      "39cf6:Skyrim.esm",
+      "39cf8:Skyrim.esm",
+      "3cf5d:Skyrim.esm",
+      "3de53:Skyrim.esm",
+      "37c06:Skyrim.esm",
+      "39d66:Skyrim.esm"
+     ],
+     "until": "outlaws-gone",
+     "names": [
+      "Bandit Outlaw",
+      "Bandit Outlaw",
+      "Bandit Outlaw",
+      "Bandit Outlaw",
+      "Bandit Outlaw",
+      "Bandit Outlaw"
+     ]
+    },
+    {
+     "id": "warrens-uneasy",
+     "name": "The Warrens: an outlaw who has had enough",
+     "world": "16d72:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -3213,
+       -954,
+       -536
+      ],
+      "reach": 350,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       -3213,
+       -954,
+       -536.4
+      ]
+     ],
+     "bases": [
+      "d67dfe:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "outlaws-gone",
+     "turns": [
+      236
+     ]
+    },
+    {
+     "id": "tower-marauders",
+     "name": "The Guard Tower: marauders",
+     "world": "16df4:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1399,
+       -547,
+       64
+      ],
+      "reach": 700,
+      "apart": 150
+     },
+     "points": [
+      [
+       -951,
+       -419,
+       64.9
+      ],
+      [
+       -1591,
+       -419,
+       65.5
+      ],
+      [
+       -1271,
+       -355,
+       64.0
+      ]
+     ],
+     "bases": [
+      "39d0b:Skyrim.esm",
+      "3de5e:Skyrim.esm",
+      "37c33:Skyrim.esm"
+     ],
+     "tells": "tower-clear",
+     "names": [
+      "Bandit Marauder",
+      "Bandit Marauder",
+      "Bandit Marauder"
+     ]
+    },
+    {
+     "id": "blacksmith",
+     "name": "The Guard Tower: the blacksmith",
+     "world": "16df4:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1287,
+       -1001,
+       64
+      ],
+      "reach": 350,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       -1287,
+       -1001,
+       64.0
+      ]
+     ],
+     "bases": [
+      "bbccc1:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "smith-freed",
+     "turns": [
+      297
+     ]
+    },
+    {
+     "id": "siora",
+     "name": "The Hall of the Dead: Siora",
+     "world": "23fd4:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       2958,
+       1738,
+       306
+      ],
+      "reach": 350,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       2958,
+       1738,
+       306.4
+      ]
+     ],
+     "bases": [
+      "807a55:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "siora-gone",
+     "turns": [
+      285
+     ]
+    },
+    {
+     "id": "defector",
+     "name": "The smelter overseer's house: a defector",
+     "world": "16df5:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1908,
+       -371,
+       64
+      ],
+      "reach": 200,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       -1908,
+       -371,
+       64.0
+      ]
+     ],
+     "bases": [
+      "d89b4f:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "foragers-gone",
+     "turns": [
+      184
+     ]
+    },
+    {
+     "id": "uneasy-sellsword",
+     "name": "Arnleif and Sons: a sellsword who has had enough",
+     "world": "16dff:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       366,
+       1541,
+       -62
+      ],
+      "reach": 200,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       366,
+       1541,
+       -62.4
+      ]
+     ],
+     "bases": [
+      "cf63a7:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "until": "mercs-gone",
+     "turns": [
+      199
+     ]
+    },
+    {
+     "id": "knows-tavern",
+     "name": "Arnleif and Sons: who knows the tavern",
+     "world": "16dff:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       527,
+       2263,
+       0
+      ],
+      "reach": 300,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       527,
+       2263,
+       0.3
+      ]
+     ],
+     "bases": [
+      "ac9d3d:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      219
+     ]
+    },
+    {
+     "id": "trading-house",
+     "name": "Arnleif and Sons: those who hide there",
+     "world": "16dff:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -224,
+       2253,
+       0
+      ],
+      "reach": 350,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       -224,
+       2253,
+       0.0
+      ],
+      [
+       -352,
+       2445,
+       0.0
+      ]
+     ],
+     "bases": [
+      "69a868:Thornswood-Content.esp",
+      "cd95e0:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      152,
+      151
+     ]
+    },
+    {
+     "id": "knows-temple",
+     "name": "Ogmund's house: who knows the temple",
+     "world": "16dfc:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       1685,
+       -410,
+       0
+      ],
+      "reach": 250,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       1685,
+       -410,
+       0.1
+      ]
+     ],
+     "bases": [
+      "c68fff:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      180
+     ]
+    },
+    {
+     "id": "knows-house",
+     "name": "Endon's house: who knows the empty house",
+     "world": "16dfd:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       1968,
+       927,
+       0
+      ],
+      "reach": 250,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       1968,
+       927,
+       -0.0
+      ]
+     ],
+     "bases": [
+      "7b59c7:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      168
+     ]
+    },
+    {
+     "id": "endons",
+     "name": "Endon's house: the rest of them",
+     "world": "16dfd:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       2216,
+       55,
+       1
+      ],
+      "reach": 450,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       2216,
+       55,
+       1.9
+      ],
+      [
+       1832,
+       -9,
+       64.0
+      ],
+      [
+       2152,
+       183,
+       0.8
+      ]
+     ],
+     "bases": [
+      "8021a4:Thornswood-Content.esp",
+      "ac9d3d:Thornswood-Content.esp",
+      "d960b4:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      176,
+      126,
+      170
+     ]
+    },
+    {
+     "id": "knows-mine",
+     "name": "The Hag's Cure: who knows the mine",
+     "world": "16df6:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       187,
+       1011,
+       -111
+      ],
+      "reach": 350,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       187,
+       1011,
+       -111.8
+      ]
+     ],
+     "bases": [
+      "873c15:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      186
+     ]
+    },
+    {
+     "id": "cure",
+     "name": "The Hag's Cure: those who hide there",
+     "world": "16df6:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       955,
+       690,
+       64
+      ],
+      "reach": 300,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       955,
+       690,
+       64.2
+      ]
+     ],
+     "bases": [
+      "aa4286:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      293
+     ]
+    },
+    {
+     "id": "nepos",
+     "name": "Nepos's house: those who serve on",
+     "world": "16dfb:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1821,
+       500,
+       147
+      ],
+      "reach": 600,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       -1821,
+       500,
+       147.9
+      ],
+      [
+       -1949,
+       564,
+       144.1
+      ],
+      [
+       -1885,
+       -12,
+       64.0
+      ],
+      [
+       -2269,
+       628,
+       142.6
+      ]
+     ],
+     "bases": [
+      "873c15:Thornswood-Content.esp",
+      "cd95e0:Thornswood-Content.esp",
+      "aa4286:Thornswood-Content.esp",
+      "79edbb:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      180,
+      172,
+      170,
+      155
+     ]
+    },
+    {
+     "id": "talos",
+     "name": "The Shrine of Talos: those who pray",
+     "world": "16df7:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       985,
+       -503,
+       66
+      ],
+      "reach": 600,
+      "apart": 130,
+      "first": true
+     },
+     "points": [
+      [
+       985,
+       -503,
+       66.5
+      ],
+      [
+       1433,
+       -247,
+       70.4
+      ],
+      [
+       1113,
+       -567,
+       65.7
+      ],
+      [
+       793,
+       9,
+       66.5
+      ],
+      [
+       1113,
+       -823,
+       105.6
+      ]
+     ],
+     "bases": [
+      "69a868:Thornswood-Content.esp",
+      "aa4286:Thornswood-Content.esp",
+      "c68fff:Thornswood-Content.esp",
+      "8021a4:Thornswood-Content.esp",
+      "ac9d3d:Thornswood-Content.esp"
+     ],
+     "people": true,
+     "turns": [
+      42,
+      273,
+      19,
+      120,
+      11
+     ]
+    }
+   ]
   },
   {
    "id": "held-riften",
@@ -8392,8 +17660,6 @@ const STAFF_DATA = {
     "buildings": [
      "1017e9:Skyrim.esm",
      "104ba5:Skyrim.esm",
-     "109d6d:Riften Expansion.esp",
-     "14c095:Riften Expansion.esp",
      "16bce:Skyrim.esm",
      "16bcf:Skyrim.esm",
      "16bd0:Skyrim.esm",
@@ -8413,31 +17679,15 @@ const STAFF_DATA = {
      "16bde:Skyrim.esm",
      "16bdf:Skyrim.esm",
      "18be0:Skyrim.esm",
-     "1bc206:Riften Expansion.esp",
-     "1c64aa:Riften Expansion.esp",
-     "1c64ab:Riften Expansion.esp",
-     "1c64ac:Riften Expansion.esp",
-     "1cbc:JKs Skyrim.esp",
-     "1e9e2b:Riften Expansion.esp",
-     "23896:JKs Skyrim.esp",
-     "2389e:JKs Skyrim.esp",
-     "238d5:JKs Skyrim.esp",
-     "24174:Populated Cities Towns Villages Legendary.esp",
-     "2f1663:Riften Expansion.esp",
      "37cc6:Skyrim.esm",
-     "38e652:Riften Expansion.esp",
      "3b696:Skyrim.esm",
      "3b698:Skyrim.esm",
      "3b87d:Skyrim.esm",
      "422ac:Skyrim.esm",
      "45a1d:Skyrim.esm",
-     "4d18e:Riften Expansion.esp",
      "53081:Skyrim.esm",
      "78eda:Skyrim.esm",
-     "827:JK's Riften Outskirts.esp",
      "89d51:Skyrim.esm",
-     "8a04c:Riften Expansion.esp",
-     "8c0:JK's Riften Outskirts.esp",
      "98e6f:Skyrim.esm",
      "98e71:Skyrim.esm",
      "9933d:Skyrim.esm",
@@ -8449,21 +17699,14 @@ const STAFF_DATA = {
      "9e57a:Skyrim.esm",
      "9e580:Skyrim.esm",
      "a1bfd:Skyrim.esm",
-     "a37a0:Riften Expansion.esp",
      "a6d8e:Skyrim.esm",
      "a8b23:Skyrim.esm",
      "a8b24:Skyrim.esm",
-     "aac5:Riften Expansion.esp",
      "b7373:Skyrim.esm",
      "b8f39:Skyrim.esm",
-     "cc3f6:Riften Expansion.esp",
      "cc527:Skyrim.esm",
      "cc530:Skyrim.esm",
      "cc531:Skyrim.esm",
-     "cc616:Riften Expansion.esp",
-     "e5dd9:Riften Expansion.esp",
-     "e6114:Riften Expansion.esp",
-     "e6a:JKs Skyrim.esp",
      "f9046:Skyrim.esm",
      "gate:riften-main"
     ],
@@ -8619,15 +17862,6 @@ const STAFF_DATA = {
      "13a76:Skyrim.esm",
      "13a78:Skyrim.esm",
      "13a79:Skyrim.esm",
-     "1a07:JKs Skyrim.esp",
-     "1a43:JKs Skyrim.esp",
-     "1a75:JKs Skyrim.esp",
-     "23cd0:Populated Cities Towns Villages Legendary.esp",
-     "23de4:JKs Skyrim.esp",
-     "23de5:JKs Skyrim.esp",
-     "23df5:JKs Skyrim.esp",
-     "23dff:JKs Skyrim.esp",
-     "23f12:JKs Skyrim.esp",
      "3a183:Skyrim.esm",
      "3a184:Skyrim.esm",
      "ef324:Skyrim.esm",
@@ -8637,6 +17871,3551 @@ const STAFF_DATA = {
      "falkreath"
     ]
    }
+  },
+  {
+   "id": "falkreath-cleansing",
+   "name": "The Cleansing of Falkreath",
+   "about": "The Storyteller's Legend: the dead hold Falkreath again. Told once, so it only goes on by its own switch. Its enemies hold the forest, the streets, the graveyard, the Longhouse and the inn, and more of them come once somebody is seen in town. Its own people are dead.",
+   "leash": 1024,
+   "tier": 5,
+   "takes": true,
+   "apart": true,
+   "gold": [
+    1,
+    100
+   ],
+   "plague": true,
+   "quest": {
+    "least": 3,
+    "ticked": true,
+    "factions": [
+     "Vigilants of Stendarr",
+     "Dawnguard"
+    ],
+    "back": {
+     "after": "taken",
+     "until": "cleansed",
+     "hours": 24
+    }
+   },
+   "bodyMinutes": 5,
+   "town": {
+    "worlds": [
+     "5f8000:Thornswood-Content.esp",
+     "5fc000:Thornswood-Content.esp"
+    ],
+    "squares": {
+     "3c:Skyrim.esm": [
+      "-10,-23",
+      "-6,-21",
+      "-7,-21",
+      "-7,-22",
+      "-8,-21",
+      "-8,-22",
+      "-8,-23",
+      "-9,-21",
+      "-9,-22",
+      "-9,-23"
+     ]
+    }
+   },
+   "locks": {
+    "buildings": [
+     "13a71:Skyrim.esm",
+     "13a72:Skyrim.esm",
+     "13a73:Skyrim.esm",
+     "13a76:Skyrim.esm",
+     "13a78:Skyrim.esm",
+     "13a79:Skyrim.esm",
+     "3a183:Skyrim.esm",
+     "3a184:Skyrim.esm",
+     "ef324:Skyrim.esm",
+     "ef325:Skyrim.esm"
+    ],
+    "holds": [
+     "falkreath"
+    ]
+   },
+   "forGood": {
+    "ends": "over",
+    "words": [
+     "The dead hold Falkreath, and a plague with them. The one who raised them is still inside.",
+     "If your character dies here before the town is free, they rise as one of the dead. When it is over they are gone for good. Nobody wakes them at a temple, and they cannot be played in Skyrim again.",
+     "Do you go in?"
+    ],
+    "doors": [
+     "17638:Skyrim.esm",
+     "1775f:Skyrim.esm",
+     "17762:Skyrim.esm",
+     "17764:Skyrim.esm",
+     "17766:Skyrim.esm",
+     "17768:Skyrim.esm",
+     "1776a:Skyrim.esm",
+     "1776e:Skyrim.esm",
+     "3ef17:Skyrim.esm",
+     "aed50:Skyrim.esm",
+     "ef443:Skyrim.esm",
+     "ef444:Skyrim.esm",
+     "d26e4a:Thornswood-Content.esp",
+     "80877d:Thornswood-Content.esp"
+    ],
+    "outside": {
+     "world": "3c:Skyrim.esm",
+     "pos": [
+      -19320,
+      -84258,
+      -40
+     ],
+     "turn": 90
+    },
+    "rise": {
+     "room": "5fc000:Thornswood-Content.esp",
+     "stand": {
+      "pos": [
+       -97,
+       -230,
+       -216
+      ],
+      "turn": 90
+     },
+     "leader": "hall-tansing",
+     "exits": [
+      "5fc002:Thornswood-Content.esp",
+      "5fc07b:Thornswood-Content.esp"
+     ],
+     "words": [
+      "You rise as one of the dead, and the one who raised you keeps you close until he falls. You cannot run, you cannot hurt the dead, and what heals the living burns you.",
+      "When this is over, you are gone for good."
+     ]
+    }
+   },
+   "groups": [
+    {
+     "id": "forest-chasers",
+     "name": "The forest: what chases the two women",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -38400,
+       -90860,
+       -3230
+      ],
+      "reach": 420,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -38400,
+       -91180,
+       -3198.7
+      ],
+      [
+       -38144,
+       -91180,
+       -3134.6
+      ],
+      [
+       -38144,
+       -90796,
+       -3177.1
+      ],
+      [
+       -38272,
+       -90476,
+       -3190.9
+      ]
+     ],
+     "bases": [
+      "2d1de:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm",
+      "2d1fd:Skyrim.esm"
+     ],
+     "tells": "women-safe",
+     "until": "cleansed"
+    },
+    {
+     "id": "forest-patrol-1",
+     "name": "The forest: a patrol, west",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -41500,
+       -87000,
+       -3846
+      ],
+      "reach": 450,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -41820,
+       -87192,
+       -3835.2
+      ],
+      [
+       -41564,
+       -86936,
+       -3846.8
+      ],
+      [
+       -41372,
+       -86616,
+       -3859.7
+      ]
+     ],
+     "bases": [
+      "2d1de:Skyrim.esm",
+      "2d1fc:Skyrim.esm",
+      "5593b:Skyrim.esm"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "forest-patrol-2",
+     "name": "The forest: a patrol, east",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -25400,
+       -83500,
+       -2369
+      ],
+      "reach": 450,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -25464,
+       -83884,
+       -2455.5
+      ],
+      [
+       -25656,
+       -83500,
+       -2414.2
+      ],
+      [
+       -25144,
+       -83436,
+       -2317.4
+      ]
+     ],
+     "bases": [
+      "2d1e0:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "1fe8b:Skyrim.esm"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "forest-patrol-3",
+     "name": "The forest: a patrol, south",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -28900,
+       -94000,
+       -85
+      ],
+      "reach": 450,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -28708,
+       -93808,
+       -151.4
+      ],
+      [
+       -29220,
+       -93808,
+       -57.4
+      ],
+      [
+       -28708,
+       -94192,
+       -107.3
+      ]
+     ],
+     "bases": [
+      "2d1fc:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "1ff2a:Skyrim.esm"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "forest-camp-1",
+     "name": "The forest: necromancers at an empty camp",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -43050,
+       -90420,
+       -1924
+      ],
+      "reach": 420,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -42666,
+       -90292,
+       -1927.9
+      ],
+      [
+       -42794,
+       -90740,
+       -1890.9
+      ],
+      [
+       -43178,
+       -90228,
+       -1954.4
+      ]
+     ],
+     "bases": [
+      "551b0:Skyrim.esm",
+      "551bb:Skyrim.esm",
+      "2d1e0:Skyrim.esm"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "forest-camp-2",
+     "name": "The forest: cultists at an empty camp",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -34500,
+       -94000,
+       -329
+      ],
+      "reach": 420,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -34116,
+       -94064,
+       -334.3
+      ],
+      [
+       -34564,
+       -93872,
+       -313.0
+      ],
+      [
+       -34244,
+       -93744,
+       -294.5
+      ]
+     ],
+     "bases": [
+      "64a45:Skyrim.esm",
+      "64a44:Skyrim.esm",
+      "64a4a:Skyrim.esm"
+     ],
+     "names": [
+      "Cultist of Peryite",
+      "Cultist of Peryite",
+      "Cultist of Peryite"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "forest-camp-3",
+     "name": "The forest: ghosts at an empty camp",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -24000,
+       -89800,
+       -523
+      ],
+      "reach": 420,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -24000,
+       -89608,
+       -526.7
+      ],
+      [
+       -23872,
+       -89480,
+       -525.1
+      ]
+     ],
+     "bases": [
+      "b1f96:Skyrim.esm",
+      "b1f9a:Skyrim.esm"
+     ],
+     "names": [
+      "Ghost",
+      "Ghost"
+     ],
+     "body": "spirit",
+     "until": "cleansed"
+    },
+    {
+     "id": "forest-wolves",
+     "name": "The forest: sick wolves",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -38700,
+       -97500,
+       -193
+      ],
+      "reach": 450,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -38636,
+       -97436,
+       -194.3
+      ],
+      [
+       -38956,
+       -97628,
+       -165.5
+      ],
+      [
+       -39020,
+       -97244,
+       -206.6
+      ]
+     ],
+     "bases": [
+      "23abe:Skyrim.esm",
+      "23abe:Skyrim.esm",
+      "23abe:Skyrim.esm"
+     ],
+     "names": [
+      "Infected Wolf",
+      "Infected Wolf",
+      "Infected Wolf"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "forest-bear",
+     "name": "The forest: a sick bear",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -31000,
+       -94700,
+       3
+      ],
+      "reach": 450,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -31256,
+       -94764,
+       17.0
+      ]
+     ],
+     "bases": [
+      "23a8a:Skyrim.esm"
+     ],
+     "names": [
+      "Infected Bear"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "forest-wraiths",
+     "name": "The forest: ice wraiths on the slope",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -35900,
+       -78600,
+       -1620
+      ],
+      "reach": 450,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -36220,
+       -78792,
+       -1606.4
+      ],
+      [
+       -36092,
+       -78472,
+       -1574.5
+      ]
+     ],
+     "bases": [
+      "23ab3:Skyrim.esm",
+      "23ab3:Skyrim.esm"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "perimeter-east",
+     "name": "The edge of town, east",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -27700,
+       -86750,
+       -3040
+      ],
+      "reach": 600,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -27828,
+       -87198,
+       -3021.6
+      ],
+      [
+       -27380,
+       -86878,
+       -2995.9
+      ]
+     ],
+     "bases": [
+      "2d1de:Skyrim.esm",
+      "2d1fd:Skyrim.esm"
+     ],
+     "watch": true,
+     "leash": 768,
+     "until": "cleansed"
+    },
+    {
+     "id": "perimeter-north",
+     "name": "The edge of town, north",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -32400,
+       -83600,
+       -3150
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -32144,
+       -84048,
+       -3303.2
+      ],
+      [
+       -32656,
+       -83216,
+       -3091.5
+      ]
+     ],
+     "bases": [
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ],
+     "watch": true,
+     "leash": 768,
+     "until": "cleansed"
+    },
+    {
+     "id": "road-overlord",
+     "name": "The road into town: an overlord",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -35000,
+       -89850,
+       -3020
+      ],
+      "reach": 480,
+      "apart": 160,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -35000,
+       -89850,
+       -2979.1
+      ]
+     ],
+     "bases": [
+      "ddd59:Skyrim.esm"
+     ],
+     "names": [
+      "Draugr Overlord"
+     ],
+     "watch": true,
+     "leash": 768,
+     "tells": "road-dead"
+    },
+    {
+     "id": "streets-west",
+     "name": "The streets, west",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -32700,
+       -88500,
+       -3111
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -32636,
+       -88564,
+       -3131.2
+      ],
+      [
+       -33148,
+       -88884,
+       -3092.9
+      ],
+      [
+       -32124,
+       -88116,
+       -3143.9
+      ],
+      [
+       -33212,
+       -88436,
+       -3130.7
+      ],
+      [
+       -32828,
+       -88628,
+       -3126.0
+      ]
+     ],
+     "bases": [
+      "1fe8b:Skyrim.esm",
+      "38922:Skyrim.esm",
+      "150ae:Dawnguard.esm",
+      "71aa:Dawnguard.esm",
+      "2d1fc:Skyrim.esm"
+     ],
+     "watch": true,
+     "leash": 768,
+     "tells": "west-clear",
+     "until": "cleansed"
+    },
+    {
+     "id": "streets-east",
+     "name": "The streets, east",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -30300,
+       -86700,
+       -3111
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -29916,
+       -86892,
+       -3070.0
+      ],
+      [
+       -30044,
+       -86060,
+       -3101.6
+      ],
+      [
+       -30684,
+       -86764,
+       -3126.8
+      ],
+      [
+       -30556,
+       -86252,
+       -3119.0
+      ],
+      [
+       -30748,
+       -86572,
+       -3125.5
+      ]
+     ],
+     "bases": [
+      "1ff2a:Skyrim.esm",
+      "387c7:Skyrim.esm",
+      "150ae:Dawnguard.esm",
+      "71aa:Dawnguard.esm",
+      "2d1fd:Skyrim.esm"
+     ],
+     "watch": true,
+     "leash": 768,
+     "tells": "east-clear",
+     "until": "cleansed"
+    },
+    {
+     "id": "graveyard-overlord",
+     "name": "The graveyard: an overlord",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -34569,
+       -85447
+      ],
+      "reach": 650,
+      "apart": 160,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -34569,
+       -85383,
+       -3472.9
+      ]
+     ],
+     "bases": [
+      "ddd5a:Skyrim.esm"
+     ],
+     "names": [
+      "Draugr Overlord"
+     ],
+     "watch": true,
+     "leash": 768,
+     "tells": "grave-dead"
+    },
+    {
+     "id": "graveyard-ghosts",
+     "name": "The graveyard: ghosts",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -34569,
+       -85447
+      ],
+      "reach": 650,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -35017,
+       -85767,
+       -3415.8
+      ],
+      [
+       -34633,
+       -85127,
+       -3472.6
+      ]
+     ],
+     "bases": [
+      "b1f96:Skyrim.esm",
+      "b1f97:Skyrim.esm"
+     ],
+     "names": [
+      "Ghost",
+      "Ghost"
+     ],
+     "body": "spirit",
+     "watch": true,
+     "leash": 768,
+     "until": "cleansed"
+    },
+    {
+     "id": "graveyard-wisps",
+     "name": "The graveyard: wisps",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -35500,
+       -85500
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -35628,
+       -85180,
+       -3460.3
+      ],
+      [
+       -35756,
+       -85564,
+       -3445.6
+      ],
+      [
+       -35820,
+       -85052,
+       -3479.5
+      ]
+     ],
+     "bases": [
+      "f1181:Skyrim.esm",
+      "f1181:Skyrim.esm",
+      "f1181:Skyrim.esm"
+     ],
+     "watch": true,
+     "leash": 768,
+     "until": "cleansed"
+    },
+    {
+     "id": "longhouse-overlord",
+     "name": "The Jarl's Longhouse: an overlord",
+     "world": "13a79:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -632,
+       114,
+       0
+      ],
+      "reach": 700,
+      "apart": 140,
+      "first": true
+     },
+     "points": [
+      [
+       -696,
+       114,
+       0.0
+      ]
+     ],
+     "bases": [
+      "ddd5a:Skyrim.esm"
+     ],
+     "names": [
+      "Draugr Overlord"
+     ],
+     "watch": true,
+     "leash": 768,
+     "tells": "longhouse-dead"
+    },
+    {
+     "id": "inn-cultists",
+     "name": "Dead Man's Drink: cultists and a warlock",
+     "world": "3a184:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       1134,
+       -260,
+       0
+      ],
+      "reach": 600,
+      "apart": 140
+     },
+     "points": [
+      [
+       686,
+       -68,
+       0.2
+      ],
+      [
+       686,
+       124,
+       0.2
+      ],
+      [
+       686,
+       -260,
+       0.0
+      ]
+     ],
+     "bases": [
+      "64a49:Skyrim.esm",
+      "64a45:Skyrim.esm",
+      "551b8:Skyrim.esm"
+     ],
+     "names": [
+      "Cultist of Peryite",
+      "Cultist of Peryite",
+      ""
+     ],
+     "watch": true,
+     "leash": 768,
+     "tells": "inn-clear",
+     "until": "cleansed"
+    },
+    {
+     "id": "hall-tansing",
+     "name": "The Hall of the Dead: Tansing",
+     "world": "5fc000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       160,
+       -300,
+       -216
+      ],
+      "reach": 700,
+      "apart": 140,
+      "first": true
+     },
+     "points": [
+      [
+       160,
+       -236,
+       -216.1
+      ]
+     ],
+     "bases": [
+      "e1040:Skyrim.esm"
+     ],
+     "names": [
+      "Arch-necromancer Tansing"
+     ],
+     "hides": [
+      1055,
+      -486,
+      -216
+     ],
+     "weaker": {
+      "of": [
+       "road-overlord",
+       "graveyard-overlord",
+       "longhouse-overlord"
+      ],
+      "each": 0.2
+     },
+     "tells": "tansing-dead"
+    },
+    {
+     "id": "hall-shades",
+     "name": "The Hall of the Dead: shades",
+     "world": "5fc000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -97,
+       -230,
+       -216
+      ],
+      "reach": 900,
+      "apart": 140
+     },
+     "points": [
+      [
+       -737,
+       -230,
+       -216.1
+      ],
+      [
+       -225,
+       -294,
+       -216.1
+      ]
+     ],
+     "bases": [
+      "9cb62:Skyrim.esm",
+      "9cb63:Skyrim.esm"
+     ],
+     "names": [
+      "Shade",
+      "Shade"
+     ],
+     "body": "spirit",
+     "until": "cleansed"
+    },
+    {
+     "id": "hall-dead",
+     "name": "The Hall of the Dead: the dead he raised",
+     "world": "5fc000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -97,
+       -230,
+       -216
+      ],
+      "reach": 900,
+      "apart": 140
+     },
+     "points": [
+      [
+       415,
+       -294,
+       -216.1
+      ],
+      [
+       -545,
+       -230,
+       -216.1
+      ],
+      [
+       -33,
+       -102,
+       -216.1
+      ],
+      [
+       -97,
+       -422,
+       -224.0
+      ]
+     ],
+     "bases": [
+      "5593b:Skyrim.esm",
+      "38922:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "catacombs-ghosts",
+     "name": "The Catacombs: ghosts",
+     "world": "5f8000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -91,
+       -1919,
+       -222
+      ],
+      "reach": 1000,
+      "apart": 140
+     },
+     "points": [
+      [
+       -667,
+       -2559,
+       -222.5
+      ],
+      [
+       485,
+       -2687,
+       -212.8
+      ],
+      [
+       -91,
+       -2495,
+       -220.1
+      ]
+     ],
+     "bases": [
+      "b1f96:Skyrim.esm",
+      "b1f97:Skyrim.esm",
+      "b1f9a:Skyrim.esm"
+     ],
+     "names": [
+      "Ghost",
+      "Ghost",
+      "Ghost"
+     ],
+     "body": "spirit",
+     "until": "cleansed"
+    },
+    {
+     "id": "catacombs-bonemen",
+     "name": "The Catacombs: bonemen",
+     "world": "5f8000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -91,
+       -1919,
+       -222
+      ],
+      "reach": 1000,
+      "apart": 140
+     },
+     "points": [
+      [
+       -91,
+       -1279,
+       -217.0
+      ],
+      [
+       677,
+       -1855,
+       -220.0
+      ]
+     ],
+     "bases": [
+      "150ae:Dawnguard.esm",
+      "71aa:Dawnguard.esm"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "catacombs-avatar",
+     "name": "The Catacombs: the Avatar of Peryite",
+     "world": "5f8000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -91,
+       -4415,
+       -475
+      ],
+      "reach": 1100,
+      "apart": 140,
+      "first": true
+     },
+     "points": [
+      [
+       -91,
+       -4415,
+       -475.5
+      ]
+     ],
+     "bases": [
+      "64a9f:Skyrim.esm"
+     ],
+     "names": [
+      "Avatar of Peryite"
+     ],
+     "tells": "avatar-dead"
+    },
+    {
+     "id": "temple-master",
+     "name": "The temple: the Vampire Master",
+     "world": "13a71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1500,
+       -160,
+       0
+      ],
+      "reach": 700,
+      "apart": 100,
+      "first": true
+     },
+     "points": [
+      [
+       -1628,
+       -160,
+       6.2
+      ]
+     ],
+     "bases": [
+      "75020d:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Vampire Master"
+     ],
+     "people": true,
+     "until": "master-answered",
+     "turns": [
+      208
+     ]
+    },
+    {
+     "id": "temple-vampires",
+     "name": "Outside the temple: vampires",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -34594,
+       -84340
+      ],
+      "reach": 600,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -34402,
+       -84724,
+       -3478.3
+      ],
+      [
+       -34146,
+       -84532,
+       -3474.3
+      ],
+      [
+       -34082,
+       -84276,
+       -3457.5
+      ],
+      [
+       -34594,
+       -84916,
+       -3477.3
+      ],
+      [
+       -34210,
+       -84788,
+       -3486.8
+      ]
+     ],
+     "bases": [
+      "2e1fc:Skyrim.esm",
+      "17701:Dawnguard.esm",
+      "17700:Dawnguard.esm",
+      "17f85:Dawnguard.esm",
+      "2e1e1:Skyrim.esm"
+     ],
+     "watch": true,
+     "leash": 768,
+     "clean": true,
+     "until": "vampires-out"
+    },
+    {
+     "id": "alarm-west",
+     "name": "Once somebody is seen: skeletons, west",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -33900,
+       -89150,
+       -3055
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -34284,
+       -88958,
+       -3020.3
+      ],
+      [
+       -34348,
+       -89534,
+       -3022.3
+      ],
+      [
+       -33388,
+       -89086,
+       -3082.6
+      ],
+      [
+       -33580,
+       -89086,
+       -3073.4
+      ]
+     ],
+     "bases": [
+      "2d1de:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm",
+      "2d1fd:Skyrim.esm"
+     ],
+     "when": "alarm",
+     "watch": true,
+     "leash": 768,
+     "until": "cleansed"
+    },
+    {
+     "id": "alarm-east",
+     "name": "Once somebody is seen: bonemen and draugr, east",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -29400,
+       -87000,
+       -3000
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -29656,
+       -87384,
+       -3042.5
+      ],
+      [
+       -30040,
+       -86744,
+       -3073.0
+      ],
+      [
+       -29848,
+       -87448,
+       -3049.2
+      ],
+      [
+       -29656,
+       -86936,
+       -3063.2
+      ]
+     ],
+     "bases": [
+      "150ae:Dawnguard.esm",
+      "71aa:Dawnguard.esm",
+      "1fe8b:Skyrim.esm",
+      "1ff2a:Skyrim.esm"
+     ],
+     "when": "alarm",
+     "watch": true,
+     "leash": 768,
+     "until": "cleansed"
+    },
+    {
+     "id": "road-guards",
+     "name": "The road into town: those with the overlord",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -35000,
+       -89850,
+       -3020
+      ],
+      "reach": 480,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -35320,
+       -89914,
+       -2960.4
+      ],
+      [
+       -34744,
+       -89850,
+       -2990.9
+      ],
+      [
+       -34936,
+       -90042,
+       -2970.5
+      ],
+      [
+       -34808,
+       -90234,
+       -2963.1
+      ]
+     ],
+     "bases": [
+      "5593b:Skyrim.esm",
+      "22400:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "2d1e0:Skyrim.esm"
+     ],
+     "until": "cleansed",
+     "watch": true,
+     "leash": 768
+    },
+    {
+     "id": "graveyard-guards",
+     "name": "The graveyard: those with the overlord",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -34569,
+       -85447
+      ],
+      "reach": 650,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -34057,
+       -85127,
+       -3492.8
+      ],
+      [
+       -34825,
+       -85831,
+       -3426.3
+      ],
+      [
+       -33929,
+       -85447,
+       -3484.4
+      ],
+      [
+       -34185,
+       -85255,
+       -3497.5
+      ]
+     ],
+     "bases": [
+      "1fe8b:Skyrim.esm",
+      "22400:Skyrim.esm",
+      "150ae:Dawnguard.esm",
+      "71aa:Dawnguard.esm"
+     ],
+     "until": "cleansed",
+     "watch": true,
+     "leash": 768
+    },
+    {
+     "id": "longhouse-guards",
+     "name": "The Jarl's Longhouse: those with the overlord",
+     "world": "13a79:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -632,
+       114,
+       0
+      ],
+      "reach": 700,
+      "apart": 140
+     },
+     "points": [
+      [
+       -376,
+       -206,
+       0.0
+      ],
+      [
+       -760,
+       -14,
+       0.0
+      ],
+      [
+       -184,
+       50,
+       13.3
+      ]
+     ],
+     "bases": [
+      "5593b:Skyrim.esm",
+      "1ff2a:Skyrim.esm",
+      "38922:Skyrim.esm"
+     ],
+     "until": "cleansed",
+     "watch": true,
+     "leash": 768
+    },
+    {
+     "id": "hall-necromancers",
+     "name": "The Hall of the Dead: his necromancers",
+     "world": "5fc000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       160,
+       -300,
+       -216
+      ],
+      "reach": 700,
+      "apart": 140
+     },
+     "points": [
+      [
+       224,
+       -108,
+       -216.1
+      ],
+      [
+       -160,
+       20,
+       -216.1
+      ]
+     ],
+     "bases": [
+      "551bb:Skyrim.esm",
+      "551b8:Skyrim.esm"
+     ],
+     "until": "cleansed"
+    },
+    {
+     "id": "catacombs-cultists",
+     "name": "The Catacombs: Peryite's cultists",
+     "world": "5f8000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -91,
+       -4415,
+       -475
+      ],
+      "reach": 1100,
+      "apart": 140
+     },
+     "points": [
+      [
+       -155,
+       -4159,
+       -475.1
+      ],
+      [
+       37,
+       -3391,
+       -472.2
+      ],
+      [
+       485,
+       -3519,
+       -480.5
+      ],
+      [
+       -219,
+       -3519,
+       -466.9
+      ]
+     ],
+     "bases": [
+      "64a49:Skyrim.esm",
+      "64a45:Skyrim.esm",
+      "64a44:Skyrim.esm",
+      "64a4a:Skyrim.esm"
+     ],
+     "until": "cleansed",
+     "names": [
+      "Cultist of Peryite",
+      "Cultist of Peryite",
+      "Cultist of Peryite",
+      "Cultist of Peryite"
+     ]
+    },
+    {
+     "id": "jail-guard",
+     "name": "Falkreath's jail: a guard",
+     "world": "ef324:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       1300,
+       300,
+       1
+      ],
+      "reach": 600,
+      "apart": 120
+     },
+     "points": [
+      [
+       1620,
+       -20,
+       0.3
+      ]
+     ],
+     "bases": [
+      "1fe8b:Skyrim.esm"
+     ],
+     "tells": "jail-clear",
+     "until": "cleansed",
+     "watch": true,
+     "leash": 768
+    },
+    {
+     "id": "jail-more",
+     "name": "Falkreath's jail: more guards, once somebody is seen",
+     "world": "ef324:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       1300,
+       300,
+       1
+      ],
+      "reach": 600,
+      "apart": 110
+     },
+     "points": [
+      [
+       1108,
+       -212,
+       1.7
+      ],
+      [
+       1620,
+       108,
+       0.2
+      ]
+     ],
+     "bases": [
+      "551b0:Skyrim.esm",
+      "387c7:Skyrim.esm"
+     ],
+     "tells": "jail-more-clear",
+     "when": "alarm",
+     "until": "cleansed"
+    },
+    {
+     "id": "master-fights",
+     "name": "The temple: the Vampire Master, answered",
+     "world": "13a71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1500,
+       -160,
+       0
+      ],
+      "reach": 700,
+      "apart": 64,
+      "first": true
+     },
+     "points": [
+      [
+       -1628,
+       -96,
+       7.4
+      ]
+     ],
+     "bases": [
+      "2e519:Skyrim.esm"
+     ],
+     "names": [
+      "Vampire Master"
+     ],
+     "when": "master-stands",
+     "tells": "master-dead",
+     "clean": true
+    },
+    {
+     "id": "master-thrall",
+     "name": "The temple: his thrall",
+     "world": "13a71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1500,
+       -160,
+       0
+      ],
+      "reach": 700,
+      "apart": 64
+     },
+     "points": [
+      [
+       -1884,
+       -160,
+       -0.0
+      ]
+     ],
+     "bases": [
+      "17f86:Dawnguard.esm"
+     ],
+     "when": "master-fights",
+     "until": "cleansed",
+     "clean": true
+    },
+    {
+     "id": "woman",
+     "name": "The forest: a woman who got out",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -38160,
+       -91420,
+       -3180
+      ],
+      "reach": 260,
+      "apart": 110,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -38160,
+       -91420,
+       -3107.6
+      ]
+     ],
+     "bases": [
+      "c04b87:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Fleeing Woman"
+     ],
+     "people": true,
+     "until": "cleansed",
+     "turns": [
+      321
+     ]
+    },
+    {
+     "id": "sick-woman",
+     "name": "The forest: the other woman, who is sick",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -38160,
+       -91420,
+       -3180
+      ],
+      "reach": 300,
+      "apart": 110,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -38288,
+       -91420,
+       -3138.0
+      ]
+     ],
+     "bases": [
+      "b63745:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Pale Woman"
+     ],
+     "people": true,
+     "until": "cleansed",
+     "turns": [
+      330
+     ]
+    },
+    {
+     "id": "hunter",
+     "name": "The forest: a hunter",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -39800,
+       -88500,
+       -3700
+      ],
+      "reach": 400,
+      "apart": 110,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -39800,
+       -88500,
+       -3471.7
+      ]
+     ],
+     "bases": [
+      "b1ec11:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Wandering Hunter"
+     ],
+     "people": true,
+     "until": "hunter-joined",
+     "turns": [
+      152
+     ]
+    },
+    {
+     "id": "soldier",
+     "name": "The forest: a wounded soldier",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -36800,
+       -92500,
+       -1500
+      ],
+      "reach": 400,
+      "apart": 110,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -36928,
+       -92436,
+       -2693.4
+      ]
+     ],
+     "bases": [
+      "d3839d:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Wounded Soldier"
+     ],
+     "people": true,
+     "until": "soldier-healed",
+     "turns": [
+      314
+     ]
+    },
+    {
+     "id": "vigilant",
+     "name": "The forest: an old Vigilant of Stendarr",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -34000,
+       -92300,
+       -1300
+      ],
+      "reach": 400,
+      "apart": 110,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -34000,
+       -92236,
+       -2498.2
+      ]
+     ],
+     "bases": [
+      "bb2861:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Old Vigilant"
+     ],
+     "people": true,
+     "until": "vigilant-joined",
+     "turns": [
+      296
+     ]
+    },
+    {
+     "id": "hunter-fights",
+     "name": "Beside the party: the hunter",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -35900,
+       -90700,
+       -2900
+      ],
+      "reach": 300,
+      "apart": 150,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -35900,
+       -90700,
+       -2887.9
+      ]
+     ],
+     "bases": [
+      "79dde8:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Wandering Hunter"
+     ],
+     "helps": true,
+     "when": "hunter-joined",
+     "until": "cleansed"
+    },
+    {
+     "id": "soldier-fights",
+     "name": "Beside the party: the soldier",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -35900,
+       -90700,
+       -2900
+      ],
+      "reach": 300,
+      "apart": 150,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -36028,
+       -90828,
+       -2879.1
+      ]
+     ],
+     "bases": [
+      "a68724:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Kingdom Soldier"
+     ],
+     "helps": true,
+     "when": "soldier-healed",
+     "until": "cleansed"
+    },
+    {
+     "id": "vigilant-fights",
+     "name": "Beside the party: the Vigilant",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -35900,
+       -90700,
+       -2900
+      ],
+      "reach": 300,
+      "apart": 150,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -36028,
+       -90572,
+       -2918.1
+      ]
+     ],
+     "bases": [
+      "d4c43c:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Old Vigilant"
+     ],
+     "helps": true,
+     "when": "vigilant-joined",
+     "until": "cleansed"
+    },
+    {
+     "id": "armed-fights",
+     "name": "Beside the party: the mill hand",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -29700,
+       -87700,
+       -3050
+      ],
+      "reach": 300,
+      "apart": 150,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -29700,
+       -87700,
+       -3036.1
+      ]
+     ],
+     "bases": [
+      "6d72b4:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Falkreath Mill Hand"
+     ],
+     "helps": true,
+     "when": "armed-joined",
+     "until": "cleansed"
+    },
+    {
+     "id": "farm",
+     "name": "Falkreath: two people at the farm",
+     "world": "13a72:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -600,
+       -100,
+       0
+      ],
+      "reach": 700,
+      "apart": 110,
+      "first": true
+     },
+     "points": [
+      [
+       -664,
+       -36,
+       0.6
+      ],
+      [
+       -1112,
+       -36,
+       0.6
+      ]
+     ],
+     "bases": [
+      "a2cc52:Thornswood-Content.esp",
+      "98f839:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Falkreath Farmer",
+      "Falkreath Farmer"
+     ],
+     "people": true,
+     "until": "farm-safe",
+     "turns": [
+      223,
+      124
+     ]
+    },
+    {
+     "id": "inn",
+     "name": "Dead Man's Drink: a serving maid",
+     "world": "3a184:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -300,
+       100,
+       0
+      ],
+      "reach": 500,
+      "apart": 110,
+      "first": true
+     },
+     "points": [
+      [
+       -300,
+       164,
+       0.0
+      ]
+     ],
+     "bases": [
+      "c5edb8:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Falkreath Serving Maid"
+     ],
+     "people": true,
+     "until": "inn-safe",
+     "turns": [
+      122
+     ]
+    },
+    {
+     "id": "goods",
+     "name": "Gray Pine Goods: a sick trader",
+     "world": "13a76:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1300,
+       -72,
+       0
+      ],
+      "reach": 500,
+      "apart": 110,
+      "first": true
+     },
+     "points": [
+      [
+       -1300,
+       -8,
+       0.0
+      ]
+     ],
+     "bases": [
+      "b67f6b:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Sick Trader"
+     ],
+     "people": true,
+     "until": "goods-sent",
+     "turns": [
+      211
+     ]
+    },
+    {
+     "id": "jail",
+     "name": "Falkreath's jail: two sick prisoners",
+     "world": "ef324:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       1500,
+       380,
+       1
+      ],
+      "reach": 600,
+      "apart": 110,
+      "first": true
+     },
+     "points": [
+      [
+       1436,
+       444,
+       0.6
+      ],
+      [
+       1372,
+       124,
+       0.2
+      ]
+     ],
+     "bases": [
+      "8f4347:Thornswood-Content.esp",
+      "7d1864:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Sick Prisoner",
+      "Sick Prisoner"
+     ],
+     "people": true,
+     "until": "jail-sent",
+     "turns": [
+      102,
+      33
+     ]
+    },
+    {
+     "id": "woodcutter",
+     "name": "Grave Concoctions: a wounded woodcutter",
+     "world": "3a183:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -700,
+       -100,
+       0
+      ],
+      "reach": 500,
+      "apart": 110,
+      "first": true
+     },
+     "points": [
+      [
+       -700,
+       -36,
+       0.2
+      ]
+     ],
+     "bases": [
+      "bbc61c:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Wounded Woodcutter"
+     ],
+     "people": true,
+     "until": "wounded-safe",
+     "turns": [
+      211
+     ]
+    },
+    {
+     "id": "armed",
+     "name": "Lod's house: a mill hand with an axe",
+     "world": "13a73:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       1350,
+       -171,
+       240
+      ],
+      "reach": 500,
+      "apart": 110,
+      "first": true
+     },
+     "points": [
+      [
+       1350,
+       21,
+       240.2
+      ]
+     ],
+     "bases": [
+      "6c51a4:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Falkreath Mill Hand"
+     ],
+     "people": true,
+     "until": "armed-joined",
+     "turns": [
+      148
+     ]
+    },
+    {
+     "id": "clerk",
+     "name": "Dengeir's hall: the Jarl's clerk",
+     "world": "13a78:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       800,
+       1900,
+       0
+      ],
+      "reach": 500,
+      "apart": 110,
+      "first": true
+     },
+     "points": [
+      [
+       672,
+       2348,
+       0.0
+      ]
+     ],
+     "bases": [
+      "69b2f6:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Falkreath Clerk"
+     ],
+     "people": true,
+     "until": "clerk-safe",
+     "turns": [
+      141
+     ]
+    },
+    {
+     "id": "temple-goods",
+     "name": "The temple: the sick trader waits for the altar",
+     "world": "13a71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1900,
+       -200,
+       0
+      ],
+      "reach": 500,
+      "apart": 64,
+      "first": true
+     },
+     "points": [
+      [
+       -1836,
+       -200,
+       15.5
+      ]
+     ],
+     "bases": [
+      "b67f6b:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Sick Trader"
+     ],
+     "people": true,
+     "when": "goods-sent",
+     "until": "goods-cured",
+     "turns": [
+      139
+     ]
+    },
+    {
+     "id": "temple-jail",
+     "name": "The temple: the sick prisoners wait for the altar",
+     "world": "13a71:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -1900,
+       -200,
+       0
+      ],
+      "reach": 500,
+      "apart": 64,
+      "first": true
+     },
+     "points": [
+      [
+       -1900,
+       -72,
+       -0.0
+      ],
+      [
+       -1708,
+       -136,
+       23.2
+      ]
+     ],
+     "bases": [
+      "8f4347:Thornswood-Content.esp",
+      "7d1864:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Sick Prisoner",
+      "Sick Prisoner"
+     ],
+     "people": true,
+     "when": "jail-sent",
+     "until": "jail-cured",
+     "turns": [
+      145,
+      184
+     ]
+    }
+   ],
+   "props": [
+    {
+     "key": "camp-tent-1",
+     "base": "800e2:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -43050,
+      -90420,
+      -1921.9
+     ],
+     "turn": 200
+    },
+    {
+     "key": "camp-fire-1",
+     "base": "35f4b:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -42850,
+      -90560,
+      -1913.0
+     ],
+     "turn": 0
+    },
+    {
+     "key": "camp-bed-1",
+     "base": "94ac6:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -42700,
+      -90650,
+      -1894.7
+     ],
+     "turn": 60
+    },
+    {
+     "key": "camp-tent-2",
+     "base": "800dc:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -34500,
+      -94000,
+      -328.5
+     ],
+     "turn": 20
+    },
+    {
+     "key": "camp-fire-2",
+     "base": "35f4b:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -34330,
+      -93850,
+      -307.3
+     ],
+     "turn": 0
+    },
+    {
+     "key": "camp-bed-2",
+     "base": "94ac6:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -34250,
+      -93980,
+      -323.9
+     ],
+     "turn": 130
+    },
+    {
+     "key": "camp-tent-3",
+     "base": "800e2:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -24000,
+      -89800,
+      -523.2
+     ],
+     "turn": 290
+    },
+    {
+     "key": "camp-fire-3",
+     "base": "35f4b:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -23900,
+      -89620,
+      -524.3
+     ],
+     "turn": 0
+    },
+    {
+     "key": "camp-bed-3",
+     "base": "94ac6:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -24080,
+      -89560,
+      -528.9
+     ],
+     "turn": 210
+    },
+    {
+     "key": "plague-street-w",
+     "base": "bd6b8:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -32300,
+      -88700,
+      -3112.7
+     ],
+     "turn": 0,
+     "reach": 200,
+     "until": "cleansed"
+    },
+    {
+     "key": "plague-street-e",
+     "base": "bd6b8:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -30250,
+      -86400,
+      -3107.4
+     ],
+     "turn": 70,
+     "reach": 200,
+     "until": "cleansed"
+    },
+    {
+     "key": "plague-graves",
+     "base": "bd6b8:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -34900,
+      -85450,
+      -3446.1
+     ],
+     "turn": 140,
+     "reach": 200,
+     "until": "cleansed"
+    },
+    {
+     "key": "plague-road",
+     "base": "bd6b8:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -35200,
+      -90050,
+      -2957.8
+     ],
+     "turn": 210,
+     "reach": 200,
+     "until": "cleansed"
+    },
+    {
+     "key": "plague-longhouse",
+     "base": "bd6b8:Skyrim.esm",
+     "world": "3c:Skyrim.esm",
+     "beside": "17766:Skyrim.esm",
+     "pos": [
+      -29750,
+      -87150,
+      -3061.3
+     ],
+     "turn": 280,
+     "reach": 200,
+     "until": "cleansed"
+    },
+    {
+     "key": "plague-hall",
+     "base": "bd6b8:Skyrim.esm",
+     "world": "5fc000:Thornswood-Content.esp",
+     "beside": "5fc002:Thornswood-Content.esp",
+     "pos": [
+      -545,
+      -500,
+      -217
+     ],
+     "turn": 0,
+     "reach": 200,
+     "until": "cleansed"
+    },
+    {
+     "key": "plague-cata-1",
+     "base": "bd6b8:Skyrim.esm",
+     "world": "5f8000:Thornswood-Content.esp",
+     "beside": "5f819a:Thornswood-Content.esp",
+     "pos": [
+      200,
+      -2450,
+      -220
+     ],
+     "turn": 40,
+     "reach": 200,
+     "until": "cleansed"
+    },
+    {
+     "key": "plague-cata-2",
+     "base": "bd6b8:Skyrim.esm",
+     "world": "5f8000:Thornswood-Content.esp",
+     "beside": "5f819a:Thornswood-Content.esp",
+     "pos": [
+      -300,
+      -4050,
+      -472
+     ],
+     "turn": 100,
+     "reach": 200,
+     "until": "cleansed"
+    },
+    {
+     "key": "peryite-shrine",
+     "base": "959f86:Thornswood-Content.esp",
+     "world": "5f8000:Thornswood-Content.esp",
+     "beside": "5f8196:Thornswood-Content.esp",
+     "pos": [
+      -262,
+      -4990,
+      -472
+     ],
+     "turn": 90
+    }
+   ],
+   "sums": [
+    {
+     "tell": "way-known",
+     "of": [
+      "forest-way",
+      "crypt-way"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "helped",
+     "of": [
+      "hunter-joined",
+      "soldier-healed",
+      "vigilant-joined"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "inn-open",
+     "of": [
+      "inn-clear",
+      "cleansed"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "west-open",
+     "of": [
+      "west-clear",
+      "cleansed"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "east-open",
+     "of": [
+      "east-clear",
+      "cleansed"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "jail-open",
+     "of": [
+      "jail-clear",
+      "cleansed"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "jail-quiet",
+     "of": [
+      "jail-more-clear",
+      "cleansed"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "overlords-down",
+     "of": [
+      "road-dead",
+      "grave-dead",
+      "longhouse-dead"
+     ],
+     "least": 3
+    },
+    {
+     "tell": "bosses-down",
+     "of": [
+      "overlords-down",
+      "tansing-dead",
+      "avatar-dead"
+     ],
+     "least": 3
+    },
+    {
+     "tell": "master-stands",
+     "of": [
+      "master-fights",
+      "master-deal"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "master-answered",
+     "of": [
+      "master-fights",
+      "master-deal",
+      "master-recruited"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "master-settled",
+     "of": [
+      "master-dead",
+      "master-recruited"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "vampires-out",
+     "of": [
+      "master-deal",
+      "master-recruited",
+      "cleansed"
+     ],
+     "least": 1
+    },
+    {
+     "tell": "survivors-safe",
+     "of": [
+      "farm-safe",
+      "inn-safe",
+      "goods-cured",
+      "jail-cured",
+      "wounded-safe",
+      "armed-joined",
+      "clerk-safe"
+     ],
+     "least": 5
+    }
+   ],
+   "loot": {
+    "rooms": [
+     "13a71:Skyrim.esm",
+     "13a72:Skyrim.esm",
+     "13a73:Skyrim.esm",
+     "13a76:Skyrim.esm",
+     "13a78:Skyrim.esm",
+     "13a79:Skyrim.esm",
+     "3a183:Skyrim.esm",
+     "3a184:Skyrim.esm",
+     "ef324:Skyrim.esm",
+     "ef325:Skyrim.esm",
+     "5fc000:Thornswood-Content.esp",
+     "5f8000:Thornswood-Content.esp"
+    ],
+    "endChest": "9d1be:Skyrim.esm",
+    "lock": 75,
+    "when": "cleansed",
+    "tells": "won",
+    "shut": "The lock is rimed with something green, and it will not turn while Falkreath is sick.",
+    "more": {
+     "f4862:Skyrim.esm": {
+      "when": "longhouse-dead",
+      "shut": "The overlord in the Longhouse still watches the treasury."
+     },
+     "5fc0ca:Thornswood-Content.esp": {
+      "when": "tansing-dead",
+      "shut": "Cold runs up your arm, and the lid stays down. Tansing is not done with this."
+     },
+     "9d1cf:Skyrim.esm": {
+      "when": "master-settled",
+      "shut": "Whoever holds the temple has not finished with you."
+     }
+    },
+    "chests": {
+     "9d1be:Skyrim.esm": {
+      "theme": "general",
+      "end": [
+       500,
+       1000
+      ],
+      "gear": [
+       [
+        "Dawnguard Rune Axe"
+       ],
+       [
+        "Dawnguard Rune Hammer"
+       ],
+       [
+        "Dawnguard Heavy Armor of Peerless Health"
+       ],
+       [
+        "Dawnguard Armor of Peerless Stamina"
+       ]
+      ],
+      "unique": {
+       "desc": "4e4ee:Skyrim.esm",
+       "name": "Dawnbreaker",
+       "say": "Dawnbreaker, the sword of Meridia"
+      }
+     },
+     "f4862:Skyrim.esm": {
+      "theme": "barrow",
+      "end": [
+       500,
+       1000
+      ],
+      "gear": [
+       [
+        "Ebony Armor of Extreme Health",
+        "Ebony Armor of Regeneration"
+       ],
+       [
+        "Ebony War Axe of Winter",
+        "Ebony Sword of Winter"
+       ],
+       [
+        "nordic sword"
+       ]
+      ]
+     },
+     "5fc0ca:Thornswood-Content.esp": {
+      "theme": "warlock",
+      "end": [
+       500,
+       1000
+      ],
+      "gear": [
+       [
+        "Robes of Peerless Conjuration",
+        "Hooded Necromancer Robes"
+       ],
+       [
+        "Necromancer's Amulet"
+       ],
+       [
+        "Staff of Dread Zombies",
+        "Staff of Greater Reanimation"
+       ],
+       [
+        "Daedric Mace of Devouring",
+        "Ebony War Axe of the Vampire"
+       ]
+      ]
+     },
+     "9d1cf:Skyrim.esm": {
+      "theme": "general",
+      "end": [
+       500,
+       1000
+      ],
+      "gear": [
+       [
+        "Spell Tome: Bane of the Undead",
+        "Spell Tome: Grand Healing",
+        "Spell Tome: Guardian Circle",
+        "Spell Tome: Turn Greater Undead"
+       ],
+       [
+        "Amulet of Arkay"
+       ],
+       [
+        "Holy Ebony Sword",
+        "Holy Ebony War Axe"
+       ]
+      ]
+     }
+    },
+    "piles": {
+     "theme": "vampire",
+     "urn": [
+      10,
+      50
+     ],
+     "chest": [
+      50,
+      100
+     ],
+     "things": {
+      "chest": [
+       5,
+       7
+      ]
+     },
+     "common": [
+      "bone meal",
+      "skull",
+      "nordic sword",
+      "black robes",
+      "hooded black robes",
+      "vampire robes",
+      "Amulet of Arkay",
+      "iron ingot",
+      "steel ingot",
+      "corundum ingot",
+      "silver ingot",
+      "ebony ore",
+      "ale",
+      "leather",
+      "petty soul gem",
+      "greater soul gem"
+     ]
+    }
+   }
+  },
+  {
+   "id": "falkreath-lich-king",
+   "name": "The Lich-King of Falkreath",
+   "about": "What the Cleansing of Falkreath leaves when somebody takes Peryite's offer: they are a Lich and hold the town with what is left of the dead. It is on until somebody beats them. Only the story of the cleansing starts it.",
+   "leash": 1024,
+   "tier": 5,
+   "takes": true,
+   "apart": true,
+   "gold": [
+    1,
+    100
+   ],
+   "plague": true,
+   "bodyMinutes": 5,
+   "town": {
+    "worlds": [
+     "5f8000:Thornswood-Content.esp",
+     "5fc000:Thornswood-Content.esp"
+    ],
+    "squares": {
+     "3c:Skyrim.esm": [
+      "-10,-23",
+      "-6,-21",
+      "-7,-21",
+      "-7,-22",
+      "-8,-21",
+      "-8,-22",
+      "-8,-23",
+      "-9,-21",
+      "-9,-22",
+      "-9,-23"
+     ]
+    }
+   },
+   "locks": {
+    "buildings": [
+     "13a71:Skyrim.esm",
+     "13a72:Skyrim.esm",
+     "13a73:Skyrim.esm",
+     "13a76:Skyrim.esm",
+     "13a78:Skyrim.esm",
+     "13a79:Skyrim.esm",
+     "3a183:Skyrim.esm",
+     "3a184:Skyrim.esm",
+     "ef324:Skyrim.esm",
+     "ef325:Skyrim.esm"
+    ],
+    "holds": [
+     "falkreath"
+    ]
+   },
+   "quest": {
+    "least": 3,
+    "ticked": true,
+    "factions": [
+     "Vigilants of Stendarr",
+     "Dawnguard"
+    ]
+   },
+   "lich": {
+    "tells": "lich-beaten",
+    "skin": 10467488,
+    "words": [
+     "Peryite keeps his word. Your heart stops, and you do not fall.",
+     "You are a Lich, and Falkreath is yours. The dead here leave you and your party be, and the plague does not touch you.",
+     "What heals the living burns you, and so does everything holy. You can cast what the dead can.",
+     "It lasts until somebody kills you. Then you live again, as you were, and Falkreath is free."
+    ],
+    "spells": [
+     "Blizzard",
+     "Dead Thrall",
+     "Dread Zombie",
+     "Frost Thrall",
+     "Icy Spear",
+     "Invisibility",
+     "Raise Zombie",
+     "Wall of Frost"
+    ],
+    "adds": {
+     "health": 300,
+     "magicka": 400
+    }
+   },
+   "groups": [
+    {
+     "id": "forest-patrol-1",
+     "name": "The forest: a patrol, west",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -41500,
+       -87000,
+       -3846
+      ],
+      "reach": 450,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -41820,
+       -87192,
+       -3835.2
+      ],
+      [
+       -41564,
+       -86936,
+       -3846.8
+      ],
+      [
+       -41372,
+       -86616,
+       -3859.7
+      ]
+     ],
+     "bases": [
+      "2d1de:Skyrim.esm",
+      "2d1fc:Skyrim.esm",
+      "5593b:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "forest-patrol-2",
+     "name": "The forest: a patrol, east",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -25400,
+       -83500,
+       -2369
+      ],
+      "reach": 450,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -25464,
+       -83884,
+       -2455.5
+      ],
+      [
+       -25656,
+       -83500,
+       -2414.2
+      ],
+      [
+       -25144,
+       -83436,
+       -2317.4
+      ]
+     ],
+     "bases": [
+      "2d1e0:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "1fe8b:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "forest-patrol-3",
+     "name": "The forest: a patrol, south",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -28900,
+       -94000,
+       -85
+      ],
+      "reach": 450,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -28708,
+       -93808,
+       -151.4
+      ],
+      [
+       -29220,
+       -93808,
+       -57.4
+      ],
+      [
+       -28708,
+       -94192,
+       -107.3
+      ]
+     ],
+     "bases": [
+      "2d1fc:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "1ff2a:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "perimeter-east",
+     "name": "The edge of town, east",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -27700,
+       -86750,
+       -3040
+      ],
+      "reach": 600,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -27828,
+       -87198,
+       -3021.6
+      ],
+      [
+       -27380,
+       -86878,
+       -2995.9
+      ]
+     ],
+     "bases": [
+      "2d1de:Skyrim.esm",
+      "2d1fd:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "perimeter-north",
+     "name": "The edge of town, north",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -32400,
+       -83600,
+       -3150
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -32144,
+       -84048,
+       -3303.2
+      ],
+      [
+       -32656,
+       -83216,
+       -3091.5
+      ]
+     ],
+     "bases": [
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "road-guards",
+     "name": "The road into town: those with the overlord",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -35000,
+       -89850,
+       -3020
+      ],
+      "reach": 480,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -35320,
+       -89914,
+       -2960.4
+      ],
+      [
+       -35064,
+       -89914,
+       -2972.3
+      ],
+      [
+       -34936,
+       -90042,
+       -2970.5
+      ],
+      [
+       -34808,
+       -90234,
+       -2963.1
+      ]
+     ],
+     "bases": [
+      "5593b:Skyrim.esm",
+      "22400:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "2d1e0:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "streets-west",
+     "name": "The streets, west",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -32700,
+       -88500,
+       -3111
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -32636,
+       -88564,
+       -3131.2
+      ],
+      [
+       -33148,
+       -88884,
+       -3092.9
+      ],
+      [
+       -32124,
+       -88116,
+       -3143.9
+      ],
+      [
+       -33212,
+       -88436,
+       -3130.7
+      ],
+      [
+       -32828,
+       -88628,
+       -3126.0
+      ]
+     ],
+     "bases": [
+      "1fe8b:Skyrim.esm",
+      "38922:Skyrim.esm",
+      "150ae:Dawnguard.esm",
+      "71aa:Dawnguard.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "streets-east",
+     "name": "The streets, east",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -30300,
+       -86700,
+       -3111
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -29916,
+       -86892,
+       -3070.0
+      ],
+      [
+       -30044,
+       -86060,
+       -3101.6
+      ],
+      [
+       -30684,
+       -86764,
+       -3126.8
+      ],
+      [
+       -30556,
+       -86252,
+       -3119.0
+      ],
+      [
+       -30748,
+       -86572,
+       -3125.5
+      ]
+     ],
+     "bases": [
+      "1ff2a:Skyrim.esm",
+      "387c7:Skyrim.esm",
+      "150ae:Dawnguard.esm",
+      "71aa:Dawnguard.esm",
+      "2d1fd:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "graveyard-guards",
+     "name": "The graveyard: those with the overlord",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -34569,
+       -85447
+      ],
+      "reach": 650,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -34057,
+       -85127,
+       -3492.8
+      ],
+      [
+       -34825,
+       -85831,
+       -3426.3
+      ],
+      [
+       -34505,
+       -85383,
+       -3479.6
+      ],
+      [
+       -34185,
+       -85255,
+       -3497.5
+      ]
+     ],
+     "bases": [
+      "1fe8b:Skyrim.esm",
+      "22400:Skyrim.esm",
+      "150ae:Dawnguard.esm",
+      "71aa:Dawnguard.esm"
+     ]
+    },
+    {
+     "id": "graveyard-ghosts",
+     "name": "The graveyard: ghosts",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -34569,
+       -85447
+      ],
+      "reach": 650,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -35017,
+       -85767,
+       -3415.8
+      ],
+      [
+       -34633,
+       -85127,
+       -3472.6
+      ]
+     ],
+     "bases": [
+      "b1f96:Skyrim.esm",
+      "b1f97:Skyrim.esm"
+     ],
+     "names": [
+      "Ghost",
+      "Ghost"
+     ],
+     "body": "spirit"
+    },
+    {
+     "id": "graveyard-wisps",
+     "name": "The graveyard: wisps",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -35500,
+       -85500
+      ],
+      "reach": 700,
+      "apart": 160,
+      "outside": true
+     },
+     "points": [
+      [
+       -35628,
+       -85180,
+       -3460.3
+      ],
+      [
+       -35756,
+       -85564,
+       -3445.6
+      ],
+      [
+       -35820,
+       -85052,
+       -3479.5
+      ]
+     ],
+     "bases": [
+      "f1181:Skyrim.esm",
+      "f1181:Skyrim.esm",
+      "f1181:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "longhouse-guards",
+     "name": "The Jarl's Longhouse: those with the overlord",
+     "world": "13a79:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -632,
+       114,
+       0
+      ],
+      "reach": 700,
+      "apart": 140
+     },
+     "points": [
+      [
+       -376,
+       -206,
+       0.0
+      ],
+      [
+       -760,
+       -14,
+       0.0
+      ],
+      [
+       -184,
+       50,
+       13.3
+      ]
+     ],
+     "bases": [
+      "5593b:Skyrim.esm",
+      "1ff2a:Skyrim.esm",
+      "38922:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "hall-dead",
+     "name": "The Hall of the Dead: the dead he raised",
+     "world": "5fc000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -97,
+       -230,
+       -216
+      ],
+      "reach": 900,
+      "apart": 140
+     },
+     "points": [
+      [
+       415,
+       -294,
+       -216.1
+      ],
+      [
+       -737,
+       -230,
+       -216.1
+      ],
+      [
+       -33,
+       -102,
+       -216.1
+      ],
+      [
+       -97,
+       -422,
+       -224.0
+      ]
+     ],
+     "bases": [
+      "5593b:Skyrim.esm",
+      "38922:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "hall-shades",
+     "name": "The Hall of the Dead: shades",
+     "world": "5fc000:Thornswood-Content.esp",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -97,
+       -230,
+       -216
+      ],
+      "reach": 900,
+      "apart": 140
+     },
+     "points": [
+      [
+       223,
+       -166,
+       -216.1
+      ],
+      [
+       -225,
+       -294,
+       -216.1
+      ]
+     ],
+     "bases": [
+      "9cb62:Skyrim.esm",
+      "9cb63:Skyrim.esm"
+     ],
+     "names": [
+      "Shade",
+      "Shade"
+     ],
+     "body": "spirit"
+    },
+    {
+     "id": "witness",
+     "name": "The forest: the woman who got out, again",
+     "world": "3c:Skyrim.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       -38160,
+       -91420,
+       -3180
+      ],
+      "reach": 260,
+      "apart": 110,
+      "outside": true,
+      "first": true
+     },
+     "points": [
+      [
+       -38160,
+       -91420,
+       -3107.6
+      ]
+     ],
+     "bases": [
+      "c04b87:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Fleeing Woman"
+     ],
+     "people": true,
+     "turns": [
+      321
+     ]
+    }
+   ]
+  },
+  {
+   "id": "volkihar-guest",
+   "name": "The Vampire Master at Castle Volkihar",
+   "about": "The Vampire Master of Falkreath stands in Castle Volkihar's hall once one of the clan has talked him into it. Only the story of the cleansing starts it.",
+   "leash": 768,
+   "tier": 0,
+   "apart": true,
+   "bodyMinutes": 5,
+   "locks": {
+    "buildings": [],
+    "holds": []
+   },
+   "groups": [
+    {
+     "id": "master-guest",
+     "name": "Castle Volkihar: the Vampire Master",
+     "world": "803:Dawnguard.esm",
+     "from": "scripts/dev/Place-EventGroups.py, round place",
+     "place": {
+      "at": [
+       3308,
+       -3668,
+       6656
+      ],
+      "reach": 500,
+      "apart": 110,
+      "first": true
+     },
+     "points": [
+      [
+       3308,
+       -3668,
+       6656.0
+      ]
+     ],
+     "bases": [
+      "75020d:Thornswood-Content.esp"
+     ],
+     "names": [
+      "Vampire Master"
+     ],
+     "people": true,
+     "turns": [
+      180
+     ]
+    }
+   ]
   },
   {
    "id": "held-winterhold",
@@ -8835,16 +21614,10 @@ const STAFF_DATA = {
      "13813:Skyrim.esm",
      "13814:Skyrim.esm",
      "13818:Skyrim.esm",
-     "27ea3:Populated Cities Towns Villages Legendary.esp",
      "2bcd7:Skyrim.esm",
      "37a7d:Skyrim.esm",
      "5d01d:Skyrim.esm",
-     "7743:JKs Skyrim.esp",
-     "774d:JKs Skyrim.esp",
-     "774e:JKs Skyrim.esp",
-     "77d4:JKs Skyrim.esp",
-     "7e4b:JKs Skyrim.esp",
-     "8f51:JKs Skyrim.esp",
+     "961ff:Skyrim.esm",
      "ae783:Skyrim.esm",
      "cab91:Skyrim.esm",
      "cab92:Skyrim.esm"
@@ -9105,18 +21878,11 @@ const STAFF_DATA = {
     "buildings": [
      "10c00f:Skyrim.esm",
      "10c010:Skyrim.esm",
-     "114df:JKs Skyrim.esp",
-     "114f4:JKs Skyrim.esp",
-     "11fe2:JKs Skyrim.esp",
-     "125e7:JKs Skyrim.esp",
      "127a24:JK's Whiterun's Outskirts.esp",
-     "135a:JKs Skyrim.esp",
-     "135b:JKs Skyrim.esp",
      "14b2bd:JK's Whiterun's Outskirts.esp",
      "14b2e9:JK's Whiterun's Outskirts.esp",
      "14d44:JK's Whiterun's Outskirts.esp",
      "14d5a:JK's Whiterun's Outskirts.esp",
-     "14d86:JKs Skyrim.esp",
      "15207:Skyrim.esm",
      "15a667:JK's Whiterun's Outskirts.esp",
      "1605e:Skyrim.esm",
@@ -9142,42 +21908,22 @@ const STAFF_DATA = {
      "188383:JK's Whiterun's Outskirts.esp",
      "1883a0:JK's Whiterun's Outskirts.esp",
      "1884aa:JK's Whiterun's Outskirts.esp",
-     "190ab:JKs Skyrim.esp",
-     "190cd:JKs Skyrim.esp",
-     "190fd:JKs Skyrim.esp",
      "1db4e:Skyrim.esm",
-     "1eb8:JKs Skyrim.esp",
-     "1eb9:JKs Skyrim.esp",
-     "23df9:Populated Cities Towns Villages Legendary.esp",
-     "2554:JKs Skyrim.esp",
-     "2802a:Populated Cities Towns Villages Legendary.esp",
-     "3073:JKs Skyrim.esp",
      "334ab:JK's Whiterun's Outskirts.esp",
      "334ac:JK's Whiterun's Outskirts.esp",
      "334b1:JK's Whiterun's Outskirts.esp",
      "334b2:JK's Whiterun's Outskirts.esp",
      "351ec:Skyrim.esm",
-     "3678a:SkyrimSewers.esp",
-     "3683:JKs Skyrim.esp",
      "36ed5:Skyrim.esm",
      "36ed6:Skyrim.esm",
-     "36f3:JKs Skyrim.esp",
-     "36fc:JKs Skyrim.esp",
-     "36fd:JKs Skyrim.esp",
-     "36ff:JKs Skyrim.esp",
      "38632:JK's Whiterun's Outskirts.esp",
      "38633:JK's Whiterun's Outskirts.esp",
      "3863a:JK's Whiterun's Outskirts.esp",
      "3865e:JK's Whiterun's Outskirts.esp",
      "38665:JK's Whiterun's Outskirts.esp",
-     "38f3a:SkyrimSewers.esp",
-     "3b21f:SkyrimSewers.esp",
-     "3bf9f:SkyrimSewers.esp",
      "3d35a:Skyrim.esm",
-     "3d61b:SkyrimSewers.esp",
      "479d5:JK's Whiterun's Outskirts.esp",
      "47aac:JK's Whiterun's Outskirts.esp",
-     "480ff:SkyrimSewers.esp",
      "4a376:Skyrim.esm",
      "51d8c:JK's Whiterun's Outskirts.esp",
      "56ed3:JK's Whiterun's Outskirts.esp",
@@ -9196,15 +21942,9 @@ const STAFF_DATA = {
      "b9bb3:Skyrim.esm",
      "b9bb4:Skyrim.esm",
      "c5aa0:Skyrim.esm",
-     "d78:JKs Skyrim.esp",
-     "de4:JKs Skyrim.esp",
-     "e214:JKs Skyrim.esp",
-     "f349:JKs Skyrim.esp",
-     "f34b:JKs Skyrim.esp",
      "fc27:JK's Whiterun's Outskirts.esp",
      "fc8ad:Skyrim.esm",
      "fc8d8:Skyrim.esm",
-     "fea9:JKs Skyrim.esp",
      "fee74:JK's Whiterun's Outskirts.esp",
      "gate:whiterun-main"
     ],
@@ -9374,16 +22114,6 @@ const STAFF_DATA = {
      "138cf:Skyrim.esm",
      "138d0:Skyrim.esm",
      "138e1:Skyrim.esm",
-     "241f2:JKs Skyrim.esp",
-     "241f8:JKs Skyrim.esp",
-     "242f3:JKs Skyrim.esp",
-     "243b3:JKs Skyrim.esp",
-     "2440e:JKs Skyrim.esp",
-     "2440f:JKs Skyrim.esp",
-     "244a2:JKs Skyrim.esp",
-     "244ea:JKs Skyrim.esp",
-     "244ef:Populated Cities Towns Villages Legendary.esp",
-     "24514:JKs Skyrim.esp",
      "5d010:Skyrim.esm"
     ],
     "holds": [

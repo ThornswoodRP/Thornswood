@@ -101,6 +101,22 @@ function page() {
   yes('2d: once the journal shows, the next press is one more: ' + p.news(), p.news() === 2);
 }
 
+// A full queue remains twenty long when it takes a request. Watching
+// somebody refuses the very same press without queuing it (#10785).
+{
+  const p = page(), net = p.win.thornswoodNet, menu = p.win.thornswoodMenu;
+  for (let n = net.state().queued; n < 20; n++) net.say('waiting');
+  const before = net.state().enqueued, observing = menu.isObserving;
+  menu.isObserving = () => true;
+  p.press();
+  yes('2e: a refused press took no place in the queue', net.state().enqueued === before);
+  menu.isObserving = observing;
+  p.press(); p.press();
+  yes('2f: the next press can queue, once, even at the cap', net.state().queued === 20 && net.state().enqueued === before + 1);
+  p.connect();
+  yes('2g: reconnection sends that request once', p.news() === 1);
+}
+
 // ------------------------------------------- 3. after it leaves ---
 // The service hands every chat command its own id, once (COMMANDS_BOOT +
 // nextCommand), and the gamemode skips an id it has run (commandsRun), which

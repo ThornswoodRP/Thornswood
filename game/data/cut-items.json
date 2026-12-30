@@ -5,7 +5,7 @@
     "cut": 2823,
     "embassy": 19,
     "thalmor": 10,
-    "kept": 1147
+    "kept": 1146
   },
   "rieklingKept": [
     "Riekling Fur Armour",
@@ -1828,7 +1828,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event."
@@ -1840,7 +1840,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event."
@@ -1924,7 +1924,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Swords",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event."
@@ -2008,7 +2008,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "War axes",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event."
@@ -6334,33 +6334,9 @@
       "why": "Extra Imperial shape beyond one heavy set and one light set. Not found and not made."
     },
     {
-      "id": "8cb:MoreCraftableEquipment.esp",
-      "name": "Imperial Captain's Helmet",
-      "plugin": "MoreCraftableEquipment.esp",
-      "half": "Platewright",
-      "owner": "Smith",
-      "family": "Helmets",
-      "rank": "advanced",
-      "fires": true,
-      "disposition": "cut",
-      "why": "Extra Imperial shape beyond one heavy set and one light set. Not found and not made."
-    },
-    {
       "id": "53c7:DIS_Heavy_Legion.esp",
       "name": "Imperial Chainmail",
       "plugin": "DIS_Heavy_Legion.esp",
-      "half": "Platewright",
-      "owner": "Smith",
-      "family": "Body armour",
-      "rank": "advanced",
-      "fires": true,
-      "disposition": "cut",
-      "why": "Extra Imperial shape beyond one heavy set and one light set. Not found and not made."
-    },
-    {
-      "id": "8c9:MoreCraftableEquipment.esp",
-      "name": "Imperial Chainmail",
-      "plugin": "MoreCraftableEquipment.esp",
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
@@ -6377,6 +6353,18 @@
       "owner": "Smith",
       "family": "Swords",
       "rank": "master",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Extra Imperial shape beyond one heavy set and one light set. Not found and not made."
+    },
+    {
+      "id": "8ca:MoreCraftableEquipment.esp",
+      "name": "Imperial Helmet",
+      "plugin": "MoreCraftableEquipment.esp",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Helmets",
+      "rank": "advanced",
       "fires": true,
       "disposition": "cut",
       "why": "Extra Imperial shape beyond one heavy set and one light set. Not found and not made."
@@ -6442,8 +6430,8 @@
       "why": "Extra Imperial shape beyond one heavy set and one light set. Not found and not made."
     },
     {
-      "id": "8ca:MoreCraftableEquipment.esp",
-      "name": "Imperial Legate Helmet",
+      "id": "8cb:MoreCraftableEquipment.esp",
+      "name": "Imperial Officer's Helmet",
       "plugin": "MoreCraftableEquipment.esp",
       "half": "Platewright",
       "owner": "Smith",
@@ -6472,6 +6460,18 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Gauntlets",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Extra Imperial shape beyond one heavy set and one light set. Not found and not made."
+    },
+    {
+      "id": "8c9:MoreCraftableEquipment.esp",
+      "name": "Studded Imperial Armor",
+      "plugin": "MoreCraftableEquipment.esp",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Body armour",
       "rank": "advanced",
       "fires": true,
       "disposition": "cut",
@@ -9262,18 +9262,6 @@
       "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."
     },
     {
-      "id": "dc9f4:Skyrim.esm",
-      "name": "Studded Armor",
-      "plugin": "Skyrim.esm",
-      "half": "Platewright",
-      "owner": "Smith",
-      "family": "Body armour",
-      "rank": "novice",
-      "fires": true,
-      "disposition": "cut",
-      "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."
-    },
-    {
       "id": "8d2:YokuWeapons.esp",
       "name": "Tawagiz Armor",
       "plugin": "YokuWeapons.esp",
@@ -10948,7 +10936,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -11656,7 +11644,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Daggers",
-      "rank": "master",
+      "rank": "advanced",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -11668,7 +11656,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Daggers",
-      "rank": "master",
+      "rank": "advanced",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14008,7 +13996,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "War axes",
-      "rank": "expert",
+      "rank": "master",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14428,7 +14416,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "expert",
+      "rank": "master",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14440,7 +14428,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "expert",
+      "rank": "master",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14512,7 +14500,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Swords",
-      "rank": "expert",
+      "rank": "master",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14596,7 +14584,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "War axes",
-      "rank": "expert",
+      "rank": "master",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -16936,7 +16924,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "master",
+      "rank": "advanced",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -20494,6 +20482,18 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "eb7ee:Skyrim.esm",
+      "name": "Imperial Armor",
+      "plugin": "Skyrim.esm",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Body armour",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "151:cheddars_mashups.esl",
       "name": "Imperial Battlelord Hood",
       "plugin": "cheddars_mashups.esl",
@@ -20566,18 +20566,6 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
-      "id": "10e86f:Skyrim.esm",
-      "name": "Imperial Captain's Helmet",
-      "plugin": "Skyrim.esm",
-      "half": "Platewright",
-      "owner": "Smith",
-      "family": "Helmets",
-      "rank": "advanced",
-      "fires": false,
-      "disposition": "cut",
-      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
-    },
-    {
       "id": "186f:DIS_Heavy_Legion.esp",
       "name": "Imperial Chainmail",
       "plugin": "DIS_Heavy_Legion.esp",
@@ -20585,18 +20573,6 @@
       "owner": "Smith",
       "family": "Body armour",
       "rank": "advanced",
-      "fires": false,
-      "disposition": "cut",
-      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
-    },
-    {
-      "id": "908:MoreCraftableEquipment.esp",
-      "name": "Imperial Chainmail",
-      "plugin": "MoreCraftableEquipment.esp",
-      "half": "Platewright",
-      "owner": "Smith",
-      "family": "Body armour",
-      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -20686,12 +20662,12 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
-      "id": "eb7f3:Skyrim.esm",
-      "name": "Imperial Heavy Shield",
+      "id": "10e86e:Skyrim.esm",
+      "name": "Imperial Helmet",
       "plugin": "Skyrim.esm",
       "half": "Platewright",
       "owner": "Smith",
-      "family": "Shields",
+      "family": "Helmets",
       "rank": "advanced",
       "fires": false,
       "disposition": "cut",
@@ -20782,18 +20758,6 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
-      "id": "10e86e:Skyrim.esm",
-      "name": "Imperial Legate Helmet",
-      "plugin": "Skyrim.esm",
-      "half": "Platewright",
-      "owner": "Smith",
-      "family": "Helmets",
-      "rank": "advanced",
-      "fires": false,
-      "disposition": "cut",
-      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
-    },
-    {
       "id": "10e871:Skyrim.esm",
       "name": "Imperial Light Armor",
       "plugin": "Skyrim.esm",
@@ -20854,6 +20818,18 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "10e86f:Skyrim.esm",
+      "name": "Imperial Officer's Helmet",
+      "plugin": "Skyrim.esm",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Helmets",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "6e:cheddars_mashups.esl",
       "name": "Imperial Priest Armor",
       "plugin": "cheddars_mashups.esl",
@@ -20866,12 +20842,12 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
-      "id": "eb7ee:Skyrim.esm",
-      "name": "Imperial Soldier's Armor",
+      "id": "eb7f3:Skyrim.esm",
+      "name": "Imperial Shield",
       "plugin": "Skyrim.esm",
       "half": "Platewright",
       "owner": "Smith",
-      "family": "Body armour",
+      "family": "Shields",
       "rank": "advanced",
       "fires": false,
       "disposition": "cut",
@@ -26512,7 +26488,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Armoured boots",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -26524,7 +26500,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Gauntlets",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -26536,7 +26512,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -30742,6 +30718,18 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "908:MoreCraftableEquipment.esp",
+      "name": "Studded Imperial Armor",
+      "plugin": "MoreCraftableEquipment.esp",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Body armour",
+      "rank": "novice",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "10e87e:Skyrim.esm",
       "name": "Summerset Shadows Armor",
       "plugin": "Skyrim.esm",
@@ -30928,7 +30916,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Battleaxes",
-      "rank": "advanced",
+      "rank": "master",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -33898,9 +33886,33 @@
       "why": "The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made."
     },
     {
+      "id": "478d8:Immersive Weapons.esp",
+      "name": "Dawnbreaker",
+      "plugin": "Immersive Weapons.esp",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Swords",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "There is one Dawnbreaker, in the last chest of the Cleansing of Falkreath, and whoever held it could forge a second (Patrick, 27 December 2026, issue #10494). Not made."
+    },
+    {
       "id": "14e:cheddars_mashups.esl",
       "name": "Imperial Armor",
       "plugin": "cheddars_mashups.esl",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Body armour",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "embassy",
+      "why": "Empire gear. Not found in Skyrim. Only the embassy roll may craft it."
+    },
+    {
+      "id": "dc9f6:Skyrim.esm",
+      "name": "Imperial Armor",
+      "plugin": "Skyrim.esm",
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
@@ -33952,18 +33964,6 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "advanced",
-      "fires": true,
-      "disposition": "embassy",
-      "why": "Empire gear. Not found in Skyrim. Only the embassy roll may craft it."
-    },
-    {
-      "id": "dc9f9:Skyrim.esm",
-      "name": "Imperial Heavy Shield",
-      "plugin": "Skyrim.esm",
-      "half": "Platewright",
-      "owner": "Smith",
-      "family": "Shields",
       "rank": "advanced",
       "fires": true,
       "disposition": "embassy",
@@ -34066,12 +34066,12 @@
       "why": "Empire gear. Not found in Skyrim. Only the embassy roll may craft it."
     },
     {
-      "id": "dc9f6:Skyrim.esm",
-      "name": "Imperial Soldier's Armor",
+      "id": "dc9f9:Skyrim.esm",
+      "name": "Imperial Shield",
       "plugin": "Skyrim.esm",
       "half": "Platewright",
       "owner": "Smith",
-      "family": "Body armour",
+      "family": "Shields",
       "rank": "advanced",
       "fires": true,
       "disposition": "embassy",

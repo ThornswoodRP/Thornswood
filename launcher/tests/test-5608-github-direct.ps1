@@ -66,7 +66,7 @@ function Src([string]$name) { [IO.File]::ReadAllText((Join-Path $App $name)).Rep
 
 # ---- from the source ---------------------------------------------------------------
 Write-Host 'the update path asks GitHub''s API alone (launcher\app)'
-$path = @('GitHub.cs', 'VeloUpdate.cs', 'VeloRecord.cs', 'VeloPackage.cs', 'SyncPackage.cs', 'Sync.cs', 'UpdateStages.cs', 'MainVersion.cs', 'ReleaseNews.cs', 'ShellUpdate.cs')
+$path = @('GitHub.cs', 'VeloUpdate.cs', 'VeloRecord.cs', 'VeloPackage.cs', 'SyncPackage.cs', 'Sync.cs', 'UpdateStages.cs', 'MainVersion.cs', 'ReleaseNews.cs', 'ShellNews.cs', 'ShellUpdate.cs')
 foreach ($f in $path) {
     $code = ((Src $f) -split "`n" | Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
     Yes ("  " + $f + " names no address on thornswood.net and no github.com download") ($code -notmatch 'thornswood\.net|/releases/download/|"https://github\.com')

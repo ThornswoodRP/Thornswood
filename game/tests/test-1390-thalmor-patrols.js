@@ -169,12 +169,13 @@ const REG_FILE = 'priv/thalmor-patrol-slots.json';
 
 // One server: the engine survives restarts (its saved forms), the disk too.
 function server(files) {
-  const mp = engine();
+  const mp = engine(), disk = memoryDisk(files);
+  mp.writeFileWhole = require('../../tests/fixtures/write-whole').through(disk);
   const logs = [];
   const ctx = {
     mp, console: { log: line => logs.push(String(line)) }, Math, JSON, Number, Array, Object, Set, Map, Error, Reflect, String, parseInt,
     __dirname: 'gm',
-    require: name => name === 'fs' ? memoryDisk(files) : name === 'path' ? path.posix : require(name),
+    require: name => name === 'fs' ? disk : name === 'path' ? path.posix : require(name),
     setTimeout: (f) => f()
   };
   ctx.globalThis = ctx;

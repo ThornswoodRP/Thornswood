@@ -15,8 +15,8 @@
   but the gate map cannot clear a harness that asks git, so each of them ran
   on Windows for every change, a docs-only one too.
 
-  This holds every harness build in those three helpers to no question to
-  git (EnableSourceControlManagerQueries false):
+  The same rule applies to the helpers and to harnesses that build a
+  project directly (EnableSourceControlManagerQueries false):
 
     1. tests/launcher-csc.js build() writes it into the project it builds,
        and buildProject() passes it to dotnet;
@@ -24,6 +24,12 @@
        project it builds, run in pwsh with a stand-in dotnet first on PATH,
        and Build-LauncherProject passes it;
     3. tests/voice-launcher.js passes it to its dotnet build.
+    4. The setup and window checks build WindowStarts.csproj directly. The
+       project sets it for every caller. The move and ShipRoot checks build
+       shipping projects, so only their test commands pass the flag.
+    5. The manifest check publishes the launcher. On Windows its unsigned
+       publisher inherits the setting, while the caller keeps its own.
+       On Linux the publish command passes the flag directly.
 
   The stand-in dotnet refuses every build, so nothing is built and nothing
   in out/ is touched; a build each run is told apart by a source of its own,
@@ -78,7 +84,7 @@ try {
   // Its own spawnSync is the one this process has, so the stand-in is run
   // through it with the stand-in's environment.
   const real = cp.spawnSync;
-  cp.spawnSync = (exe, args, opts) => real(process.execPath, [capture].concat(args || []), Object.assign({}, opts || {}, { env: env, encoding: 'utf8' }));
+  cp.spawnSync = (exe, args, opts) => real(process.execPath, [capture].concat(args || []), Object.assign({}, opts || {}, { env: env, encoding: 'utf8', windowsHide: true }));
   const pathWas = process.env.PATH;
   // findDotnet looks for the file by name on PATH: dotnet beside it here,
   // dotnet.exe on Windows, made for this part alone (pwsh below would take
@@ -119,16 +125,41 @@ try {
   // ---- 2. Launcher-Csc.ps1 --------------------------------------------------
   const ps = path.join(work, 'drive.ps1');
   const tag = crypto.randomBytes(8).toString('hex');
+  // Exercise both manifest publish paths on either OS. A distinct refusal
+  // proves the child saw the settings and its exit reached the caller.
+  // The only publisher under this scratch root is the stand-in.
+  const manifest = path.join(REPO, 'launcher/tests/test-app-manifest.ps1');
+  const release = path.join(work, 'scripts/release');
+  fs.mkdirSync(release, { recursive: true });
+  fs.writeFileSync(path.join(release, 'Build-Launcher.ps1'), [
+    'param($Root, $Version, [switch]$NoPause, [switch]$NoSign)',
+    'if ($env:EnableSourceControlManagerQueries -cne "false" -or !$NoPause -or !$NoSign) { exit 7 }',
+    'if ($Root -cne "test folder" -or $Version -cne "1.2.3") { exit 8 }',
+    'exit 17',
+  ].join('\n') + '\n');
   fs.writeFileSync(ps, [
     "$ErrorActionPreference = 'Stop'",
     ". '" + path.join(__dirname, 'Launcher-Csc.ps1').replace(/'/g, "''") + "'",
     "Write-Host ('DOTNET ' + $LauncherDotnet)",
     "try { $null = Build-LauncherCode -Source '// ts-5292 " + tag + "' } catch { Write-Host ('REFUSED ' + ($_.Exception.Message -split \"`n\")[0]) }",
+    "$ast = [Management.Automation.Language.Parser]::ParseFile('" + manifest.replace(/'/g, "''") + "', [ref]$null, [ref]$null)",
+    '$publish = $ast.Find({ param($n) $n -is [Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq \'$OnWindows\' }, $true)',
+    'if (!$publish) { throw "No manifest publish branch" }',
+    '$runPublish = [scriptblock]::Create($publish.Extent.Text)',
+    '$repo = $PSScriptRoot; $Root = "test folder"; $want = @("1.2.3", "1.2.3.0")',
+    '$OnWindows = $true; $env:EnableSourceControlManagerQueries = "true"',
+    'function Yes($what, $ok) { if ($ok) { throw "Unexpected success from the stand-in" } }',
+    '& $runPublish',
+    'if ($LASTEXITCODE -eq 17 -and $env:EnableSourceControlManagerQueries -ceq "true") { Write-Host "MANIFEST isolated" }',
+    '$OnWindows = $false; $projPath = Join-Path $repo "Thornswood.csproj"',
+    '$LauncherDotnet = Join-Path $repo "bin/' + (onWindows ? 'dotnet.cmd' : 'dotnet') + '"',
+    '& $runPublish',
+    'if ($env:EnableSourceControlManagerQueries -cne "true") { throw "The publish changed the calling environment" }',
   ].join('\n') + '\n');
   fresh();
   let pw = null;
   for (const exe of ['pwsh', 'pwsh.exe']) {
-    const r = cp.spawnSync(exe, ['-NoProfile', '-NonInteractive', '-File', ps], { encoding: 'utf8', env: env, maxBuffer: 1 << 24 });
+    const r = cp.spawnSync(exe, ['-NoProfile', '-NonInteractive', '-File', ps], { encoding: 'utf8', env: env, maxBuffer: 1 << 24, windowsHide: true });
     if (!r.error) { pw = r; break; }
   }
   yes('pwsh runs Build-LauncherCode with the stand-in dotnet', !!pw && /^DOTNET .*dotnet/m.test(pw.stdout || '') && /^REFUSED Build-LauncherCode: the \.NET SDK refused it/m.test(pw.stdout || ''));
@@ -151,6 +182,25 @@ try {
   const va = vb.slice(0, vb.indexOf(']'));
   yes('3. voice-launcher.js has one dotnet build', (vt.match(/cp\.spawnSync\(dotnet, \['build'/g) || []).length === 1);
   yes("3. and it passes " + FLAG, va.indexOf("'" + FLAG + "'") >= 0);
+
+  // ---- 4. Direct builds outside the helpers ---------------------------------
+  const windowProject = path.join(REPO, 'launcher/tests/window-starts/WindowStarts.csproj');
+  const { noComments } = require('./html-comments');
+  const windowXml = noComments(fs.readFileSync(windowProject, 'utf8'));
+  yes('4. WindowStarts.csproj disables git queries for every window check', windowXml.split(/\r?\n/).some((line) => line.trim() === OFF));
+  for (const file of ['launcher/tests/test-move.ps1', 'tests/test-2019-ship-roots.ps1']) {
+    const lines = fs.readFileSync(path.join(REPO, file), 'utf8').split('\n')
+      .filter((l) => /&\s+\$LauncherDotnet\s+build\b/i.test(l));
+    yes('4. each direct build in ' + file + ' passes ' + FLAG,
+      lines.length > 0 && lines.every((l) => l.split('#')[0].includes("'" + FLAG + "'")));
+  }
+
+  // ---- 5. Manifest publish --------------------------------------------------
+  yes('5. only the Windows test publisher disables Git queries and its failure reaches the harness',
+    !!pw && pw.status === 0 && /^MANIFEST isolated$/m.test(pw.stdout || ''));
+  const publish = taken().filter((c) => c.args[0] === 'publish');
+  yes('5. the Linux test publish passes ' + FLAG,
+    publish.length === 1 && publish[0].args.includes(FLAG) && publish[0].args.includes('-p:PublishAot=false'));
 } finally {
   fs.rmSync(work, { recursive: true, force: true });
 }

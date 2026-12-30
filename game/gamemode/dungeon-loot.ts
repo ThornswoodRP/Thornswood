@@ -24,6 +24,9 @@
   enemy carries a little on the body. Any other dead body can be searched, and anything good on it is
   rare.
 
+  The containers Skyrim stands outdoors pay nothing, save the ones listed for
+  people who are starting (onRoadside).
+
   A mine is on the chest table only when the population catalogue gives
   that place enemies. A wilderness mine with no dungeon tier stays off.
 
@@ -109,12 +112,67 @@
     KINDS.forEach(function (k) { out[k] = { gold: PILES[t][k].gold.slice(), items: PILES[t][k].items.slice() }; });
     return out;
   }
+  /*
+    A PLACE WITH PILES OF ITS OWN (#9578). The designer's hold lists give each
+    place its own numbers. A place of dungeon-tiers.json with loot says, by
+    tier, the gold its urns, chests and end chest hold (urn, chest, end), the
+    lists its end chest gives one piece from each of (gear), and what a person
+    who stood there carries (body: how many things, gold first and one of
+    them, and the list the rest come from, each once). Names are those of
+    GOODS, EXCLUSIVE and PLACE_GOODS. What it does not say is the tier's own
+    pile. Such an end chest holds what its list says and no tome or burial
+    piece beside it, unless its chances say so: each a chance and the things
+    one of which it gives then, 'spell tome' among them. common is what half of
+    the things in its chests are, and bodies what each kind of body there
+    carries, one of its list (#9579). things says how many things beside the
+    gold, by kind (urn, chest, end). A world event's chests have the same table
+    in its own row (world-events.json, loot.piles, #9581), with the theme of
+    the rest, and loot.chests has one for a chest by its reference.
+  */
+  function dataDocs() {
+    var fs = require('fs'), path = require('path');
+    return {
+      tiers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, '')),
+      people: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-people.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-people.json']))
+        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-people.json'), 'utf8').replace(/^\uFEFF/, '')),
+      events: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['world-events.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['world-events.json']))
+        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'world-events.json'), 'utf8').replace(/^\uFEFF/, ''))
+    };
+  }
+  var DOCS = dataDocs(), TIER_DOC = DOCS.tiers, PEOPLE_DOC = DOCS.people;
+  // The piles of the world events that have chests: event id -> its table, and
+  // that event's chest with a table of its own (loot.chests) -> that one. A
+  // chest that is one of the event's things goes by its name (world-events.ts, thingOf).
+  var EVENT_LOOT = {}, EVENT_CHESTS = {};
+  DOCS.events.events.forEach(function (e) {
+    if (!e.loot) return;
+    EVENT_LOOT[e.id] = e.loot.piles;
+    Object.keys(e.loot.chests || {}).forEach(function (ref) { EVENT_CHESTS[e.id + ' ' + (ref.indexOf(':') > 0 ? ref.toLowerCase() : 'event:' + e.id + '/' + ref)] = e.loot.chests[ref]; });
+  });
   function topGold() {
     var chest = 0, body = 6;   // a body anywhere holds up to 6 (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop)
     Object.keys(PILES).forEach(function (t) {
       KINDS.forEach(function (k) { chest = Math.max(chest, PILES[t][k].gold[1]); });
       body = Math.max(body, PILES[t].urn.gold[1]);
     });
+    (TIER_DOC.places || []).forEach(function (place) {
+      Object.keys(place.loot || {}).forEach(function (t) {
+        var own = place.loot[t];
+        KINDS.forEach(function (k) { if (own[k]) chest = Math.max(chest, own[k][1]); });
+        if (own.body) body = Math.max(body, own.body.gold[1]);
+      });
+    });
+    // An event's enemies and chests are kept in the same book (#10494, #9581).
+    DOCS.events.events.forEach(function (e) {
+      if (e.gold) body = Math.max(body, e.gold[1]);
+    });
+    [EVENT_LOOT, EVENT_CHESTS].forEach(function (list) { Object.keys(list).forEach(function (id) {
+      KINDS.forEach(function (k) { if (list[id][k]) chest = Math.max(chest, list[id][k][1]); });
+    }); });
     return { chest: chest, body: body };
   }
   function span(v, most) { return Array.isArray(v) && v.length === 2 && v.every(function (n) { return Number.isInteger(n) && n >= 0 && n <= most; }) && v[0] <= v[1]; }
@@ -134,7 +192,7 @@
   var START_TIERS = {};
   Object.keys(PILES).forEach(function (t) { START_TIERS[t] = tierNow(t); });
   // The most gold one pile can hold, which the ledger checks a saved pile against.
-  var MOST_GOLD = PILES[TOP_TIER].end.gold[1];
+  var MOST_GOLD = topGold().chest;
   var BODY_MOST_GOLD = topGold().body;
   var tuned = { version: 1, tiers: {}, themes: {}, places: {}, most: topGold() }, tunedWrong = '', tunedFile = '';
   try {
@@ -179,6 +237,9 @@
   */
   var TIER1_RUNS = 3;
   var RUNS_KEY = /^runs:[0-9a-f]{1,8}$/;
+  var ROADS_KEY = /^roads:[0-9a-f]{1,8}$/;
+  var ROAD_KEY = /^road:[0-9a-f]{1,8}:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
+  var OMEN_BODY = 'omen:';
   var UNIQUE_KEY = /^unique:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var GOLD_DESC = 'f:Skyrim.esm';
   var PINEWATCH_CABIN = '1522f:skyrim.esm';
@@ -193,19 +254,23 @@
       l.items.every(function (it) { return it && typeof it.desc === 'string' && Number.isInteger(it.count) && it.count >= 0; });
   }
   /*
-    ONE SHOT, 27 Dec 2026, deleted in the next release. The file from when a
+    27 Dec 2026, deleted once Main has run it. The file from when a
     chest filled again after some minutes: a chest that paid before the record
     said its room would never be found again as its place opens, so it goes,
     its minutes long past. A tier 1 run ended half an hour after it last paid,
     so one that old is over now, and nothing needs to know any more who took
-    from a chest or which chests a run had.
+    from a chest or which chests a run had. Who holds a one-of-a-kind item
+    was kept without when they were last here, so that count starts now.
   */
+  // ONE-TIME #10723: Main has not run it yet.
   function dropOldClocks(doc, now) {
     var changed = false;
     Object.keys(doc.entries).forEach(function (key) {
       var e = doc.entries[key];
       if (!e || typeof e !== 'object' || key === 'runes') return;
-      if (Array.isArray(e.runs)) {
+      if (e.kind === 'unique') {
+        if (e.actor > 0 && e.seen === undefined) { e.seen = now; changed = true; }
+      } else if (Array.isArray(e.runs)) {
         e.runs.forEach(function (run) {
           if (!run || run.over !== undefined) return;
           run.over = !run.managed && now - run.last >= 30 * 60000;
@@ -219,7 +284,10 @@
     });
     return changed;
   }
+  // END ONE-TIME #10723
   // What world-events.ts names a member's body (bodyOf).
+  var EVENT_CHEST = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}$/;
+  var CAMP_BODY = /^camp:[a-z0-9-]{1,80}$/;
   var EVENT_BODY = /^event:[a-z0-9-]{1,32}\/[a-z0-9-]{1,32}#[0-7]$/;
   var active=true,storage=null,ledger=null;
   try {
@@ -238,6 +306,11 @@
           }))) throw new Error('Invalid dungeon rune time');
       for(var key of Object.keys(ledger.entries)) {
         if (key === 'runes') continue;
+        // The body of an omen's second one, gone with the last run of the server, or still there after a reload.
+        if (key.indexOf(OMEN_BODY) === 0) {
+          if (!(g.__thornswoodOmenExtras && g.__thornswoodOmenExtras.made[parseInt(key.slice(OMEN_BODY.length), 16)])) delete ledger.entries[key];
+          continue;
+        }
         var saved=ledger.entries[key];
         if(RUNS_KEY.test(key)) {
           if(!saved || saved.kind!=='runs' || !Number.isInteger(saved.actor) || saved.actor<0 ||
@@ -248,14 +321,33 @@
             })) throw new Error('Invalid tier 1 run record');
           continue;
         }
+        // What one character found by the roads (onRoadside below).
+        if(ROADS_KEY.test(key)) {
+          if(!saved || saved.kind!=='roads' || !Number.isInteger(saved.actor) || saved.actor<=0 || !Array.isArray(saved.had) ||
+            !saved.had.every(function (ref) { return typeof ref==='string' && ref.length>0 && ref.length<=80; })) throw new Error('Invalid roadside record');
+          continue;
+        }
+        if(ROAD_KEY.test(key)) {
+          if(!saved || saved.kind!=='road' || !Number.isInteger(saved.actor) || saved.actor<=0 || !Number.isSafeInteger(saved.at) || saved.at<=0 ||
+            !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>MOST_GOLD || !Array.isArray(saved.items) ||
+            !soundLeft(saved, MOST_GOLD)) throw new Error('Invalid roadside reservation');
+          continue;
+        }
         // Who took a one-of-a-kind item (#8114); actor 0 went with a deleted character.
         if(UNIQUE_KEY.test(key)) {
           if(!saved || saved.kind!=='unique' || !Number.isInteger(saved.actor) || saved.actor<0 ||
-            !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.place!=='string') throw new Error('Invalid one-of-a-kind holder');
+            !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.place!=='string' ||
+            saved.seen!==undefined && !(Number.isSafeInteger(saved.seen) && saved.seen>0) ||
+            saved.was!==undefined && !(Number.isInteger(saved.was) && saved.was>0) ||
+            ['carried','home','news','returned'].some(function (k) { return saved[k]!==undefined && typeof saved[k]!=='boolean'; })) throw new Error('Invalid one-of-a-kind holder');
           continue;
         }
-        // A body is kept by its place in a plugin, or a world event's member by its slot (bodyKey).
-        if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) && !(EVENT_BODY.test(key) && saved && saved.kind==='body')) throw new Error('Invalid dungeon reward identity');
+        // A body is kept by its place in a plugin, or a world event's member by its slot (bodyKey). A chest
+        // that is one of an event's things is kept by its name there (world-events.ts, thingOf). A camp's body is
+        // kept by its spot (#9587).
+        if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key) && !(EVENT_BODY.test(key) && saved && saved.kind==='body') &&
+          !(CAMP_BODY.test(key) && saved && saved.kind==='body') &&
+          !(EVENT_CHEST.test(key) && !(saved && saved.kind))) throw new Error('Invalid dungeon reward identity');
         if(saved && saved.kind==='body') {
           if(!Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.taken!=='boolean' ||
             !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>BODY_MOST_GOLD ||
@@ -386,7 +478,6 @@
     '1bbfb:dragonborn.esm': 1,
     '1be37:dragonborn.esm': 3,
     '1c080:dragonborn.esm': 2,
-    '1db4e:skyrim.esm': 1,
     '1db9:dawnguard.esm': 1,
     '1ede2:dragonborn.esm': 3,
     '21594:skyrim.esm': 1,
@@ -480,19 +571,17 @@
     (scripts/mods/dungeon_copies.py writes the copies into
     Thornswood-Content.esp). Their rooms pay by that table, not by CELLS: the
     place as Skyrim has it is its lowest tier, and each copy is its own tier.
+    A copy's shared names a worldspace that tier has to itself, uncopied:
+    Morokei's chamber is Labyrinthian's tier 5 (#9540).
     The population catalogue gives their enemies the same tiers
     (Build-NpcPopulation.py, dungeon_tier_rooms), and the door panel reads the
     places from here (dungeon-entry.ts), so the three cannot say different
     things. On a server the file is not beside the gamemode; STAFF_DATA
     carries it (#2873).
   */
-  var TIER_DOC = (function () {
-    var fs = require('fs'), path = require('path');
-    return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
-      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
-      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
-  })();
   var TIER_PLACES = TIER_DOC.places || [];
+  // The containers by the roads and the cities (onRoadside below).
+  var ROADSIDE = TIER_DOC.roadside && TIER_DOC.roadside.containers || {};
   /*
     A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
     to, which is the room of the person who opens it, save where Skyrim
@@ -512,12 +601,23 @@
   // Who stands in each tier, its boss and its end chest's lock (#8854): the
   // door panel says them (dungeon-entry.ts), as the content build placed them.
   var TIER_ENEMIES = TIER_DOC.enemies || null;
-  var TIER_ROOMS = {};
+  var TIER_ROOMS = {}, ROOM_LOOT = {};
   TIER_PLACES.forEach(function (place) {
-    place.cells.forEach(function (c) { TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]); });
+    var loot = place.loot || {};
+    place.cells.forEach(function (c) {
+      TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]);
+      ROOM_LOOT[String(c).toLowerCase()] = loot[place.tiers[0]];
+    });
     Object.keys(place.copies || {}).forEach(function (t) {
       var cells = place.copies[t].cells;
-      Object.keys(cells).forEach(function (c) { TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t); });
+      Object.keys(cells).forEach(function (c) {
+        TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t);
+        ROOM_LOOT[String(cells[c]).toLowerCase()] = loot[t];
+      });
+      Object.keys(place.copies[t].shared || {}).forEach(function (w) {
+        TIER_ROOMS[w.toLowerCase()] = Number(t);
+        ROOM_LOOT[w.toLowerCase()] = loot[t];
+      });
     });
   });
 
@@ -905,22 +1005,48 @@
     tier puts it in the pile of whoever opens that chest first, and the
     ledger keeps who that was, when and in which room. A later clear of the
     same tier gets the ordinary pile only. The item is then like anything
-    else in a pack: it can be traded, sold or kept, and it goes with a
-    deleted character, never made again.
+    else in a pack: it can be traded, sold or kept.
+    IT GOES HOME (Patrick's answer A on q-dun-relic-owner-gone, 27 Dec 2026).
+    The ledger follows who carries it (uniquesTick, traded, wentOut). When
+    they have stayed away for HOME_AFTER_MS with it in their pack, or are
+    deleted with it, it leaves the pack and lies in its place's end chest
+    again, and the lore timeline says it is lost again. One that was put away
+    somewhere stays where it is.
+    A LEGEND GIVES IT ONCE IT IS BEATEN. Where no enemy of the end chest's
+    room is marked as its boss, nothing would keep somebody from running to
+    the chest, so the thing lies in it from the moment the Legend is cleared
+    (uniqueReady). A chest that has paid already gets it too (onChest).
+    A FACTION'S RELIC (faction, by the name of its member role). Patrick, 6
+    Dec 2026: brought back to its faction it is worth more than keeping it.
+    Whoever trades it to somebody of that faction gets RELIC_RENOWN, once
+    each time it is found, and the timeline says it is back (traded).
     Wuuthrad is the item Skyrim itself put at its place, measured on 7 Dec
     in the masters: the only other holders are a test cell's chests and
     Ysgramor himself in Sovngarde, neither of which anybody reaches, and it
-    is not cut or made. Morokei is not here: the rooms of Labyrinthian
-    anybody can reach have no end chest, and Morokei's own chamber is
-    reached only by a quest (docs\systems\npcs.md). The Golden Claw is not
+    is not cut or made. Morokei is the mask of the dragon priest whose
+    chamber is the end of Labyrinthian's tier 5 (Patrick's answer A on 13 Dec
+    2026, #9540); Skyrim gives it to him alone, and the priest who stands
+    there now carries none, so the chest behind him has it.
+    Harkon's Sword, the Jagged Crown and Chillrend are Patrick's answer A on
+    q-dun-one-of-a-kind, 27 Dec 2026: each belongs to its place in Skyrim's
+    own story. Read in the masters on 28 Dec 2026: the sword does 8 damage and
+    Chillrend 12, and the best a smith makes here does 13. The crown protects
+    as 23 and a smith's best helmet as 22, so the last plugin makes it 22 too
+    (last-plugin-policy.json, ratings). The Golden Claw is not
     here either: Patrick, 10 Dec 2026, made it a Merchant's Guild warrior
     quest, one claw per character, that others can buy so they can do Bleak
     Falls Barrow too, so it is a key many characters hold, not a reward
     made once.
   */
   var UNIQUES = [
-    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 }
+    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5, faction: 'Companions' },
+    { desc: '61c8b:Skyrim.esm', name: 'Morokei', say: 'Morokei, the dragon priest\'s mask', place: 'Labyrinthian', tier: 5, faction: 'College of Winterhold' },
+    { desc: '67cf:Dawnguard.esm', name: 'Harkon\'s Sword', say: 'Harkon\'s Sword', place: 'Volkihar Ruins', tier: 5, faction: 'Volkihar Clan' },
+    { desc: 'da750:Skyrim.esm', name: 'The Jagged Crown', say: 'the Jagged Crown', place: 'Korvanjund', tier: 5 },
+    { desc: 'f8315:Skyrim.esm', name: 'Chillrend', say: 'Chillrend', place: 'Snow Veil Sanctum', tier: 5, faction: 'Thieves Guild' }
   ];
+  var HOME_AFTER_MS = 60 * 24 * 60 * 60 * 1000;
+  var RELIC_RENOWN = 2;
 
   function clampTier(tier) {
     tier = Number(tier) || 1;
@@ -929,8 +1055,11 @@
     return tier;
   }
 
+  /* The outdoor camps (#9587, dungeon-camps.ts): each is one room, at the tier it runs at now. */
+  function campsHere() { return g.__thornswoodDungeonCamps || null; }
   function tierOf(desc) {
-    var key = String(desc || '').toLowerCase();
+    var key = String(desc || '').toLowerCase(), camps = campsHere();
+    if (camps && camps.has(key)) return camps.tier(key);
     if (Object.prototype.hasOwnProperty.call(TIER_ROOMS, key)) return TIER_ROOMS[key];
     return CELLS[key] || 0;
   }
@@ -976,6 +1105,8 @@
     });
   });
   function themeOf(cell) {
+    var camps = campsHere();
+    if (camps && camps.has(cell)) return camps.themeOf(cell);
     var data = populationData();
     var themes = (data && data.themes) || {};
     var key = String(cell || '').toLowerCase(), first = COPY_OF[key] || key;
@@ -1164,6 +1295,79 @@
     return { tier: tier, gold: between(reward.gold, rng),
       items: [{ desc: weapon.desc, name: weapon.name, plural: weapon.plural, count: 1, exclusive: false }] };
   }
+  // What only a place's own list gives (A PLACE WITH PILES OF ITS OWN).
+  var PLACE_GOODS = [
+    { desc: 'af5fd:Skyrim.esm', name: 'skull', plural: 'skulls' },
+    { desc: '1b3a2:Skyrim.esm', name: 'studded armor', plural: 'studded armor' },
+    { desc: '1b3a3:Skyrim.esm', name: 'scaled armor', plural: 'scaled armor' },
+    { desc: '1b39f:Skyrim.esm', name: 'scaled boots', plural: 'scaled boots' },
+    { desc: '1b3a0:Skyrim.esm', name: 'scaled bracers', plural: 'scaled bracers' },
+    { desc: '1b3a1:Skyrim.esm', name: 'scaled helmet', plural: 'scaled helmets' },
+    { desc: '1cd97:Dragonborn.esm', name: 'nordic carved armor', plural: 'nordic carved armor' },
+    { desc: '1cd96:Dragonborn.esm', name: 'nordic carved boots', plural: 'nordic carved boots' },
+    { desc: '1cd98:Dragonborn.esm', name: 'nordic carved gauntlets', plural: 'nordic carved gauntlets' },
+    { desc: 'c1aacf:Thornswood-Content.esp', name: 'deserters\' ledger', plural: 'deserters\' ledgers' },
+    { desc: '10aa19:Skyrim.esm', name: 'silver sword', plural: 'silver swords' },
+    { desc: '10c6fb:Skyrim.esm', name: 'silver greatsword', plural: 'silver greatswords' },
+    { desc: '3ad74:Skyrim.esm', name: 'wolf pelt', plural: 'wolf pelts' },
+    { desc: 'db5d2:Skyrim.esm', name: 'leather', plural: 'leather' },
+    // off names the body a part comes from, which is who gathers it (Build-ItemSources.js).
+    { desc: 'fe6a9:Skyrim.esm', name: 'werewolf pelt', plural: 'werewolf pelts', off: 'a werewolf' },
+    { desc: '63b5f:Skyrim.esm', name: 'spriggan sap', plural: 'spriggan sap', off: 'a spriggan' },
+    // The Forsworn's own, which only a world event gives back (#9581).
+    { desc: 'cee9b:Skyrim.esm', name: 'Forsworn bow', plural: 'Forsworn bows' },
+    { desc: 'fa2c1:Skyrim.esm', name: 'Forsworn staff', plural: 'Forsworn staffs' },
+    { desc: 'ae087:Skyrim.esm', name: 'Briarheart Geis', plural: 'Briarheart Geises' },
+    { desc: 'a4dce:Skyrim.esm', name: 'Bloodthorn', plural: 'Bloodthorns' },
+    { desc: 'b3dfa:Skyrim.esm', name: 'Eye of Melka', plural: 'Eyes of Melka' },
+    { desc: 'eafd0:Skyrim.esm', name: 'armor of the Old Gods', plural: 'armor of the Old Gods' },
+    { desc: 'eafd1:Skyrim.esm', name: 'helmet of the Old Gods', plural: 'helmets of the Old Gods' },
+    { desc: 'eafd2:Skyrim.esm', name: 'gauntlets of the Old Gods', plural: 'gauntlets of the Old Gods' },
+    { desc: 'eafd3:Skyrim.esm', name: 'boots of the Old Gods', plural: 'boots of the Old Gods' },
+    // What the dead, the vampires and the Dawnguard left in Falkreath, which only a world event gives (#10494).
+    { desc: 'cc848:Skyrim.esm', name: 'Amulet of Arkay', plural: 'Amulets of Arkay' },
+    { desc: 'cf839:Skyrim.esm', name: 'Ebony Armor of Extreme Health', plural: 'suits of Ebony Armor of Extreme Health' },
+    { desc: 'fe2eb:Skyrim.esm', name: 'Ebony Armor of Regeneration', plural: 'suits of Ebony Armor of Regeneration' },
+    { desc: '1d9fa:Skyrim.esm', name: 'Ebony War Axe of Winter', plural: 'Ebony War Axes of Winter' },
+    { desc: '1d728:Skyrim.esm', name: 'Ebony Sword of Winter', plural: 'Ebony Swords of Winter' },
+    { desc: '1d8c0:Skyrim.esm', name: 'Ebony War Axe of the Vampire', plural: 'Ebony War Axes of the Vampire' },
+    { desc: '28dc6:Skyrim.esm', name: 'Daedric Mace of Devouring', plural: 'Daedric Maces of Devouring' },
+    { desc: '1d8aa:Skyrim.esm', name: 'Holy Ebony Sword', plural: 'Holy Ebony Swords' },
+    { desc: '1db71:Skyrim.esm', name: 'Holy Ebony War Axe', plural: 'Holy Ebony War Axes' },
+    { desc: '101742:Skyrim.esm', name: 'Robes of Peerless Conjuration', plural: 'sets of Robes of Peerless Conjuration' },
+    { desc: '82a:MoreCraftableEquipment.esp', name: 'Hooded Necromancer Robes', plural: 'sets of Hooded Necromancer Robes' },
+    { desc: 'c891d:Skyrim.esm', name: 'Necromancer\'s Amulet', plural: 'Necromancer\'s Amulets' },
+    { desc: '29b7c:Skyrim.esm', name: 'Staff of Dread Zombies', plural: 'Staves of Dread Zombies' },
+    { desc: '29b7a:Skyrim.esm', name: 'Staff of Greater Reanimation', plural: 'Staves of Greater Reanimation' },
+    { desc: '1668c:Dawnguard.esm', name: 'Dawnguard Rune Axe', plural: 'Dawnguard Rune Axes' },
+    { desc: '11bad:Dawnguard.esm', name: 'Dawnguard Rune Hammer', plural: 'Dawnguard Rune Hammers' },
+    { desc: '98ceb9:Thornswood-Content.esp', name: 'Dawnguard Heavy Armor of Peerless Health', plural: 'suits of Dawnguard Heavy Armor of Peerless Health' },
+    { desc: '9ad7f1:Thornswood-Content.esp', name: 'Dawnguard Armor of Peerless Stamina', plural: 'suits of Dawnguard Armor of Peerless Stamina' }
+  ];
+  function goodNamed(name) {
+    var lists = [GOODS, PLACE_GOODS, EXCLUSIVE].concat(Object.keys(TOMES).map(function (rank) { return TOMES[rank]; }));
+    for (var l = 0; l < lists.length; l++) {
+      for (var i = 0; i < lists[l].length; i++) {
+        var row = lists[l][i];
+        if (row.name === name) return { desc: row.desc, name: row.name, plural: row.plural || row.name, count: row.count || 1, exclusive: lists[l] === EXCLUSIVE };
+      }
+    }
+    throw new Error('the dungeon loot table names ' + name + ', which is no dungeon good');
+  }
+  function namePiles(own) {
+      if (own.gear) own.gear = own.gear.map(function (list) { return list.map(goodNamed); });
+      if (own.body) own.body.of = own.body.of.map(goodNamed);
+      if (own.common) own.common = own.common.map(goodNamed);
+      if (own.chances) own.chances = own.chances.map(function (row) {
+        return { chance: row[0], of: row[1].map(function (name) { return name === 'spell tome' ? { tome: true } : goodNamed(name); }) };
+      });
+      Object.keys(own.bodies || {}).forEach(function (kind) { own.bodies[kind] = own.bodies[kind].map(goodNamed); });
+  }
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.loot || {}).forEach(function (t) { namePiles(place.loot[t]); });
+  });
+  Object.keys(EVENT_LOOT).forEach(function (id) { namePiles(EVENT_LOOT[id]); });
+  Object.keys(EVENT_CHESTS).forEach(function (key) { namePiles(EVENT_CHESTS[key]); });
   function urnPile(tier) {
     return GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
@@ -1180,20 +1384,28 @@
     return /urn/i.test(String(name || '').replace(NOT_LOOT, '')) ? 'urn' : 'chest';
   }
   function between(span, rng) { return span[0] + Math.floor(rng() * (span[1] - span[0] + 1)); }
-  function rollPile(tier, kind, rng, theme) {
+  function oneOf(list, rng) { return copyOf(list[Math.floor(rng() * list.length)]); }
+  function rollPile(tier, kind, rng, theme, own) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var table = PILES[tier] && PILES[tier][kind];
     if (!table) return null;
-    var gold = between(table.gold, rng);
+    var gold = between(own && own[kind] || table.gold, rng);
     var items = [];
     var pool = kind === 'urn' ? urnPile(tier) : smallPile(tier, theme);
-    var n = between(table.items, rng);
+    var n = between(own && own.things && own.things[kind] || table.items, rng);
     for (var k = 0; k < n; k++) {
-      var good = pickWeighted(pool, rng);
+      var good = kind !== 'urn' && own && own.common && rng() < 0.5 ? oneOf(own.common, rng) : pickWeighted(pool, rng);
       if (good) items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
     }
-    if (table.gear) {
+    if (kind === 'end' && own && own.gear) {
+      own.gear.forEach(function (list) { items.push(oneOf(list, rng)); });
+      (own.chances || []).forEach(function (row) {
+        if (rng() >= row.chance) return;
+        var rare = oneOf(row.of, rng);
+        if (rare.tome) addTome(items, tier, rng); else items.push(rare);
+      });
+    } else if (table.gear) {
       var gear = END_GEAR[table.gear];
       var piece = gear[Math.floor(rng() * gear.length)];
       items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
@@ -1201,13 +1413,24 @@
     // The end chest alone rolls for a tome and a burial piece (#8613), and
     // holds one of them for certain (#510). An urn and an ordinary chest hold
     // only what their pile above gives.
-    if (kind === 'end') {
+    if (kind === 'end' && !(own && own.gear)) {
       var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
       var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
       if (tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
       if (!tome && !burial) addExclusive(items, tier, rng);
     }
     return { tier: tier, gold: gold, items: mergeItems(items) };
+  }
+
+  /* What an omen adds to an end chest: more gold, never past the most a chest may hold, and more things of its tier. */
+  function sweeten(rolled, by, rng, theme) {
+    rolled.gold = Math.min(MOST_GOLD, Math.round(rolled.gold * by.chestGold));
+    var pool = smallPile(rolled.tier, theme);
+    for (var n = 0; n < by.chestThings; n++) {
+      var good = pickWeighted(pool, rng);
+      if (good) rolled.items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
+    }
+    rolled.items = mergeItems(rolled.items);
   }
 
   // A good that is its own plural (bone meal, iron ore, black robes) is
@@ -1259,11 +1482,33 @@
     return LOOT_WORD.test(name.replace(NOT_LOOT, ''));
   }
 
+  /*
+    FOUND GEAR IS WORN IN THE EASY PLACES. Patrick's answer C on
+    q-dun-found-gear-worn, 27 Dec 2026: worn at tiers 1 to 3, as new at 4 and
+    5, so the hard dungeons feel like treasure and the easy ones like
+    scavenging, and a trip to an easy one brings a smith work. A weapon, a
+    piece of armour or of clothing from a chest, a body or a roadside
+    container there gets one condition between these two, kept with the roll
+    (cond) and written on its name as durability.ts writes every condition.
+    Whether a thing carries one is that block's word (pieceKind): arrows,
+    jewellery and gems do not. A one-of-a-kind thing is always whole.
+  */
+  var WORN_TIERS = 3, WORN_GEAR = [30, 60];
+  function aged(rolled, tier, rng) {
+    var wear = g.__thornswoodDurability;
+    if (!rolled || !wear || !(tier <= WORN_TIERS)) return rolled;
+    rolled.items.forEach(function (it) {
+      if (!it.unique && wear.pieceKind(idOf(it.desc))) it.cond = between(WORN_GEAR, rng);
+    });
+    return rolled;
+  }
+  function condWord(it) { return it.cond ? ' (' + it.cond + '%)' : ''; }
+
   function give(actorId, rolled) {
     var goods=[];
     if(rolled.gold>0) goods.push({item:GOLD_DESC,count:rolled.gold});
     for(var item of rolled.items) {
-      if(item && item.count>0) goods.push({item:item.desc,count:item.count});
+      if(item && item.count>0) goods.push({item:item.desc,count:item.count,cond:item.cond});
     }
     if(!goods.length) return true;
     try {return addItemsAtomic(actorId,goods);} catch(error) {
@@ -1355,6 +1600,8 @@
   var END_CHEST_SHUT = 'This is the end chest, and it stays shut until the boss of this room is beaten.';
   var bossRooms = null;
   function bossesIn(cell) {
+    var camps = campsHere();
+    if (camps && camps.has(cell)) return camps.bossesOf(cell);
     if (!bossRooms) {
       bossRooms = {};
       var keep = populationKeep();
@@ -1378,7 +1625,9 @@
       if (state.isDisabled) continue;
       if (!state.isDead) return true;
     }
-    return false;
+    // The second boss of an omen (dungeon-omens.ts) guards it too.
+    var omens = g.__thornswoodDungeonOmens;
+    return !!(omens && omens.bossStanding(cell));
   }
 
   /*
@@ -1391,6 +1640,7 @@
       Object.keys(place.copies || {}).forEach(function (t) {
         var cells = place.copies[t].cells;
         Object.keys(cells).forEach(function (c) { rooms.push(cells[c]); });
+        rooms = rooms.concat(Object.keys(place.copies[t].shared || {}));
       });
       for (var j = 0; j < rooms.length; j++) {
         if (String(rooms[j]).toLowerCase() === key) return place.name;
@@ -1402,9 +1652,9 @@
   function uniqueKey(desc) { return 'unique:' + String(desc).toLowerCase(); }
   function uniqueHolder(desc) {
     var rec = ledger && ledger.entries[uniqueKey(desc)];
-    return rec && rec.kind === 'unique' ? rec : null;
+    return rec && rec.kind === 'unique' && !rec.home ? rec : null;
   }
-  /* The one-of-a-kind item this end chest makes now: its place and tier match, and it has never been made. */
+  /* The one-of-a-kind item this end chest holds now: its place and tier match, and it is nowhere in the world. */
   function uniqueFor(cell, tier) {
     var name = placeNameOf(cell);
     if (!name) return null;
@@ -1413,6 +1663,126 @@
       if (row.place === name && row.tier === tier && !uniqueHolder(row.desc)) return row;
     }
     return null;
+  }
+
+  /* Whether the thing lies in the end chest yet: a Legend's does once its boss is down, or without a marked boss once it is cleared. */
+  function uniqueReady(cell) {
+    var legends = g.__thornswoodLegends;
+    if (!legends || !legends.placeOfRoom || !legends.placeOfRoom(cell)) return true;
+    return bossesIn(cell).length > 0 || legends.clearedAt(cell) > 0;
+  }
+  var NOT_YET = 'Something else is wedged in the bottom of this chest. It will not come free while anything here still fights.';
+  function uniqueItem(row) {
+    return { desc: row.desc, name: row.name, plural: row.name, count: 1, exclusive: false, rank: '', unique: true, say: row.say };
+  }
+  /* The record of one that lies in its chest. Somebody it was taken home from still has to be told. */
+  function madeRecord(entries, desc, now, cell) {
+    var before = entries[uniqueKey(desc)], rec = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
+    if (before && before.was) rec.was = before.was;
+    return rec;
+  }
+
+  /*
+    WHO CARRIES ONE, AND WHEN IT GOES HOME (UNIQUES above). Once an hour the
+    packs of the people here are looked through for the few things that are
+    out in the world, and again as somebody leaves (wentOut); a trade says it
+    itself (traded). So the ledger knows who had it last and when they were
+    last here with it. Nothing is read while none is out.
+  */
+  var CARRY_LOOK_MS = 60 * 60 * 1000;
+  var nextCarryLook = 0;
+  function packOf(actorId) {
+    var inv = null;
+    try { inv = mp.get(actorId, 'inventory'); } catch (e) { return null; }
+    return inv && Array.isArray(inv.entries) ? inv.entries : null;
+  }
+  function packHas(actorId, desc) {
+    var id = idOf(desc), pack = packOf(actorId);
+    return !!pack && !!id && pack.some(function (e) { return e && e.baseId === id && e.count > 0; });
+  }
+  function outNow() { return UNIQUES.filter(function (row) { var h = uniqueHolder(row.desc); return h && h.actor > 0; }); }
+  /* Writes down who of these carries what. True when next changed. */
+  function noteCarried(next, ids, now) {
+    var changed = false;
+    outNow().forEach(function (row) {
+      var rec = next.entries[uniqueKey(row.desc)];
+      ids.forEach(function (id) {
+        id = Number(id) >>> 0;
+        if (packHas(id, row.desc)) { rec.actor = id; rec.seen = now; rec.carried = true; changed = true; }
+        else if (rec.actor === id && rec.carried !== false) { rec.carried = false; changed = true; }
+      });
+    });
+    return changed;
+  }
+  function saveUniques(next, what) {
+    try { storage.save(next); } catch (error) { console.log('[dungeon] ' + what + ' could not be kept: ' + error); return false; }
+    ledger = next;
+    return true;
+  }
+  function wentOut(actorId) {
+    if (!active || !ledger || !outNow().length) return;
+    var next = JSON.parse(JSON.stringify(ledger));
+    if (noteCarried(next, [actorId], Date.now())) saveUniques(next, 'who left with a one-of-a-kind item');
+  }
+  /* Out of the pack of somebody who stayed away, and into its place's end chest. */
+  function goHome(row, now) {
+    var rec = ledger.entries[uniqueKey(row.desc)], who = rec.actor, before = packOf(who), id = idOf(row.desc);
+    if (!packHas(who, row.desc)) return;
+    var next = JSON.parse(JSON.stringify(ledger));
+    next.entries[uniqueKey(row.desc)] = { kind: 'unique', actor: 0, at: now, place: rec.place, home: true, news: true, was: who };
+    // The pack first: written the other way round, a refused pack would leave two in the world.
+    try { mp.set(who, 'inventory', { entries: before.filter(function (e) { return e.baseId !== id; }) }); }
+    catch (e) { console.log('[dungeon] ' + row.name + ' would not leave the pack of ' + who.toString(16) + ': ' + e); return; }
+    if (!saveUniques(next, row.name + ' going home')) {
+      try { mp.set(who, 'inventory', { entries: before }); }
+      catch (e2) { console.log('[dungeon] and ' + row.name + ' could not be put back in the pack of ' + who.toString(16) + ': ' + e2); }
+      return;
+    }
+    console.log('[dungeon] ' + row.name + ' went home to ' + row.place + ': ' + who.toString(16) + ' has been away for ' + Math.floor((now - rec.seen) / 86400000) + ' days');
+  }
+  /* Called with the people here each second (dungeons.ts). */
+  function uniquesTick(here, now) {
+    if (!active || !ledger) return;
+    UNIQUES.forEach(function (row) {
+      var key = uniqueKey(row.desc), rec = ledger.entries[key];
+      if (!rec) return;
+      var back = rec.was && here.indexOf(rec.was) >= 0;
+      if (!rec.news && !back) return;
+      var next = JSON.parse(JSON.stringify(ledger));
+      delete next.entries[key].news;
+      if (back) delete next.entries[key].was;
+      if (!saveUniques(next, 'word of ' + row.name)) return;
+      if (back) say(rec.was, 'You were away for a long time. ' + row.name + ' is no longer in your pack: it is lost again, and lies where it was first found.');
+      var legends = g.__thornswoodLegends;
+      if (rec.news && legends && legends.note) legends.note({ what: 'lost', item: row.name, place: row.place });
+    });
+    if (now < nextCarryLook) return;
+    nextCarryLook = now + CARRY_LOOK_MS;
+    if (!outNow().length) return;
+    var next = JSON.parse(JSON.stringify(ledger));
+    if (noteCarried(next, here, now)) saveUniques(next, 'who carries a one-of-a-kind item');
+    outNow().forEach(function (row) {
+      var rec = uniqueHolder(row.desc);
+      if (here.indexOf(rec.actor) < 0 && now - rec.seen >= HOME_AFTER_MS) goHome(row, now);
+    });
+  }
+  /* A trade went through (trade.ts, swap): from handed these forms to to. */
+  function traded(from, to, forms) {
+    if (!active || !ledger) return;
+    outNow().forEach(function (row) {
+      var id = idOf(row.desc);
+      if (!forms.some(function (f) { return Number(f) === id; })) return;
+      var next = JSON.parse(JSON.stringify(ledger)), rec = next.entries[uniqueKey(row.desc)];
+      var legends = g.__thornswoodLegends, pid = 0;
+      try { pid = Number(mp.get(to, 'profileId')) || 0; } catch (e) { pid = 0; }
+      var home = !!(row.faction && !rec.returned && legends && legends.factionsOf(pid).indexOf(row.faction) >= 0);
+      rec.actor = Number(to) >>> 0; rec.seen = Date.now(); rec.carried = true;
+      if (home) rec.returned = true;
+      if (!saveUniques(next, 'who was handed ' + row.name) || !home) return;
+      var renown = legends.addRenown(from, RELIC_RENOWN);
+      say(from, 'You brought ' + row.name + ' back to ' + legends.theFaction(row.faction) + '.' + (renown ? ' Your renown is ' + renown + '.' : ''));
+      legends.note({ what: 'returned', item: row.name, place: row.place, faction: row.faction });
+    });
   }
 
   /*
@@ -1480,7 +1850,7 @@
     if (left.gold > 0) rows.push({ id: 'g', desc: GOLD_DESC, name: 'Gold', count: left.gold });
     for (var i = 0; i < left.items.length; i++) {
       var it = left.items[i];
-      rows.push({ id: 'i' + i, desc: it.desc, name: upper(it.count > 1 ? (it.plural || it.name) : it.name), count: it.count });
+      rows.push({ id: 'i' + i, desc: it.desc, name: upper(it.count > 1 ? (it.plural || it.name) : it.name) + condWord(it), count: it.count });
     }
     return rows;
   }
@@ -1517,9 +1887,9 @@
     if (gold) bits.push(gold + ' gold');
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
+      if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name) + condWord(it));
       else if (it.say) bits.push(it.say);
-      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural) + condWord(it));
     }
     if (!bits.length) return '';
     return bits.length === 1 ? bits[0] : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
@@ -1576,6 +1946,8 @@
     var next = JSON.parse(JSON.stringify(ledger));
     var kept = next.entries[look.key];
     var keptLeft = leftOf(kept);
+    // Whoever takes first from an end chest gets the clue that lies in it.
+    var firstTake = look.title === 'End chest' && keptLeft.gold === kept.gold && keptLeft.items.length === kept.items.length;
     keptLeft.gold -= gold;
     items.forEach(function (it) {
       for (var i = 0; i < keptLeft.items.length; i++) {
@@ -1587,12 +1959,17 @@
       // A tier 1 body pays inside a run and does not start one (#8103).
       kept.taken = isEmpty(keptLeft);
     } else if (run && run.kind === 'new') startRun(next, actorId, place, run, Date.now());
+    if (look.road && isEmpty(keptLeft)) {
+      var roads = next.entries[roadsKey(actorId)] || (next.entries[roadsKey(actorId)] = { kind: 'roads', actor: Number(actorId) >>> 0, had: [] });
+      roads.had.push(look.road);
+      delete next.entries[look.key];
+    }
     var unique = null;
     gone.forEach(function (it) {
       if (!it.unique) return;
       unique = it;
       var held = next.entries[uniqueKey(it.desc)];
-      if (held && held.kind === 'unique') held.actor = Number(actorId) >>> 0;
+      if (held && held.kind === 'unique') { held.actor = Number(actorId) >>> 0; held.seen = Date.now(); held.carried = true; }
     });
     // Reserve durably before touching inventory: an uncertain write is never replayed.
     try { storage.save(next); } catch (error) {
@@ -1610,7 +1987,20 @@
       try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(look.cell, run.runs.length + 1) : ''; } catch (e8) { page = ''; }
       if (page) line += ' ' + page;
     }
-    if (unique) line += ' There is only one ' + unique.name + ' in the world, and nobody will find another.';
+    if (firstTake) {
+      // The end of a tier 3 or a tier 4 leads on to a deeper place.
+      var onward = '';
+      try { onward = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.endClue(look.cell, look.tier, actorId) : ''; }
+      catch (e10) { console.log('[dungeon] the end chest had no clue: ' + e10); }
+      if (onward) line += ' ' + onward;
+    }
+    if (unique) {
+      var row = UNIQUES.find(function (u) { return u.desc === unique.desc; }), legendsHere = g.__thornswoodLegends;
+      line += ' There is only one ' + unique.name.replace(/^The /, '') + ' in the world.';
+      if (row && row.faction && legendsHere && legendsHere.theFaction) {
+        line += ' ' + upper(legendsHere.theFaction(row.faction)) + ' would honour whoever brings it to one of them.';
+      }
+    }
     try {
       console.log('[dungeon] ' + Number(actorId).toString(16) + ' took ' + gold + ' gold and ' + gone.length + ' item(s) from ' + look.key +
         (unique ? ', ' + unique.name + ' (' + unique.desc + ') among them' : ''));
@@ -1633,6 +2023,127 @@
   }
 
   /*
+    BY THE ROADS AND THE CITIES. Patrick, 6 Dec 2026: people who are starting
+    find something in somewhat hidden containers there too, as long as they
+    open them, "Even if it's 3 gold, fur boots, or a blue flower". The
+    containers are ones Skyrim stands outdoors (dungeon-tiers.json, roadside),
+    picked with nobody hostile near them. Each holds a tier 1 chest's pile for
+    every character, once: nobody takes it from under a beginner, nobody farms
+    it, and it uses none of their tier 1 runs. What a character has not taken
+    yet is a road: entry of its own; once it is all taken only the container's
+    name stays, in the character's one roads: entry.
+  */
+  function roadsKey(actorId) { return 'roads:' + (Number(actorId) >>> 0).toString(16); }
+  function onRoadside(actorId, refrId, reference) {
+    var had = ledger.entries[roadsKey(actorId)];
+    if (had && had.had.indexOf(reference) >= 0) {
+      try { say(actorId, 'You have already taken what was in this.'); } catch (eHad) { /* it stays empty either way */ }
+      return null;
+    }
+    var key = 'road:' + (Number(actorId) >>> 0).toString(16) + ':' + reference;
+    var entry = ledger.entries[key];
+    if (!entry) {
+      var rolled = aged(rollPile(1, 'chest', Math.random, 'general'), 1, Math.random);
+      var next = JSON.parse(JSON.stringify(ledger));
+      entry = next.entries[key] = { kind: 'road', at: Date.now(), actor: Number(actorId) >>> 0, gold: rolled.gold, items: rolled.items,
+        left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) } };
+      try { storage.save(next); } catch (error) { console.log('[dungeon] roadside reservation failed: ' + error); return null; }
+      ledger = next;
+    }
+    var left = leftOf(entry);
+    showList(actorId, { kind: 'chest', key: key, refrId: refrId, tier: 0, cell: '', managed: '', road: reference, at: entry.at,
+      title: 'Forgotten things', word: 'container', from: 'container' }, left);
+    return { tier: 1, gold: left.gold, items: left.items };
+  }
+
+  /*
+    WHAT A CONTAINER IS TO THIS PERSON NOW, read and nothing changed: null when
+    it is no dungeon chest that pays here, else its tier, its word and a state.
+    A press (onChest) and the glow (showGlow, #10368) both ask this, so a chest
+    glows exactly when a press would show its list.
+      spent    their tier 1 runs are used
+      empty    what it rolled was taken (refills: when it fills again)
+      left     what is left of its roll is theirs to take, or its place's one-of-a-kind item is
+      shut     an end chest whose boss stands
+      roll     it would roll now: once each time its place opens (opened below)
+      taken    a world event's, empty until the event is on again
+  */
+  /*
+    A WORLD EVENT'S CHEST (#9581, world-events.ts, lootOf). It rolls once a run,
+    from the event's own piles, and its end chest waits for the event's word. A
+    roll from an earlier run is no roll. The end chest is answered after the
+    event too, since opening it is what ends one, for what is left in it.
+  */
+  function eventChest(reference, baseName, cell) {
+    var events = g.__thornswoodWorldEvents, ev = events && events.lootOf ? events.lootOf(reference, cell) : null;
+    if (!ev || !ev.end && !isLootContainer(baseName)) return null;
+    var prior = ledger.entries[reference], ours = !!prior && prior.event === ev.event, state = '';
+    if (!ev.on) state = ours && !isEmpty(leftOf(prior)) ? 'left' : '';
+    else if (ours && prior.at >= ev.since) state = isEmpty(leftOf(prior)) ? 'taken' : 'left';
+    else state = ev.end && !ev.open ? 'shut' : 'roll';
+    return { cell: cell, tier: ev.tier, managed: '', cabin: false, bronze: null, boss: ev.end, standing: state === 'shut', prior: prior,
+      refills: '', state: state, event: ev };
+  }
+
+  /*
+    The dungeon a chest out in the world is of, or '': an outdoor camp's
+    (#9587), or an end chest that stands outside its rooms and pays as one of
+    them (#8628). Whoever asks whether a chest is a dungeon's asks this too,
+    since the ground it stands on doesn't say.
+  */
+  function roomOfChestOutdoors(reference) {
+    var key = String(reference || '').toLowerCase(), camps = campsHere();
+    return camps && camps.roomOfChest(key) || (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, key) ? CHEST_ROOMS[key] : '');
+  }
+
+  function chestFor(actorId, reference, baseName, cell) {
+    var own = eventChest(reference, baseName, cell);
+    if (own) return own.state ? own : null;
+    var camps = campsHere(), camp = camps ? camps.roomOfChest(reference) : '';
+    // Somebody's claimed storage pays nothing: what is in it is theirs (#9586).
+    var owned = g.__thornswoodProperty;
+    if (camp && owned && owned.storageHolder && owned.storageHolder(reference)) return null;
+    cell = roomOfChestOutdoors(reference) || cell;
+    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
+    if(managed && managed.status==='cooldown')return null;
+    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
+    if (!tier) return null;
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts), but to those who cleared it and are inside still.
+    var resting=g.__thornswoodDungeonRest;
+    if (!managed && resting && resting.pays && !resting.pays(cell, actorId)) return null;
+    var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
+    if (cabinReward) {
+      if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
+      var banditId = idOf(PINEWATCH_BANDIT);
+      if (!banditId) return null;
+      var bandit = mp.getNpcAIState(banditId);
+      if (!bandit || bandit.isDead !== true) return null;
+    } else if (!camp && !isLootContainer(baseName)) return null;
+    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
+    var boss = !!bronze || (camp ? camps.isEndChest(reference) : BOSS_WORD.test(baseName));
+    var prior = ledger.entries[reference];
+    // A cleared Legend's chests do not fill again (#8112, legends.ts).
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    var runPlace = tier === 1 ? placeKey(cell) : '';
+    var run = runPlace ? runFor(actorId, runPlace, managed && managed.runId) : null;
+    if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
+    // The end chest holds its place's one-of-a-kind item while that is nowhere in the world (#8114).
+    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier) : null;
+    var notYet = !!unique && !uniqueReady(cell);
+    if (notYet) unique = null;
+    var out = { cell: cell, tier: tier, managed: managed && managed.runId || '', cabin: cabinReward, bronze: bronze, boss: boss,
+      standing: boss && tier >= 2 && bossStanding(cell), prior: prior, unique: unique, notYet: notYet,
+      // Between two clears of a Legend its chests fill with the place (#9577).
+      refills: !clearedAt ? 'opens' : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? 'legend' : '', state: '' };
+    if (run && run.kind === 'spent') out.state = 'spent';
+    else if (prior) out.state = !unique && isEmpty(leftOf(prior)) ? 'empty' : 'left';
+    // From tier 2 up the end chest waits for its room's boss (#8105).
+    else out.state = out.standing ? 'shut' : 'roll';
+    return out;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). What it holds is its roll in the ledger,
     shown as a list to take from (#8989, the block below onChest). Answers
@@ -1641,117 +2152,107 @@
   function onChest(actorId, refrId) {
     if(!active || !ledger) return null;
     if (!actorId || !refrId) return null;
-    if (refrId >= 0xff000000) return null;
+    var events = g.__thornswoodWorldEvents, thing = refrId >= 0xff000000 && events && events.thingOf ? events.thingOf(refrId) : '';
+    if (refrId >= 0xff000000 && !thing) return null;
     try {
       var actorState=mp.getNpcAIState(actorId);
       if(!actorState || (!actorState.isHuman && !(actorState.profileId>0)) || actorState.isDead ||
         actorState.isDisabled || !withinResourceReach(actorId,refrId)) return null;
     } catch(error) {return null;}
     var reference='';
-    try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
-    if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
+    try {reference=thing || mp.getDescFromId(refrId);} catch(error) {return null;}
+    if(!thing && (typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference))) return null;
+    if (!thing && Object.prototype.hasOwnProperty.call(ROADSIDE, reference.toLowerCase())) return onRoadside(actorId, refrId, reference.toLowerCase());
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
-    // A chest that stands outside its rooms pays as its room (#8628).
-    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
-    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
-    if(managed && managed.status==='cooldown')return null;
-    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
-    if (!tier) return null;
-    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
-    var resting=g.__thornswoodDungeonRest;
-    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
     var baseId = 0;
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
-    var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
-    var baseName = edidOf(baseId);
-    if (cabinReward) {
-      if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
-      var banditId = idOf(PINEWATCH_BANDIT);
-      if (!banditId) return null;
-      var bandit = mp.getNpcAIState(banditId);
-      if (!bandit || bandit.isDead !== true) return null;
-    } else if (!isLootContainer(baseName)) return null;
+    var baseName = edidOf(baseId), now = Date.now();
+    var chest = chestFor(actorId, reference, baseName, cell);
+    if (!chest) return null;
+    cell = chest.cell;
+    var tier = chest.tier, cabinReward = chest.cabin, bronze = chest.bronze, boss = chest.boss, prior = chest.prior;
     /*
       Dungeon work from the guild (#8108, dungeon-quests.ts): an end chest
       whose boss is down is what that work asks for, whether or not the chest
       pays this press.
     */
-    var bronze = BRONZE_REWARDS[reference.toLowerCase()];
-    var boss = !!bronze || BOSS_WORD.test(baseName);
-    if (boss && !(tier >= 2 && bossStanding(cell))) {
+    if (boss && !chest.standing && !chest.event) {
       try {
         var questsHere = g.__thornswoodDungeonQuests;
         if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
       } catch (eQuest) { console.log('[dungeon] the work at this end chest could not be marked: ' + eQuest); }
     }
-    var now = Date.now();
-    var prior = ledger.entries[reference];
-    // A cleared Legend's chests do not fill again (#8112, legends.ts).
-    var legends = g.__thornswoodLegends;
-    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
     var word = cabinReward ? 'cupboard' : 'chest';
     var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
     // The end chest says so, apart from every other chest there (#8606).
-    var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
+    var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: chest.managed,
       title: cabinReward ? 'Cupboard' : boss ? 'End chest' : urn ? 'Urn' : 'Chest', word: word,
-      from: cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : urn ? 'urn' : 'chest' };
-    var runPlace = tier === 1 ? placeKey(cell) : '';
-    var run = runPlace ? runFor(actorId, runPlace, managed && managed.runId) : null;
-    if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
-    if (run && run.kind === 'spent') {
-      try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was shown either way */ }
-      return null;
-    }
-    // It rolls once each time its place opens (opened below).
-    if (prior) {
-      var left = leftOf(prior);
-      if (isEmpty(left)) {
-        // An empty chest says so, so that it is never taken for one that
-        // pays nothing (#8606): what it held was taken.
-        try {
-          // Between two clears of a Legend it fills with the place (#9577).
-          say(actorId, 'This ' + word + ' is empty' + (!clearedAt ? '. It fills again the next time this dungeon opens.'
-            : legends.resting && legends.resting(legends.placeOfRoom(cell)) ? ' until this Legend fills again.'
-            : ', and it will not fill again: this Legend was cleared.'));
-        } catch (eEmpty) { /* nothing was shown either way */ }
-        return null;
+      from: cabinReward ? 'cupboard' : boss ? chest.event ? 'end chest' : 'end chest of this dungeon' : urn ? 'urn' : 'chest' };
+    var unique = chest.unique, notYet = chest.notYet;
+    if (chest.state === 'left') {
+      if (unique) {
+        var laid = JSON.parse(JSON.stringify(ledger)), into = laid.entries[reference];
+        var had = leftOf(into);
+        into.items.push(uniqueItem(unique));
+        into.left = { gold: had.gold, items: had.items.concat([uniqueItem(unique)]) };
+        laid.entries[uniqueKey(unique.desc)] = madeRecord(laid.entries, unique.desc, now, cell);
+        if (!saveUniques(laid, unique.name + ' in its chest')) return null;
+        prior = ledger.entries[reference];
       }
+      var left = leftOf(prior);
+      if (notYet) say(actorId, NOT_YET);
       look.at = prior.at;
       showList(actorId, look, left);
       return { tier: prior.tier, gold: left.gold, items: left.items };
     }
-    // From tier 2 up the end chest waits for its room's boss (#8105).
-    if (boss && tier >= 2 && bossStanding(cell)) {
-      try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
+    if (chest.state !== 'roll') {
+      // An empty chest says so, so that it is never taken for one that
+      // pays nothing (#8606): what it held was taken.
+      var line = chest.state === 'spent' ? SPENT_LINE : chest.state === 'shut' ? chest.event && chest.event.shut || END_CHEST_SHUT
+        : notYet ? NOT_YET : chest.state === 'taken' ? 'This ' + word + ' is empty.'
+        : 'This ' + word + ' is empty' + (chest.refills === 'opens' ? '. It fills again the next time this dungeon opens.'
+          : chest.refills === 'legend' ? ' until this Legend fills again.'
+            : ', and it will not fill again: this Legend was cleared.');
+      try { say(actorId, line); } catch (eSay) { /* nothing was shown either way */ }
       return null;
     }
+    var eventPiles = chest.event ? EVENT_CHESTS[chest.event.event + ' ' + reference.toLowerCase()] || EVENT_LOOT[chest.event.event] : null;
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : bronze ? rollBronzeReward(tier, bronze, Math.random)
-      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
-    // The end chest makes its place's one-of-a-kind item, once (#8114).
-    var unique = boss && !cabinReward && !bronze ? uniqueFor(cell, tier) : null;
-    if (unique) {
-      rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
-        exclusive: false, rank: '', unique: true, say: unique.say });
-    }
+      : rollPile(tier, pileKind(baseName, boss), Math.random, eventPiles && eventPiles.theme || themeOf(cell), eventPiles || ROOM_LOOT[cell.toLowerCase()]);
+    // The end chest of a place with an omen pays a little more (dungeon-omens.ts).
+    var omens = boss && !bronze && !chest.event ? g.__thornswoodDungeonOmens : null;
+    if (omens && omens.over(cell)) sweeten(rolled, omens.SETTINGS, Math.random, themeOf(cell));
+    aged(rolled, tier, Math.random);
+    // A world event's chest names its own (#10494), made once however often the event is told: again
+    // only where nobody took it out of what this chest last held.
+    var onlyOne = eventPiles && eventPiles.unique;
+    if (onlyOne && (!uniqueHolder(onlyOne.desc) || leftOf(prior).items.some(function (it) {
+      return it.unique && String(it.desc).toLowerCase() === onlyOne.desc.toLowerCase();
+    }))) unique = onlyOne;
+    if (unique) rolled.items.push(uniqueItem(unique));
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,
       left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},cell:cell.toLowerCase()};
+    if (chest.event) next.entries[reference].event = chest.event.event;
     // Made, and nobody holds it until somebody takes it (actor 0).
-    if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
+    if (unique) next.entries[uniqueKey(unique.desc)] = madeRecord(next.entries, unique.desc, now, cell);
     // Reserve durably before anybody can take from it. The ledger is the
     // only record that a chest rolled, so a fault cannot roll it twice.
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
     // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
-    if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
+    var resting = g.__thornswoodDungeonRest;
+    if (boss && !chest.managed && !chest.event && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
     showList(actorId, look, leftOf(next.entries[reference]));
+    if (notYet) say(actorId, NOT_YET);
+    if (chest.event && chest.event.last) g.__thornswoodWorldEvents.chestOpened(chest.event.event, actorId);
     try {
       console.log('[dungeon] tier ' + tier + ' rolled ' + rolled.gold + ' gold in ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ')' : ''));
     } catch (e7) { /* logging is not the roll */ }
@@ -1996,12 +2497,20 @@
     out.unshift({ desc: BONE_MEAL, name: 'bone meal', plural: 'bone meal', count: 1, weight: rest || 1 });
     return out;
   }
-  function rollDrop(kind, tier, rng) {
+  function rollDrop(kind, tier, rng, own) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var gold = 0;
     var items = [];
-    if (kind === 'skeleton') {
+    if (own && own.body && (!kind || kind === 'bandit')) {
+      gold = between(own.body.gold, rng);
+      var of = own.body.of.slice();
+      while (items.length < own.body.things - 1 && of.length) items.push(copyOf(of.splice(Math.floor(rng() * of.length), 1)[0]));
+      return { gold: gold, items: items, camp: false };
+    }
+    if (own && own.bodies && own.bodies[kind]) {
+      pushPick(items, oneOf(own.bodies[kind], rng));
+    } else if (kind === 'skeleton') {
       pushPick(items, draugrPile(1)[0]);
     } else if (kind === 'draugr') {
       pushPick(items, pickWeighted(draugrPile(tier), rng));
@@ -2018,6 +2527,16 @@
       }), rng));
     }
     return { gold: gold, items: mergeItems(items), camp: false };
+  }
+  // What one of the server's own people always has on them (dungeon-people.json).
+  var PEOPLE_LOOT = {};
+  Object.keys(PEOPLE_DOC.people).forEach(function (edid) {
+    if (PEOPLE_DOC.people[edid].loot) PEOPLE_LOOT[edid] = PEOPLE_DOC.people[edid].loot.map(goodNamed);
+  });
+  function carriedBy(baseDesc) {
+    var edid = '';
+    try { edid = edidOf(idOf(baseDesc)); } catch (e) { edid = ''; }
+    return copyOf(PEOPLE_LOOT[edid] || []);
   }
   function kindOf(actorId, baseDesc) {
     var race = '';
@@ -2043,17 +2562,29 @@
     return 'You take ' + body + ' off the body.';
   }
 
-  // What a world event says of its member's body, or null: its key and its tier.
+  /*
+    The second ones of an omen (dungeon-omens.ts) are no placement of the
+    world: their bodies are kept by their id. No restart keeps such an actor,
+    so its body is not written to the file as it falls, and one that another
+    save took along is dropped at the next start.
+  */
+  function omenBody(reference) { return reference.indexOf(OMEN_BODY) === 0; }
+  // What a world event says of its member's body, or null: its key, its tier,
+  // what it pays in gold and the kind it is, where its race does not say.
   function eventMember(actorId) {
     var events = g.__thornswoodWorldEvents;
     return events && events.bodyOf ? events.bodyOf(actorId) : null;
   }
 
   function bodyKey(actorId, member) {
-    var reference = '';
+    var omens = g.__thornswoodDungeonOmens;
+    if (omens && omens.isExtra(actorId)) return OMEN_BODY + (Number(actorId) >>> 0).toString(16);
+    var reference = '', camps = campsHere();
     if (member === undefined) member = eventMember(actorId);
     // A world event's member has no place in a plugin: its slot names it (#10494).
     if (member) return member.key;
+    // A camp's enemy has none either: its spot names it (#9587).
+    if (camps && camps.roomOfActor(actorId)) return camps.bodyKey(actorId);
     try { reference = mp.getDescFromId(actorId); } catch (e) { return ''; }
     if (typeof reference !== 'string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return '';
     return reference;
@@ -2073,16 +2604,23 @@
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
     var deathCell = '';
-    try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
+    try { deathCell = campsHere() && campsHere().roomOfActor(actorId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
     var dungeonTier = member ? member.tier : tierOf(deathCell);
-    var kind = kindOf(actorId, baseDesc);
-    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
+    var kind = member && member.kind || kindOf(actorId, baseDesc);
+    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random, member ? EVENT_LOOT[member.event] : ROOM_LOOT[deathCell.toLowerCase()])) || rollBody(camp, Math.random, placement && placement.tier, kind);
+    if (member && member.gold) {
+      rolled.gold = between(member.gold, Math.random);
+      // The mixed pile may come to gold alone, and an event's enemy always has a thing beside it.
+      if (!rolled.items.length) pushPick(rolled.items, pickWeighted(supplyExact(1, kind), Math.random));
+    }
+    rolled.items = rolled.items.concat(carriedBy(baseDesc));
+    if (dungeonTier) aged(rolled, dungeonTier, Math.random);
     var body = {
       kind: 'body', at: Date.now(), taken: false,
       gold: rolled.gold, items: rolled.items, camp: !!camp,
       left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) }
     };
-    try { storage.saveBody(reference,body); } catch (error) {
+    if (!omenBody(reference)) try { storage.saveBody(reference,body); } catch (error) {
       console.log('[dungeon] body reservation failed: ' + error);
       return;
     }
@@ -2098,7 +2636,7 @@
     killedBy.delete(reference);
     var prior = ledger.entries[reference];
     if (!prior || prior.kind !== 'body') return;
-    try { storage.saveBody(reference,null); } catch (error) {
+    if (!omenBody(reference)) try { storage.saveBody(reference,null); } catch (error) {
       console.log('[dungeon] body clear failed: ' + error);
       return;
     }
@@ -2129,8 +2667,8 @@
     }
     if (!prior || prior.kind !== 'body') return null;
     var left = leftOf(prior);
-    // A second search of an emptied body is silence.
-    if (isEmpty(left)) return null;
+    // A second search of an emptied body is silence, and so is a body others won.
+    if (isEmpty(left) || othersWon(actorId, refrId)) return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
     var look = bodyLook(actorId, refrId, reference, prior);
@@ -2141,10 +2679,19 @@
     return '';
   }
 
+  /* The room a body pays as: its outdoor camp's, else the one the person at it is in. */
+  function bodyRoom(actorId, refrId) {
+    try { return campsHere() && campsHere().roomOfActor(refrId) || String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
+  }
+  /* The dead of a cleared dungeon are for those who cleared it (dungeon-rest.ts, pays). */
+  function othersWon(actorId, refrId) {
+    var cell = bodyRoom(actorId, refrId), director = g.__thornswoodDungeons, resting = g.__thornswoodDungeonRest;
+    if (director && director.entryState && director.entryState(cell)) return false;
+    return !!(resting && resting.pays) && !resting.pays(cell, actorId);
+  }
   /* What a take from this body is held to, or null when the place has no runs left for them. */
   function bodyLook(actorId, refrId, reference, prior) {
-    var bodyCell = '';
-    try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
+    var bodyCell = bodyRoom(actorId, refrId);
     var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
     var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
     var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
@@ -2188,7 +2735,7 @@
     Array.from(killedBy.entries()).forEach(function (row) {
       var reference = row[0], prior = ledger.entries[reference];
       if (ours.indexOf(row[1].by) < 0 || !prior || prior.kind !== 'body' || isEmpty(leftOf(prior))) return;
-      // The body itself, since a world event's member is kept by its slot and has no place in a plugin to look up.
+      // The body itself, since not every key is a place in a plugin: an omen's and an event's are not.
       var refrId = row[1].body, state = null, at = null;
       try {
         if (bodyKey(refrId) !== reference) return;
@@ -2197,6 +2744,7 @@
       } catch (e) { return; } // a body the world no longer has
       if (!state || !state.isDead || state.isDisabled || !at || at.cellOrWorldDesc !== from.cellOrWorldDesc) return;
       if (Math.hypot(at.pos[0] - from.pos[0], at.pos[1] - from.pos[1], at.pos[2] - from.pos[2]) > GREED_REACH) return;
+      if (othersWon(casterId, refrId)) return;
       var look = bodyLook(casterId, refrId, reference, prior);
       if (!look) { spent = true; return; }
       var done = takeOut(casterId, look, 'all', '');
@@ -2231,30 +2779,126 @@
   }
 
   /*
-    A USED TRAP COMES BACK AFTER SOME MINUTES (#8918). An oil pool a
-    lamp set alight burns down and is put out, and a hanging lamp an arrow
-    dropped is gone: destruction keeps them that way on the server and in
-    every save (#8582). Skyrim brings them back when the cell resets, and
-    the scripts' OnReset mends them; this server has no cell reset, so the
-    first group through Bleak Falls Barrow used its traps up for everybody
-    after, for good.
+    A CHEST THAT WOULD PAY YOU GLOWS (#10368). Patrick, 24 Dec 2026, on
+    Redbelly Mine: "the chest wasn't highlighted". Most of a dungeon's
+    containers are scenery (#3078), and nothing told the ones that pay apart.
+    Each person inside a tiered room is sent the containers around them that a
+    press would open for them now (chestFor: left or roll), on an owner-only
+    property, and their own game plays a gold effect of Skyrim's own on each:
+    the shader its College quest lights a wall of Saarthal with. It goes out
+    when the chest has nothing for them: emptied, their tier 1 runs used, or
+    an end chest whose boss still stands, which lights when the boss falls.
 
-    The engine comes back with a reloot (fork, MpObjectReference DoReloot):
-    a reference given a reloot time is mended, shown again where a stage
-    disabled it, and sent OnReset when that time has passed since it was
-    first set off, and the time is saved with it, so a restart keeps it.
-    This answers the first stage of anything destruction takes (the
-    reference's OnDestructionStageChanged from 0) with TRAP_MIN by the tier of
-    its room, tier 1's for a room with none. It is the one thing in a dungeon
-    with minutes of its own: chests and enemies come back as the place opens
-    (opened below), and the engine mends a broken thing by time alone. The
-    runes below are the server's own, so they come back with the place.
+    What stands in a room does not move, so its containers are read once for
+    each square of the engine's grid somebody stands in, and only what they
+    would pay is asked again. The list is sent when it changes.
   */
-  var TRAP_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
-  function trapRestSeconds(cell) {
-    var tier = tierOf(cell);
-    return TRAP_MIN[tier ? clampTier(tier) : 1] * 60;
+  var GLOW_PROPERTY = 'thornswoodChestGlow';
+  var GLOW_SHADER = 0x10272e; // Skyrim.esm MG02WallShader
+  var GLOW_SQUARE = 4096;
+  try {
+    mp.makeProperty(GLOW_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: [
+        '(function(){',
+        '  var st = ctx.state, now = Date.now();',
+        '  if (!st || now < (st.thornswoodGlowNext || 0)) { return; }',
+        '  st.thornswoodGlowNext = now + 500;',
+        '  try {',
+        '    var want = ctx.value && Array.isArray(ctx.value.refs) ? ctx.value.refs : [];',
+        '    var lit = st.thornswoodGlowLit || (st.thornswoodGlowLit = {});',
+        '    var ids = Object.keys(lit);',
+        '    if (!want.length && !ids.length) { return; }',
+        '    var shader = ctx.sp.EffectShader.from(ctx.sp.Game.getFormEx(' + GLOW_SHADER + '));',
+        '    if (!shader) { return; }',
+        '    var formOf = ' + clientFormOfDesc() + ';',
+        '    for (var i = 0; i < ids.length; i++) {',
+        '      if (want.indexOf(ids[i]) >= 0) { continue; }',
+        '      var dark = ctx.sp.ObjectReference.from(formOf(ctx.sp, ids[i]));',
+        '      if (dark && lit[ids[i]]) { shader.stop(dark); }',
+        '      delete lit[ids[i]];',
+        '    }',
+        '    for (var j = 0; j < want.length; j++) {',
+        '      var chest = ctx.sp.ObjectReference.from(formOf(ctx.sp, want[j]));',
+        // The game drops the effect with the model, so a chest that comes back into sight is lit again.
+        '      var there = !!chest && chest.is3DLoaded();',
+        '      if (there && !lit[want[j]]) { shader.play(chest, -1); }',
+        '      lit[want[j]] = there;',
+        '    }',
+        '  } catch (e) {',
+        '    if (!st.thornswoodGlowError) {',
+        '      st.thornswoodGlowError = true;',
+        '      ctx.sp.printConsole("[Thornswood] the chest glow failed: " + String(e));',
+        '    }',
+        '  }',
+        '})();'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (eGlow) { /* made by the load before this one */ }
+
+  /* The containers around a spot that may pay: [{reference, name}], read once a grid square. */
+  var chestsAround = {};
+  function chestsNear(cell, pos) {
+    var key = cell + ' ' + Math.floor(pos[0] / GLOW_SQUARE) + ' ' + Math.floor(pos[1] / GLOW_SQUARE);
+    if (chestsAround[key]) return chestsAround[key];
+    var out = [], near = mp.getNeighborsByPosition(cell, pos) || [];
+    near.forEach(function (id) {
+      if (id >= 0xff000000) return;
+      try {
+        var name = edidOf(idOf(String(mp.get(id, 'baseDesc') || ''))), reference = mp.getDescFromId(id);
+        if (isLootContainer(name) || String(reference).toLowerCase() === PINEWATCH_CUPBOARD) out.push({ reference: reference, name: name });
+      } catch (e) { /* not a placed thing with a base: no container */ }
+    });
+    chestsAround[key] = out;
+    return out;
   }
+  function chestsPaying(person) {
+    return chestsNear(person.cell, person.pos).filter(function (c) {
+      var chest = chestFor(person.id, c.reference, c.name, person.cell);
+      return !!chest && (chest.state === 'left' || chest.state === 'roll');
+    }).map(function (c) { return c.reference; });
+  }
+  /* Whether this chest has loot in it that a press would give this person now. */
+  function holdsLoot(actorId, refrId) {
+    var desc = mp.getDescFromId(refrId), chest = chestFor(actorId, desc, edidOf(idOf(String(mp.get(refrId, 'baseDesc') || ''))), String(mp.get(actorId, 'worldOrCellDesc') || ''));
+    return !!chest && (chest.state === 'left' || chest.state === 'roll');
+  }
+  var glowShown = new Map();
+  function showGlow(people) {
+    if (!active || !ledger) return;
+    var here = new Set();
+    people.forEach(function (p) {
+      here.add(p.id);
+      var events = g.__thornswoodWorldEvents;
+      var refs = (tierOf(p.cell) || campsHere() && campsHere().roomAt(p.id) || events && events.chestsIn && events.chestsIn(p.cell)) && Array.isArray(p.pos) ? chestsPaying(p) : [];
+      var said = refs.join(' ');
+      // The first look at somebody after a start: what they were last sent may still be on them.
+      if (!glowShown.has(p.id) ? !said && !((mp.get(p.id, GLOW_PROPERTY) || {}).refs || []).length : glowShown.get(p.id) === said) {
+        glowShown.set(p.id, said);
+        return;
+      }
+      mp.set(p.id, GLOW_PROPERTY, { refs: refs });
+      glowShown.set(p.id, said);
+    });
+    glowShown.forEach(function (_, id) { if (!here.has(id)) glowShown.delete(id); });
+  }
+
+  /*
+    A USED TRAP COMES BACK (#8918). An oil pool a lamp set alight burns down
+    and is put out, and a hanging lamp an arrow dropped is gone: destruction
+    keeps them that way on the server and in every save (#8582), so without
+    this the first group through Bleak Falls Barrow would use its traps up
+    for everybody after, for good.
+
+    In a dungeon the engine makes them whole as the place opens again, with
+    its puzzles (dungeon-rest.ts, mp.putRoomsBack): a chest, an enemy and a
+    trap all come back then and not before (Patrick, 27 Dec 2026). Any other
+    room never opens again, so there the engine is given a reloot time: the
+    thing is mended when BROKEN_MIN have passed since it was first set off,
+    and the time is saved with it, so a restart keeps it.
+  */
+  var BROKEN_MIN = 30;
   // #10158. These are the two runes omitted by dungeon_copies.py (#10157).
   // 8227f and 85776 are in Skyrim.esm. Their models are scenery only in
   // the copies. Their original explosions are 44089 and 73326. Both PROJ
@@ -2347,15 +2991,16 @@
     if (!refrId || Number(oldStage) !== 0) return false;
     var cell = '';
     try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
-    var seconds = trapRestSeconds(cell);
+    var rest = g.__thornswoodDungeonRest, seconds = rest && rest.putsBack && rest.putsBack(cell) ? 0 : BROKEN_MIN * 60;
     // A worked-out ore seam changes stage too (#9001). Its own clock
-    // governs the new rock even in a room whose traps rest for longer.
+    // governs the new rock, in a dungeon too.
     var base = '';
     try { base = String(mp.get(refrId, 'baseDesc') || ''); }
     catch (e) { console.log('[dungeon] could not read the base of ' + refrId + ': ' + e); }
     if (typeof isVein === 'function' && isVein(base)) {
       seconds = depositBackMs(ORES_BY_BASE[base].name) / 1000;
     }
+    if (!seconds) return true;
     try {
       mp.set(refrId, 'relootTime', seconds);
     } catch (e2) {
@@ -2390,15 +3035,25 @@
         if (e.actor > 0 && who.actor(e.actor)) { delete next.entries[key]; c.runs = (c.runs || 0) + 1; }
         return;
       }
-      // A one-of-a-kind item a deleted character took is not made again (#8114); only the name goes.
+      // So does what they found by the roads.
+      if (e && (e.kind === 'roads' || e.kind === 'road')) {
+        if (who.actor(e.actor)) { delete next.entries[key]; c.roads = (c.roads || 0) + 1; }
+        return;
+      }
+      // A one-of-a-kind item goes home from a deleted character's pack; one they had put away stays where it is, with no name on it.
       if (e && e.kind === 'unique') {
-        if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
+        if (e.was && who.actor(e.was)) { delete e.was; c.uniques = (c.uniques || 0) + 1; }
+        if (e.actor > 0 && who.actor(e.actor)) {
+          if (e.carried) next.entries[key] = { kind: 'unique', actor: 0, at: Date.now(), place: e.place, home: true, news: true };
+          else e.actor = 0;
+          c.uniques = (c.uniques || 0) + 1;
+        }
         return;
       }
       if (!e || key === 'runes' || e.kind === 'body') return;
       if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
     });
-    if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
+    if (!c.chests && !c.runs && !c.uniques && !c.roads) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] release failed: ' + error);
       return { counts: c, saved: false };
@@ -2429,7 +3084,9 @@
       } else if (e.kind === undefined && rooms[e.cell]) {
         leftOf(e).items.forEach(function (it) {
           var held = it.unique && next.entries[uniqueKey(it.desc)];
-          if (held && !(held.actor > 0)) delete next.entries[uniqueKey(it.desc)];
+          if (!held || held.actor > 0) return;
+          if (held.was) held.home = true;
+          else delete next.entries[uniqueKey(it.desc)];
         });
         delete next.entries[key]; changed = true;
       }
@@ -2462,6 +3119,11 @@
     isBoss: isBoss,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
+    uniquesTick: uniquesTick,
+    traded: traded,
+    wentOut: wentOut,
+    HOME_AFTER_MS: HOME_AFTER_MS,
+    RELIC_RENOWN: RELIC_RENOWN,
     onDeath: onDeath,
     onBody: onBody,
     greed: greed, greedCast: greedCast,
@@ -2470,9 +3132,13 @@
     tieredCells: tieredCells,
     chestsOpened: chestsOpened,
     onDestructionStage: onDestructionStage,
-    trapRestSeconds: trapRestSeconds,
     checkRunes: checkRunes,
+    showGlow: showGlow,
+    chestsPaying: chestsPaying, holdsLoot: holdsLoot,
+    roomLoot: function (cell) { return ROOM_LOOT[String(cell).toLowerCase()]; },
+    GLOW_PROPERTY: GLOW_PROPERTY,
     tierOf: tierOf,
+    roomOfChestOutdoors: roomOfChestOutdoors,
     TIER_PLACES: TIER_PLACES,
     TIER_ENEMIES: TIER_ENEMIES,
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
@@ -2489,7 +3155,9 @@
     heldLine: heldLine,
     PILES: PILES,
     CHEST_ROOMS: CHEST_ROOMS,
+    ROADSIDE: ROADSIDE,
     rollPile: rollPile,
+    aged: aged,
     pileKind: pileKind,
     rollDrop: rollDrop,
     enemyKind: enemyKind,

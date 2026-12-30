@@ -9,7 +9,7 @@
   game/gamemode.js over the stand-in server (tests/stand-in-server.js), every
   step a message the engine sends in the order it sends them.
 
-  Brenna holds Jorn's Home, on 50 gold of rent a week that her hold's
+  Brenna holds the Atheron Residence, on 50 gold of rent a week that her hold's
   steward set eight days ago, so 50 is owed. Aldis is new in town. Hroki
   is the Steward of Windhelm by the Discord role the site lists.
 
@@ -47,7 +47,7 @@ const yes = t.yes;
 
 const DAY = 24 * 60 * 60 * 1000;
 const START = Date.UTC(2026, 9, 26, 18, 0, 0);
-const HOUSE = '115c21:WindhelmSSE.esp';          // Jorn's Home
+const HOUSE = '16781:Skyrim.esm';          // the Atheron Residence
 const w = standIn.world({
   name: 'noticeboards', start: START,
   files: {
@@ -72,7 +72,7 @@ w.record(BOARD_BASE, 'ACTI');
 w.record(BOX_BASE, 'CONT');
 w.record('1a6f4:Skyrim.esm', 'DOOR');
 w.ref(w.idOf('23592:Skyrim.esm'), { base: '1a2b3:Skyrim.esm', cell: CITY, pos: by(876, 0) }); // the woodpile it stands by
-const FRONT = w.ref(w.idOf('11aeda:WindhelmSSE.esp'), { base: '1a6f4:Skyrim.esm', cell: CITY, pos: by(2000, 0) });
+const FRONT = w.ref(w.idOf('16969:Skyrim.esm'), { base: '1a6f4:Skyrim.esm', cell: CITY, pos: by(2000, 0) });
 const GOLD = 0xf;
 
 const BRENNA = w.person(0xff000800, { profileId: 1000, name: 'Brenna', town: 'windhelm', cell: CITY, pos: by(100, 0),
@@ -171,7 +171,7 @@ w.say(HROKI, '/rent 30');
 yes('E4 Hroki\'s account holds the role, but until this character takes the office it sets nothing (' + last(HROKI) + ')',
     claimOnDisk().rent.amount === 50);
 w.say(HROKI, '/office hold steward windhelm');
-yes('E4 on the Office page he chooses this character for Steward of Windhelm (' + last(HROKI) + ')', /holds Steward of Windhelm now/.test(last(HROKI)));
+yes('E4 on the Office page he chooses this character for Steward of Windhelm ', w.box().__thornswoodProperty.isStewardOf(2000, 'windhelm'));
 w.activate(FRONT, HROKI);
 w.say(HROKI, '/rent 30');
 yes('E4 Hroki, Steward of Windhelm, sets it to 30 at the door, and what is owed stays owed (' + last(HROKI) + ')',

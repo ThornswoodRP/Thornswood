@@ -175,6 +175,8 @@ function boot(dir, e) {
     setInterval: function (f) { ticks.push(f); return ticks.length; }, clearInterval: function () { },
     log: function () { },
     __thornswoodOffices: function (pid) { return { jarl: [], court: [], steward: Number(pid) === STEWARD.pid ? ['whiterun'] : [], guard: [] }; },
+    // Everybody here stands at the one stall.
+    __thornswoodSocial: { nameSeenBy: function () { return 'Stranger'; }, together: function () { return true; } },
     __thornswoodStaff: { find: function (name) { const person = PEOPLE.find(p => p.name.toLowerCase() === String(name).toLowerCase()); return person && { actorId: person.a, pid: person.pid }; } },
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } },
     __thornswoodIsStaff: function () { return false; },
@@ -277,7 +279,7 @@ function gold(e, p) { return e.count(p, GOLD); }
 {
   const dir = folder(), e = engine();
   const s = stocked(dir, e);
-  s.W.stall(BOB, ['buy', s.line, '1']);
+  s.W.stall(BOB, ['buy', s.line, '1', 'g30']);
   const reserved = onStall(dir) === 1 && gold(e, BOB) === 70 && e.count(BOB, SWORD) === 1 && gold(e, ALICE) === 100 && owedTo(dir, ALICE) === 0;
   yes('4 an unsaved sale has no character sale record',s.W.sales(ALICE).sold===0);
   e.restart();
@@ -294,7 +296,7 @@ function gold(e, p) { return e.count(p, GOLD); }
 {
   const dir = folder(), e = engine();
   const s = stocked(dir, e);
-  s.W.stall(BOB, ['buy', s.line, '1']);
+  s.W.stall(BOB, ['buy', s.line, '1', 'g30']);
   e.savePack(BOB.a);
   e.restart();
   const W2 = boot(dir, e);
@@ -321,7 +323,7 @@ function gold(e, p) { return e.count(p, GOLD); }
   const dir = folder(), e = engine();
   const s = stocked(dir, e);
   const aliceWrites = e.writes[ALICE.a];
-  s.W.stall(BOB, ['buy', s.line, '1']);
+  s.W.stall(BOB, ['buy', s.line, '1', 'g30']);
   s.W.tick();
   const before = gold(e, ALICE) + owedTo(dir, ALICE);
   e.savePack(BOB.a);
@@ -342,7 +344,7 @@ function gold(e, p) { return e.count(p, GOLD); }
 // buyer receipt and previous count, then can finish exactly once on retry.
 {
   const dir=folder(),e=engine(),s=stocked(dir,e);
-  s.W.stall(BOB,['buy',s.line,'1']);e.savePack(BOB.a);e.refuseBook=true;
+  s.W.stall(BOB,['buy',s.line,'1','g30']);e.savePack(BOB.a);e.refuseBook=true;
   s.W.tick();
   yes('sale book refusal preserves the pending receipt and published count',book(dir).debits.length===1&&s.W.sales(ALICE).sold===0);
   e.restart();const W2=boot(dir,e);W2.tick();W2.tick();
@@ -354,7 +356,7 @@ function gold(e, p) { return e.count(p, GOLD); }
 // stall has been let go, and must not let a later recovery recreate them.
 {
   const dir=folder(),e=engine(),bookApi=require('../game/market-stalls');
-  const s=stocked(dir,e);s.W.stall(BOB,['buy',s.line,'1']);e.savePack(BOB.a);
+  const s=stocked(dir,e);s.W.stall(BOB,['buy',s.line,'1','g30']);e.savePack(BOB.a);
   const pending=book(dir);
   bookApi.recordSale(pending,{actor:BOB.a,profile:BOB.pid},2,17);
   bookApi.recordSale(pending,{actor:ALICE.a,profile:ALICE.pid},3,12);

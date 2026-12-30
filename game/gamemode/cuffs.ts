@@ -318,8 +318,6 @@
     if (!withinReach(actorId, targetId)) { tell(actorId, 'Stand within arm\'s reach to uncuff them.'); return false; }
     takeItemById(targetId, cuffsId(), 1);
     write(targetId, false, on.hold);
-    tell(actorId, 'You take the cuffs off.');
-    tell(targetId, 'A guard takes the cuffs off. Your hands are free.');
     clog(hex(actorId), '(profile ' + cp + ') freed', hex(targetId), '(profile ' + pidOf(targetId) + ') from the cuffs of', on.hold);
     return true;
   }
@@ -758,7 +756,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   not read.
     onSpellHealed A spell gave health back to somebody other than its caster
                   (fork SpellHealedEvent, #10541): (target, caster, spell,
-                  health given back). It cannot refuse; nothing here hears it.
+                  health given back). It cannot refuse; mp.onSpellHealed in
+                  the magic for others block counts it as a mage's work.
     onSpellHold   Asked before a spell freezes, calms, frightens, enrages or
                   rallies somebody (fork SpellHoldEvent, #10534): (target,
                   who caused it, which of the five, seconds, the spell,
@@ -769,6 +768,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   #10535): (holder, caster, spell, how much was stopped, how
                   much is left). It cannot refuse; mp.onWardHit is in the
                   spell holds block.
+    onFallDamage  The server confirmed one fall (#8899). The injury block
+                  receives (who fell, share of maximum health lost) after
+                  protections and before onDying. It cannot refuse the loss.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -1059,7 +1061,8 @@ function auditCell(actorId) {
   MpObjectReference::OwnerOfTaken): owner is who it is taken from, or 0
   when it is no theft. The item keeps the stolen mark in the taker's pack.
   A group's coffer has no one owner for the engine to name, so the office
-  block says when it is the group that is robbed.
+  block says when it is the group that is robbed, and the property block when
+  it is the faction that holds the place.
 */
 function auditOwner(owner) {
   var id = Number(owner) || 0;
@@ -1070,8 +1073,12 @@ function auditOwner(owner) {
 }
 
 function noteTheft(how, actorId, baseId, count, sourceRefrId, owner) {
-  var officeTheft = globalThis.__thornswoodOffice;
-  var group = how === 'take' && !(Number(owner) > 0) && officeTheft ? officeTheft.robbed(sourceRefrId, actorId, baseId) : '';
+  var officeTheft = globalThis.__thornswoodOffice, held = globalThis.__thornswoodProperty;
+  var group = '';
+  if (how === 'take' && !(Number(owner) > 0)) {
+    group = (officeTheft && officeTheft.robbed(sourceRefrId, actorId, baseId)) ||
+            (held && held.robbedFaction(sourceRefrId, auditProfile(actorId))) || '';
+  }
   if (!(Number(owner) > 0) && !group) { return; }
   log('theft:', auditPerson(actorId), 'stole', Number(count) || 0, auditItem(baseId),
       'from', group || auditOwner(owner), how === 'pickup' ? 'off the ground' : 'out of ' + auditSource(sourceRefrId),

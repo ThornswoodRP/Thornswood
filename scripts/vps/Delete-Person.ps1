@@ -77,7 +77,9 @@
     the bot         their join number (joins.json; the last number given out
                     stays, so nobody is handed theirs again), and in the
                     joins.json-before-restore-<stamp> copies a restore set
-                    aside beside it, and their open ticket (open-tickets.json).
+                    aside beside it, their open ticket (open-tickets.json),
+                    and their reaction to the rules carried over when the
+                    rules message was sent again (rules-carried.json, #10998).
                     Their ticket threads in the
                     Discord and the bot's lines about them in the staff
                     ticket log stay until their 365 days are up (Patrick's B
@@ -118,7 +120,8 @@
   dungeon chest's reservation in dungeon-rewards-ledger.json; a faction or
   business book's members, chat and owner in books.json; their notes and
   their name in a coffer's history in office.json; a seat, a rank and
-  a shift in a hold's court in courts.json; a line or a hand
+  a shift in a hold's court in courts.json; membership of the College and a
+  Master Wizard's place in college.json; a line or a hand
   out on the trade ships' manifest in trade-cargo.json (#511); a market
   stall they keep, and what is laid out on it, in market-stalls.json
   (#3160); a line, a hand out or a journey on the trade carts' manifest in
@@ -973,7 +976,7 @@ for (const person of people) {
         left: the old copies in data.
       */
       const LIST = 'deleted-characters.json';
-      const RELEASED = /^(property|law|beds|farm-claims|embassy|books|office|courts|dungeon-rewards-ledger|trade-cargo|market-stalls|trade-carts|merchant-ledger|staff-restraints)\.json$/i;
+      const RELEASED = /^(property|law|beds|farm-claims|embassy|books|office|courts|dungeon-rewards-ledger|trade-cargo|market-stalls|trade-carts|merchant-ledger|merchant-sales|staff-restraints)\.json$/i;
       handled.add(path.join(priv, LIST).toLowerCase());
       // The server's own taken list and one half taken (#4920): requests, not registers.
       handled.add(path.join(priv, 'deleted-characters.taken.json').toLowerCase());
@@ -1077,6 +1080,15 @@ for (const person of people) {
   const tickets = json(path.join(bd, 'open-tickets.json'), 'bot');
   if (want(tickets, 'object')) {
     for (const k of Object.keys(tickets.value)) if (k.split(':').pop() === id) { delete tickets.value[k]; dirty(tickets); removed('bot: open ticket', 1); }
+  }
+  // The reactions to the rules carried over when the rules message was sent
+  // again (bot_rules_gate.py): a list of Discord ids for each server (#10998).
+  const carried = json(path.join(bd, 'rules-carried.json'), 'bot');
+  if (want(carried, 'object')) {
+    for (const [gk, gv] of Object.entries(carried.value)) {
+      if (!Array.isArray(gv) || !gv.map(String).includes(id)) continue;
+      carried.value[gk] = gv.filter((x) => String(x) !== id); dirty(carried); removed('bot: reaction to the rules carried over', 1);
+    }
   }
 
   // The site, voice and the bot are asked for whatever of theirs is in their

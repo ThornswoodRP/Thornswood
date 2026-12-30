@@ -6,6 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { mintPass, passLoginKey, loginMac } = require('../scripts/bot/bot.js');
 const standInEngine = require('./stand-in-engine');
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE = process.env.RESTRAINT_SOURCES || path.join(ROOT, 'game/gamemode');
@@ -22,7 +24,9 @@ function test(name, fn) {
 function fresh() {
   const dir = path.join(TEMP, String(++next));
   fs.mkdirSync(dir);
-  return { dir, file: path.join(dir, 'staff-restraints.json'), now: Date.UTC(2026, 10, 25),
+  const passKey = crypto.randomBytes(32).toString('base64');
+  fs.writeFileSync(path.join(dir, 'door.json'), JSON.stringify({ passKey }));
+  return { dir, passKey, file: path.join(dir, 'staff-restraints.json'), now: Date.UTC(2026, 10, 25),
     online: [A, B], where: {
       [A]: { desc: '3c:Skyrim.esm', pos: [100, 200, 300], rot: [0, 0, 90] },
       [B]: { desc: '3c:Skyrim.esm', pos: [5000, 6000, 700], rot: [0, 0, 0] }
@@ -41,6 +45,11 @@ function boot(w, prior) {
   }
   const io = Object.create(fs);
   io.readFileSync = function (file, ...args) {
+    // Even the default folder in the failed-settings case has a valid test
+    // key. A bad proof must not be what keeps the character out.
+    if (w.settingsFault && path.normalize(file) === path.join('private', 'door.json')) {
+      return fs.readFileSync(path.join(w.dir, 'door.json'), ...args);
+    }
     if (w.settingsFault && path.normalize(file) === path.join('private', 'staff-restraints.json')) {
       const decoy = '{"version":1,"revision":0,"frozen":{},"silenced":{}}';
       return args[0] ? decoy : Buffer.from(decoy);
@@ -112,6 +121,7 @@ function boot(w, prior) {
         if (w.fault === 'after') throw new Error('injected after atomic placement');
       },
       getUserByActor: id => id === A ? 1 : 2,
+      isConnected: id => id === 1 || id === 2,
       getUserGuid: id => id === 2 ? w.guid : 'staff-connection',
       getActorRuntimeIdentity: id => { assert.equal(id, B); return w.runtime; },
       getNpcAIState: id => { assert.equal(id, B); return { profileId: w.targetProfile, lifeGeneration: w.life, isHuman: true, isConnected: true }; },
@@ -126,6 +136,18 @@ function boot(w, prior) {
   vm.runInContext(parseNumber + '\n' + STAFF, box, { filename: 'staff.ts' });
   box.__thornswoodPassSeen.passes[PID] = { x: w.now + 3600000 };
   r.box = box;
+  // Drive both halves of the engine's login with the same synthetic site key
+  // through a cold restart. The real staff book decides admission after proof.
+  r.login = (pid, claimed = pid) => {
+    const nonce = crypto.randomBytes(24).toString('base64url');
+    const login = { userId: pid === PID ? 1 : 2, profileId: claimed, nonce };
+    assert.equal(box.mp.onThornswoodLogin({ ...login, proof: null }), -1, 'wait for the proof');
+    const pass = mintPass(w.passKey, { p: pid, s: 'main', v: '9.9.9', d: 'discord-' + pid, i: w.now, x: w.now + 600000 });
+    const mac = loginMac(passLoginKey(w.passKey, pass), nonce);
+    const answer = { ...login, proof: { pass, mac } };
+    assert.equal(box.__thornswoodJoinPass.loginProof(answer, w.now).ok, true, 'valid proof before the restraint check');
+    return box.mp.onThornswoodLogin(answer);
+  };
   r.command = line => {
     const before = r.told.length, parts = line.split(/\s+/);
     box.__thornswoodStaff.command({ proven: true }, parts[0], parts, PID, A, () => true, {
@@ -184,7 +206,7 @@ try {
     const w = fresh(); fs.writeFileSync(w.file, '{');
     const one = boot(w);
     assert.equal(one.posts.length, 0);
-    assert.equal(one.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), 0);
+    assert.equal(one.login(PID), 0);
     assert.doesNotMatch(one.command('/freeze ' + TARGET), /Froze/);
     assert.equal(fs.readFileSync(w.file, 'utf8'), '{');
     assert.ok(one.logs.some(x => /restraint.*(unavailable|unreadable|invalid)/i.test(x)));
@@ -196,7 +218,7 @@ try {
     const two = boot(w);
     assert.equal(two.box.__thornswoodStaff.silencedFor(TARGET), 0);
     assert.deepEqual(two.posts[0].profiles, {});
-    assert.equal(two.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), PID);
+    assert.equal(two.login(PID), PID);
   });
   test('expiry pruning stops voice publication if it discovers a newer private book', () => {
     const w = fresh(), one = boot(w);
@@ -219,7 +241,7 @@ try {
       const w = fresh(); fs.writeFileSync(w.file, raw);
       const one = boot(w);
       assert.equal(one.posts.length, 0);
-      assert.equal(one.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), 0);
+      assert.equal(one.login(PID), 0);
       assert.doesNotMatch(one.command('/silence ' + TARGET), /Silenced/);
       assert.equal(fs.readFileSync(w.file, 'utf8'), raw);
     });
@@ -228,19 +250,19 @@ try {
     const w = fresh(); fs.writeFileSync(w.file, '{'); w.fault = 'read';
     const one = boot(w);
     assert.equal(one.posts.length, 0);
-    assert.equal(one.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), 0);
+    assert.equal(one.login(PID), 0);
     assert.equal(fs.readFileSync(w.file, 'utf8'), '{');
   });
   test('a missing restraint authority module cannot admit a character', () => {
     const w = fresh(), one = boot(w);
     vm.runInContext('globalThis.__thornswoodStaff = undefined', one.box);
-    assert.equal(one.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), 0);
+    assert.equal(one.login(PID), 0);
   });
   test('unknown private-folder settings cannot be replaced by a guessed default authority', () => {
     const w = fresh(); w.settingsFault = true;
     const one = boot(w);
     assert.equal(one.posts.length, 0);
-    assert.equal(one.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), 0);
+    assert.equal(one.login(PID), 0);
     assert.equal(w.writes.length, 0);
   });
   test('hot reload fences an old command closure against writing or changing the new state', () => {
@@ -260,7 +282,7 @@ try {
     assert.ok(two.box.__thornswoodStaffState.frozen[TARGET]);
     assert.equal(two.box.__thornswoodStaff.silencedFor(TARGET), 30);
     assert.ok(two.posts.slice(before).every(p => p.profiles[TARGET] > w.now));
-    assert.equal(two.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), 0);
+    assert.equal(two.login(PID), 0);
     assert.equal(fs.readFileSync(w.file, 'utf8'), '{');
   });
   test('a silent no-op writer cannot authorize a live success that a cold start loses', () => {
@@ -282,7 +304,7 @@ try {
     assert.equal(w.writes.length, before);
     assert.equal(fs.existsSync(w.file), false);
     assert.ok(two.box.__thornswoodStaffState.frozen[TARGET]);
-    assert.equal(two.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), 0);
+    assert.equal(two.login(PID), 0);
   });
   test('an externally changed book is never overwritten from the old cached revision', () => {
     const w = fresh(), one = boot(w), changed = JSON.parse(fs.readFileSync(w.file, 'utf8'));
@@ -355,12 +377,15 @@ try {
       assert.deepEqual(one.sessionEvents.map(event => event.slice(0, 2)), [['line', TARGET], ['kick', 2]]);
       assert.match(one.sessionEvents[0][2], /staff move could not be confirmed and saved.*frozen character/i);
       const two = boot(w);
-      assert.equal(two.box.mp.onThornswoodLogin({ userId: 2, profileId: TARGET, proof: null }), 0);
-      assert.equal(two.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), PID);
+      assert.equal(two.login(TARGET), 0);
+      assert.equal(two.login(PID), PID);
+      const mismatched = boot(w);
+      assert.equal(mismatched.login(TARGET, PID), 0, 'the restrained character cannot use the staff name');
+      assert.equal(mismatched.login(PID, TARGET), PID, 'only the proved staff profile is admitted');
       w.fault = ''; w.online = [A];
       assert.match(two.command('/unfreeze ' + TARGET), /can move again/);
       const three = boot(w);
-      assert.equal(three.box.mp.onThornswoodLogin({ userId: 2, profileId: TARGET, proof: null }), TARGET);
+      assert.equal(three.login(TARGET), TARGET);
     });
   }
   for (const fence of ['targetProfile', 'runtime', 'life', 'guid']) {
@@ -381,7 +406,7 @@ try {
     assert.deepEqual(one.kicked, [2]);
     assert.equal(w.moves.length, 1);
     assert.ok(JSON.parse(fs.readFileSync(w.file, 'utf8')).frozen[TARGET].pending);
-    assert.equal(one.box.mp.onThornswoodLogin({ userId: 1, profileId: PID, proof: null }), PID);
+    assert.equal(one.login(PID), PID);
     assert.deepEqual(one.sessionEvents.map(event => event.slice(0, 2)), [['line', TARGET], ['kick', 2]]);
     assert.ok(one.logs.some(x => /notice|notification/.test(x) && /failed|could not/.test(x)));
   });

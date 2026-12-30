@@ -86,8 +86,7 @@
 
   proclaim(holds, office, title, body) puts one notice on the board of each
   hold named, in the name of an office (the Crown, the Jarl of Haafingar),
-  never a person. It is a notice like any other on the wall and under Boards
-  on J, kept in the property register with the rest, so it survives a
+  never a person. It is a notice like any other on the wall, kept in the property register with the rest, so it survives a
   restart. There is no fee, no gold moves, and nothing is held on any
   ledger: it is the office's word, not somebody's purchase. The property
   block's officePost does the writing, with the same 60 and 600 limits as a
@@ -279,10 +278,9 @@
       if (old) rows[rows.indexOf(old)] = row;
       else rows.push(row);
     }
-    var fs = require('fs'), file = cataloguePath();
+    var file = cataloguePath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
     } catch (e) {
       wlog('could not save stage catalogue:', e && e.message);
       return { ok: false, why: 'The stage list could not be saved.' };
@@ -318,11 +316,10 @@
         fs.renameSync(file, file + '.unreadable-' + Date.now());
       }
       var c = next.history.length ? next.history[next.history.length - 1] : null;
-      fs.writeFileSync(file + '.tmp', JSON.stringify({
+      mp.writeFileWhole(file, JSON.stringify({
         id: c ? c.id : startId(), since: c ? c.at : 0,
         history: next.history, pending: next.pending
       }));
-      fs.renameSync(file + '.tmp', file);
     } catch (e) {
       wlog('could not write', file + ':', (e && e.message) || e, '; the world stays at', currentId());
       return false;
@@ -605,7 +602,6 @@
       r = catalogueChange(action, revision, id, values);
       if (!r.ok) { toProfile(profileId, r.why); redrawStaff(); return true; }
       log.record('worldcatalogue', pid, name, 0, id, action + ' stage ' + id, 0, { action: action, stage: id, revision: catalogueRevision });
-      toProfile(profileId, 'Stage catalogue saved.');
       redrawStaff();
       return true;
     }
@@ -621,8 +617,6 @@
                  'from ' + from + ' to ' + want + (force ? ', force: ' + force : '') +
                  (replaced ? ', in place of the proposal to ' + replaced : ''),
                  0, { stage: want, from: from, force: force });
-      toProfile(profileId, 'You propose moving the world to ' + (row.name || want) + '. It moves only when staff ' +
-                'confirm it on this page. It is in the staff log.');
       redrawStaff();
       return true;
     }
@@ -643,8 +637,6 @@
         if (!r.ok) { toProfile(profileId, r.why); return true; }
         log.record('worlddrop', pid, name, 0, tname, proposer(r) + '; the world stays at ' + from,
                    0, { stage: p.id, from: from, proposedBy: r.proposedBy });
-        toProfile(profileId, 'You drop the proposal to move the world to ' + tname +
-                  '. The world stays where it is. It is in the staff log.');
         redrawStaff();
         return true;
       }
@@ -660,10 +652,7 @@
                  (put ? (put.ok ? '; its notice is up in ' + put.holds.join(', ') : '; its notice was refused: ' + put.why) : ''),
                  0, { stage: p.id, from: from, force: tforce, proposedBy: r.proposedBy,
                       notice: put ? (put.ok ? put.holds.slice() : false) : null });
-      toProfile(profileId, 'The world moves to ' + tname + '. It is in the staff log.' +
-                (put ? (put.ok ? ' Its notice is up on the board in ' + put.holds.length +
-                                 (put.holds.length === 1 ? ' hold.' : ' holds.')
-                               : ' Its notice did not go up: ' + put.why) : ''));
+      if (put && !put.ok) { toProfile(profileId, 'The notice of ' + tname + ' did not go up: ' + put.why); }
       redrawStaff();
       return true;
     }

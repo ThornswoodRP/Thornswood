@@ -331,6 +331,8 @@ Admins only, including when renaming yourself. Playtesters and staff without the
 
 Names use 1 to 60 characters: Unicode letters and numbers, spaces, apostrophes, hyphens or periods, with at least one letter or number. Accents are normalized to NFC, outer spaces are trimmed and repeated spaces become one. Controls, invisible direction marks and markup are refused. Existing duplicate names remain allowed; use the character's form id or profile number when a name is ambiguous. The character, account and profile stay the same, the new name survives reconnecting, and the staff record keeps the old and new names.
 
+What the character holds now takes the new name at once: its house and storage claims (the door line), its farm, an office, a seat or Thaneship at court, its place in the College or a group, the events it hosts or joined, its row on the embassy rolls, and its place on the list of who may arrange a room's furniture and on a bedroll it laid on the road. What was written at the time keeps the name it was written under: a signed contract, a notice board post, a letter, the drop box and the staff record. If one of those could not be written, you are told which, and it still says the old name; tell the dev channel.
+
 ## Bans, PKs and notes
 
 Staff, apart from `/unpk`. These are kept on the site, on the staff pages at https://thornswood.net/hub, and a ban ends the session at once. A ban lifted there stops counting in the game once the door has fetched and read a newer ban list.
@@ -360,6 +362,7 @@ Staff. For a Gamemaster's scene, or an agreed loss the person said yes to out of
 | `/hurt <person>` | What they have now |
 | `/hurt <person> cut`, `bite`, `break arm`, `break leg` | A wound |
 | `/hurt <person> chill`, `food`, `fouled`, `fever`, `bitesick` | A disease, caught now with no roll |
+| `/hurt <person> plague` | The plague at its first stage, while a world event spreads one |
 | `/hurt <person> agreed hand`, `eye`, `scar <what people are told>` | An agreed loss |
 | `/hurt <person> unagree hand`, `eye`, `scar` | Takes back an agreed loss written down by mistake |
 | `/hurt <person> clear` | Every wound and disease, but not an agreed loss |

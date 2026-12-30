@@ -251,6 +251,20 @@ try {
             $c.Record.dropped = @([pscustomobject][ordered]@{ name = 'C.esp'; mod = 300; why = 'a planted plugin whose forms no world stored, read from its header' }) })
     Yes 'C7 and YES once dropped says why' ($r.Code -eq 0) $r.Out
     Yes 'C7 and the check says the change takes it out' ($r.Out -match 'takes out: C\.esp') $r.Out
+    # #9569: the content build leaves out what dropped names before the
+    # publish, so the order it built lacks C.esp while the published
+    # revision and the servers still have it.
+    $dropC = [pscustomobject][ordered]@{ name = 'C.esp'; mod = 300; why = 'a planted plugin whose forms no world stored, read from its header' }
+    $r = Invoke-Check (New-Fixture 'dropped-built' { param($c) & $takeC $c
+            $c.Record.dropped = @($dropC)
+            $c.Last.loadOrder = @($c.Last.loadOrder | Where-Object { $_ -ne 'C.esp' }) })
+    Yes 'C7 and YES when the built order already leaves it out, as the content build does before the publish' ($r.Code -eq 0) $r.Out
+    $r = Invoke-Check (New-Fixture 'dropped-unpublished' { param($c) & $takeC $c
+            $c.Record.dropped = @($dropC)
+            $c.Plugins.plugins = @($c.Plugins.plugins | Where-Object { $_.name -ne 'C.esp' }) })
+    Yes 'C7 a dropped line for a plugin the published revision does not have: NO' ($r.Code -eq 1 -and $r.Out -match 'dropped names C\.esp, which the published revision does not have or the record keeps') $r.Out
+    $r = Invoke-Check (New-Fixture 'dropped-kept' { param($c) $c.Record.dropped = @($dropC) })
+    Yes 'C7 a dropped line for a plugin the record keeps: NO' ($r.Code -eq 1 -and $r.Out -match 'dropped C\.esp: the plugin list still has it') $r.Out
 
     $newMaster = { param($c)
         $c.Record.mods = @($c.Record.mods | Where-Object { $_.modId -lt 400 }) + [pscustomobject][ordered]@{ modId = 400; fileId = 4000; name = 'New master'; plugins = @('N.esm') } + @($c.Record.mods | Where-Object { $_.modId -ge 400 })
@@ -486,7 +500,7 @@ try {
         Yes 'D1 it stops on a record behind or ahead of Nexus before anything is drafted' ($pub -match 'NexusPublished\.ps1' -and $pub.IndexOf('NexusPublished.ps1') -lt $iDraft)
         Yes 'D2 it drafts, lays the draft out, then holds it to the record' ($iDraft -gt 0 -and $iLay -gt $iDraft -and $iCmp -gt $iLay)
         Yes 'D3 a draft that does not match is discarded, and only a match is published' ($iDiscard -gt $iCmp -and $iPublish -gt $iDiscard)
-        Yes 'D4 nothing it ran prints to the public log but its STOP lines' ($pub -match 'STOP\.' -and $pub -notmatch 'Write-Host \$inner')
+        Yes 'D4 nothing it ran prints to the public log but its STOP message, whole, through Select-NexusStopText' ($pub -match 'Select-NexusStopText \$text' -and $pub -notmatch 'Write-Host \$inner')
     }
 }
 finally {

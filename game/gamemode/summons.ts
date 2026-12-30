@@ -38,8 +38,9 @@
   (npc-server-runtime.ts, "SUMMONS"). It is sent away (removeSpawned) when
   its time is up, when it dies, when its caster casts another, falls, or
   leaves, and is moved beside its caster when its caster goes through a
-  door or further than its leash, as the game's own summon follows. One a caster:
-  the game's own limit without its Twin Souls perk, which nobody here holds.
+  door or further than its leash, as the game's own summon follows. One a
+  caster, the game's own limit, and two for somebody who holds Binder, the
+  skill tree's perk (#9823). The oldest goes when another is called.
 
   CREATURES AN EFFECT'S SCRIPT PLACES (#9889). Some effects name no creature
   because their script makes it: Odin's Simulacrum copies whoever it hits,
@@ -60,6 +61,10 @@
   sweep then lets go of it, and sends it away itself when its caster fell or
   left or its time is up.
 
+  AN ENEMY'S (#10536). An enemy mage calls one the same way (npc-casting.ts):
+  it stands on that mage's side, at the mage's tier, for the effect's own
+  time, and goes when the mage falls.
+
   BANISHED (#9919). A Banish effect that lands on a creature somebody summoned
   sends it home, whoever's it is. The engine says which one it landed on, by
   the spell's level and the creature's (mp.onEffectBanish, banish below).
@@ -72,6 +77,8 @@
   var MARK = 'thornswoodNpcSummon';
   // Set down this far in front of the caster, turned to face them.
   var AHEAD = 100;
+  // And a second one this far to the right of the first.
+  var ASIDE = 120;
   // Further than this from its caster in the same place, it is moved
   // beside them: the population's SUMMON_LEASH, less a step.
   var TOO_FAR = 1900;
@@ -79,10 +86,11 @@
   // usual minute.
   var USUAL_SECONDS = 60;
 
-  // caster id -> { id, creature, until (ms), cell }. On globalThis, so a
-  // gamemode reload keeps the summons standing and still sends them away.
-  var byCaster = g.__thornswoodSummonsByCaster || new Map();
-  g.__thornswoodSummonsByCaster = byCaster;
+  // creature id -> { id, caster, creature, side, until (ms), cell }, the
+  // oldest first. On globalThis, so a gamemode reload keeps the summons
+  // standing and still sends them away.
+  var called = g.__thornswoodSummonsCalled || new Map();
+  g.__thornswoodSummonsCalled = called;
   // What effects' scripts placed (#9889): creature id -> { id, caster, owned
   // (its caster was here to have it), until (ms) }. Kept through a reload the same way.
   var placed = g.__thornswoodSummonsPlaced || new Map();
@@ -150,6 +158,15 @@
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return false; }
     return online.indexOf(actorId) !== -1;
   }
+  /** An enemy of the server's that stands (#10536): its own state, or null. */
+  function enemyOf(actorId) {
+    try {
+      var s = mp.getNpcAIState(actorId);
+      return s && s.isHuman === false && !s.isDead && !s.isDisabled ? s : null;
+    } catch (e) { return null; }
+  }
+  /** Whether a creature can be this one's: somebody in the game, or an enemy. */
+  function canCall(actorId) { return isOnline(actorId) || enemyOf(actorId) !== null; }
   function whereIs(actorId) {
     try {
       var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
@@ -159,23 +176,28 @@
     } catch (e) { return null; }
   }
 
-  function dismiss(casterId, why) {
-    var s = byCaster.get(casterId);
-    if (!s) { return; }
-    byCaster.delete(casterId);
-    if (!removeSpawned(s.id)) {
-      slog('the creature', hex(s.id), 'of', hex(casterId), 'could not be sent away (' + why + '); the log above says why');
-      return;
-    }
-    slog('sent away', hex(s.id), 'of', hex(casterId) + ':', why);
+  /** What this caster called and still has, the oldest first. */
+  function calledBy(casterId) {
+    var out = [];
+    called.forEach(function (s) { if (s.caster === casterId) { out.push(s); } });
+    return out;
   }
 
-  /** Where a summon stands beside its caster: in front of them, facing them. */
-  function besideOf(at) {
-    var turn = at.facing / 180 * Math.PI;
+  /** How many creatures this caster can have at once: two with Binder. */
+  function mostOf(casterId) {
+    var perks = g.__thornswoodPerks;
+    return perks && perks.holds(casterId, 'binder') ? 2 : 1;
+  }
+
+  /**
+    Where a summon stands beside its caster: in front of them, facing them.
+    side is 0 for the first and 1 for the second, to its right.
+  */
+  function besideOf(at, side) {
+    var turn = at.facing / 180 * Math.PI, sin = Math.sin(turn), cos = Math.cos(turn);
     return {
       cellOrWorldDesc: at.cell,
-      pos: [at.pos[0] + Math.sin(turn) * AHEAD, at.pos[1] + Math.cos(turn) * AHEAD, at.pos[2]],
+      pos: [at.pos[0] + sin * AHEAD + cos * ASIDE * side, at.pos[1] + cos * AHEAD - sin * ASIDE * side, at.pos[2]],
       rot: [0, 0, (at.facing + 180) % 360]
     };
   }
@@ -198,15 +220,19 @@
     var at = whereIs(casterId);
     if (!at) { return { id: 0, why: 'the caster has no place' }; }
     var ref = 0;
+    var side = calledBy(casterId).some(function (s) { return s.side === 0; }) ? 1 : 0;
     try {
       ref = mp.place(creature);
-      mp.set(ref, 'locationalData', besideOf(at));
+      mp.set(ref, 'locationalData', besideOf(at, side));
       own(ref, casterId);
+      // An enemy's creature is as strong as whoever called it (#10536).
+      var enemy = isOnline(casterId) ? null : enemyOf(casterId);
+      if (enemy) { mp.setNpcDifficultyTier(ref, enemy.difficultyTier || 0); }
     } catch (e) {
       if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
       return { id: 0, why: String(e && e.message ? e.message : e) };
     }
-    byCaster.set(casterId, { id: ref, creature: creature, until: Date.now() + ms, cell: at.cell });
+    called.set(ref, { id: ref, caster: casterId, creature: creature, side: side, until: Date.now() + ms, cell: at.cell });
     return { id: ref, why: '' };
   }
 
@@ -217,6 +243,7 @@
     says why.
   */
   function lengthOf(casterId) {
+    if (!isOnline(casterId)) { return 1; }
     var C = g.__thornswoodCharacter, P = g.__thornswoodProgression;
     if (!C || !P) { slog('the character blocks are not running, so', hex(casterId) + '\'s summon lasts its own time'); return 1; }
     try { return P.summonLengthOf(C.stateOf(casterId)); }
@@ -238,11 +265,12 @@
 
   /** Every cast the engine accepted, from mp.onSpellCast. */
   function cast(casterId, spellId) {
-    if (!isOnline(casterId)) { return; }
+    if (!canCall(casterId)) { return; }
     var summon = summonOf(spellId);
     if (!summon) { return; }
     if (warded(casterId)) { say(casterId, WARDED); slog(hex(casterId), 'cast', hex(spellId), 'in a warded building'); return; }
-    dismiss(casterId, 'its caster summoned again');
+    var have = calledBy(casterId), room = mostOf(casterId) - 1;
+    have.slice(0, Math.max(0, have.length - room)).forEach(function (s) { letGo(s, 'its caster summoned again'); });
     var seconds = summon.seconds * lengthOf(casterId);
     var made = place(casterId, summon.creature, Math.round(seconds * 1000));
     if (!made.id) {
@@ -255,7 +283,7 @@
   /** An effect's script placed ref (#9889), from mp.onEffectPlacedActor. */
   function placedByEffect(ref, casterId, targetId, effectId, seconds) {
     var lasts = seconds > 0 ? seconds : USUAL_SECONDS;
-    var owned = isOnline(casterId);
+    var owned = canCall(casterId);
     try { own(ref, owned ? casterId : 0); }
     catch (e) {
       slog('what the script of', hex(effectId), 'cast by', hex(casterId), 'placed could not be kept:', e && e.message ? e.message : e);
@@ -268,8 +296,10 @@
     if (owned && warded(ref)) { say(casterId, WARDED); }
   }
 
+  /** Sends away a creature somebody called or a script placed. */
   function letGo(s, why) {
     placed.delete(s.id);
+    called.delete(s.id);
     if (!removeSpawned(s.id)) {
       slog('the creature', hex(s.id), 'of', hex(s.caster), 'could not be sent away (' + why + '); the log above says why');
       return;
@@ -279,11 +309,8 @@
 
   /** A Banish landed on this creature (#9919), from mp.onEffectBanish. */
   function banish(id, casterId) {
-    var why = 'banished by ' + hex(casterId), s = placed.get(id);
+    var why = 'banished by ' + hex(casterId), s = placed.get(id) || called.get(id);
     if (s) { letGo(s, why); return; }
-    var owner = 0;
-    byCaster.forEach(function (held, summoner) { if (held.id === id) { owner = summoner; } });
-    if (owner) { dismiss(owner, why); return; }
     slog(hex(id), 'was', why, 'and is no summon that stands here');
   }
 
@@ -294,22 +321,18 @@
   }
 
   /** Whether a spell made this actor: conjured, or placed by its script. */
-  function isSummon(actorId) {
-    if (placed.has(actorId)) { return true; }
-    var found = false;
-    byCaster.forEach(function (s) { if (s.id === actorId) { found = true; } });
-    return found;
-  }
+  function isSummon(actorId) { return placed.has(actorId) || called.has(actorId); }
 
   /** Whose summon this is, or 0 for anybody and anything else. */
   function casterOf(actorId) {
-    var s = placed.get(actorId), owner = s && s.owned ? s.caster : 0;
-    byCaster.forEach(function (held, casterId) { if (held.id === actorId) { owner = casterId; } });
-    return owner;
+    var s = called.get(actorId);
+    if (s) { return s.caster; }
+    s = placed.get(actorId);
+    return s && s.owned ? s.caster : 0;
   }
 
   function casterGone(casterId) {
-    if (!isOnline(casterId)) { return true; }
+    if (!canCall(casterId)) { return true; }
     try { return mp.get(casterId, 'isDead') === true; } catch (e) { return true; }
   }
 
@@ -332,23 +355,23 @@
   */
   function sweep() {
     var now = Date.now();
-    byCaster.forEach(function (s, casterId) {
-      var dead = false;
+    called.forEach(function (s) {
+      var casterId = s.caster, dead = false;
       // Nothing to send away when the server no longer has it at all.
-      try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { byCaster.delete(casterId); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
-      if (dead) { dismiss(casterId, 'it fell'); return; }
-      if (now >= s.until) { dismiss(casterId, 'its time is up'); return; }
-      if (casterGone(casterId)) { dismiss(casterId, 'its caster fell or left'); return; }
+      try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { called.delete(s.id); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
+      if (dead) { letGo(s, 'it fell'); return; }
+      if (now >= s.until) { letGo(s, 'its time is up'); return; }
+      if (casterGone(casterId)) { letGo(s, 'its caster fell or left'); return; }
       var at = whereIs(casterId), mine = whereIs(s.id);
       if (!at || !mine) { return; }
-      if (warded(s.id) || warded(casterId)) { say(casterId, WARDED); dismiss(casterId, 'a Warding holds there'); return; }
+      if (warded(s.id) || warded(casterId)) { say(casterId, WARDED); letGo(s, 'a Warding holds there'); return; }
       var far = at.cell !== mine.cell ||
         Math.hypot(at.pos[0] - mine.pos[0], at.pos[1] - mine.pos[1], at.pos[2] - mine.pos[2]) > TOO_FAR;
       if (!far) { return; }
       // The game's own summon goes through a door with its caster; the
       // server's goes the same way, by the move the NPC runtime uses.
-      try { mp.set(s.id, 'locationalData', besideOf(at)); }
-      catch (e) { dismiss(casterId, 'it could not follow its caster: ' + (e && e.message ? e.message : e)); return; }
+      try { mp.set(s.id, 'locationalData', besideOf(at, s.side)); }
+      catch (e) { letGo(s, 'it could not follow its caster: ' + (e && e.message ? e.message : e)); return; }
       s.cell = at.cell;
       slog('moved', hex(s.id), 'to', hex(casterId), 'in', at.cell);
     });
@@ -358,7 +381,7 @@
   if (g.__thornswoodSummonsSweep) { try { clearInterval(g.__thornswoodSummonsSweep); } catch (e) { /* the old load's timer is gone */ } }
   g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
 
-  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster,
+  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, sweep: sweep, calledBy: calledBy, called: called,
     placedByEffect: placedByEffect, banish: banish, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon,
     casterOf: casterOf };
 })();

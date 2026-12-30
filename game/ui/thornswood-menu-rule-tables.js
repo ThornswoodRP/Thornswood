@@ -139,10 +139,15 @@
 
   var XP = [{name: '', left: [
     {title: 'Work to the next rank', heads: ['Rank', 'Pieces of work'], rows: [['To Advanced', 'work.advanced'], ['To Expert', 'work.expert'], ['To Master', 'work.master']]},
-    lines('', [['A spell learned counts', 'study.perSpell', 'pieces of work'], ['A rank elsewhere counts, for a mage', 'study.perRank', 'pieces of work']]),
+    lines('', [['A spell learned counts', 'study.perSpell', 'pieces of work'], ['A rank elsewhere counts, for a mage', 'study.perRank', 'pieces of work'],
+      ['A spell taught to somebody counts', 'study.perTaught', 'pieces of work'], ['Healing somebody hurt counts, once a day each', 'study.perHealed', 'pieces of work'],
+      ['A dungeon cleared counts, in each school cast there', 'study.perClear', 'pieces of work'], ['A semester at a lesson counts, for its master', 'study.perLesson', 'pieces of work'],
+      ['A College lesson takes', 'lesson.minutes', 'minutes'], ['A lesson gives over a study desk', 'lesson.extra', 'spell points']]),
     lines('Spells that hold somebody still', [['A person, at most', 'magic.freezePerson', 'seconds'], ['Then not again for', 'magic.freezeSafe', 'seconds'],
-      ['A person, by an enemy', 'magic.freezeByEnemy', 'seconds'], ['A boss, at most', 'magic.freezeBoss', 'seconds']])
+      ['A person, by an enemy', 'magic.freezeByEnemy', 'seconds'],
+      ['One enemy does it once in', 'magic.enemyFreezeEvery', 'seconds'], ['A boss, at most', 'magic.freezeBoss', 'seconds']])
   ], right: [
+    {title: 'What a rank takes off its school\'s spells', heads: ['Rank', '% of the price'], rows: [['Advanced', 'magic.cheaper.advanced'], ['Expert', 'magic.cheaper.expert'], ['Master', 'magic.cheaper.master']]},
     each('Multiplier, by class and profession', ['Who', 'Times'], /^xp\.(\w+)$/, function (id) { return ['xp.' + id]; }, / XP$/)
   ]}];
 

@@ -121,7 +121,7 @@ attempt('B', function () {
   yes('B2 the page\'s opened and closed move the help claim, and ready hands it the keys',
       /if \(what === 'help:opened'\) \{ T\.claimFocus\('help', true\); return; \}/.test(front) &&
       /if \(what === 'help:closed'\) \{ T\.claimFocus\('help', false\); return; \}/.test(front) &&
-      /if \(what === 'help:ready'\) \{ log\('the help panel is in'\); helpToPage\(\); return; \}/.test(front));
+      /if \(what === 'help:ready'\) \{ helpToPage\(\); return; \}/.test(front));
 
   const w = helpRig(ini);
   yes('B3 the pieces that name the keys are in the plugin', !!w);

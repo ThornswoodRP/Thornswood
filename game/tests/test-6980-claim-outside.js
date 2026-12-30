@@ -69,7 +69,8 @@ const propBlock = slice(gm, '// ==== thornswood property ====', '// ==== end tho
 const charBlock = slice(gm, '// ==== thornswood character ====', '// ==== end thornswood character ====');
 const farmBlock = slice(gm, '// ==== thornswood farming ====', '// ==== end thornswood farming ====');
 const addItemSrc = liftFrom(gm, 'function addItem(actorId, itemDesc, count) {', '');
-const takeItemSrc = liftFrom(gm, 'function takeItem(actorId, itemDesc, count) {', '');
+const takeItemSrc = liftFrom(gm, 'function takeItem(actorId, itemDesc, count) {', '') +
+  '\n' + liftFrom(gm, 'function takeFromStacks(entries, baseId, count) {', '');  // what takeItem takes with (#10675)
 // The craft gate a key cut at a forge asks (#1733); nobody here is hurt or tired.
 const unfitSrc = liftFrom(gm, 'function unfitToMake(actorId, workbenchId) {', '');
 yes('the property, character and farming blocks and the pack helpers are in the gamemode',
@@ -176,6 +177,7 @@ const box = {
   guard: function (n, f) { return f; },
   setInterval: function () { return 1; }, clearInterval: function () { },
   log: function () { },
+  __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
   __thornswoodCharacter: {
     stateOf: function (actorId) { return { prof: actorId === ALICE.a ? 'smith' : 'cook' }; },
     writeState: function () { }

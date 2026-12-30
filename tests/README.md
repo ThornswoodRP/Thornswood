@@ -12,7 +12,7 @@ existing gates from either side, the normal deed and holder flow, safe inside
 egress, active guard cell controls and unrelated door mappings. It executes the actual
 door-map and property sources against an isolated engine and storage fixture.
 
-Run `python tests/claimable-door-unlocks-cases.py` for the four individually
+Run `python tests/claimable-door-unlocks-cases.py` for the three individually
 reviewed authored-lock records. These controls use synthetic plugin fixtures,
 the actual door-table builder, record reader/writer and recipe reconstruction.
 They do not open an installed game. A full content build must still pass the
@@ -240,7 +240,7 @@ node game/tests/test-502-no-bounty.js
 node game/tests/test-516-woodworking-benches.js
 node game/tests/test-other-server-name-gone.js
 node game/tests/test-papyrus-events.js
-node tests/test-2468-last-plugin.js
+node game/tests/test-2468-last-plugin.js
 node tests/test-2551-building-holds.js
 node tests/test-2679-furniture.js
 node tests/test-3077-floor-items.js
@@ -256,7 +256,7 @@ pwsh -NoProfile -File scripts/tests/test-npc-settings.ps1
 pwsh -NoProfile -File tests/test-2177-platform-unused.ps1
 pwsh -NoProfile -File tests/test-address-library.ps1
 pwsh -NoProfile -File tests/test-chargen-gone.ps1
-pwsh -NoProfile -File tests/test-mustcopy-distribution.ps1
+pwsh -NoProfile -File tests/test-mustcopy-distribution.ps1 -FilesList (Join-Path (& .\scripts\release\Where.ps1 Install) 'Profile\OwnGame\files.txt')
 pwsh -NoProfile -File tests/test-no-bethesda-files.ps1
 pwsh -NoProfile -File tests/test-not-ours.ps1
 pwsh -NoProfile -File tests/test-ship-lists.ps1

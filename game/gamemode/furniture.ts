@@ -392,7 +392,10 @@
       var here = building ? piecesIn(building).length + waitingIn(building) : 0;
       var room = building && !why ? roomOf(building) : null;
       var owner = !!room && ownerOf(actorId, building);
-      var nearby = owner ? (api.online() || []).filter(function (id) { return id !== actorId && api.cellOf(id) === building && api.profileOf(id)>0 && !own(room.grants,String(api.profileOf(id))); }).map(function(id){return {id:api.profileOf(id),name:api.nameOfPerson(id)};}) : [];
+      var nearby = owner ? (api.online() || []).filter(function (id) { return id !== actorId && api.cellOf(id) === building && api.profileOf(id)>0 && !own(room.grants,String(api.profileOf(id))); }).map(function(id){return {id:api.profileOf(id),name:api.nameSeenBy(actorId,id)};}) : [];
+      // Who was let place here, by name only where the holder knows it (#7476): the register keeps the real one.
+      var granted = {};
+      if (owner) { Object.keys(room.grants).forEach(function (pid) { granted[pid] = api.knowsProfile(actorId, pid) ? room.grants[pid] : 'Stranger'; }); }
       var placed = building && !why ? piecesIn(building) : [];
       if (!building && !why) { placed = roadPiecesFor(actorId, road.road).map(function (id) { return pieces[id]; }); }
       return { open: true, n: building ? api.nameOf(building) : '', why: why, note: note || '',
@@ -401,7 +404,7 @@
                bedrollHours: bedrollHours, now: api.now(), building: building || '', road: !building,
                owner: owner, holder: building && api.holderOf(building) ? api.holderOf(building).name : '',
                generation: room ? room.generation : '', busy: debits.some(function(d){return d && d.data && (d.data.building === building || (d.data.piece && d.data.piece.building === building));}),
-               grants: owner ? room.grants : {}, nearby: nearby,
+               grants: granted, nearby: nearby,
                removed: room ? Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}).filter(function(p){return p.hidden;}) : [],
                layouts: owner ? Object.keys(room.layouts).map(function(k){return {id:k,name:room.layouts[k].name,at:room.layouts[k].at||0,count:room.layouts[k].pieces.length};}) : [],
                undo: room ? room.undo.length : 0, redo: room ? room.redo.length : 0,
@@ -1157,8 +1160,79 @@
       return '';
     }
 
+    /*
+      A RENAMED CHARACTER'S NAME ON THE ROOM LISTS (#10894). A room's list of
+      who may arrange it keeps the name each person had when they were let
+      in, and a bedroll laid on the road keeps its owner's, so a staff
+      rename left the old name on both. renamed(pid, name) puts the new name
+      on every list they are on and on every road bedroll they own, and
+      answers { counts, saved }; a refused write puts the rooms back as they
+      were and answers saved false.
+    */
+    function renamed(pid, name) {
+      var key = String(Number(pid) || 0), n = String(name || '');
+      var counts = { grants: 0, bedrolls: 0 };
+      if (key === '0' || !n) { return { counts: counts, saved: true }; }
+      var nextRooms = copy(rooms), nextPieces = copy(pieces);
+      Object.keys(nextRooms).forEach(function (b) {
+        var room = nextRooms[b];
+        if (room && room.grants && own(room.grants, key) && room.grants[key] !== n) { room.grants[key] = n; counts.grants++; }
+      });
+      Object.keys(nextPieces).forEach(function (k) {
+        var p = nextPieces[k];
+        if (p && p.road && String(Number(p.owner) || 0) === key && p.ownerName !== n) { p.ownerName = n; counts.bedrolls++; }
+      });
+      if (!counts.grants && !counts.bedrolls) { return { counts: counts, saved: true }; }
+      var wasRooms = rooms;
+      rooms = nextRooms;
+      if (!api.writePackRegister(payload(nextPieces, debits))) { rooms = wasRooms; return { counts: counts, saved: false }; }
+      pieces = nextPieces;
+      return { counts: counts, saved: true };
+    }
+
+    /*
+      WHAT A DELETED CHARACTER LEFT HERE IS LET GO (#10906), through
+      __thornswoodRelease, the 'furniture' part, the way every register that
+      names a character lets go (the release of deleted characters block).
+      Their place on another holder's list of who may arrange a room goes,
+      with the name it kept; a room whose holder they were (the property
+      part frees the claim) goes with its list and its saved layouts; and a
+      bedroll they laid on the road stands until its time ends, with no name
+      on it and nobody's but staff to pick up. who.profile(pid) says whether
+      a profile is let go. Counts, and whether the register took the write.
+    */
+    function release(who) {
+      var gone = function (pid) { pid = Number(pid) || 0; return pid > 0 && who.profile(pid); };
+      var counts = { grants: 0, rooms: 0, bedrolls: 0 };
+      var nextRooms = {}, nextPieces = {};
+      Object.keys(rooms).forEach(function (b) {
+        var room = rooms[b];
+        if (!room || gone(String(room.generation || '').split(':')[0])) { counts.rooms++; return; }
+        var grants = {};
+        Object.keys(room.grants || {}).forEach(function (pid) {
+          if (gone(pid)) { counts.grants++; } else { grants[pid] = room.grants[pid]; }
+        });
+        nextRooms[b] = Object.assign({}, room, { grants: grants });
+      });
+      Object.keys(pieces).forEach(function (k) {
+        var p = pieces[k];
+        if (p && p.road && gone(p.owner)) {
+          counts.bedrolls++;
+          nextPieces[k] = Object.assign({}, p, { owner: 0, ownerName: 'somebody' });
+        } else { nextPieces[k] = p; }
+      });
+      if (!counts.grants && !counts.rooms && !counts.bedrolls) { return { counts: counts, saved: true }; }
+      var priorRooms = rooms;
+      rooms = nextRooms;
+      if (!api.writePackRegister(payload(nextPieces, debits))) { rooms = priorRooms; return { counts: counts, saved: false }; }
+      pieces = nextPieces;
+      return { counts: counts, saved: true };
+    }
+
     return {
+      release: release,
       command: command, look: look, lineFor: lineFor, view: view, place: place, move: move,
+      renamed: renamed,
       down: down, turn: turn, pick: pick, leaving: leaving, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
       buildingView: function(building){return api.isBuilding(building)?{here:piecesIn(building).length+waitingIn(building),cap:capOf(building),bedrollHours:bedrollHours}:null;},
       settle: function () {
@@ -1237,8 +1311,11 @@
     and does not read: that one is said in the log with the file and why,
     and is never written over.
 
-    storeWrite(file, text, read) writes text to <file>.tmp and renames it
-    over the file, so a stop partway leaves the old file whole. When read
+    storeWrite(file, text, read) has the engine write text to a new file and
+    put it in the old one's place (mp.writeFileWhole, #2740), so a stop
+    partway leaves the old file whole, and a program that has the old file
+    open does not refuse the save, as Windows refuses node's renameSync: a
+    refused save stays off the disk until something else is saved. When read
     says the file did not read, it is first renamed aside as
     <file>.unreadable-<time>, and that is said, so what it held is kept for
     staff to put right. A failure throws, for the caller to say.
@@ -1273,8 +1350,7 @@
       }
       read.bad = '';
     }
-    fs.writeFileSync(file + '.tmp', text);
-    fs.renameSync(file + '.tmp', file);
+    mp.writeFileWhole(file, text);
   }
   // -- store: read and write (#4529), end --
 
@@ -1557,7 +1633,7 @@
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -1729,6 +1805,16 @@
     nameOfPerson: function (actorId) {
       try { return String((mp.get(actorId, 'appearance') || {}).name || '') || 'somebody'; } catch (e) { return 'somebody'; }
     },
+    // What one person reads another as: their name once they are friends, Stranger until then (#7476).
+    nameSeenBy: function (viewerId, actorId) {
+      var soc = g.__thornswoodSocial;
+      return soc && soc.nameSeenBy ? soc.nameSeenBy(viewerId, actorId) : 'Stranger';
+    },
+    // The same by profile, for a guest who may be offline: a friend not in a disguise, as social.ts knows it.
+    knowsProfile: function (viewerId, pid) {
+      var soc = g.__thornswoodSocial;
+      return !!(soc && soc.knowsProfile && soc.knowsProfile(viewerId, Number(pid)));
+    },
     profileOf: function (actorId) {
       try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
     },
@@ -1898,9 +1984,14 @@
     }
   });
 
+  // What a deleted character left in the register goes before anything stands a piece (#10906).
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('furniture', g.__thornswoodFurniture.release); }
+
   // A server that starts, not a gamemode loaded again into a running one, takes the road's bedrolls (#8129).
   var restart = !g.__thornswoodFurnitureStartedAt;
   if (restart) { g.__thornswoodFurnitureStartedAt = Date.now(); }
+  // A staff rename puts the new name on the room lists (#10894).
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).furniture = g.__thornswoodFurniture.renamed;
   try { g.__thornswoodFurniture.standAll(restart); } catch (e) { plog('furniture: standing the pieces failed:', e); }
 
   // A piece is set down once its item is saved out of the pack (#4901): see packFirst.

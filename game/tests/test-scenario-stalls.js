@@ -186,17 +186,17 @@ v = stall(BOB, 'open ' + HERS);
 yes('D1 Bob sees the wares, their prices and that the keeper is here, with no keeper controls',
     v.lines.length === 2 && v.keeperHere === true && !v.mine && !('pack' in v) && v.packGold === 100);
 let heardAt = w.heard(ALICE).length;
-v = stall(BOB, 'buy ' + sword.n + ' 1');
+v = stall(BOB, 'buy ' + sword.n + ' 1 ' + sword.key);
 yes('D2 Bob buys a sword: 30 gold from his pack to hers, the sword to him, one off the line (' + v.said + ')',
     v.said === 'Bought Iron Sword.' && count(BOB, GOLD) === 70 && count(ALICE, GOLD) === 130 && count(BOB, SWORD) === 1 &&
     lineOf(v, 'Iron Sword').count === 1);
 yes('D2 and she is told in her chat what sold, as a chat line (#5473) (' + w.heardSince(ALICE, heardAt).join(' | ') + ')',
     w.heardSince(ALICE, heardAt).indexOf('Iron Sword sold for 30 gold.') >= 0);
-v = stall(BOB, 'buy ' + salt.n + ' 2');
+v = stall(BOB, 'buy ' + salt.n + ' 2 ' + salt.key);
 yes('D3 he buys 2 salt for 4 Iron Ingot, and the ingots go to her (' + v.said + ')',
     count(BOB, SALT) === 2 && count(BOB, INGOT) === 1 && count(ALICE, INGOT) === 4 && count(BOB, GOLD) === 70);
 w.give(BOB, GOLD, -60);
-v = stall(BOB, 'buy ' + sword.n + ' 1');
+v = stall(BOB, 'buy ' + sword.n + ' 1 ' + sword.key);
 yes('D4 more gold than he carries is refused, and nothing moves (' + v.said + ')',
     v.said === 'You do not carry 30 gold.' && count(BOB, GOLD) === 10 && count(ALICE, GOLD) === 130 && count(BOB, SWORD) === 1);
 w.give(BOB, GOLD, 60);
@@ -205,18 +205,18 @@ w.give(BOB, GOLD, 60);
 w.moveTo(ALICE, CITY, AWAY);
 v = stall(BOB, 'open ' + HERS);
 yes('E1 with Alice walked away, Bob\'s panel says the keeper is away', v.keeperHere === false);
-v = stall(BOB, 'buy ' + salt.n + ' 1');
+v = stall(BOB, 'buy ' + salt.n + ' 1 ' + salt.key);
 yes('E1 the away keeper is not required, but insufficient goods are refused (' + v.said + ')',
     /do not carry/.test(v.said) && count(BOB, GOLD) === 70 && count(BOB, SWORD) === 1);
 w.moveTo(ALICE, CITY, at(0));
 w.leave(ALICE);
-v = stall(BOB, 'buy ' + salt.n + ' 1');
+v = stall(BOB, 'buy ' + salt.n + ' 1 ' + salt.key);
 yes('E2 when keeper offline insufficient goods are still refused (' + v.said + ')',
     /do not carry/.test(v.said) && count(BOB, SWORD) === 1);
 w.arrive(ALICE);
 w.run(30000);
 stall(ALICE, 'open ' + HERS);
-v = stall(ALICE, 'buy ' + sword.n + ' 1');
+v = stall(ALICE, 'buy ' + sword.n + ' 1 ' + sword.key);
 yes('E3 she cannot buy from her own stall (' + v.said + ')', v.said === 'It is your own stall.');
 
 // ---------------------------------------------- F. her prices, her goods --
@@ -247,7 +247,7 @@ v = stall(BOB, 'open ' + HERS);
 yes('G1 the stall is still hers, with what is on it, and she is at it (' + v.lines.length + ' line)',
     JSON.stringify(book().stalls[HERS].lines) === JSON.stringify(saved.stalls[HERS].lines) && v.lines.length === 1 && v.keeperHere === true);
 w.give(BOB, INGOT, 1);
-v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1');
+v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1 ' + lineOf(v, 'Salt Pile').key);
 yes('G2 and it sells (' + v.said + ')', v.said === 'Bought Salt Pile.' && count(BOB, SALT) === 3 && count(BOB, INGOT) === 0 && count(ALICE, INGOT) === 6);
 
 stall(ALICE, 'open ' + HERS);
@@ -259,7 +259,7 @@ const court = function () { return P().courtMoney('whiterun'); };
 const hers0 = count(ALICE, GOLD), his0 = count(BOB, GOLD);
 yes('G4 goods given for goods paid no tax', court().week.tax === 0);
 heardAt = w.heard(ALICE).length;
-v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1');
+v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1 ' + lineOf(v, 'Salt Pile').key);
 w.run(2000);
 yes('G4 Bob pays the 5, she has 4 and the hold 1 (' + w.heardSince(ALICE, heardAt).join(' | ') + ')',
     count(BOB, GOLD) === his0 - 5 && count(ALICE, GOLD) === hers0 + 4 && court().week.tax === 1 &&
@@ -292,6 +292,11 @@ yes('H5 a part of a coin is refused (' + last(HROKI) + ')', last(HROKI) === 'Say
 w.say(HROKI, '/stall rentby ' + HERS + ' 0');
 yes('H5 and 0 takes the rent off (' + last(HROKI) + ')', / pays no rent\.$/.test(last(HROKI)) && !book().rents[HERS]);
 w.say(HROKI, '/stall giveby ' + HERS + ' 1001');
+yes('H6 a stall is given to nobody who is not there (' + last(HROKI) + ')', / is not near you\. /.test(last(HROKI)) && !book().stalls[HERS]);
+const bobWas = w.row(BOB).pos;
+w.moveTo(BOB, CITY, AWAY);
+w.say(HROKI, '/stall giveby ' + HERS + ' 1001');
+w.moveTo(BOB, CITY, bobWas);
 yes('H6 Hroki gives the free stall to Bob (' + last(HROKI) + ')', / is Bob's now\.$/.test(last(HROKI)) && !!book().stalls[HERS]);
 w.say(BOB, '/stall endby ' + HERS);
 yes('H6 Bob cannot end a claim by naming the stall (' + last(BOB) + ')', !!book().stalls[HERS]);

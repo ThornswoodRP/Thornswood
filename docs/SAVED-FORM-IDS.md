@@ -53,10 +53,13 @@ load order.
 | `thornswoodFerryDeckMarker` | carriages.ts | no form id (private sailing and leg UUID) | state |
 | `thornswoodDungeonView` | dungeon-entry.ts | no form id | view |
 | `thornswoodCarcassView` | carcass.ts | no form id | view |
+| `thornswoodEventWork` | event-story.ts | no form id (the world event whose work somebody took, and which run of it), since #10494 | state |
 | `thornswoodDelves` | dungeon-quests.ts | no form id (the finished quest ids, by when), since #8108 | state |
 | `thornswoodLootView` | dungeon-loot.ts | no form id | view |
 | `thornswoodClawGateOpened` | dragon-claws.ts | no form id (true on a claw's pedestal once its gate was opened) | state |
+| `thornswoodChestGlow` | dungeon-loot.ts | descriptors of the chests around the person that glow, since #10368 | view |
 | `thornswoodDungeonRune` | dungeon-loot.ts | local ids of a room and a static in Thornswood-Content.esp, read through Game.getFormFromFile (#10158) | view |
+| `thornswoodDungeonDark` | dungeon-omens.ts | descriptors (the rooms whose lights are out) | order |
 | `thornswoodLegend` | legends.ts | no form id (titles by place name, and renown), since #8111 | state |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
 | `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |
@@ -117,6 +120,7 @@ load order.
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
 | `thornswoodWorldEvent` | npc-population-policy.ts | no form id | state |
 | `thornswoodWorldEventGone` | world-events.ts | no form id | state |
+| `thornswoodNpcCamp` | npc-population-policy.ts | no form id (the camp, and the key of the enemy's spot), since #9587 | state |
 | `thornswoodNpcPet` | npc-population-policy.ts | server-made id (the owner's character); gone at a restart with the pet | state |
 | `thornswoodPet` | pets.ts | no form id (the kind of pet, its dungeon, when) | state |
 | `thornswoodPetView` | pets.ts | no form id | view |
@@ -148,6 +152,7 @@ load order.
 | `thornswoodSky` | season.ts | descriptor (the weather), since #6245; the season file keeps the descriptor only | order |
 | `thornswoodResourceStock` | shared-resource-stock.ts | no form id | state |
 | `thornswoodPerks` | skill-perks.ts | no form id | state |
+| `castsQuietly` | skill-perks.ts | no form id (true while Quiet Casting is held) | view |
 | `thornswoodNear` | social.ts | server-made ids (people near) | view, session |
 | `thornswoodSocial` | social.ts | no form id | state |
 | `thornswoodSocialCommands` | social.ts | no form id | view, session |

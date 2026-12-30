@@ -370,6 +370,7 @@ const WRITERS = {
   'outer/giveItems': [1, 'descriptor pairs, and nothing calls it (checked below)'],
   'rituals/spendGem': [1, 'a mage gives one filled soul gem to a ritual (#10548): writes back the pack it has just read with that one stack a gem lower, or without it; no base is added and no count grows (test-10548-rituals.js)'],
   'staff spells/(top)': [1, 'a refused spell tome sends back the pack the server already holds (#2261), so it adds nothing'],
+  'dungeon loot/goHome': [2, 'takes one one-of-a-kind thing out of the pack of somebody 60 days away, and puts back the very pack it read when the ledger will not save (#8114)'],
   'property/emptyChest': [1, 'empties a chest whose things are owed back to whoever claimed it (#10371). It writes no entry'],
   'property/giveDeed': [1, 'one deed, DEED'],
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
@@ -577,7 +578,7 @@ for (const at of Object.keys(WRITERS)) {
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
       /addItemsAtomic\(actorId,goods\)/.test(reward) &&
-      /var MOST_GOLD = PILES\[TOP_TIER\]\.end\.gold\[1\];/.test(code));
+      /var MOST_GOLD = topGold\(\)\.chest;/.test(code));
 }
 
 {
@@ -935,7 +936,8 @@ function goldDescriptors(text) {
       (sceneQuest.match(/\{item: GOLD_DESC, count: (?:row\.gold|reward)\}/g) || []).length === 2 &&
       (sceneQuest.match(/\{item:GOLD_DESC,count:reward\}/g) || []).length === 1 &&
       /changes\.push\(\{item:GOLD_DESC,count:row\.gold\}\);[\s\S]+?keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
-      /const changes=\[\{item:GOLD_DESC,count:row\.gold\}\];\s*if\(row\.claw\)changes\.push\(\{item:row\.claw,count:1\}\);[\s\S]+?return keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
+      /const pay=row\.gold\+\(row\.goldTo \? Math\.floor\(rand\(\)\*\(row\.goldTo-row\.gold\+1\)\) : 0\)\+\(brought \? row\.bonus\.gold : 0\);/.test(sceneQuest) &&
+      /const changes=\[\{item:GOLD_DESC,count:pay\}\]\.concat\(drawn\.map\([^\n]+\n\s*if\(row\.claw\)changes\.push\(\{item:row\.claw,count:1\}\);\s*if\(brought\)changes\.push\(\{item:row\.bonus\.item,count:-1\}\);[\s\S]+?return keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
       /!paid\.ok \|\| paid\.gold!==reward/.test(sceneQuest) &&
       !/addItem\(actor, GOLD_DESC/.test(sceneQuest) &&
       /if \(!keep\(actor, b, changes,eligible\)\)/.test(sceneQuest) &&

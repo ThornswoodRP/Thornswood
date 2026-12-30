@@ -41,7 +41,7 @@ function preload() {
     let body;
     if (host === 'discord.com' && route === '/api/v10/guilds/fixture') body = { id: 'fixture', name: 'Fixture' };
     if (host === 'discord.com' && route === '/api/v10/guilds/fixture/roles') body = [{ id: 'staff', name: 'Gamemaster' }, { id: 'play', name: 'Playtester' }];
-    if (host === 'discord.com' && route === '/api/v10/guilds/fixture/members?limit=1000') body = members;
+    if (host === 'discord.com' && route === '/api/v10/guilds/fixture/members?limit=1000&after=0') body = members;
     if (host === 'discord.com' && route.startsWith('/api/v10/guilds/fixture/members/')) body = members.find(row => route.endsWith('/' + row.user.id));
     const req = new EventEmitter(); req.setTimeout = () => req; req.destroy = () => {}; req.write = () => true;
     req.end = () => setImmediate(() => {

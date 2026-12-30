@@ -32,6 +32,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').replace(/\r/g, '');
 
@@ -67,6 +68,7 @@ const actors = { [A]: { cell: CAVE, profileId: 1 }, [B]: { cell: CAVE, profileId
 KEEP.forEach(row => { actors[parseInt(row[0], 16)] = { cell: row[2], isDead: false, isDisabled: false }; });
 let props = {}, said = [], forgot = [], based = [], timers = 0;
 const mp = standInEngine({
+  writeFileWhole: writeWhole,
   makeProperty() { },
   getServerSettings() { return { privDir: priv, dataDir: path.join(priv, 'data') }; },
   getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -184,6 +186,7 @@ yes('A: runs that do not read stop every clear, as any record that does not', lo
   const box = {
     console, JSON, Object, Number, String, Math, Date, log() { }, BUILDING_BY_DOOR: { [DOOR]: CAVE }, BUILDING_NAME: { [CAVE]: CAMP },
     mp: standInEngine({
+      writeFileWhole: writeWhole,
       makeProperty() { }, set(id, name, v) { sets.push({ name, v }); },
       getIdFromDesc: d => parseInt(String(d).split(':')[0], 16), getDescFromId: id => Number(id).toString(16) + ':Skyrim.esm',
       get(id, what) {
@@ -192,6 +195,8 @@ yes('A: runs that do not read stop every clear, as any record that does not', lo
       },
       callPapyrusFunction(kind, cls, fn, self) { calls.push(self.desc); }
     }),
+    // No place here has a claim rule (#9586).
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodDungeonLoot: { tierOf: d => d === CAVE ? 5 : 0, TIER_PLACES: [], GOLD_SPAN: { 5: [1, 2] } },
     __thornswoodLegends: { placeOfRoom: () => CAMP, standing: () => legend, mayFight: () => true, eitherFaction: n => n.join(' or ') }
   };
@@ -215,7 +220,8 @@ yes('A: runs that do not read stop every clear, as any record that does not', lo
     v.access === 'Whichever of Companions or Thieves Guild clears it last takes it as its base. It can be cleared once more, and then it closes for good.');
   legend = { state: 'open', left: '', factions: [] };
   yes('B: one of a single clear says nothing of it', !press().access);
-  yes('B: a chest there says when it fills', /legends\.resting\(legends\.placeOfRoom\(cell\)\) \? ' until this Legend fills again\.'/.test(gm));
+  yes('B: a chest there says when it fills', /legends\.resting\(legends\.placeOfRoom\(cell\)\) \? 'legend' : ''/.test(gm) &&
+    /chest\.refills === 'legend' \? ' until this Legend fills again\.'/.test(gm));
 }
 
 // ===================================================================== C

@@ -1671,12 +1671,13 @@ var SPEC=[
   // The lowest tier's skeletons (#8854), at the four places the barrow's draugr stood.
   {id:'barrow',hold:'Falkreath',place:'Bleak Falls Temple',count:1,world:'371de',
     refs:{'1d219':'2d1e0','380b3':'52543','380b5':'524e5','380b7':'524e5'}},
-  {id:'giant',hold:'Whiterun',place:'Bleakwind Basin',count:1,world:'3c',bounds:[-500,2500,-1000,3000],
-    refs:{'33f9f':'3053f','33fa3':'3053f'}}
+  {id:'giant',hold:'Whiterun',place:'Guldun Rock',count:1,world:'3c',bounds:[71200,74000,-12300,-8500],
+    refs:{'664f4':'3053f','bb986':'23aae'}}
 ];
 // Bleak Falls moved one slot to the Sanctum. Earlier Temple kills still
 // count toward saved work, but this placement is no longer a live source.
-var RETIRED_SOURCES={'380b8:Skyrim.esm':'barrow'};
+// Bleakwind Basin is an abandoned camp (#9582), so its giants are gone too.
+var RETIRED_SOURCES={'380b8:Skyrim.esm':'barrow','33f9f:Skyrim.esm':'giant','33fa3:Skyrim.esm':'giant'};
 function own(o,key){return Object.prototype.hasOwnProperty.call(o,key);}
 function object(o){return !!o && typeof o==='object' && !Array.isArray(o);}
 function copy(o){return JSON.parse(JSON.stringify(o));}
@@ -2847,6 +2848,20 @@ function createMerchantTrading(deps) {
   function placeOf(reference) {
     return places[reference] || null;
   }
+  // Somebody who gives work and trades nothing (#9578, game/data/quest-givers.json):
+  // no purse, no shelf and no price list, only the quests that name them.
+  function giverOf(merchantId) {
+    return typeof deps.giver === 'function' && deps.giver(merchantId) || null;
+  }
+  // What stands behind a panel: the trader's purse and shelf as the ledger
+  // has them, or the giver, who has neither.
+  function stateOf(merchantId, how, caller) {
+    var giver = giverOf(merchantId);
+    return giver ? {reference:giver.reference,giver:giver} : ageStock(merchantId,purses[how](merchantId),caller);
+  }
+  function standsAt(state) {
+    return state.giver ? {name:state.giver.name,locationName:state.giver.place,hold:state.giver.hold,bookHold:null} : placeOf(state.reference);
+  }
 
   function fail(text, view) {
     return { text: text, view: view || null };
@@ -2985,8 +3000,9 @@ function createMerchantTrading(deps) {
   function viewFor(merchantId, state, place, actorId, profileId, note, owner) {
     var viewSession = owner ? owner.session : sessions.get(profileId);
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
-    var catalog = prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
-    var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
+    var giver = state.giver;
+    var catalog = !giver && prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
+    var offers = [], supplyIds = [], availablePurse=giver ? 0 : COMMISSION_STATE.spendable(state);
     var counts = Object.create(null), packDays = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
       try {
@@ -2999,7 +3015,7 @@ function createMerchantTrading(deps) {
         });
       } catch (error) { packReady = false; pack = []; }
     }
-    var canTrade = packReady && !state.pending && settlement.canInventoryMutation(actorId);
+    var canTrade = !giver && packReady && !state.pending && settlement.canInventoryMutation(actorId);
     var quotedBuy = false, carriedBuy = false, seen = Object.create(null);
     for (var i = 0; i < catalog.length; i++) {
       var row = catalog[i];
@@ -3059,13 +3075,15 @@ function createMerchantTrading(deps) {
     }
     var view = {
       open: true,
+      // Only work here: the panel has no trade page and no purse.
+      workOnly: !!giver,
       transfer: settlement.available(),
       canTrade: canTrade,
       trader: place.name || 'Trader',
       place: place.locationName || '',
       hold: place.bookHold,
-      purse: state.purse,
-      reservedPurse:state.purse-availablePurse,
+      purse: giver ? null : state.purse,
+      reservedPurse:giver ? 0 : state.purse-availablePurse,
       gold: packReady && settlement.available() ? (counts[GOLD_BASE] || 0) : null,
       at: at,
       offers: offers,
@@ -3081,14 +3099,14 @@ function createMerchantTrading(deps) {
       // plain piece, so the panel says which pieces a sale leaves (#4721).
       kept: kept,
       supply: supply,
-      tax: taxRate(place),
+      tax: giver ? 0 : taxRate(place),
       quests: questView(actorId,merchantId),
       // What talk in the shop is of today (#8113, dungeon-rumours.ts).
       rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     // The last sales here, for whoever may read the trade log: undefined for everybody else.
-    var sales = typeof deps.sales === 'function' ? deps.sales(profileId, merchantId) : undefined;
+    var sales = typeof deps.sales === 'function' && !giver ? deps.sales(profileId, merchantId) : undefined;
     if (sales) view.sales = sales;
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
     if (!active || sessions.get(profileId) !== viewSession || viewIdentity && currentIdentity !== viewIdentity) return null;
@@ -3209,18 +3227,18 @@ function createMerchantTrading(deps) {
     }
     var state;
     try {
-      state = ageStock(session.merchantId,purses.read(session.merchantId),function(){return ownsSession(session.actorId,profileId,session);});
+      state = stateOf(session.merchantId,'read',function(){return ownsSession(session.actorId,profileId,session);});
     } catch(error) {
       var note = said(error, UNSHOWN, 'stock at trader ' + (Number(session.merchantId) >>> 0).toString(16));
       if (!active || sessions.get(profileId)!==session) return;
       closeWith(profileId,session,note,views);
       return;
     }
-    var place = state && placeOf(state.reference);
+    var place = state && standsAt(state);
     // A trader the ledger or the places no longer hold cannot be shown, so its
     // session ends the way opening it would refuse.
     if (!state) { closeWith(profileId,session,'That is not a guild trader.',views); return; }
-    if (!place || !place.bookHold) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
+    if (!place || !place.bookHold && !state.giver) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
     var view=viewFor(session.merchantId,state,place,session.actorId,profileId,session.note,{session:session,identity:session.identity});
     var current = sessionIdentity(world.actor(session.actorId));
     if (!active || sessions.get(profileId) !== session) return;
@@ -3255,7 +3273,7 @@ function createMerchantTrading(deps) {
     }
     if (verb === 'e') {
       var pressed = parseInt(String(parts[2] || ''), 16);
-      if (!pressed || (typeof deps.isTrader === 'function' && !deps.isTrader(pressed))) {
+      if (!pressed || (typeof deps.isTrader === 'function' && !deps.isTrader(pressed) && !giverOf(pressed))) {
         return { text: '', view: null };
       }
       if (!active || sessions.get(profileId)!==requestSession) return {text:'',view:null};
@@ -3285,12 +3303,12 @@ function createMerchantTrading(deps) {
       var identity=sessionIdentity(reached.human);
       if (!identity) return fail('This character is unavailable.', closedView(actorId,profileId,prior));
       var state;
-      try { state = ageStock(merchantId,purses.prepare(merchantId),function(){return active && sessions.get(profileId)===prior;}); }
+      try { state = stateOf(merchantId,'prepare',function(){return active && sessions.get(profileId)===prior;}); }
       catch(error) { return fail(said(error, UNSHOWN, 'opening trader ' + (merchantId >>> 0).toString(16))); }
       if (!active || sessions.get(profileId)!==prior) return fail('This character is unavailable.');
       if (!state) return fail('That is not a guild trader.');
-      var place = placeOf(state.reference);
-      if (!place || !place.bookHold) {
+      var place = standsAt(state);
+      if (!place || !place.bookHold && !state.giver) {
         return fail('This trader has no hold price list.', closedView(actorId,profileId,prior));
       }
       var repeat = prior && prior.merchantId === merchantId && (now() - prior.at) < 3000;
@@ -3304,7 +3322,7 @@ function createMerchantTrading(deps) {
       sessions.set(profileId,nextSession);
       viewOwners.set(opened,{actorId:actorId,profileId:profileId,session:nextSession});
       return {
-        text: repeat ? '' : (opened.transfer
+        text: repeat || state.giver ? '' : (opened.transfer
           ? ('Trading with ' + opened.trader + ' in ' + opened.place + '. Purse ' + opened.purse + '.')
           : ('The list for ' + opened.trader + ' is open. ' + opened.note)),
         view: opened
@@ -3369,7 +3387,7 @@ function createMerchantTrading(deps) {
         'open-limit':'Finish or leave one of your three open jobs of this kind first.',
         recovery:'This work needs its saved payment checked. You can leave it without payment, or ask staff for recovery.',
         session:'Choose the work again from the trader.'};
-      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
+      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.'+(result.items&&result.items.length?' You are paid '+result.gold+' gold and given: '+result.items.join(', ')+'.':''):(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
         (result.why==='eligibility' && result.detail) ||
         (result.why==='cooldown' && Number.isSafeInteger(result.waitMinutes) && result.waitMinutes>0
           ? 'This work is still resting. Come back in '+result.waitMinutes+(result.waitMinutes===1?' minute.':' minutes.') : reasons[result.why]) ||
@@ -3384,16 +3402,17 @@ function createMerchantTrading(deps) {
       if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
       var questState;
       try {
-        questState = ageStock(merchantId,purses.prepare(merchantId),function(){return ownsSession(actorId,profileId,originalSession);});
+        questState = stateOf(merchantId,'prepare',function(){return ownsSession(actorId,profileId,originalSession);});
       } catch(error) {
         if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
         if (typeof deps.log === 'function') deps.log('Merchant shelf refresh failed after quest: ' + error);
         return refuseSession(text + ' The shelf could not be refreshed. Open the trader panel again.');
       }
-      var questPlace=questState && placeOf(questState.reference);
+      var questPlace=questState && standsAt(questState);
       var questResponse=questState && questPlace ? viewFor(merchantId,questState,questPlace,actorId,profileId,text,{session:originalSession,identity:originalSession.identity}) : closedView(actorId,profileId,originalSession);
       return questResponse && isCurrentView(actorId,questResponse) ? fail(text,questResponse) : {text:'',view:null};
     }
+    if (giverOf(merchantId)) return fail('They trade nothing.');
     if (verb === 'buy' || verb === 'sell' || verb === 'supply') {
       return trade(actorId, profileId, merchantId, verb, parts.slice(2), originalSession);
     }
@@ -3584,7 +3603,7 @@ function createMerchantTrading(deps) {
 
   function activate(actorId, merchantId) {
     if (!active) return fail('Trading is unavailable.');
-    if (typeof deps.isTrader === 'function' && !deps.isTrader(merchantId)) return null;
+    if (typeof deps.isTrader === 'function' && !deps.isTrader(merchantId) && !giverOf(merchantId)) return null;
     var human = world.actor(actorId);
     var profileId = human && Number(human.profileId) || 0;
     return command({
@@ -3638,10 +3657,14 @@ function createMerchantTrading(deps) {
     },
     questRole: function(merchantId) {
       if (!active) return null;
+      var giver=giverOf(merchantId);
+      if (giver) return giver.role;
       var state=purses.read(merchantId);
       return active && state ? permits.roleOf(state.reference) : null;
     },
     questHold: function(merchantId) {
+      var giver=active && giverOf(merchantId);
+      if (giver) return giver.hold;
       var state=active && purses.read(merchantId),place=state && placeOf(state.reference);
       return place && place.hold || '';
     },
@@ -3659,25 +3682,58 @@ function createMerchantTrading(deps) {
   outlasts a load order, in private\merchant-sales.json through the engine's
   whole-file write. A record that cannot be read starts empty and says so in
   the log; the trade it was about is already settled either way.
+  Each row keeps the name the trader was given at the time, and who that was
+  (by: their form id and profile), so a deleted character's name can be let
+  go (#10996): release(who) takes the name and who off every row of theirs,
+  through the merchants' part of the release of deleted characters, which
+  the NPC startup asks once this record is read.
 */
 var SALES_KEPT = 40;
 function createSalesBook(env) {
-  var fs = require('fs'), book = Object.create(null);
-  function keyOf(merchantId) { try { return String(env.mp.getDescFromId(merchantId)); } catch (e) { return ''; } }
+  var fs = require('fs'), book = Object.create(null), mp = env.mp, log = env.log || function () {};
+  var nameOf = env.nameOf || function (actorId) { try { var ap = mp.get(actorId, 'appearance'); return ap && ap.name; } catch (e) { return ''; } };
+  function profileOf(actorId) { try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; } }
+  function keyOf(merchantId) { try { return String(mp.getDescFromId(merchantId)); } catch (e) { return ''; } }
+  function write(whole) {
+    if (!env.file || typeof mp.writeFileWhole !== 'function') return true;
+    try { mp.writeFileWhole(env.file, JSON.stringify(whole)); return true; }
+    catch (e) { log('trader sales record could not be written: ' + e); return false; }
+  }
   if (env.file && fs.existsSync(env.file)) {
     try { Object.assign(book, JSON.parse(fs.readFileSync(env.file, 'utf8'))); }
-    catch (e) { env.log('trader sales record could not be read and starts empty: ' + e); }
+    catch (e) { log('trader sales record could not be read and starts empty: ' + e); }
   }
   return {
     add: function (sale) {
       var key = keyOf(sale.merchantId);
       if (!key) return;
       var rows = Array.isArray(book[key]) ? book[key] : [];
-      book[key] = [{at: Date.now(), who: String(env.nameOf(sale.actorId) || 'Somebody').slice(0, 80), verb: sale.verb,
+      book[key] = [{at: Date.now(), who: String(nameOf(sale.actorId) || 'Somebody').slice(0, 80),
+        by: {actor: Number(sale.actorId) >>> 0, profile: profileOf(sale.actorId)}, verb: sale.verb,
         count: sale.count, name: sale.name, gold: sale.gold}].concat(rows).slice(0, SALES_KEPT);
-      if (env.file && typeof env.mp.writeFileWhole === 'function') env.mp.writeFileWhole(env.file, JSON.stringify(book));
+      if (env.file && typeof mp.writeFileWhole === 'function') mp.writeFileWhole(env.file, JSON.stringify(book));
     },
-    read: function (merchantId) { var rows = book[keyOf(merchantId)]; return Array.isArray(rows) ? rows : []; }
+    read: function (merchantId) { var rows = book[keyOf(merchantId)]; return Array.isArray(rows) ? rows : []; },
+    release: function (who) {
+      // Let go on a copy, and kept only once it is written, so a record that
+      // could not be written still names them for the part's next turn.
+      var next = JSON.parse(JSON.stringify(book)), n = 0;
+      Object.keys(next).forEach(function (key) {
+        (Array.isArray(next[key]) ? next[key] : []).forEach(function (row) {
+          var by = row && row.by;
+          if (!by || typeof by !== 'object') return;
+          if (who.actor(Number(by.actor) >>> 0) === true || (Number(by.profile) > 0 && who.profile(Number(by.profile)) === true)) {
+            row.who = 'Somebody';
+            row.by = null;
+            n++;
+          }
+        });
+      });
+      if (!n) return { counts: { sales: 0 }, saved: true };
+      if (!write(next)) return { counts: { sales: 0 }, saved: false };
+      Object.keys(next).forEach(function (key) { book[key] = next[key]; });
+      return { counts: { sales: n }, saved: true };
+    }
   };
 }
 
@@ -3703,11 +3759,15 @@ function installMerchantTrading(env) {
       } catch (e) {}
     });
   }
-  var minted = typeof env.minted === 'function' ? env.minted : function () { return false; };
-  var salesBook = createSalesBook({
-    file: env.salesFile, mp: mp, log: log,
-    nameOf: function (actorId) { try { var ap = mp.get(actorId, 'appearance'); return ap && ap.name; } catch (e) { return ''; } }
+  // Who gives work and trades nothing (#9578), by the id each has in this load order.
+  var givers = new Map(), giverRows = env.givers && env.givers.givers || {};
+  Object.keys(giverRows).forEach(function (key) {
+    var row = giverRows[key];
+    var found = mp.getIdFromDesc(row.ref);
+    if (found) givers.set(Number(found) >>> 0, {reference:row.ref,name:row.name,role:row.role,place:row.place,hold:row.hold});
   });
+  var minted = typeof env.minted === 'function' ? env.minted : function () { return false; };
+  var salesBook = env.salesBook || createSalesBook({ file: env.salesFile, mp: mp, log: log });
   var trading = createMerchantTrading({
     purses: env.purses,
     spoilage: function () { return g.__thornswoodSpoilage; },
@@ -3821,6 +3881,7 @@ function installMerchantTrading(env) {
       return fn(name);
     },
     isTrader: function (id) { return traderIds.has(Number(id) >>> 0); },
+    giver: function (id) { return givers.get(Number(id) >>> 0) || null; },
     traded: function (row) {
       var economy = g.__thornswoodEconomy;
       if (economy && typeof economy.traded === 'function') economy.traded(row);
@@ -3930,6 +3991,7 @@ module.exports = {
   actorIdentity: QUEST_TRANSFER.actorIdentity,
   targetIdentity: QUEST_TRANSFER.targetIdentity,
   installMerchantTrading: installMerchantTrading,
+  createSalesBook: createSalesBook,
   bookHoldOf: bookHoldOf,
   guildSite: guildSite,
   GUILD_SITES: GUILD_SITES,

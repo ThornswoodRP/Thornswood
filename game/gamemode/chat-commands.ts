@@ -87,7 +87,7 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // typed, so NOT in PLAYER_WORDS.
                '/dropbox',
                // The notice board (#1627). Sent by the board panel's buttons
-               // and J's Boards tab, never typed, and so NOT in PLAYER_WORDS:
+               // and Hand it back on Quests, never typed, and so NOT in PLAYER_WORDS:
                // Patrick, 4 October, nothing people do is a chat command. A
                // steward's /board move and /board here are #1638's. Make a
                // post sends /notice and /job with a title and a body, and Pay

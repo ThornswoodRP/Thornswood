@@ -52,7 +52,16 @@
   #9538 among them) were about to close with nobody asked to test them. The
   same line written by a person still stands alone.
 
+  OPENED AGAIN (#10767). A fix that did not hold is said by opening its issue
+  again, and a merge from before that finishes nothing any more: only a
+  done-on-merge comment or a "Fixed by" line written after it counts. Until
+  28 Dec 2026 the old comment still did, and the main release of 24 Dec closed
+  #8546, #8589 and #8609, opened again four days before, with no new fix. The
+  workflows' own opening does not count: Box-Step.js opens an issue whose box
+  step has no output yet, and its merge still stands.
+
   WHAT STAYS OPEN, each said by number:
+    - an issue somebody opened again after its last merge's comment;
     - an issue with done-on-merge's comment whose card is not in Merged or
       Done (#4289): the board did not move it, or someone moved it back, and
       only a person can tell which, so it is named with its card's Status;
@@ -281,7 +290,7 @@ function Read-Issues([int[]]$Numbers) {
     for ($at = 0; $at -lt $want.Count; $at += 25) {
         $some = @($want[$at..([Math]::Min($at + 24, $want.Count - 1))])
         $parts = @($some | ForEach-Object {
-                "i${_}: issue(number: $_) { labels(first: 100) { nodes { name } } comments(first: 100) { pageInfo { hasNextPage } nodes { databaseId body authorAssociation author { login __typename } } } }"
+                "i${_}: issue(number: $_) { labels(first: 100) { nodes { name } } timelineItems(last: 100, itemTypes: [REOPENED_EVENT]) { nodes { ... on ReopenedEvent { createdAt actor { login __typename } } } } comments(first: 100) { pageInfo { hasNextPage } nodes { databaseId createdAt body authorAssociation author { login __typename } } } }"
             })
         $ask = 'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ' + ($parts -join ' ') + ' } }'
         $got = Invoke-GitHub 'POST' 'graphql' @{ query = $ask; variables = @{ owner = $owner; name = $name } }
@@ -295,15 +304,28 @@ function Read-Issues([int[]]$Numbers) {
             if (-not $one) { continue }
             $cs = @($one.comments.nodes | ForEach-Object {
                     $login = if (-not $_.author) { '' } elseif ($_.author.__typename -eq 'Bot') { [string]$_.author.login + '[bot]' } else { [string]$_.author.login }
-                    [pscustomobject]@{ id = $_.databaseId; body = [string]$_.body; author_association = [string]$_.authorAssociation; user = [pscustomobject]@{ login = $login } }
+                    [pscustomobject]@{ id = $_.databaseId; created_at = $_.createdAt; body = [string]$_.body; author_association = [string]$_.authorAssociation; user = [pscustomobject]@{ login = $login } }
                 })
+            $again = @($one.timelineItems.nodes | Where-Object { -not ($_.actor -and $_.actor.__typename -eq 'Bot' -and $_.actor.login -eq 'github-actions') } | ForEach-Object { Get-When $_.createdAt } | Sort-Object)
             $script:ReadIssue[$n] = [pscustomobject]@{
+                Reopened = $(if ($again.Count) { $again[-1] } else { $null })
                 Labels   = @($one.labels.nodes | ForEach-Object { [string]$_.name })
                 Comments = $cs
                 More     = [bool]$one.comments.pageInfo.hasNextPage
             }
         }
     }
+}
+# A time GitHub gives, as UTC: PowerShell 7 reads one out of JSON as a date,
+# and Windows PowerShell leaves it text.
+function Get-When($Time) {
+    if ($Time -is [datetime]) { return $Time.ToUniversalTime() }
+    return [datetime]::Parse([string]$Time, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal')
+}
+# Whether somebody opened the issue again after this comment was written.
+function Test-OpenedSince([int]$Number, $Comment) {
+    $again = $script:ReadIssue[$Number].Reopened
+    return $null -ne $again -and (Get-When $Comment.created_at) -le $again
 }
 function Get-Labels([int]$Number) {
     if (-not $script:ReadIssue.ContainsKey($Number)) { throw "GitHub handed back nothing for issue $Number" }
@@ -455,7 +477,8 @@ foreach ($num in $others) {
     catch { Stop-Here "the comments of #$num could not be read, so nothing was closed: $($_.Exception.Message)" }
     # Not $robot: PowerShell names are not case sensitive, and $Robot is the bot's login.
     $merged = @($cs | Where-Object { [string]$_.user.login -eq $Robot -and ([string]$_.body).Contains($Footer) -and ([string]$_.body) -match $MergedLine }) | Select-Object -Last 1
-    if (-not $merged) { continue }
+    # Opened again after it: not a fix waiting for a release (OPENED AGAIN).
+    if (-not $merged -or (Test-OpenedSince $num $merged)) { continue }
     $offCard.Add(('#{0} ({1}, pull request #{2})' -f $num, $(if ($cardOf.ContainsKey($num)) { $cardOf[$num] } else { 'not on the board' }), [regex]::Match([string]$merged.body, $MergedLine).Groups[1].Value))
 }
 if ($offCard.Count) { Say ("  {0} open issue(s) with a merge's done comment whose card is not in Merged or Done" -f $offCard.Count) 'Yellow' }
@@ -466,6 +489,7 @@ $closed = New-Object System.Collections.Generic.List[string]
 $notCarried = New-Object System.Collections.Generic.List[string]
 $noTask = New-Object System.Collections.Generic.List[string]
 $knownAgain = New-Object System.Collections.Generic.List[string]
+$openAgain = New-Object System.Collections.Generic.List[string]
 $trouble = New-Object System.Collections.Generic.List[string]
 $waitBox = New-Object System.Collections.Generic.List[string]
 
@@ -479,17 +503,23 @@ foreach ($card in $done) {
     # pull request needs no test task, so a test task an earlier merge left
     # still stands (header, A LATER MERGE WITH NO TEST TASK). $newest is the
     # last merge either way.
-    $mark = -1; $byHand = $false; $newest = -1
+    $mark = -1; $byHand = $false; $newest = -1; $spent = $false
     for ($i = $comments.Count - 1; $i -ge 0; $i--) {
         $c = $comments[$i]
         $body = ([string]$c.body) -replace "`r`n", "`n"
         $robots = [string]$c.user.login -eq $Robot -and $body.Contains($Footer)
         $isFixedBy = $body.TrimStart() -match $HandLine
         if (-not $isFixedBy -and -not ($robots -and $body -match $MergedLine)) { continue }
+        if (Test-OpenedSince $n $c) { $spent = $true; break }
         $saysNone = $isFixedBy -and $body -match $NoTaskLine
         if ($newest -lt 0) { $newest = $i; $mark = $i; $byHand = $isFixedBy }
         elseif (-not $saysNone) { $mark = $i; $byHand = $isFixedBy }
         if (-not ($robots -and $saysNone)) { break }
+    }
+    if ($mark -lt 0 -and $spent) {
+        Say "  #${n}: stays open, it was opened again after its last fix merged" 'DarkGray'
+        $openAgain.Add("#$n")
+        continue
     }
     if ($mark -lt 0) {
         if (-not $byHandOnly.Contains($n)) { $noTask.Add("#$n") }
@@ -670,6 +700,7 @@ if (-not $closed.Count) { Say $(if ($Dev) { '  No Dev test task in Done is carri
 Line $verb $closed 'Green'
 Line $(if ($Dev) { 'Not written, not carried or for main' } else { 'Stay open, their merge is not in this release' }) $notCarried 'DarkGray'
 Line 'Stay open, in Done with no test task from a merge to close them with' $noTask 'DarkGray'
+Line 'Stay open, opened again after their last fix merged' $openAgain 'DarkGray'
 Line 'Stay open, staff confirmed the known issue again after the fix' $knownAgain 'DarkGray'
 Line 'Stay open, their box step has no output on them yet' $waitBox 'DarkGray'
 Line 'Left open, a merge''s done comment is on them but their card is not in Merged or Done: move the card to Merged for the next release, or back to work if the fix did not hold' $offCard 'Yellow'

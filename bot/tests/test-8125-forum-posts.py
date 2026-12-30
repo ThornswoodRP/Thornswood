@@ -37,7 +37,9 @@ import asyncio
 import re
 import shutil
 import tempfile
+import io
 import types
+import urllib.error
 import urllib.parse
 
 os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
@@ -179,6 +181,9 @@ def get(url):
         return [{'name': n} for n in ('area: In-game', 'area: Launcher', 'area: Mods', 'bug', 'Suggestion')]
     m = re.match(r'^/repos/%s/issues/(\d+)$' % REPO, path)
     if m:
+        if board.get(int(m.group(1))) is None:
+            # Deleted from the board: GitHub answers 410.
+            raise urllib.error.HTTPError(url, 410, 'Gone', {}, io.BytesIO(b''))
         return board[int(m.group(1))]
     q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
     if path.startswith('/repos/%s/issues?' % REPO) and 'labels' in q:
@@ -250,6 +255,14 @@ yes('what they said is in, as typed, in a block GitHub reads no markdown in',
     '<pre>I want rods.' in body and '# not a heading</pre>' in body)
 yes('no Discord id in the issue, not even inside a mention',
     not re.search(r'(?<![\d.])\d{17,20}(?![\d.])', body) and '[a Discord id, left out]' in body)
+yes('an id that ends a sentence is left out too (#10975)',
+    bot.kept_private('my id is 615236910243119104.') == 'my id is [a Discord id, left out].')
+yes('and so is the last id of a channel link at the end of a sentence',
+    re.findall(r'\d{17,20}', bot.kept_private('here https://discord.com/channels/'
+                                              '1100000000000000001/1200000000000000002/1300000000000000003.')) == [])
+yes('a number with a decimal point is not an id',
+    bot.kept_private('it rose 1.234567890123456789 and 123456789012345678.5') ==
+    'it rose 1.234567890123456789 and 123456789012345678.5')
 yes('no email address in the issue', 'example.com' not in body and '[an email address, left out]' in body)
 yes('not who wrote it', 'Kaltec' not in filed_asks[1][1] and '12' not in re.sub(r'\d{3,}', '', body.split('\n')[0]))
 yes('its files are counted, not linked', 'It came with 2 pictures or files, on the post.' in body)
@@ -383,6 +396,46 @@ yes('five are filed', len([a for a in filed_asks if a[0].startswith('Idea ')]) =
 yes('the sixth waits, unrecorded', '205' not in read()['posts'])
 run_pass(guild, read(), '2026-12-07T02:01:00Z')
 yes('and is filed once the hour allows', len([a for a in filed_asks if a[0].startswith('Idea ')]) == 6)
+
+print('An issue deleted from the board (#10976)')
+board[8801] = None
+board[8802] = None
+board[8803] = {'number': 8803, 'title': 'Lanterns', 'state': 'closed', 'state_reason': 'completed',
+               'labels': [], 'body': ''}
+refused_one, told_one, later = Thread(301, 'Refused', 31), Thread(302, 'Told', 32), Thread(303, 'Later', 33)
+gone_guild = Guild([Forum('suggestions', [refused_one, told_one, later])])
+gone_rec = {'since': '2026-12-08T00:00:00Z', 'swept': '2026-12-08T00:00:00Z', 'posts': {
+    '301': {'forum': 'suggestions', 'title': 'Refused', 'told': True, 'unsaid': True, 'issues': {'8801': 'open'}},
+    '302': {'forum': 'suggestions', 'title': 'Told', 'told': True, 'issues': {'8802': 'open'}},
+    '303': {'forum': 'suggestions', 'title': 'Later', 'told': True, 'issues': {'8803': 'open'}}}}
+changed_now.add(8803)
+staff.clear()
+
+
+def answer_only(rec, now):
+    asyncio.run(bot.answer_posts(gone_guild, rec, get=get, save=lambda r: None, said=said, now=now))
+
+
+try:
+    answer_only(gone_rec, '2026-12-08T00:10:00Z')
+    passed = True
+except urllib.error.HTTPError:
+    passed = False
+changed_now.clear()
+yes('a deleted issue read on its own does not stop the pass', passed)
+yes('the post after it is told and archived', ': done.' in ''.join(later.sent) and later.archived)
+yes('the refused post is told its issue left the board, with no link, and archived',
+    any('#8801: taken off the board' in t and 'github.com' not in t for t in refused_one.sent)
+    and refused_one.archived and not gone_rec['posts']['301'].get('unsaid'))
+yes('within the hour a post already told open is not asked about again', told_one.sent == [])
+answer_only(gone_rec, '2026-12-08T01:05:00Z')
+yes('once the hour is up its open issue is asked about by number, and the post told and archived',
+    any('#8802: taken off the board' in t for t in told_one.sent) and told_one.archived
+    and gone_rec['posts']['302']['issues']['8802'] == 'closed:deleted')
+asked = len(gets)
+answer_only(gone_rec, '2026-12-08T01:10:00Z')
+yes('and nothing is asked again of a post that is done',
+    not [u for u in gets[asked:] if re.search(r'/issues/88\d\d$', u)] and len(told_one.sent) == 1)
 
 print('Pieces')
 yes('area_labels matches a tag to an area by name, case and spaces aside',

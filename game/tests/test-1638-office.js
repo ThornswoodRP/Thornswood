@@ -81,13 +81,13 @@ const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', '
                'rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesToHold', 'holdHere', 'officeHoldHere',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
-               'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
+               'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'ofFounded', 'founded', 'here', 'doorAt', 'buildingOf',
                'rentDue', 'nameOf', 'shippedName', 'lapsesAt', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
                'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
                // What nobody may hold (#10188).
                'nobodysPlace', 'isCreationRoom', 'isDungeonGate', 'isPublicDungeonSpace', 'isDungeonRoom', 'isDungeonPlace',
                // A palace is the Steward's to claim, as a city entrance is (#5969).
-               'isPalace', 'isStewardsClaim',
+               'isPalace', 'isStewardsClaim', 'placeIs', 'siteOf', 'mayGive', 'mayTake', 'besideThem', 'atItsDoor', 'distanceTo', 'tellLost', 'tellPid', 'gateCalled', 'isHoldsGate', 'notGiven', 'factionLegendOf',
                // Staff at any door (#2551, Patrick, 17 Oct).
                'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord',
                // Who owes rent at the door, and Rent paid (#3893, #3895).
@@ -104,7 +104,7 @@ yes('every piece of the offices is in the property block, once' +
 const VARS = [
   line(/  var BOARD_SITES = \{[\s\S]*?\n  \};/),
   line(/  var BOARD_FEE_KINDS=[^\n]*/),
-  line(/  var CITY_ENTRANCES = \{[^}]*\};/),
+  line(/  var HOLDS_OWN = [^\n]*;/),
   line(/  var LEDGER_HOLDS = \[[^\]]*\];/),
   line(/  var OFFICE_AT_DOOR = '[^\n]*';/),
   line(/  var OFFICE_PEOPLE_MAX = \d+;/),
@@ -172,6 +172,9 @@ function server() {
   const staff = {};
   const staffLog = [];
   const g = {
+    // Everybody here stands together (#9586): game/tests/test-9586-steward-gives.js holds who is near.
+    __thornswoodSocial: { together: function () { return true; } },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodIsStaff: function (pid) { return !!staff[pid]; },
     __thornswoodStaff: {
       unproven: function (cmd) { return cmd && cmd.proven === true ? '' : 'Staff commands need the chat to have proved who you are.'; },
@@ -237,7 +240,9 @@ function server() {
     // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.
     'var PALACE_BUILDING = {};',
     // Nor any dungeon (#10371).
-    'var DUNGEON_PLACE = {};',
+    'var DUNGEON_PLACE = {}; var HOLD_PLACE = {}; var gateNames = null;',
+    // Nor any with a claim rule, nor an inner room of a held house (#9586).
+    'function cleared() { return g.__thornswoodDungeonClaims; } function heldAround() { return null; }',
     'var boardFees = {}, NOTICE_FEE = 5, JOB_FEE = 5, LETTER_FEE = 2;',
     'function lapseDays() { return 14; }',
     'function save() { reg.saves++; return true; }',
@@ -456,7 +461,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     const moved = srv.say(JARL2, '/office hold jarl whiterun');
     yes('K4 Hold it here moves the office to this character, saved, and both pages are written again (' + moved.told + ')',
         srv.isJarlOf(P_JARL2, 'whiterun') && !srv.isJarlOf(P_JARL, 'whiterun') && srv.reg.lawSaves >= 1 &&
-        srv.writesFor(JARL2) === 1 && srv.writesFor(JARL) === 1 && /in place of Balgruuf/.test(moved.told));
+        srv.writesFor(JARL2) === 1 && srv.writesFor(JARL) === 1 && !moved.told);
     yes('K5 and nobody whose account does not hold the role can', /does not hold the Jarl of Whiterun role/.test(
         srv.say(NOBODY, '/office hold jarl whiterun').told) && !srv.isJarlOf(P_NOBODY, 'whiterun'));
 
@@ -477,8 +482,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     const asked = srv.site.asked.length;
     const r = srv.say(JARL2, '/office guard whiterun ' + P_NOB2);
     yes('K8 naming another character of an account that holds the role moves the office there, and Discord is not asked (' +
-        r.told + ')', srv.site.asked.length === asked && srv.law.held['guard:whiterun']['acct-n'].pid === P_NOB2 &&
-        /holds Guard of Whiterun now, in place of Nobody/.test(r.told));
+        r.told + ')', srv.site.asked.length === asked && srv.law.held['guard:whiterun']['acct-n'].pid === P_NOB2 && !r.told);
 
     // The role taken away in Discord: the next read of the roles ends the office, and says so.
     srv.roles[P_NOBODY].guard = []; srv.roles[P_NOB2].guard = [];
@@ -639,7 +643,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     yes('Staff by-ID eviction ends the real claim',!srv.claims[HOUSE]);
   }
 
-  // The Steward's Door page names the building, from anywhere in the world.
+  // The Steward's Places page names the building, from anywhere in the world.
   {
     const srv=world();
     const alices=function(){return {by:P_ALICE,name:'Alice',at:Date.now(),touched:Date.now(),locked:false};};
@@ -748,7 +752,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   });
   const atDoor = (/  var OFFICE_AT_DOOR = '([^\n]*)';/.exec(gm) || [])[1] || '';
   yes('N4 no answer in them names a line to type' + (said.length ? ' (' + said.join(' | ') + ')' : ''),
-      said.length === 0 && /Door, under Office in the Esc menu/.test(atDoor));
+      said.length === 0 && /Places, under Office in the Esc menu/.test(atDoor));
 }
 
 // ------------------------------------------------- H. the Esc menu's Office pages, from the K view
@@ -815,14 +819,14 @@ function told(d) {
   function tabs(name) { return d[name].tabs.join(); }
   function buttons(name, words) { return d[name].buttons.filter(function (b) { return b === words; }).length; }
   yes('H1 with no office there is no Office page (' + tabs('none') + ')', tabs('none') === '');
-  yes('H2 the Steward of Whiterun has Door and Notice board, and so has the Jarl, who has the jail and the drop box too (' + tabs('steward') + '; ' + tabs('jarl') + ')',
-      tabs('steward').indexOf('office-door,office-board') === 0 && ['office-door', 'office-board', 'office-jail', 'office-box'].every(function (t) { return d.jarl.tabs.indexOf(t) >= 0; }));
-  yes('H7 the Door page reads the door just opened: who holds it, the rent and what is owed (' + d.steward.said.slice(0, 300) + ')',
+  yes('H2 the Steward of Whiterun has Places and Notice Board, and so has the Jarl, who has the jail and the drop box too (' + tabs('steward') + '; ' + tabs('jarl') + ')',
+      ['office-door', 'office-board'].every(function (t) { return d.steward.tabs.indexOf(t) >= 0; }) && d.steward.tabs.indexOf('office-jail') < 0 && ['office-door', 'office-board', 'office-jail', 'office-box'].every(function (t) { return d.jarl.tabs.indexOf(t) >= 0; }));
+  yes('H7 the Places page reads the door just opened: who holds it, the rent and what is owed (' + d.steward.said.slice(0, 300) + ')',
       has('steward', /Steward of Whiterun/) && has('steward', /Breezehome/) && has('steward', /you opened its door/) && has('steward', /Held ByAlice/) && has('steward', /30 gold every 7 days/));
-  yes('H8 with Evict, Set rent and No rent', buttons('steward', 'Evict') === 1 && buttons('steward', 'Set Rent') === 1 && buttons('steward', 'No Rent') === 1);
-  yes('H10 Rent paid is for the holder, and for who held it before (#3893, #3895)',
+  yes('H8 with Evict, Set Rent and No Rent', buttons('steward', 'Evict') === 1 && buttons('steward', 'Set Rent') === 1 && buttons('steward', 'No Rent') === 1);
+  yes('H10 Rent Paid is for the holder, and for who held it before (#3893, #3895)',
       buttons('steward', 'Rent Paid') === 2 && has('steward', /Alice owes 15 gold/) && has('steward', /From when they held it/) && has('steward', /45 gold/));
-  yes('H11 the Notice board page has the Steward\'s own hold only', buttons('board', 'Move It Here') === 1 && has('board', /Whiterun/) && !has('board', /Riften/));
+  yes('H11 the Notice Board page has the Steward\'s own hold only', buttons('board', 'Move It Here') === 1 && has('board', /Whiterun/) && !has('board', /Riften/));
   yes('H13 the Steward of Riften at a Whiterun door is told whose it is, and Breezehome is not in their list (' + d.riften.said.slice(0, 200) + ')',
       has('riften', /Breezehome, which you opened last, answers to Whiterun/) && !has('riften', /Held ByAlice/) && buttons('riften', 'Evict') === 0);
   yes('H13 a steward whose role is taken loses the pages (' + tabs('taken') + ')', tabs('taken') === '');

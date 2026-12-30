@@ -53,6 +53,12 @@ const ROOT = path.join(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'game', 'ui', 'thornswood-profession-guides.js');
 const PREFIX = '(window.ThornswoodTables = window.ThornswoodTables || {}).PROFESSION_GUIDES = ';
 const GAMEMODE = path.join(ROOT, 'game', 'gamemode');
+// ONLY THESE PARTS of the gamemode (#11023): TOOL_USES, the ladder's
+// workPerRank and study, MANEUVERS, the needs' work rest and CRAFT_REST, and
+// partyBonus. content-tables.json names the same parts as this step's uses,
+// and the content key takes no other part. A number that moves to another
+// part is not found, and the step stops by name.
+const GAMEMODE_READ = ['the-three-starting-tools.ts', 'progression.ts', 'warrior-maneuvers.ts', 'needs.ts', 'social.ts'];
 const SOURCE = require('./gamemode-source.js');
 const TABLES = require('./GamemodeTables.js');
 
@@ -109,7 +115,7 @@ function ladderOf(gm) {
   const rest = one(gm, /\n {4}work: \{ novice: ([\d.]+), advanced: ([\d.]+), expert: ([\d.]+), master: ([\d.]+) \},/, 'needs work rest line');
   const craftRest = one(gm, /var CRAFT_REST = (\d+);/, 'CRAFT_REST');
   const party = one(gm, /partyBonus: ([\d.]+),/, 'partyBonus');
-  const study = one(gm, /study: \{ perSpell: (\d+), perRank: (\d+) \}/, 'study');
+  const study = one(gm, /study: \{ perSpell: (\d+), perRank: (\d+), /, 'study');
   const tool = one(gm, /\nconst TOOL_USES = (\d+);/, 'TOOL_USES');
   return {
     per: { advanced: Number(per[1]), expert: Number(per[2]), master: Number(per[3]) },
@@ -333,7 +339,7 @@ function recipeBook(book) {
 }
 
 function guides() {
-  const gm = SOURCE.build(GAMEMODE);
+  const gm = SOURCE.buildParts(GAMEMODE, GAMEMODE_READ);
   const recipes = readJson('game', 'data', 'recipes.json');
   const byEditor = recipesByEditorId(recipes);
   const mines = minesByOre();

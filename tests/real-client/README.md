@@ -51,8 +51,8 @@ pwsh scripts\dev\Run-RealClient.ps1 -Root <Dev install>
 It writes `temp\real-client\<run>\`: `summary.md`, `run.log`, the plugin's
 `results.jsonl`, the launcher's log for the run, a `.png` for each
 screenshot, and under `game\` the game's own logs that the run's game wrote
-(`skyrim-platform.log` with the plugins' Trace lines, and the Thornswood
-logs beside it), which the next game start writes over. `-Root` must name a
+(`skyrim-platform.log` with the engine's Trace lines, and the plugins' own
+`thornswood-*.log`), which the next game start writes over. `-Root` must name a
 Dev install of its own, outside Main's folder and outside the launcher's
 shared home, `%LOCALAPPDATA%\Thornswood`. It holds its own `Launcher` (with
 `install-root.txt` in it pointing back to that folder), `Game`, `Profile` and
@@ -136,12 +136,24 @@ Until step 3 is whole the launcher makes no game folder: the empty `Mods\mods`
 the script leaves tells it the mods come from there and not from Vortex, whose
 mods are Main's.
 
-A new Dev release needs step 2 again, for the launcher to update itself, and
+A new Dev release needs step 2 again when it ships a new launcher, and
 step 3 when its collection revision is new.
 
+The server and launcher can have different build numbers. For example,
+Dev 1.3.361 kept the launcher from 1.3.360. Keep the run pointed at the
+Dev Deployment for 1.3.361. The installer and runner check the signed
+records back to the first full Dev package on that build's line. Every
+launcher file, the launcher source version, `game.zip`, the collection
+revision and the modlist must match. The scripts also compare the two
+`game-files.json` lists, including locked and removed files, after checking
+each list's hash and setting aside its commit stamp. Both scripts refuse a broken record or a different
+package. The launcher and its cached package keep their original version.
+The modlist, test steps and results belong to the requested Dev build.
+
 To take the install away, close its launcher and delete the folder. Do not use
-Uninstall in it: Velopack knows both launchers by one name, so that would take
-Main's launcher's uninstall entry out of Windows too.
+Uninstall in it: that leaves `Mods`, the mods and their archives, behind
+(#11035). A launcher from before #10719 also takes Main's launcher's uninstall
+entry out of Windows.
 
 ## Only when asked
 
@@ -188,7 +200,7 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"wait","for":"cell","name":"Bannered Mare"}` | the character is in a cell whose name holds that; with `"in": false`, in one whose name does not. With `"skip"` it passes over the trip to a place the character is in already. |
 | `{"do":"wait","for":"shut","menus":["InventoryMenu"]}` | none of those menus is open. |
 | `{"do":"wait","for":"crosshair","what":"bed"}` | a bed is under the crosshair, so the game shows its prompt. |
-| `{"do":"face","what":"vein","other":true}` | as a face step, passing over every reference an earlier face step stood before: the second spell of mining needs a seam the first did not empty. |
+| `{"do":"face","what":"vein","other":true}` | as a face step, passing over every reference an earlier face step stood before: a second crop or seam the first did not empty. |
 | `{"do":"face","what":"forge"}` | as a face step, before the nearest furniture in the cell whose name holds "forge". |
 | `{"do":"face","what":"board"}` | as a face step, before the nearest notice board within 4000 units: the server's own reference of the content plugin's board (`BOARD_BASE_DESC` in the gamemode), which stands in the open and may be in the cell beside the character's, so it is looked for around the character and not in its cell. |
 | `{"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}` | the character stands 100 units out from the carriage or ferry driver whose placed reference that is, on the side it was on, turned to him and looking level. He is named by his reference because a driver stands outside, where the nearest person is as likely a guard. A driver not loaded near the character, or one `thornswood-front.js` does not take for a driver (its `isRideDriverRef`, the rule E on a driver goes by), fails the step. |
@@ -359,13 +371,14 @@ puts the weapon away, turns to third person with F, opens the wheel with G and
 clicks Dance in its list as a person does. It takes pictures from one to
 twenty-one seconds. For twenty seconds after a wheel emote starts,
 `thornswood-emotes.js` logs every change of the graph variables it watches, so
-its log says which one marks the end of the dance. The bedroll (#9514) goes to
-Iron-Breaker Mine in Dawnstar with `/tp`, faces its bedroll, and lies down and
-gets up with E. Pictures are taken in third person.
-`thornswood-front.js` logs every event the character's graph is sent for four
-seconds after getting in and out, and the sit and sleep state on getting out
-and two seconds later. Both logs come back with the run under `game\`. Nobody
-else is needed.
+its log under `game\` says which one marks the end of the dance.
+
+For the bedroll (#9514), the character goes to Iron-Breaker Mine in Dawnstar
+with `/tp`, faces the bedroll and presses E to lie down and again to get up.
+The furniture entries in `results.jsonl` record those two events. Check the
+third-person pictures `bedroll-lying`, `bedroll-getting-up` and `bedroll-up-5s`
+for the pose and open eyes. If the face is out of view, the pictures cannot
+confirm whether the eyes opened.
 
 ## A punch at nothing
 
@@ -450,6 +463,17 @@ twelve seconds in no armour, twelve in iron armour, and nine blocking with a
 shield. The numbers are in the Dev server log, one line a blow (`weapon hit`,
 and `weapon hit refused as too fast`), by their time. The task names begin
 with the issue and name the weapon, so one that fails leaves the others.
+
+## Archers
+
+`archers.json` is the check for #10192. It is not added to any automatic
+run, and runs only on a tick on the shared game card. Outside Morthal it
+spawns a bandit with a bow and a dagger, then a skeleton with only a bow.
+The character stands 300 units off for sixteen seconds and right beside it
+for twelve, and strikes neither. Both are expected to shoot from a distance;
+up close the bandit takes its dagger and the skeleton goes on shooting. The
+Dev server log has each arrow and blow that hits (`weapon hit`), by its time,
+and the server's own line in thornswood.log counts the shots.
 
 ## A throne's camera
 

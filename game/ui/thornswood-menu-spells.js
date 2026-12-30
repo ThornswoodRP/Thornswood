@@ -4,7 +4,7 @@
   every page shares).
 
   You, Spells and recipes: the recipe book, the spell book, an Enchanter's
-  staff spells, a mage's rituals and the College. A person sees the ones that are theirs. The
+   staff spells, a mage's rituals, and the College with its lessons and teaching. A person sees the ones that are theirs. The
   recipes are the table scripts/dev/Build-ProfessionGuides.js writes; how far
   somebody's rank reaches into it is the server's.
 */
@@ -117,6 +117,32 @@
 
   // -- the College
   function hall(name) { return cap(String(name).replace(/^the /, '')); }
+  /* A master's lessons (#10543): what is open, and a button for each school this mage could teach where they stand. */
+  function lessons(v) {
+    var open = v.lessons || {}, rows = list(open.rows), teach = list(open.teach);
+    return [K.heading('Lessons'), rows.length ? K.table(['Hall', 'School', 'Master', 'Your semester', {end: true}], rows.map(function (l) {
+      return [hall(l.hall), cap(l.school), l.mine ? 'You' : l.teacher, l.mine ? '' : l.ready ? (l.ready > Date.now() ? K.left(l.ready, 'Now') : 'When it opens') : '',
+        l.mine ? K.twice('End', 'Press again to end', function () { K.pick('lesson end'); }) : ''];
+    })) : K.none('None'), teach.length ? K.line.apply(null, [el('span', 'dim', 'Open a Lesson')].concat(teach.map(function (school) {
+      var b = K.press(cap(school), function () { K.pick('lesson open ' + school); }, 'primary');
+      b.disabled = K.picking();
+      return b;
+    }))) : null];
+  }
+  /* The spells this mage could teach the mages near them (#10541), as the server's near list names them. */
+  function teaching() {
+    var near = window.thornswoodParty ? list((window.thornswoodParty.view() || {}).near) : [], rows = [], names = {};
+    near.forEach(function (who) {
+      names[who.name] = (names[who.name] || 0) + 1;
+      list(who.teach).forEach(function (name) { rows.push({who: who, name: name}); });
+    });
+    if (S.character.profession !== 'mage') return null;
+    return [K.heading('Teach a spell'), rows.length ? K.table(['Who', 'Spell', {end: true}], rows.slice(0, MOST).map(function (r) {
+      var b = K.press('Offer', function () { K.pick('teach ' + r.who.id + ' ' + r.name); }, 'primary');
+      b.disabled = K.picking();
+      return [names[r.who.name] > 1 ? r.who.name + ', ' + r.who.p : r.who.name, r.name, b];
+    })) : K.none('Nobody near you can learn one from you')];
+  }
   function college() {
     var v = S.character.college, opens = Number(v.opens) || 0, taken = list(v.taken), schools = list(v.schools), mine = known();
     return [[], K.beside(
@@ -124,10 +150,11 @@
         ['Next opens', opens > Date.now() ? K.left(opens, 'Now') : 'Now'],
         ['Gives', v.gain + (v.gain === 1 ? ' spell point' : ' spell points')],
         ['Desks', list(v.halls).map(hall).join(', ')]]),
-        K.heading('Schools'), K.table(['School', 'Rank', 'Spells'], schools.map(function (school) {
-          return [cap(school), K.rankOf(school) || 'Novice', K.number(book().filter(function (s) { return s.school === school && mine[s.name]; }).length) || '0'];
-        }))],
-      [K.heading('Semesters taken'), taken.length ? K.table(['Started', 'Desk', 'Points'], taken.map(function (t) { return [K.day(t.at), hall(t.where), t.gain]; })) : K.none('None')])];
+        K.heading('Schools'), K.table(['School', 'Rank', 'Price', 'Spells'], schools.map(function (school) {
+          var off = Number((v.cheaper || {})[school]) || 0;
+          return [cap(school), K.rankOf(school) || 'Novice', off ? off + '% less' : 'Full', K.number(book().filter(function (s) { return s.school === school && mine[s.name]; }).length) || '0'];
+        })), teaching()],
+      [lessons(v), K.heading('Semesters taken'), taken.length ? K.table(['Started', 'Where', 'Points'], taken.map(function (t) { return [K.day(t.at), hall(t.where), t.gain]; })) : K.none('None')])];
   }
 
   // -- the rituals that take three mages
@@ -168,10 +195,12 @@
   K.page({
     name: 'spells and recipes', views: {'from:learning': view},
     left: function (t) { if (t && t.source === 'learning') typed = ''; },
+    // Who is near, for Teach a spell, is the social view's.
+    chosen: function (t) { if (t.source === 'learning') K.net('/party refresh'); return false; },
     drawnFrom: function (t) {
       var c = S.character;
-      return t.source === 'learning' ? {data: [c.book, c.spells, c.spellPoints, c.spellFrom, c.staff, c.college, c.rituals, c.traditions, c.ranks, c.schools, c.note, K.picking()]} : null;
+      return t.source === 'learning' ? {data: [c.book, c.spells, c.spellPoints, c.spellFrom, c.staff, c.college, c.rituals, c.traditions, c.ranks, c.schools, c.note, K.picking(), c.college && window.thornswoodParty ? list((window.thornswoodParty.view() || {}).near).map(function (n) { return [n.id, n.name, n.teach]; }) : null]} : null;
     }
   });
-  K.share({learningParts: parts});
+  K.share({learningParts: parts, openCollege: function () { part = 'college'; K.choose('skill-spells'); }});
 })();

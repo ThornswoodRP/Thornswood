@@ -22,7 +22,7 @@ module.exports = function (now) {
   }
   var ports = register(PLACES, [['windhelm:docks', 'solitude:docks', 25, '1a2b3:Skyrim.esm'], ['windhelm:docks', 'dawnstar:pier', 18], ['windhelm:docks', 'ravenrock:docks', 30]], 7);
   var stops = register(STOPS, [['whiterun:stables', 'riften:stables', 90], ['whiterun:stables', 'falkreath:stop', 45]], 7);
-  function place(name, hold, tiers, until, inside, opened, built) { return {key: name, name: name, hold: hold, tiers: tiers, active: !until, until: until, inside: inside, opened: opened, built: !!built, go: true}; }
+  function place(name, hold, tiers, until, inside, opened, built) { return {key: name, name: name, hold: hold, tiers: tiers, active: !until, until: until, inside: inside, opened: opened, built: !!built, go: true, omen: null, omens: built ? [] : tiers.length === 1 && tiers[0] === 5 ? ['dark'] : ['swarm', 'dark', 'bosses']}; }
   function kind(id, role, species, placed, back) {
     return {kind: id, role: role, species: species, placed: placed, extra: 0, tiers: role === 'enemy' ? [1, 2] : [], returns: [back],
       value: {tier: null, healthMultiplier: null, damageMultiplier: null, aggression: null, returnMinutes: null, extraCap: null}};
@@ -33,16 +33,17 @@ module.exports = function (now) {
   function may(rank) { var out = {}; RIGHTS.forEach(function (x) { out[x[0]] = rank >= x[2]; }); return out; }
   function building(id, name, kind, by, rent, due, owed, current) {
     return {id: id, name: name, hold: 'whiterun', where: 'Whiterun', current: !!current, by: by, profile: 1, rent: rent ? {amount: rent, every: 7, owed: owed || 0, due: now + due} : null,
-      owing: owed ? [{pid: 5, name: by, owed: owed, holds: true}] : [], free: !by, kind: kind};
+      owing: owed ? [{pid: 5, name: by, owed: owed, holds: true}] : [], free: !by, kind: kind,
+      give: kind !== 'stall' || !by, take: kind !== 'stall' && !!by, near: false, own: false, stewards: false};
   }
   return {
     // What the Jarl of Whiterun's Office pages have: officeView's, with the hold's buildings, board, jail and drop box.
     steward: {jarls: [{hold: 'whiterun', where: 'Whiterun', seat: 'Jarl'}],clash:[],courtOf:[],stewardOf:[],guardOf:[],toHold:[],pages:[],steward:true,staff:false,
       door:{id:'a:S',openedAt:now - 21000,openedAge:21000,name:'Breezehome',by:'Lydia Stone-Hand',where:'Whiterun',hold:'whiterun',seat:'Jarl',ours:true,staff:false,owing:[]},
-      buildings:[building('a:S','Breezehome','building','Lydia Stone-Hand',50,2*DAY+5*3600000,50,true),building('b:S','The Drunken Huntsman','building','Imani Saadia',120,5*DAY,0),building('c:S',"Arcadia's Cauldron",'building','Selene Varo',90,3*DAY+7200000,0),building('d:S',"Severio Pelagia's house",'building',null,0,0,0),building('st1','Stall 1, Plains District','stall',"Kesh Ri'Dar",15,DAY+3600000,15),building('st2','Stall 2, Plains District','stall',null,15,0,0),building('st3','Stall 3, Plains District','stall',null,15,0,0)],
+      buildings:[building('a:S','Breezehome','building','Lydia Stone-Hand',50,2*DAY+5*3600000,50,true),building('b:S','The Drunken Huntsman','building','Imani Saadia',120,5*DAY,0),building('c:S',"Arcadia's Cauldron",'building','Selene Varo',90,3*DAY+7200000,0),building('d:S',"Severio Pelagia's house",'building',null,0,0,0),Object.assign(building('e:S','Hall of the Dead','hall',null,0,0,0),{take:true,stewards:true}),building('st1','Stall 1, Plains District','stall',"Kesh Ri'Dar",15,DAY+3600000,15),building('st2','Stall 2, Plains District','stall',null,15,0,0),building('st3','Stall 3, Plains District','stall',null,15,0,0)],
       grant:[{pid:7,name:'Imani Saadia'},{pid:8,name:"Kesh Ri'Dar"},{pid:9,name:'Corvus Aldaine'}],stand:{near:'Wind District, under the Gildergreen',facing:90},
       boards:[{hold:'whiterun',where:'whiterun',near:'Plains District',facing:0,moved:now - 9*DAY,movedBy:'Proventus',fees:[['notice',20],['job',30],['letter',20],['parcel',25],['haul',30]].map(x=> ({kind:x[0],amount:x[1]}))}],
-      jails:[{hold:'whiterun',where:'Whiterun jail',canLock:true,people:[],cells:[['Dragonsreach, east cell',1,'Vex Morrow','Hrothmar Coal-Hand',2400,6],['Dragonsreach, west cell',1,"Kesh Ri'Dar",'Alva Frost',89400,9],['Dragonsreach, deep cell',0,'','',0,22],['Whiterun barracks, cell',0,'','',0,240]].map((c,i)=> ({id:'c'+i,name:c[0],locked:!!c[1],lockedAt:now - c[4]*1000,by:c[3],in:c[2]?[c[2]]:[],metres:c[5],canLock:c[5]<=15}))}],
+      jails:[{hold:'whiterun',where:'Whiterun jail',canLock:true,people:[],cells:[['Dragonsreach, east cell',1,'Vex Morrow','Hrothmar Coal-Hand',6],['Dragonsreach, west cell',1,"Kesh Ri'Dar",'Alva Frost',9],['Dragonsreach, deep cell',0,'','',22],['Whiterun barracks, cell',0,'','',240]].map((c,i)=> ({id:'c'+i,name:c[0],locked:!!c[1],by:c[3],in:c[2]?[c[2]]:[],metres:c[4],canLock:c[4]<=15}))}],
       courtBoxes:[{hold:'whiterun',where:'Whiterun',rent:65,gold:1395,fares:[{key:'a',driver:'Bjorlam',total:50,rows:[{at:now - 3600000,count:20,route:'Whiterun to Riften'},{at:now - 7200000,count:20,route:'Whiterun to Solitude'},{at:now - 9200000,count:10,route:'Whiterun to Riverwood'}]},{key:'b',driver:'Ferryman Gjalund',total:40,rows:[{at:now - 8200000,count:40,route:'Raven Rock crossing'}]}],
        rows:[{n:1,who:'Lydia Stone-Hand',what:'Gold',count:50,at:now - 3600000,forName:'',kind:'',gold:true,rent:true,rentFor:'Breezehome'},{n:2,who:"Kesh Ri'Dar",what:'Gold',count:15,at:now - 2*DAY,kind:'stall-rent',forName:'',gold:true,rent:true,rentFor:'Stall 1'},{n:9,who:'Board fees',what:'Gold',count:1240,at:now - 2*DAY,kind:'',forName:'',gold:true,rent:false},
         {n:3,who:'Vex Morrow',what:'Iron Ingot',count:4,at:now - 8*DAY,forName:'Imani Saadia'},{n:4,who:"Kesh Ri'Dar",what:'Wolf Pelt',count:6,at:now - 9*DAY,forName:''},{n:5,who:'Selene Varo',what:'Letter',count:1,at:now - 7*DAY,forName:'Corvus Aldaine'}],
@@ -86,7 +87,7 @@ module.exports = function (now) {
     },
     world: {
       // The undead uprising and an occupied city (#9721, #9722): the first on, the second off with its people gone.
-      worldevents: {revision: 12, error: '', rows: [
+      worldevents: {revision: 12, error: '', fighters: {always: ['Vigilants of Stendarr', 'Dawnguard'], asks: ['The Cleansing of Falkreath'], others: [{name: 'Silver Hand', on: false}, {name: 'The Companions', on: true}]}, rows: [
         {id: 'undead-uprising', name: 'The undead uprising', about: 'Undead walk the roads by the barrows.', on: true, since: 1766800000000, groups: 20, slots: 80, standing: 61, fallen: 19, buildings: 0, holds: [], people: null, peopleGone: false},
         {id: 'held-whiterun', name: 'Whiterun held', about: 'The lich jarl holds the city.', on: false, since: 0, groups: 6, slots: 24, standing: 0, fallen: 0, buildings: 31, holds: ['whiterun'], people: 74, peopleGone: true, takes: true, losing: 3}]},
       patrols: {editable: true, revision: 4, activeRevision: 3, activeCap: 3, on: true, most: 3, returnMinutes: 45, leash: 1500, tier: 3, stage: 'peace', stageMost: {peace: 1}, draft: null,
@@ -96,11 +97,12 @@ module.exports = function (now) {
       npcs: {editable: true, revision: 7, kinds: [kind('enemy:bandit', 'enemy', 'bandit', 213, 45), kind('enemy:draugr', 'enemy', 'draugr', 41, 60), kind('animal:wolf', 'animal', 'wolf', 96, 30), kind('animal:deer', 'animal', 'deer', 120, 30)],
         protected: [{role: 'Merchant', reference: 'a', cell: 'x'}, {role: 'Merchant', reference: 'b', cell: 'x'}, {role: 'Ferry operator', reference: 'c', cell: 'y'}]},
       economy: [{hold: 'whiterun', activity: [{kind: 'sold', items: [{name: 'Bread', count: 42}, {name: 'Iron ingot', count: 118}]}]}, {hold: 'riften', activity: [{kind: 'taxed', items: [{name: 'Gold', count: 412}]}]}],
-      dungeons: {rows: [place('Bleak Falls Barrow', 'Falkreath', [1, 2, 3, 4], 0, 3, 4), place('Labyrinthian', 'Hjaalmarch', [5], 0, 5, 11), place('Halted Stream Camp', 'Whiterun', [2], now + 95000, 0, 0),
-        place('Ironbind Barrow', 'The Pale', [1, 2, 3], 0, 0, 0), Object.assign(place('Kilkreath Ruins', 'Haafingar', [1, 2, 3], now + 26 * 60000, 0, 0), {shut: true}), place('Morvunskar', 'Eastmarch', [2], 0, 1, 0, true), place('Old Hall', 'Eastmarch', [2], now + 12 * 60000 + 9000, 0, 0, true),
+      dungeons: {rows: [Object.assign(place('Bleak Falls Barrow', 'Falkreath', [1, 2, 3, 4], 0, 3, 4), {omen: {what: 'swarm', week: 2972}}), place('Labyrinthian', 'Hjaalmarch', [5], 0, 5, 11), place('Halted Stream Camp', 'Whiterun', [2], now + 95000, 0, 0),
+        Object.assign(place('Ironbind Barrow', 'The Pale', [1, 2, 3], 0, 0, 0), {omen: {what: 'dark', week: 2972}}), Object.assign(place('Kilkreath Ruins', 'Haafingar', [1, 2, 3], now + 26 * 60000, 0, 0), {shut: true}), place('Morvunskar', 'Eastmarch', [2], 0, 1, 0, true), place('Old Hall', 'Eastmarch', [2], now + 12 * 60000 + 9000, 0, 0, true),
         Object.assign(place('Pinewatch', 'Falkreath', [1, 2], now - 60000, 0, 0), {waiting: true}),
         place('Redoran\u2019s Retreat', 'Whiterun', [1, 2, 3, 4], now + 22 * 60000 + 14000, 2, 0)], finding: false, off: false, activeMinutes: 60, restMinutes: 30, leftMinutes: 5, active: 30, of: 30, runs: 3,
-        people: 11, query: '', offset: 0, total: 131, places: 131, size: 20, tiers: {1: 44, 2: 71, 3: 48, 4: 39, 5: 21}}
+        refused: [{at: now - 4 * 60000, pid: 1204, who: 'Imani Saadia', place: 'Bleak Falls Barrow', tier: 4, why: 'Tier 4 needs 3 or more people from your party going in together, and you are on your own. Gather your party at the door, each ready.', times: 2}],
+        omens: [['swarm', 'Twice as many'], ['dark', 'No light'], ['bosses', 'Two bosses']], people: 11, query: '', offset: 0, total: 131, places: 131, size: 20, tiers: {1: 44, 2: 71, 3: 48, 4: 39, 5: 21}}
     },
     builder: {embedded: true, open: true, staff: true, admin: true, at: 2, total: 2, search: '', max: {own: 5}, kinds: [{key: 'cave', name: 'Cave'}, {key: 'dwarven_ruin', name: 'Dwarven ruin'}], contentRevision: 1,
       rows: [{id: 'one', name: 'Old hall', kindWord: 'cave', tier: 2, points: 2, chests: 1, enabled: true, verified: true, owner: 'Corvus Aldaine', status: 'cooldown', total: 2, defeated: 2, cooldownEndsAt: now + 60000},

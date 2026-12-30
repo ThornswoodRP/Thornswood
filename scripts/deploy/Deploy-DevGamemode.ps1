@@ -1488,7 +1488,7 @@ if ((Get-SettingsText `$s) -ceq `$was -and -not `$bom) {
   # NOT Set-Content -Encoding UTF8. At the far end of ssh this is Windows
   # PowerShell 5.1, where that means UTF-8 WITH a byte order mark, and the
   # server reads this file with JSON.parse, which refuses one:
-  #   SyntaxError: Unexpected token 'ï»¿' is not valid JSON
+  #   SyntaxError: Unexpected token 'U+FEFF' is not valid JSON
   # On 18 September that took the dev server down on the first run of this
   # step. pwsh 7 writes no mark for the same flag, so it looks fine here and
   # breaks there. WriteAllText with an explicit UTF8Encoding($false) is the
