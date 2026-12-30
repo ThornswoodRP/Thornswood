@@ -7,6 +7,10 @@
   processes in 60 s. In the failed run three other tests took 3.4 of the
   four cores between them while the second checkout took 20 s (#10006).
 
+  #11242. This file runs 1 to 5. scripts/tests/test-6242-gate-trials.ps1
+  runs 6 and 7 with a fresh broker. The last trial needs a full minute
+  with an empty line. The earlier cases used up its time on a busy runner.
+
   #6242. The gate's pipe for verbs that change the box takes every caller as
   it comes and runs them one at a time, in the order they came, so a verb
   asked while another runs (a content build of about six minutes after each
@@ -59,7 +63,7 @@
   system's temp folder, which it removes; the broker it starts is ended.
 #>
 [CmdletBinding()]
-param()
+param([ValidateSet('Turns', 'Trials')] [string]$Part = 'Turns')
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
@@ -174,6 +178,7 @@ $callerBlock = {
     foreach ($a in '-NoProfile', '-NonInteractive', '-File', $gate) { $si.ArgumentList.Add($a) }
     $si.Environment['SSH_ORIGINAL_COMMAND'] = $line
     $si.UseShellExecute = $false
+    $si.CreateNoWindow = $true
     $si.RedirectStandardOutput = $true
     $si.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($si)
@@ -283,196 +288,198 @@ try {
     $up = Wait-Until { (Read-Text $log) -match 'BROKER takes callers in turn' -and (Read-Text $log) -match 'BROKER read lane started' } 40
     Must 'the broker starts, with its read lane and the lane that takes callers in turn' $up
 
-    # ---- 1. a verb holds the lane --------------------------------------------
-    $asked = [Diagnostics.Stopwatch]::StartNew()
-    [void](Start-Caller 'a' 'Hold -Name a')
-    $aRuns = Wait-Until { (Order) -contains 'a started' } 60
-    $firstVerb = $asked.ElapsedMilliseconds
-    Must 'a verb that holds the lane runs' $aRuns
-    $p = Ping
-    $pinged = $p.Out -join "`n"
-    Yes '  and a ping beside it, through the read lane, says what it runs' ($p.Code -eq 0 -and $pinged -match '\| GATE RUNS Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)')
+    if ($Part -eq 'Turns') {
+        # ---- 1. a verb holds the lane --------------------------------------------
+        $asked = [Diagnostics.Stopwatch]::StartNew()
+        [void](Start-Caller 'a' 'Hold -Name a')
+        $aRuns = Wait-Until { (Order) -contains 'a started' } 60
+        $firstVerb = $asked.ElapsedMilliseconds
+        Must 'a verb that holds the lane runs' $aRuns
+        $p = Ping
+        $pinged = $p.Out -join "`n"
+        Yes '  and a ping beside it, through the read lane, says what it runs' ($p.Code -eq 0 -and $pinged -match '\| GATE RUNS Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)')
 
-    # ---- 2. two verbs asked while it runs ------------------------------------
-    [void](Start-Caller 'b' 'Note -Name b')
-    # Every line comes to the read lane first, and it takes its callers in
-    # turn too, so a caller can say it waits there before it waits here.
-    $bWaits = Wait-Until { (Out-Of 'b') -match 'waits its turn: the gate runs' } 40
-    Must 'the next caller is in line' $bWaits
-    [void](Start-Caller 'c' 'Note -Name c')
-    $cWaits = Wait-Until { (Out-Of 'c') -match 'waits its turn: the gate runs' } 40
-    Yes 'a verb asked while it runs says it waits its turn, and for what' ($bWaits -and (Out-Of 'b') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
-    Yes '  and the next says one more waits before it' ($cWaits -and (Out-Of 'c') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [^)]+\), and 1 more wait before this one$')
-    Yes '  and neither runs while it does' ((@(Order) -join ',') -eq 'a started')
-    $p = Ping
-    Yes '  and a ping says two wait their turn' ($p.Code -eq 0 -and ($p.Out -join "`n") -match 'GATE RUNS Hold -Name a \(run [^)]+\), and 2 more wait their turn')
+        # ---- 2. two verbs asked while it runs ------------------------------------
+        [void](Start-Caller 'b' 'Note -Name b')
+        # Every line comes to the read lane first, and it takes its callers in
+        # turn too, so a caller can say it waits there before it waits here.
+        $bWaits = Wait-Until { (Out-Of 'b') -match 'waits its turn: the gate runs' } 40
+        Must 'the next caller is in line' $bWaits
+        [void](Start-Caller 'c' 'Note -Name c')
+        $cWaits = Wait-Until { (Out-Of 'c') -match 'waits its turn: the gate runs' } 40
+        Yes 'a verb asked while it runs says it waits its turn, and for what' ($bWaits -and (Out-Of 'b') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
+        Yes '  and the next says one more waits before it' ($cWaits -and (Out-Of 'c') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [^)]+\), and 1 more wait before this one$')
+        Yes '  and neither runs while it does' ((@(Order) -join ',') -eq 'a started')
+        $p = Ping
+        Yes '  and a ping says two wait their turn' ($p.Code -eq 0 -and ($p.Out -join "`n") -match 'GATE RUNS Hold -Name a \(run [^)]+\), and 2 more wait their turn')
 
-    # ---- 3. a caller that goes away while it waits ---------------------------
-    [void](Start-Caller 'd' 'Note -Name d')
-    $dWaits = Wait-Until { (Out-Of 'd') -match 'waits its turn: the gate runs [^\n]*, and 2 more wait before this one' } 40
-    Must 'a third waits behind two' $dWaits
-    Stop-MarkedProcess (Read-Text (Join-Path $scratch 'd.mark'))
-    [void](Wait-Until { $null -ne (Code-Of 'd') } 30)
+        # ---- 3. a caller that goes away while it waits ---------------------------
+        [void](Start-Caller 'd' 'Note -Name d')
+        $dWaits = Wait-Until { (Out-Of 'd') -match 'waits its turn: the gate runs [^\n]*, and 2 more wait before this one' } 40
+        Must 'a third waits behind two' $dWaits
+        Stop-MarkedProcess (Read-Text (Join-Path $scratch 'd.mark'))
+        [void](Wait-Until { $null -ne (Code-Of 'd') } 30)
 
-    # ---- the hold ends: the line runs in turn --------------------------------
-    [IO.File]::WriteAllText((Join-Path $seen 'a.go'), 'go')
-    $through = Wait-Until { $null -ne (Code-Of 'a') -and $null -ne (Code-Of 'b') -and $null -ne (Code-Of 'c') -and (Read-Text $log) -match 'GONE ' } 60
-    Yes 'once it ends, the line runs through' $through
-    Yes '  in the order it was asked, with nothing run for the caller that went away' ((@(Order) -join ',') -eq 'a started,b started,c started')
-    foreach ($n in 'a', 'b', 'c') { Yes "  $n ends 0 and printed its run" ((Code-Of $n) -eq 0 -and (Out-Of $n) -match "(?m)^\| ran $n$" -and (Out-Of $n) -match '(?m)^@END 0$') }
-    Yes '  and a caller that waited is told its turn came before its run starts' ((Out-Of 'b') -match '(?s)waits its turn.*\| its turn has come.*\| gate run ')
-    Yes 'gate.log says nothing was run for the caller that went away' ((Read-Text $log) -match 'GONE a caller went away while it waited its turn; nothing was run for it')
-    Yes 'gate.log says how long each git step and each verb took (#8859)' ((Read-Text $log) -match '(?m)^\S+ STEP git fetch --quiet --depth 1 --no-tags origin \S+ ended 0 after \d+ ms\r?$' -and (Read-Text $log) -match '(?m)^\S+ STEP pwsh .*Hold\.ps1 -Name a ended 0 after \d+ ms\r?$')
-    $times = @(Get-GitTimes (Read-Text $gitTrace))
-    $own = @($times | Where-Object { -not $_.Child -and $_.Depth -eq 0 -and $null -ne $_.Ms })
-    Yes 'git''s trace times the git steps gate.log does not name too (#10006)' (@($own | Where-Object { $_.What -match ' rev-parse refs/remotes/origin/main$' }).Count -gt 0 -and @($own | Where-Object { $_.What -match ' cat-file blob \S+verbs\.json$' }).Count -gt 0 -and @($own | Where-Object { $_.What -match ' clone ' }).Count -eq 2)
-    Yes '  and the samples say which processes had the processor' (@($machine.Lines.ToArray() | Where-Object { $_ -match ' of \d+ cores: \S+ \d+ ' }).Count -gt 0)
-    Write-Host ('the first verb started ' + $firstVerb + ' ms after it was asked; git''s slowest of ' + $own.Count + ' until the line was through: ' + (Format-GitTime ($own | Sort-Object Ms -Descending | Select-Object -First 1)))
+        # ---- the hold ends: the line runs in turn --------------------------------
+        [IO.File]::WriteAllText((Join-Path $seen 'a.go'), 'go')
+        $through = Wait-Until { $null -ne (Code-Of 'a') -and $null -ne (Code-Of 'b') -and $null -ne (Code-Of 'c') -and (Read-Text $log) -match 'GONE ' } 60
+        Yes 'once it ends, the line runs through' $through
+        Yes '  in the order it was asked, with nothing run for the caller that went away' ((@(Order) -join ',') -eq 'a started,b started,c started')
+        foreach ($n in 'a', 'b', 'c') { Yes "  $n ends 0 and printed its run" ((Code-Of $n) -eq 0 -and (Out-Of $n) -match "(?m)^\| ran $n$" -and (Out-Of $n) -match '(?m)^@END 0$') }
+        Yes '  and a caller that waited is told its turn came before its run starts' ((Out-Of 'b') -match '(?s)waits its turn.*\| its turn has come.*\| gate run ')
+        Yes 'gate.log says nothing was run for the caller that went away' ((Read-Text $log) -match 'GONE a caller went away while it waited its turn; nothing was run for it')
+        Yes 'gate.log says how long each git step and each verb took (#8859)' ((Read-Text $log) -match '(?m)^\S+ STEP git fetch --quiet --depth 1 --no-tags origin \S+ ended 0 after \d+ ms\r?$' -and (Read-Text $log) -match '(?m)^\S+ STEP pwsh .*Hold\.ps1 -Name a ended 0 after \d+ ms\r?$')
+        $times = @(Get-GitTimes (Read-Text $gitTrace))
+        $own = @($times | Where-Object { -not $_.Child -and $_.Depth -eq 0 -and $null -ne $_.Ms })
+        Yes 'git''s trace times the git steps gate.log does not name too (#10006)' (@($own | Where-Object { $_.What -match ' rev-parse refs/remotes/origin/main$' }).Count -gt 0 -and @($own | Where-Object { $_.What -match ' cat-file blob \S+verbs\.json$' }).Count -gt 0 -and @($own | Where-Object { $_.What -match ' clone ' }).Count -eq 2)
+        Yes '  and the samples say which processes had the processor' (@($machine.Lines.ToArray() | Where-Object { $_ -match ' of \d+ cores: \S+ \d+ ' }).Count -gt 0)
+        Write-Host ('the first verb started ' + $firstVerb + ' ms after it was asked; git''s slowest of ' + $own.Count + ' until the line was through: ' + (Format-GitTime ($own | Sort-Object Ms -Descending | Select-Object -First 1)))
 
-    $clones = 0
-    foreach ($step in $own) {
-        Write-Host (Format-GitTime $step)
-        if ($step.What -match ' clone ') { $clones++ }
-        if ($clones -eq 2) { break }
+        $clones = 0
+        foreach ($step in $own) {
+            Write-Host (Format-GitTime $step)
+            if ($step.What -match ' clone ') { $clones++ }
+            if ($clones -eq 2) { break }
+        }
+
+        # ---- 4. nothing runs -----------------------------------------------------
+        $p = Ping
+        Yes 'once the line is through, a ping says nothing runs and nobody waits' ($p.Code -eq 0 -and ($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now$' -and ($p.Out -join "`n") -notmatch 'wait their turn')
+
+        # ---- 5. a read holds the read lane ---------------------------------------
+        [void](Start-Caller 'r' 'Peek -Name r')
+        Must 'a read that holds the read lane runs' (Wait-Until { (Order) -contains 'r started' } 60)
+        [void](Start-Caller 'p' 'ping')
+        $pWaits = Wait-Until { (Out-Of 'p') -match 'waits its turn: the read lane runs' } 40
+        Yes 'a ping asked while it runs says it waits its turn, and for what' ($pWaits -and (Out-Of 'p') -match '(?m)^\| waits its turn: the read lane runs Peek -Name r \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
+        [void](Start-Caller 'e' 'Note -Name e')
+        $eWaits = Wait-Until { (Out-Of 'e') -match 'waits its turn: the read lane runs' } 40
+        Yes '  and so does a verb that changes the box, one more waiting before it' ($eWaits -and (Out-Of 'e') -match '(?m)^\| waits its turn: the read lane runs Peek -Name r \(run [^)]+\), and 1 more wait before this one$')
+        # Past Gate.ps1's 20 seconds to connect: before 13 Dec both were refused here.
+        Start-Sleep -Seconds 22
+        Yes '  and neither is refused while it waits' ($null -eq (Code-Of 'p') -and $null -eq (Code-Of 'e') -and (Out-Of 'p') -notmatch '@REFUSED' -and (Out-Of 'e') -notmatch '@REFUSED')
+        [IO.File]::WriteAllText((Join-Path $seen 'r.go'), 'go')
+        $readThrough = Wait-Until { $null -ne (Code-Of 'r') -and $null -ne (Code-Of 'p') -and $null -ne (Code-Of 'e') } 90
+        Yes 'once the read ends, the ping and the verb are answered in turn' $readThrough
+        Yes '  the read ends 0' ((Code-Of 'r') -eq 0 -and (Out-Of 'r') -match '(?m)^\| ran r$')
+        Yes '  the ping says the gate is ready, after its turn came' ((Code-Of 'p') -eq 0 -and (Out-Of 'p') -match '(?s)\| its turn has come.*\| GATE READY')
+        Yes '  and the verb runs on the other lane and ends 0' ((Code-Of 'e') -eq 0 -and (Out-Of 'e') -match '(?m)^\| ran e$' -and ((@(Order) -join ',') -match 'r started,e started$'))
+    } else {
+        # ---- 6. a trial lets what waits go first, then runs to its end ----------
+        $ask = { param([int]$id, $more) $p = @{ content = 'a' * 64; server = 'dev' }; if ($more) { $p += $more }; return @{ id = $id; task = 'deploy'; payload = $p } }
+        $go = { param([string]$n) [IO.File]::WriteAllText((Join-Path $seen ($n + '.go')), 'go') }
+        $since = { param([string]$n) $o = @(Order); return ($o[([Math]::Max(0, [Array]::IndexOf($o, $n + ' started')))..($o.Count - 1)] -join ',') }
+        $count = { param([string]$n) @(Order | Where-Object { $_ -eq ($n + ' started') }).Count }
+        $qa = 'a' * 40; $qb = 'b' * 40
+        # As on 22 Dec: a build holds the lane, a trial comes, and main's ask
+        # is on GitHub, where only the deploy agent reads it. A queued merge's
+        # ask whose group is not in the queue holds nothing up.
+        [void](Start-Caller 'ha' 'Hold -Name ha')
+        Must 'a verb holds the lane again' (Wait-Until { (Order) -contains 'ha started' } 60)
+        [void](Start-Caller 'ta' 'Build-Content -Stations -Name ta')
+        Must 'a trial waits in line' (Wait-Until { (Out-Of 'ta') -match 'waits its turn: the gate runs' } 40)
+        $hub.Asks = @((& $ask 12 @{ queued = $qb }), (& $ask 11), (& $ask 10))
+        & $go 'ta'; & $go 'ha'
+        Yes 'a trial whose turn comes while main''s ask has no answer yet steps behind it, and says so' (Wait-Until { (Out-Of 'ta') -match '(?m)^\| steps behind the content build a release asked for \(Deployment 11\), which the deploy agent has yet to bring here; it lets the builds that waited go first, then runs to its end, and builds asked after this wait behind it$' } 60)
+        Yes '  and not behind the ask of a merge whose group is not in the queue' ((Out-Of 'ta') -notmatch 'Deployment 12' -and (Out-Of 'ta') -notmatch 'more build')
+        [void](Start-Caller 'na' 'Note -Name na')
+        Yes '  others run meanwhile' ((Wait-Until { $null -ne (Code-Of 'na') } 60) -and (Code-Of 'na') -eq 0)
+        $p = Ping
+        Yes '  and a ping says it stands there' (($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now, and 1 behind the builds that waited before it$')
+        # The agent takes ask 11 and brings its build.
+        $hub.Said = @(11)
+        [void](Start-Caller 'ma' 'Build-Content -Name ma')
+        Must '  main''s build runs before it' (Wait-Until { (Order) -contains 'ma started' } 60)
+        # Main asks again while its build runs, and one more waits in line.
+        $hub.Asks = @((& $ask 13)) + $hub.Asks
+        [void](Start-Caller 'nb' 'Note -Name nb')
+        [void](Wait-Until { (Out-Of 'nb') -match 'waits its turn: the gate runs' } 40)
+        & $go 'ma'
+        Yes '  then it runs, though ask 11''s build is still being put up, and a newer ask waits behind it' ((Wait-Until { $null -ne (Code-Of 'ta') } 60) -and (Code-Of 'ta') -eq 0 -and (Out-Of 'ta') -match '(?m)^\| ran ta$' -and (Out-Of 'ta') -match '(?m)^\| the builds that waited before it have ended; it runs now, to its end$' -and (Out-Of 'ta') -notmatch 'Deployment 13')
+        $ok = (Wait-Until { $null -ne (Code-Of 'nb') } 60)
+        $ran = & $since 'ha'
+        Yes ('  in that order' + $(if ($ran -ne 'ha started,na started,ma started,ta started,nb started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'ha started,na started,ma started,ta started,nb started')
+        $hub.Said = @(); $hub.Ended = @(10, 11, 13)
+
+        # A steady stream (#10833): main's build is in line behind the trial when
+        # its turn comes, and builds keep coming while that build runs: another of
+        # main's, a held merge's, and an ask on GitHub. None goes before the trial.
+        $hub.Heads = @($qa)
+        [void](Start-Caller 'hc' 'Hold -Name hc')
+        Must 'a verb holds the lane once more' (Wait-Until { (Order) -contains 'hc started' } 60)
+        & $go 'tc'; & $go 'mx'; & $go 'my'
+        [void](Start-Caller 'tc' 'Build-Content -Stations -Name tc')
+        [void](Wait-Until { (Out-Of 'tc') -match 'waits its turn: the gate runs' } 40)
+        [void](Start-Caller 'mc' 'Build-Content -Name mc')
+        Must 'main''s build waits in line behind a trial' (Wait-Until { (Out-Of 'mc') -match 'waits its turn: the gate runs [^\n]*, and 1 more wait before this one' } 40)
+        & $go 'hc'
+        Yes 'a trial steps behind a build in line before it' (Wait-Until { (Out-Of 'tc') -match '(?m)^\| steps behind the content build a release waits for, which is in line here; it lets the builds that waited go first' } 60)
+        Must '  which runs' (Wait-Until { (Order) -contains 'mc started' } 60)
+        [void](Start-Caller 'mx' 'Build-Content -Name mx')
+        [void](Wait-Until { (Out-Of 'mx') -match 'waits its turn: the gate runs' } 40)
+        [void](Start-Caller 'my' ('Build-Content -Queued ' + $qa + ' -Name my'))
+        [void](Wait-Until { (Out-Of 'my') -match 'waits its turn: the gate runs' } 40)
+        $hub.Asks = @((& $ask 14)) + $hub.Asks
+        & $go 'mc'
+        Yes 'builds asked after a trial let what waited go first do not go before it: it runs next, to its end' ((Wait-Until { $null -ne (Code-Of 'tc') } 60) -and (Code-Of 'tc') -eq 0 -and (Out-Of 'tc') -notmatch 'still steps behind')
+        $ok = (Wait-Until { $null -ne (Code-Of 'my') } 60) -and (Code-Of 'mx') -eq 0 -and (Code-Of 'my') -eq 0
+        $ran = & $since 'hc'
+        Yes ('  and they run after it, in the order they came' + $(if ($ran -ne 'hc started,mc started,tc started,mx started,my started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'hc started,mc started,tc started,mx started,my started')
+        $hub.Ended = @($hub.Ended) + 14
+
+        # ---- 7. a merge group's build goes first too (#9130) ---------------------
+        # A trial's turn comes while a merge the queue holds has asked for its build.
+        $hub.Asks = @((& $ask 21 @{ queued = $qa })) + $hub.Asks
+        [void](Start-Caller 'hq' 'Hold -Name hq')
+        Must 'a verb holds the lane for the queued merge''s turn' (Wait-Until { (Order) -contains 'hq started' } 60)
+        [void](Start-Caller 'tq' 'Build-Content -Stations -Name tq')
+        [void](Wait-Until { (Out-Of 'tq') -match 'waits its turn: the gate runs' } 40)
+        & $go 'tq'; & $go 'hq'
+        Yes 'a trial steps behind the ask of a merge the queue holds, and says so' (Wait-Until { (Out-Of 'tq') -match '(?m)^\| steps behind the content build of a merge the merge queue holds \(Deployment 21\), which the deploy agent has yet to bring here; it lets the builds that waited go first' } 60)
+        $hub.Said = @(21)
+        & $go 'mq'
+        [void](Start-Caller 'mq' ('Build-Content -Queued ' + $qa + ' -Name mq'))
+        $ok = (Wait-Until { $null -ne (Code-Of 'tq') } 60) -and (Code-Of 'tq') -eq 0 -and (Code-Of 'mq') -eq 0
+        $ran = & $since 'hq'
+        Yes ('  and runs once that merge''s build has ended' + $(if ($ran -ne 'hq started,mq started,tq started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'hq started,mq started,tq started')
+        $hub.Said = @(); $hub.Ended = @($hub.Ended) + 21
+
+        # A trial that runs is never ended: a release's build and a held merge's
+        # that come into line wait behind it. A limited measurement is a trial too.
+        [void](Start-Caller 'te' 'Build-Content -Limited -Name te')
+        Must 'a limited measurement runs' (Wait-Until { (Order) -contains 'te started' } 60)
+        # Each caller is its own process, so the next starts only once this one
+        # is in line: the gate takes them in the order they come.
+        [void](Start-Caller 'me' 'Build-Content -Name me')
+        Must '  a release''s build comes into line' (Wait-Until { (Out-Of 'me') -match 'waits its turn: the gate runs' } 40)
+        [void](Start-Caller 'mf' ('Build-Content -Queued ' + $qa + ' -Name mf'))
+        Must '  and a held merge''s behind it' (Wait-Until { (Out-Of 'mf') -match 'waits its turn: the gate runs [^\n]*, and 1 more wait before this one' } 40)
+        Start-Sleep -Seconds 12
+        Yes 'a running trial is not ended when a release''s build or a held merge''s comes into line' ((& $count 'te') -eq 1 -and $null -eq (Code-Of 'te') -and (Out-Of 'te') -notmatch 'the gate ended it' -and (Order) -notcontains 'me started')
+        & $go 'te'; & $go 'me'; & $go 'mf'
+        $ok = (Wait-Until { $null -ne (Code-Of 'mf') } 60) -and (Code-Of 'te') -eq 0 -and (Code-Of 'me') -eq 0 -and (Code-Of 'mf') -eq 0
+        $ran = & $since 'te'
+        Yes ('  it ends, and they run after it' + $(if ($ran -ne 'te started,me started,mf started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'te started,me started,mf started')
+
+        # An ask a trial let go first that the agent answers with no turn here
+        # (made inactive by a newer ask) frees it within a minute of an empty line.
+        [void](Start-Caller 'hg' 'Hold -Name hg')
+        Must 'a verb holds the lane for the last trial' (Wait-Until { (Order) -contains 'hg started' } 60)
+        [void](Start-Caller 'tg' 'Build-Content -Stations -Name tg')
+        [void](Wait-Until { (Out-Of 'tg') -match 'waits its turn: the gate runs' } 40)
+        $hub.Asks = @((& $ask 22)) + $hub.Asks
+        & $go 'tg'; & $go 'hg'
+        Must 'the trial steps behind main''s ask' (Wait-Until { (Out-Of 'tg') -match 'steps behind the content build a release asked for \(Deployment 22\)' } 60)
+        $hub.Ended = @($hub.Ended) + 22
+        Yes 'once that ask is answered with no build, the trial runs within a minute of an empty line' ((Wait-Until { $null -ne (Code-Of 'tg') } 90) -and (Code-Of 'tg') -eq 0 -and (Out-Of 'tg') -match '(?m)^\| ran tg$')
+
+        $hub.Down = $true
+        [void](Start-Caller 'td' 'Build-Content -Stations -Name td')
+        Yes 'when GitHub does not answer, a trial is refused with that reason and nothing runs' ((Wait-Until { $null -ne (Code-Of 'td') } 60) -and (Code-Of 'td') -eq 66 -and (Out-Of 'td') -match '(?m)^@REFUSED GitHub did not say whether a release waits.*Nothing was run\.' -and (Order) -notcontains 'td started')
+        & $go 'md'
+        [void](Start-Caller 'md' 'Build-Content -Name md')
+        Yes '  and main''s build asks GitHub nothing' ((Wait-Until { $null -ne (Code-Of 'md') } 60) -and (Code-Of 'md') -eq 0)
     }
-
-    # ---- 4. nothing runs -----------------------------------------------------
-    $p = Ping
-    Yes 'once the line is through, a ping says nothing runs and nobody waits' ($p.Code -eq 0 -and ($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now$' -and ($p.Out -join "`n") -notmatch 'wait their turn')
-
-    # ---- 5. a read holds the read lane ---------------------------------------
-    [void](Start-Caller 'r' 'Peek -Name r')
-    Must 'a read that holds the read lane runs' (Wait-Until { (Order) -contains 'r started' } 60)
-    [void](Start-Caller 'p' 'ping')
-    $pWaits = Wait-Until { (Out-Of 'p') -match 'waits its turn: the read lane runs' } 40
-    Yes 'a ping asked while it runs says it waits its turn, and for what' ($pWaits -and (Out-Of 'p') -match '(?m)^\| waits its turn: the read lane runs Peek -Name r \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
-    [void](Start-Caller 'e' 'Note -Name e')
-    $eWaits = Wait-Until { (Out-Of 'e') -match 'waits its turn: the read lane runs' } 40
-    Yes '  and so does a verb that changes the box, one more waiting before it' ($eWaits -and (Out-Of 'e') -match '(?m)^\| waits its turn: the read lane runs Peek -Name r \(run [^)]+\), and 1 more wait before this one$')
-    # Past Gate.ps1's 20 seconds to connect: before 13 Dec both were refused here.
-    Start-Sleep -Seconds 22
-    Yes '  and neither is refused while it waits' ($null -eq (Code-Of 'p') -and $null -eq (Code-Of 'e') -and (Out-Of 'p') -notmatch '@REFUSED' -and (Out-Of 'e') -notmatch '@REFUSED')
-    [IO.File]::WriteAllText((Join-Path $seen 'r.go'), 'go')
-    $readThrough = Wait-Until { $null -ne (Code-Of 'r') -and $null -ne (Code-Of 'p') -and $null -ne (Code-Of 'e') } 90
-    Yes 'once the read ends, the ping and the verb are answered in turn' $readThrough
-    Yes '  the read ends 0' ((Code-Of 'r') -eq 0 -and (Out-Of 'r') -match '(?m)^\| ran r$')
-    Yes '  the ping says the gate is ready, after its turn came' ((Code-Of 'p') -eq 0 -and (Out-Of 'p') -match '(?s)\| its turn has come.*\| GATE READY')
-    Yes '  and the verb runs on the other lane and ends 0' ((Code-Of 'e') -eq 0 -and (Out-Of 'e') -match '(?m)^\| ran e$' -and ((@(Order) -join ',') -match 'r started,e started$'))
-
-    # ---- 6. a trial lets what waits go first, then runs to its end ----------
-    $ask = { param([int]$id, $more) $p = @{ content = 'a' * 64; server = 'dev' }; if ($more) { $p += $more }; return @{ id = $id; task = 'deploy'; payload = $p } }
-    $go = { param([string]$n) [IO.File]::WriteAllText((Join-Path $seen ($n + '.go')), 'go') }
-    $since = { param([string]$n) $o = @(Order); return ($o[([Math]::Max(0, [Array]::IndexOf($o, $n + ' started')))..($o.Count - 1)] -join ',') }
-    $count = { param([string]$n) @(Order | Where-Object { $_ -eq ($n + ' started') }).Count }
-    $qa = 'a' * 40; $qb = 'b' * 40
-    # As on 22 Dec: a build holds the lane, a trial comes, and main's ask
-    # is on GitHub, where only the deploy agent reads it. A queued merge's
-    # ask whose group is not in the queue holds nothing up.
-    [void](Start-Caller 'ha' 'Hold -Name ha')
-    Must 'a verb holds the lane again' (Wait-Until { (Order) -contains 'ha started' } 60)
-    [void](Start-Caller 'ta' 'Build-Content -Stations -Name ta')
-    Must 'a trial waits in line' (Wait-Until { (Out-Of 'ta') -match 'waits its turn: the gate runs' } 40)
-    $hub.Asks = @((& $ask 12 @{ queued = $qb }), (& $ask 11), (& $ask 10))
-    & $go 'ta'; & $go 'ha'
-    Yes 'a trial whose turn comes while main''s ask has no answer yet steps behind it, and says so' (Wait-Until { (Out-Of 'ta') -match '(?m)^\| steps behind the content build a release asked for \(Deployment 11\), which the deploy agent has yet to bring here; it lets the builds that waited go first, then runs to its end, and builds asked after this wait behind it$' } 60)
-    Yes '  and not behind the ask of a merge whose group is not in the queue' ((Out-Of 'ta') -notmatch 'Deployment 12' -and (Out-Of 'ta') -notmatch 'more build')
-    [void](Start-Caller 'na' 'Note -Name na')
-    Yes '  others run meanwhile' ((Wait-Until { $null -ne (Code-Of 'na') } 60) -and (Code-Of 'na') -eq 0)
-    $p = Ping
-    Yes '  and a ping says it stands there' (($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now, and 1 behind the builds that waited before it$')
-    # The agent takes ask 11 and brings its build.
-    $hub.Said = @(11)
-    [void](Start-Caller 'ma' 'Build-Content -Name ma')
-    Must '  main''s build runs before it' (Wait-Until { (Order) -contains 'ma started' } 60)
-    # Main asks again while its build runs, and one more waits in line.
-    $hub.Asks = @((& $ask 13)) + $hub.Asks
-    [void](Start-Caller 'nb' 'Note -Name nb')
-    [void](Wait-Until { (Out-Of 'nb') -match 'waits its turn: the gate runs' } 40)
-    & $go 'ma'
-    Yes '  then it runs, though ask 11''s build is still being put up, and a newer ask waits behind it' ((Wait-Until { $null -ne (Code-Of 'ta') } 60) -and (Code-Of 'ta') -eq 0 -and (Out-Of 'ta') -match '(?m)^\| ran ta$' -and (Out-Of 'ta') -match '(?m)^\| the builds that waited before it have ended; it runs now, to its end$' -and (Out-Of 'ta') -notmatch 'Deployment 13')
-    $ok = (Wait-Until { $null -ne (Code-Of 'nb') } 60)
-    $ran = & $since 'ha'
-    Yes ('  in that order' + $(if ($ran -ne 'ha started,na started,ma started,ta started,nb started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'ha started,na started,ma started,ta started,nb started')
-    $hub.Said = @(); $hub.Ended = @(10, 11, 13)
-
-    # A steady stream (#10833): main's build is in line behind the trial when
-    # its turn comes, and builds keep coming while that build runs: another of
-    # main's, a held merge's, and an ask on GitHub. None goes before the trial.
-    $hub.Heads = @($qa)
-    [void](Start-Caller 'hc' 'Hold -Name hc')
-    Must 'a verb holds the lane once more' (Wait-Until { (Order) -contains 'hc started' } 60)
-    & $go 'tc'; & $go 'mx'; & $go 'my'
-    [void](Start-Caller 'tc' 'Build-Content -Stations -Name tc')
-    [void](Wait-Until { (Out-Of 'tc') -match 'waits its turn: the gate runs' } 40)
-    [void](Start-Caller 'mc' 'Build-Content -Name mc')
-    Must 'main''s build waits in line behind a trial' (Wait-Until { (Out-Of 'mc') -match 'waits its turn: the gate runs [^\n]*, and 1 more wait before this one' } 40)
-    & $go 'hc'
-    Yes 'a trial steps behind a build in line before it' (Wait-Until { (Out-Of 'tc') -match '(?m)^\| steps behind the content build a release waits for, which is in line here; it lets the builds that waited go first' } 60)
-    Must '  which runs' (Wait-Until { (Order) -contains 'mc started' } 60)
-    [void](Start-Caller 'mx' 'Build-Content -Name mx')
-    [void](Wait-Until { (Out-Of 'mx') -match 'waits its turn: the gate runs' } 40)
-    [void](Start-Caller 'my' ('Build-Content -Queued ' + $qa + ' -Name my'))
-    [void](Wait-Until { (Out-Of 'my') -match 'waits its turn: the gate runs' } 40)
-    $hub.Asks = @((& $ask 14)) + $hub.Asks
-    & $go 'mc'
-    Yes 'builds asked after a trial let what waited go first do not go before it: it runs next, to its end' ((Wait-Until { $null -ne (Code-Of 'tc') } 60) -and (Code-Of 'tc') -eq 0 -and (Out-Of 'tc') -notmatch 'still steps behind')
-    $ok = (Wait-Until { $null -ne (Code-Of 'my') } 60) -and (Code-Of 'mx') -eq 0 -and (Code-Of 'my') -eq 0
-    $ran = & $since 'hc'
-    Yes ('  and they run after it, in the order they came' + $(if ($ran -ne 'hc started,mc started,tc started,mx started,my started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'hc started,mc started,tc started,mx started,my started')
-    $hub.Ended = @($hub.Ended) + 14
-
-    # ---- 7. a merge group's build goes first too (#9130) ---------------------
-    # A trial's turn comes while a merge the queue holds has asked for its build.
-    $hub.Asks = @((& $ask 21 @{ queued = $qa })) + $hub.Asks
-    [void](Start-Caller 'hq' 'Hold -Name hq')
-    Must 'a verb holds the lane for the queued merge''s turn' (Wait-Until { (Order) -contains 'hq started' } 60)
-    [void](Start-Caller 'tq' 'Build-Content -Stations -Name tq')
-    [void](Wait-Until { (Out-Of 'tq') -match 'waits its turn: the gate runs' } 40)
-    & $go 'tq'; & $go 'hq'
-    Yes 'a trial steps behind the ask of a merge the queue holds, and says so' (Wait-Until { (Out-Of 'tq') -match '(?m)^\| steps behind the content build of a merge the merge queue holds \(Deployment 21\), which the deploy agent has yet to bring here; it lets the builds that waited go first' } 60)
-    $hub.Said = @(21)
-    & $go 'mq'
-    [void](Start-Caller 'mq' ('Build-Content -Queued ' + $qa + ' -Name mq'))
-    $ok = (Wait-Until { $null -ne (Code-Of 'tq') } 60) -and (Code-Of 'tq') -eq 0 -and (Code-Of 'mq') -eq 0
-    $ran = & $since 'hq'
-    Yes ('  and runs once that merge''s build has ended' + $(if ($ran -ne 'hq started,mq started,tq started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'hq started,mq started,tq started')
-    $hub.Said = @(); $hub.Ended = @($hub.Ended) + 21
-
-    # A trial that runs is never ended: a release's build and a held merge's
-    # that come into line wait behind it. A limited measurement is a trial too.
-    [void](Start-Caller 'te' 'Build-Content -Limited -Name te')
-    Must 'a limited measurement runs' (Wait-Until { (Order) -contains 'te started' } 60)
-    # Each caller is its own process, so the next starts only once this one
-    # is in line: the gate takes them in the order they come.
-    [void](Start-Caller 'me' 'Build-Content -Name me')
-    Must '  a release''s build comes into line' (Wait-Until { (Out-Of 'me') -match 'waits its turn: the gate runs' } 40)
-    [void](Start-Caller 'mf' ('Build-Content -Queued ' + $qa + ' -Name mf'))
-    Must '  and a held merge''s behind it' (Wait-Until { (Out-Of 'mf') -match 'waits its turn: the gate runs [^\n]*, and 1 more wait before this one' } 40)
-    Start-Sleep -Seconds 12
-    Yes 'a running trial is not ended when a release''s build or a held merge''s comes into line' ((& $count 'te') -eq 1 -and $null -eq (Code-Of 'te') -and (Out-Of 'te') -notmatch 'the gate ended it' -and (Order) -notcontains 'me started')
-    & $go 'te'; & $go 'me'; & $go 'mf'
-    $ok = (Wait-Until { $null -ne (Code-Of 'mf') } 60) -and (Code-Of 'te') -eq 0 -and (Code-Of 'me') -eq 0 -and (Code-Of 'mf') -eq 0
-    $ran = & $since 'te'
-    Yes ('  it ends, and they run after it' + $(if ($ran -ne 'te started,me started,mf started') { ' (the gate ran: ' + $ran + ')' } else { '' })) ($ok -and $ran -eq 'te started,me started,mf started')
-
-    # An ask a trial let go first that the agent answers with no turn here
-    # (made inactive by a newer ask) frees it within a minute of an empty line.
-    [void](Start-Caller 'hg' 'Hold -Name hg')
-    Must 'a verb holds the lane for the last trial' (Wait-Until { (Order) -contains 'hg started' } 60)
-    [void](Start-Caller 'tg' 'Build-Content -Stations -Name tg')
-    [void](Wait-Until { (Out-Of 'tg') -match 'waits its turn: the gate runs' } 40)
-    $hub.Asks = @((& $ask 22)) + $hub.Asks
-    & $go 'tg'; & $go 'hg'
-    Must 'the trial steps behind main''s ask' (Wait-Until { (Out-Of 'tg') -match 'steps behind the content build a release asked for \(Deployment 22\)' } 60)
-    $hub.Ended = @($hub.Ended) + 22
-    Yes 'once that ask is answered with no build, the trial runs within a minute of an empty line' ((Wait-Until { $null -ne (Code-Of 'tg') } 90) -and (Code-Of 'tg') -eq 0 -and (Out-Of 'tg') -match '(?m)^\| ran tg$')
-
-    $hub.Down = $true
-    [void](Start-Caller 'td' 'Build-Content -Stations -Name td')
-    Yes 'when GitHub does not answer, a trial is refused with that reason and nothing runs' ((Wait-Until { $null -ne (Code-Of 'td') } 60) -and (Code-Of 'td') -eq 66 -and (Out-Of 'td') -match '(?m)^@REFUSED GitHub did not say whether a release waits.*Nothing was run\.' -and (Order) -notcontains 'td started')
-    & $go 'md'
-    [void](Start-Caller 'md' 'Build-Content -Name md')
-    Yes '  and main''s build asks GitHub nothing' ((Wait-Until { $null -ne (Code-Of 'md') } 60) -and (Code-Of 'md') -eq 0)
 }
 catch { Yes ('the run itself: ' + $_.Exception.Message) $false }
 finally {
@@ -505,3 +512,4 @@ finally {
 Write-Host ''
 Write-Host "$script:pass passed, $script:fail failed"
 if ($script:fail) { exit 1 }
+exit 0
