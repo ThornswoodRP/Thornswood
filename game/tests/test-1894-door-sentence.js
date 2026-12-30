@@ -358,7 +358,10 @@ let DEV = '';
 // test-1157-session-ends.js runs the load order, join pass, seats and staff
 // ones, test-4488-restraints-persist.js runs the unresolved frozen-move end,
 // test-4777-npc-start-closes.js runs the closed server's (a load whose NPCs
-// did not start), and this file runs the door's. A restart's kick does not, on purpose:
+// did not start), and this file runs the door's. A pending login has no
+// character yet. test-join-pass-game.js checks its connection-only refusal
+// and its delayed disconnect, including when that slot is reused (#4122).
+// A restart's kick has no sentence, on purpose:
 // that reconnect is wanted. A kick anywhere else is new and needs the same.
 (function () {
   const found = [];
@@ -376,6 +379,7 @@ let DEV = '';
     'door: turnAway',
     'load order refusal: refuseLater',
     'join pass: refuseLater',
+    'join pass: sweepLogins',
     'seats: endLater',
     'chat commands: clearTheServer',
     'staff: kickPerson',
@@ -385,6 +389,10 @@ let DEV = '';
   ];
   yes('every mp.kick in gamemode.js is one of the known ends (' + found.join('; ') + ')',
       found.length === want.length && want.every(function (w, i) { return found[i] === w; }));
+  const pending = /function sweepLogins\(now\) \{[\s\S]*?\n  \}/.exec(src);
+  yes('a pending login disconnect waits for the refusal and checks the same connection',
+      pending && /mp\.getUserGuid\(user\) !== pending\.guid[\s\S]*now >= pending\.closeAt[\s\S]*mp\.kick\(user\)/.test(pending[0]) &&
+      /mp\.sendCustomPacket\(user, [^\n]*'thornswoodLoginRefused'/.test(pending[0]));
   const turn = /function turnAway\([^)]*\) \{[\s\S]*?\n  \}/.exec(DOOR);
   yes('the door\'s kick is inside turnAway, after the sentence and the end line',
       !!turn && /tell\(pid, TURNED_AWAY\)[\s\S]*line\(pid, \{ end: TURNED_AWAY \}\)[\s\S]*setTimeout\([\s\S]*mp\.kick\(userId\)/.test(turn[0]));
