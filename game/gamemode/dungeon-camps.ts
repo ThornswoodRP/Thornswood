@@ -69,7 +69,7 @@
     var room = lower(end[0]);
     var c = { id: camp.id, room: room, end: end[0], theme: camp.theme, spots: camp.spots, tiers: tiers, front: camp.front,
       // The same shape a dungeon of dungeon-tiers.json has, for the blocks that read one.
-      place: { name: camp.name, hold: camp.hold, tiers: tiers, cells: [room], copies: {}, enemies: {}, words: enemies, camp: true } };
+      place: { name: camp.name, hold: camp.hold, tiers: tiers, cells: [room], copies: {}, enemies: {}, words: enemies, camp: true, chest: end[0] } };
     byRoom[room] = c;
     byId[camp.id] = c;
     refs.forEach(function (r) { roomOfChestRef[lower(r)] = room; });
@@ -227,8 +227,13 @@
       } catch (e) { clog(spot.key, 'could not be switched', on ? 'on:' : 'off:', String(e)); }
     });
   }
-  /* The lock its tier puts on the end chest, as the content build puts it on a cave's. */
+  /*
+    The lock its tier puts on the end chest, as the content build puts it on a
+    cave's. One somebody claimed as storage has the lock its holder turns (#9586).
+  */
   function lock(camp) {
+    var p = g.__thornswoodProperty;
+    if (p && p.storageHolder && p.storageHolder(camp.end)) return;
     var l = g.__thornswoodDungeonLoot, levels = l && l.TIER_ENEMIES && l.TIER_ENEMIES.endChestLock || {};
     var level = Number(levels[liveOf(camp).tier]) || 0;
     try {
@@ -377,6 +382,12 @@
     DOC: DOC, MARK: MARK, look: look,
     rooms: function () { return Object.keys(ready); },
     has: function (room) { return !!campAt(room); },
+    places: function () { return DOC.camps.map(function (c) { return byId[c.id].place; }); },
+    /* A camp's id in dungeon-camps.json by its room, and its room by its id. */
+    idOf: function (room) { var c = campAt(room); return c ? c.id : ''; },
+    roomNamed: function (id) { return byId[id] ? byId[id].room : ''; },
+    /* The tier's lock off the end chest, for whoever claimed the camp. */
+    unlock: function (room) { var c = campAt(room); if (c) mp.set(mp.getIdFromDesc(c.end), 'isLocked', false); },
     placeOf: function (room) { var c = campAt(room); return c && c.place; },
     themeOf: function (room) { var c = campAt(room); return c ? c.theme : ''; },
     tier: function (room) { var c = campAt(room); return c ? liveOf(c).tier : 0; },

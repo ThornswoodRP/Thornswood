@@ -22,6 +22,9 @@
 
   function no(text) { S.status = text; S.statusKind = 'no'; K.drawFoot(); }
 
+  /* A line about a faction that is asked for, which is no group yet. */
+  function lineOf() { return K.net('/group-v1 ' + JSON.stringify(Array.prototype.slice.call(arguments))); }
+
   // ------------------------------------------------------------- Overview --
   function drawOverview(row) {
     var f = form(row, 'look'), look = row.look, cols = el('div', 'g-cols'), left = el('div'), right = el('div');
@@ -44,6 +47,15 @@
 
     var facts = [];
     facts.push(['Name', G.input(f, 'name', row.name, 'Name', { width: 280, max: 60, changed: drawPreview })]);
+    // A founded faction's new name is with staff, or came back from them (game/gamemode/founding.ts).
+    if (row.newName) {
+      facts.push(['', bar(el('span', row.newName.state === 'staff' ? 'g-dim' : 'g-bad', row.newName.state === 'staff' ? row.newName.name + ' is with staff' : 'Staff refused ' + row.newName.name + ': ' + row.newName.why),
+        button(row.newName.state === 'staff' ? 'Take Back' : 'Clear', 'small', function () { lineOf('takeback', row.newName.id); }))]);
+    }
+    // A place it asked staff for (founding.ts, askPlace).
+    (row.places || []).forEach(function (p) {
+      facts.push(['', bar(el('span', 'g-dim', p.name + ' is with staff'), button('Take Back', 'small', function () { lineOf('takeback', p.id); }))]);
+    });
     facts.push(['Short name', G.input(f, 'short', look.short, 'Short name', { width: 130, max: 16 })]);
     facts.push(['Motto', G.input(f, 'motto', look.motto, 'Motto', { width: 380, max: 80, changed: drawPreview })]);
     var letter = G.input(f, 'letter', look.letter, 'Letter', { width: 40, max: 1, hint: row.name.charAt(0), changed: drawPreview });
@@ -140,6 +152,11 @@
           K.confirmChoice('Make ' + p.name + ' the owner', row.name + ' is theirs from now on.', function () { G.send('hand', row, p.pid); });
         }));
       }
+      if (row.canHand && !row.staff && !p.owner && p.pid !== me) {
+        tools.push(button('Hand Over', 'small', function () {
+          K.confirmChoice('Hand Over ' + row.name, p.name + ' leads it once they say yes.', function () { G.send('handover', row, p.pid); });
+        }, !p.on));
+      }
       if (p.pid === me && row.leave) {
         tools.push(button('Leave', 'small bad', function () { K.confirmChoice('Leave ' + row.name, 'Somebody in it has to ask you back.', function () { G.send('leave', row); }); }));
       } else if (row.canRemove && !p.owner && p.pid !== me) {
@@ -170,8 +187,8 @@
       S.elBody.appendChild(add(el('div', 'g-form'), bar(el('span', 'g-dim', f.rename ? 'Rename ' + f.rename : 'New role'),
         G.input(f, 'name', '', 'Name of the role', { width: 200, max: 60, enter: save }), button(f.rename ? 'Rename' : 'Make it', 'main', save), button('Back', '', shutForm))));
     }
-    // The Officer role in Discord is a faction's; a business has none.
-    var perms = PERMS.filter(function (p) { return p[0] !== 'Officer' || row.kind === 'faction'; });
+    // The Officer role in Discord is a named faction's; a business and a founded faction have none.
+    var perms = PERMS.filter(function (p) { return p[0] !== 'Officer' || (row.kind === 'faction' && !row.founded); });
     var heads = ['Role'].concat(perms.map(function (p) { return [p[1], 'c']; }), ['']);
     var lines = [['Owner'].concat(perms.map(function () { return el('span', 'g-ok', '\u2713'); }), [''])];
     row.roles.forEach(function (r) {
@@ -284,6 +301,34 @@
     G.giveBack();
   }
 
+  // -------------------------------------------- what waits for staff --
+  function asksOf() { return (G.view() || {}).asks || []; }
+  function refuse(a) {
+    var why = document.createElement('textarea');
+    K.ask('Refuse ' + a.name, function (ready) {
+      why.className = 'g-in g-lines'; why.maxLength = 300; why.setAttribute('aria-label', 'Why'); why.placeholder = 'Why';
+      why.oninput = function () { ready(!!why.value.trim()); };
+      ready(false);
+      return why;
+    }, 'Refuse', function () { lineOf('refuse', a.id, why.value.trim()); });
+  }
+  function drawAsk(a) {
+    var facts = a.what === 'name' ? [['New Name', a.name], ['Name Now', a.was], ['Kind', a.kindName], ['Asked By', a.by]]
+      : a.what === 'place' ? [['Place', a.name], ['For', a.was], ['Kind', a.kindName], ['Held By', a.holder || 'Nobody'], ['Asked By', a.by]]
+      : [['Name', a.name], ['Kind', a.kindName], ['Leader', a.by]];
+    facts.push(['Asked', G.ago(a.at)]);
+    if (a.about) { var about = el('span', '', a.about); about.style.cssText = 'white-space:pre-line;overflow-wrap:anywhere'; facts.push([a.what === 'place' ? 'What They Did' : 'What It Is For', about]); }
+    var approve = K.button('Approve', function () { lineOf('approve', a.id); }, 'primary');
+    approve.disabled = !!a.stops;
+    var left = {wide: 1.4, parts: [K.pairs(facts), a.stops ? el('p', 'g-bad', a.stops) : null,
+      a.may ? K.line(approve, K.button('Refuse', function () { refuse(a); }))
+        : K.none(a.own ? 'You are part of this request' : 'A Gamemaster, a Loremaster or the Council answers it')].filter(Boolean)};
+    if (!a.people.length) return K.beside(left, []);
+    return K.beside(left, [K.table(['Founders', 'Discord', ''], a.people.map(function (p) {
+      return [p.name, p.discord, p.free ? '' : K.dot('bad', 'not free')];
+    }))]);
+  }
+
   // ------------------------------------------------- staff, every group --
   // One page for businesses and factions and one for courts, by the word before a key's colon.
   var LISTS = { 'group-staff': 'book', 'court-staff': 'court' };
@@ -307,8 +352,14 @@
         })));
         return;
       }
+      var asks = asksOf();
+      if (asks.length) {
+        S.elBody.appendChild(G.heading('Waiting for Staff'));
+        asks.forEach(function (a) { S.elBody.appendChild(drawAsk(a)).style.marginBottom = '28px'; });
+        S.elBody.appendChild(G.heading('Businesses and Factions'));
+      }
       S.elBody.appendChild(all.length ? table(['Name', 'Kind', 'Owner', 'People', ''], all.map(function (r) {
-        return [[r.name, r.frozen ? el('span', 'g-bad', ' frozen') : ''], cap(r.kind), r.ownerName, String((r.people || []).length),
+        return [[r.name, r.frozen ? el('span', 'g-bad', ' frozen') : ''], r.founded || cap(r.kind), r.ownerName, String((r.people || []).length),
           button('Open', 'small', function () { open[source] = r.key; tab = ''; G.redraw(); })];
       })) : G.none('There is no business or faction.'));
       return;
@@ -328,7 +379,7 @@
       if (t.source === 'group-new') return { data: (G.view() || {}).can };
       if (!K.own(LISTS, t.source)) return null;
       var row = staffRow(t.source);
-      return { data: row ? G.dataOf(row, staffTab(row)) : staffRows(t.source).map(function (r) { return [r.key, r.name, r.kind, r.ownerName, r.frozen, (r.people || []).length, r.seats && r.seats[0].held, r.guards]; }) };
+      return { data: row ? G.dataOf(row, staffTab(row)) : [t.source === 'group-staff' ? asksOf() : 0].concat(staffRows(t.source).map(function (r) { return [r.key, r.name, r.kind, r.founded, r.ownerName, r.frozen, (r.people || []).length, r.seats && r.seats[0].held, r.guards]; })) };
     },
     character: function (next) { if (!next || next.creating) { open = {}; tab = ''; } }
   });

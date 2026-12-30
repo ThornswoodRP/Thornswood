@@ -26,7 +26,7 @@
 //   - the launcher number is main's: main-build-1.3.20 is 1.3.20, and a date
 //     tag reads as its date number;
 //   - the date is Patrick's clock;
-//   - the collection still comes from the feed at its revision (#4115);
+//   - the page needs no update feed or collection address (#7877);
 //   - nothing is written before GitHub has answered; a new main writes a new
 //     page, and the same one is not written again;
 //   - the block reads no feed news file and asks GitHub nothing of its own;
@@ -57,17 +57,16 @@ function load(opts) {
     NEWS: path.join(root, 'news.json'),
     setup: opts.setup || null,
     releases: opts.releases || null,
-    feed: opts.feed || null,
     newestSetup: (ch) => { env.askedSetup.push(ch); return env.setup; },
     releaseNotes: async () => env.releases,
-    feedFile: () => (env.feed ? 'feed.json' : null),
-    readJsonQuiet: () => env.feed,
+    serverCollection: () => env.warmed.push('collection'),
+    clientCommit: (channel) => env.warmed.push(channel), warmed: [],
     putJson: (p, o) => { env.writes++; fs.writeFileSync(p, JSON.stringify(o, null, 2)); return true; },
     askedSetup: [], writes: 0, log: []
   };
   const quiet = { log: (m) => env.log.push(m), error: (m) => env.log.push(m) };
   const make = new Function('env', 'console',
-    'const { NEWS, newestSetup, releaseNotes, feedFile, readJsonQuiet, putJson, newsPictures } = env;\n' +
+    'const { NEWS, newestSetup, releaseNotes, putJson, newsPictures, serverCollection, clientCommit } = env;\n' +
     block + '\nreturn { publicNews, refreshNews, noteOf, newsOf, newsKey, newsVersion, newsDate, NEWS_KEEP, NEWS_QUIET };');
   env.api = make(env, quiet);
   env.page = () => { try { return JSON.parse(fs.readFileSync(env.NEWS, 'utf8')); } catch (e) { return null; } };
@@ -156,31 +155,27 @@ async function main() {
   yes('the launcher number is the build\'s', t.api.newsVersion('build-1.3.20') === '1.3.20' && t.api.newsVersion('build-20261108.2') === '2026.1108.2');
 
   // ---- 3. the page ------------------------------------------------------
-  const feed = { launcherVersion: '2026.1102.716', collectionUrl: 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf',
-                 collectionRevision: 8, news: [{ date: '11-2-2026 12:16 PM', title: 'From the feed' }],
-                 newsFile: { sha256: 'a'.repeat(64) } };
-  const page = t.api.publicNews(list, 'main-build-1.3.20', feed, new Date('2026-11-11T23:00:00Z'));
-  yes('main\'s launcher, not the feed\'s', page.launcher === '1.3.20');
-  yes('no note from the feed', !page.news.some((x) => x.title === 'From the feed') && page.news.length === 5);
-  yes('the collection from the feed at its revision (#4115)', page.collectionRevision === 8 &&
-      page.collection === 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf/revisions/8');
-  const bare = t.api.publicNews(list, 'main-build-1.3.20', null, new Date());
-  yes('with no feed the notes and the launcher are still there, and no collection', bare.news.length === 5 && bare.launcher === '1.3.20' &&
-      bare.collection === '' && bare.collectionRevision === 0);
+  const page = t.api.publicNews(list, 'main-build-1.3.20', new Date('2026-11-11T23:00:00Z'));
+  yes('main\'s launcher and five release notes without a feed', page.launcher === '1.3.20' && page.news.length === 5);
+  yes('the page carries no collection from the old feed', !('collection' in page) && !('collectionRevision' in page));
 
   // ---- 4. writing it ----------------------------------------------------
-  t = load({ releases: list, feed });
-  fs.writeFileSync(t.NEWS, JSON.stringify({ launcher: 'old', news: [{ title: 'The last page' }] }));
+  t = load({ releases: list });
+  fs.writeFileSync(t.NEWS, JSON.stringify({ launcher: 'old', news: [{ title: 'The last page' }],
+    collection: 'https://example.invalid/obsolete', collectionRevision: 99 }));
   await t.api.refreshNews();
   yes('before GitHub has said what main runs, the page stays as it was', t.page().launcher === 'old' && t.askedSetup[0] === 'main');
   t.setup = { tag: 'main-build-1.3.20' };
   t.releases = null;
   await t.api.refreshNews();
   yes('before the Release list has been read, the page stays as it was', t.page().launcher === 'old');
+  yes('the first known setup starts each public lookup before a visitor requests it',
+      t.warmed.join(',') === 'collection,main,dev');
   t.releases = list;
   await t.api.refreshNews();
   yes('once both have, the page is written from main\'s Release', t.page().launcher === '1.3.20' &&
       t.page().news[0].title === 'The launcher knows which collection revision the server runs' && t.writes === 1);
+  yes('a refresh removes obsolete collection data from older pages', !('collection' in t.page()) && !('collectionRevision' in t.page()));
   await t.api.refreshNews();
   yes('the same page is not written again', t.writes === 1);
   t.setup = { tag: 'main-build-1.3.26' };
@@ -190,8 +185,18 @@ async function main() {
   await t.api.refreshNews();
   yes('and so is a note edited on its Release', t.writes === 3 && t.page().news[0].details[0] === 'Edited on GitHub.');
 
-  yes('the block reads no feed news file and asks GitHub nothing of its own',
-      !/newsFile|askReleaseCopies|assetLocation|https\.get|releaseGitHub/.test(block.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
+  t.releases = updates;
+  t.setup = { tag: 'main-build-1.3.26', build: 'build-1.3.30' };
+  await t.api.refreshNews();
+  yes('reusing an installer keeps its number and shows the deployed Main update, including the hotfix before it',
+      t.page().launcher === '1.3.26' && t.page().news.map((n) => n.title).join('|') === titles(updates, 'build-1.3.30'));
+  t.setup.build = 'build-1.3.26';
+  await t.api.refreshNews();
+  yes('rolling back with the same installer removes the later notes',
+      t.page().launcher === '1.3.26' && t.page().news.map((n) => n.title).join('|') === titles(updates, 'build-1.3.26'));
+
+  yes('the block reads no update feed or feed news file and asks GitHub nothing of its own',
+      !/feedFile|newsFile|askReleaseCopies|assetLocation|https\.get|releaseGitHub/.test(block.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
   const site = siteFiles.source();
   yes('the site makes its page every minute and once it starts', /setInterval\(refreshNews, NEWS_LOOK_MS\)/.test(site) &&
       /setImmediate\(refreshNews\)/.test(site) && /const NEWS_LOOK_MS = 60 \* 1000;/.test(site));

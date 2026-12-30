@@ -374,6 +374,7 @@ for (const s of Object.values(stations)) {
 const mp = standInEngine({
   writeFileWhole: writeWhole,
   makeProperty: function () { },
+  hasForm: function (id) { return !!world[id]; },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }
     if (!world[id]) { throw new Error('no reference ' + id.toString(16)); }

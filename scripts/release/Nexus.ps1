@@ -154,6 +154,39 @@ function Read-NexusKey {
   return $k
 }
 
+# A sentence fit for a public log (#9569). The Nexus scripts' STOP lines go
+# to collection-record.yml's log, which anybody can read, and the message of
+# an error can hold what must not: a signed download link carries its
+# signature in its query, and a key can be quoted back. So every address
+# keeps its scheme, host and path and loses its query and fragment, the key
+# in use is cut wherever it appears, and so is any apikey= or key: value.
+function Format-NexusPublicText([string]$Text) {
+  if (-not $Text) { return '' }
+  $t = [regex]::Replace($Text, '(?i)\b((?:https?|ftp)://[^\s?#''"<>]+)[?#][^\s''"<>]*', '$1?...')
+  $t = [regex]::Replace($t, '(?i)\b(api[-_ ]?key|apikey|key|token|signature|sig|md5|expires)(\s*[:=]\s*)[^\s,;&''"]+', '$1$2[cut]')
+  foreach ($k in @($script:NexusKey, $env:THORNSWOOD_NEXUS_API_KEY, $env:THORNSWOOD_NEXUS_STANDIN_KEY)) {
+    $k = ([string]$k).Trim()
+    if ($k.Length -ge 8) { $t = $t.Replace($k, '[the key]') }
+  }
+  return $t
+}
+
+# What a step's output says when it stops, for the public log (#9569). Die
+# writes "STOP. " and the whole message and then ends, so the message is the
+# STOP line and every line after it in that stream. A message can run over
+# several lines, such as the list of mods with no rule between them, and the
+# first line alone named none of them on 29 Dec. Each line is made fit for a
+# public log first.
+function Select-NexusStopText([string]$Output) {
+  $lines = @(([string]$Output) -split "`r?`n")
+  $at = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*STOP\.') { $at = $i; break } }
+  if ($at -lt 0) { return @() }
+  $end = $lines.Count - 1
+  while ($end -gt $at -and -not $lines[$end].Trim()) { $end-- }
+  return @($lines[$at..$end] | ForEach-Object { Format-NexusPublicText $_.TrimEnd() })
+}
+
 $script:NexusApiClient = $null
 $script:NexusUploadClient = $null
 function Get-NexusClient([switch]$Upload) {

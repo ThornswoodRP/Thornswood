@@ -228,6 +228,8 @@ const DOORS = { 'd1:Skyrim.esm': OPEN_ROOM, 'd2:Skyrim.esm': WAIT_ROOM, 'd3:Skyr
 const ME = 0x14;
 function doorWorld() {
   const actors = { [ME]: { profileId: 100, cell: WORLD, pos: [0, 0, 0] } };
+  // Four more, on the road until a check sends them in.
+  [0x21, 0x22, 0x23, 0x24].forEach((id, i) => { actors[id] = { profileId: 200 + i, cell: WORLD }; });
   const sets = [], calls = [];
   const byId = { 0xd1: 'd1:Skyrim.esm', 0xd2: 'd2:Skyrim.esm', 0xd3: 'd3:Skyrim.esm' };
   const mp = standInEngine({
@@ -237,7 +239,8 @@ function doorWorld() {
     getIdFromDesc(d) { return parseInt(String(d).split(':')[0], 16); },
     getDescFromId(id) { return byId[id] || (Number(id).toString(16) + ':Skyrim.esm'); },
     get(id, what) {
-      if (id === 0 && what === 'onlinePlayers') return [ME];
+      if (id === 0 && what === 'onlinePlayers') return Object.keys(actors).map(Number);
+      if (what === 'isDead') return false;
       if (actors[id]) { if (what === 'profileId') return actors[id].profileId; if (what === 'worldOrCellDesc') return actors[id].cell; if (what === 'pos') return [0, 0, 0]; }
       if (byId[id]) { if (what === 'worldOrCellDesc') return WORLD; if (what === 'pos') return [10, 0, 0]; }
       throw new Error('no ' + what);
@@ -252,6 +255,7 @@ function doorWorld() {
     BUILDING_NAME: { [OPEN_ROOM]: 'Forelhost', [WAIT_ROOM]: 'Volskygge', [DONE_ROOM]: 'Labyrinthian' }
   };
   box.globalThis = box;
+  box.__thornswoodDungeonClaims = require('../../tests/no-claim-rules');
   box.__thornswoodDungeonLoot = {
     tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [WAIT_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
     TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }
@@ -262,7 +266,7 @@ function doorWorld() {
   };
   vm.createContext(box);
   vm.runInContext(ENTRY, box);
-  return { api: box.__thornswoodDungeonEntry, sets, calls,
+  return { api: box.__thornswoodDungeonEntry, sets, calls, actors,
     view: () => { const v = sets.filter(s => s.name === 'thornswoodDungeonView'); return v.length ? v[v.length - 1].v : {}; } };
 }
 let sealedView = null;
@@ -289,8 +293,15 @@ let sealedView = null;
   const o = W.view();
   yes('B: an open Legend is as before', !o.status && o.canEnter !== false &&
     !('enemies' in o));
+  yes('B: and says it needs four of a party', o.group === 'It needs 4 or more people from your party going in together. You are on your own here now.');
+  yes('B: which a cleared or a waiting one does not', c.group === '' && v.group === '');
+  said.length = 0;
+  W.api.command(['/dungeon', 'enter'], ME, 100, (p, line) => said.push(line));
+  yes('B: somebody on their own is refused', W.calls.length === 1 && /^Tier 5 needs 4 or more people from your party going in together, and you are on your own\./.test(said[0] || ''));
+  [0x21, 0x22, 0x23, 0x24].forEach(id => { W.actors[id].cell = OPEN_ROOM; });
+  W.api.pressed(ME, 0xd1, 'd1:Skyrim.esm');
   W.api.command(['/dungeon', 'enter'], ME, 100, () => { });
-  yes('B: and its Enter goes in', W.calls.length === 2 && W.calls[1].self.desc === 'd1:Skyrim.esm');
+  yes('B: and with four fighting in there its Enter goes in', W.calls.length === 2 && W.calls[1].self.desc === 'd1:Skyrim.esm');
 }
 {
   const p = makePage();

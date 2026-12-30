@@ -28,7 +28,7 @@ that has no row here, or a row names a part that does not set it.
 | mp.onSpellHold | spell-holds.ts | test-10534-spell-holds (drives it) |
 | mp.onWardHit | spell-holds.ts | test-10534-spell-holds (drives it) |
 | mp.onUpdateEquipmentAttempt | college.ts | test-1387-college (drives it), test-audit-handlers |
-| mp.onEquipItemAttempt | cuffs.ts, strength-weapons.ts | test-audit-handlers |
+| mp.onEquipItemAttempt | cuffs.ts, event-handlers.ts, strength-weapons.ts | game/tests/test-9718-reload-handlers, test-audit-handlers |
 | mp.onReadBook | staff-spells.ts | test-spell-tomes, test-1127-unplaceable-tomes, test-1149-pick-spell-tome, test-enchanter-staff-spells, test-audit-handlers, test-join-pass-trust |
 | mp.onPutItem | cuffs.ts | test-2298-box-retired (drives it: no container has a rule since #2298, only the join pass refuses), test-coffers, test-join-pass-trust |
 | mp.onTakeItem | cuffs.ts | test-take-limit (drives it), test-audit-handlers, test-join-pass-trust |

@@ -27,10 +27,14 @@
     killer holds such work.
   - WHAT IS FETCHED (#10510). A delve with fetch puts that guild token in the
     pack as the end chest opens (tokenFound there), to be handed over.
-  - THE DOOR. A delve with after (work that must be finished first) shuts its
-    tier at the place's door until the account has finished that work
-    (doorRefusal, asked by the dungeon entry block's Enter), and says who to
-    ask. The earlier quest is the way in.
+  - AN OUTDOOR CAMP (#9587, dungeon-camps.ts) is one room, named by its end
+    chest, whose tier is the one it runs at now. Its work counts only while
+    that is the work's own tier, and an enemy is the camp's wherever it falls.
+  - THE DOOR. A delve with after (work that must be finished first) is not
+    offered before that work, and at tier 4 its tier stays shut at the
+    place's door until the account has finished it (doorRefusal, asked by the
+    dungeon entry block's Enter), which says who to ask. The earlier quest is
+    the way in. Tier 3 has no such lock: anybody may go in without the work.
 
   Progress is kept on the character (DELVE_PROPERTY), like the quests
   themselves, so it goes with a deleted character and needs nothing else to
@@ -54,13 +58,16 @@
     has them where the tier is the place's own (lowest) one. Kill work with no
     tier (the Golden Claw) counts in every tier. A row whose place, tier or
     room the tier table does not have is not bound, and the guild does not
-    offer it. doors are the place's front doors, for the map mark.
+    offer it. doors are the place's front doors, for the map mark; a camp's is
+    its end chest.
   */
   var ROWS = {};
   var BY_ROOM = {};
   var KILL_ROOMS = {};
   var KILL_ANY = false;
+  function camps() { return g.__thornswoodDungeonCamps || null; }
   function roomsIn(place, tier, named) {
+    if (place.camp) { return place.cells.slice(); }
     var own = (place.cells || []).filter(function (c) { return !named || lower(c) === lower(named); });
     if (Number((place.tiers || [])[0]) === tier) { return own.map(lower); }
     var cells = ((place.copies || {})[tier] || {}).cells || {};
@@ -70,7 +77,8 @@
     var quests = g.__thornswoodQuests;
     var loot = g.__thornswoodDungeonLoot;
     var rows = (quests && typeof quests.delves === 'function') ? quests.delves() : [];
-    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES.slice() : [];
+    if (camps()) { places = places.concat(camps().places()); }
     rows.forEach(function (row) {
       var d = row.delve;
       var place = places.filter(function (p) { return p && p.name === d.place; })[0];
@@ -83,7 +91,7 @@
       }
       ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: d.tier || 0, room: rooms[0], rooms: rooms,
         kills: d.kills || 0, after: d.after || '', from: d.from || '', fetch: d.fetch || '',
-        cells: place.cells || [], doors: Object.keys(place.waysIn || {}) };
+        cells: place.cells || [], doors: place.camp ? [place.chest] : Object.keys(place.waysIn || {}), camp: !!place.camp };
       if (d.kills) { KILL_ANY = true; }
       rooms.forEach(function (room) {
         if (d.kills) { (KILL_ROOMS[room] = KILL_ROOMS[room] || []).push(row.id); }
@@ -91,6 +99,11 @@
       });
     });
   })();
+
+  /* Whether the room runs at the work's tier now: a camp's changes, a dungeon's rooms are one tier's each. */
+  function runsAt(id, room) {
+    return !ROWS[id].camp || camps().tier(room) === ROWS[id].tier;
+  }
 
   function nameOf(id) { return bound(id) ? ROWS[id].name : id; }
 
@@ -121,7 +134,7 @@
     marked for the one who opened it.
   */
   function endChest(actorId, cell) {
-    var ids = BY_ROOM[lower(cell)] || [];
+    var ids = (BY_ROOM[lower(cell)] || []).filter(function (id) { return runsAt(id, cell); });
     var quests = g.__thornswoodQuests, written = g.__thornswoodWrittenQuests;
     if (!ids.length || !quests || typeof quests.holdsOpen !== 'function') { return []; }
     var near = written && typeof written.near === 'function' ? written.near(actorId, actorId) : [actorId];
@@ -163,9 +176,9 @@
   function slainIn(victimId) {
     if (!KILL_ANY) { return []; }
     var cell = '';
-    try { cell = lower(mp.get(victimId, 'worldOrCellDesc')); }
+    try { cell = lower(camps() && camps().roomOfActor(victimId) || mp.get(victimId, 'worldOrCellDesc')); }
     catch (e) { qlog('could not read where', Number(victimId).toString(16), 'died:', e); return []; }
-    return (KILL_ROOMS[cell] || []).slice();
+    return (KILL_ROOMS[cell] || []).filter(function (id) { return runsAt(id, cell); });
   }
 
   /*
@@ -177,7 +190,7 @@
     for (var id in ROWS) {
       if (!Object.prototype.hasOwnProperty.call(ROWS, id)) { continue; }
       var row = ROWS[id];
-      if (!row.after || row.place !== placeName || row.tier !== Number(tier)) { continue; }
+      if (!row.after || row.tier < 4 || row.place !== placeName || row.tier !== Number(tier)) { continue; }
       var finished = false;
       try { finished = !!(quests && quests.lessonComplete && quests.lessonComplete(actorId, row.after)); } catch (e) { finished = false; }
       if (!finished) {

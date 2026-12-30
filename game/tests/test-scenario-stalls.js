@@ -292,6 +292,11 @@ yes('H5 a part of a coin is refused (' + last(HROKI) + ')', last(HROKI) === 'Say
 w.say(HROKI, '/stall rentby ' + HERS + ' 0');
 yes('H5 and 0 takes the rent off (' + last(HROKI) + ')', / pays no rent\.$/.test(last(HROKI)) && !book().rents[HERS]);
 w.say(HROKI, '/stall giveby ' + HERS + ' 1001');
+yes('H6 a stall is given to nobody who is not there (' + last(HROKI) + ')', / is not near you\. /.test(last(HROKI)) && !book().stalls[HERS]);
+const bobWas = w.row(BOB).pos;
+w.moveTo(BOB, CITY, AWAY);
+w.say(HROKI, '/stall giveby ' + HERS + ' 1001');
+w.moveTo(BOB, CITY, bobWas);
 yes('H6 Hroki gives the free stall to Bob (' + last(HROKI) + ')', / is Bob's now\.$/.test(last(HROKI)) && !!book().stalls[HERS]);
 w.say(BOB, '/stall endby ' + HERS);
 yes('H6 Bob cannot end a claim by naming the stall (' + last(BOB) + ')', !!book().stalls[HERS]);

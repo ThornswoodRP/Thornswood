@@ -145,7 +145,7 @@ function Read-Rules([string]$dir) {
 # 'set' or 'cleared' when the plugin at $full is the record's bytes but for the
 # light flag, 0x200 of the TES4 record's flags at offset 8, and '' otherwise.
 function Light-Only([string]$full, $x) {
-  if ($x.Rel -notmatch '\.(esp|esm|esl)$' -or (Get-Item -LiteralPath $full).Length -ne $x.Size -or $x.Size -lt 12) { return '' }
+  if ($x.Rel -notmatch '\.(esp|esm|esl)$' -or [IO.FileInfo]::new($full).Length -ne $x.Size -or $x.Size -lt 12) { return '' }
   $b = [IO.File]::ReadAllBytes($full)
   if ([Text.Encoding]::ASCII.GetString($b, 0, 4) -ne 'TES4') { return '' }
   $was = ($b[9] -band 2) -ne 0
@@ -237,9 +237,9 @@ else {
     }
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { $gone += ($d.Rel + '  (' + $d.Source + ')'); continue }
     $x = $a.Map[$d.Rel]
-    $len = (Get-Item -LiteralPath $full).Length
+    $len = [IO.FileInfo]::new($full).Length
     if ($len -eq $x.Size -and (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant() -eq $x.Sha256) { $same++; continue }
-    if (Test-ShipOneMachine $d.Rel) { $mine += ($d.Rel + '  ' + (From $x.FileId) + ', written ' + (Get-Item -LiteralPath $full).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm') + 'Z'); continue }
+    if (Test-ShipOneMachine $d.Rel) { $mine += ($d.Rel + '  ' + (From $x.FileId) + ', written ' + [IO.FileInfo]::new($full).LastWriteTimeUtc.ToString('yyyy-MM-dd HH:mm') + 'Z'); continue }
     $flag = Light-Only $full $x
     if ($flag) { $light += ($d.Rel + '  ' + $flag + ' here, ' + (From $x.FileId) + ', Vortex: ' + $d.Source); continue }
     $differ += ($d.Rel + '  layout: ' + (From $x.FileId) + ', Vortex: ' + $d.Source)

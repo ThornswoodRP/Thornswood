@@ -9,6 +9,27 @@ ensureProperties();
 startChargenTimer();
 
 /*
+  The engine clears native registrations but keeps mp across reloads. Two
+  parts wrap the same equipment event, each holding the other one's last
+  callback and, through it, the previous load's tables (#9718). Unwrap
+  our layers once before either part registers. Stop at any other handler.
+  Walk the whole chain for a server that has already reloaded several times.
+*/
+(function () {
+  let handler = mp.onEquipItemAttempt;
+  while (typeof handler === 'function') {
+    if (Object.prototype.hasOwnProperty.call(handler, '__thornswoodCuffsHeld')) {
+      handler = handler.__thornswoodCuffsHeld;
+    } else if (Object.prototype.hasOwnProperty.call(handler, '__thornswoodStrengthHeld')) {
+      handler = handler.__thornswoodStrengthHeld;
+    } else {
+      break;
+    }
+  }
+  if (handler !== mp.onEquipItemAttempt) mp.onEquipItemAttempt = handler;
+})();
+
+/*
   HOW MANY PIECES ONE KILL IS WORTH TO A WARRIOR (#1386).
 
   docs/systems/professions/warrior.md, "How much one kill is worth": a chicken
@@ -386,7 +407,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       // What an effect's script placed lies as long as the effect lasts: a
       // body somebody exhumed is there to be raised (#9889).
       const summons = globalThis.__thornswoodSummons;
-      const summoned = summons ? summons.bodySeconds(actorId) : 0;
+      // One an omen added (dungeon-omens.ts) lies as long as the one it stands beside.
+      const omens = globalThis.__thornswoodDungeonOmens;
+      const summoned = summons && summons.bodySeconds(actorId) || omens && omens.bodySeconds(actorId) || 0;
       if (summoned > 0) {
         mp.set(actorId, 'spawnDelay', summoned);
       } else if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
@@ -413,6 +436,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var dungeonRest = globalThis.__thornswoodDungeonRest;
       if (dungeonRest && dungeonRest.onDeath) dungeonRest.onDeath(actorId);
     } catch (eRest) { /* a dungeon's rest must not block the rest of death */ }
+    // The last of a dungeon or camp with a claim rule to fall clears it (#9586, dungeon-claims.ts).
+    try { globalThis.__thornswoodDungeonClaims.onDeath(actorId); }
+    catch (eClaims) { log('a dungeon\'s clear could not be counted:', String(eClaims)); }
     // The last one standing in a tier 5 place clears it (#8111, legends.ts).
     try {
       var legends = globalThis.__thornswoodLegends;
@@ -489,6 +515,8 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var commanded = null;
       try { commanded = mp.get(actorId, 'thornswoodNpcCommanded'); } catch (e) { commanded = null; }
       var staffSpawned = !!commanded && typeof commanded === 'object' && typeof commanded.run === 'string';
+      // One an omen added to a dungeon (dungeon-omens.ts) is the world's, and is made once each time the dungeon opens.
+      if (globalThis.__thornswoodDungeonOmens && globalThis.__thornswoodDungeonOmens.isExtra(actorId)) staffSpawned = false;
       // A pet or a stray waiting in its den is nobody's kill (#8109): one
       // that comes back would otherwise be credit on a loop.
       var deadIsPet = false;
