@@ -198,11 +198,12 @@ Pass if a message says what is happening and how long, then more as it counts do
 
 ## TEST 13. Field of view
 
-1. In the game press Escape, then Help, then Settings. On Screen, Field of view should read 65.
-2. Move it to 90.
-3. Open your inventory and close it, then go through a door.
+1. Press Escape and open Help, Settings, then Screen. Note your current Field of view and move the slider to Default.
+2. Look at a doorway in first and third person, then set Field of view to 90.
+3. Open and close your inventory, the pause menu and the map. Go through a door with a loading screen. Mount a horse and get off.
+4. Check both views again at the doorway. Switch back to Default, then put the slider back where you had it.
 
-Pass if the view is noticeably wider the moment you move it, and is still 90 after the inventory and the door.
+Pass if 90 takes effect right away and the view stays there after each step, without a jump in or out. Default should restore the view you saw in each mode at the start.
 
 ## TEST 14. Chains and cage doors
 

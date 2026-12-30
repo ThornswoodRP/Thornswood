@@ -370,6 +370,7 @@ const WRITERS = {
   'outer/giveItems': [1, 'descriptor pairs, and nothing calls it (checked below)'],
   'rituals/spendGem': [1, 'a mage gives one filled soul gem to a ritual (#10548): writes back the pack it has just read with that one stack a gem lower, or without it; no base is added and no count grows (test-10548-rituals.js)'],
   'staff spells/(top)': [1, 'a refused spell tome sends back the pack the server already holds (#2261), so it adds nothing'],
+  'dungeon loot/goHome': [2, 'takes one one-of-a-kind thing out of the pack of somebody 60 days away, and puts back the very pack it read when the ledger will not save (#8114)'],
   'property/emptyChest': [1, 'empties a chest whose things are owed back to whoever claimed it (#10371). It writes no entry'],
   'property/giveDeed': [1, 'one deed, DEED'],
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],

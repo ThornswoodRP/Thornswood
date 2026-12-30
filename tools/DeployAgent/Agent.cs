@@ -429,9 +429,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 voiceIn = "; voice runs it too";
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
-                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts,
+                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, tag, who, logf, quote, ct, plugins: plugins, scripts: scripts,
                     beforeStart: swapLine == null ? null : (l, c) => SwapSaves(srv, swapLine, who, l, c))
-                : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
+                : await srv.ApplyGamemode(f.Files, tag, who, logf, quote, ct);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");
             Records.Write(srv, new DeployRecord

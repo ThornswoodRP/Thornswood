@@ -47,7 +47,9 @@
        mod's settings file changed since the last whole install is kept,
        while one still as that install wrote it takes the modlist's copy, the
        last install's record set aside for that and gone once the new one is
-       written;
+       written. Stop before a direct download, between files in a cached
+       archive, on the last file, during cleanup and before publication.
+       A retry uses the previous record to keep edited settings;
     M  VeloRecord.Modlist writes the modlist a Release's signed record names,
        from that Release through GitHub's API, only when it is the sha256 and
        size the record gives; a record with no modlist says so. Stopping a
@@ -558,7 +560,7 @@ try {
         return $st
     }
     $setupRun = $Setup.GetMethod('Run', $flags)
-    function Run-Setup([string]$mods, $steps) { return $setupRun.Invoke($null, [object[]]@([string]$modlist, [string]$mods, [string](Join-Path $mods 'tools'), [string](Join-Path $T 'Game'), $steps.psobject.BaseObject)) }
+    function Run-Setup([string]$mods, $steps, [string]$list = $modlist) { return $setupRun.Invoke($null, [object[]]@($list, [string]$mods, [string](Join-Path $mods 'tools'), [string](Join-Path $T 'Game'), $steps.psobject.BaseObject)) }
 
     $srv.Premium = $true; [void](Sign-In); $srv.Clear()
     $modsR = Join-Path $T 'Mods-premium'
@@ -602,11 +604,82 @@ try {
     Yes 'R12 one changed since another modlist''s whole install is kept through this one' ($why -eq '' -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($iniAt), [byte[]]$mine)) $why
     Yes 'R13 and the last install''s record, set aside while it went in, is gone' (-not (Test-Path -LiteralPath (Join-Path $modsR 'thornswood-deployment-last.txt')))
 
+    # Stop at real file boundaries, independent of how often the installer
+    # checks the button. All requests below go to the loopback stand-in.
+    $srv.Clear()
+    $fresh = Join-Path $T 'Mods-direct'
+    $script:stopDownload = $false
+    $direct = New-Steps $noPages ([Func[bool]] { $script:stopDownload })
+    $StepsT.GetField('Say').SetValue($direct.psobject.BaseObject, [Action[string]] { param($line)
+        if ($line.StartsWith('Downloading Mod.Organizer-')) { $script:stopDownload = $true }
+    })
+    $why = Stop-Of { Run-Setup $fresh $direct }
+    Yes 'R14 Stop before the direct archive starts asks for no download and offers a retry' (
+        $script:stopDownload -and $why.Contains('install was stopped') -and $why.Contains('press Install again') -and
+        @($srv.Asked() | Where-Object { $_.Contains('/ModOrganizer2/') }).Count -eq 0 -and
+        -not (Test-Path -LiteralPath (Join-Path $fresh 'downloads/Mod.Organizer-2.5.2.7z'))) $why
+
+    # Upgrade a complete install using only its cached archives. A.ini has
+    # been edited. The new revision takes two more files from the same zip.
+    $srv.Clear()
+    $upgrade = Join-Path $T 'upgrade.wabbajack'
+    $wr.FromArchive((& $hx $zipA), 'A.esp', (& $hx $espA), $espA.Length, 'mods\A\First.esp')
+    $wr.FromArchive((& $hx $zipA), 'A.esp', (& $hx $espA), $espA.Length, 'mods\A\Second.esp')
+    $wr.Inline((Bytes 'last file'), 'profiles\Thornswood\z.txt', $false)
+    $wr.Save($upgrade)
+    $previous = [IO.File]::ReadAllText($recFile)
+    $last = Join-Path $modsR 'thornswood-deployment-last.txt'
+    $first = Join-Path $modsR 'mods/A/First.esp'
+    $second = Join-Path $modsR 'mods/A/Second.esp'
+    $final = Join-Path $modsR 'profiles/Thornswood/z.txt'
+    $oldA = Join-Path $modsR 'mods/A/obsolete1.txt'
+    $oldB = Join-Path $modsR 'mods/A/obsolete2.txt'
+    [IO.File]::WriteAllText($oldA, 'old')
+    [IO.File]::WriteAllText($oldB, 'old')
+    function Previous-Only {
+        return -not [IO.File]::Exists($recFile) -and [IO.File]::Exists($last) -and [IO.File]::ReadAllText($last) -ceq $previous
+    }
+    function Stop-Upgrade([Func[bool]]$when) { Stop-Of { Run-Setup $modsR (New-Steps $noPages $when) $upgrade } }
+    $script:stopSetup = $false
+    $cached = New-Steps $noPages ([Func[bool]] { $script:stopSetup })
+    $StepsT.GetField('Say').SetValue($cached.psobject.BaseObject, [Action[string]] { param($line)
+        if ($line.StartsWith('Putting in Mod Organizer')) { $script:stopSetup = $true }
+    })
+    $why = Stop-Of { Run-Setup $modsR $cached $upgrade }
+    Yes 'R21 Stop before the first write leaves the previous install active' (
+        $script:stopSetup -and $why.Contains('install was stopped') -and [IO.File]::Exists($recFile) -and
+        [IO.File]::ReadAllText($recFile) -ceq $previous -and -not [IO.File]::Exists($last) -and -not [IO.File]::Exists($first)) $why
+    $why = Stop-Upgrade { [IO.File]::Exists((Join-Path $modsR '.unpack/A.esp')) }
+    Yes 'R15 Stop during unpack cleans the work folder without copying a file or publishing' (
+        $why.Contains('install was stopped') -and (Previous-Only) -and -not [IO.File]::Exists($first) -and
+        -not [IO.Directory]::Exists((Join-Path $modsR '.unpack'))) $why
+    $why = Stop-Upgrade { [IO.File]::Exists($first) }
+    Yes 'R16 Stop between copies from one archive keeps the completed file and the prior record' (
+        $why.Contains('install was stopped') -and (Previous-Only) -and [IO.File]::Exists($first) -and
+        [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($first), [byte[]]$espA) -and -not [IO.File]::Exists($second)) $why
+    [IO.File]::SetLastWriteTimeUtc($first, [DateTime]::UtcNow.AddHours(-1))
+    $savedTime = [IO.File]::GetLastWriteTimeUtc($first)
+    $why = Stop-Upgrade { [IO.File]::Exists($final) }
+    Yes 'R17 Stop on the last inline file prevents cleanup and success' (
+        $why.Contains('install was stopped') -and (Previous-Only) -and [IO.File]::Exists($second) -and
+        [IO.File]::Exists($final) -and [IO.File]::Exists($oldA) -and [IO.File]::Exists($oldB)) $why
+    $why = Stop-Upgrade { -not [IO.File]::Exists($oldA) -or -not [IO.File]::Exists($oldB) }
+    Yes 'R18 Stop after one obsolete file leaves the next one and the prior record alone' (
+        $why.Contains('install was stopped') -and (Previous-Only) -and ([IO.File]::Exists($oldA) -xor [IO.File]::Exists($oldB))) $why
+    $why = Stop-Upgrade { [IO.File]::Exists($recFile + '.part') }
+    Yes 'R19 Stop before publishing removes the partial record and preserves the last good one' (
+        $why.Contains('install was stopped') -and (Previous-Only) -and -not [IO.File]::Exists($recFile + '.part')) $why
+    $why = Stop-Of { Run-Setup $modsR (New-Steps $noPages $null) $upgrade }
+    Yes 'R20 retry publishes the new revision once, reusing verified work and preserving the edited setting' (
+        $why -eq '' -and (Record-Of $modsR)[0].StartsWith('modlist=' + (Get-FileHash -Algorithm SHA256 -LiteralPath $upgrade).Hash.ToLowerInvariant()) -and
+        -not [IO.File]::Exists($last) -and -not [IO.File]::Exists($oldA) -and -not [IO.File]::Exists($oldB) -and
+        [IO.File]::GetLastWriteTimeUtc($first) -eq $savedTime -and $srv.Asked().Count -eq 0 -and
+        [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($iniAt), [byte[]]$mine)) $why
+
     $srv.Premium = $false; [void](Sign-In)
     $modsF = Join-Path $T 'Mods-free'
     $script:pages = @()
-    $script:looks = 0
-    $soon = [Func[bool]] { $script:looks++; return $script:looks -gt 5 }
+    $soon = [Func[bool]] { $script:pages.Count -gt 0 }
     $why = Stop-Of { Run-Setup $modsF (New-Steps $noPages $soon) }
     Yes 'R4 a free account''s run that stops before the files land keeps what it got and says how to go on' ($why.Contains('2 of the modlist''s Nexus files are not downloaded yet') -and $why.Contains('press Install again') -and $script:pages.Count -eq 1 -and (Test-Path -LiteralPath (Join-Path $modsF 'downloads/A-501-1-0.zip')) -and (Test-Path -LiteralPath (Join-Path $modsF 'downloads/Mod.Organizer-2.5.2.7z'))) $why
     Yes 'R9 and writes no record, so no game folder is made from a part install' ((Record-Of $modsF).Count -eq 0)

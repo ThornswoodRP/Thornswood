@@ -75,7 +75,8 @@
               so does coming into the world (PartOne::SetUserActor).
     login     ts/systems/thornswoodLogin.ts: mp.onThornswoodLogin({ userId,
               profileId, nonce, proof: null }) at the login; > 0 hands that
-              profile over, 0 refuses, anything else waits for the proof.
+              profile over, 0 refuses. When it waits, the client answers once
+              on the same connection before the actor enters onlinePlayers.
     mp        cpp/addon/ScampServer.cpp: the methods the server object has,
               from the one list in stand-in-engine.js (#9753). A method it
               does not have is not there here either, so calling one throws
@@ -107,6 +108,7 @@ const crypto = require('crypto');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('./stand-in-engine');
+const { mintPass, passLoginKey, loginMac } = require('../scripts/bot/bot.js');
 
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -269,12 +271,18 @@ function slots(order) {
   });
 }
 
+// The clock a world starts at when it names none: a Monday.
+const STARTS_AT = Date.UTC(2026, 9, 26, 12, 0, 0);
+
 /*
   A world. opts:
     name      what the harness is, for the temp folder
     start     the clock at the start, ms since 1970 (default 26 Oct 2026, noon)
     settings  more server-settings.json
     files     { 'private/property.json': object or text } written before boot
+    omens     true: the holds draw their omens of the week by chance, as the
+              server does. Otherwise they have drawn for the week the world
+              starts in, and none is there (drawnOmens below)
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
     before    code run in front of the gamemode, in its scope: what a harness
@@ -315,7 +323,7 @@ function world(opts) {
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
   const files = Object.assign({ 'private/door.json': Object.assign({ passKey: PASS_KEY }, opts.site ? { site: 'https://site.invalid', key: 'door-key' } : {}) },
-    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
+    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.omens ? {} : drawnOmens(opts.start || STARTS_AT), opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
     fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -337,7 +345,7 @@ function world(opts) {
   process.chdir(dir);
 
   const SLOTS = slots(LOAD_ORDER);
-  let clock = opts.start || Date.UTC(2026, 9, 26, 12, 0, 0);
+  let clock = opts.start || STARTS_AT;
   class FakeDate extends Date {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
     static now() { return clock; }
@@ -644,6 +652,7 @@ function world(opts) {
   let madeNeighbors = new Set();
   let online = [];               // actor ids, by user id order
   let users = new Map();         // actor -> user id
+  const loggingIn = new Set();  // connected, no actor handed over yet
   let observations = new Map(); // the native observation lease, per observing actor
   let nextUser = 0;
   let nextPlaced = 0xff100000;
@@ -1284,7 +1293,7 @@ function world(opts) {
     getUserByActor: function (a) { return users.has(a >>> 0) && online.indexOf(a >>> 0) >= 0 ? users.get(a >>> 0) : -1; },
     getUserActor: function (u) { for (const [a, uu] of users) { if (uu === u && online.indexOf(a) >= 0) { return a; } } return 0; },
     getUserGuid: function (u) { return 'guid-' + u; },
-    isConnected: function (u) { return impl.getUserActor(u) !== 0; },
+    isConnected: function (u) { return loggingIn.has(u) || impl.getUserActor(u) !== 0; },
     getActorsByProfileId: function (pid) {
       const out = [];
       for (const [id, row] of store) { if (row.type === 'NPC_' && row.profileId === pid) { out.push(id); } }
@@ -1602,7 +1611,11 @@ function world(opts) {
       queue.push(t);
       return t;
     }
-    function clear(t) { timers.delete(t); }
+    function clear(t) {
+      // Like Node, drop the callback now. The queue can keep its slot for
+      // hours of simulated time, long past the reload that cancelled it.
+      if (timers.delete(t)) t.fn = null;
+    }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
     // Give the gamemode its own ordinary global object. Over the two
     // days of #7738 the same timers read globals millions of times. Going
@@ -1767,8 +1780,18 @@ function world(opts) {
     let handed = row.profileId;
     if (typeof hook === 'function') {
       let r;
-      try { r = hook({ userId: user, profileId: row.profileId, nonce: 'n' + user + '-' + clock, proof: null }); }
+      const nonce = crypto.randomBytes(24).toString('base64url');
+      loggingIn.add(user);
+      try {
+        r = hook({ userId: user, profileId: row.profileId, nonce, proof: null });
+        if (r === -1) {
+          const pass = passFor(row.profileId);
+          const mac = loginMac(passLoginKey(PASS_KEY, pass), nonce);
+          r = hook({ userId: user, profileId: row.profileId, nonce, proof: { pass, mac } });
+        }
+      }
       catch (e) { fault('onThornswoodLogin threw: ' + e.message); return false; }
+      finally { loggingIn.delete(user); }
       if (!(typeof r === 'number' && r > 0)) { saw(actorId, 'login', 'not handed over', r); return false; }
       handed = r;
     }
@@ -1810,15 +1833,15 @@ function world(opts) {
   const engineTimers = [];
   const SAVE_EVERY = 100;
   let saveAt = clock + SAVE_EVERY;
-  function b64u(b) { return Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function passFor(pid) {
+    let server = 'main';
+    try { server = String(JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')).thornswoodServer || '').trim().toLowerCase() || 'main'; } catch (e) { }
+    return mintPass(PASS_KEY, { p: pid, s: server, v: '9.9.9', d: 'discord-' + pid, i: clock, x: clock + 600000 });
+  }
   function sendPass(actorId) {
     const row = store.get(actorId >>> 0);
     if (!row || !row.profileId) { return; }
-    let server = 'main';
-    try { server = String(JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')).thornswoodServer || '').trim().toLowerCase() || 'main'; } catch (e) { }
-    const body = b64u(JSON.stringify({ p: row.profileId, s: server, v: '9.9.9', d: 'discord-' + row.profileId, i: clock, x: clock + 600000 }));
-    const mac = b64u(crypto.createHmac('sha256', PASS_KEY).update('jp1.' + body).digest());
-    waiting.push({ profileId: row.profileId, text: '/joinpass jp1.' + body + '.' + mac, proven: true });
+    waiting.push({ profileId: row.profileId, text: '/joinpass ' + passFor(row.profileId), proven: true });
   }
   /*
     The idle prompt's watcher (thornswood-afk.js): while somebody is at the
@@ -2279,6 +2302,20 @@ function alphaLedgerFiles() {
       require('../game/data/merchant-roster.json'), require('../game/data/npc-population.json'));
   }
   return { 'private/merchant-ledger.json': ledgerCache, 'private/merchant-ledger.initialized': '1' };
+}
+/*
+  The omens' file once every hold has drawn for the week of this moment
+  (dungeon-omens.ts). Which dungeon gets an omen, and which one, is chance: a
+  second of every enemy, or of the boss, keeps a dungeon from being cleared
+  until they fall too, so a harness that clears one passed or failed by the
+  draw (#11103). test-dungeon-omens.js draws, and holds what each omen does.
+*/
+function drawnOmens(start) {
+  const week = Math.floor((start - Date.UTC(1970, 0, 4, 7)) / (7 * 24 * 3600000)), drawn = {};
+  require('../game/data/dungeon-tiers.json').places.forEach(function (p) {
+    drawn[p.hold.replace(/^the /, 'The ')] = { week: week, key: '' };
+  });
+  return { 'private/dungeon-omens.json': { version: 1, omens: {}, drawn: drawn } };
 }
 let catalogueCache = null;
 function npcCatalogue() {

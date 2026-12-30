@@ -238,7 +238,7 @@ try {
         $srv.Answer('/repos/ip7z/7zip/releases/assets/12', $i)
     }
     $ensure = $SZ.GetMethod('Ensure', $flags)
-    function Ensure([string]$tools) { return [string]$ensure.Invoke($null, @($tools, $null)) }
+    function Ensure([string]$tools, [Func[bool]]$stop = $null) { return [string]$ensure.Invoke($null, @($tools, $null, $stop)) }
 
     Forget; Serve-7Zip $unpacker $installer
     $tools = Join-Path $T 'tools'
@@ -253,6 +253,12 @@ try {
     Yes 'S4 a run again asks GitHub nothing' ($exe2 -eq $exe -and @($srv.Asked()).Count -eq 0 -and $script:ran.Count -eq 1)
 
     $t2 = Join-Path $T 'tools2'
+    Forget; Serve-7Zip $unpacker $installer
+    $why = Stop-Of { Ensure $t2 { [IO.File]::Exists((Join-Path $t2 '7zip-25.01.fetch/7zr.exe')) } }
+    Yes 'S8 Stop between bootstrap downloads skips the second file and cleans the work folder' (
+        $why.Contains('install was stopped') -and $script:ran.Count -eq 1 -and
+        (@($srv.Asked()) -join ' ') -eq '/repos/ip7z/7zip/releases/tags/25.01 /repos/ip7z/7zip/releases/assets/11' -and
+        -not [IO.Directory]::Exists((Join-Path $t2 '7zip-25.01.fetch'))) $why
     Forget; $other = Bytes 'another installer'; Serve-7Zip $unpacker $other
     $why = Stop-Of { Ensure $t2 }
     Yes 'S5 a download that is not the pinned file stops it, with nothing kept' ($why.Contains('7z2501-x64.exe from 7-Zip''s GitHub release is not the file the launcher pins') -and -not (Test-Path -LiteralPath (Join-Path $t2 '7zip-25.01')) -and -not (Test-Path -LiteralPath (Join-Path $t2 '7zip-25.01.fetch'))) $why
@@ -326,7 +332,7 @@ try {
         $srv.Answer('/repos/ModOrganizer2/modorganizer/releases/assets/21', $b)
     }
     $byAddress = $MF.GetMethod('ByAddress', $flags)
-    function By([Thornswood.ModlistArchive]$a, [string]$dl) { [void]$byAddress.Invoke($null, @($a, $dl, $null)) }
+    function By([Thornswood.ModlistArchive]$a, [string]$dl) { [void]$byAddress.Invoke($null, @($a, $dl, $null, $null)) }
     $dlA = Join-Path $T 'dl-http'
     $mine = Join-Path $dlA 'Mod.Organizer-2.5.2.7z'
 
@@ -382,7 +388,7 @@ try {
         return ,$l.psobject.BaseObject
     }
     $fromPlaces = $MF.GetMethods($flags) | Where-Object { $_.Name -eq 'FromPlaces' -and $_.IsPublic } | Select-Object -First 1
-    function Take-From($missing, $places, [string]$dl) { $argv = [object[]]@((Archives $missing).psobject.BaseObject, (Places $places).psobject.BaseObject, [string]$dl, $null)
+    function Take-From($missing, $places, [string]$dl, [Func[bool]]$stop = { $false }) { $argv = [object[]]@((Archives $missing).psobject.BaseObject, (Places $places).psobject.BaseObject, [string]$dl, $null, $stop)
         return ,($fromPlaces.Invoke($null, $argv)) }
 
     $oneB = [byte[]](1..90 | ForEach-Object { [byte]($_ * 3 % 256) })
@@ -398,6 +404,11 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $vx 'not-one.7z'), $sameSizeB)
     [IO.File]::WriteAllBytes((Join-Path $mydl 'Two-200-2-0.zip'), $twoB)
     [IO.File]::WriteAllBytes((Join-Path $mydl 'unrelated.txt'), (Bytes 'something else'))
+    $partial = Join-Path $T 'partial'
+    $left = Take-From @($one, $two) @((New-Place $vx $false), (New-Place $mydl $true)) $partial { [IO.File]::Exists((Join-Path $partial $one.Name)) }
+    Yes 'P6 Stop after a cached archive leaves the next one in Downloads' (
+        $left.Count -eq 1 -and $left[0].Name -eq $two.Name -and [IO.File]::Exists((Join-Path $partial $one.Name)) -and
+        [IO.File]::Exists((Join-Path $mydl $two.Name)) -and -not [IO.File]::Exists((Join-Path $partial $two.Name)))
     $left = Take-From @($one, $two, $three) @((New-Place (Join-Path $T 'not-there') $false), (New-Place $vx $false), (New-Place $mydl $true)) $dlP
     $oneTo = Join-Path $dlP 'One-100-1-0.7z'; $twoTo = Join-Path $dlP 'Two-200-2-0.zip'
     Yes 'P1 an archive in Vortex''s folder under another name is taken into downloads under its own name, and Vortex keeps its copy' ((Test-Path -LiteralPath $oneTo) -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($oneTo), $oneB) -and (Test-Path -LiteralPath (Join-Path $vx 'One renamed by Vortex.7z')))
@@ -456,8 +467,7 @@ try {
     Yes 'H1 each Nexus page opens in turn, and each file is taken from the folder as it lands' ($left.Count -eq 0 -and ($script:opened -join ' ') -eq ((@($one, $two, $three) | ForEach-Object { Page-Of $_ }) -join ' ') -and @(Get-ChildItem -LiteralPath $dlH).Count -eq 3 -and @(Get-ChildItem -LiteralPath $watch).Count -eq 0) ($script:opened -join ' ')
     Yes 'H2 the page is the file''s own on Nexus, with its Manual Download' ((Page-Of $one) -eq 'https://www.nexusmods.com/skyrimspecialedition/mods/100?tab=files&file_id=1000')
     $script:opened = @()
-    $script:looks = 0
-    $soon = [Func[bool]] { $script:looks++; return $script:looks -gt 3 }
+    $soon = [Func[bool]] { $script:opened.Count -gt 0 }
     $nothing = [Action[string]] { param($page) $script:opened += $page }
     $left = Hand @($one, $two) (Join-Path $T 'dl-hand-2') $nothing $soon
     Yes 'H3 a stop ends it with what is left, the first page opened once' ($left.Count -eq 2 -and $script:opened.Count -eq 1)

@@ -80,7 +80,9 @@ Anybody within about 10 metres of that spot sees it under Carts left on the
 road in the Esc menu, with Raid cart, and can take from it the same way until the driver
 comes back. The driver is not told while away. When they are back in the
 world they are told what was taken, without who took it, and drive on with
-the rest as before.
+the rest as before. Each take is told once, after a wipe or with an older
+carts' register put back too
+([#11120](https://github.com/ThornswoodRP/Thornswood/issues/11120)).
 
 ## Staff
 
@@ -121,3 +123,5 @@ with the other registers that name characters.
 
 `tests/test-3158-trade-carts.js` holds all of this, and
 `game/tests/test-4677-left-cart.js` the cart a driver leaves on the road.
+`game/tests/test-11120-cart-register-notices.js` holds that a driver is told
+of each take once whatever became of the register.

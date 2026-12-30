@@ -3,12 +3,11 @@
   test-site-credits-fill.js
 
   The credits page names the engine each server runs and the client commit
-  each feed serves. Those were hand edits that went stale with every deploy
+  each installer carries. Those were hand edits that went stale with every deploy
   (720a5f7c, caught by tests\test-source-offer.ps1). site/server.js now fills
   them at serve time from data/deployed-build.json (written by
   scripts/deploy/DeployedBuild.ps1 after a server deploy) and from the
-  feed and feed-dev it serves (the newest of <channel>\version\<8 digits>.json
-  since #2727), and keeps the hand text when either
+  source pins of the two installer builds. It keeps the hand text when either
   is missing or unreadable. A record with only one server in it fills that
   one (#2303), and the hand text names no commit for either server.
 
@@ -48,11 +47,14 @@ const para = (/then to the main server\.[\s\S]*?(?=\n\s*\n)/.exec(CREDITS) || ['
 yes('and the hand text names no commit for either server (#2303)', para.length > 0 && !/[0-9a-f]{7,40}/.test(para));
 yes('credits.md names the recorded commit the fill compares with', /^[0-9a-f]{40}$/.test(recorded || ''));
 // The channel rows are hand text too (#421): a hash typed into them went stale
-// with every Ship, while the page served the feed's.
-const rowOf = function (text, ch, feed) {
-  return (new RegExp('^\\|\\s*' + ch + '\\s*\\|\\s*`' + feed.replace(/[./]/g, '\\$&') + '`\\s*\\|([^\\n]*)$', 'm').exec(text) || [])[1];
+// with each release.
+const rowOf = function (text, ch, installer) {
+  for (const line of text.split('\n')) {
+    const [, channel, setup, ...rest] = line.split('|');
+    if (channel?.trim() === ch && setup?.trim() === '`' + installer + '`' && rest.length) return rest.join('|').trimEnd();
+  }
 };
-const pubRow = rowOf(CREDITS, 'Public', 'feed/version.json'), devRow = rowOf(CREDITS, 'Dev', 'feed-dev/version.json');
+const pubRow = rowOf(CREDITS, 'Public', 'Thornswood-Setup.exe'), devRow = rowOf(CREDITS, 'Dev', 'Thornswood-Dev-Setup.exe');
 yes('credits.md has both channel rows', pubRow !== undefined && devRow !== undefined);
 yes('  and neither row names a commit of its own (#421)', !/[0-9a-f]{7,40}/.test((pubRow || '') + (devRow || '')));
 
@@ -75,7 +77,7 @@ yes('garbage shapes do not throw and change nothing',
 let out = fill(CREDITS, { live: { commit: A }, dev: { commit: A } }, {});
 yes('both on a new commit: the page names it', out.indexOf('Both servers run [`aaaaaaaa`](https://github.com/ThornswoodRP/skymp/tree/' + A + ')') >= 0);
 yes('both on a new commit: the hand sentence is gone', !HAND.test(out));
-yes('  and the paragraph after it is untouched', out.indexOf('The six client files are built from the commit named by the feed') >= 0);
+yes('  and the paragraph after it is untouched', out.indexOf('The six client files come with the installer.') >= 0);
 yes('both on a new commit: it still says the record is not deployed', out.indexOf('The recorded build has not been deployed yet.') >= 0);
 
 out = fill(CREDITS, { live: { commit: recorded }, dev: { commit: recorded } }, {});
@@ -88,18 +90,19 @@ yes('dev ahead of live: it names each server',
   out.indexOf('has not been deployed yet') < 0);
 
 out = fill(CREDITS, null, { public: B, dev: A });
-yes('the feeds: the Public row names the public feed commit', /\|\s*Public\s*\|\s*`feed\/version\.json`\s*\|\s*\[`bbbbbbbb`\]\(https:\/\/github\.com\/ThornswoodRP\/skymp\/tree\/b{40}\)/.test(out));
-yes('the feeds: the Dev row names the dev feed commit', /\|\s*Dev\s*\|\s*`feed-dev\/version\.json`\s*\|\s*\[`aaaaaaaa`\]/.test(out));
-yes('the feeds: the server sentence is left alone', HAND.test(out));
-yes('the feeds: each row is still a three cell table row', /\|\s*Public\s*\|\s*`feed\/version\.json`\s*\|\s*\[`bbbbbbbb`\]\([^)]+\)\s*\|\s*$/m.test(out) &&
-  /\|\s*Dev\s*\|\s*`feed-dev\/version\.json`\s*\|\s*\[`aaaaaaaa`\]\([^)]+\)\s*\|\s*$/m.test(out));
+yes('the installers: the Public row names the public client commit', /\|\s*Public\s*\|\s*`Thornswood-Setup\.exe`\s*\|\s*\[`bbbbbbbb`\]\(https:\/\/github\.com\/ThornswoodRP\/skymp\/tree\/b{40}\)/.test(out));
+yes('the installers: the Dev row names the dev client commit', /\|\s*Dev\s*\|\s*`Thornswood-Dev-Setup\.exe`\s*\|\s*\[`aaaaaaaa`\]/.test(out));
+yes('the installers: the server sentence is left alone', HAND.test(out));
+yes('the installers: each row is still a three cell table row', /\|\s*Public\s*\|\s*`Thornswood-Setup\.exe`\s*\|\s*\[`bbbbbbbb`\]\([^)]+\)\s*\|\s*$/m.test(out) &&
+  /\|\s*Dev\s*\|\s*`Thornswood-Dev-Setup\.exe`\s*\|\s*\[`aaaaaaaa`\]\([^)]+\)\s*\|\s*$/m.test(out));
 out = fill(CREDITS.replace(/\n/g, '\r\n'), null, { public: B });
-yes('the feeds: a CRLF copy of the page is filled the same', /\|\s*Public\s*\|\s*`feed\/version\.json`\s*\|\s*\[`bbbbbbbb`\]/.test(out));
+yes('the installers: a CRLF copy of the page is filled the same', /\|\s*Public\s*\|\s*`Thornswood-Setup\.exe`\s*\|\s*\[`bbbbbbbb`\]/.test(out));
 out = fill(CREDITS, null, { dev: A });
-yes('the feeds: only the dev feed read leaves the Public row as hand text',
-  /\|\s*Dev\s*\|\s*`feed-dev\/version\.json`\s*\|\s*\[`aaaaaaaa`\]/.test(out) && rowOf(out, 'Public', 'feed/version.json') === pubRow);
+yes('the installers: only the Dev client known leaves the Public row as hand text',
+  /\|\s*Dev\s*\|\s*`Thornswood-Dev-Setup\.exe`\s*\|\s*\[`aaaaaaaa`\]/.test(out) && rowOf(out, 'Public', 'Thornswood-Setup.exe') === pubRow);
+yes('a short hash or a list is not a verified source', fill(CREDITS, null, { public: B.slice(0, 8), dev: [A] }) === CREDITS);
 out = fill(CREDITS, null, { public: 'not a commit' });
-yes('a feed commit that is not hex: the row keeps its hand text', out === CREDITS);
+yes('a client commit that is not hex: the row keeps its hand text', out === CREDITS);
 out = fill(CREDITS, { live: { commit: '<img src=x onerror=alert(1)>' }, dev: { commit: A } }, { public: '"><script>' });
 yes('markup in either file never reaches the page: only the good dev commit is said',
   out.indexOf('<img') < 0 && out.indexOf('<script>') < 0 && out.indexOf('The test server runs [`aaaaaaaa`]') >= 0 && out.indexOf('main server runs') < 0);
@@ -131,7 +134,7 @@ function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
     let port = 0;
     let log = '';
     child = spawn(process.execPath, ['server.js'], {
-      cwd: dir,
+      cwd: dir, windowsHide: true,
       env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1', THORNSWOOD_CHAT_DIR: path.join(dir, 'chat') })
     });
     child.stdout.on('data', function (d) { log += d; }); child.stderr.on('data', function (d) { log += d; });
@@ -157,7 +160,8 @@ function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
     fs.mkdirSync(path.join(dir, 'feed', 'version'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'feed', 'version', '00000001.json'), JSON.stringify({ clientRuntime: { forkCommit: B } }));
     r = await get(port, '/credits');
-    yes('the public feed it serves fills the Public row', r.body.indexOf('tree/' + B) >= 0);
+    yes('the old feed cannot fill the installer row', r.status === 200 && r.body.indexOf('tree/' + B) < 0 &&
+      r.body.includes('Thornswood-Setup.exe') && r.body.includes('Checking the release record'));
 
     fs.writeFileSync(path.join(dir, 'data', 'deployed-build.json'), '{ not json');
     fs.rmSync(path.join(dir, 'feed'), { recursive: true, force: true });

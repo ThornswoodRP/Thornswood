@@ -45,14 +45,9 @@
   game makes by itself (#10720), and renews it every minute.
   Kept on globalThis, so a hot reload keeps every binding; a restart loses
   them, and then a pass can be shown again only within ISSUED_MS of its
-  issue. Measured on 5 Oct: the pass never travels on the game's own port.
-  It goes launcher to site over https, through a file, and over the relay's
-  socket, which is wss through Caddy whenever the voice address is https; a
-  launcher with no https voice address gets no join token, and with the hold
-  on the relay refuses it. What the gamemode cannot do is tie that socket to
-  the game connection: both only name the profile. Binding the pass into the
-  game login itself, checked before the engine hands over the character, is a
-  fork change, written out on #1320.
+  issue. The engine also asks the game for a proof at login. This checks
+  admission to the world before a character exists. It does not use up the
+  pass the relay needs to prove the session or take its seat (#4122).
 
   ONE DISCORD ACCOUNT, ONE SEAT (#2887). Patrick, 20 Oct, on both servers,
   dev included: a second game from an account already in the world is told
@@ -140,6 +135,7 @@
   if (!g.__thornswoodPassSeen) { g.__thornswoodPassSeen = { passes: {}, online: {}, said: {} }; }
   var seen = g.__thornswoodPassSeen;
   if (!seen.used) { seen.used = {}; }
+  if (!seen.logins) { seen.logins = {}; }
   if (!seen.serial) { seen.serial = 0; }
   // behind: profile -> when a keep pass that proves nothing came from it (#10247);
   // release: the stamp of the release this server runs, and when it was first seen.
@@ -428,6 +424,7 @@
     text) says a line. Returns the profiles judged to have no pass this sweep.
   */
   function sweep(now, online, tell) {
+    sweepLogins(now);
     var here = {};
     var judged = [];
     for (var i = 0; i < online.length; i++) {
@@ -539,35 +536,21 @@
   function trusts(pid, now) { return !requiring() || proven(pid, now); }
 
   /*
-    THE LOGIN PROVES THE PASS ON ITS OWN CONNECTION (#1320), watched only.
-
-    The pass reaches this block over the relay's socket, which names a profile
-    and nothing else, so this block cannot tie a pass to the game connection
-    that holds the character. The fork's login (skymp5-server,
-    thornswoodLogin.ts) can: with mp.onThornswoodLogin set, it sends every
-    offline login a fresh nonce, and a client of that engine answers with the
-    pass and HMAC-SHA256 of "jlp1." + nonce under the pass's own key. The site
-    gives the launcher that key over https beside the pass (passLoginKey in
-    site/server.js: HMAC-SHA256 of "jpk1." and the pass's mac, keyed on
-    passKey), so it never travels on the game's port, and a pass and mac seen
-    on the wire prove nothing on another connection, whose nonce is another.
-
-    WATCHED ONLY, ON PURPOSE. A launcher and an engine that answer are not on
-    everybody's machine yet, and a client that does not know the challenge
-    never answers. So the login hands over the profile asked for, exactly as
-    before, and the proof, when one comes, is checked and logged: good, or
-    why not. Nothing is refused here. Waiting for a good proof, and handing
-    over the pass's profile rather than the one asked for, is the next step,
-    once main's launcher and engine carry all of it and these lines show a
-    good proof for every login; it is written out on #1320.
-
-    loginProof(e, now) is what that step will ask: { ok, p } or { why }.
+    THE LOGIN PROVES THE PASS ON ITS OWN CONNECTION (#1320, #4122).
+    The fork's thornswoodLogin.ts gives each login its own nonce. The site
+    gives the launcher the key for the pass over HTTPS. Only the signed pass
+    and its proof for that nonce travel on the game connection. Use the
+    verified profile for staff restraints and character selection. The
+    isolated bot and restore copies explicitly turn the pass hold off.
   */
   function loginProof(e, now) {
     var key = passKey(now);
     if (!e || !e.proof) { return { why: 'no proof' }; }
     var r = readPass(e.proof.pass, key, now, serverName());
     if (!r.ok) { return { why: r.why, p: r.p }; }
+    // A keep pass only extends an already proven game across a release
+    // (#10247). A fresh challenge is always a new connection.
+    if (r.keep) { return { why: 'a pass to continue an earlier game', p: r.p }; }
     var own = b64u(crypto.createHmac('sha256', key).update('jpk1.' + r.id).digest());
     var want = Buffer.from(b64u(crypto.createHmac('sha256', own).update('jlp1.' + String(e.nonce)).digest()));
     var got = Buffer.from(String(e.proof.mac || ''));
@@ -580,23 +563,81 @@
     return { ok: true, p: r.p };
   }
 
-  function onLogin(e) {
-    var now = Date.now();
-    var asked = Number(e && e.profileId) || 0;
+  // The engine calls this hook before there is an actor. Only it can match an
+  // answer to its own challenge. Keep just the outstanding challenges across
+  // reloads and expire them even when onlinePlayers is empty (#4122).
+  function admitProfile(pid) {
     var staff = g.__thornswoodStaff;
-    if (!staff || typeof staff.restraintAdmission !== 'function' || !staff.restraintAdmission(asked)) {
-      console.log('[thornswood] login of profile ' + asked + ' refused: staff restraint authority is unavailable or movement awaits staff resolution');
+    try {
+      if (staff && typeof staff.restraintAdmission === 'function' && staff.restraintAdmission(pid)) {
+        return pid;
+      }
+    } catch (err) {
+      console.log('[thornswood] login of profile ' + pid + ' refused: the staff restraint check failed');
       return 0;
     }
-    if (!e || !e.proof) {
-      console.log('[thornswood] login of profile ' + asked + ' on user ' + (e && e.userId) +
-                  ' challenged; handed over as asked (watching, #1320)');
-      return asked;
+    console.log('[thornswood] login of profile ' + pid + ' refused: staff restraint authority is unavailable or movement awaits staff resolution');
+    return 0;
+  }
+
+  function sweepLogins(now) {
+    for (var key of Object.keys(seen.logins)) {
+      var user = Number(key);
+      var pending = seen.logins[key];
+      try {
+        // Slots can be reused before the next sweep. No profile broadcast
+        // here: the owner of the number a client asked for may be elsewhere.
+        if (!mp.isConnected(user) || mp.getUserGuid(user) !== pending.guid) {
+          delete seen.logins[key];
+        } else if (pending.closeAt) {
+          if (now >= pending.closeAt) {
+            mp.kick(user);
+            delete seen.logins[key];
+          }
+        } else if (now >= pending.until) {
+          // The engine sends this packet itself when the hook returns 0.
+          // For a missing answer there is no second hook, so do it here.
+          pending.closeAt = now + SWEEP_MS;
+          console.log('[thornswood] login on user ' + user + ' ended without a proof');
+          mp.sendCustomPacket(user, JSON.stringify({ customPacketType: 'thornswoodLoginRefused' }));
+        }
+      } catch (err) {
+        if (fresh('login sweep ' + user, now)) {
+          console.log('[thornswood] could not check or end the pending login on user ' + user + ', trying again at the next sweep');
+        }
+      }
     }
-    var v = loginProof(e, now);
-    console.log('[thornswood] login proof from profile ' + asked + ' on user ' + e.userId + ': ' +
-                (v.ok ? (v.why ? 'good, but ' + v.why : 'good') : v.why) + ' (watching, nothing refused)');
-    return -1;
+  }
+
+  function onLogin(e) {
+    if (!e || !Number.isSafeInteger(e.userId) || e.userId < 0) { return 0; }
+    var user = e.userId;
+    var now = Date.now();
+    var asked = Number(e.profileId) || 0;
+    if (!e.proof) {
+      // Only a fresh engine login replaces a previous occupant of this slot.
+      delete seen.logins[user];
+      if (!requiring()) { return admitProfile(asked); }
+      var guid = mp.getUserGuid(user);
+      if (!guid || !e.nonce) { return 0; }
+      seen.logins[user] = { nonce: e.nonce, guid: guid, until: now + GRACE_MS, closeAt: 0 };
+      console.log('[thornswood] login of profile ' + asked + ' on user ' + user + ' challenged, waiting for proof');
+      return -1;
+    }
+    var pending = seen.logins[user];
+    if (!pending || pending.closeAt || pending.nonce !== e.nonce || mp.getUserGuid(user) !== pending.guid) {
+      return -1;
+    }
+
+    // The normal client closes on the refusal packet. Close a lingering
+    // connection on the next sweep as well, including if admission throws.
+    pending.closeAt = now + SWEEP_MS;
+    var v = now < pending.until ? loginProof(e, now) : { why: 'the login timed out' };
+    console.log('[thornswood] login proof from profile ' + asked + ' on user ' + user + ': ' +
+                (v.ok ? (v.why ? 'good, using profile ' + v.p : 'good') : v.why));
+    if (!v.ok || !Number.isSafeInteger(v.p) || !admitProfile(v.p)) { return 0; }
+    delete seen.logins[user];
+    return v.p;
   }
   // Set again on every load, so a hot reload's hook is this one. An engine
   // older than the fork's login challenge never calls it.

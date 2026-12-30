@@ -178,7 +178,7 @@ namespace Thornswood
             w.Save(file);
             CollectionModlist m = CollectionModlist.Read(file);
             var places = new[] { new ModlistFetch.Place { Folder = Path.GetDirectoryName(source), Move = false } };
-            ModlistFetch.FromPlaces(m.Archives, places, downloads, null);
+            ModlistFetch.FromPlaces(m.Archives, places, downloads, null, () => false);
             Yes("a download interrupted before the first deployment is still the launcher's",
                 File.Exists(archive) && Has(Uninstall.Targets(true), mods) && !Has(Uninstall.Targets(false), mods));
             ModlistInstall.Install(m, downloads, mods, steam, ModlistInstall.UnpackZip, null, null);

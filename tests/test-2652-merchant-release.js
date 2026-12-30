@@ -74,7 +74,7 @@ yes('S0 the purse service, the release block and the NPC startup are where this 
 if (!purseSrc || !releaseSrc || !startup) { done(); return; }
 
 // ---------------------------------------------------------------- S
-const ask = "globalThis.__thornswoodRelease('merchants',merchants.release)";
+const ask = "globalThis.__thornswoodRelease('merchants',releaseMerchants)";
 yes('S1 the NPC startup asks for the merchants\' part', startup.indexOf(ask) > 0);
 yes('S2 once the purses are read, before trading is installed',
     startup.indexOf('merchants=createNpcMerchantPurses(') < startup.indexOf(ask) &&

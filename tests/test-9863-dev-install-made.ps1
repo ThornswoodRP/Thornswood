@@ -135,6 +135,18 @@ try {
     Refused 'N11 Main''s launcher in the package: refused by the run''s own check' { With-Package { param($f) $f['lib/app/sq.version'] = $sq.Replace('dev', 'main') } } 'not the Dev launcher'
     Refused 'N12 a package with no updater: refused by the run''s own check' { With-Package { param($f) $f.Remove('lib/app/Squirrel.exe') } } 'Update.exe'
 
+    # A later Dev build still uses .268's package. The installed version
+    # and Velopack's delta base both belong to the package (#11187).
+    $later = $makePin.PSObject.Copy()
+    $later.Tag = 'build-1.3.269'; $later.Version = '1.3.269'
+    $carried = Join-Path $scratch 'Carried'
+    $said = ''
+    try { $said = Make -root $carried -with $later } catch { $said = $_.Exception.Message }
+    Yes 'N21 the original version is kept for the launcher and its cached package' (
+        $said -ceq (Join-Path $carried 'Launcher/current/Thornswood.exe') -and
+        (Test-Path -LiteralPath (Join-Path $carried 'Launcher/packages/Thornswood-1.3.268-full.nupkg')) -and
+        -not (Test-Path -LiteralPath (Join-Path $carried 'Launcher/packages/Thornswood-1.3.269-full.nupkg'))) $said
+
     $script:asked = @()
     $exe = Make
     Yes 'N13 made, it gives its own launcher' ($exe -ceq [IO.Path]::GetFullPath((Join-Path $new 'Launcher/current/Thornswood.exe'))) ([string]$exe)

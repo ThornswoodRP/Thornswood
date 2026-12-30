@@ -119,6 +119,57 @@ const xml = '<testsuites name="harnesses"><testsuite name="test-a.js" tests="2" 
 yes('5 a report gives each harness, its verdict and its seconds, and nothing that is no harness name',
   JSON.stringify(M.readReport(xml)) === '[{"name":"test-a.js","passed":false,"seconds":3.5},{"name":"game/tests/test-b.ps1","passed":true,"seconds":1}]');
 
+// #11056. A share lasts a day. The combined report lasts two weeks,
+// but it does not say which machine a failure was on. Check the job too.
+{
+  const prior = 'a failed share of its queue build left no report (gate-report-7)';
+  const old = { 10352: { head: 'h10352', dropped: 'T1', verdict: 'own', why: prior } };
+  const retry = (cache, look) => M.plan([pr(10352)], cache, MENDED, look, has);
+  const again = retry(old, temp);
+  yes('the old missing-report decision gets a fresh comparison of both main commits',
+    !again.kept[10352].verdict && again.asks.length === 2);
+  let calls = 0;
+  const absent = () => { calls++; return { own: prior }; };
+  const once = retry(old, absent);
+  yes('no evidence still holds this drop out without retrying it on every push',
+    retry(once.kept, absent).kept[10352].verdict === 'own' && calls === 1);
+
+  const job = (id, os) => ({ id, name: 'Gate harnesses' + os + ' (7 of 9, what the change reaches)',
+    conclusion: 'failure', steps: [{ name: 'Run the gate harnesses', conclusion: 'failure' }] });
+  const win = job(71, ''), linux = job(72, ' on Linux');
+  const log = name => '2026-12-27T05:08:02.6493606Z 1 harness(es) failed: ' + name + '\r\n' +
+    '2026-12-27T05:08:02.7938386Z report: 4170 checks in 116 harnesses, 1 failed, 4 skipped, in share.xml\r\n';
+  const suite = name => '<testsuite name="' + name + '" tests="10" failures="1" skipped="0" time="14"></testsuite>';
+  const merged = (...names) => '<testsuites name="Gate harnesses" tests="' + (10 * names.length) +
+    '" failures="' + names.length + '" skipped="0">' + names.map(suite).join('') + '</testsuites>';
+  const recover = (jobs, xml, logs) => typeof M.fromCombined === 'function' &&
+    M.fromCombined(jobs.concat([{ name: 'Gate report', conclusion: 'success' }]), xml, id => logs[id]);
+  const single = { 71: log(TEMP) };
+  yes('the old queue failure is recovered from the retained report and the failed Windows job',
+    JSON.stringify(recover([win], merged(TEMP), single)) === JSON.stringify([f(TEMP, 14)]));
+  const empty = '<testsuite name="test-empty.js" tests="0" failures="0" skipped="0" time="0.4" />';
+  yes('the real report includes self-closing suites for harnesses without checks',
+    JSON.stringify(recover([win], merged(TEMP).replace('</testsuites>', empty + '</testsuites>'), single)) ===
+      JSON.stringify([f(TEMP, 14)]));
+  const two = merged(TEMP).replaceAll('failures="1"', 'failures="2"');
+  yes('the runner failed two checks in one harness and the combined report agrees',
+    JSON.stringify(recover([win], two, { 71: log(TEMP).replace('1 failed,', '2 failed,') })) === JSON.stringify([f(TEMP, 14)]));
+  yes('the failure list alone, a partial run or a different number of failed checks does not suffice',
+    !recover([win], two, single) && !recover([win], merged(TEMP), { 71: log(TEMP).split('\r')[0] }) &&
+    !recover([win], merged(TEMP), { 71: '1 harness(es) not run, out of time\r\n' + log(TEMP) }) &&
+    !recover([win], merged(TEMP), { 71: log(TEMP).replace('Z report:', 'Z setup failed\r\n2026-12-27T05:08:02.793Z report:') }));
+  yes('two failed shares keep their own runner even in reverse report order',
+    JSON.stringify(recover([linux, win], merged(TEMP, OWN), { 71: log(TEMP), 72: log(OWN + ' (timed out)') })) ===
+      JSON.stringify([f(OWN, 14, 'linux'), f(TEMP, 14)]));
+  yes('a missing, duplicate, truncated or inconsistent report identifies no failure safely',
+    [merged(), merged(TEMP, TEMP), merged(TEMP).slice(0, -3), merged(TEMP, OWN),
+     merged(TEMP).replace('failures="1"', 'failures="2"'), merged('../test-path.js')].every(x => !recover([win], x, single)));
+  yes('no guess on a wrong job, absent log, more than one summary or missing runner',
+    !recover([win], merged(OWN), single) && !recover([win], merged(TEMP), {}) &&
+    !recover([win], merged(TEMP), { 71: log(TEMP) + log(TEMP) }) && !recover([win, linux], merged(TEMP), single) &&
+    !recover([{ ...win, steps: [{ name: 'Install tools', conclusion: 'failure' }] }], merged(TEMP), single));
+}
+
 // ---- 6. Measure-Main.ps1, over a stand-in runner that passes what is named
 {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw10376-'));

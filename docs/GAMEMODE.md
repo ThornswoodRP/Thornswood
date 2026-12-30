@@ -72,12 +72,14 @@ are [GAMEMODE-SOURCE.md](GAMEMODE-SOURCE.md) (#2181).
 
 A handler returns `false` to block an event and anything else to let it
 through. Most handlers are wrapped in `guard()` (`gamemode.js:guard`), so a throw
-is logged and the event goes on. Three are not: the login handler
-(`mp.onThornswoodLogin`, set to `onLogin` in the door), and two wrappers that
-are set over a guarded handler, so only their own lines are outside
-`guard()`: the flora pick wrapper around `mp.onActivate`
+is logged and the event goes on. The door sets `mp.onThornswoodLogin` to
+`onLogin` directly. The flora pick wrapper around `mp.onActivate`
 (`gamemode.js:answerFlora`) and the craft count wrapper around `mp.onCraft`
-(`gamemode.js:countCrafts`). `tests\test-4451-gamemode-coverage.js` fails when
+(`gamemode.js:countCrafts`) each call a guarded handler. Their own lines
+run outside `guard()`. At reload, `event-handlers.ts` restores the handler
+under the previous pair of `mp.onEquipItemAttempt` wrappers before the two
+parts install fresh guarded wrappers. This lets the previous load's tables
+go and keeps any earlier handler. `tests\test-4451-gamemode-coverage.js` fails when
 another handler is set without `guard()` and this paragraph does not name it.
 Form ids cross the boundary as descriptors,
 `"<low 24 bits in hex>:<plugin>"`, never as load order positions.
@@ -424,6 +426,15 @@ The check only reads files. Exit 0 requires a match for the same customer
 at the same trader in both records beforehand, with no references left
 afterwards. Exit 1 means unreadable or inconsistent evidence, 2 means a
 reference remains, and 3 means the evidence cannot prove the deletion.
+
+A world export can still include copies of the 97 traders removed in
+revision 7. The check matches both the reference and base against the old
+roster in `scripts/ops/merchant-copies-revision-7.json`. It lists those
+copies under `dropped`. A customer left on one gives exit 2. Those copies
+have no ledger row, so they cannot prove a deletion. An unrelated copy
+must appear unchanged in both exports. An unknown trader or a ledger from
+a different roster still gives exit 1.
+
 Share only the counts and exit code. Keep the files private.
 
 ## Generated tables

@@ -13,6 +13,13 @@
   on 12 Oct (run 38204529995) the runner was 93 checks in, every one passing,
   when 300 s ran out and it was killed (#1273). nightly.yml reads this line.
 
+  FOUR HARNESSES, ONE FILE. This one runs the refusals and the site;
+  test-deploy-voice-swaps.ps1, test-deploy-bot-swaps.ps1 and
+  test-deploy-gamemode-swaps.ps1 call it for the others, each on a clock of
+  its own. The voice cases ran here until 29 Dec 2026: with them it took 375
+  to 498 s on GitHub's Windows runners and was killed at 600 s on a slow one,
+  every check passing, which stopped a merge that had nothing to do with it.
+
   WHY THIS EXISTS. Issue #446. Measured on 28 September: Deploy-DevGamemode
   stopped the dev server and then copied over it; Deploy-Docs, Install-Voice and
   Install-Bot copied over the running site, voice service and bot and then
@@ -70,7 +77,7 @@
   Connects to nothing but 127.0.0.1.
 #>
 [CmdletBinding()]
-param([ValidateSet('SiteVoice', 'Bot', 'Game')] [string]$Part = 'SiteVoice')
+param([ValidateSet('Site', 'Voice', 'Bot', 'Game')] [string]$Part = 'Site')
 # Scripts this runs whole go to a stand-in box, so the freshness guard lets them be (#2118).
 $env:THORNSWOOD_HARNESS = '1'
 
@@ -680,7 +687,7 @@ try {
         }
         Save-ThornswoodLaidBuild -Repo $repo -Server dev -Commit $head -Key $key -From 'the harness' -Files $files
     }
-if ($Part -eq 'SiteVoice') {
+if ($Part -eq 'Site') {
     $refusals = @(
         @{ Name = 'Deploy-Docs.ps1'; File = 'site/public/home.html'; How = 'changed'
            Args = $docs.Clone() },
@@ -841,6 +848,7 @@ if ($Part -eq 'SiteVoice') {
         ((@(Kept $docsRoot '.prev-*').Count) -eq $prevBefore) -and ((Live $docsRoot) -eq $live))
     if ($script:fail -gt $failed) { Show }
 
+} elseif ($Part -eq 'Voice') {
     # ==================================================== the voice service
     $voiceRoot = Join-Path $box 'Thornswood-Voice'
     $voicePort = PickPort

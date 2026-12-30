@@ -170,7 +170,7 @@ yes('R2 and before its tick, which would read a record first', parts.social.inde
 yes('R3 property lets go before rolesRead, which would name the character in the log',
     parts.property.indexOf("g.__thornswoodRelease('property', release)") < parts.property.lastIndexOf('rolesRead();'));
 yes('R2 the NPC startup asks for the merchants\' part once the purses are read (#2652)',
-    parts.startup.indexOf("globalThis.__thornswoodRelease('merchants',merchants.release)") > parts.startup.indexOf('merchants=createNpcMerchantPurses('));
+    parts.startup.indexOf("globalThis.__thornswoodRelease('merchants',releaseMerchants)") > parts.startup.indexOf('merchants=createNpcMerchantPurses('));
 yes('R4 and every part waiting is said once, after the NPC startup, the last block that asks',
     parts.waiting.indexOf('__thornswoodReleaseWaiting();') > 0 && parts.books.indexOf('__thornswoodReleaseWaiting();') < 0);
 
