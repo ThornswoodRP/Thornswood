@@ -108,8 +108,48 @@ foreach ($rel in 'scripts/release/Ship.ps1', 'scripts/release/Rollback-Feed.ps1'
     Yes ("$rel loads tools/ReleaseNotes/NoteRules.cs and asks it") ($loads -and $asks)
     Yes ("  and reads no Note-Rules.ps1 and calls none of its functions") ($text -notmatch 'Note-Rules\.ps1' -and $text -notmatch '\b(Get-NoteShapeProblems|Get-NoteProblems|Get-PrReleaseNote|Get-PrReleaseNoteProblems|Join-PrReleaseNotes)\b')
 }
-$readers = @(Get-ChildItem -LiteralPath $repoRoot -Recurse -File -Include '*.ps1', '*.psm1', '*.yml' -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -notmatch '[\\/](node_modules|engine|worktrees|temp|\.git)[\\/]' -and $_.Name -ne 'test-note-rules.ps1' } |
+# Prune directories before asking the filesystem for their contents.
+function Get-NoteRuleFiles([string]$root) {
+    foreach ($entry in Get-ChildItem -LiteralPath $root -ErrorAction Stop) {
+        if ($entry.PSIsContainer) {
+            if ($entry.Name -notin @('node_modules', 'engine', 'worktrees', 'temp', '.git') -and
+                -not ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                Get-NoteRuleFiles $entry.FullName
+            }
+        } elseif ($entry.Extension -in @('.ps1', '.psm1', '.yml') -and $entry.Name -ne 'test-note-rules.ps1') {
+            $entry
+        }
+    }
+}
+
+# Observe directory opens, not just the list the audit returns.
+& {
+    $root = Join-Path ([IO.Path]::GetTempPath()) ('audit-11177-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        foreach ($rel in 'scripts/pkg/deep/keep.psm1', 'scripts/pkg/deep/omit.txt', 'scripts/pkg/temp/test-scratch.ps1') {
+            $file = Join-Path $root $rel
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file)
+            [IO.File]::WriteAllText($file, '')
+        }
+        $scratch = Join-Path (Join-Path $root 'scripts/pkg') 'temp'
+        $opened = [Collections.Generic.List[string]]::new()
+        function Get-ChildItem {
+            param($LiteralPath, $Include, [switch]$File, [switch]$Recurse, $ErrorAction)
+            $opened.Add($LiteralPath)
+            if ($Recurse) { $opened.Add($scratch) }
+            Microsoft.PowerShell.Management\Get-ChildItem @PSBoundParameters
+        }
+        $paths = @(Get-NoteRuleFiles $root | ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') })
+        Yes 'the note audit does not enumerate scratch' (-not $opened.Contains($scratch))
+        Yes 'the note audit keeps just the intended fixture files' ($paths.Count -eq 1 -and $paths[0] -ceq 'scripts/pkg/deep/keep.psm1')
+        $missing = Join-Path $root 'not-there'
+        $reported = $false
+        try { $null = Get-NoteRuleFiles $missing } catch { $reported = $_.CategoryInfo.TargetName -eq $missing }
+        Yes 'a note audit enumeration error names the failed path' $reported
+    } finally { Remove-Item -LiteralPath $root -Recurse -Force }
+}
+
+$readers = @(Get-NoteRuleFiles $repoRoot |
     Where-Object { [IO.File]::ReadAllText($_.FullName) -match "Note-Rules\.ps1'\)|Note-Rules\.ps1`"\)|scripts/release/Note-Rules\.ps1\s*$" } |
     ForEach-Object { $_.FullName.Substring($repoRoot.Length + 1) })
 Yes ('no script or workflow loads Note-Rules.ps1' + $(if ($readers.Count) { ' (' + ($readers -join ', ') + ')' } else { '' })) ($readers.Count -eq 0)
