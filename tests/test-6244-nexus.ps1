@@ -757,6 +757,7 @@ try {
         $order = if ($rev -eq 18) { "+B`r`n+Retired" } else { '+B' }
         $writer.Inline((Bytes $order), 'profiles\Thornswood\modlist.txt', $false)
         $writer.Inline((Bytes "revision $rev"), 'mods\B\info.txt', $false)
+        $writer.Inline((Bytes 'base_directory={--||MO2_PATH_MAGIC_BACK||--}'), 'ModOrganizer.ini', $true)
         if ($rev -eq 18) {
             $writer.Inline((Bytes 'old mod'), 'mods\Retired\old.txt', $false)
             $writer.AddNexusArchive('A-501-1-0.zip', $zipA.Length, (& $hx $zipA), 'skyrimspecialedition', 501, 5001, 'A', '1.0')
@@ -933,6 +934,52 @@ try {
             Yes 'M18 even an exact cache hit stays when uninstall removes the files this install actually wrote' (
                 [IO.File]::Exists($cached) -and [IO.File]::Exists($incoming) -and -not [IO.File]::Exists($active) -and
                 -not [IO.File]::Exists($receipt) -and -not [IO.File]::Exists((Join-Path $mods 'mods/B/A.esp')))
+
+            # An older release only had its list and deployment. It cannot
+            # prove whether an archive was supplied by the person.
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            [IO.File]::Delete($receipt)
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            $migrated = [IO.File]::Exists($receipt)
+            Remove-Revision
+            Yes 'M21 a one-time migration on the same release leaves the existing cache and removes the remapped setting' (
+                $migrated -and [IO.File]::Exists($cached) -and -not [IO.File]::Exists($active) -and
+                -not [IO.File]::Exists((Join-Path $mods 'ModOrganizer.ini')))
+
+            $scratch = Join-Path $T 'release-held'
+            $rootField.SetValue($null, [string]$scratch)
+            $mods = Join-Path $scratch 'Mods'
+            $oldOnly = Join-Path $mods 'mods/B/A.esp'
+            $active = Join-Path $mods 'collection-modlist.wabbajack'
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            [IO.File]::Delete($active)
+            $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) }
+            Yes 'M24 a different revision cannot replace the missing list of an active deployment' (
+                $why -ne '' -and -not [IO.File]::Exists($active) -and ((Record-Of $mods) -join '|') -ceq $oldRecord)
+            $why = Stop-Of { Install-Revision $before (New-Steps $noPages $null) }
+            Yes 'M22 a missing list returns when its signed release agrees with the active deployment' (
+                $why -eq '' -and $ours.Invoke($null, @()) -and (Get-FileHash -LiteralPath $active).Hash -eq $oldList) $why
+            $replacePending = New-Steps $hand $null
+            $StepsT.GetField('Say').SetValue($replacePending.psobject.BaseObject, [Action[string]] { param($line)
+                if ($line -eq 'Putting in Mod Organizer 2 and the mods') {
+                    $pending = [IO.Directory]::GetFiles($mods, '*.pending')
+                    [IO.File]::Copy((Join-Path $T '65431.wabbajack'), $pending[0], $true)
+                }
+            })
+            $why = Stop-Of { Install-Revision $after $replacePending }
+            Yes 'M25 a late change to the pending list stops before replacing the old record or files' (
+                $why.Contains('changed') -and $ours.Invoke($null, @()) -and (Get-FileHash -LiteralPath $active).Hash -eq $oldList -and
+                ((Record-Of $mods) -join '|') -ceq $oldRecord -and [IO.File]::Exists($oldOnly) -and
+                -not [IO.File]::Exists((Join-Path $mods 'mods/B/B.esp')) -and [IO.Directory]::GetFiles($mods, '*.pending').Length -eq 0) $why
+            $locked = [IO.File]::Open($oldOnly, 'Open', 'Read', 'None')
+            try { $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) } }
+            finally { $locked.Dispose() }
+            $busy = $why.Contains('A.esp') -and [IO.File]::Exists($oldOnly) -and
+                -not [IO.File]::Exists((Join-Path $mods 'thornswood-deployment.txt'))
+            $retry = Stop-Of { Install-Revision $after (New-Steps $hand $null) }
+            Yes 'M23 a held old plugin stops the update and still retires on retry after release' (
+                $busy -and $retry -eq '' -and -not [IO.File]::Exists($oldOnly) -and
+                (Record-Of $mods)[0].EndsWith('revision=19')) ($why + ' ' + $retry)
         }
 
         # A process ended after setting the record aside but before replacing the list.
