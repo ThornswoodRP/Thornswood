@@ -133,7 +133,7 @@ foreach ($check in $checks.GetEnumerator()) {
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('gallery-account-' + [Guid]::NewGuid().ToString('N') + '.gif')
 try {
     [IO.File]::WriteAllBytes($scratch, [byte[]]@(1))
-    if ($driver.GetMethod('SubmitKeepsSelectedAccount').Invoke($null, @($scratch))) {
+    if ($driver.GetMethod('SubmitKeepsSelectedAccount').Invoke($null, @($scratch.PSObject.BaseObject))) {
         Write-Host 'PASS  Submit keeps the checked sign-in after the account changes during file preparation'
     } else {
         $fail++
