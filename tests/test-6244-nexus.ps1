@@ -55,6 +55,8 @@
        size the record gives; a record with no modlist says so. Stopping a
        revision download through FromRelease leaves the previous install
        identifiable for uninstall. Retrying publishes the new list and record.
+       Uninstall checks both revisions' downloads and retired mod files,
+       including when Stop came before or just after the first replacement.
 
   Builds the launcher from launcher\app\Thornswood.csproj with the modlist
   writer beside it (tests\Launcher-Csc.ps1) and calls these by reflection, with
@@ -740,9 +742,11 @@ try {
         $writer = New-Object Thornswood.Layout.Modlist
         $writer.Name = 'Thornswood'
         $writer.Version = "$rev.0.0.0"
-        $writer.Inline((Bytes '+B'), 'profiles\Thornswood\modlist.txt', $false)
+        $order = if ($rev -eq 18) { "+B`r`n+Retired" } else { '+B' }
+        $writer.Inline((Bytes $order), 'profiles\Thornswood\modlist.txt', $false)
         $writer.Inline((Bytes "revision $rev"), 'mods\B\info.txt', $false)
         if ($rev -eq 18) {
+            $writer.Inline((Bytes 'old mod'), 'mods\Retired\old.txt', $false)
             $writer.AddNexusArchive('A-501-1-0.zip', $zipA.Length, (& $hx $zipA), 'skyrimspecialedition', 501, 5001, 'A', '1.0')
             $writer.FromArchive((& $hx $zipA), 'A.esp', (& $hx $espA), $espA.Length, 'mods\B\A.esp')
         } else {
@@ -762,6 +766,9 @@ try {
     }
     function Install-Revision($on, $steps) {
         $fromRelease.Invoke($null, [object[]]@($on.psobject.BaseObject, $steps.psobject.BaseObject))
+    }
+    function Remove-Revision {
+        $asm.GetType('Thornswood.ModlistUninstall').GetMethod('Remove', $flags).Invoke($null, @())
     }
     try {
         $scratch = Join-Path $T 'release-install'
@@ -809,11 +816,64 @@ try {
                 -not [IO.Directory]::Exists((Join-Path $mods '.unpack')) -and -not [IO.File]::Exists((Join-Path $mods 'thornswood-deployment-last.txt')) -and
                 @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
         }
+        if ($OnWindows) {
+            $mine = Join-Path $mods 'downloads/my-copy.zip'
+            $note = Join-Path $mods 'mods/Retired/notes.txt'
+            [IO.File]::WriteAllBytes($mine, $zipA)
+            [IO.File]::WriteAllText($note, 'mine')
+        }
         $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) }
         Yes 'M6 retry publishes the new list and deployment together and keeps uninstall available' (
             $why -eq '' -and $ours.Invoke($null, @()) -and (Record-Of $mods)[0].EndsWith('revision=19') -and
             (Get-FileHash -LiteralPath $active).Hash -ne $oldList -and [IO.File]::Exists($incoming) -and -not [IO.File]::Exists($oldOnly) -and
             @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
+        if ($OnWindows) {
+            Remove-Revision
+            Yes 'M11 uninstall after the update removes both downloads and the retired mod, keeping additions' (
+                -not [IO.File]::Exists((Join-Path $mods 'downloads/A-501-1-0.zip')) -and
+                -not [IO.File]::Exists((Join-Path $mods 'downloads/B-502-1-0.zip')) -and
+                -not [IO.File]::Exists((Join-Path $mods 'mods/Retired/old.txt')) -and -not [IO.File]::Exists($incoming) -and
+                [IO.File]::Exists($mine) -and [IO.File]::Exists($note) -and [IO.File]::ReadAllText($note) -eq 'mine' -and
+                [IO.File]::Exists((Join-Path $vortexR 'A renamed.zip')))
+
+            foreach ($phase in @('before', 'after', 'changed')) {
+                $scratch = Join-Path $T "release-$phase"
+                $rootField.SetValue($null, [string]$scratch)
+                $mods = Join-Path $scratch 'Mods'
+                $incoming = Join-Path $mods 'mods/B/B.esp'
+                $oldZip = Join-Path $mods 'downloads/A-501-1-0.zip'
+                $newZip = Join-Path $mods 'downloads/B-502-1-0.zip'
+                [void](Install-Revision $before (New-Steps $noPages $null))
+                $point = if ($phase -eq 'before') { $incoming + '.part' } else { $incoming }
+                $why = Stop-Of { Install-Revision $after (New-Steps $hand ([Func[bool]] { [IO.File]::Exists($point) })) }
+                $stopped = $why.Contains('install was stopped') -and [IO.File]::Exists($oldZip) -and
+                    [IO.File]::Exists($newZip) -and ([IO.File]::Exists($incoming) -eq ($phase -ne 'before'))
+                if ($phase -eq 'before') {
+                    # The new archive arrived, but the new mod was never installed.
+                    [IO.File]::WriteAllBytes($incoming, $espB)
+                } elseif ($phase -eq 'changed') {
+                    # Replace only the local name. It may be a hard link to Vortex.
+                    $replacement = [byte[]]$zipA.Clone()
+                    $replacement[0] = $replacement[0] -bxor 1
+                    [IO.File]::WriteAllBytes($oldZip + '.mine', $replacement)
+                    [IO.File]::Move($oldZip + '.mine', $oldZip, $true)
+                }
+                Remove-Revision
+                if ($phase -eq 'before') {
+                    Yes 'M12 Stop before the switch removes the new download but gives no rights over uninstalled files' (
+                        $stopped -and -not [IO.File]::Exists($oldZip) -and -not [IO.File]::Exists($newZip) -and
+                        [IO.File]::Exists($incoming)) $why
+                } elseif ($phase -eq 'after') {
+                    Yes 'M13 Stop after the switch can still uninstall the whole mixed revision' (
+                        $stopped -and -not [IO.Directory]::Exists($mods)) $why
+                } else {
+                    Yes 'M14 a same-size replacement of the retired archive and the Vortex source stay untouched' (
+                        $stopped -and -not [IO.File]::Exists($newZip) -and [IO.File]::Exists($oldZip) -and
+                        [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($oldZip), $replacement) -and
+                        [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes((Join-Path $vortexR 'A renamed.zip')), [byte[]]$zipA)) $why
+                }
+            }
+        }
 
         # A process ended after setting the record aside but before replacing the list.
         $scratch = Join-Path $T 'release-recovery'
@@ -833,7 +893,7 @@ try {
             ([IO.File]::ReadAllLines($last) -join '|') -ceq $oldRecord -and [IO.File]::Exists($oldOnly) -and
             [IO.File]::Exists((Join-Path $mods 'downloads/A-501-1-0.zip'))) $why
         if ($OnWindows) {
-            $asm.GetType('Thornswood.ModlistUninstall').GetMethod('Remove', $flags).Invoke($null, @())
+            Remove-Revision
             Yes 'M10 uninstall still verifies and removes the old plugin and archive while keeping the Vortex copy' (
                 -not [IO.File]::Exists($oldOnly) -and -not [IO.File]::Exists((Join-Path $mods 'downloads/A-501-1-0.zip')) -and
                 -not [IO.File]::Exists($last) -and -not [IO.File]::Exists($active) -and
