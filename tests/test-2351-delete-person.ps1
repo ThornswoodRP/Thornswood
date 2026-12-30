@@ -459,11 +459,18 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
         $logs -notmatch 'deletions: saves' -and $logs -match 'deletions: chat: chat lines 2' -and $logs -notmatch "$P1|$ME")
     # The bot needs Python 3.11 or newer and discord.py to be imported at all.
     $pyExe = $null
-    foreach ($cand in @(@('py', '-3.12'), @('py', '-3.11'), @('python'))) {
+    # The hosted checks install discord.py only in this environment (#7114).
+    # Ignoring it skipped the real handoff to bot startup even in CI (#10998).
+    $candidates = @(@('py', '-3.12'), @('py', '-3.11'), @('python'))
+    if ($env:THORNSWOOD_BOT_PYTHON) { $candidates = ,@($env:THORNSWOOD_BOT_PYTHON) }
+    foreach ($cand in $candidates) {
         if (-not (Get-Command $cand[0] -ErrorAction SilentlyContinue)) { continue }
         $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         try { & $cand[0] @($cand | Select-Object -Skip 1) -c 'import sys, discord; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>$null | Out-Null } finally { $ErrorActionPreference = $eap }
         if ($LASTEXITCODE -eq 0) { $pyExe = $cand; break }
+    }
+    if ($env:THORNSWOOD_BOT_PYTHON -and -not $pyExe) {
+        throw 'the selected bot Python cannot load discord.py'
     }
     $botRan = $false
     function Invoke-BotDeletion {
