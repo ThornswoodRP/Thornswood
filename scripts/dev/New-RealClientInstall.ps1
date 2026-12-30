@@ -9,9 +9,9 @@
   entry and the shortcuts Main's launcher has, and starts the launcher, whose
   install window begins on the install already on the PC, Main's.
 
-  WHAT IT DOES. It takes the launcher's Dev package and the modlist of the
-  build Dev runs (or of -Deployment) from that build's Release, holds both to
-  the release's manifest and the programs to Thornswood's signature, says how
+  WHAT IT DOES. It takes the modlist of the build Dev runs (or of
+  -Deployment) and the full package that built its launcher. It holds both
+  to their signed records and the programs to Thornswood's signature, says how
   much room the whole install needs, and makes -Root with its own launcher,
   settings and game files in it. RealClientInstall.ps1 has the making and the
   checks of the run, so both go by one rule.
@@ -40,7 +40,6 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $release = Join-Path $repoRoot 'scripts\release'
 $where = Join-Path $release 'Where.ps1'
 . (Join-Path $PSScriptRoot 'RealClientInstall.ps1')
-. (Join-Path $release 'Assert-PublishSigned.ps1')
 
 $mainRoot = & $where Install
 $machineHome = & $where MachineData
@@ -54,13 +53,15 @@ $scratch = & (Join-Path $release 'Get-ScratchDir.ps1') ('real-client-install-' +
 [void][IO.Directory]::CreateDirectory($scratch)
 try {
     $modlist = 'collection-modlist.wabbajack'
-    gh release download $pin.Tag --repo $Repo -p $pin.Package -p $modlist -D $scratch
-    if ($LASTEXITCODE -ne 0) { throw "The launcher package and modlist of $($pin.Tag) could not be downloaded." }
+    gh release download $pin.PackageTag --repo $Repo -p $pin.Package -D $scratch
+    if ($LASTEXITCODE -ne 0) { throw "The launcher package of $($pin.PackageTag) could not be downloaded." }
+    gh release download $pin.Tag --repo $Repo -p $modlist -D $scratch
+    if ($LASTEXITCODE -ne 0) { throw "The modlist of $($pin.Tag) could not be downloaded." }
     $exe = New-RealClientInstallFolder -Root $Root -MainRoot $mainRoot -MachineHome $machineHome -Pin $pin `
         -Package (Join-Path $scratch $pin.Package) -Modlist (Join-Path $scratch $modlist) -Scratch $scratch `
         -InstallPlaceCs (Join-Path $repoRoot 'launcher\app\InstallPlace.cs') `
         -SignRefusal { param($file) Get-PublishSignRefusal -Path $file -ExpectedSigner $signer }
 } finally { Remove-Item -LiteralPath $scratch -Recurse -Force }
-Write-Host "$Root has the Dev launcher of $($pin.Tag). Nothing was started. Its mods and game folder come next, from this launcher:"
+Write-Host "$Root has Dev launcher $($pin.PackageVersion) for $($pin.Tag). Nothing was started. Its mods and game folder come next, from this launcher:"
 Write-Host "  $exe"
 Write-Host '  The steps are in tests\real-client\README.md, "Making the Dev install", from step 2.'

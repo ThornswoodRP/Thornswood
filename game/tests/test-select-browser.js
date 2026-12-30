@@ -45,7 +45,32 @@ const expression = '(' + (async function (source, UI, PICK) {
     { profileId: 2, slot: 2, name: 'Teeba-Ra', seconds: 0, lastPlayed: '', trade: '', banned: true },
     { profileId: 3, slot: 3, name: 'Ilse Marrow', gone: true },
     { profileId: 4, slot: 0, name: 'Sorine Vell', where: 'Dawnstar, The Pale', seconds: 24000, trade: 'Mage \u00b7 Fisher', pk: true }];
-  async function page(list, w, h) {
+  // Only the queue frame gets a clock. Advance time independently of timer
+  // delivery to cover a busy browser or a slow audio device (#11190).
+  function queueClock(p) {
+    const timers = new Map(), win = p.win;
+    let now = 1000000, next = 0;
+    win.Date.now = () => now;
+    win.setInterval = (fn, ms) => { timers.set(++next, { fn, ms }); return next; };
+    win.clearInterval = id => { timers.delete(id); };
+    p.elapse = ms => { now += ms; };
+    p.fire = ms => { for (const [id, t] of [...timers]) if (t.ms === ms && timers.has(id)) t.fn(); };
+    p.clocks = () => [...timers.values()].filter(t => t.ms === 1000).length;
+    win.thornswoodNet = { on: fn => { p.relay = fn; } };
+    p.chimes = 0;
+    p.delay = 0;
+    win.AudioContext = function () {
+      p.chimes++;
+      p.elapse(p.delay);
+      const silent = () => {};
+      this.currentTime = 0;
+      this.createOscillator = () => ({ frequency: { setValueAtTime: silent }, connect: silent, start: silent, stop: silent });
+      this.createGain = () => ({ gain: { setValueAtTime: silent, exponentialRampToValueAtTime: silent }, connect: silent });
+    };
+    p.lines = text => p.sent.filter(m => m[0] === 'thornswood-front' && m[1] === 'select:line: ' + text).length;
+    p.picks = () => p.sent.filter(m => m[0] === 'thornswood' && m[1] === 'select').map(m => m[2]);
+  }
+  async function page(list, w, h, queue) {
     const f = await new Promise((ok) => {
       const fr = document.createElement('iframe');
       fr.style.cssText = 'position:absolute;left:0;top:0;border:0;width:' + w + 'px;height:' + h + 'px';
@@ -57,6 +82,7 @@ const expression = '(' + (async function (source, UI, PICK) {
     const win = f.contentWindow, p = { win: win, doc: win.document, sent: [], frame: f };
     win.skyrimPlatform = { sendMessage: (a, b, c) => p.sent.push([a, b, c]) };
     win.THORNSWOOD_SELECT = JSON.parse(JSON.stringify(list));
+    if (queue) queueClock(p);
     source.forEach((one) => win.eval(one));
     p.api = win.thornswoodSelect;
     p.$ = (s) => p.doc.querySelector('#ts-select ' + s);
@@ -71,7 +97,7 @@ const expression = '(' + (async function (source, UI, PICK) {
   }
   const LIST = { slots: 3, tier: 'Talos Worshiper', intro: false, front: true, last: 1, spare: 9, characters: CHARS };
   const FULL = { full: true, now: 27, cap: 25, staffNow: 2, staffCap: 5 };
-  let p = await page(LIST, 1280, 720);
+  let p = await page(LIST, 1280, 720, true);
   const card = (i) => p.all('.slot')[i];
   const facts = (i) => [...card(i).querySelectorAll('.stat .v')].map((v) => v.textContent);
   const button = (i) => card(i).querySelector('.btn2') ? card(i).querySelector('.btn2').textContent : '';
@@ -107,6 +133,9 @@ const expression = '(' + (async function (source, UI, PICK) {
   yes('L1 the line takes the place of the slots', p.$('.title').textContent === 'The world is full' && !p.up(p.$('.list')) && p.$('.status').textContent === 'Waiting as Corvus Aldaine');
   p.api.line({ id: 1, place: 3, of: 9, pri: 1, now: 27, cap: 25, staffNow: 2, staffCap: 5, eta: 242 });
   yes('L2 the place and the estimate', p.$('.place').textContent === 'You are 3rd of 9 in line' && p.$('.eta').textContent === 'About 4 min 02 s until your turn', p.$('.eta').textContent);
+  p.elapse(1000);
+  p.fire(1000);
+  yes('L2 the estimate ticks on the queue clock', p.$('.eta').textContent === 'About 4 min 01 s until your turn', p.$('.eta').textContent);
   yes('L2 who is ahead and behind, and who is on', p.$('.why').textContent === '2 ahead \u00b7 6 behind' && p.$('.online').textContent === '25 of 25 online \u00b7 Staff seats 2 of 5');
   yes('L3 a priority place says so', p.$('.ltag').textContent === 'Priority line \u00b7 Talos Worshiper');
   yes('L3 the bar is how far along they are', p.$('.bar i').style.width === '78%', p.$('.bar i').style.width);
@@ -120,13 +149,26 @@ const expression = '(' + (async function (source, UI, PICK) {
   yes('L5 at the front it says Next, and no tag without the rank', p.$('.eta').textContent === 'Next' && !p.up(p.$('.ltag')));
 
   // The server's messages come over the chat's relay, hooked once a line is up.
-  let relay = null;
-  p.win.thornswoodNet = { on: (f) => { relay = f; } };
-  for (let i = 0; i < 30 && !relay; i++) await new Promise((r) => setTimeout(r, 50));
+  p.fire(500);
+  const relay = p.relay;
   relay({ t: 'line', go: true, secs: 60 });
-  yes('L6 their turn: Join now has the keyboard and the seat counts down', p.$('.place').textContent === 'It is your turn' && p.$('.why').textContent === 'Seat held 60 s' &&
-    p.up(p.$('.turn')) && p.doc.activeElement === p.$('.turn'));
-  yes('L6 the front is told, for the taskbar', p.said('line: our turn'));
+  yes('L6 their turn shows Join now', p.$('.place').textContent === 'It is your turn' && p.up(p.$('.turn')));
+  yes('L6 Join now has the keyboard', p.doc.activeElement === p.$('.turn'), p.doc.activeElement.className);
+  yes('L6 the seat starts at 60 seconds', p.$('.why').textContent === 'Seat held 60 s' && p.clocks() === 1, p.$('.why').textContent);
+  yes('L6 the chime and the taskbar each fire once', p.chimes === 1 && p.lines('our turn') === 1);
+  p.elapse(1000);
+  p.fire(1000);
+  yes('L6 one second later 59 remain', p.$('.why').textContent === 'Seat held 59 s', p.$('.why').textContent);
+  p.elapse(58999);
+  p.fire(1000);
+  yes('L6 the last millisecond is still usable', p.$('.why').textContent === 'Seat held 1 s' && p.up(p.$('.turn')), p.$('.why').textContent);
+  p.elapse(1);
+  p.fire(1000);
+  yes('L6 at expiry the button goes and the timer stops', !p.up(p.$('.turn')) && p.clocks() === 0 &&
+    p.$('.place').textContent === 'Your turn passed' && p.$('.why').textContent === 'Back at the end' && p.lines('turn passed') === 1);
+  relay({ t: 'line', go: true, secs: 0 });
+  yes('L6 zero remaining cannot revive the turn', !p.up(p.$('.turn')) && p.clocks() === 0 &&
+    p.lines('turn passed') === 1 && p.chimes === 1 && p.lines('our turn') === 1);
   relay({ t: 'line', place: 9, of: 9, now: 27, cap: 25 });
   yes('L7 the turn passed: back at the end, in one line', p.$('.place').textContent === 'Your turn passed' && p.$('.why').textContent === 'Back at the end \u00b7 9th of 9' && !p.up(p.$('.turn')));
   relay({ t: 'line', place: 8, of: 9, now: 27, cap: 25 });
@@ -136,6 +178,71 @@ const expression = '(' + (async function (source, UI, PICK) {
   yes('T1 no words under 12 pixels', !p.small().length && !smallLine.length && !smallBox.length, [p.small(), smallLine, smallBox]);
   yes('T2 the box fits 1280 by 720', p.fits());
   p.frame.remove();
+  async function waiting() {
+    const q = await page(LIST, 1280, 720, true);
+    q.api.line({ id: 1, place: 1, of: 2 });
+    q.fire(500);
+    return q;
+  }
+  {
+    const q = await waiting();
+    q.relay({ t: 'line', go: true, secs: 0 });
+    yes('L9 a first message with zero remaining offers no seat and makes no sound', !q.up(q.$('.turn')) &&
+      q.$('.place').textContent === 'Your turn passed' && !q.clocks() && !q.chimes && !q.lines('our turn'));
+    q.relay({ t: 'line', go: true });
+    yes('L9 missing time cannot renew an expired hold', !q.up(q.$('.turn')) && !q.clocks() && !q.chimes);
+    q.frame.remove();
+  }
+  {
+    const q = await waiting();
+    q.relay({ t: 'line', go: true, secs: 1 });
+    q.elapse(1001);
+    q.relay({ t: 'line', go: true, secs: 12 });
+    yes('L9 a new grant before the old timer ticks gets its own clock and focus',
+      q.$('.why').textContent === 'Seat held 12 s' && q.up(q.$('.turn')) && q.doc.activeElement === q.$('.turn') &&
+      q.lines('our turn') === 2 && q.chimes === 2 && q.clocks() === 1);
+    q.relay({ t: 'line', go: true, secs: 0 });
+    yes('L9 the server can end a live hold immediately', !q.up(q.$('.turn')) && !q.clocks() &&
+      q.$('.place').textContent === 'Your turn passed' && q.lines('our turn') === 2);
+    q.frame.remove();
+  }
+  {
+    const q = await waiting();
+    q.delay = 1100;
+    q.relay({ t: 'line', go: true, secs: 1 });
+    q.fire(1000);
+    yes('L9 expiry during the chime leaves no timer or repeated notice', q.chimes === 1 && !q.clocks() &&
+      !q.up(q.$('.turn')) && q.lines('turn passed') === 1);
+    q.frame.remove();
+  }
+  {
+    const q = await waiting();
+    q.relay({ t: 'line', go: true });
+    yes('L9 a legacy turn without a duration still gets a minute', q.$('.why').textContent === 'Seat held 60 s');
+    q.elapse(60000);
+    q.press(q.$('.turn'));
+    yes('L9 a click at expiry before the tick cannot join', !q.picks().length && !q.lines('joined on our turn') &&
+      !q.up(q.$('.turn')) && !q.clocks() && q.lines('turn passed') === 1);
+    q.frame.remove();
+  }
+  {
+    const q = await waiting();
+    q.delay = 1250;
+    q.relay({ t: 'line', go: true, secs: 60 });
+    yes('L9 a slow chime uses part of the minute', q.$('.why').textContent === 'Seat held 59 s', q.$('.why').textContent);
+    q.relay({ t: 'line', go: true, secs: 60 });
+    yes('L9 repeating the grant cannot extend it', q.$('.why').textContent === 'Seat held 59 s');
+    q.relay({ t: 'line', go: true, secs: 2 });
+    yes('L9 the server can shorten the hold without a second alert', q.$('.why').textContent === 'Seat held 2 s' &&
+      q.chimes === 1 && q.lines('our turn') === 1 && q.clocks() === 1);
+    q.elapse(1999);
+    q.fire(1000);
+    q.api.keys(true);
+    q.win.dispatchEvent(new q.win.KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    yes('L9 Enter joins on the last millisecond of the updated hold', q.picks().join() === '1' &&
+      q.lines('joined on our turn') === 1 && !q.clocks(), q.picks());
+    q.frame.remove();
+  }
   p = await page(LIST, 3840, 2160);
   yes('T2 and 3840 by 2160', p.fits());
   p.api.previewState(0, 'ready');
