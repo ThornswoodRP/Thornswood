@@ -180,7 +180,7 @@ $script:Comments = @(
     (Comment 22 205 ($fixed.Replace('```', ''))),
     (Comment 22 206 ($fixed.Replace('Test task:', 'A note:'))),
     (Comment 22 207 ($fixed.Replace('What should happen:', 'Notes:'))),
-    (Comment 22 208 ($fixed.Replace('gate.', 'gate. Ask <@123456789012345678> in C:\Users\GuestOne\Logs.'))),
+    (Comment 22 208 ($fixed.Replace('gate.', 'gate. Ask <@123456789012345678> in C:\Users\tester\Logs.'))),
     (Comment 22 209 ($fixed.Replace('2. Close', 'Written by someone. Close'))),
     (Comment 22 210 ($fixed.Replace('Server: Main', 'Notes from the day'))),
     (Comment 22 211 ($fixed.Replace('3. Ask', 'Notes from me. Ask'))),
