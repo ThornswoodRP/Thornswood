@@ -359,7 +359,14 @@ function Stop-ScheduledTask {
   # has ended its number may be another harness's process (#8130).
   if ($t -and $t.Mark) { Stop-MarkedProcess $t.Mark }
 }
-function Get-ScheduledTaskInfo { [CmdletBinding()] param([Parameter(ValueFromPipeline = $true)]$InputObject) process { [pscustomobject]@{ LastTaskResult = 0 } } }
+function Get-ScheduledTaskInfo {
+  [CmdletBinding()] param([string]$TaskName, [Parameter(ValueFromPipeline = $true)]$InputObject)
+  process {
+    # Deploy-Docs asks by name while diagnosing a failed start (#7849).
+    $name = if ($TaskName) { $TaskName } else { $InputObject.TaskName }
+    if ($name -and (TsRead $name)) { [pscustomobject]@{ LastTaskResult = 0 } }
+  }
+}
 function Get-NetFirewallRule { }
 function New-NetFirewallRule { }
 function Remove-NetFirewallRule { }
@@ -378,7 +385,7 @@ function Get-Service {
 function Stop-Service { [CmdletBinding()] param([string]$Name, [switch]$Force) if (-not (TsRead $Name)) { throw ('no service ' + $Name) }; Stop-ScheduledTask -TaskName $Name }
 function Start-Service { [CmdletBinding()] param([string]$Name) if (-not (TsRead $Name)) { throw ('no service ' + $Name) }; Start-ScheduledTask -TaskName $Name }
 foreach ($n in 'Get-ScheduledTask', 'Register-ScheduledTask', 'Start-ScheduledTask', 'Stop-ScheduledTask',
-               'Unregister-ScheduledTask', 'Set-ScheduledTask', 'Export-ScheduledTask', 'New-NetFirewallRule',
+               'Unregister-ScheduledTask', 'Set-ScheduledTask', 'Export-ScheduledTask', 'Get-ScheduledTaskInfo', 'New-NetFirewallRule',
                'New-ScheduledTaskAction', 'New-ScheduledTaskTrigger', 'New-ScheduledTaskSettingsSet', 'New-ScheduledTaskPrincipal',
                'Get-Service', 'Stop-Service', 'Start-Service') {
   $c = Get-Command $n
@@ -792,6 +799,7 @@ if ($Part -eq 'Site') {
     $failed = $script:fail
     Yes 'Deploy-Docs: a site that does not start is SWAP ROLLED BACK, and the deploy fails' ((-not $r.Ok) -and $r.Said -match 'SWAP ROLLED BACK')
     Yes '  and says why' ($r.Said -match 'this site will not start')
+    Yes '  and reports the scratch task result before rollback' ($r.Said -match 'task last result: 0')
     Yes '  and the old files are back and the old version answers again' (((Live $docsRoot) -eq $live) -and (WaitFor { (Http $docsPort '/') -eq 'docs v2' }))
     if ($script:fail -gt $failed) { Show }
 
