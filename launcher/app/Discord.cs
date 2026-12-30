@@ -1258,10 +1258,9 @@ namespace Thornswood
         /// <summary>
         /// The last of a log, or "" when there is nothing worth sending.
         ///
-        /// The tail, because a crash is at the end and the front of a long log
-        /// is the same twenty lines of start-up every time. FileShare is
-        /// everything: the game may still be letting go of these, and a log
-        /// that cannot be opened is worth skipping rather than worth throwing.
+        /// Most logs need only the tail. The input log also needs its first
+        /// mouse reads. The game may still be releasing a file when we
+        /// read it. Skip any file we cannot open.
         /// </summary>
         const int LogTailBytes = 192 * 1024;
         static string ReadLogTail(string path)
@@ -1279,6 +1278,8 @@ namespace Thornswood
                 {
                     long len = fs.Length;
                     if (len == 0) return "";
+                    if (len > LogTailBytes && keepHeadBytes == 0 && Path.GetFileName(path) == "thornswood-input.log")
+                        return ReadInputExcerpt(fs);
                     bool split = len > LogTailBytes && keepHeadBytes > 0;
                     string head = "";
                     if (split)
@@ -1305,6 +1306,31 @@ namespace Thornswood
                 }
             }
             catch { return ""; }
+        }
+
+        // #7763. Five-second meters crowd the first 40 mouse reads out of
+        // a long session's tail. Reserve 24 KiB for startup, including the
+        // device timings. Cut at newline bytes before decoding either end.
+        static string ReadInputExcerpt(FileStream fs)
+        {
+            const int startBytes = 24 * 1024;
+            const string gap = "... middle of input log omitted ...\n";
+            var head = new byte[startBytes];
+            fs.ReadExactly(head);
+            int end = Array.LastIndexOf(head, (byte)'\n') + 1;
+
+            // Include one byte before the tail to keep a line that fits exactly.
+            var tail = new byte[LogTailBytes - startBytes - Encoding.UTF8.GetByteCount(gap) + 1];
+            fs.Seek(-tail.Length, SeekOrigin.End);
+            fs.ReadExactly(tail);
+            int first = Array.IndexOf(tail, (byte)'\n') + 1;
+            int last = Array.LastIndexOf(tail, (byte)'\n') + 1;
+            if (end == 0 && first == last) return "";
+
+            // A malformed byte in a device name must not expand past the cap.
+            var utf8 = Encoding.GetEncoding(Encoding.UTF8.CodePage,
+                EncoderFallback.ReplacementFallback, DecoderFallback.ReplacementFallback);
+            return utf8.GetString(head, 0, end) + gap + utf8.GetString(tail, first, last - first);
         }
 
         /// <summary>
