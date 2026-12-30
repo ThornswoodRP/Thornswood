@@ -28,6 +28,7 @@
 param(
     [Parameter(Mandatory)] [ValidateSet('dev', 'main')] [string]$Server,
     [Parameter(Mandatory)] [string]$Swap,
+    [ValidatePattern('^[1-9][0-9]{0,18}$')] [string]$Deployment,
     [switch]$Look,
     # A harness's own server folder, never the box's.
     [string]$Root = ''
@@ -36,6 +37,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $port = if ($Server -eq 'dev') { 7787 } else { 7777 }
+$box = if ($Root) { $Root } else { 'C:\' }
 if (-not $Root) { $Root = if ($Server -eq 'dev') { 'C:\Thornswood-Server-Dev' } else { 'C:\Thornswood-Server' } }
 $config = [IO.File]::ReadAllText((Join-Path $Root 'server-settings.json')) -replace '^\uFEFF', '' | ConvertFrom-Json
 if ([string]$config.thornswoodServer -cne $Server -or $config.port -ne $port) {
@@ -91,6 +93,29 @@ foreach ($p in $from) {
     if ($forgets -notcontains $p) { Write-Output ('STOP ' + $p + ' is not in the server''s forgetPlugins, so this is not the Deployment that takes it out. Nothing was changed.'); exit 1 }
 }
 
+# The gate and this writer may outlive the agent. Use the original request's
+# id for every write, including a put-back. Exit 75 tells the agent it must
+# leave both builds stopped until the saves have been checked (#10775).
+$main = @()
+function Stop-MainSaveSwap {
+    Write-Output 'STOP Could not confirm the Main save hold or the write. Check the world and registers before restarting.'
+    exit 75
+}
+function Confirm-MainSaveHold {
+    if ($Server -eq 'main') {
+        & $node $hold $box $Deployment
+        if ($LASTEXITCODE -ne 0) { Stop-MainSaveSwap }
+    }
+}
+if ($Server -eq 'main') {
+    if (!$Deployment) {
+        Write-Output 'STOP the Main save hold needs the requesting Deployment number. Nothing was changed.'
+        exit 1
+    }
+    $hold = Join-Path $PSScriptRoot 'MainSaveHold.js'
+    $main = @('--main', $box, $Deployment)
+    Confirm-MainSaveHold
+}
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $world = Open-ThornswoodWorld $Root $stamp
 if ($world.Stop) { Write-Output ('STOP ' + $world.Stop + '. Nothing was changed.'); exit 1 }
@@ -99,27 +124,34 @@ function Remove-ReadOut { if ($world.Driver -eq 'mongodb') { Remove-Item -Litera
 
 # The world first, the registers kept as they are: the forms only, then the
 # world written back, then the registers.
-$out = @(& $node $js --forms $world.Forms --aside $aside --swap $Swap 2>&1 | ForEach-Object { "$_" })
+$out = @(& $node $js --forms $world.Forms --aside $aside --swap $Swap @main 2>&1 | ForEach-Object { "$_" })
 $out | ForEach-Object { Write-Output $_ }
+if ($LASTEXITCODE -eq 75) { Stop-MainSaveSwap }
 if ($LASTEXITCODE -ne 0) {
     # Nothing written when it stops before writing; a form written and then
     # found wrong is put back from the aside folder before the read-out goes.
     $kept = Join-Path $aside 'forms'
-    if (Test-Path -LiteralPath $kept) { Get-ChildItem -LiteralPath $kept -Recurse -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $world.Forms $_.FullName.Substring($kept.Length).TrimStart('\', '/')) -Force } }
+    if (Test-Path -LiteralPath $kept) { Get-ChildItem -LiteralPath $kept -Recurse -File | ForEach-Object { Confirm-MainSaveHold; Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $world.Forms $_.FullName.Substring($kept.Length).TrimStart('\', '/')) -Force } }
     if ($world.Driver -eq 'mongodb') { Remove-ReadOut }
     Write-Output 'STOP the world was not swapped, and nothing was written to it.'; exit 1
 }
+if ($main) {
+    Confirm-MainSaveHold
+    $world.MainSwap = @{ root = $box; deployment = $Deployment; reader = $hold }
+}
 $saved = Save-ThornswoodWorld $world
+if ($main -and $saved -like 'STOP|*') { Write-Output $saved.Substring(5); Stop-MainSaveSwap }
 if ($saved -like 'STOP|*') { Write-Output ('STOP ' + $saved.Substring(5) + '. The world is as it was, and the registers were not touched.'); exit 1 }
 Write-Output ('world written: ' + $saved)
 
 if (Test-Path -LiteralPath $private) {
     $regAside = Join-Path $aside 'registers'
-    $out = @(& $node $js --private $private --aside $regAside --swap $Swap 2>&1 | ForEach-Object { "$_" })
+    $out = @(& $node $js --private $private --aside $regAside --swap $Swap @main 2>&1 | ForEach-Object { "$_" })
     $out | ForEach-Object { Write-Output $_ }
+    if ($LASTEXITCODE -eq 75) { Stop-MainSaveSwap }
     if ($LASTEXITCODE -ne 0) {
         $kept = Join-Path $regAside 'private'
-        if (Test-Path -LiteralPath $kept) { Get-ChildItem -LiteralPath $kept -Recurse -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $private $_.FullName.Substring($kept.Length).TrimStart('\', '/')) -Force } }
+        if (Test-Path -LiteralPath $kept) { Get-ChildItem -LiteralPath $kept -Recurse -File | ForEach-Object { Confirm-MainSaveHold; Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $private $_.FullName.Substring($kept.Length).TrimStart('\', '/')) -Force } }
         Write-Output ('STOP the registers were not swapped and are as they were; the world is swapped, which the server before this one loads the same. The originals of the forms are in ' + $aside + '.'); exit 1
     }
 }

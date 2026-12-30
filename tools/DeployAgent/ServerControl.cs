@@ -144,7 +144,7 @@ public static class Hold
 
     /// <summary>Writes the hold and says so. With no watchdog folder there is
     /// no watchdog to hold back, and it says that instead.</summary>
-    public static bool Set(string root, string target, string why, string by, int minutes, Action<string> log)
+    public static bool Set(string root, string target, string why, string by, int minutes, Action<string> log, bool onlyIfMissing = false)
     {
         if (root == "" || !Directory.Exists(root)) { log($"no hold for {target}: there is no {(root == "" ? "watchdog folder named" : root)}, so no watchdog runs here to hold back"); return false; }
         minutes = Math.Clamp(minutes, 1, 120);
@@ -153,11 +153,26 @@ public static class Hold
         var file = FileFor(root, target);
         try
         {
-            Files.WriteWhole(file, JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
             {
                 ["target"] = target, ["by"] = by, ["why"] = why,
                 ["set"] = now.ToUnixTimeSeconds(), ["until"] = until.ToUnixTimeSeconds(),
-            }));
+            });
+            if (onlyIfMissing)
+            {
+                // An operator who holds Main after the last check wins the
+                // race. Never replace that file with ours.
+                if (File.Exists(file + ".checking") || File.Exists(file)) return false;
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                var pending = file + "." + Guid.NewGuid().ToString("N");
+                try
+                {
+                    File.WriteAllBytes(pending, bytes);
+                    File.Move(pending, file);
+                }
+                finally { File.Delete(pending); }
+            }
+            else Files.WriteWhole(file, bytes);
             log($"held {target} until {until:HH:mm} box time ({minutes} min): {why}");
             return true;
         }

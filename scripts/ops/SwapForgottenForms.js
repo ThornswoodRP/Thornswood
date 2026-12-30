@@ -38,10 +38,11 @@
     LEFT form|register <file>: names <from> after the swap
     SWAPPED <forms> forms, <registers> registers, <items> items[ (look: nothing written)]
     STOP <why>
-  Exit 0 when nothing of the from items is left, 1 otherwise.
+  Exit 75 if Main loses its save hold, 0 if the swap succeeds, 1 otherwise.
 */
 const fs = require('node:fs');
 const path = require('node:path');
+const mainSaveHeld = require('./MainSaveHold');
 
 const DESC = /^([0-9a-f]{1,8}):([^\s:=,\\/]+\.(?:esm|esp|esl))$/i;
 
@@ -200,7 +201,11 @@ function run(opts, say) {
       fs.mkdirSync(path.dirname(keep), { recursive: true });
       fs.writeFileSync(keep, w.text);
     }
-    for (const w of written) fs.writeFileSync(w.file, w.after);
+    // A slow read or a stopped broker can use up the hold before the write.
+    for (const w of written) {
+      if (opts.main && !mainSaveHeld(opts.main)) return 75;
+      fs.writeFileSync(w.file, w.after);
+    }
     // Read back: what the server will load names none of them.
     for (const w of written) {
       const left = namesAny(fs.readFileSync(w.file, 'utf8'), map);
@@ -217,6 +222,7 @@ function args(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--look') { o.look = true; continue; }
+    if (a === '--main') { o.main = { root: argv[++i], deployment: argv[++i] }; continue; }
     if (!['--forms', '--private', '--aside', '--swap'].includes(a) || i + 1 >= argv.length) throw new Error('usage: SwapForgottenForms.js --forms <dir> --private <dir> --aside <dir> --swap <from>=<to> [--look]');
     o[a.slice(2)] = argv[++i];
   }

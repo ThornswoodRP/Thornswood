@@ -332,11 +332,42 @@ public sealed class Server(EnvConfig env, HttpClient http)
 
     static readonly Regex GateRunId = new(@"^\s*gate: gate run (\d{8}-\d{6}-[0-9a-f]+): ");
 
-    // The longest hold there is, over the swap's own 30 minutes: the wait in
+    // The longest hold there is, over the swap's own 10 minutes: the wait in
     // the gate's line has no end of its own, and a watchdog that started the
     // server then would have it write the same saves.
     const string SaveReason = "the gate may still be swapping items in the saves";
-    bool SavesHold(string who, Action<string> log) => Hold.Set(env.Watch, env.Task, SaveReason, who, 120, log);
+    // The agent starts with a restart hold and extends it for the save swap.
+    // A renewal may only extend this Deployment's own live hold. A later
+    // Deployment or an operator may have taken its place while the gate waited.
+    bool OwnsMainHold(string who)
+    {
+        var file = Hold.FileFor(env.Watch, env.Task);
+        try
+        {
+            if (File.Exists(file + ".checking")) return false;
+            using var doc = JsonDocument.Parse(Files.ReadShared(file));
+            var h = doc.RootElement;
+            return h.TryGetProperty("target", out var target) && target.GetString() == env.Task &&
+                h.TryGetProperty("by", out var by) && by.GetString() == who &&
+                h.TryGetProperty("why", out var why) && why.GetString() == SaveReason &&
+                h.TryGetProperty("until", out var until) && until.GetInt64() > DateTimeOffset.UtcNow.ToUnixTimeSeconds() &&
+                File.GetLastWriteTimeUtc(file).AddMinutes(120) > DateTime.UtcNow;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
+        {
+            return false;
+        }
+    }
+
+    bool SavesHold(string who, Action<string> log)
+    {
+        if (env.Approved && !OwnsMainHold(who))
+        {
+            log("The active watchdog hold cannot be confirmed as this Main Deployment's. It was left alone.");
+            return false;
+        }
+        return Hold.Set(env.Watch, env.Task, SaveReason, who, 120, log);
+    }
 
     // Main has no automatic put-back. After a lost reply a second approved
     // Deployment must not replace the hold and start either build (#10775).
@@ -657,8 +688,10 @@ public sealed class Server(EnvConfig env, HttpClient http)
         // SavesBegin renews the hold after the new files are in. Main must
         // already be held when it stops or the watchdog can start it between
         // the stop and that renewal (#10775).
-        var initialHold = Hold.Set(env.Watch, env.Task, zip != null ? $"the deploy agent is swapping in server build {rec.Short} at {Root}" : $"the deploy agent is putting in the Release's plugins at {Root}", who, 30, log);
-        if (!initialHold && env.Approved && beforeStart != null)
+        var mainSwap = env.Approved && beforeStart != null;
+        var reason = mainSwap ? SaveReason : zip != null ? $"the deploy agent is swapping in server build {rec.Short} at {Root}" : $"the deploy agent is putting in the Release's plugins at {Root}";
+        var initialHold = Hold.Set(env.Watch, env.Task, reason, who, 30, log, onlyIfMissing: mainSwap);
+        if (!initialHold && mainSwap)
         {
             TryDelete(stage);
             CancelAnnouncement(Path.Combine(DataDir(), "restart.json"), noticeId, downAt, about, log);
@@ -759,13 +792,15 @@ public sealed class Server(EnvConfig env, HttpClient http)
                     // call. Main may start neither build on a lost reply.
                     keepHold = env.Approved;
                     var saves = await beforeStart(log, ct);
-                    if (env.Approved && saves.Uncertain)
+                    if (env.Approved && (saves.Uncertain || !OwnsMainHold(who)))
                     {
-                        bool renewed = SavesHold(who, log);
-                        log(saves.Why);
+                        // This protects a manual check without authorising a
+                        // stalled worker to resume under the renewed hold.
+                        bool renewed = Hold.Set(env.Watch, env.Task, SaveReason, who + " (check saves)", 120, log, onlyIfMissing: !OwnsMainHold(who));
+                        if (saves.Why != "") log(saves.Why);
                         var warning = renewed
                             ? "Main stays stopped for up to two hours. Check the save swap before the watchdog restarts Main."
-                            : "Main is stopped. Watchdog hold renewal failed. Check the save swap immediately.";
+                            : "Watchdog hold renewal failed. Check Main and the save swap immediately.";
                         return new Outcome("error", $"{warning} Previous files in {prevName}", Prev: prevName);
                     }
                     keepHold = false;
@@ -843,7 +878,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
             }
             return FailedRollback("server build", tag, prevName);
         }
-        finally { if (!keepHold) Hold.Clear(env.Watch, env.Task, log); }
+        finally { if (!keepHold && (!mainSwap || OwnsMainHold(who))) Hold.Clear(env.Watch, env.Task, log); }
         }
     }
 

@@ -330,6 +330,13 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             {
                                 if (Gate == null) return new Outcome("failure", $"not applied: the load order takes out {string.Join(", ", swaps.Select(kv => ServerOrder.PluginOf(kv.Key)).Distinct())}, whose items are swapped in the saves by the deploy gate, and this agent runs no gate");
                                 swapLine = $"Swap-ForgottenForms -Server {env} -Swap " + string.Join(",", swaps.Select(kv => kv.Key + "=" + kv.Value));
+                                // A queued request must not acquire a later Deployment's hold.
+                                if (srv.Env.Approved)
+                                {
+                                    if (!Regex.IsMatch(workName, @"\Adeployment-[1-9][0-9]{0,18}\z"))
+                                        return new Outcome("failure", "not applied: the Main save swap needs its Deployment number");
+                                    swapLine += " -Deployment " + workName["deployment-".Length..];
+                                }
                                 foreach (var (from, to) in swaps) logf($"load order: every {from} in {env}'s saves becomes {to} while the server is stopped");
                             }
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
@@ -480,6 +487,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         // A timeout reports an attempted tree stop. The broker doesn't
         // verify the wait's result, so Main has no proof that writing ended.
         if (srv.Env.Approved && run.Taken && run.Code == -1) return ("the gate timed out during the save swap", true);
+        if (srv.Env.Approved && run.Taken && run.Code == 75) return ("the writer could not confirm its Main save hold or the write", true);
         srv.SavesEnded(logf);
         if (!run.Taken) return ("the saves were not swapped: " + (run.Lines.LastOrDefault() ?? "the gate did not take the line"), false);
         if (run.Code != 0) return ("the saves were not swapped: " + (run.Lines.LastOrDefault(x => x.StartsWith("STOP", StringComparison.Ordinal)) ?? $"Swap-ForgottenForms ended with exit {run.Code} and gave no reason"), false);

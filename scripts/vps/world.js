@@ -141,8 +141,10 @@ function sha(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
-function ensureIndexes(db) {
+function ensureIndexes(db, check) {
+  check();
   db.getCollection(kCollection).createIndex({ formDesc: 1 }, { name: 'formDesc_unique', unique: true });
+  check();
   db.getCollection(kCollection).createIndex({ profileId: 1 }, { name: 'profileId' });
 }
 
@@ -261,19 +263,27 @@ function applyWorld(plan) {
     fail('the plan names no mode this knows: ' + plan.mode);
   }
 
-  ensureIndexes(db);
+  // A slow comparison or a stopped broker can leave this process alive under
+  // another Deployment. Recheck the original Main swap before every batch.
+  const held = plan.mainSwap && require(path.join(path.dirname(planPath), 'MainSaveHold.js'));
+  function check() {
+    if (plan.mainSwap && !held(plan.mainSwap)) fail('Main save hold lost');
+  }
+  ensureIndexes(db, check);
   const concern = { w: 1, j: true };
   let written = 0;
   for (let i = 0; i < writes.length; i += kBatch) {
     const ops = writes.slice(i, i + kBatch).map((doc) => ({
       replaceOne: { filter: { formDesc: doc.formDesc }, replacement: doc, upsert: true },
     }));
+    check();
     const r = coll.bulkWrite(ops, { ordered: true, writeConcern: concern });
     written += r.matchedCount + r.upsertedCount;
   }
   if (written !== writes.length) fail('MongoDB took ' + written + ' of the ' + writes.length + ' forms written');
   let removed = 0;
   for (let i = 0; i < removes.length; i += kBatch) {
+    check();
     const r = coll.deleteMany({ formDesc: { $in: removes.slice(i, i + kBatch) } }, { writeConcern: concern });
     removed += r.deletedCount;
   }

@@ -357,13 +357,27 @@ On both servers the agent renews the two-hour watchdog hold when it asks
 the gate, while it waits, and when the gate begins. It renews every half
 hour even if the gate is silent.
 
+Before a Main conversion, let the gate take the new verb list and scripts
+from main, then update the agent. The agent includes the approved Deployment
+number in the swap request. An older gate refuses the extra argument. An
+older agent sends no number, so the new script refuses before writing.
+Dev and the read-only `-Look` check need no number.
+
+The Main writer matches that number to both `working-main.json` and the
+watchdog hold before changing a file or sending a batch to MongoDB.
+It requires 15 minutes left, enough for the ten-minute gate run and
+one watchdog check. Exit 75 means the writer could no longer confirm
+the hold or the result. Check both the world and the registers.
+An operator's hold keeps Main stopped without letting an old writer resume.
+
 Main has no automatic recovery note. Only Patrick can approve a restart.
 If the agent cannot write the hold, it never requests the conversion. If
 the connection breaks or the conversion times out, the Deployment reports
 **error**.
 The agent leaves Main stopped, keeps the new files and the previous copy,
-and tries to renew the hold for two hours. A failed renewal needs immediate
-attention. Another Deployment cannot replace this hold while it is active.
+and tries to hold Main for a two-hour check. That hold allows no more writes.
+The agent leaves another owner's hold alone. A failed renewal needs
+immediate attention. Another Deployment cannot replace this hold while it is active.
 The watchdog moves a hold that looks expired to a temporary `.checking`
 file. It reads the expiry again and puts any renewed hold back. Main stays
 stopped while the watchdog checks it. A later watchdog run recovers a hold

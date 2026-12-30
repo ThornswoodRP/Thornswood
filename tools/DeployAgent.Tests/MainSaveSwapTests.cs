@@ -316,7 +316,12 @@ public sealed partial class AgentTests
         Assert.Equal(0, ((FakeControl)srv.Control).Starts);
         Assert.False(s.Running);
         if (expected != null) Assert.Equal(expected, File.ReadAllBytes(file));
-        if (how is "absent" or "checking") Assert.False(File.Exists(Hold9605(srv)));
+        if (how == "checking") Assert.False(File.Exists(Hold9605(srv)));
+        if (how == "absent")
+        {
+            Assert.Equal(120L, HeldMinutes(srv));
+            Assert.Contains("(check saves)", File.ReadAllText(file));
+        }
     }
 
     [Fact]
