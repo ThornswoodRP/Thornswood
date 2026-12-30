@@ -34,6 +34,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('./stand-in-engine');
+const writeWhole = require('./fixtures/write-whole');
 
 const REPO = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -89,6 +90,7 @@ function boot(dir) {
     require: function (m) { return m === 'fs' ? shimFs : require(m); },
     Date: Date, JSON: JSON, Math: Math, Number: Number, String: String, Array: Array, Object: Object,
     mp: standInEngine({
+      writeFileWhole: writeWhole,
       get: function (id, key) {
         const p = PEOPLE[id];
         if (!p) { throw new Error('no such actor'); }

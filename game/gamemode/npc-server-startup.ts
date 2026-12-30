@@ -31,8 +31,17 @@ function carryKey(populationData) {
   let patrolSettings='';
   try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).update(patrolSettings).digest('hex');
+    .update(JSON.stringify(populationData)).update(JSON.stringify(quietRooms)).update(patrolSettings)
+    .update(JSON.stringify(globalThis.__thornswoodDungeonCamps && globalThis.__thornswoodDungeonCamps.DOC || null)).digest('hex');
 }
+// Every room of a dungeon made for stealth (dungeon-tiers.json, a place's
+// quiet), its tier copies' too: most of its enemies walk rounds (roundOf, in
+// the population policy).
+const quietRooms={};
+((globalThis.__thornswoodDungeonLoot || {}).TIER_PLACES || []).filter(place=>place.quiet===true).forEach(place=>{
+  const rooms=place.cells.concat(...Object.values(place.copies || {}).map(copy=>Object.values(copy.cells)));
+  rooms.forEach(room=>{quietRooms[String(room).toLowerCase()]=true;});
+});
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
 try {
@@ -94,8 +103,21 @@ try {
     current();
     // A deleted character's supply waits and waiting trade are let go here,
     // once the purses are read and before trading or any tick can act on
-    // them (#2351, #2652).
-    if(typeof globalThis.__thornswoodRelease==='function') globalThis.__thornswoodRelease('merchants',merchants.release);
+    // them (#2351, #2652). So is their name on the traders' Sales record
+    // (#10996), read here for it and handed to the trading below.
+    var salesBook=MERCHANT_TRADING.createSalesBook({
+      file: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'), mp: mp,
+      log: function (line) { log(line); }
+    });
+    function releaseMerchants(who){
+      var r=merchants.release(who);
+      if(!r||!r.saved) return r;
+      var s=salesBook.release(who),counts={};
+      Object.keys(r.counts||{}).forEach(function(k){ counts[k]=r.counts[k]; });
+      counts.sales=s.counts.sales;
+      return {counts:counts,saved:s.saved};
+    }
+    if(typeof globalThis.__thornswoodRelease==='function') globalThis.__thornswoodRelease('merchants',releaseMerchants);
     current();
     trading = MERCHANT_TRADING.installMerchantTrading({
         mp: mp,
@@ -112,7 +134,7 @@ try {
           : JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'quest-givers.json'), 'utf8')),
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
-        salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),
+        salesBook: salesBook,
         log: function (line) { log(line); }
       });
     function ready() {
@@ -126,11 +148,13 @@ try {
       // #2623: a temporary spawn left from an earlier run is taken out of
       // the world on the next turn of the event loop, never inside the
       // runtime's own preparation pass that asked about it.
-      run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
+      quiet:quietRooms,run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
       // #1390: the staff's patrol roads, as the patrol keeper below read them.
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
       // #9721: the world events switched on, as the world events block below read them.
       events:()=>globalThis.__thornswoodWorldEventTable,
+      // #9587: the outdoor camps, as the camps block below read them.
+      camps:()=>globalThis.__thornswoodDungeonCamps,
       // #6620: each coach driver's seat on his carriage, from the carriages block.
       seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.

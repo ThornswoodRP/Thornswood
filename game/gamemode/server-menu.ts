@@ -209,6 +209,7 @@
     }
     [['freezePerson', 'A person is held still for at most', 10], ['freezeSafe', 'Then nobody can hold them still again for', 600],
      ['freezeByEnemy', 'An enemy\'s spell holds a person still for at most', 10],
+     ['enemyFreezeEvery', 'One enemy\'s frost holds somebody still once in', 600],
      ['freezeBoss', 'A boss is held still for at most', 10]].forEach(function (row) {
       if (!T.magic || typeof T.magic[row[0]] !== 'number') { return; }
       out.push({ key: 'magic.' + row[0], label: row[1], group: 'Spells that hold somebody', unit: 'seconds',
@@ -732,7 +733,7 @@
     });
     if(events&&events.refresh)events.refresh();
   }
-  if(typeof setInterval==='function')setInterval(function(){
+  function checkPermissions() {
     if(g.__thornswoodServerMenu!==apiRef)return;
     var c=g.__thornswoodCharacter,social=g.__thornswoodSocial,next={};
     online().forEach(function(actor){
@@ -744,7 +745,7 @@
       if(g.__thornswoodEvents&&g.__thornswoodEvents.refresh)g.__thornswoodEvents.refresh();
     });
     permissionSignatures=next;
-  },10000);
+  }
   // ------------------------------------------------------------ the lines --
   /*
     From the staff block's command, once it has said this is staff with the
@@ -918,6 +919,14 @@
     roleLevel: roleLevel, allows: allows, tabsFor: tabsFor, viewFor: viewFor, isCouncil:isCouncil,
     command: command, rolesRead:refreshPermissions, state: state, FIELDS: FIELDS, pageError: pageError, settingsFile: settingsFile
   };
+  // Retire the previous menu's clock once its replacement is ready. The
+  // apiRef check also protects a tick already queued at reload (#9718).
+  if (typeof setInterval === 'function') {
+    if (g.__thornswoodMenuTimer !== undefined && typeof clearInterval === 'function') {
+      clearInterval(g.__thornswoodMenuTimer);
+    }
+    g.__thornswoodMenuTimer = setInterval(checkPermissions, 10000);
+  }
   mlog('ready:', FIELDS.gameplay.length, 'XP settings,', FIELDS.exhaustion.length, 'rest settings, revision', state.revision +
        (state.error ? ', saving off: ' + state.error : ''));
 })();

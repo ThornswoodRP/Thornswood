@@ -96,6 +96,28 @@ exe and payload zip, which `Publish-Installer` left in the folder, are never
 served or listed, whatever `files.json` still says. `/api/payload`, which the
 old setup program asked for its zip, is gone with it.
 
+The Downloads page and `/api/public` use the collection revision in the
+signed manifest of the last successful Main deployment. The site reads
+`records/collection-plugins.json` at the commit named in that manifest
+to find the matching Nexus collection. If the record is unavailable or
+the revisions disagree, the installer remains available and the page
+omits the collection link. An older installer can serve a newer Main
+build. Its version and the news cache never choose the collection.
+News shows the installer version and starts the notes at the deployed
+Main build. A server update can change those notes even when people
+can keep the installer they have.
+
+On Credits, each installer's build tag selects its own manifest. At
+that commit the site checks the client build record against the full
+SkyMP pin before linking to source. It leaves the row without a hash
+while either record is unavailable. Server commits still come from
+`data/deployed-build.json`.
+
+The live server supplies the seat count. If it omits the limit, the
+site uses Main's people and staff seats in `records/most-online.json`.
+The site package carries the file in `data/site`, outside the public
+folder. This fallback can precede a change to the live limit.
+
 Every request that is not a GET has to come from this site (#1367). A
 browser names the page that sent it in `Origin`, or in `Referer` when an old
 one leaves `Origin` off, and either has to be this site's own address, the
@@ -379,6 +401,6 @@ the empty queue and reports files.
 
 The keyed Dev-only `POST /dev/api/staff/game/role-policy-copy` accepts `{byProfileId, revision}` from an eligible, freshly checked Council character. The request freezes the current Dev override set and Main revision for two minutes. The ordinary authenticated Main `/api/live` heartbeat carries `policyCopy` (`id`, `byId`, `sourceRevision`, `expectedRevision`, `overrides`, `expiresAt`), and Main independently checks Council membership, revision and expiry before applying. A `policyCopyDone` receipt (`id`, `ok`, `revision`, `why`) is accepted as successful only alongside a matching authoritative Main policy snapshot. Dev can check its receipt by sending `{byProfileId, id}` to the same keyed route. Bounded receipts are held on the server, and no public route or automatic promotion copies policy.
 
-The realm-keyed staff trade log POST accepts an eligible byProfileId, character/account/profile/item search q, days 1/7/30/90, kind trade/sale/take/drop/put/takeback or all, flagged and limit from 1 to 100. It returns ok, keepDays, rows and more with fresh trade permission and bounded reads.
+The realm-keyed staff trade log POST accepts an eligible byProfileId, character/account/profile/item search q, days 1/7/30/90, kind trade/sale/take/drop/put/takeback/staff/theft (every kind the log keeps, LEDGER_KINDS in lib/ledger.js) or all, flagged and limit from 1 to 100. It returns ok, keepDays, rows and more with fresh trade permission and bounded reads.
 
 The realm-authenticated game announcements POST accepts the current staff profile, an immutable request id, and queue, status, cancel or list actions. Main requests target the announcements channel and Dev requests target staff updates. Only an eligible staff account with current world permission may act. Send now queues delivery, and future requests can be cancelled before their due time. The bot's confirmed receipt supplies the sent status.

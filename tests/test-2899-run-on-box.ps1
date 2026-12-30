@@ -151,8 +151,9 @@ $left = @($need | Where-Object { $n = [string]$_; -not @($paths | Where-Object {
 Yes ('every file a builder of the chain reads, uses or writes goes up (' + $need.Count + ')' + $(if ($left.Count) { ': not ' + ($left -join ', ') } else { '' })) (
     $need.Count -gt 0 -and $left.Count -eq 0)
 # Since #5348 the builders read what the parts build, not game\gamemode.js,
-# so the parts go up and the built file does not.
-Yes '  the gamemode''s source, game\gamemode, among them' ($paths -contains 'game/gamemode')
+# so the parts go up and the built file does not. Since #11023 only the parts
+# the steps name, so a change to any other part asks for no new build.
+Yes '  the gamemode parts the builders read, game\gamemode\progression.ts among them, and not the whole folder' (($paths -contains 'game/gamemode/progression.ts') -and ($paths -notcontains 'game/gamemode'))
 Yes '  and the K panel''s book Build-SpellTable.ps1 reads, which until #3425 stopped the box run at the spell table' ($paths -contains 'game/ui/thornswood-skills.js')
 Yes '  and the game scripts Build-MerchantTables.js checks its tables with' (($paths -contains 'game/merchant-commissions.js') -and ($paths -contains 'game/quest-eligibility.js'))
 $writes = @($chain.steps | ForEach-Object { @($_.writes) } | Where-Object { $_ } | Sort-Object -Unique)

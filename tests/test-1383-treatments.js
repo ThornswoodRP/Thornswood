@@ -252,6 +252,9 @@ function rig() {
   };
   G.__thornswoodSocial = {
     nameOfPerson: function (id) { return ex(id).name || 'somebody'; },
+    // Everybody here knows everybody: these checks are about the treatments.
+    // How a stranger is named is test-7705's (#10881).
+    nameSeenBy: function (viewer, id) { return ex(id).name || 'somebody'; },
     findPerson: function (who) {
       const n = parseInt(who, 16);
       if (extra[n] && extra[n].pid) { return { actorId: n, why: '' }; }

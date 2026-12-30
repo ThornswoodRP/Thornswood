@@ -135,6 +135,7 @@ function world() {
       if (cell) { store[id].worldOrCellDesc = cell; }
     },
     gone: function (id) { store[id].here = false; },
+    back: function (id) { store[id].here = true; },
     give: function (id, baseId, count, label) {
       kinds[baseId] = label || ('thing' + baseId);
       store[id].inventory = (store[id].inventory || []).concat([{ baseId: baseId, count: count }]);
@@ -360,14 +361,34 @@ if (social && trade) {
     w.soc.leaveParty(103);
     yes('a party of one is not a party', !w.soc.partyOf(101));
 
-    // Logging out leaves it, which the tick does.
+    // Somebody who drops out keeps their place for a while, and then the tick takes them out.
     const w2 = world();
     w2.person(0xff000001, 'Bjorn', 101, 'town:X.esm', [0, 0, 0]);
     w2.person(0xff000002, 'Sera', 102, 'town:X.esm', [100, 0, 0]);
     w2.soc.joinParty(101, 102);
     w2.gone(0xff000002);
     w2.soc.tick();
-    yes('somebody who logs out leaves the party', !w2.soc.partyOf(102));
+    yes('somebody who drops out keeps their place in the party', !!w2.soc.partyOf(102));
+    w2.soc.leadParty(101, 102);
+    w2.soc.tick();
+    yes('while who leads is away, somebody who is on has the lead', w2.soc.partyOf(101).leader === 101);
+    w2.clock.now += w2.soc.SOCIAL.partyAwayFor - 1;
+    w2.soc.tick();
+    w2.back(0xff000002);
+    w2.soc.tick();
+    yes('and it is theirs again when they come back in time', w2.soc.partyOf(102).leader === 102);
+    w2.gone(0xff000002);
+    w2.soc.tick();
+    w2.clock.now += w2.soc.SOCIAL.partyAwayFor;
+    w2.soc.tick();
+    yes('somebody who does not come back leaves the party', !w2.soc.partyOf(102));
+    w2.back(0xff000002);
+    w2.soc.joinParty(101, 102);
+    w2.gone(0xff000002);
+    w2.soc.tick();
+    w2.person(0xff000004, 'Another', 102, 'town:X.esm', [100, 0, 0]);
+    w2.soc.tick();
+    yes('somebody who comes back as another character has left it', !w2.soc.partyOf(102));
 
     const w3 = world();
     w3.person(0xff000001, 'Bjorn', 101, 'town:X.esm', [0, 0, 0]);
@@ -396,8 +417,23 @@ if (social && trade) {
     yes('and it is kept', !!w.soc.stateOf(A).namesOff[102]);
     yes('hiding every name turns on', w.soc.toggleNamesAll(A) === true);
     yes('and again puts them back', w.soc.toggleNamesAll(A) === false);
+    // A typed name finds only somebody whose name you know: a stranger's name,
+    // or its first letters, is answered as for a name nobody has, or a few
+    // letters at a time would spell it out (#11045). Their form id still works.
+    const unknown = w.soc.resolveKnown(A, 'Se'), noName = w.soc.resolveKnown(A, 'Zed');
+    yes('a stranger by a prefix of their name is answered as for nobody',
+        unknown.pid === 0 && unknown.why === noName.why && noName.why === 'Nobody here by that name.');
+    yes('and by their whole name too', w.soc.resolveKnown(A, 'Sera').pid === 0);
+    yes('a stranger is still found by the form id the look prompt sends', w.soc.resolveKnown(A, 'ff000002').pid === 102);
+    w.soc.befriend(A, 0xff000002);
     const known = w.soc.resolveKnown(A, 'Sera');
     yes('a known name resolves to the profile', known.pid === 102 && known.why === '');
+    // A share looks up friends only: a stranger online is answered as nobody,
+    // or a few letters at a time would spell out their name (#10967).
+    w.person(0xff000003, 'Cassia Vane', 103, 'town:X.esm', [200, 0, 0]);
+    const stranger = w.soc.resolveShare(A, 'Cas'), nobody = w.soc.resolveShare(A, 'Zed');
+    yes('a share to a stranger by a prefix of their name is answered as for nobody',
+        stranger.pid === 0 && stranger.why === nobody.why && nobody.why === 'Nobody on your friends list by that name.');
   }
 
   // -------------------------------------------------------------- journals
@@ -430,7 +466,8 @@ if (social && trade) {
     // Sharing is with a friend and nobody else.
     yes('you cannot share with somebody who is not a friend',
         w.soc.share(A, jid, '', 102) === 'You can only share with a friend.');
-    w.soc.addFriend(A, B);
+    // Friends both ways, as Accept makes them: each then knows the other's name.
+    w.soc.befriend(A, B);
     yes('and you can with one', w.soc.share(A, jid, '', 102) === '');
     const mineB = w.soc.sharedWithMe(B);
     yes('it turns up on their side', mineB.length === 1 && mineB[0].from === 'Bjorn');
@@ -454,6 +491,7 @@ if (social && trade) {
     w.soc.addFriend(B,C);
     w.soc.share(A,jid,'',102,'share');
     yes('delegate can grant a friend a read share',w.soc.delegateJournalShare(B,101,jid,pid,103,'read')===''&&w.soc.sharedWithMe(C).length===1);
+    yes('and that friend, a stranger to the owner, sees the owner as a stranger (#10967)',!w.soc.knowsName(C,A)&&w.soc.sharedWithMe(C)[0].from===w.soc.nameSeenBy(C,A)&&!/C|Bjorn/.test(w.soc.sharedWithMe(C)[0].from));
     w.soc.share(A,jid,'',102,'read');
     yes('read access cannot re-share',/cannot share/.test(w.soc.delegateJournalShare(B,101,jid,pid,103,'edit')));
 
@@ -463,6 +501,7 @@ if (social && trade) {
     w.soc.writePage(A,officeBook.id,'','Office','Group secret');
     yes('share with a live office membership',w.soc.share(A,officeBook.id,'','office:guild1','read')==='');
     yes('office member receives the share',w.soc.sharedWithMe(C).some(b=>b.id===officeBook.id));
+    yes('and an office member who is not the owner\'s friend sees the owner as a stranger (#10967)',w.soc.sharedWithMe(C).find(b=>b.id===officeBook.id).from!=='Bjorn');
     officeMembers=[101,102];
     yes('office role removal and addition changes access without editing the journal',!w.soc.sharedWithMe(C).some(b=>b.id===officeBook.id)&&w.soc.sharedWithMe(B).some(b=>b.id===officeBook.id));
 
@@ -480,7 +519,7 @@ if (social && trade) {
     yes('one page can be shared without the rest',
         got.length === 1 && got[0].pages.length === 1 && got[0].pages[0].title === 'Open');
 
-    yes('and a journal can be thrown away', w2.soc.dropJournal(X, j2.id) &&
+    yes('and a journal can be thrown away', w2.soc.dropJournal(X, j2.id) === '' &&
         w2.soc.stateOf(X).journals.length === 0);
 
     // A friend who has logged off is still on the list, and a share is for them.
@@ -559,7 +598,7 @@ if (social && trade) {
         w5.soc.findJournal(mine, jA.id).pages.length === 0 &&
         w5.soc.findJournal(mine, jB.id).pages.length === 1);
     yes('J3 and dropping the third leaves the other two',
-        w5.soc.dropJournal(R, jC.id) && w5.soc.stateOf(R).journals.length === 2 &&
+        w5.soc.dropJournal(R, jC.id) === '' && w5.soc.stateOf(R).journals.length === 2 &&
         !w5.soc.findJournal(w5.soc.stateOf(R), jC.id));
   }
 
@@ -902,6 +941,37 @@ if (social && trade) {
   yes('D5: open events still claim the correct keyboard focus', JSON.stringify(focus)==='[["party",true],["journal",true]]');
   event('social:unavailable',{},()=>{},()=>{},text=>notes.push(text));
   yes('D5: missing transport gets a native visible retry instruction',notes.length===1&&/Try again/.test(notes[0]));
+}
+// #11169: an engine read that throws is not a first visit.
+{
+  const w = world(), id = w.person(0xff011169, 'Brenna', 1000);
+  const key = 'thornswoodSocial';
+  yes('a missing social record is initialized', !w.store[id][key] &&
+    !!w.soc.stateOf(id) && !!w.store[id][key]);
+  const record = w.soc.stateOf(id);
+  record.journals.push({ id: 'j1', title: 'Field notes', pages: [], shared: {} });
+  record.friends[1001] = { name: 'Corvin' };
+  record.muted[1002] = { name: 'Asta' };
+  w.soc.write(id, record);
+  const before = JSON.stringify(w.store[id][key]);
+  const get = w.mp.get, set = w.mp.set;
+  let reads = 0, writes = 0, refused = false;
+  w.mp.get = function (actor, prop) {
+    if (actor === id && prop === key && ++reads === 1) throw new Error('injected read failure');
+    return get.call(this, actor, prop);
+  };
+  w.mp.set = function (actor, prop, value) {
+    if (actor === id && prop === key) writes++;
+    return set.call(this, actor, prop, value);
+  };
+  try { w.soc.stateOf(id); }
+  catch (e) { refused = /social record could not be read/i.test(e.message); }
+  yes('a failed social read stops without retrying or writing', refused && reads === 1 && writes === 0);
+  yes('a failed social read leaves the whole saved record unchanged', JSON.stringify(w.store[id][key]) === before);
+  const after = w.soc.stateOf(id);
+  yes('the next read still finds the journal, friend and mute',
+    after.journals.some(j => j.title === 'Field notes') &&
+    after.friends[1001]?.name === 'Corvin' && after.muted[1002]?.name === 'Asta');
 }
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

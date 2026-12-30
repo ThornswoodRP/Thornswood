@@ -237,9 +237,9 @@ public sealed partial class AgentTests
         File.Copy(settings, staged);
         File.AppendAllText(settings, "\n");
         var result = restart
-            ? await server.ApplyServerBuild(null, build, gamemode, "settings", said.Add, (_, _) => { }, default,
+            ? await server.ApplyServerBuild(null, build, gamemode, "build-1", "settings", said.Add, (_, _) => { }, default,
                 plugins: new Dictionary<string, string> { [ServerOrder.Settings] = staged }, settingsSha: sha)
-            : await server.ApplyGamemode(gamemode, "settings", said.Add, (_, _) => { }, default, settingsSha: sha);
+            : await server.ApplyGamemode(gamemode, "build-1", "settings", said.Add, (_, _) => { }, default, settingsSha: sha);
         Assert.Equal("failure", result.State);
         Assert.Equal(DevSettings.Changed, result.Summary);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));

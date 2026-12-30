@@ -82,7 +82,7 @@ function Body([string]$src, [string]$sig) {
     }
     return ''
 }
-$inPlace = '\bFile\.Write(AllBytes|AllText|AllLines)\('
+$inPlace = '\bFile\.Write(AllBytes|AllText|AllLines)\(|FileMode\.Create\b'
 
 # ---- 1: the writers -----------------------------------------------------------
 $writers = @(
@@ -95,7 +95,11 @@ $writers = @(
     @{ File = 'Chars.cs';        Sig = 'static void WriteList(string json)';                  Name = 'Chars.WriteList, thornswood-characters.json';      Want = 'WholeFile\.WriteText\(CharactersFile, json\);' },
     @{ File = 'Chars.cs';        Sig = 'static void WriteCharacters(Config cfg, List<Row> rows, int last, int spare, int slots)'; Name = 'Chars.WriteCharacters, thornswood-characters.js'; Want = 'WholeFile\.WriteText\(Path\.Combine\(ui, "thornswood-characters\.js"\),' },
     @{ File = 'Chars.cs';        Sig = 'static string WriteBrowserBackend()';                 Name = 'Chars.WriteBrowserBackend, SkyrimPlatform.ini';    Want = 'WholeFile\.WriteText\(PlatformIni, next, new UTF8Encoding\(true\)\);' },
-    @{ File = 'InstallSteps.cs'; Sig = 'static void WriteJson(string path, JsonObject o)';    Name = 'the setup''s config.json (InstallSteps.WriteJson)'; Want = 'WholeFile\.Write\(path, ms\.ToArray\(\)\);' }
+    @{ File = 'InstallSteps.cs'; Sig = 'static void WriteJson(string path, JsonObject o)';    Name = 'the setup''s config.json (InstallSteps.WriteJson)'; Want = 'WholeFile\.Write\(path, ms\.ToArray\(\)\);' },
+    @{ File = 'IniFile.cs';      Sig = 'public void Write(string path)';                      Name = 'IniFile.Write, Thornswood.ini and the display inis (#10960)'; Want = 'WholeFile\.Write\(path, all\);' },
+    @{ File = 'AutoJoin.cs';     Sig = 'public static bool Ensure(Action<string> say)';       Name = 'AutoJoin.Ensure, a new client settings file (#10960)'; Want = 'WholeFile\.WriteText\(file, json, new UTF8Encoding\(false\)\);' },
+    @{ File = 'AutoJoin.cs';     Sig = 'public static string Apply(Config cfg, string address, string by)'; Name = 'AutoJoin.Apply, the server in the client settings (#10960)'; Want = 'WholeFile\.WriteText\(file, pointed, new UTF8Encoding\(false\)\);' },
+    @{ File = 'AutoJoin.cs';     Sig = 'public static void SetChooseAtMenu(int lastProfileId)'; Name = 'AutoJoin.SetChooseAtMenu, the profile in the client settings (#10960)'; Want = 'WholeFile\.WriteText\(file, changed, new UTF8Encoding\(false\)\);' }
 )
 foreach ($w in $writers) {
     $b = Body (Text $w.File) $w.Sig

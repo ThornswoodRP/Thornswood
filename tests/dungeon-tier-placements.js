@@ -61,6 +61,11 @@ function placements(root, toId) {
   const own = JSON.parse(fs.readFileSync(path.join(root, 'game/data/own-rooms.json'), 'utf8'));
   const ownRooms = own.rooms.map(r => ({ cell: new Set([toId(r.cell)]), from: toId(r.cell), to: toId(r.cell) + OWN_ROOM_IDS }));
   for (const way of own.ways) { added.set(toId(way.ref), new Set([toId(way.cell || way.world)])); }
+  // The end chest an outdoor camp is given where Skyrim put none (#9587,
+  // Add-ContentRecords.py, camp_chests): in the camp's own ground.
+  for (const camp of JSON.parse(fs.readFileSync(path.join(root, 'game/data/dungeon-camps.json'), 'utf8')).camps) {
+    if (camp.made) { added.set(ownId('camp chest ' + camp.id), new Set([toId(camp.made.cell)])); }
+  }
   // A room is a cell, or a worldspace (A WORLDSPACE ROOM) whose children group
   // holds every cell of it.
   const inCell = (r, cells) => r.groups.some(g => (g[1] === 1 || g[1] === 8 || g[1] === 9) && cells.has(g[0]));

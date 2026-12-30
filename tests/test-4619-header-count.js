@@ -7,7 +7,7 @@
 // Cause: scripts/mods/Add-ContentRecords.py wrote len(holds) + len(copies),
 // the records alone, as the header's count, leaving out every group it
 // writes. scripts/mods/Build-LastPlugin.py already counts both
-// (tests/test-2468-last-plugin.js P9 holds it).
+// (game/tests/test-2468-last-plugin.js P9 holds it).
 //
 // Without the game, with the tool loaded as a module:
 //   A. its count of a tree of records and nested groups is records plus groups;
@@ -81,14 +81,14 @@ yes('C and holds the records it reads back to the records it built, not to the h
 
 // ----------------------------------------------------------- D. writers --
 // A plugin writer packs a HEDR. Each one is held here or by test-2468.
-const HELD = { 'Add-ContentRecords.py': 'this harness', 'Build-LastPlugin.py': 'tests/test-2468-last-plugin.js P9' };
+const HELD = { 'Add-ContentRecords.py': 'this harness', 'Build-LastPlugin.py': 'game/tests/test-2468-last-plugin.js P9' };
 const mods = path.join(ROOT, 'scripts', 'mods');
 const writers = fs.readdirSync(mods).filter(function (f) {
   return /\.(py|ps1|js)$/.test(f) && /\(b'HEDR', struct\.pack/.test(fs.readFileSync(path.join(mods, f), 'utf8'));
 }).sort();
 yes('D the plugin writers in scripts/mods are the two held (' + writers.join(', ') + ')',
   JSON.stringify(writers) === JSON.stringify(Object.keys(HELD).sort()));
-const last = fs.readFileSync(path.join(ROOT, 'tests', 'test-2468-last-plugin.js'), 'utf8');
+const last = fs.readFileSync(path.join(ROOT, 'game', 'tests', 'test-2468-last-plugin.js'), 'utf8');
 yes('D and test-2468 still holds Thornswood-Last\'s count to its records plus its groups',
   /readInt32LE\(4\) === count \+ groups/.test(last));
 

@@ -64,7 +64,7 @@ const ACTOR = { 1: 0xff000001, 2: 0xff000002, 3: 0xff000003 };
 /* The three blocks on one pretend server: a fake mp, a files map, the chat block's roles. */
 // The spots' own numbers, as fishing.ts holds them.
 const FISHING_TUNING = /^const FISHING_TUNING = (\{[\s\S]*?^\});$/m.exec(gm)[1];
-function rig(files, journalSettings, fishingSettings) {
+function rig(files, journalSettings, fishingSettings, menuTimers) {
   files = files || {};
   const props = {};
   const told = [];
@@ -112,9 +112,41 @@ function rig(files, journalSettings, fishingSettings) {
   vm.createContext(box);
   vm.runInContext(PROG, box);
   vm.runInContext(NEEDS, box);
+  if (menuTimers) {
+    let next = 0;
+    box.setInterval = (tick, ms) => {
+      const handle = next++;
+      menuTimers.set(handle, { tick, ms });
+      return handle;
+    };
+    box.clearInterval = handle => menuTimers.delete(handle);
+  }
   vm.runInContext(MENU, box);
   return { box, files, told, records, props, M: box.__thornswoodServerMenu, P: box.__thornswoodProgression, N: box.__thornswoodNeeds,
            view: (pid) => props[ACTOR[pid] + ':thornswoodMenu'] };
+}
+
+// Reload in the same process. A timer that only returns early still owns
+// its callback and the menu it closed over (#9718).
+{
+  const timers = new Map();
+  const { box } = rig({}, false, false, timers);
+  const first = timers.get(0);
+  const other = box.setInterval(() => {}, 10000);
+  for (let i = 0; i < 10; ++i) vm.runInContext(MENU, box);
+  yes('ten menu reloads leave one permission timer and keep unrelated timers',
+    timers.size === 2 && timers.has(other) && !timers.has(0));
+  const current = Array.from(timers.values()).pop();
+  const get = box.mp.get;
+  let reads = 0;
+  box.mp.get = (actor, key) => {
+    if (actor === 0 && key === 'onlinePlayers') reads++;
+    return get(actor, key);
+  };
+  if (first) first.tick();
+  yes('a tick already waiting for the old menu does nothing', first && reads === 0);
+  if (current) current.tick();
+  yes('the new menu still checks permissions every ten seconds', current && current.ms === 10000 && reads === 1);
 }
 
 {

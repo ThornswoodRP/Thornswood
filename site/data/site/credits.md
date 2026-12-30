@@ -66,10 +66,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`9fdef461`](https://github.com/ThornswoodRP/skymp/tree/9fdef461ece5326c4c08e7d65a7c0a64c0ddec40).
+[`325ccba2`](https://github.com/ThornswoodRP/skymp/tree/325ccba2a6043e0ac52afa42a7329d884f9642c5).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...9fdef461)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...325ccba2)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -77,16 +77,14 @@ The server's engine goes to our test server first, then to the main server.
 Each server records which commit it runs, and this page names it here once
 that record can be read.
 
-The six client files are built from the commit named by the feed a person
-got them from (`clientRuntime.forkCommit` in that channel's `version.json`).
-That is not always the commit above. The dev feed moves when main does, and
-the public feed moves on the next Ship of that channel. Both commits are on
-the same public branch:
+The six client files come with the installer. When a release changes
+only the server, the installer can stay on an earlier build. The links
+below open the source for each installer.
 
-| Channel | Feed | The six client files are built from |
+| Channel | Installer | Source for the six client files |
 |---|---|---|
-| Public | `feed/version.json` | the commit that feed names |
-| Dev | `feed-dev/version.json` | the commit that feed names |
+| Public | `Thornswood-Setup.exe` | Checking the release record |
+| Dev | `Thornswood-Dev-Setup.exe` | Checking the release record |
 
 | File | Built from | Licence |
 |---|---|---|

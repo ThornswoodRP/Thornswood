@@ -222,8 +222,14 @@ The short form of the rules. The same decisions, with the dates they were made, 
     whose branch GitHub deleted, once nothing in it is uncommitted and it
     has been quiet three days (#8915). It keeps and names a worktree with
     changes, one git cannot read (#10393), and any worktree or branch with a
-    commit GitHub does not have (#10779); those are still yours to finish or
-    drop.
+    commit GitHub does not have (#10779). For a fetched engine or vcpkg,
+    it checks the submodule too, down to the last nested checkout. It keeps
+    the worktree if a pin differs, a stash or private commit remains, or it
+    cannot verify the history against GitHub (#10931). Older engine
+    worktrees may borrow vcpkg objects from the primary checkout. The
+    report checks the origin and borrowed path, then verifies those
+    commits against Microsoft's public history. The local log names
+    the exact folder. Machine paths stay out of the public report.
   - No scratch clones, copies of a build, or folders made for one task are
     left behind, and no process started for the work (a build, a load test)
     is left running after it.

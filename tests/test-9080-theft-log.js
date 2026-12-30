@@ -140,6 +140,12 @@ yes('nor does one of a group taking out of its own coffer', lines.length === 2 &
 nctx.noteTheft('take', 2, 0x12eb7, 1, 80, 0);
 yes('anybody else taking out of it robs the group', lines.length === 3 && rows.length === 3 &&
     / from The Red Hand out of /.test(lines[2]) && rows[2][6] === 'The Red Hand');
+// A faction holds the place chest 90 stands in, and Aela is one of them (#9586).
+nctx.__thornswoodProperty = { robbedFaction: (id, pid) => (id === 90 && pid !== 101 ? 'the Companions' : '') };
+nctx.noteTheft('take', 1, 0x12eb7, 1, 90, 0);
+yes('nor does one of a faction taking from a chest in the place it holds', lines.length === 3);
+nctx.noteTheft('take', 2, 0x12eb7, 1, 90, 0);
+yes('anybody else taking from it robs the faction', lines.length === 4 && / from the Companions out of /.test(lines[3]));
 const TAKE = slice(GM, "mp.onTakeItem = guard('onTakeItem', function", '\n});');
 const PICK = slice(GM, "mp.onPickUpItem = guard('onPickUpItem', function", '\n});');
 yes('onTakeItem takes the owner as its 5th argument and hands it to noteTheft',
@@ -151,7 +157,8 @@ yes('onPickUpItem takes it as its 6th',
 
 // ---- whose a place's things are --------------------------------------------------
 const OWNER = slice(GM, '  function characterOf(profileId) {', '\n  }\n') + '\n' +
-  slice(GM, '  function ownerOfPlace(refrId) {', '\n  }\n');
+  slice(GM, '  function ownerOfPlace(refrId) {', '\n  }\n') + '\n' +
+  slice(GM, '  function claimAround(refrId) {', '\n  }\n');
 yes('the property block has ownerOfPlace', OWNER.indexOf('null') !== 0);
 const CELLS = { 60: 'breezehome:Skyrim.esm', 61: 'breezehome:Skyrim.esm', 62: 'banneredmare:Skyrim.esm', 63: 'farm:Skyrim.esm', 64: 'breezehome:Skyrim.esm',
   65: 'cellar:Skyrim.esm', 66: '3c:Skyrim.esm', 67: '3c:Skyrim.esm' };

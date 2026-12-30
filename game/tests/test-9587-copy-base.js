@@ -78,7 +78,7 @@ if (LEGENDS) {
 
 // ============================================================= B. the property block
 const names = ['factionLegendOf', 'buildingKey', 'isCopyBase', 'keyBuilding', 'copyBaseRooms', 'shippedName',
-               'buildingLocked', 'lockBuilding', 'lockCopyBase', 'doorsOf', 'waysIn', 'wayOut', 'lockedNow', 'turnLock',
+               'buildingLocked', 'lockBuilding', 'lockCopyBase', 'doorsOf', 'buildingOf', 'waysIn', 'wayOut', 'lockedNow', 'turnLock',
                'latchWaysOut', 'isPublicDungeon', 'isDungeonPlace', 'mayPass'];
 const parts = names.map(liftFn);
 yes('B: the property block\'s functions are in the gamemode: ' + names.filter((n, i) => !parts[i]).join(', '), parts.every(Boolean));
@@ -98,11 +98,13 @@ function world(opts) {
   });
   const g = {
     __thornswoodLegends: L,
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodDungeonLoot: { tierOf: d => /^1528c:|^2a03a:|^258000:|^328000:|^328001:|^285a:/i.test(String(d)) ? 1 : 0 }
   };
   const api = new Function('g', 'mp', 'BUILDING_NAME', 'BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'save',
     'idOf', 'jailHoldOf', 'factionMember', 'holdsKey', 'holdsDeed', 'holdsMasterKey', 'nameOf', 'plog',
-    'var DUNGEON_PLACE = {}; var doorIndex = null, buildingByLower = null;\nfunction guardsPass() { return false; }\nfunction collegeOpens() { return false; }\n' + parts.filter(Boolean).join('\n') +
+    'var DUNGEON_PLACE = {}; var doorIndex = null, buildingByLower = null;\nfunction guardsPass() { return false; }\nfunction collegeOpens() { return false; }\n' +
+    'function cleared() { return g.__thornswoodDungeonClaims; }\n' + require('../../tests/no-hold-places')(src) + parts.filter(Boolean).join('\n') +
     '\nreturn { buildingKey: buildingKey, isCopyBase: isCopyBase, keyBuilding: keyBuilding, shippedName: shippedName,' +
     ' buildingLocked: buildingLocked, lockBuilding: lockBuilding, isPublicDungeon: isPublicDungeon, mayPass: mayPass };')(
     g, mp, NAME, BY, OUT, claims,
@@ -174,7 +176,8 @@ if (L && shutFn) {
   locked = true;
   yes('C: a Legend with its own door is left to its door\'s lock', baseShut('Volkihar Ruins', 0x300) === false);
   yes('C: Enter asks it for each person the party takes in, and the panel shows it',
-      /if \(baseShut\(sealedName\(ask\), actorId\)\) return \{ line: baseShutLine\(sealedName\(ask\)\), close: true \};/.test(ENTRY) &&
+      /function legendShut\(ask, actorId\) \{\n\s+var name = sealedName\(ask\)[\s\S]{0,700}?return baseShut\(name, actorId\) \? baseShutLine\(name\) : '';/.test(ENTRY) &&
+      /var shut = tier === TOP_TIER && !at\.engine \? legendShut\(ask, actorId\) : '';/.test(ENTRY) &&
       /if \(baseShut\(legendHere, actorId\)\) \{/.test(ENTRY));
 }
 

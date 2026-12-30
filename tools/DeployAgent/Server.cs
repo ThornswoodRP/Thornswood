@@ -99,8 +99,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     ///  - the server folders' turn first (#3247), held to the end;
     ///  - what it replaces is copied into &lt;root&gt;\.prev-&lt;stamp&gt; (gamemode.js,
     ///    thornswood-build.json, server-settings.json, the deploy record and the
-    ///    gamemode-tables folder), the set a swap keeps, so
-    ///    Deploy-DevGamemode.ps1 -PutBack puts it back;
+    ///    gamemode-tables folder), the set a swap keeps;
     ///  - each new file is staged in &lt;root&gt;\.agent-stage-&lt;stamp&gt; and moved
     ///    over the old one in one rename: the tables folder first (#5191), then
     ///    the stamp, then gamemode.js, whose arrival is what the server reloads
@@ -110,7 +109,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     ///  - when either does not happen the old files go back the same way and
     ///    the old blob has to load again. Only if that fails too is the server
     ///    left for a restart, which this slice does not make, and it says so.</summary>
-    public async Task<Outcome> ApplyGamemode(IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct, string? settingsSha = null)
+    public async Task<Outcome> ApplyGamemode(IReadOnlyDictionary<string, string> files, string tag, string who, Action<string> log, Quote quote, CancellationToken ct, string? settingsSha = null)
     {
         foreach (var n in ReloadFiles)
             if (!files.ContainsKey(n)) return new Outcome("failure", "the Release's gamemode part has no " + n);
@@ -281,7 +280,21 @@ public sealed class Server(EnvConfig env, HttpClient http)
         if (clean && Forget() is { Length: > 0 } stays) { log(stays); clean = false; }
         return clean
             ? new Outcome("failure", Trim(why) + "; the previous gamemode is back and loaded", oldBlob, prevName)
-            : new Outcome("error", Trim(why) + "; putting the old one back did not take either, so " + (env.Approved ? "dev needs Deploy-DevGamemode.ps1 -PutBack" : FinishesLater), Prev: prevName);
+            : FailedRollback("gamemode", tag, prevName);
+    }
+
+    // The log already names the full tag, the previous files and both failures.
+    // Keep the recovery instructions intact even if the tag is unusually long
+    // or the agent adds the voice result before GitHub cuts the status (#11189).
+    Outcome FailedRollback(string part, string tag, string prevName)
+    {
+        var what = $"{env.GitHubEnvironment} {part} rollback failed.";
+        var next = env.Approved
+            ? "Run promote-main.yml for the last successful Main tag with Patrick's approval."
+            : "The agent retries at startup or before the next release.";
+        var message = $"{what} Tried {tag}. {next}";
+        if (message.Length > 137) message = $"{what} Failed tag in log. {next}";
+        return new Outcome("error", message, Prev: prevName);
     }
 
     // ---- a swap that did not end (#9605) -------------------------------------
@@ -475,7 +488,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// are swapped and put back with the rest. scripts, when given, is the
     /// game's scripts folder laid out for the server (ServerScripts, #8189),
     /// swapped whole for &lt;data&gt;\game-scripts the way the tables folder is.</summary>
-    public async Task<Outcome> ApplyServerBuild(string? zip, byte[] record, IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct, string about = "an update",
+    public async Task<Outcome> ApplyServerBuild(string? zip, byte[] record, IReadOnlyDictionary<string, string> files, string tag, string who, Action<string> log, Quote quote, CancellationToken ct, string about = "an update",
         IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null, Func<Action<string>, CancellationToken, Task<string>>? beforeStart = null,
         string? settingsSha = null)
     {
@@ -749,7 +762,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
                 TryDelete(prev);
                 return new Outcome("failure", Trim(why) + "; the previous server build is back and answering");
             }
-            return new Outcome("error", Trim(why) + $"; putting the old build back did not take either: what it replaced is in {prevName}, and {(env.Approved ? "dev needs Publish-Server -PutBack" : FinishesLater)}", Prev: prevName);
+            return FailedRollback("server build", tag, prevName);
         }
         finally { if (!keepHold) Hold.Clear(env.Watch, env.Task, log); }
         }

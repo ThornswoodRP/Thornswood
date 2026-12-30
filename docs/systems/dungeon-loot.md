@@ -3,7 +3,8 @@
 A chest in a dungeon, a cave, or a sewer pays from the tier of that
 place. The tier is the place's, not the person's. Walking in with a
 stronger character does not raise it. Camps are not on the chest
-table. A bandit camp and a giant camp have no tier. A camp enemy
+table, and out in the world only a few hidden containers pay
+([By the roads](#by-the-roads)). A bandit camp and a giant camp have no tier. A camp enemy
 carries a little on the body instead.
 
 No container in the world holds anything the world put there. A
@@ -18,10 +19,16 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [The door asks first](#the-door-asks-first)
 - [Active and resting](#active-and-resting)
 - [A pick of tiers](#a-pick-of-tiers)
+- [Outdoor camps](#outdoor-camps)
 - [Three tier 1 runs](#three-tier-1-runs)
+- [By the roads](#by-the-roads)
 - [How many go in](#how-many-go-in)
+- [Places made for one person](#places-made-for-one-person)
+- [Places made for stealth](#places-made-for-stealth)
 - [How a place is found](#how-a-place-is-found)
+- [Omens](#omens)
 - [What opens](#what-opens)
+- [Worn gear](#worn-gear)
 - [Champions of a tier 5 place](#champions-of-a-tier-5-place)
 - [Ten Legends at a time](#ten-legends-at-a-time)
 - [A faction's Legend](#a-factions-legend)
@@ -74,6 +81,10 @@ other door, with no panel.
   fights in that tier is dead. It does so at once when that tier's end chest
   has paid as well, and otherwise as the last person walks out. While
   somebody is in another of its tiers, it waits for them.
+- The people inside when it was cleared keep its loot until they leave: the
+  other chests and the bodies still pay them, and nothing stands up. For
+  anybody who comes in after, it is resting (Patrick, 27 December 2026,
+  #9587).
 - When people leave without clearing it, or the last one inside loses
   their connection, it rests five minutes later. Kilkreath's end chest
   stands outside on the balcony, so people who cleared it have those five
@@ -88,6 +99,10 @@ other door, with no panel.
   however long somebody stays inside.
 - Guild work that names a resting dungeon can be taken all the same. It
   says the place is quiet now, has no last day, and waits for its turn.
+- One that somebody claimed (docs/systems/property.md, "Dungeons and camps that
+  may be claimed") rests for as long as they hold it. It is not one of the 30,
+  nobody on staff can open it, and no guild work or rumour sends anybody
+  there. Once the claim ends it waits for its turn like any other.
 
 All of a place's rooms rest together, its tier copies too. A place that is
 tier 5 only is not one of the 30: ten Legends are open at a time, and one
@@ -98,6 +113,11 @@ admin built and turned on keeps its own
 cooldown. The numbers are staff settings, "rest" in
 game/data/dungeon-tiers.json, and staff see how every dungeon stands in the
 Esc menu under Staff, Content, Dungeons, the built ones too.
+
+Under the list, all staff see who a dungeon's door turned away since the
+server came up, and why: too few in the party, guild work not done, a sealed
+Legend, no tier 1 runs left. It keeps the newest hundred, the search finds one
+by name, and the server's log has every one (Patrick's design, 6 December 2026).
 
 An admin may close or open any of them there, built or not (Patrick,
 27 December 2026). It happens at once, whoever is inside: what fights is gone
@@ -260,6 +280,46 @@ stood and guards the end chest behind him, and the Legend is cleared when
 nothing is left standing there either (Patrick's answer A on 13 December
 2026).
 
+## Outdoor camps
+
+Sixteen of the designer's places stand in the open, with no door: Hamvir's
+Rest, Kjenstag Ruins, Robber's Gorge, Eldersblood Peak, Skyborn Altar,
+Riverside Bandit Camp, Talking Stone Camp, Yorgrim Overlook, Stonehill
+Bluff, Red Road Pass, Windward Ruins, Hela's Folly, Tumble Arch Pass,
+Blizzard Rest, Falkreath Watchtower and Evergreen Grove. They follow the
+dungeon rules, on the real ground (Patrick, 27 December 2026, #9587):
+
+- A camp is active or resting as a dungeon is, and is one of its hold's
+  share of the 30. While it rests it is empty: nothing stands there and its
+  chests pay nothing.
+- About 120 m from an active camp the dungeon panel comes up by itself. The
+  tier is picked there, and Enter closes the panel: nobody is moved. Turn
+  back closes it too, and it comes up again only after going 200 m off and
+  coming back.
+- The easiest tier's enemies stand at an active camp before anybody picks.
+  Picking a higher tier brings more of them, and makes those already there
+  as tough as that tier. The tier can be raised only while nobody is in the
+  camp and no fight has begun.
+- A camp has no copies. Whoever comes while people are fighting is offered
+  the tier they fight at, and shares its loot. Whoever comes after it was
+  cleared finds it resting.
+- Somebody who walks past without a fight leaves the camp as it was.
+- Seven of them may be claimed once cleared (docs/systems/property.md,
+  "Dungeons and camps that may be claimed"). The panel says so, and a claimed
+  one stays empty.
+- Staff see the camps in Staff, Content, Dungeons with every other dungeon.
+  Inside counts everybody at the camp, the panel's distance and nearer.
+  Closing one empties it and takes the panel down for those who have it up.
+  Teleport puts staff on the nearest walk to the camp, just outside the
+  panel's distance.
+
+Its chests pay as the camp's tier does, the end chest once the boss is dead,
+and the bodies there hold a dungeon's loot. The list is
+game/data/dungeon-camps.json, and scripts/dev/Place-CampEnemies.py measures
+each spot on Skyrim's own ground. What Skyrim stood at the sixteen is out of
+the NPC catalogue. The server makes a camp's enemies once and keeps them, as
+it does a patrol's (`game/gamemode/dungeon-camps.ts`).
+
 ## Three tier 1 runs
 
 Tier 1 is for getting started. Each character gets three tier 1 runs,
@@ -278,24 +338,83 @@ whether your run there is still going, or that they are used. You can
 still go in. The runs are kept with the chests' record, so a restart does
 not give one back, and a deleted character's runs go with them.
 
+## By the roads
+
+Dungeons are not the only place somebody who is starting finds something.
+Forty-five containers near the roads and the cities hold a small find: a
+tier 1 chest's pile, 2 to 5 gold and 1 to 3 common things, and never
+nothing (Patrick, 6 December 2026). They are chests, strongboxes and
+knapsacks Skyrim itself stands outdoors, off the path and a little out of
+sight, in places where nobody hostile stands. A few have a Novice or an
+Apprentice lock. None is near an outdoor camp that has tiers.
+
+Each one pays every character once, and never again, so nobody farms them
+and nobody finds one emptied by somebody else. What you leave in it waits
+for you. Opening one uses none of your three tier 1 runs. What each
+character has found is kept with the chests' record, so a restart does not
+fill them again, and a deleted character's finds go with them.
+
+They are listed in `game/data/dungeon-tiers.json` under `roadside`.
+
 ## How many go in
 
 Each tier says how many it is meant for. Tier 3 is best with 2 to 4
-people. Tier 4 needs 3 or more people from your party going in together,
-and the panel says how many of you stand at the door. The leader's Enter
-takes in the members at the door who are ready, so on tier 4 it is refused,
-and says how many are going in, when fewer than 3 would go in together;
-somebody at the door who is not in your party does not count. This holds at every door into a tier 4 place. Decided by Patrick on 6
-December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
-recommends, and anybody may go in (Patrick, 7 December, #8107).
+people. Tier 4 needs 3 or more people from your party going in together, a
+Legend 4 or more, and the panel says how many of you stand at the door. The
+leader's Enter takes in the members at the door who are ready, so it is
+refused, and says how many are going in, when fewer than that would go in
+together; somebody at the door who is not in your party does not count. This
+holds at every door into such a place. Decided by Patrick on 6 December 2026,
+and the Legend's 4 on 27 December 2026. Tier 3 has no hard minimum: 2 to 4 is
+what it recommends, and anybody may go in (Patrick, 7 December, #8107).
+
+While enough people are fighting in there, 3 at tier 4 and 4 in a Legend,
+anybody may go in and join them, in their party or not, alone too, and the
+panel says so (Patrick, 27 December 2026, #9587). A leader who fell
+counts those of the party still inside. A Legend that has been cleared has
+nothing left to fight, so anybody walks in alone. No place gets harder or
+pays more for a bigger group (Patrick, 27 December 2026).
+
+## Places made for one person
+
+Three small dungeons of Whiterun hold are made for one person at tier 3
+(Patrick, 6 December 2026: a few special tier 3 dungeons for lone wolves,
+short and led by a quest): Broken Fang Cave, Brittleshin Pass and Serpent's
+Bluff Redoubt. Their other tiers are as anywhere.
+
+At tier 3 there you go in alone. The leader of a party goes in without it,
+and the door is shut to everybody else until you are out. If your connection
+goes while you are inside, the place is kept for you for five minutes. If you
+come back later than that, you are still where you were, and somebody else
+may be in there too.
+
+The three tell one story, in work Hulda of the Bannered Mare gives
+([Guild work](quests.md)). Anybody may go in without the work.
+
+## Places made for stealth
+
+A few dungeons are made for stealth and escape (Patrick, 6 December 2026):
+Pinewatch in Falkreath, Redoran's Retreat in Whiterun and Movarth's Lair in
+Hjaalmarch, at every tier they offer. The door panel says so.
+
+Most enemies there walk a round, from where they stood to where others
+stood, and wait a few seconds at each spot. The rest keep their ground, and
+so does a boss, who guards the end chest.
+
+An enemy fights you there, as anywhere, once it sees or hears you, and loses
+you after ten seconds without either. [Sight and
+hearing](../NPC-SERVER-ACTIVITY.md#sight-and-hearing) has the distances. One
+that has lost you goes back to its round. The end chest keeps to its own rule:
+from tier 2 up its boss has to be beaten first.
 
 ## How a place is found
 
 A place with a pick of tiers is heard of before it is found (#8113).
 Every Merchant's Guild trader's panel says what talk in the shop is of
-that day: one such place in the trader's own hold, or, in a hold with
-none, one of the two nearest its guild town (Raven Rock's traders, over
-the sea, tell of two on the mainland). Which one turns over each day, and
+that day: one such place that is active now, in the trader's own hold, or,
+in a hold with none, one of the two nearest its guild town. A dungeon that
+rests is not told of, since it is empty (Patrick's design, 6 December
+2026). Which one turns over each day, and
 the traders of one hold do not all tell the same thing. The chest that
 starts a tier 1 run holds a torn page of an expedition report naming a
 place that goes down to tier 3 or deeper, the nearest first, a different
@@ -314,6 +433,54 @@ points (Patrick, 7 December 2026). Decided by Patrick on 6 December 2026:
 places are found through the world, and the rumours are the guild
 traders'.
 
+Every hold's notice board has a paper, "Trouble in the hold". It names the
+places in that hold that are active now, where each one is and the tiers its
+door offers. It changes as places open and rest, and nobody pins it or takes
+it down. A place that rests, one staff shut down and a Legend that waits or
+was cleared are not on it. An [outdoor camp](#outdoor-camps) that is active is
+on it, and the traders tell of it too. Decided by Patrick on 27 December 2026:
+the traders and the boards both know.
+
+## Omens
+
+An omen changes a dungeon for a time (Patrick, 27 December 2026). There are
+three:
+
+- **Twice as many.** Every ordinary enemy that walks has a second one like it,
+  and all of them have 60% of their health.
+- **No light.** Every lamp and fire in it is out. A torch in the hand burns, and
+  a little of the rooms' own dimness stays, which no lamp makes.
+- **Two bosses.** The boss has a second one like it, and the end chest stays shut
+  until both are dead.
+
+Each Sunday at midnight, Mountain Standard Time, one active dungeon with nobody
+inside in each hold gets one of them, for the week. The hold's place of the week
+before is passed over when there is another. The three places made for stealth,
+the three made for one person and a Legend are never drawn. An outdoor camp
+has no omens, and neither has a place somebody claimed: one that is there when
+it is claimed ends at once.
+
+An admin puts any omen that fits on any dungeon, or takes one off, in the Esc
+menu under Staff, Content, Dungeons. It takes effect once nobody is inside. What
+staff put there stays until staff take it off, and the week's goes the next
+Sunday, once nobody is inside. The staff log has who did it.
+
+The end chest of a place with an omen holds a quarter more gold, never past the
+most its tier's chest may hold, and one more thing of its tier. The door's panel
+says what the omen is. Every guild trader of the hold talks of it, and it stands
+on the notice board's paper.
+
+Which omens fit is worked out from the place. Twice as many needs two enemies
+that walk in each tier, and at least as many of those as of the ones that lie in
+wait in a coffin or a wall, where a second has no room. Two bosses needs exactly
+one boss in each tier, and one that walks. A place with a pick of tiers that ends
+in a Legend has its omen in the lower tiers only. A place that is a Legend and
+nothing else takes No light, from staff. A dungeon an admin built has none.
+
+The second ones count with the rest: a tier is cleared when they are dead too,
+and their bodies hold what the others' do. The numbers are staff settings,
+"omens" in game/data/dungeon-tiers.json.
+
 ## What opens
 
 A container pays by the room it belongs to: the room of the person who
@@ -322,11 +489,11 @@ world. Kilkreath's end chest stands in Tamriel by the Ruins door, the way
 out of the Catacombs, and pays as the Catacombs, where its boss is: the
 place as Skyrim has it, tier 1, once each time it opens, whoever opens it
 (#8628, #8635). Like every tier 1 end chest it opens with no lockpick.
-Another chest of the same kind out in the world still pays nothing. A
-chest outdoors is one chest for every tier, so each of Kilkreath's tier
-copies has an end chest of its own instead, on the floor beside the
-pedestal at the end of its Catacombs, with its tier's lock, and it waits
-for Malkoran (`endChest` in the table).
+The chests of an [outdoor camp](#outdoor-camps) pay as the camp. Any other
+chest out in the world pays nothing, save the ones [by the roads](#by-the-roads). A chest outdoors is one chest for
+every tier, so each of Kilkreath's tier copies has an end chest of its own
+instead, on the floor beside the pedestal at the end of its Catacombs, with
+its tier's lock, and it waits for Malkoran (`endChest` in the table).
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
 safe, or a knapsack. An urn pays even where Skyrim left it empty, in
@@ -508,6 +675,15 @@ magicka, purple mountain flower for stamina, snowberries for fire and
 glowing mushroom for shock. Decided by Patrick on 26 October 2026
 (#3470).
 
+## Worn gear
+
+A weapon, armour or clothing found at tiers 1 to 3 is worn: between 30% and
+60% of its condition, in a chest, on a body or in a container by the roads.
+It says so on its name, in the list and in the pack, and whoever makes the kit
+for it can mend it ([Condition and repair](durability.md)). At tiers 4 and 5 it
+is as new, and a thing there is only one of is whole anywhere. Decided by
+Patrick on 27 December 2026.
+
 ## Champions of a tier 5 place
 
 A tier 5 place is cleared once (Patrick, 6 December 2026: "Once a tier 5
@@ -521,6 +697,10 @@ down, becomes its champion:
 
 - the title Champion of the place, for example Champion of Labyrinthian;
 - 1 renown, the reputation, for each tier 5 place they cleared.
+
+Bringing a faction's relic back to it gives renown too ([One of a
+kind](#one-of-a-kind)). Renown is counted from the titles and those deeds each
+time, never kept as a sum.
 
 Both are the character's. The look prompt and Near you on P show the
 titles and the renown under the name, to a stranger too: the name stays
@@ -674,14 +854,38 @@ it in the pile of whoever opens it first, with a line saying there is
 only one. The record keeps who that was, when, and in which room. A later
 clear of the same tier pays the end chest's ordinary pile only, and a
 restart does not change that. After that the item is like anything else
-in a pack: it can be traded, sold or kept. If the character who holds it
-is deleted it goes with them, and it is not made again.
+in a pack: it can be traded, sold or kept.
 
-- Wuuthrad, at Ysgramor's Tomb, tier 5
-- Morokei, the dragon priest's mask, at Labyrinthian, tier 5
+| Thing | Place, at tier 5 | The faction that wants it back |
+| --- | --- | --- |
+| Wuuthrad | Ysgramor's Tomb | the Companions |
+| Morokei, the dragon priest's mask | Labyrinthian | the College of Winterhold |
+| Harkon's Sword | Volkihar Ruins | the Volkihar Clan |
+| The Jagged Crown | Korvanjund | none |
+| Chillrend | Snow Veil Sanctum | the Thieves Guild |
 
-Nothing else in the world holds it, and no bench makes it. Decided by
-Patrick on 6 December 2026 (#8114).
+Nothing else in the world holds one, and no bench makes one. Decided by
+Patrick on 6 December 2026 (#8114), and the last three on 27 December 2026.
+None is stronger than what the best smiths here make. The Jagged Crown
+protects as 22, the same as a Stalhrim helmet, where Skyrim has 23.
+
+**When it lies in the chest.** Where the end chest's room has a boss, once
+that boss is beaten. Where no enemy there is marked as one, once the Legend is
+cleared, and until then the chest says something else is wedged in it. A
+chest that has already paid gets it as well, so nobody has to wait for the
+place to open again.
+
+**It goes home after 60 days.** When whoever carries it has not been in the
+world for 60 days, it leaves their pack and lies in its place's end chest
+again. The lore timeline says it is lost again, everybody in the world hears
+of it, and they are told the next time they come in. They keep their title.
+One that was put away in a chest stays there. If the character who carries it
+is deleted, it goes home at once.
+
+**Brought back to its faction.** Whoever takes one from the chest is told
+which faction would honour them for it. Trading it to somebody of that
+faction gives 2 renown, once each time the thing is found, and a line on the
+timeline. The faction can pay for it in the same trade.
 
 The Golden Claw is not one of a kind. Patrick made it a Merchant's Guild
 warrior quest on 10 December 2026: one claw per character, and others can
@@ -893,7 +1097,8 @@ perks' blows, and the mending is in `game/gamemode/werewolf-wounds.ts`.
 The roll, the rest, and the pay into the pack are in the server. The
 chest places are the interiors whose names match a dungeon, a cave,
 or a sewer in the population catalogue. A place the catalogue has not
-named does not pay a chest. A camp does not pay a chest.
+named does not pay a chest. Of the camps, only the
+[outdoor camps](#outdoor-camps) with tiers pay one.
 
 This reward service runs on both servers, Main and Dev. A living human must be within 400
 units. A chest's pile is saved in the private ledger, with what is left

@@ -101,6 +101,8 @@ yes('A2 at Aretino Residence her claim is refused, naming the one she holds and 
 w.say(YSOLDA, '/office hold steward windhelm');
 yes('B0 Ysolda holds Steward of Windhelm', P().isStewardOf(3000, 'windhelm'));
 w.activate(ARETINO.door, YSOLDA);
+yes('B1 nobody is near her, so nobody is offered', ((P().officeView(YSOLDA, 3000) || {}).door || {}).grant.length === 0);
+[BRENNA, ALDIS].forEach(function (a) { w.moveTo(a, WINDHELM, at(APART + 200, 40)); });
 const view = P().officeView(YSOLDA, 3000) || {};
 const grant = ((view.door || {}).grant || []).map(function (p) { return p.name; });
 yes('B1 at Aretino Residence the Office page offers Grant beside Brenna and Aldis, not beside her (' + grant.join(', ') + ')',
@@ -116,7 +118,8 @@ yes('B2 the deed is in Brenna\'s pack', deeds(BRENNA).length === 2 &&
 yes('B2 both are told', /You grant Aretino Residence to Brenna\. The deed is in their pack\./.test(last(YSOLDA)) &&
     w.heard(BRENNA).some(function (l) { return /^Ysolda grants you Aretino Residence\. The deed is in your pack\./.test(l); }));
 const after = P().officeView(YSOLDA, 3000) || {};
-yes('B3 a held building offers no Grant', !(after.door || {}).grant);
+yes('B3 the held one is on the list of the hold\'s places with its holder, to give or to take back (#9586)',
+    (after.buildings || []).some(function (b) { return b.id === ARETINO.building && b.by === 'Brenna' && b.give && b.take && !b.free; }));
 
 // ---------------------------------------------- C. the grant is not hers --
 w.activate(BELYN.door, BRENNA);
@@ -134,11 +137,14 @@ yes('D1 Aldis is no steward, and her grant is refused (' + last(ALDIS) + ')',
     /Only the Steward of Windhelm or its Jarl/.test(last(ALDIS)) && (P().holderOf(ATHERON.building) || {}).by === 1000);
 w.activate(BELYN.door, YSOLDA);
 w.say(YSOLDA, '/office grant 1000');
-yes('D2 a building somebody holds is not granted (' + last(YSOLDA) + ')',
-    /Belyn Hlaalu's House is held by Aldis\. End that claim first to grant it\./.test(last(YSOLDA)) &&
-    (P().holderOf(BELYN.building) || {}).by === 1001);
+yes('D2 a building somebody holds is given to somebody else in one step (#9586) (' + last(YSOLDA) + ')',
+    /You grant Belyn Hlaalu's House to Brenna\. Aldis no longer holds it\./.test(last(YSOLDA)) &&
+    (P().holderOf(BELYN.building) || {}).by === 1000);
+yes('D2 and Aldis is told', w.heard(ALDIS).some(function (l) { return /ends your claim on Belyn Hlaalu's House/.test(l); }));
+w.say(YSOLDA, '/office grant 1001');
+yes('D2 and given back (' + last(YSOLDA) + ')', (P().holderOf(BELYN.building) || {}).by === 1001);
 w.say(YSOLDA, '/office grant 3000');
-yes('D3 nor does a steward grant to herself (' + last(YSOLDA) + ')', /Pick somebody in the world/.test(last(YSOLDA)));
+yes('D3 a steward grants nothing to herself (' + last(YSOLDA) + ')', /Pick somebody near you/.test(last(YSOLDA)));
 
 // ------------------------------------------------------- F. farm plots --
 const CARROT = "1503ff:JK's Whiterun's Outskirts.esp";
@@ -249,13 +255,12 @@ for (const actor of [otherSteward, jarl]) {
   yes('another office sees no Claim action at the Solitude gate', world.row(actor).thornswoodDoorLine.x === '');
   world.say(actor, '/claim');
   yes('another office cannot claim the Solitude gate', !CityProperty.holderOf(entrance));
+  world.say(actor, '/office grant 1000');
+  yes('nor give it to somebody', !CityProperty.holderOf(entrance));
   if (CityProperty.holderOf(entrance)) CityProperty.unclaimFor(world.row(actor).profileId, 'property');
 }
 world.activate(inside, steward);
 yes('the local steward gets Claim from the inside', world.row(steward).thornswoodDoorLine.x === 'claim');
-yes('there is no direct grant on the Office page', !CityProperty.officeView(steward, 2000).door.grant);
-world.say(steward, '/office grant 1000');
-yes('an unclaimed entrance cannot be granted in place of claiming it', !CityProperty.holderOf(entrance));
 world.say(steward, '/claim');
 yes('the local steward claims the gate', CityProperty.holderOf(entrance)?.by === 2000);
 world.activate(doors(sites[4][2])[0], steward);
@@ -263,7 +268,7 @@ world.say(steward, '/claim');
 yes('the local steward can also claim the city’s other entrance', CityProperty.holderOf(sites[4][0])?.by === 2000);
 
 const pack = world.row(steward).inventory.entries;
-const deedIndex = pack.findIndex(e => e.baseId === deed && e.name && e.name.includes(CityProperty.nameOf(entrance)));
+const deedIndex = pack.findIndex(e => e.baseId === deed && e.name && /^Deed to A gate, site [0-9A-F]+, Solitude \(deed 1\)$/.test(e.name));
 yes('the entrance has a numbered deed', deedIndex >= 0);
 if (deedIndex >= 0) {
   const [entry] = pack.splice(deedIndex, 1);

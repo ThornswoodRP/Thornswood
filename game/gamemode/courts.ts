@@ -494,7 +494,24 @@ function thornswoodCourts(env) {
     return { saved: !edit(change), counts: counts };
   }
 
-  return { provider: provider, rate: rate, onShift: onShift, limits: limits, setLimits: setLimits, tick: tick, release: release };
+  /* A staff rename (#10894): a seat or a Thaneship they hold carries their new name (property.ts, A STAFF RENAME). */
+  function renamed(pid, name) {
+    var counts = { seats: 0 }, p = Number(pid) || 0, n = String(name || '');
+    if (error) { return { saved: false, counts: counts }; }
+    var change = function (next) {
+      counts = { seats: 0 };
+      Object.keys(next.holds).forEach(function (h) {
+        var row = next.holds[h];
+        Object.keys(row.titles).forEach(function (t) { if (row.titles[t].pid === p && row.titles[t].name !== n) { row.titles[t].name = n; counts.seats++; } });
+        row.thanes.forEach(function (t) { if (t.pid === p && t.name !== n) { t.name = n; counts.seats++; } });
+      });
+    };
+    change(copy(book));
+    if (!(p > 0) || !n || !counts.seats) { return { saved: true, counts: counts }; }
+    return { saved: !edit(change), counts: counts };
+  }
+
+  return { provider: provider, rate: rate, onShift: onShift, limits: limits, setLimits: setLimits, tick: tick, release: release, renamed: renamed };
 }
 /* COURTS-END */
 
@@ -541,5 +558,6 @@ function thornswoodCourts(env) {
     });
   }, 5000);
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('courts', api.release); }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).courts = api.renamed;
 })();
 

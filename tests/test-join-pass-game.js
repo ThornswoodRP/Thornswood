@@ -61,7 +61,7 @@ function door(doc) {
 }
 
 function rig(settings) {
-  const r = { told: [], logged: [], kicked: [], timers: [], online: [] };
+  const r = { told: [], logged: [], kicked: [], timers: [], online: [], packets: [], guid: 'connection' };
   const box = {
     // This harness isolates login proof from the separately tested durable
     // staff authority. #4488's real staff+login tests cover unavailable books.
@@ -73,6 +73,9 @@ function rig(settings) {
     setInterval: function (fn) { r.interval = fn; return 1; },
     clearInterval: function () { },
     mp: standInEngine({
+      isConnected: () => true,
+      getUserGuid: user => r.guid + '-' + user,
+      sendCustomPacket: (user, data) => { r.packets.push([user, JSON.parse(data)]); },
       getServerSettings: function () { return Object.assign({ privDir: PRIV }, settings); },
       getUserByActor: function (actorId) { return actorId === 0xff000a01 ? 7 : (actorId === 0xff000a02 ? 8 : -1); },
       get: function (id, what) {
@@ -473,7 +476,7 @@ door(null);
 // The fork's offline login (skymp5-server, thornswoodLogin.ts) asks
 // mp.onThornswoodLogin: at the login with no proof, and again with the pass and
 // the mac the client made over this connection's nonce, under the pass's own
-// key. Watched only: the login is handed over as asked and the proof is logged.
+// key. The hook must wait before handing over the pass's own profile (#4122).
 {
   door({ site: 'https://thornswood.net/dev', key: 'door-key', passKey: KEY });
   const r = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
@@ -490,13 +493,13 @@ door(null);
   const now = Date.now();
   const p = mint({ p: 700, s: 'dev', i: now, x: now + 600000 });
 
-  yes('at the login, with no proof, the profile asked for is handed over (watching)',
-      hook({ userId: 7, profileId: 700, nonce: N1, proof: null }) === 700);
+  yes('there is no handover while the login waits for its proof',
+      hook({ userId: 7, profileId: 700, nonce: N1, proof: null }) === -1);
   yes('and the log says it was challenged', r.logged.some(function (s) { return /login of profile 700 on user 7 challenged/.test(s); }));
 
   const good = { userId: 7, profileId: 700, nonce: N1, proof: { pass: p, mac: macOf(ownKey(p), N1) } };
-  yes('a good proof waits for nothing more: the character was handed over at the login', hook(good) === -1);
-  yes('and is logged as good', r.logged.some(function (s) { return /login proof from profile 700 on user 7: good \(watching/.test(s); }));
+  yes('a good proof returns its character once', hook(good) === 700 && hook(good) === -1);
+  yes('and is logged as good', r.logged.some(function (s) { return /login proof from profile 700 on user 7: good/.test(s); }));
   yes('loginProof says good, for the pass\'s profile', r.jp.loginProof(good, now).ok === true && r.jp.loginProof(good, now).p === 700);
 
   const replay = { userId: 8, profileId: 700, nonce: N2, proof: good.proof };
@@ -512,7 +515,136 @@ door(null);
   const theirs = { userId: 7, profileId: 816507994, nonce: N1, proof: { pass: p, mac: macOf(ownKey(p), N1) } };
   const v = r.jp.loginProof(theirs, now);
   yes('a good proof for another profile than the one asked for names the pass\'s profile', v.ok === true && v.p === 700 && /logged in as 816507994/.test(v.why));
-  yes('nothing is refused and nobody is kicked while watching', hook(theirs) === -1 && r.kicked.length === 0);
+  const begin = (rig, e) => rig.box.mp.onThornswoodLogin({ ...e, proof: null });
+  const answer = (rig, e) => rig.box.mp.onThornswoodLogin(e);
+  const admitted = [];
+  r.box.__thornswoodStaff.restraintAdmission = id => { admitted.push(id); return id === 700; };
+  yes('staff admission uses only the profile from the pass', begin(r, theirs) === -1 &&
+      !admitted.length && answer(r, theirs) === 700 && admitted.join() === '700');
+  yes('admission did not claim the relay pass or a seat', !r.jp.shown(700, now) &&
+      Object.keys(r.box.__thornswoodPassSeen.used).length === 0);
+  yes('the relay can still deliver that pass for this game', r.jp.take(700, p, now).ok);
+
+  const waiting = rig({ thornswoodServer: 'dev' });
+  const refused = { ...good, proof: replay.proof, nonce: N2 };
+  yes('a missing setting still requires the proof', begin(waiting, refused) === -1);
+  yes('an answer for the wrong challenge refuses the login', answer(waiting, refused) === 0);
+  yes('the engine owns the immediate refusal, with no message to a claimed profile',
+      waiting.packets.length === 0 && waiting.told.length === 0);
+  waiting.sweep(Date.now() + 6000);
+  yes('a refused client that stayed connected is ended before a character exists', waiting.kicked.join() === '7');
+
+  const absent = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  const start = Date.now();
+  begin(absent, good);
+  absent.sweep(start + 14000);
+  yes('a slow answer has time for the launcher to return', !absent.packets.length && !absent.kicked.length);
+  absent.sweep(start + absent.jp.grace + 1000);
+  yes('no answer tells just that connection why it cannot play',
+      JSON.stringify(absent.packets) === JSON.stringify([[7, { customPacketType: 'thornswoodLoginRefused' }]]) &&
+      !absent.kicked.length && !absent.told.length);
+  yes('an answer after the refusal cannot start a game', answer(absent, good) === -1);
+  absent.sweep(start + absent.jp.grace + 7000);
+  absent.sweep(start + absent.jp.grace + 14000);
+  yes('one notice, then one disconnect even with no online character',
+      absent.packets.length === 1 && absent.kicked.join() === '7');
+
+  const late = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  begin(late, good);
+  late.box.Date = { now: () => Date.now() + late.jp.grace + 10 };
+  yes('the clock also closes the gap between the deadline and the next sweep', answer(late, good) === 0);
+
+  const replaced = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  begin(replaced, refused);
+  answer(replaced, refused);
+  replaced.guid = 'replacement';
+  replaced.sweep(Date.now() + 7000);
+  yes('a reused connection number never gets the earlier kick', !replaced.kicked.length && !replaced.packets.length);
+  begin(replaced, good);
+  replaced.guid = 'different-before-proof';
+  yes('a good answer cannot transfer to another connection', answer(replaced, good) <= 0);
+  begin(replaced, good);
+  const fresh = { ...good, nonce: N2, proof: { pass: p, mac: macOf(ownKey(p), N2) } };
+  begin(replaced, fresh);
+  yes('a late answer cannot consume a subsequent challenge on the same slot',
+      answer(replaced, good) === -1 && answer(replaced, fresh) === 700);
+  replaced.sweep(Date.now() + 200000);
+  yes('after admission no challenge timeout remains', !replaced.packets.length && !replaced.kicked.length);
+
+  const reload = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  begin(reload, good);
+  vm.runInContext(src.slice(a, b), reload.box);
+  yes('an outstanding challenge survives a gamemode reload', answer(reload, good) === 700);
+  const rehearsal = rig({ thornswoodServer: 'dev', thornswoodRequirePass: false });
+  yes('the isolated bot copy can admit immediately when explicitly configured',
+      begin(rehearsal, good) === 700 && answer(rehearsal, good) === -1);
+  rehearsal.box.__thornswoodStaff = null;
+  yes('the rehearsal still needs staff authority', begin(rehearsal, good) === 0);
+  const broken = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  broken.box.__thornswoodStaff = null;
+  yes('no restraint authority fails closed for a good proof',
+      begin(broken, good) === -1 && answer(broken, good) === 0);
+  const unreliable = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  unreliable.box.__thornswoodStaff.restraintAdmission = () => { throw new Error('unavailable'); };
+  let failedClosed = false;
+  try { failedClosed = begin(unreliable, good) === -1 && answer(unreliable, good) === 0; }
+  catch (err) { failedClosed = false; }
+  yes('a failed restraint check still returns the refusal to the engine', failedClosed);
+  let kicks = 0;
+  unreliable.box.mp.kick = () => { if (++kicks === 1) throw new Error('disconnected during sweep'); };
+  unreliable.sweep(Date.now() + 6000);
+  unreliable.sweep(Date.now() + 12000);
+  unreliable.sweep(Date.now() + 18000);
+  yes('a failed disconnect retries once the engine is available and then stops', kicks === 2);
+  const renewal = mint({ p: 700, s: 'dev', i: now, x: now + 600000, k: 1 });
+  const keepOnly = { ...good, proof: { pass: renewal, mac: macOf(ownKey(renewal), N1) } };
+  const newGame = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  yes('a pass limited to keeping a running game cannot admit a new game',
+      begin(newGame, keepOnly) === -1 && answer(newGame, keepOnly) === 0);
+  const invalid = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  for (const item of [old, forged, mint({ p: 700, s: 'main', i: now, x: now + 600000 })]) {
+    const e = { ...good, proof: { pass: item, mac: macOf(ownKey(item), N1) } };
+    yes('a refused pass never gives out a profile', begin(invalid, e) === -1 && answer(invalid, e) === 0);
+  }
+  // Run the pinned engine's two calls into the real hook as well. Some
+  // hosted checks lay down only the gamemode and skip the engine checkout.
+  const engine = path.join(ROOT, 'engine', 'skymp', 'skymp5-server', 'ts', 'systems', 'thornswoodLogin.ts');
+  if (!fs.existsSync(engine)) {
+    console.log('SKIP  the pinned engine login is not checked out here');
+  } else {
+    const source = fs.readFileSync(engine, 'utf8').replace(/^export /gm, '');
+    const js = require('node:module').stripTypeScriptTypes(source, { mode: 'transform' });
+    const Login = vm.runInNewContext(js + '\nThornswoodLogin', {}, { filename: engine });
+    const game = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+    const handed = [];
+    const mp = game.box.mp;
+    const nonces = [N1, N2, 'no-answer'];
+    const login = new Login(mp, () => mp.onThornswoodLogin,
+      (u, pid) => handed.push([u, pid]), () => {}, () => nonces.shift());
+    yes('the engine sends the challenge without spawning the requested profile',
+        login.login(7, 701) && game.packets[0][1].n === N1 && !handed.length);
+    login.proof(7, good.proof);
+    login.proof(7, good.proof);
+    yes('the engine spawns only the signed profile, exactly once',
+        JSON.stringify(handed) === '[[7,700]]');
+    login.disconnect(7);
+    game.guid = 'next-connection';
+    login.login(7, 701);
+    login.proof(7, good.proof);
+    login.proof(7, fresh.proof);
+    const refusals = () => game.packets.filter(x => x[1].customPacketType === 'thornswoodLoginRefused');
+    yes('a refused connection gets one refusal and no character',
+        handed.length === 1 && refusals().length === 1 && refusals()[0][0] === 7);
+    login.disconnect(7);
+    game.guid = 'new-occupant';
+    login.login(7, 700);
+    game.sweep(Date.now() + 10000);
+    yes('the old refusal cannot end a new login on the same slot', !game.kicked.length);
+    game.sweep(Date.now() + game.jp.grace + 1000);
+    game.sweep(Date.now() + game.jp.grace + 7000);
+    yes('the engine and gamemode together expire an unanswered login before spawn',
+        handed.length === 1 && refusals().length === 2 && game.kicked.join() === '7');
+  }
   yes('neither the pass nor the key is ever written to the log',
       !r.logged.some(function (s) { return s.indexOf('jp1.') >= 0 || s.indexOf(ownKey(p)) >= 0; }));
 }

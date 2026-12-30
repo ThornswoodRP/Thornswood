@@ -34,7 +34,7 @@ addon: 5,038 actors made with the plugin at the end of the load order, none
 of them a cut one, against 11,273 without it and without the cut list). The
 plugin is the servers' last plugin and ships from this repository like the
 content plugin (#2486), so the gamemode no longer hands the server a cut list
-of its own (`tests/test-2468-last-plugin.js` holds the two together). The
+of its own (`game/tests/test-2468-last-plugin.js` holds the two together). The
 native acceptance run with the plugin and no list, 13 Oct: all 5,072 kept
 identities loaded and controlled before and after a gamemode reload, none of
 the 9,596 cut ones, peak 1,477 MiB.
@@ -295,7 +295,8 @@ shoots: `mp.serverNpcShoot` draws the bow, holds it for a moment and lets the
 arrow go, and answers how long that takes. Out of range or out of sight it
 walks up as any fighter does. Within reach of a blow it puts the bow away for
 the best melee weapon it carries (`spareBlade`, `mp.serverNpcSwapWeapon`), or
-strikes with the bow when it has none. It takes the bow again once its target
+shoots on when it has none: a bow strikes for next to nothing, and Falmer,
+draugr and skeletons have no blow with one at all. It takes the bow again once its target
 is further off than it could run while the bow comes out (1.5 seconds), or
 stands where it has no way to them, and when the fight is over.
 

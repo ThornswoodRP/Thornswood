@@ -165,6 +165,10 @@ const ENGINE = {
   playNpcIdle: nothing,
   prepareNpcLoad: none,
   serverNpcAttack: no,
+  // An enemy's spells, and a mage's short freeze (#10536).
+  getServerNpcSpells: empty,
+  serverNpcCast: none,
+  freezeActor: no,
   // ThornswoodRP/skymp (Thornswood #10192): 0, no shot.
   serverNpcShoot: function () { return 0; },
   serverNpcSwapWeapon: no,

@@ -26,6 +26,7 @@
 */
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SELF = path.relative(ROOT, __filename).split(path.sep).join('/');
@@ -35,21 +36,8 @@ function yes(what, ok) {
   if (ok) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); }
 }
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'engine', 'bin', 'obj', 'dist']);
+const SKIP = /(^|\/)(engine|bin|obj|dist)\//;
 const TEXT = /\.(ps1|psm1|psd1|js|mjs|cjs|ts|cs|md|json|py|yml|yaml|txt|axaml|xaml|html|css)$/i;
-
-function walk(dir, out) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.isSymbolicLink()) continue;
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) {
-      if (!SKIP_DIRS.has(e.name)) walk(full, out);
-    } else if (e.isFile() && TEXT.test(e.name)) {
-      out.push(full);
-    }
-  }
-  return out;
-}
 
 // ombo2a's folders, as Vortex named them: collection_<slug>_<revision>_<when>.
 // The revision 2 one is in scripts/mods/LoadOrder.ps1, the revision 5 one in
@@ -66,16 +54,17 @@ const OMBO_REV5 = [
   /plugin order from revision 5/i
 ];
 
-const files = walk(ROOT, []);
+// The files git tracks: a walk went into temp, where other harnesses make and
+// remove scratch (#11163).
+const files = execFileSync('git', ['-C', ROOT, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  .split('\0').filter((f) => TEXT.test(f) && !SKIP.test(f));
 yes('the repository has text files to read (' + files.length + ')', files.length > 100);
 
 const swapped = [];
 const unnamed = [];
-for (const full of files) {
-  const rel = path.relative(ROOT, full).split(path.sep).join('/');
+for (const rel of files) {
   if (rel === SELF) continue;
-  let text;
-  try { text = fs.readFileSync(full, 'utf8'); } catch (e) { continue; }
+  const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   if (text.indexOf('7essxf') < 0 && !REV5.test(text)) continue;
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {

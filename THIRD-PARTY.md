@@ -466,10 +466,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `9fdef461` (in full, `9fdef461ece5326c4c08e7d65a7c0a64c0ddec40`). That
+commit `325ccba2` (in full, `325ccba2a6043e0ac52afa42a7329d884f9642c5`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...9fdef461.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...325ccba2.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -748,7 +748,7 @@ at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
 67 files, 8,681,151 bytes, from commit
-`9fdef461`, the commit the client record names.
+`325ccba2`, the commit the client record names.
 Its build.js is 2,449,706
 bytes, sha256
 `4da90ec689e008613cbf6822404ab44d10d76fca4acabdb30843f32058453c2c`, and every
@@ -1638,16 +1638,16 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `9fdef461ece5326c4c08e7d65a7c0a64c0ddec40` on the public fork. The
+  name `325ccba2a6043e0ac52afa42a7329d884f9642c5` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...9fdef461. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...325ccba2. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `afcf43cf8b6557cdbf41e49abd6a530672f031593f22439d46c64ddc084819a9`, built
-  2026-12-29T06:46:52Z. This is the recorded next release, not a deployment
-  claim. Main remains on `fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08` until this goes
+  is `00ee7732060f64d796acda5e4f5f84e7e90b8cf16b34ee924d1609fb055b60f9`, built
+  2026-12-30T09:20:34Z. This is the recorded next release, not a deployment
+  claim. Main remains on `cbaf91b290b535a5d9733f2c6ac0538c531e1941` until this goes
   out.
   <!-- /engine-pin:servers -->
   It goes to the dev server (Publish-Server -Channel dev) and to the dev
@@ -1724,11 +1724,11 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/9fdef461ece5326c4c08e7d65a7c0a64c0ddec40
+https://github.com/ThornswoodRP/skymp/tree/325ccba2a6043e0ac52afa42a7329d884f9642c5
 
 For the engine Main runs until then:
 
-https://github.com/ThornswoodRP/skymp/tree/fea6ecdcf8768dfca7f6bd6aa5ae4eece46f7e08
+https://github.com/ThornswoodRP/skymp/tree/cbaf91b290b535a5d9733f2c6ac0538c531e1941
 <!-- /engine-pin:source -->
 
 It is on the branch `thornswood/engine-changes`, it is public, and the branch
@@ -2475,4 +2475,4 @@ litigation is filed.
 
 ## Pion native Windows relay, operator-only
 
-The operator-only Windows relay builds official Pion TURN v5.1.3 (MIT), source `f00fda475f1eb3eaa20daac3cd1c0f6a101b9db8`, with the SHA256-pinned official Go toolchain. Supplier source/module checksum pins are in `records/turn/pion-windows.json`; the transitive modules and their checksum-database hashes are locked in `tools/turn-relay/go.mod` and `go.sum`. Pion modules use MIT licences; Go and golang.org/x modules use BSD-3-Clause. Source/module licence files remain in the retained module cache and must accompany any separate redistribution. This package is not a launcher, mod or game dependency and contains no coturn/OpenSSL/DB/admin runtime. See [Windows TURN operations](docs/WINDOWS-TURN.md) for the narrowly permitted network mode and measured capacity/acceptance limits.
+The operator-only Windows relay builds official Pion TURN v5.1.5 (MIT), source `be6a4fb7f9a29849108738bfb3fb8ee03873060d`, with the SHA256-pinned official Go toolchain. Supplier source/module checksum pins are in `records/turn/pion-windows.json`; the transitive modules and their checksum-database hashes are locked in `tools/turn-relay/go.mod` and `go.sum`. Pion modules use MIT licences; Go and golang.org/x modules use BSD-3-Clause. Source/module licence files remain in the retained module cache and must accompany any separate redistribution. This package is not a launcher, mod or game dependency and contains no coturn/OpenSSL/DB/admin runtime. See [Windows TURN operations](docs/WINDOWS-TURN.md) for the narrowly permitted network mode and measured capacity/acceptance limits.

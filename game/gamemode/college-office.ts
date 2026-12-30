@@ -102,30 +102,40 @@ function thornswoodCollegeOffice(env) {
   }
 
   // ------------------------------------------------------- the Archmage's --
+  /* Why nobody more can join, or ''. */
+  function full() {
+    return Object.keys(book.members).length >= MAX_MEMBERS ? 'The College has ' + MAX_MEMBERS + ' members, the most it can.' : '';
+  }
   function invite(pid, who) {
     var them = env.online().filter(function (o) { return o.pid === pid; })[0];
     if (!them || !env.beside(who.actorId, them.actor)) { return 'Stand beside them.'; }
     if (inBook(pid)) { return 'They are a member already.'; }
-    if (Object.keys(book.members).length >= MAX_MEMBERS) { return 'The College has ' + MAX_MEMBERS + ' members, the most it can.'; }
+    if (full()) { return full(); }
     return env.offer(who.actorId, them.actor) || 'Asked.';
   }
   /* Yes on the prompt. from is who asked. Answers { ok, text }. */
   function accept(pid, from, name) {
     if (!isArchmage(from)) { return { ok: false, text: 'They do not hold the College now.' }; }
     if (inBook(pid)) { return { ok: false, text: 'You are a member already.' }; }
+    // Asked again: several invites can stand while one place is left.
+    if (full()) { return { ok: false, text: full() }; }
     var no = edit(function (next) { next.members[pid] = { name: name, at: env.now() }; });
     if (no) { return { ok: false, text: no }; }
     env.refresh(KEY);
     return { ok: true, text: 'You are a member of the College. Its halls open to you while the Archmage holds them.' };
   }
-  function remove(pid) {
-    if (!inBook(pid)) { return 'They are not a member.'; }
-    var name = book.members[pid].name;
+  /* A member off the list, who is told so. Answers what went wrong, or ''. */
+  function takeOff(pid) {
     var no = edit(function (next) { drop(next, pid); });
     if (no) { return no; }
     env.tell(pid, 'You are no longer a member of the College.');
     env.show(pid);
-    return name + ' is no longer a member.';
+    return '';
+  }
+  function remove(pid) {
+    if (!inBook(pid)) { return 'They are not a member.'; }
+    var name = book.members[pid].name;
+    return takeOff(pid) || name + ' is no longer a member.';
   }
   function wizard(school, pid) {
     if (SCHOOLS.indexOf(school) < 0) { return 'That is not a school.'; }
@@ -188,7 +198,7 @@ function thornswoodCollegeOffice(env) {
       var known = ['invite', 'remove', 'wizard', 'unwizard', 'leave'];
       if (known.indexOf(verb) < 0) { return undefined; }
       if (error) { return error; }
-      if (verb === 'leave') { return inBook(who.pid) ? remove(who.pid) && '' : 'You are not a member.'; }
+      if (verb === 'leave') { return inBook(who.pid) ? takeOff(who.pid) : 'You are not a member.'; }
       if (!isArchmage(who.pid)) { return 'Only the Archmage does that.'; }
       if (verb === 'invite') { return invite(Number(args[0]) || 0, who); }
       if (verb === 'remove') { return remove(Number(args[0]) || 0); }
@@ -205,7 +215,17 @@ function thornswoodCollegeOffice(env) {
     return { saved: !edit(function (next) { gone.forEach(function (p) { drop(next, Number(p)); }); }), counts: { members: gone.length } };
   }
 
-  return { KEY: KEY, provider: provider, isMember: inBook, isArchmage: isArchmage, opens: opens, accept: accept, release: release };
+  /* A staff rename (#10894): their place in the College carries their new name (property.ts, A STAFF RENAME). */
+  function renamed(pid, name) {
+    var p = String(Number(pid) || ''), n = String(name || '');
+    if (error) { return { saved: false, counts: { members: 0 } }; }
+    if (!n || !Object.prototype.hasOwnProperty.call(book.members, p) || book.members[p].name === n) { return { saved: true, counts: { members: 0 } }; }
+    var no = edit(function (next) { next.members[p].name = n; });
+    if (!no) { env.refresh(KEY); }
+    return { saved: !no, counts: { members: 1 } };
+  }
+
+  return { KEY: KEY, provider: provider, isMember: inBook, isArchmage: isArchmage, opens: opens, accept: accept, release: release, renamed: renamed };
 }
 /* COLLEGE-OFFICE-END */
 
@@ -247,4 +267,5 @@ function thornswoodCollegeOffice(env) {
   };
   office.provide('college', api.provider);
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('college', api.release); }
+  (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).college = api.renamed;
 })();

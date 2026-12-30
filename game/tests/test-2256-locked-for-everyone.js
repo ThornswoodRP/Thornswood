@@ -122,6 +122,7 @@ const CAROL = { a: 0xff000404, pid: 404, name: 'Carol' };   // a cook
 const PEOPLE = [ALICE, BOB, CAROL];
 
 const refs = {};
+[DOOR_OUT, DOOR_IN, SHOP_DOOR].forEach(function (d) { refs[idOf(d)] = { worldOrCellDesc: TUNDRA, isOpen: false }; });
 refs[FORGE_REF] = { baseDesc: FORGE_BASE, worldOrCellDesc: TUNDRA, pos: [1000, 1000, 0] };
 refs[BLOCK_REF] = { baseDesc: BLOCK_BASE, worldOrCellDesc: TUNDRA, pos: [1100, 1000, 0] };
 PEOPLE.forEach(function (p) {
@@ -167,6 +168,7 @@ const box = {
   guard: function (n, f) { return f; },
   setInterval: function () { return 1; }, clearInterval: function () { },
   log: function () { },
+  __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
   __thornswoodCharacter: {
     stateOf: function (actorId) { return { prof: actorId === ALICE.a ? 'smith' : 'cook' }; },
     writeState: function () { }

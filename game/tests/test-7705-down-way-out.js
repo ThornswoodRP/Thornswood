@@ -168,6 +168,17 @@ function rig(opts) {
                 }];
   new Function(names.join(','), HURT_SRC).apply(null, vals);
   if (opts.cheatDeath) { G.__thornswoodPerks = { cheatDeath: opts.cheatDeath }; }
+  // Names as social.ts gives them (#7476): a friend by name, anybody else
+  // Stranger. opts.friends lists [viewer, other] pairs who know each other.
+  const NAMES = {};
+  NAMES[ME] = 'Onund'; NAMES[HELPER] = 'Brynja';
+  G.__thornswoodSocial = {
+    nameOfPerson: function (id) { return NAMES[id] || ''; },
+    nameSeenBy: function (viewer, other) {
+      if (viewer === other) { return NAMES[other]; }
+      return (opts.friends || []).some(function (f) { return f[0] === viewer && f[1] === other; }) ? NAMES[other] : 'Stranger';
+    }
+  };
   // The healing spells, the way the progression block names them.
   const H = G.__thornswoodHurt;
   const healingName = H && H.HEALING ? Object.keys(H.HEALING).filter(function (k) { return !H.HEALING[k].self; })[0] : '';
@@ -217,10 +228,39 @@ if (HURT_SRC && DYING_SRC) {
     yes('H1 ...their machine is told they are up', r.downProp(ME).down === false);
     yes('H1 ...their own panel is shut', !!r.treatView(ME) && r.treatView(ME).close === true);
     yes('H1 ...and they are told who helped', /helps you back to your feet/.test(t.them));
+    yes('N1 the panel on a stranger is titled Stranger, not their name', theirs.who === 'Stranger');
+    yes('N1 ...the helper reads Stranger in their own line', t.line === 'You help Stranger back to their feet.');
+    yes('N1 ...and the one helped up reads Stranger for the helper', t.them === 'Stranger helps you back to your feet.');
     yes('H1 the cut is still open: a hand up does not treat it', r.rec(ME).wounds.some(function (w) { return w.k === 'cut' && w.bleed; }));
     const up = r.H.viewFor(HELPER, ME, '');
     yes('H2 on somebody up, Help them up is not on the panel', !up.rows.some(function (x) { return x.id === 'up'; }));
     yes('H3 nobody gets themselves up with a hand', r.H.treat(ME, ME, 'up').ok === false);
+  }
+
+  // Friends read each other's names on the panel and in both lines (#7476).
+  {
+    const r = rig({ friends: [[ME, HELPER], [HELPER, ME]] });
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    r.pack[HELPER] = {};
+    r.hitToNothing(ME, WOLF);
+    const theirs = r.H.viewFor(HELPER, ME, '');
+    const t = r.H.treat(HELPER, ME, 'up');
+    yes('N2 a friend\'s panel is titled with their name', theirs.who === 'Onund');
+    yes('N2 ...the helper reads the friend\'s name', t.line === 'You help Onund back to their feet.');
+    yes('N2 ...and the friend reads the helper\'s name', t.them === 'Brynja helps you back to your feet.');
+  }
+
+  // Only one knows the other: each line is as its own reader knows the other.
+  {
+    const r = rig({ friends: [[HELPER, ME]] });
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    r.pack[HELPER] = {};
+    r.hitToNothing(ME, WOLF);
+    const t = r.H.treat(HELPER, ME, 'up');
+    yes('N3 the helper who knows them reads their name', t.line === 'You help Onund back to their feet.');
+    yes('N3 ...and the one helped, who does not, reads Stranger', t.them === 'Stranger helps you back to your feet.');
   }
 
   // A hand up is within reach only.

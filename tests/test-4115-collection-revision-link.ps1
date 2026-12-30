@@ -15,7 +15,7 @@
 
   What it checks:
     - Checks.CollectionRevisionUrl makes .../collections/<slug>/revisions/<N>
-      from the configured address and the feed's revision, and leaves the
+      from the configured address and the server's revision, and leaves the
       address as it is with no revision or no collection in it (built the
       way the project builds, with the .NET 10 SDK, and run, on any system);
     - no button, card or box in the launcher opens cfg.CollectionUrl as it
@@ -27,19 +27,15 @@
     - the update log and Play's own refusal say which case holds updates;
     - the join guide says to install the revision the launcher opens (the
       installer's READ ME FIRST.txt said it until #4824);
-    - the site's News page links the feed's revision for the Downloads page
-      (#5187: the site writes it from the feed itself), the
-      site's public answer carries the number, and the Downloads button,
+    - the site's public answer and Downloads share Main's collection
+      link and revision (#7877), and the Downloads button,
       join.md and help.md name it, help.md with a section for a copy ahead.
 
   Prints PASS or FAIL per check and exits 1 when any check fails.
 #>
-param([string]$Scratch)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Launcher-Csc.ps1')
 $repo = Split-Path -Parent $PSScriptRoot
-# The site is server.js over its modules in site\lib since #5357.
-. (Join-Path $PSScriptRoot 'SiteFiles.ps1')
 $app = Join-Path $repo 'launcher\app'
 function Src([string]$name) { [IO.File]::ReadAllText((Join-Path $app $name)).Replace("`r", '') }
 
@@ -125,44 +121,18 @@ $joinFirst = [IO.File]::ReadAllText((Join-Path $repo 'site\data\site\join.md')) 
 Yes 'the join guide says to install the revision the launcher opens, not a newer one' ($joinFirst.Contains('opens the revision of the collection the server was built against') -and $joinFirst.Contains('not a newer one Nexus may show first'))
 
 # ---- the site ---------------------------------------------------------------
-# The site still takes the collection's address for its News page from the
-# feed (#5187, #5801): its feedCollection, lifted out of the site by its
-# markers, run over two small feeds with node.
-$env:THORNSWOOD_HARNESS = '1'
-$tmp = if ($Scratch) { $Scratch } else { Join-Path ([IO.Path]::GetTempPath()) ('thornswood-4115-' + [guid]::NewGuid().ToString('N')) }
-New-Item -ItemType Directory -Path $tmp -Force | Out-Null
-$lift = Join-Path $tmp 'news.js'
-# The whole site as one text, for the lift to read (#5357).
-$siteSource = Join-Path $tmp 'site-source.js'
-[IO.File]::WriteAllText($siteSource, (Get-SiteSource (Join-Path $repo 'site')), (New-Object Text.UTF8Encoding $false))
-[IO.File]::WriteAllText($lift, @'
-const fs = require('fs');
-const s = fs.readFileSync(process.argv[2], 'utf8');
-const block = s.slice(s.indexOf('/* ---- news from the Release (#5187) ----'), s.indexOf('/* ---- end news from the Release ---- */'));
-const api = new Function(block + '\nreturn { feedCollection };')();
-console.log(JSON.stringify(api.feedCollection(JSON.parse(fs.readFileSync(process.argv[3], 'utf8')))));
-'@)
-function News([string]$name, $feed) {
-    $f = Join-Path $tmp ($name + '.json')
-    [IO.File]::WriteAllText($f, ($feed | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
-    $out = & node $lift $siteSource $f 2>&1
-    if ($LASTEXITCODE -ne 0) { Write-Host ('      the site''s news did not run: ' + ($out -join ' ')); return $null }
-    return ($out -join '') | ConvertFrom-Json
-}
-$c = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf'
-$pinned = News 'pinned' ([ordered]@{ launcherVersion = '9.9.9'; collectionUrl = $c; collectionRevision = 2; news = @() })
-Yes 'the site''s News page links the feed''s revision on the Downloads page' ($null -ne $pinned -and [string]$pinned.collection -eq ($c + '/revisions/2') -and [int]$pinned.collectionRevision -eq 2)
-$bare = News 'bare' ([ordered]@{ launcherVersion = '9.9.9'; collectionUrl = $c; news = @() })
-Yes 'with no revision in the feed it links the collection as it is, revision 0' ($null -ne $bare -and [string]$bare.collection -eq $c -and [int]$bare.collectionRevision -eq 0)
-Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-$server = Get-SiteSource (Join-Path $repo 'site')
-# Since #5767 the number is the one in the signed manifest of the Release main
-# runs (feed.js serverRevision), and the link opens that revision. Until it is
-# known there is no link, never the collection's own page (#6089).
-Yes 'the site''s public answer carries the revision main''s Release names' ($server.Contains("const revision = serverRevision('main');") -and
-    $server.Contains("collection: base && revision > 0 ? base + '/revisions/' + revision : '',") -and $server.Contains('collectionRevision: revision,'))
-# The Downloads page is written by the site since #4330 (site\lib\downloads.js).
+# site/tests/test-6089-downloads-revision.js drives the real Downloads page
+# with a missing feed, a stale link and Main records from two commits.
+# Check here that the public answer uses the same fields as that page.
+$service = [IO.File]::ReadAllText((Join-Path $repo 'site\lib\serve.js'))
 $homeJs = [IO.File]::ReadAllText((Join-Path $repo 'site\lib\downloads.js'))
+Yes 'the public answer carries the same collection link and number as Downloads' (
+    $service.Contains('const dl = downloadsFacts();') -and $service.Contains('collection: dl.collection,') -and
+    $service.Contains('collectionRevision: dl.collectionRevision,'))
+Yes 'only a resolved Main collection has a link, pinned to its revision' (
+    $homeJs.Contains('const main = serverCollection();') -and
+    $homeJs.Contains("main.slug + '/revisions/' + main.revision : '',") -and
+    $homeJs.Contains('collectionRevision: main ? main.revision : 0,'))
 Yes 'the Downloads button names the revision and says not to take a newer one' ($homeJs.Contains("'The collection on Nexus, revision ' + esc(String(d.collectionRevision))") -and $homeJs.Contains("', revision ' + esc(String(d.collectionRevision)) + ' and not a newer one'"))
 # The link adds a second collection beside one already installed (#5546), so
 # the step says to press Update in Vortex instead.

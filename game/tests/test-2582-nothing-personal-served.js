@@ -30,6 +30,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GAME = process.env.GAME_DIR || path.join(ROOT, 'game');
@@ -61,6 +62,8 @@ const SHIPPED = {
   'furniture.json': 'the furniture catalog and its staff numbers, from the repository (#2679)',
   'dungeon-quests.json': 'Skyrim\'s dungeon quests and their rooms (#10116), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
   'dungeon-tiers.json': 'the dungeons with a pick of tiers, their rooms and copies, from the repository (#8101), naming nobody',
+  'dungeon-claims.json': 'the dungeons and camps that may be claimed and the rule of each (#9586), from the repository, naming nobody',
+  'dungeon-camps.json': 'the outdoor camps with a pick of tiers and where their enemies stand (#9587), from the repository, naming nobody. On a server STAFF_DATA carries it',
   'dungeon-work.json': 'the work the guild gives in the tier 3 and 4 dungeons, from the repository (#10510), naming nobody',
   'dungeon-people.json': 'the kinds of enemy the server made for a dungeon, by kind and never a person\'s name (#9578), from the repository, naming nobody. On a server STAFF_DATA carries it',
   'quest-givers.json': 'who stands on a road to give a quest, by their rank (#9578), from the repository, naming nobody. On a server STAFF_DATA carries it',
@@ -157,7 +160,7 @@ try {
     require: n => n === 'fs' ? io : path,
     log: (...a) => logged.push(a.join(' ')),
     setInterval: () => 7, clearInterval: () => { },
-    mp: standInEngine({ get: (id, k) => k === 'onlinePlayers' ? Object.keys(online).map(Number) : (k === 'profileId' ? id : null) }),
+    mp: standInEngine({ writeFileWhole: writeWhole, get: (id, k) => k === 'onlinePlayers' ? Object.keys(online).map(Number) : (k === 'profileId' ? id : null) }),
     __thornswoodSocial: {
       profileOf: id => id, nameOfPerson: id => online[id] || 'somebody',
       findPerson: () => ({ actorId: 2, why: '' }), push: () => { }

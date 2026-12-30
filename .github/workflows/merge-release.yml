@@ -181,6 +181,9 @@ on:
       - 'docs/systems/who-makes-it.md'
       - 'tests/fixtures/merchant-retrieval-records.json'
       - 'scripts/deploy/ServerOrder.ps1'
+      # Run-OnBox.ps1 runs the box build, and OnBox.ps1 loads this for the
+      # limited account's run (#11023).
+      - 'scripts/deploy/ServiceAccount.ps1'
       - 'scripts/release/Get-ScratchDir.ps1'
       - 'scripts/release/Read-JsonFile.ps1'
       - 'scripts/release/RecordShape.ps1'

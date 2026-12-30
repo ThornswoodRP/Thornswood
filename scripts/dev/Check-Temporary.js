@@ -45,6 +45,9 @@
 //     --pr       needs REPO, GH_TOKEN and PR_NUMBER, QUEUE_REF or HEAD_REF
 //     --nightly  needs ISSUES_REPO and GH_TOKEN
 //     --from N   new log lines are read on pull requests numbered N and up
+//     --marked N,N  checks nothing: says which of these issues a TEMPORARY
+//                mark still names, one "#N" a line. The engine pin asks it
+//                (scripts/release/EnginePin.ps1, #11127).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -233,6 +236,11 @@ async function check(args, env, api, say) {
   const { marks, bad, files } = marksIn(tree);
   // A folder nobody checked out would pass with nothing read.
   if (!files) throw new Error('no file to read in ' + tree);
+  if (args.includes('--marked')) {
+    const named = new Set(marks.filter((m) => m.kind === 'TEMPORARY').flatMap((m) => m.issues));
+    for (const n of String(arg('--marked', '')).split(',').map(Number)) if (named.has(n)) say('#' + n);
+    return 0;
+  }
   if (args.includes('--pr')) {
     const pr = await pull(api, env);
     const from = Number(arg('--from', 0));

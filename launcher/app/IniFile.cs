@@ -84,11 +84,15 @@ namespace Thornswood
             var sb = new StringBuilder();
             foreach (IniLine l in Lines) sb.Append(l.Text).Append(l.End);
             byte[] body = Encoding.Latin1.GetBytes(sb.ToString());
-            using (var s = new FileStream(path, FileMode.Create, FileAccess.Write))
-            {
-                if (marked) s.Write(Mark, 0, Mark.Length);
-                s.Write(body, 0, body.Length);
-            }
+            // Whole, through WholeFile (#10960): written in place, a launcher
+            // stopped between emptying the file and filling it left the
+            // person's ini empty, Thornswood.ini's key binds with it, and an
+            // empty ini is not a missing one, so nothing put it back.
+            byte[] mark = marked ? Mark : new byte[0];
+            var all = new byte[mark.Length + body.Length];
+            System.Buffer.BlockCopy(mark, 0, all, 0, mark.Length);
+            System.Buffer.BlockCopy(body, 0, all, mark.Length, body.Length);
+            WholeFile.Write(path, all);
         }
     }
 }

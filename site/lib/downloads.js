@@ -19,7 +19,7 @@ const { FILES } = require('./base');
 const { cfg } = require('./config');
 const { escAttr, pageMarkdown } = require('./pages');
 const { jsonFile } = require('./store');
-const { newestSetup, serverRevision } = require('./feed');
+const { newestSetup, serverCollection } = require('./feed');
 const { NEWS } = require('./news');
 const { publicJson } = require('./limits');
 const { needTable } = require('./written');
@@ -134,22 +134,18 @@ function ageGateBody() {
 // What the page is drawn from: the same values /api/public hands out, so the
 // page and the API cannot say two different things.
 function downloadsFacts() {
-  const feed = publicJson(NEWS, { news: [] });
-  // The revision the link opens, the one the server was built against
-  // (#4115): from the signed record of the Release main runs (#5767), not the
-  // feed, which only a Ship writes. The feed still names the collection.
-  // Until that revision is known there is no link: the collection's own page
-  // shows whatever revision is newest on Nexus (#6089).
-  const revision = serverRevision('main');
-  const base = String(feed.collection || '').replace(/\/revisions\/\d+$/, '');
+  const news = publicJson(NEWS, { news: [] });
+  // Keep Main's collection and revision together. Nexus shows the newest
+  // revision on an unpinned link, so wait for both (#4115, #6089, #7877).
+  const main = serverCollection();
   return {
     // The one switch (#428).
     open: cfg.open === true,
     invite: cfg.discord.invite || '',
-    launcher: feed.launcher || '',
+    launcher: news.launcher || '',
     need: needTable(pageMarkdown('join') || '', true),
-    collection: base && revision > 0 ? base + '/revisions/' + revision : '',
-    collectionRevision: revision,
+    collection: main ? 'https://www.nexusmods.com/games/skyrimspecialedition/collections/' + main.slug + '/revisions/' + main.revision : '',
+    collectionRevision: main ? main.revision : 0,
     files: listFiles()
   };
 }
