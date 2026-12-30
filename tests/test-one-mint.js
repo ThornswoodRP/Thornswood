@@ -445,10 +445,11 @@ for (const at of Object.keys(WRITERS)) {
 
 {
   /*
-    The merchant and mold CAS writers and the property-bound quest and pack
-    writers are each counted here. packFirst (#4901) uses the same text in the
-    property and furniture blocks and the cargo loads (#5908),
-    which writes only the entries a cut made out of the pack it read. Its
+    The merchant, mold and written book CAS writers and the property-bound
+    quest and pack writers are each counted here. Binding and copying (#4566)
+    exchange paper and ink for one verified BOOK, never for coin.
+    packFirst (#4901) uses the same text in the property, furniture and
+    cargo blocks (#5908). It writes only the entries a cut made out of the pack it read. Its
     cuts only take: goldCut takes a count of gold out of one stack,
     furniture's cutOne takes one item, and the drop box's lays a stack out
     and refuses gold.
@@ -458,10 +459,12 @@ for (const at of Object.keys(WRITERS)) {
   // One packFirst per block that takes through it: property, furniture, the cargo loads (#5908), and any later one.
   const packFirstBlocks = (src.match(/\/\/ -- pack first \(#4901\), begin --/g) || []).length;
   const packDebit = /mp\.compareAndSetInventoryAndProperty\(actorId, \{ entries: before \}, receipt, \{ entries: out\.entries \},\s*sequence, who\.profileId, \{ name: markerField, expected: previousMarker, replacement: marker,/g;
-  yes('merchant and mold CAS writers remain profile-bound and pack debit/reservation writers save private operation markers',
-    calls.length === 2 && calls.every(call => call === 'mp.compareAndSetInventory(') &&
+  const bookWrite = bodyOf('written books/purchase') || '';
+  yes('merchant, mold and written book CAS writers remain profile-bound and pack debit/reservation writers save private operation markers',
+    calls.length === 3 && calls.every(call => call === 'mp.compareAndSetInventory(') &&
     /mp\.compareAndSetInventory\(id, expected, receipt, next, sequence, profile\)/.test(code) &&
     /mp\.compareAndSetInventory\(s.actor, s.inventory, s.receipt, next, s.sequence, s.profile\)/.test(code) &&
+    /mp\.compareAndSetInventory\(actor, before\.inventory, receipt, next, sequence, human\.profileId\)/.test(bookWrite) &&
     markedCalls.length === packFirstBlocks + 3 && (code.match(packDebit) || []).length === packFirstBlocks && packFirstBlocks >= 3 &&
     /mp\.compareAndSetInventoryAndProperty\(actor,before,receipt,next,sequence,human\.profileId,/.test(code) &&
     /mp\.compareAndSetInventoryAndProperty\(id,expected,receipt,next,sequence,human\.profileId,\s*\{name:property,expected:before==null\?null:before,replacement:record,/.test(code) &&
@@ -470,6 +473,16 @@ for (const at of Object.keys(WRITERS)) {
     /debit = blankMoldAfter\(source.inventory\)/.test(code) &&
     /named.entries.push\(\{baseId:idOf\(MOLD\),count:1,name:moldLabel\(building, no\)\}\)/.test(code) &&
     /replace\(taken.snapshot, source.inventory, alive\)/.test(code));
+  const bookBase = bodyOf('written books/bookBase') || '';
+  const printOne = bodyOf('written books/printOne') || '';
+  yes('the writing desk adds only one named book after taking paper and ink',
+    /var next = printOne\(before, row\);/.test(bookWrite) &&
+    /var book = bookBase\(\)/.test(bodyOf('written books/pack') || '') &&
+    /record\.type !== 'BOOK' \|\| record\.editorId !== 'ThornswoodWrittenBook'/.test(bookBase) &&
+    /for \(var base of \[before\.paper, before\.ink\]\)/.test(printOne) && /item\.count--;/.test(printOne) &&
+    /e\.baseId === before\.book && e\.name === name/.test(printOne) &&
+    (printOne.match(/\+\+|\+=|\.push\(/g) || []).length === 2 &&
+    /if \(existing\) existing\.count\+\+;\s*else entries\.push\(\{baseId:before\.book, count:1, name:name\}\);/.test(printOne));
   const goldCut = lift('  function goldCut(amount, refusal) {', '\n  }\n') || '';
   const cutOne = lift('  function cutOne(entries, itemDesc) {', '\n  }\n') || '';
   yes('packFirst\'s cuts only take: goldCut lowers one stack of gold, cutOne one furniture item, and the drop box\'s stack refuses gold',

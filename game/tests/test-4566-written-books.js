@@ -235,10 +235,12 @@ function run() {
   w.give(author, paper, 1, {name:'Special paper'});
   const snap = open(author);
   const bind = 'BIND '+j.id+' bound '+snap.token;
+  const bindGold = w.count(author, 0xf);
   const held = command(author, bind);
   yes('binding issues one physical book in the same transaction as the materials',
       held.result.ok && held.result.request === 'bound' && held.books.length === 1 &&
       held.paper === 2 && held.ink === 2 && w.count(author, book) === 1);
+  yes('the author neither gains nor loses gold by binding a new book', w.count(author, 0xf) === bindGold);
   if (!held.result.ok) { console.log('FAIL  '+held.result.message); return; }
   const written = rows(author).find(x => x.baseId === book);
   const id = held.books[0].id;
@@ -287,8 +289,13 @@ function run() {
   yes('one press can only buy one book', receipt(author) === issued && w.count(author, book) === 1);
   yes('custom ingredients and original journal survive', rows(author).some(e => e.name === 'Painted inkwell') &&
       social().stateOf(author).journals[0].pages[0].text === '\uE101'+page+'\uE111\uE150');
+  const readerAt = w.heard(reader).length, authorAt = w.heard(author).length;
   yes('knowing a title and number does not grant a read or a copy',
       !read(reader, written.name) && !action(reader,'copy',id).result.ok && w.count(reader,paper) === 1);
+  const refusal = 'This copy cannot be read.';
+  yes('only the reader hears the refusal, once',
+      w.heardSince(reader, readerAt).filter(line => line === refusal).length === 1 &&
+      !w.heardSince(author, authorAt).includes(refusal));
   w.give(reader, book, 1, {name:'Other (book '+id+')'});
   yes('a renamed book cannot reveal the original or be copied',
       !read(reader,'Other (book '+id+')') && !action(reader,'copy',id).result.ok);
@@ -321,10 +328,12 @@ function run() {
   social().writePage(reader, notes.id, '', 'Old', 'Reviewed');
   const copying = open(reader);
   social().writePage(reader, notes.id, '', 'New', 'Not yet reviewed');
+  const copyGold = w.count(reader, 0xf);
   const copy = command(reader, 'copy '+id+' copying '+copying.token);
   yes('copying takes one of each and stacks the same numbered book without another file',
       copy.result.ok && copy.books.find(b => b.id === id)?.count === 2 &&
       !w.count(reader,paper) && !w.count(reader,ink) && fs.readdirSync(dir).length === fileCount);
+  yes('the reader neither gains nor loses gold by copying onto a stack', w.count(reader, 0xf) === copyGold);
   w.give(reader, paper, 1);
   w.give(reader, ink, 1);
   const changedWhileCopying = command(reader, 'bind '+notes.id+' afterCopy '+copy.token);

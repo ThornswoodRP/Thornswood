@@ -137014,7 +137014,12 @@ function questItemBlocked(baseId) {
         return e.baseId === base && e.name === name && e.count > 0;
       });
       var row = entry && load(bookId(name));
-      if (!row || label(row) !== name) { notify(actor, 'This copy cannot be read.'); return false; }
+      if (!row || label(row) !== name) {
+        var reason = 'This copy cannot be read.';
+        notify(actor, reason);
+        say(actor, reason);
+        return false;
+      }
       mp.set(actor, 'thornswoodWrittenBookRead', {requestId:requestId, name:name, text:row.text});
       return true;
     } catch (e) { return false; }
