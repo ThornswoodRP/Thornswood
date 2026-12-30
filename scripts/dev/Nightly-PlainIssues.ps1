@@ -33,7 +33,8 @@
     - a Discord id (17 to 20 digits);
     - from the team (owner, member or collaborator), a body longer than the
       plain shape: more than 8 lines that are not blank. A comment whose
-      first line is "Test task:" keeps its own shape and is not measured. A stranger's report and a bot's text are not measured,
+      first line is "Test task:" or a "Fixed by" line followed by its fenced
+      Main test task keeps its own shape. A stranger's report and a bot's text are not measured,
       and neither is a staff notice (an issue labelled "notice: staff",
       #5187): its body is the notice, up to 1800 characters. The body of a
       notice for everybody (labelled "notice: updates", "notice:
@@ -93,10 +94,18 @@ function Get-PlainPages {
     return $all
 }
 
+# The other task comment in the board guide names the final merge first
+# (#11248). Match the whole hand-written Main block, including its fence,
+# so a quote, loose notes or a fix line alone cannot hide a long comment.
+$FixedTask = '^Fixed by [0-9a-fA-F]{7,40} \(pull request #\d+\)\.\n\n*' +
+    '```\nTest task: [^\n]+\nServer: Main\n' +
+    '(?:(?:Test filters|Build): [^\n]+\n)*' +
+    '(?:\d+[.)] [^\n]+\n)+What should happen: [^\n]+\n```$'
+
 # The rules one text breaks, by name. $Team: written by the owner, a member
 # or a collaborator, and not a bot, so the plain shape's length applies.
 function Test-Plain {
-    param([string]$Text, [bool]$Team)
+    param([string]$Text, [bool]$Team, [switch]$Comment)
     $t = [string]$Text -replace $PlatformFooter, ''
     $broken = @()
     if ($t -match '(?i)generated (by|with) \[?claude code|claude\.ai/code/session|(?m)^\s*claude-session:') { $broken += 'agent footer' }
@@ -107,7 +116,8 @@ function Test-Plain {
     # A commit can have as many digits between letters as an id (#11040).
     # Keep dotted version numbers out, but allow a full stop after a link.
     if ($t -match '(?<![\p{L}\d.])\d{17,20}(?![\p{L}\d]|\.\d)') { $broken += 'Discord id' }
-    if ($Team -and $t -notmatch '^\s*Test task:') {
+    if ($Team -and $t -notmatch '^\s*Test task:' -and
+        -not ($Comment -and ($t.Trim() -replace "`r`n", "`n") -cmatch $FixedTask)) {
         $lines = @($t -split "`r?`n" | Where-Object { $_.Trim() }).Count
         if ($lines -gt $MaxLines) { $broken += ('longer than the plain shape (' + $lines + ' lines)') }
     }
@@ -147,7 +157,7 @@ function Find-NotPlain {
         if ($all.Count) { $found += [pscustomobject]@{ Kind = 'issue'; Number = [int]$i.number; Where = ('issue #' + $i.number); Rules = $all } }
     }
     foreach ($c in $comments) {
-        $all = @(Test-Plain -Text ([string]$c.body) -Team (Test-Team $c))
+        $all = @(Test-Plain -Text ([string]$c.body) -Team (Test-Team $c) -Comment)
         $n = [int](([string]$c.issue_url) -replace '^.*/', '')
         if ($all.Count) { $found += [pscustomobject]@{ Kind = 'comment'; Number = $n; Where = [string]$c.html_url; Rules = $all } }
     }
