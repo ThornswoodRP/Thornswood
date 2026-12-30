@@ -112,6 +112,10 @@ yes('A6 a place with nothing that fights is never active (' + empty.length + ' r
     empty.length > 0 && empty.every(function (c) { return !R().isActive(c); }) &&
     !R().staffRows().rows.some(function (r) { return R().placeFor(r.key).plain; }));
 
+// What follows kills the enemies the tables name, and an omen can bring more
+// (test-dungeon-omens.js), so the stand-in's worlds draw none by chance (#11103).
+yes('A7 no hold draws an omen here', w.box().__thornswoodDungeonOmens.weekOf(w.now()) > 0 && !R().staffRows().rows.some(function (r) { return r.omen; }));
+
 // ----------------------------------------------------------------- B --
 yes('B1 everything that lives in Redbelly Mine is an animal (' + skeevers.length + ' and ' + spiders.length + ')',
     skeevers.length > 0 && spiders.length > 0 && keep.filter(function (r) { return lower(r[2]) === lower(MINE); }).every(function (r) { return r[6] === 'animal'; }));

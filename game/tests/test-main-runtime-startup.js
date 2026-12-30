@@ -39,7 +39,7 @@ for (const channel of ['main', 'dev', undefined]) {
       runtime++;assert.equal(options.suspended,true);return { stop() {},start:()=>true };
     },
     STAFF_DATA:{'quest-givers.json':{givers:{}}},
-    MERCHANT_TRADING: { prepareRoles: population => ({population,catalog:{byRef:{}},roleTables:{}}), installMerchantTrading: env => {
+    MERCHANT_TRADING: {createSalesBook: () => ({release: () => ({counts: {sales: 0}, saved: true})}), prepareRoles: population => ({population,catalog:{byRef:{}},roleTables:{}}), installMerchantTrading: env => {
       quotes++;assert.equal(env.suspended,true);
       return {nativeReady:()=>true,start(){starts++;},shutdown() { shutdowns++; }};
     } }

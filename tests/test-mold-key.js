@@ -556,6 +556,9 @@ const PIECES_GM = {
   handMoldNumbered: liftFrom(gm, 'function handMoldNumbered(actorId, profileId, owner, building, no) {', '  '),
   blankMoldAfter: liftFrom(gm, 'function blankMoldAfter(inv) {', '  '),
   holderOf: liftFrom(gm, 'function holderOf(building) {', '  '),
+  // No claim here is held for a faction a party founded (#10471).
+  founded: liftFrom(gm, 'function founded(faction) {', '  '),
+  ofFounded: liftFrom(gm, 'function ofFounded(building, c) {', '  '),
   nameOf: liftFrom(gm, 'function nameOf(building) {', '  '),
   lapsesAt: liftFrom(gm, 'function lapsesAt(c) {', '  '),
   shippedName: liftFrom(gm, 'function shippedName(building) {', '  '),

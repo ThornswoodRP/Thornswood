@@ -311,6 +311,19 @@ try {
   yes('F8 five seats, and taking another school frees the first', s.length === 5 && s.map(function (x) { return x.pid; }).join() === '2,0,0,0,3' && row(2).role === 'Master Wizard of Alteration');
   col = make();
   yes('F9 a restart keeps them', col.isMember(2) && col.isMember(3) && row(3).role === 'Master Wizard of Restoration');
+  // #11007: two invites sent while one place was left were both taken. Its own list, and the one before it goes back after.
+  const list = path.join(scratch, 'college.json'), before = fs.readFileSync(list, 'utf8'), many = {};
+  for (let p = 101; p < 300; p++) { many[p] = { name: 'M' + p, at: START }; }
+  fs.writeFileSync(list, JSON.stringify({ version: 1, members: many, wizards: {} }));
+  col = make(); asked.length = 0;
+  const sent = [say(1, 'invite', 2), say(1, 'invite', 3)], first = col.accept(2, 1, 'Two'), second = col.accept(3, 1, 'Three');
+  yes('with one place left two invites go out, and the first yes takes it', sent.join() === 'Asked.,Asked.' && asked.join() === '20,30' && first.ok && col.isMember(2));
+  yes('the second yes is refused, and says the College is full (' + second.text + ')', !second.ok && /200 members, the most it can/.test(second.text) && !col.isMember(3) && row(1).people.length === 200);
+  yes('somebody in it already is told that, full or not', /a member already/.test(col.accept(2, 1, 'Two').text));
+  say(1, 'remove', 101);
+  yes('and once a place is free the yes is taken', col.accept(3, 1, 'Three').ok && col.isMember(3) && row(1).people.length === 200);
+  fs.writeFileSync(list, before);
+  col = make();
   holder['1380e:Skyrim.esm'] = { by: 4, name: 'New' };
   yes('F10 the College changes hands with its door: the new holder is the Archmage and the list stays', col.isArchmage(4) && !col.isArchmage(1) && row(4).people.length === 2 && col.provider.keys(1).length === 0);
   yes('F11 and a hall somebody else still holds is shut to the members', col.opens(2, HALLS.elements, 4) && !col.opens(2, HALLS.arcanaeum, 1));

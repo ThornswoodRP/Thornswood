@@ -1,7 +1,7 @@
 # Party
 
-Who you are working beside this evening. It is not a friendship and
-it does not survive a restart. Friends are [Friends](friends.md).
+Who you are working beside this evening. It is not a friendship: it
+ends when its people have gone. Friends are [Friends](friends.md).
 
 ## How it is made
 
@@ -23,8 +23,17 @@ Six, including you. A seventh accept is refused. Six is enough for a
 scene and small enough that the bonus below does not become a second
 ladder.
 
-A party is held in memory. When the server comes back up, the party
-is gone. Friends, mutes, and journals are not.
+## Dropping out
+
+Somebody who loses their connection, or whose game closes, keeps their
+place in the party for ten minutes. The Party page says "away" beside
+them. While the leader is away, somebody who is on has the lead, and the
+leader has it back when they return. Whoever is not back in ten minutes
+has left. So has somebody who comes back as another character.
+
+A party comes through a restart of the server the same way: everybody's
+ten minutes start when it is back up. A tier 4 dungeon asks for a party of
+three at its door and a Legend for four, and a restart in the middle of one does not break it up.
 
 ## The bonus
 
@@ -53,7 +62,7 @@ Only the leader can do these three, with the buttons on the Party page:
 | Button | What it does |
 | --- | --- |
 | Remove, beside a name | That person leaves. If two or more remain, the party stays. |
-| Make leader, beside a name | That person becomes the leader. They have to be in the party. |
+| Make Leader, beside a name | That person becomes the leader. They have to be in the party. |
 | Disband | The party ends for everyone in it. |
 
 Remove, Leave and Disband ask for a second press. If the party changes
@@ -72,7 +81,7 @@ The dot has the same two colours. Somebody in another place is
 inside have their own coordinates. Settings hides the strip and
 the dots (`PartyStrip = 0` in Thornswood.ini).
 
-Map markers and Compass markers on the Party page turn each off, for
+Map Markers and Compass Markers on the Party page turn each off, for
 you alone.
 
 Hiding their name, on [Voice](voice.md), hides the green name. The
@@ -93,7 +102,8 @@ Refuse on that prompt are what a person presses. Anyone in the party
 can already invite. The bonus is paid as a whole extra piece, not as
 a fraction on the screen.
 
-The leader is stored. The Party page shows Remove, Make leader and Disband to
+The party and its leader are kept in `private/parties.json`, by account and
+character number, with no name. The Party page shows Remove, Make leader and Disband to
 the leader, and Leave to everyone. The server answers the lines those buttons
 and the prompt's key send, and no help names them. If the leader leaves,
 the lead already passes, and a party of one already ends. The green

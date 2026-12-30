@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Makes the next revision of the Thornswood collection on Nexus Mods (slug 7essxf), as a draft, from the revision published now with mods moved to a new Nexus file (-Mod), added (-Add), given new installer answers (-Answers), given fresh reference tags (-RefreshTag), given the list of files they install (-Replicate) or taken out (-Remove, or one entry by its file with -RemoveFile), plugins given a new load rule (-Rule) or their light flag set or cleared (-SetLight, -ClearLight); and publishes a checked draft (-Publish) or discards one (-Discard) (#2914).
+  Makes the next revision of the Thornswood collection on Nexus Mods (slug 7essxf), as a draft, from the revision published now with mods moved to a new Nexus file (-Mod), added (-Add), given new installer answers (-Answers), given fresh reference tags (-RefreshTag), given the list of files they install (-Replicate) or taken out (-Remove, or one entry by its file with -RemoveFile), plugins given a new load rule (-Rule) or their light flag set or cleared (-SetLight, -ClearLight); mods given a mod rule to deploy after others (-ModRule); and publishes a checked draft (-Publish) or discards one (-Discard) (#2914).
 
 .DESCRIPTION
   Makes the next revision of the Thornswood collection on Nexus Mods (slug
@@ -308,6 +308,14 @@
   A JSON file of plugins whose rule the revision replaces, as A PLUGIN RULE
   above says.
 
+.PARAMETER ModRule
+  A JSON file of mod rules the revision adds (#9569): a list of
+  { "fileId": <file>, "after": [<file>, ...] }, each saying that file's
+  entry deploys after those, so where two put the same file its copy is the
+  one Vortex keeps. Each becomes a mod rule "after" in collection.json, naming
+  both entries by their archive's md5 and logical file name. Applied after
+  -Add, so an added mod can be named.
+
 .PARAMETER DropPlugin
   Plugins to take off the file list of an entry that has one, each as
   <file id>:<plugin>, as A PLUGIN OFF A FILE LIST above says.
@@ -420,6 +428,7 @@ param(
   [string]$Add,
   [string]$Answers,
   [string]$Rule,
+  [string]$ModRule,
   [string[]]$Remove = @(),
   [string[]]$RemoveFile = @(),
   [string[]]$DropPlugin = @(),
@@ -684,7 +693,7 @@ Say ('  "' + (Get-NexusField $col 'name') + '", id ' + $colId + ', revision ' + 
 
 # --------------------------------------------------------------- publish ---
 if ($Publish) {
-  if ($Discard -or $Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $DropPlugin.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Publish publishes a draft that is already there, so it takes no -Discard, -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -DropPlugin, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
+  if ($Discard -or $Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $ModRule -or $Remove.Count -or $RemoveFile.Count -or $DropPlugin.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Publish publishes a draft that is already there, so it takes no -Discard, -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -DropPlugin, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
   $rq = '{ collectionRevision(slug: "' + $Slug + '", revision: ' + $Publish + ', domainName: "' + $Game + '") { id revisionNumber status downloadLink } }'
   $rev = Get-NexusField (Step { Invoke-NexusGraph $rq $null ('Reading revision ' + $Publish) }) 'collectionRevision'
   $revId = [string](Get-NexusField $rev 'id')
@@ -779,7 +788,7 @@ if ($Publish) {
 
 # --------------------------------------------------------------- discard ---
 if ($Discard) {
-  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $DropPlugin.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Discard throws away a draft that is already there, so it takes no -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -DropPlugin, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
+  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $ModRule -or $Remove.Count -or $RemoveFile.Count -or $DropPlugin.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Discard throws away a draft that is already there, so it takes no -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -DropPlugin, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
   $rq = '{ collectionRevision(slug: "' + $Slug + '", revision: ' + $Discard + ', domainName: "' + $Game + '") { id revisionNumber status } }'
   $rev = Get-NexusField (Step { Invoke-NexusGraph $rq $null ('Reading revision ' + $Discard) }) 'collectionRevision'
   $revId = [string](Get-NexusField $rev 'id')
@@ -873,7 +882,7 @@ function Get-NexusFileExpression([string]$M, [string]$Fid) {
 }
 
 # ------------------------------------------------------- refused up front ---
-if (-not $Mod.Count -and -not $Add -and -not $Answers -and -not $Rule -and -not $Remove.Count -and -not $RemoveFile.Count -and -not $dropPlugins.Count -and -not $SetLight.Count -and -not $ClearLight.Count -and -not $RefreshTag.Count -and -not $Replicate.Count) { Die 'Say which mods move to a new file with -Mod, -FileId and -Archive, which are added with -Add, which kept files get new installer answers with -Answers, which get the list of files they install with -Replicate, which get fresh reference tags with -RefreshTag, which are taken out with -Remove (or -RemoveFile, one entry by its file), which plugins come off a file list with -DropPlugin, which plugins get a new rule with -Rule, which plugins get or lose the light flag with -SetLight and -ClearLight, or publish a draft with -Publish, or discard one with -Discard.' }
+if (-not $Mod.Count -and -not $Add -and -not $Answers -and -not $Rule -and -not $ModRule -and -not $Remove.Count -and -not $RemoveFile.Count -and -not $dropPlugins.Count -and -not $SetLight.Count -and -not $ClearLight.Count -and -not $RefreshTag.Count -and -not $Replicate.Count) { Die 'Say which mods move to a new file with -Mod, -FileId and -Archive, which are added with -Add, which kept files get new installer answers with -Answers, which get the list of files they install with -Replicate, which get fresh reference tags with -RefreshTag, which are taken out with -Remove (or -RemoveFile, one entry by its file), which plugins come off a file list with -DropPlugin, which plugins get a new rule with -Rule, which mods deploy after others with -ModRule, which plugins get or lose the light flag with -SetLight and -ClearLight, or publish a draft with -Publish, or discard one with -Discard.' }
 $Mod = @($Mod | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $FileId = @($FileId | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 if ($Mod.Count -ne $FileId.Count -or $Mod.Count -ne $Archive.Count) { Die ('-Mod, -FileId and -Archive go together, one of each for every mod: ' + $Mod.Count + ', ' + $FileId.Count + ' and ' + $Archive.Count + ' were given.') }
@@ -892,7 +901,7 @@ foreach ($m in $Remove) {
 # A tag repair retains every published file and is never mixed with a move.
 
 if ($RefreshTag.Count) {
-  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $dropPlugins.Count -or $SetLight.Count -or $ClearLight.Count -or $Replicate.Count) { Die '-RefreshTag repairs identities alone; it takes no file, installer, plugin or rule changes.' }
+  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $Add -or $Answers -or $Rule -or $ModRule -or $Remove.Count -or $RemoveFile.Count -or $dropPlugins.Count -or $SetLight.Count -or $ClearLight.Count -or $Replicate.Count) { Die '-RefreshTag repairs identities alone; it takes no file, installer, plugin or rule changes.' }
   foreach ($m in $RefreshTag) {
     if ($m -notmatch '^[1-9][0-9]{0,8}$' -or @($RefreshTag | Where-Object { $_ -eq $m }).Count -ne 1) { Die '-RefreshTag needs distinct positive Nexus mod numbers.' }
   }
@@ -942,6 +951,20 @@ if ($Rule) {
     if ([string]$ru.name -notmatch '^[^\\/:*?"<>|]+\.es[mpl]$') { Die ('A rule in ' + $Rule + ' names "' + $ru.name + '", which is not a plugin file name.') }
     if (-not @($ru.after | Where-Object { $_ }).Count) { Die ($ru.name + ' in ' + $Rule + ' says nothing to load after.') }
     if (@($rules | Where-Object { [string]$_.name -ieq [string]$ru.name }).Count -gt 1) { Die ($ru.name + ' is named more than once in ' + $Rule + '.') }
+  }
+}
+$modRules = @()
+if ($ModRule) {
+  if (-not (Test-Path -LiteralPath $ModRule -PathType Leaf)) { Die ('There is no file at ' + $ModRule + '.') }
+  try { $modRules = @(ConvertFrom-Json ([IO.File]::ReadAllText($ModRule) -replace ('^' + [char]0xFEFF), '')) }
+  catch { Die ($ModRule + ' is not JSON this can read: ' + $_.Exception.Message) }
+  if (-not $modRules.Count) { Die ($ModRule + ' names no mod rules.') }
+  foreach ($mr in $modRules) {
+    if ([string]$mr.fileId -notmatch '^[1-9][0-9]*$') { Die ('A mod rule in ' + $ModRule + ' names "' + $mr.fileId + '", which is not a file id.') }
+    $af = @($mr.after | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
+    if (-not $af.Count) { Die ('File ' + $mr.fileId + ' in ' + $ModRule + ' says nothing to deploy after.') }
+    foreach ($a in $af) { if ($a -notmatch '^[1-9][0-9]*$') { Die ('File ' + $mr.fileId + ' in ' + $ModRule + ' is to deploy after "' + $a + '", which is not a file id.') } }
+    if (@($modRules | Where-Object { [string]$_.fileId -eq [string]$mr.fileId }).Count -gt 1) { Die ('File ' + $mr.fileId + ' is named more than once in ' + $ModRule + '.') }
   }
 }
 $lights = @()
@@ -1260,6 +1283,8 @@ foreach ($rf in $RemoveFile) {
 # The rules go first, so a plugin the record gives a new rule no longer
 # names one that goes (A PLUGIN OFF A FILE LIST above, #9569).
 foreach ($ru in $rules) { $swaps.Add([ordered]@{ rule = $true; name = [string]$ru.name; after = @(@($ru.after) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }) }
+# Mod rules come after the adds, so an added mod can be named (#9569).
+foreach ($mr in $modRules) { $swaps.Add([ordered]@{ modRule = $true; fileId = [long]$mr.fileId; after = [long[]]@(@($mr.after) | Where-Object { $null -ne $_ } | ForEach-Object { [long]$_ }) }) }
 if ($dropPlugins.Count) { Head 'The plugins off a file list' }
 foreach ($dp in $dropPlugins) {
   $fh = @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.type -eq 'nexus' -and [string]$_.source.fileId -eq $dp.FileId })

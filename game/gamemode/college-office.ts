@@ -102,17 +102,23 @@ function thornswoodCollegeOffice(env) {
   }
 
   // ------------------------------------------------------- the Archmage's --
+  /* Why nobody more can join, or ''. */
+  function full() {
+    return Object.keys(book.members).length >= MAX_MEMBERS ? 'The College has ' + MAX_MEMBERS + ' members, the most it can.' : '';
+  }
   function invite(pid, who) {
     var them = env.online().filter(function (o) { return o.pid === pid; })[0];
     if (!them || !env.beside(who.actorId, them.actor)) { return 'Stand beside them.'; }
     if (inBook(pid)) { return 'They are a member already.'; }
-    if (Object.keys(book.members).length >= MAX_MEMBERS) { return 'The College has ' + MAX_MEMBERS + ' members, the most it can.'; }
+    if (full()) { return full(); }
     return env.offer(who.actorId, them.actor) || 'Asked.';
   }
   /* Yes on the prompt. from is who asked. Answers { ok, text }. */
   function accept(pid, from, name) {
     if (!isArchmage(from)) { return { ok: false, text: 'They do not hold the College now.' }; }
     if (inBook(pid)) { return { ok: false, text: 'You are a member already.' }; }
+    // Asked again: several invites can stand while one place is left.
+    if (full()) { return { ok: false, text: full() }; }
     var no = edit(function (next) { next.members[pid] = { name: name, at: env.now() }; });
     if (no) { return { ok: false, text: no }; }
     env.refresh(KEY);

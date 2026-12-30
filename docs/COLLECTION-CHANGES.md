@@ -15,6 +15,7 @@ any more.
 - [Taking a mod out](#taking-a-mod-out)
 - [Moving a mod to a new file](#moving-a-mod-to-a-new-file)
 - [Changing the order or a rule](#changing-the-order-or-a-rule)
+- [Two mods that put the same file](#two-mods-that-put-the-same-file)
 - [What the check holds](#what-the-check-holds)
 - [What the merge does](#what-the-merge-does)
 - [After the publish](#after-the-publish)
@@ -31,6 +32,10 @@ any more.
   below). `dropPatch` is only for a
   file that moves and leaves patches of its old file behind
   (`New-NexusRevision.ps1 -DropPatch`).
+  `deployAfter` is only for a file that puts a file another mod of the
+  collection puts too: the fileIds of those mods, in order, whose copies
+  this file's copies replace, as a mod rule "after" in Vortex says. See
+  "Two mods that put the same file" below.
 - `plugins`: every plugin of the collection in its load order: `name`,
   `master` and `light` (what the game reads it as), `masters` (what its
   header names), `after` (the collection's load-after rule for it), and
@@ -206,6 +211,21 @@ rule breaks, a rule that goes round with the order the game sets, and a full
 plugin the servers load that moves to another place. Changing those indices
 requires a migration that preserves existing characters and saved data.
 
+## Two mods that put the same file
+
+Where two mods put the same file, Vortex keeps the copy of the one that
+deploys last, and a mod rule says which that is. Without one, which copy is
+kept depends on Vortex's own state, so the lay-out of the draft stops and
+names each pair, with each file they share and whether its copies are the
+same in each mod or differ. Give the mod whose copies should be kept a `deployAfter`
+with the other's fileId. A mod meant to patch another deploys after it, as
+its page says; for a pair where either copy would do something different,
+the choice is Patrick's. The publish adds the rule to the revision
+(`New-NexusRevision.ps1 -ModRule`), and the draft is held to it. The record
+also names every rule the published revision has, and a publish does not
+take a rule out: one the record leaves out stops it before anything is
+drafted.
+
 ## What the check holds
 
 `Check-CollectionRecord.ps1`, run by `tests/test-5189-collection-record.ps1`
@@ -252,9 +272,11 @@ and which of them the Last plugin's recipe reads.
 5. the record that layout makes, read from each plugin's own header, is held
    to the merged record. Where they part the draft is discarded and the run
    stops, naming each difference;
-6. the publisher saves the draft's own `collection.json` and checks its
-   hash, revision and file IDs against the layout. Once the record files
-   are ready it publishes the draft, uploads the files and checks the board.
+6. the publisher saves the draft's `collection.json` and checks the mod
+   and file IDs against the record. Before publishing it checks the archive
+   and `collection.json` against the layout. It then reads the published
+   revision number and ID back from Nexus. The workflow uploads the records
+   and checks the board only if both match the draft.
 
 To see what a merge would do without writing anything to Nexus, run the
 workflow by hand with "whatif" left on.

@@ -121,11 +121,10 @@ Thornswood allows and does not load, so nobody gathers them.
 Cabbage, carrot, gourds, leek, potato, and wheat are the farmer's
 crops, in a homestead's garden planter as much as in a field. A
 chickens' nest and a churn are farmer verbs. A beehive is the
-farmer's. See [Farmer](farmer.md). A clam and the fish laid out
-and hung up in Windhelm are the fisher's. A dead horker in the Skaal
-village is the hunter's. A coin purse and an estate key are not a
-harvest. Anyone can take a bowl of mammoth cheese. A mead barrel
-gives you nothing.
+farmer's. See [Farmer](farmer.md). A [Fisher](fisher.md#fish-traps)
+can set a trap for clams. A dead horker in the Skaal village is the
+hunter's. A coin purse and an estate key are not a harvest. Anyone can
+take a bowl of mammoth cheese. A mead barrel gives you nothing.
 
 ## Plants that grow only in their own hold
 

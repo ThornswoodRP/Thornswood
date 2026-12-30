@@ -14,7 +14,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
       merchantRoster:{version:1,worldMode:'alpha'}},
     createPrivateMerchantLedger:()=>({}),createNpcMerchantPurses:()=>merchant,
     STAFF_DATA:{'quest-givers.json':{givers:{}}},
-    MERCHANT_TRADING:{prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading(env){
+    MERCHANT_TRADING: {createSalesBook: () => ({release: () => ({counts: {sales: 0}, saved: true})}), prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading(env){
       if(failure==='trading')throw new Error('trading failure');
       assert.equal(env.suspended,true,'startup must prevent automatic recovery');
       return {shutdown(){},nativeReady:()=>failure!=='native',start(){started++;}};
@@ -54,7 +54,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
     createPrivateMerchantLedger(fs,path,settings,refs){references=refs;return {};},
     createNpcMerchantPurses:()=>({shutdown(){}}),createNpcPopulation:()=>({commit(){},stop(){}}),
     STAFF_DATA:{'quest-givers.json':{givers:{}}},
-    MERCHANT_TRADING:{prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading:()=>({shutdown(){},nativeReady:()=>true,start(){}})},
+    MERCHANT_TRADING: {createSalesBook: () => ({release: () => ({counts: {sales: 0}, saved: true})}), prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading:()=>({shutdown(){},nativeReady:()=>true,start(){}})},
     startSharedNpcServerRuntime:()=>({stop(){},start:()=>true}),
     __thornswoodNpcFight:{options:{}},require,setTimeout,clearTimeout,serverRunId:()=>"test-run",removeSpawned(){},mintedEntry:()=>false,log(){}};
   vm.createContext(ctx);vm.runInContext(manifest,ctx);vm.runInContext(startup,ctx);
@@ -76,7 +76,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
       merchantRoster:{version:1,worldMode:'alpha'}},createPrivateMerchantLedger:()=>({}),
     createNpcMerchantPurses(){const service={alive:true,shutdown(){this.alive=false;}};merchants.push(service);return service;},
     STAFF_DATA:{'quest-givers.json':{givers:{}}},
-    MERCHANT_TRADING:{prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading(){
+    MERCHANT_TRADING: {createSalesBook: () => ({release: () => ({counts: {sales: 0}, saved: true})}), prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading(){
       const service={alive:true,started:false,shutdown(){this.alive=false;},
         nativeReady(){
           if(++checks===2 && !replaced){replaced=true;vm.runInContext(startup,ctx);}
