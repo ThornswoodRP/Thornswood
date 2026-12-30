@@ -3004,9 +3004,8 @@ async def _index_state(forum, title, me_id):
            and getattr(ch.category, 'name', None) == category for ch in forum.guild.channels):
         raise _IndexConflict('another channel has the same name in this category')
     threads = {t.id: t async for t in forum.archived_threads(limit=None) if t.parent_id == forum.id}
-    for t in await forum.guild.active_threads():
-        if t.parent_id == forum.id:
-            threads[t.id] = t
+    for t in await open_threads(forum.guild, forum_id=forum.id):
+        threads[t.id] = t
     mine = [t for t in threads.values() if t.owner_id == me_id and t.name == title]
     if len(mine) > 1:
         raise _IndexConflict('the bot has %d index posts called "%s"' % (len(mine), title))
@@ -4644,15 +4643,19 @@ async def set_positions(guild, positions):
         reason='Thornswood setup, the order in the plan')
 
 
-async def open_threads(guild):
-    """{channel id: threads still open off it}, or None when Discord would
-       not list them. A channel -Prune deletes takes its threads with it, and
-       a ticket is a private thread, so one with any open is left (#3317)."""
+async def open_threads(guild, *, forum_id=None):
+    """The law index needs the posts of one forum and reports a read
+       failure itself (#7535). For channel removal, count the open threads
+       by parent and return None on failure so no tickets are lost (#3317)."""
     try:
         threads = await guild.active_threads()
     except discord.HTTPException as e:
+        if forum_id is not None:
+            raise
         say('note', 'the open threads could not be listed (%s)' % refused(e))
         return None
+    if forum_id is not None:
+        return [t for t in threads if t.parent_id == forum_id]
     out = {}
     for t in threads:
         out[t.parent_id] = out.get(t.parent_id, 0) + 1
