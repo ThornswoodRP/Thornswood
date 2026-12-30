@@ -539,12 +539,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
   const tile=(cell,p)=>cell+':'+Math.floor(p[0]/512)+':'+Math.floor(p[1]/512);
+  function leaveTile(a) {
+    const occupants=a && a.tile && npcTiles.get(a.tile);
+    if(!occupants) return;
+    occupants.delete(a.id);
+    if(!occupants.size) npcTiles.delete(a.tile);
+  }
   function indexActor(a) {
     const key=tile(a.cell,a.pos);
     if (a.tile===key) return;
-    if (a.tile && npcTiles.has(a.tile)) {
-      const old=npcTiles.get(a.tile); old.delete(a.id); if(!old.size) npcTiles.delete(a.tile);
-    }
+    leaveTile(a);
     if(!npcTiles.has(key)) npcTiles.set(key,new Set());
     npcTiles.get(key).add(a.id); a.tile=key;
   }
@@ -1160,7 +1164,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function passable(a,n) {
     let known=nodeGates.get(n);
     if(!known || known.bank!==a.bank) {
-      known={bank:a.bank,gates:gatesOf(a.bank,a.pos).filter(g=>covers(g,n.points))};
+      const gates=gatesOf(a.bank,a.pos);
+      // The mesh keeps each visited triangle alive. One empty list for the bank is enough.
+      if(!gates.length) return true;
+      known={bank:a.bank,gates:gates.filter(g=>covers(g,n.points))};
       nodeGates.set(n,known);
     }
     return !known.gates.some(gateShut);
@@ -2308,7 +2315,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!a) return;
     try {update(a,longest);} catch(e) {
       reject(id,e);actors.delete(id);
-      if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+      leaveTile(a);
     }
   }
   function backgroundPass() {
@@ -2367,6 +2374,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // ownership is done again, because the engine kept it.
   const resuming=[];
   if(carry) {
+    // Older handovers could keep the empty sets of NPCs that left (#11201).
+    for(const [key,occupants] of npcTiles) if(!occupants.size) npcTiles.delete(key);
     const again=id=>{if(!preparing.includes(id)) preparing.push(id);};
     for(const [id,a] of actors) {
       const node=navigation.nodeAt(a.node);
@@ -2374,7 +2383,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // on the navmesh from its next step, as one taken on now does (#6474).
       if(node) {a.node=node;if(a.state) a.lift=liftOf(a.state,node,a.pos);continue;}
       actors.delete(id);
-      if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+      leaveTile(a);
       again(id);
     }
     for(const [id,h] of held) {
@@ -2416,8 +2425,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // Takes an actor out of everything that would step it, set it down or
   // prepare it, and keeps what is known about it.
   function idle(id) {
-    const a=actors.get(id);
-    if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+    leaveTile(actors.get(id));
     actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);hiding.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;
