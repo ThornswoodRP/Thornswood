@@ -1017,7 +1017,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 

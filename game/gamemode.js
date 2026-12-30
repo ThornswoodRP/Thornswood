@@ -46864,8 +46864,9 @@ log('gamemode loaded:',
     embassy   the embassy and remnant rolls (the embassy block)
     dungeon   the character on each dungeon chest's reservation (dungeon loot)
     cargo     the character on every line and hand out of the trade ships'
-              manifest, every piece kept where it was (the trade ships
-              block, #511)
+              manifest, every piece kept where it was, and their loads onto a
+              ship or cart still waiting on a pack save, settled or struck
+              off (the trade ships block, #511, #10995)
     stalls    every market stall the character kept ends, and what was on
               it goes to the hold's drop box with no name on it (the market
               stalls block, #3160)
@@ -59177,7 +59178,7 @@ module.exports = {
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -78042,14 +78043,55 @@ return module.exports;
   }
 
   function release(who) {
-    var none = { loaders: 0, recipients: 0, receivers: 0 };
+    var none = { loaders: 0, recipients: 0, receivers: 0, loads: 0 };
     if (unreadable || !reg) { return { counts: none, saved: false }; }
+    var loadsGone = letGoLoads(who);
+    if (loadsGone < 0) { return { counts: none, saved: false }; }
     var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
     var c = reg.ships.release(next.state, who);
+    c.loads = loadsGone;
     if (!c.loaders && !c.recipients && !c.receivers) { return { counts: c, saved: true }; }
     return { counts: c, saved: commit(next) };
   }
-  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('cargo', release); }
+  /*
+    A LOAD OF THEIRS STILL WAITING ON ITS PACK SAVE (#10995). The loads book
+    below holds a load onto a ship or cart until the engine says the pack it
+    came out of was saved. A row is only ever settled by its own character,
+    so once that character is deleted nothing could settle it, and the ship
+    or cart it names refused to leave for good. The release settles each row
+    of theirs the way the settle tick does, while the character's record is
+    still there (the part "saves" goes last), so a load whose save landed
+    goes aboard and one whose pack kept it is undone. A row neither can say
+    goes with the pack it came out of, which is deleted with them: it is
+    struck off, and the manifest never had it. Answers how many rows were
+    theirs, or -1 when that cannot be done yet, so the part runs again.
+  */
+  function letGoLoads(who) {
+    if (loads.bad) { return 0; }
+    function theirs(row) {
+      if (!row || !row.human) { return false; }
+      var id = 0;
+      try { id = mp.getIdFromDesc(String(row.human.desc)) >>> 0; } catch (e) { id = 0; }
+      var pid = Number(row.human.profileId) || 0;
+      return (!!id && who.actor(id) === true) || (pid > 0 && who.profile(pid) === true);
+    }
+    var mine = loads.rows.filter(theirs);
+    if (!mine.length) { return 0; }
+    // A row of a kind whose block has not said yet how it lands (the carts
+    // start after the ships) cannot be settled now, so the part runs again
+    // on the list's next turn rather than strike off a load that landed.
+    if (mine.some(function (row) { return !Object.prototype.hasOwnProperty.call(loadLanders, row.kind); })) { return -1; }
+    mine.forEach(function (row) {
+      try { loadPacks.settleRow(row); } catch (e) { slog('settling a released load:', (e && e.message) || e); }
+    });
+    var left = loads.rows.filter(theirs);
+    if (left.length) {
+      var before = loads.rows;
+      loads.rows = before.filter(function (r) { return left.indexOf(r) < 0; });
+      if (!keepLoads()) { loads.rows = before; return -1; }
+    }
+    return mine.length;
+  }
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
@@ -78301,7 +78343,7 @@ return module.exports;
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -78382,6 +78424,9 @@ return module.exports;
   var loadLanders = {};
   var loadPacks = packFirst(mp, function () { return loads.rows; }, keepLoads, loadLanders, tellLoad,
                             'thornswoodCargoDebit', commitLoad, require('crypto').randomUUID, admitLoad);
+  // The cargo part is let go once the loads book is read, since the release
+  // settles a deleted character's waiting loads too (#10995).
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('cargo', release); }
   if (g.__thornswoodCargoPackTimer) { try { clearInterval(g.__thornswoodCargoPackTimer); } catch (e) { slog('the old load timer would not stop:', e); } }
   g.__thornswoodCargoPackTimer = setInterval(function () {
     try { loadPacks.settle(); } catch (e) { slog('settling loads:', (e && e.message) || e); }
@@ -80047,7 +80092,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -81263,7 +81308,7 @@ return module.exports;
         act('undo')(cart, out.out);
         throw new Error('It could not be put in your pack, so it stays on the cart.');
       }
-      try { act('finish')(cart, out.out, receipt('credit')); } catch (eFinish) {
+      try { act('finish')(cart, out.out, receipt(how === 'taken' ? 'credit:take' : 'credit')); } catch (eFinish) {
         clog('handed', JSON.stringify(out.entry), 'from', cart, 'to', String((Number(actorId) >>> 0).toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the carts\' book could not be written. Tell staff with /helpme.');
@@ -81331,6 +81376,24 @@ return module.exports;
       return cart;
     }
 
+    /*
+      WHICH NOTICE THIS IS, for the relay, which says nothing at or below a
+      number it was already told in a stream (#8797). The register's own count
+      cannot number it: a wipe starts it again at 0, and an older register put
+      back uses the same numbers a second time (#11120). A take's receipt can.
+      It names the server run that made it, and a register is only ever
+      changed for another between runs, and its n only goes up within a run,
+      through a gamemode reload too (receipt above). It stays with the take,
+      so asking again after a restart, or from a copy put back, is the same
+      notice. A take from before #11120 has a receipt with no "take" in it,
+      and keeps the name and number the relay may already know it by.
+    */
+    function noticeOf(cart, seq) {
+      var out = reg.state.holds[cart].outs.filter(function (o) { return o.seq === seq; })[0];
+      var made = /^cart-credit:take:(.+):([0-9]+)$/.exec(out.receipt);
+      return made ? { stream: 'cart-raid:' + cart + ':' + made[1], seq: Number(made[2]) } : { stream: 'cart-raid:' + cart, seq: seq };
+    }
+
     // The relay remembers accepted notices by stream and sequence (#8797).
     // Send oldest first, one take per notice, so a new raid cannot change the
     // key of a notice whose reply was lost. Never step over a pending take.
@@ -81349,7 +81412,7 @@ return module.exports;
             : live && live.seq === take.seq
               ? 'Somebody takes ' + take.count + ' ' + H.itemName(take.entry) + ' from your cart.'
               : TRADE_CARTS.awayLine(reg, cart, [take], H.itemName);
-          var result = await sayTargeted(driverId, text, { stream: 'cart-raid:' + cart, seq: take.seq });
+          var result = await sayTargeted(driverId, text, noticeOf(cart, take.seq));
           if (result !== 'accepted') { break; }
           // The same take and recipient still identify the notice if the
           // cart docked while the relay was writing.
@@ -96284,7 +96347,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     if((verb==='pin'||verb==='unpin')&&parts.length===4&&typeof soc.pinJournal==='function')return soc.pinJournal(actorId,parts[2],parts[3],verb==='unpin');
 
     if (verb === 'drop') {
-      return soc.dropJournal(actorId, String(parts[2] || '')) ? 'Thrown away.' : 'No such journal.';
+      return soc.dropJournal(actorId, String(parts[2] || '')) || 'Thrown away.';
     }
 
     if (verb === 'page') {
@@ -96324,9 +96387,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (!b3) { return 'No such journal.'; }
       var want = parts.slice(3).join(' ').trim();
       if (!want) { return 'Call it what?'; }
-      b3.title = want.slice(0, 60);
-      soc.write(actorId, s3);
-      return '';
+      return soc.titleJournal(actorId, b3.id, want);
     }
 
     if (verb === 'leave') { return soc.leaveJournal(actorId, Number(parts[2]), String(parts[3] || '')); }
@@ -96344,14 +96405,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
 
       if (verb === 'unshare') {
         if (parts.length === 5) { return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, parts[4]); }
-        if (pid2 === '-') { book.shared = {}; }
-        else {
-          for (var p = 0; p < book.pages.length; p++) {
-            if (book.pages[p].id === pid2) { book.pages[p].shared = {}; }
-          }
-        }
-        soc.write(actorId, s2);
-        return 'Not shared any more.';
+        return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, '') || 'Not shared any more.';
       }
 
       if(verb==='shareaccess') {
@@ -104450,7 +104504,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -115190,6 +115244,11 @@ module.exports = {
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
+    // A typed name finds only somebody whose name you know: a stranger's
+    // real name, or its first letters, gets the same answer as a name nobody
+    // has (#11045). The form id the look prompt sends still finds anyone.
+    var byForm = parseInt(want, 16) === target.actorId;
+    if (!byForm && !knowsName(actorId, target.actorId)) { return { pid: 0, name: '', why: 'Nobody here by that name.' }; }
     return { pid: profileOf(target.actorId), name: nameSeenBy(actorId, target.actorId), why: '' };
   }
 
@@ -115642,8 +115701,21 @@ module.exports = {
       pages: [], shared: {}, at: Date.now()
     };
     s.journals.push(j);
-    write(actorId, s);
+    if (!write(actorId, s)) { return { why: changeRefused(actorId, 'new', 'The new journal could not be saved.') }; }
     return { journal: j, why: '' };
+  }
+
+  /*
+    A CHANGE THE RECORD DID NOT TAKE (#11155). The person is told, in words
+    that hold whether or not the engine applied it before it failed, and the
+    menu is told too, with the journals as they are: it had already drawn the
+    new name or access, and was waiting for the new journal, and nothing in
+    the journals themselves moves when a save is refused.
+  */
+  var refusedChanges = {};
+  function changeRefused(actorId, what, why) {
+    refusedChanges[actorId] = { at: saveSeqNow(), what: what };
+    return why;
   }
 
   function findJournal(s, id) {
@@ -115768,16 +115840,18 @@ module.exports = {
     return remove?'Map pin removed.':'Your present location is pinned to the page.';
   }
 
+  function titleJournal(actorId, journalId, title) {
+    var s = stateOf(actorId), book = findJournal(s, journalId);
+    if (!book) { return 'No such journal.'; }
+    book.title = title.slice(0, 60);
+    return write(actorId, s) ? '' : changeRefused(actorId, 'title', 'The new name could not be saved.');
+  }
+
   function dropJournal(actorId, journalId) {
-    var s = stateOf(actorId);
-    for (var i = 0; i < s.journals.length; i++) {
-      if (s.journals[i].id === journalId) {
-        s.journals.splice(i, 1);
-        write(actorId, s);
-        return true;
-      }
-    }
-    return false;
+    var s = stateOf(actorId), book = findJournal(s, journalId);
+    if (!book) { return 'No such journal.'; }
+    s.journals.splice(s.journals.indexOf(book), 1);
+    return write(actorId, s) ? '' : changeRefused(actorId, 'drop', 'Throwing the journal away could not be saved.');
   }
 
   function pushJournalSave(actorId) {
@@ -115907,13 +115981,14 @@ module.exports = {
     return '';
   }
 
-  /* One person's or one office's share taken away, of the journal or of one page. */
+  /* One person's or one office's share taken away, of the journal or of one page. With nobody named, every share of it. */
   function takeShare(actorId,journalId,pageId,who) {
     var s=stateOf(actorId),book=findJournal(s,journalId);
     var held=book&&(pageId?book.pages.find(function(p){return p.id===pageId;}):book);
     if(!held)return 'No such journal.';
-    if(held.shared)delete held.shared[who];
-    return write(actorId,s)?'':'The share could not be taken away.';
+    if(!who)held.shared={};
+    else if(held.shared)delete held.shared[who];
+    return write(actorId,s)?'':changeRefused(actorId,'share','Taking the share away could not be saved.');
   }
   /* Somebody it is shared with puts it down: their own shares end, never an office's. */
   function leaveJournal(actorId,ownerPid,journalId) {
@@ -115948,8 +116023,7 @@ module.exports = {
       if (!found.shared) { found.shared = {}; }
       found.shared[pid] = access;
     }
-    write(actorId, s);
-    return '';
+    return write(actorId, s) ? '' : changeRefused(actorId, 'share', 'The share could not be saved.');
   }
 
   /*
@@ -116046,7 +116120,8 @@ module.exports = {
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
     var save = journalSaveState(actorId, false);
-    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
+    var refused = refusedChanges[actorId];
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0, refused ? refused.at : 0,
       SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var offices=journalOffices(mine), officeKeys=offices.map(function(o){return 'office:'+o.id;});
     parts.push(officeKeys.join(','));
@@ -116069,7 +116144,8 @@ module.exports = {
       offices: officesNow(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
-      journalSave: save ? save.result : null
+      journalSave: save ? save.result : null,
+      refused: refusedChanges[actorId] || null
     };
   }
 
@@ -116494,6 +116570,7 @@ module.exports = {
         delete panelWas[sentActor];
         delete journalsWas[sentActor];
         delete commandsWas[sentActor];
+        delete refusedChanges[sentActor];
       }
     }
     for (var i = 0; i < all.length; i++) {
@@ -116658,7 +116735,7 @@ module.exports = {
     disbandParty: disbandParty,
     confirmPartyAction: confirmPartyAction,
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
-    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
+    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, titleJournal: titleJournal, dropJournal: dropJournal,
     share: share, takeShare: takeShare, leaveJournal: leaveJournal, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY, NEAR_PROPERTY: NEAR_PROPERTY,
