@@ -436,8 +436,8 @@ Yes 'the old copy, run the same way, collides: one run did not run its own scrip
 # ---- 7. the scripts -----------------------------------------------------------------
 # The ones git tracks: a walk went into temp, where other harnesses make and
 # remove scratch (#11163).
-$tracked = @(& git -C $repo ls-files -- '*.ps1')
-if ($LASTEXITCODE -ne 0) { throw "git ls-files in $repo said $LASTEXITCODE, so the scripts to read are not known" }
+. (Join-Path $repo 'tests/Tracked-Paths.ps1')
+$tracked = @(Get-TrackedPaths $repo '*.ps1')
 $files = @($tracked | Where-Object { ('/' + $_) -notmatch '(?i)/(tests|engine)/' } |
     ForEach-Object { Get-Item -LiteralPath (Join-Path $repo $_) })
 Yes ('scripts found to read: ' + $files.Count) ($files.Count -gt 100)

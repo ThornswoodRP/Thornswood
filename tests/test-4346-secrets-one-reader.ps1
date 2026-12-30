@@ -25,6 +25,7 @@
 param()
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $PSScriptRoot 'Tracked-Paths.ps1')
 
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
@@ -36,8 +37,7 @@ function Yes([string]$what, [bool]$cond) {
 function Find-HiddenPrompts([string]$root) {
     # The ones git tracks: a walk went into temp, where other harnesses make
     # and remove scratch (#11163).
-    $tracked = @(& git -C $root ls-files -- '*.ps1' '*.psm1')
-    if ($LASTEXITCODE -ne 0) { throw "git ls-files in $root said $LASTEXITCODE, so the scripts to read are not known" }
+    $tracked = @(Get-TrackedPaths $root @('*.ps1', '*.psm1'))
     $files = @($tracked | ForEach-Object { Get-Item -Force -LiteralPath (Join-Path $root $_) })
     $found = New-Object System.Collections.Generic.List[string]
     foreach ($f in $files) {

@@ -160,8 +160,8 @@ if ($null -ne $fn) {
 $flush = '''FAIL  [^'']*'' \+ \(\w+ && \w+\.stack'
 # The ones git tracks: a walk went into temp, where other harnesses make and
 # remove scratch (#11163).
-$tracked = @(& git -C $repo ls-files -- '*.js')
-if ($LASTEXITCODE -ne 0) { throw "git ls-files in $repo said $LASTEXITCODE, so the harnesses to read are not known" }
+. (Join-Path $PSScriptRoot 'Tracked-Paths.ps1')
+$tracked = @(Get-TrackedPaths $repo '*.js')
 $left = @($tracked | Where-Object { ('/' + $_) -match '/tests/' -and (Select-String -LiteralPath (Join-Path $repo $_) -Pattern $flush -Quiet) })
 Yes ('    and no harness prints one flush left (' + ($left -join ', ') + ')') (-not $left.Count)
 
