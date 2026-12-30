@@ -251,6 +251,9 @@ try {
     Yes '   a waiting hotfix on a later page keeps its place' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'the hotfix build-1\.3\.146 is')
     $c = Case 'refused-next' 'build-1.3.150' $mainOld $st150 (@($olderAutomatic) + $history) @{ "repos/$R/actions/workflows/promote-main.yml/runs?per_page=100&page=2" = $true } $wait7 $hf
     Yes '   an unreadable later promotion page stops before even the first cancellation' ($c.Code -ne 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'runs of promote-main.yml')
+    $overlap = $history[0..98] + @($olderAutomatic, $olderAutomatic)
+    $c = Case 'page-moved' 'build-1.3.150' $mainOld $st150 $overlap @{} $wait7 $hf
+    Yes '   a promotion seen on both sides of a moving page boundary is cancelled only once' ($c.Code -eq 0 -and $c.Writes.Count -eq 2 -and $c.Writes[0] -eq "api -X POST repos/$R/actions/runs/7/cancel" -and $c.Writes[1] -eq $dispatch150)
     $c = Case 'after-cancelled' '' $mainOld $st150 @($mine, (Run-Of 6 'build-1.3.150' 'completed' 'cancelled' 'github-actions[bot]')) @{} @{} $hf '' '7' $dev150
     Yes '   again too when it was cancelled for the hotfix' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch150)
     $c = Case 'after-rejected' '' $mainOld $st150 @($mine, (Run-Of 6 'build-1.3.150' 'completed' 'failure' 'github-actions[bot]')) @{} @{} $hf '' '7' $dev150

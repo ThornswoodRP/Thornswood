@@ -53,17 +53,25 @@ function Get-ManifestHotfix($Manifest) {
     return $null
 }
 
-# Whether a Deployment of $Tag to $Environment ever ended in success.
+# Whether $Tag ever succeeded in $Environment. A rollback may need proof
+# from several pages back, even on a Deployment now marked inactive.
 function Test-ReleaseRan {
     param([Parameter(Mandatory = $true)][string]$Tag, [Parameter(Mandatory = $true)][string]$Environment,
           [string]$Repo = $env:GITHUB_REPOSITORY, [scriptblock]$Api = $script:HotfixPromotionApi)
-    foreach ($d in @(& $Api "repos/$Repo/deployments?environment=$Environment&per_page=100" | ForEach-Object { $_ })) {
-        if (-not $d) { continue }
-        $p = $d.payload
-        if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { continue } }
-        if ($null -eq $p -or -not $p.PSObject.Properties['release'] -or [string]$p.release -cne $Tag) { continue }
-        $st = @(& $Api "repos/$Repo/deployments/$($d.id)/statuses?per_page=100" | ForEach-Object { $_ })
-        if (@($st | Where-Object { $_ -and $_.state -eq 'success' }).Count) { Write-Host "$Environment ran ${Tag}: Deployment $($d.id)"; return $true }
+    for ($page = 1; ; $page++) {
+        $list = @(& $Api "repos/$Repo/deployments?environment=$Environment&per_page=100&page=$page" | ForEach-Object { $_ })
+        foreach ($d in $list) {
+            if (-not $d) { continue }
+            $p = $d.payload
+            if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { continue } }
+            if ($null -eq $p -or -not $p.PSObject.Properties['release'] -or [string]$p.release -cne $Tag) { continue }
+            for ($part = 1; ; $part++) {
+                $st = @(& $Api "repos/$Repo/deployments/$($d.id)/statuses?per_page=100&page=$part" | ForEach-Object { $_ })
+                if (@($st | Where-Object { $_ -and $_.state -eq 'success' }).Count) { Write-Host "$Environment ran ${Tag}: Deployment $($d.id)"; return $true }
+                if ($st.Count -lt 100) { break }
+            }
+        }
+        if ($list.Count -lt 100) { break }
     }
     return $false
 }

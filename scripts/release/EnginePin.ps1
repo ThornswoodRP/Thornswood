@@ -157,24 +157,29 @@ function Get-EnginePinFileText($File) {
 # makes it on the commit the Release's signed manifest names), and the engine
 # that commit's records\server-build.json names, which is the engine that
 # Release was built with. A newer Deployment that failed or is still going
-# does not count: Main still runs the one before it. Read only.
+# does not count: Main still runs the one before it. A page of waits must
+# not hide the commit to build a hotfix on (#9810). Read only.
 function Get-EngineMainRuns([scriptblock]$Get) {
     $repo = $EnginePinThornswood
-    foreach ($d in @(& $Get ("repos/{0}/deployments?environment=Main&per_page=100" -f $repo) | ForEach-Object { $_ })) {
-        if (-not $d) { continue }
-        $p = Get-EnginePinValue $d 'payload'
-        if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { continue } }
-        $release = [string](Get-EnginePinValue $p 'release')
-        if ($release -notmatch '^build-1\.3\.\d{1,5}$') { continue }
-        $st = @(& $Get ("repos/{0}/deployments/{1}/statuses?per_page=1" -f $repo, $d.id) | ForEach-Object { $_ })
-        if (-not $st.Count -or [string](Get-EnginePinValue $st[0] 'state') -ne 'success') { continue }
-        $commit = ([string](Get-EnginePinValue $d 'sha')).ToLowerInvariant()
-        if ($commit -notmatch '^[0-9a-f]{40}$') { throw "Deployment $($d.id) to Main, of $release, names no commit" }
-        $f = & $Get ("repos/{0}/contents/records/server-build.json?ref={1}" -f $repo, $commit)
-        $text = Get-EnginePinFileText $f
-        $engine = ([string]($text | ConvertFrom-Json).source.commit).ToLowerInvariant()
-        if ($engine -notmatch '^[0-9a-f]{40}$') { throw "records\server-build.json at $commit, the commit of $release, names no engine commit" }
-        return [pscustomobject]@{ Release = $release; Commit = $commit; Engine = $engine; Deployment = [long]$d.id }
+    for ($page = 1; ; $page++) {
+        $list = @(& $Get "repos/$repo/deployments?environment=Main&per_page=100&page=$page" | ForEach-Object { $_ })
+        foreach ($d in $list) {
+            if (-not $d) { continue }
+            $p = Get-EnginePinValue $d 'payload'
+            if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { continue } }
+            $release = [string](Get-EnginePinValue $p 'release')
+            if ($release -notmatch '^build-1\.3\.\d{1,5}$') { continue }
+            $st = @(& $Get ("repos/{0}/deployments/{1}/statuses?per_page=1" -f $repo, $d.id) | ForEach-Object { $_ })
+            if (-not $st.Count -or [string](Get-EnginePinValue $st[0] 'state') -ne 'success') { continue }
+            $commit = ([string](Get-EnginePinValue $d 'sha')).ToLowerInvariant()
+            if ($commit -notmatch '^[0-9a-f]{40}$') { throw "Deployment $($d.id) to Main, of $release, names no commit" }
+            $f = & $Get ("repos/{0}/contents/records/server-build.json?ref={1}" -f $repo, $commit)
+            $text = Get-EnginePinFileText $f
+            $engine = ([string]($text | ConvertFrom-Json).source.commit).ToLowerInvariant()
+            if ($engine -notmatch '^[0-9a-f]{40}$') { throw "records\server-build.json at $commit, the commit of $release, names no engine commit" }
+            return [pscustomobject]@{ Release = $release; Commit = $commit; Engine = $engine; Deployment = [long]$d.id }
+        }
+        if ($list.Count -lt 100) { break }
     }
     throw 'no Deployment to Main of a build Release ended in success, so which engine Main runs is not known'
 }

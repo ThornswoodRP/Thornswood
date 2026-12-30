@@ -106,6 +106,23 @@ jobs:
             if ($LASTEXITCODE -ne 0) { Stop-Start "the statuses of Deployment $($deployment.id) could not be read" }
             return @(($raw -join "`n") | ConvertFrom-Json) | Select-Object -First 1
           }
+          function Deployment-Page($environment, $page) {
+            $raw = gh api "repos/$repo/deployments?environment=$environment&per_page=100&page=$page"
+            if ($LASTEXITCODE -ne 0) { Stop-Start "the Deployments to $environment could not be read" }
+            return (($raw -join "`n") | ConvertFrom-Json)
+          }
+          # A page of waiting or failed Deployments can stand in front of
+          # the build either server runs now (#10106, #9810).
+          function Running-Build($environment) {
+            for ($page = 1; ; $page++) {
+              $listed = @(Deployment-Page $environment $page)
+              foreach ($d in $listed) {
+                $release = Release-Of $d
+                if ($release -and (Deployment-Status $d).state -eq 'success') { return $release }
+              }
+              if ($listed.Count -lt 100) { return '' }
+            }
+          }
           # Whether Patrick has answered a promotion, from GitHub's own record
           # of who reviewed the run. Nothing else is asked, not how far the run
           # got nor its Deployment: until 23 Dec 2026 an older one was
@@ -132,58 +149,54 @@ jobs:
           } else {
             $after = [string]$event.inputs.after
             if ($after -notmatch '^\d{1,20}$') { Stop-Start "'$after' is no run" }
-            $raw = gh api "repos/$repo/deployments?environment=Dev&per_page=30"
-            if ($LASTEXITCODE -ne 0) { Stop-Start 'the Deployments to Dev could not be read' }
-            foreach ($d in @(($raw -join "`n") | ConvertFrom-Json)) {
-              if ((Release-Of $d) -and (Deployment-Status $d).state -eq 'success') { $tag = Release-Of $d; break }
-            }
+            $tag = Running-Build 'Dev'
             if (-not $tag) { Leave 'No build runs on Dev, so no promotion is started.' }
           }
           $version = Version-Of $tag
           if ($null -eq $version -or $tag -notmatch '^build-1\.3\.\d{1,5}$') { Leave "Dev runs $tag, which is no build-1.3.<n> Release, so no promotion is started." }
 
-          # What Main runs: its newest Deployment of a Release that ended in
-          # success, read to that one or to the list's end, never to a count
-          # (#10106).
-          $main = ''
-          for ($page = 1; -not $main; $page++) {
-            $raw = gh api "repos/$repo/deployments?environment=Main&per_page=100&page=$page"
-            if ($LASTEXITCODE -ne 0) { Stop-Start 'the Deployments to Main could not be read' }
-            $listed = @(($raw -join "`n") | ConvertFrom-Json)
-            foreach ($d in $listed) {
-              if ((Release-Of $d) -and (Deployment-Status $d).state -eq 'success') { $main = Release-Of $d; break }
-            }
-            if ($listed.Count -lt 100) { break }
-          }
+          $main = Running-Build 'Main'
           $mv = Version-Of $main
           if ($null -ne $mv -and $mv -ge $version) { Leave "Main runs $main already, so $tag is not promoted." }
 
           # Which builds are hotfixes: each has a Deployment to Hotfix.
-          $raw = gh api "repos/$repo/deployments?environment=Hotfix&per_page=100"
-          if ($LASTEXITCODE -ne 0) { Stop-Start 'the Deployments to Hotfix could not be read' }
-          $hotfixes = @(@(($raw -join "`n") | ConvertFrom-Json) | ForEach-Object { Release-Of $_ } | Where-Object { $_ })
+          $hotfixes = @(for ($page = 1; ; $page++) {
+            $listed = @(Deployment-Page 'Hotfix' $page)
+            foreach ($d in $listed) {
+              $release = Release-Of $d
+              if ($release) { $release }
+            }
+            if ($listed.Count -lt 100) { break }
+          })
 
-          # The promotions started before.
-          $raw = gh api "repos/$repo/actions/workflows/promote-main.yml/runs?per_page=50"
-          if ($LASTEXITCODE -ne 0) { Stop-Start 'the runs of promote-main.yml could not be read' }
-          $older = @()
-          foreach ($r in @((($raw -join "`n") | ConvertFrom-Json).workflow_runs)) {
-            if ([string]$r.display_title -notmatch '^Promote (\S+) to main$') { continue }
-            $rtag = $Matches[1]
-            # One cancelled for the hotfix is asked again once that is over.
-            if ($rtag -eq $tag -and $after -and $r.status -eq 'completed' -and $r.conclusion -eq 'cancelled') { continue }
-            if ($rtag -eq $tag) { Leave "A promotion of $tag was started before (run $($r.id), $($r.status) $($r.conclusion)): $($r.html_url)" }
-            if ($r.status -eq 'completed' -or [string]$r.id -eq $after) { continue }
-            if (-not $hotfix -and $hotfixes -ccontains $rtag) { Leave "A promotion of the hotfix $rtag is $($r.status) (run $($r.id)), so $tag is asked for once that is over." }
-            $rv = Version-Of $rtag
-            $ahead = $hotfix -and $hotfixes -cnotcontains $rtag
-            if ($null -ne $rv -and $rv -gt $version -and -not $ahead) { Leave "A promotion of the newer $rtag is $($r.status) (run $($r.id)), so $tag is not promoted." }
-            if ($null -ne $rv -and ($rv -lt $version -or $ahead) -and $rtag -match '^build-1\.3\.\d{1,5}$' -and
-                $r.event -eq 'workflow_dispatch' -and $r.head_branch -eq 'main' -and
-                $r.actor.login -eq 'github-actions[bot]' -and $r.triggering_actor.login -eq 'github-actions[bot]') { $older += $r }
+          # Rejections and waiting hotfixes still count on later pages.
+          # Finish these reads before cancelling or dispatching anything.
+          # Another promotion can start between reads, moving the last
+          # run of one page onto the next. Cancel a given run only once.
+          $older = [ordered]@{}
+          for ($page = 1; ; $page++) {
+            $raw = gh api "repos/$repo/actions/workflows/promote-main.yml/runs?per_page=100&page=$page"
+            if ($LASTEXITCODE -ne 0) { Stop-Start 'the runs of promote-main.yml could not be read' }
+            $runs = @((($raw -join "`n") | ConvertFrom-Json).workflow_runs)
+            foreach ($r in $runs) {
+              if ([string]$r.display_title -notmatch '^Promote (\S+) to main$') { continue }
+              $rtag = $Matches[1]
+              # One cancelled for the hotfix is asked again once that is over.
+              if ($rtag -eq $tag -and $after -and $r.status -eq 'completed' -and $r.conclusion -eq 'cancelled') { continue }
+              if ($rtag -eq $tag) { Leave "A promotion of $tag was started before (run $($r.id), $($r.status) $($r.conclusion)): $($r.html_url)" }
+              if ($r.status -eq 'completed' -or [string]$r.id -eq $after) { continue }
+              if (-not $hotfix -and $hotfixes -ccontains $rtag) { Leave "A promotion of the hotfix $rtag is $($r.status) (run $($r.id)), so $tag is asked for once that is over." }
+              $rv = Version-Of $rtag
+              $ahead = $hotfix -and $hotfixes -cnotcontains $rtag
+              if ($null -ne $rv -and $rv -gt $version -and -not $ahead) { Leave "A promotion of the newer $rtag is $($r.status) (run $($r.id)), so $tag is not promoted." }
+              if ($null -ne $rv -and ($rv -lt $version -or $ahead) -and $rtag -match '^build-1\.3\.\d{1,5}$' -and
+                  $r.event -eq 'workflow_dispatch' -and $r.head_branch -eq 'main' -and
+                  $r.actor.login -eq 'github-actions[bot]' -and $r.triggering_actor.login -eq 'github-actions[bot]') { $older[[string]$r.id] = $r }
+            }
+            if ($runs.Count -lt 100) { break }
           }
 
-          foreach ($r in $older) {
+          foreach ($r in $older.Values) {
             if (Answered-ForMain $r) { continue }
             gh api -X POST "repos/$repo/actions/runs/$($r.id)/cancel" | Out-Null
             if ($LASTEXITCODE -ne 0) { Stop-Start "the waiting promotion run $($r.id) could not be cancelled" }
