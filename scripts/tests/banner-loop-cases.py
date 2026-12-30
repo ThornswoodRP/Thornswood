@@ -1,0 +1,185 @@
+"""#11214. Exercise the output step without drawing pictures or running ffmpeg."""
+import contextlib
+import importlib.util
+import io
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import MagicMock, patch
+
+
+ROOT = Path(__file__).resolve().parents[2]
+JPEG = 'site/public/banner.jpg'
+LOOP = 'site/public/banner.webm'
+RECORD = 'records/banner-loop.sha256'
+spec = importlib.util.spec_from_file_location('logo', ROOT / 'scripts/dev/Build-Logo.py')
+logo = importlib.util.module_from_spec(spec)
+with patch.dict(sys.modules, {'PIL': MagicMock()}):
+    spec.loader.exec_module(logo)
+
+
+class MenuLoop(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = Path(folder.name) / 'menu art'
+        self.jpeg = self.out / JPEG
+        self.loop = self.out / LOOP
+        self.made = {JPEG: b'first drawing'}
+        self.encoder = b'encoder A'
+        self.calls = []
+        self.refuse = False
+        self.empty = False
+        for stub in (patch.object(logo, 'build', return_value=self.made),
+                     patch.object(logo.subprocess, 'run', side_effect=self.encode)):
+            stub.start()
+            self.addCleanup(stub.stop)
+
+    def encode(self, command, **options):
+        self.assertEqual(command[0], 'ffmpeg')
+        self.assertTrue(options['check'])
+        source = Path(command[command.index('-i') + 1]).read_bytes()
+        self.assertEqual(source, self.made[JPEG])
+        self.calls.append(source)
+        target = Path(command[-1])
+        target.write_bytes(b'' if self.empty else self.encoder + source)
+        if self.refuse:
+            raise subprocess.CalledProcessError(1, command)
+
+    def run_builder(self, check=False):
+        args = ['--out', str(self.out)]
+        if check:
+            args.append('--check')
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            code = logo.main(args)
+        if check and code:
+            self.assertIn(LOOP, output.getvalue())
+        return code
+
+    def files(self):
+        return {p.relative_to(self.out): (p.read_bytes(), p.stat().st_mtime_ns)
+                for p in self.out.rglob('*') if p.is_file()}
+
+    def test_encoder_failure_keeps_previous_pair_and_retry_rebuilds_it(self):
+        self.made['launcher/logo.png'] = b'first logo'
+        self.assertEqual(self.run_builder(), 0)
+        before = self.files()
+        self.made[JPEG] = b'next drawing'
+        self.made['launcher/logo.png'] = b'next logo'
+        self.refuse = True
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_builder()
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.run_builder(check=True), 1)
+        self.assertEqual(self.files(), before)
+        self.refuse = False
+        self.assertEqual(self.run_builder(), 0)
+        self.assertEqual(self.calls, [b'first drawing', b'next drawing', b'next drawing'])
+        self.assertEqual(self.loop.read_bytes(), self.encoder + self.made[JPEG])
+        self.assertEqual(self.run_builder(check=True), 0)
+
+    def test_failed_first_build_leaves_no_partial_output(self):
+        self.refuse = True
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_builder()
+        self.assertEqual(list(self.out.rglob('*')), [])
+        self.refuse = False
+        self.assertEqual(self.run_builder(), 0)
+        self.assertEqual(self.run_builder(check=True), 0)
+
+    def test_missing_stale_and_empty_loop_with_matching_jpeg(self):
+        self.run_builder()
+        for contents in (None, b'old loop', b''):
+            with self.subTest(contents=contents):
+                if contents is None:
+                    self.loop.unlink()
+                else:
+                    self.loop.write_bytes(contents)
+                old = self.files()
+                self.calls.clear()
+                self.assertEqual(self.run_builder(check=True), 1)
+                self.assertEqual(self.calls, [])
+                self.assertEqual(self.files(), old)
+                self.assertEqual(self.run_builder(), 0)
+                self.assertEqual(self.calls, [self.made[JPEG]])
+                self.assertEqual(self.files()[Path(JPEG)], old[Path(JPEG)])
+                self.assertEqual(self.run_builder(check=True), 0)
+
+    def test_interrupted_old_builder_left_new_jpeg_and_old_video(self):
+        self.run_builder()
+        self.made[JPEG] = b'next drawing'
+        self.jpeg.write_bytes(self.made[JPEG])
+        self.assertEqual(self.run_builder(check=True), 1)
+        self.assertEqual(self.run_builder(), 0)
+        self.assertEqual(self.loop.read_bytes(), self.encoder + self.made[JPEG])
+
+    def test_unchanged_pair_never_needs_a_second_encoder(self):
+        self.run_builder()
+        before = self.files()
+        self.encoder = b'encoder B'
+        self.assertEqual(self.run_builder(check=True), 0)
+        self.assertEqual(self.run_builder(), 0)
+        self.assertEqual(self.calls, [self.made[JPEG]])
+        self.assertEqual(self.files(), before)
+
+    def test_only_the_jpeg_needs_repair(self):
+        self.run_builder()
+        before = self.files()
+        self.jpeg.unlink()
+        self.assertEqual(self.run_builder(), 0)
+        self.assertEqual(self.calls, [self.made[JPEG]])
+        self.assertEqual(self.files()[Path(LOOP)], before[Path(LOOP)])
+        self.assertEqual(self.run_builder(check=True), 0)
+
+    def test_record_survives_windows_line_endings_but_cannot_be_guessed(self):
+        self.run_builder()
+        record = self.out / RECORD
+        record.write_bytes(record.read_bytes().replace(b'\n', b'\r\n'))
+        self.assertEqual(self.run_builder(check=True), 0)
+        self.encoder = b'encoder B'
+        for contents in (None, b'unreadable\xff'):
+            if contents is None:
+                record.unlink()
+            else:
+                record.write_bytes(contents)
+            before = self.files()
+            self.calls.clear()
+            self.assertEqual(self.run_builder(check=True), 1)
+            self.assertEqual(self.calls, [])
+            self.assertEqual(self.files(), before)
+            self.assertEqual(self.run_builder(), 0)
+            self.assertEqual(self.calls, [self.made[JPEG]])
+            self.assertEqual(self.loop.read_bytes(), self.encoder + self.made[JPEG])
+            self.assertEqual(self.run_builder(check=True), 0)
+
+    def test_empty_encode_cannot_replace_a_working_pair(self):
+        self.run_builder()
+        before = self.files()
+        self.made[JPEG] = b'next drawing'
+        self.empty = True
+        with self.assertRaises(ValueError):
+            self.run_builder()
+        self.assertEqual(self.files(), before)
+
+    def test_check_creates_nothing_even_in_a_missing_folder(self):
+        self.assertEqual(self.run_builder(check=True), 1)
+        self.assertFalse(self.out.exists())
+        self.assertEqual(self.calls, [])
+
+    def test_checked_in_pair_needs_no_encoding(self):
+        for name in (JPEG, LOOP, RECORD):
+            target = self.out / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((ROOT / name).read_bytes())
+        self.made[JPEG] = self.jpeg.read_bytes()
+        before = self.files()
+        self.assertEqual(self.run_builder(check=True), 0)
+        self.assertEqual(self.run_builder(), 0)
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.calls, [])
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
