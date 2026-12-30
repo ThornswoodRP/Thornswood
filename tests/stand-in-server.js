@@ -75,7 +75,8 @@
               so does coming into the world (PartOne::SetUserActor).
     login     ts/systems/thornswoodLogin.ts: mp.onThornswoodLogin({ userId,
               profileId, nonce, proof: null }) at the login; > 0 hands that
-              profile over, 0 refuses, anything else waits for the proof.
+              profile over, 0 refuses. When it waits, the client answers once
+              on the same connection before the actor enters onlinePlayers.
     mp        cpp/addon/ScampServer.cpp: the methods the server object has,
               from the one list in stand-in-engine.js (#9753). A method it
               does not have is not there here either, so calling one throws
@@ -108,6 +109,7 @@ const path = require('path');
 const vm = require('vm');
 const standInEngine = require('./stand-in-engine');
 const gamemodeSource = require('../scripts/dev/gamemode-source.js');
+const { mintPass, passLoginKey, loginMac } = require('../scripts/bot/bot.js');
 
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -675,6 +677,7 @@ function world(opts) {
   let madeNeighbors = new Set();
   let online = [];               // actor ids, by user id order
   let users = new Map();         // actor -> user id
+  const loggingIn = new Set();  // connected, no actor handed over yet
   let observations = new Map(); // the native observation lease, per observing actor
   let nextUser = 0;
   let nextPlaced = 0xff100000;
@@ -1315,7 +1318,7 @@ function world(opts) {
     getUserByActor: function (a) { return users.has(a >>> 0) && online.indexOf(a >>> 0) >= 0 ? users.get(a >>> 0) : -1; },
     getUserActor: function (u) { for (const [a, uu] of users) { if (uu === u && online.indexOf(a) >= 0) { return a; } } return 0; },
     getUserGuid: function (u) { return 'guid-' + u; },
-    isConnected: function (u) { return impl.getUserActor(u) !== 0; },
+    isConnected: function (u) { return loggingIn.has(u) || impl.getUserActor(u) !== 0; },
     getActorsByProfileId: function (pid) {
       const out = [];
       for (const [id, row] of store) { if (row.type === 'NPC_' && row.profileId === pid) { out.push(id); } }
@@ -1802,8 +1805,18 @@ function world(opts) {
     let handed = row.profileId;
     if (typeof hook === 'function') {
       let r;
-      try { r = hook({ userId: user, profileId: row.profileId, nonce: 'n' + user + '-' + clock, proof: null }); }
+      const nonce = crypto.randomBytes(24).toString('base64url');
+      loggingIn.add(user);
+      try {
+        r = hook({ userId: user, profileId: row.profileId, nonce, proof: null });
+        if (r === -1) {
+          const pass = passFor(row.profileId);
+          const mac = loginMac(passLoginKey(PASS_KEY, pass), nonce);
+          r = hook({ userId: user, profileId: row.profileId, nonce, proof: { pass, mac } });
+        }
+      }
       catch (e) { fault('onThornswoodLogin threw: ' + e.message); return false; }
+      finally { loggingIn.delete(user); }
       if (!(typeof r === 'number' && r > 0)) { saw(actorId, 'login', 'not handed over', r); return false; }
       handed = r;
     }
@@ -1845,15 +1858,15 @@ function world(opts) {
   const engineTimers = [];
   const SAVE_EVERY = 100;
   let saveAt = clock + SAVE_EVERY;
-  function b64u(b) { return Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function passFor(pid) {
+    let server = 'main';
+    try { server = String(JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')).thornswoodServer || '').trim().toLowerCase() || 'main'; } catch (e) { }
+    return mintPass(PASS_KEY, { p: pid, s: server, v: '9.9.9', d: 'discord-' + pid, i: clock, x: clock + 600000 });
+  }
   function sendPass(actorId) {
     const row = store.get(actorId >>> 0);
     if (!row || !row.profileId) { return; }
-    let server = 'main';
-    try { server = String(JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')).thornswoodServer || '').trim().toLowerCase() || 'main'; } catch (e) { }
-    const body = b64u(JSON.stringify({ p: row.profileId, s: server, v: '9.9.9', d: 'discord-' + row.profileId, i: clock, x: clock + 600000 }));
-    const mac = b64u(crypto.createHmac('sha256', PASS_KEY).update('jp1.' + body).digest());
-    waiting.push({ profileId: row.profileId, text: '/joinpass jp1.' + body + '.' + mac, proven: true });
+    waiting.push({ profileId: row.profileId, text: '/joinpass ' + passFor(row.profileId), proven: true });
   }
   /*
     The idle prompt's watcher (thornswood-afk.js): while somebody is at the

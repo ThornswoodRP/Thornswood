@@ -27,7 +27,7 @@ function fixture(root, stale) {
     fs.writeFileSync(file, text);
   }
   for (const rel of ['tests/stand-in-server.js', 'tests/stand-in-engine.js', 'tests/gamemode-tables.js',
-    'scripts/dev/gamemode-source.js', 'scripts/dev/GamemodeTables.js']) {
+    'scripts/dev/gamemode-source.js', 'scripts/dev/GamemodeTables.js', 'scripts/bot/bot.js']) {
     put(rel, fs.readFileSync(path.join(repo, rel)));
   }
   put('game/gamemode/order.json', '{"parts":["main.ts"]}');
