@@ -297,7 +297,16 @@ $srv = New-Object TsNexusStandIn
 $srv.Start()
 try {
     $asm = $null
-    try { $asm = Add-LauncherType -Launcher -File (Join-Path $Repo 'scripts/release/WabbajackModlist.cs') } catch { Write-Host ('      ' + $_.Exception.Message) }
+    try {
+        $dll = Build-LauncherCode -Launcher -File (Join-Path $Repo 'scripts/release/WabbajackModlist.cs')
+        $bin = Split-Path -Parent $dll
+        [ThornswoodHarness.BuildFolders]::Add($bin)
+        # PowerShell already loads an older ProtectedData. Keep the launcher
+        # and its own copy of that package together to exercise real DPAPI.
+        $launcher = [Runtime.Loader.AssemblyLoadContext]::new('Thornswood.Nexus', $false)
+        [void]$launcher.LoadFromAssemblyPath((Join-Path $bin 'System.Security.Cryptography.ProtectedData.dll'))
+        $asm = $launcher.LoadFromAssemblyPath($dll)
+    } catch { Write-Host ('      ' + $_.Exception.Message) }
     Yes 'the launcher builds from its project, the way the build makes it, with the modlist writer' ($null -ne $asm)
     if ($null -eq $asm) { throw 'no launcher to hold' }
 
@@ -391,8 +400,11 @@ try {
     # ------------------------------------------------------------------ D ----
     $download = $N.GetMethod('Download', $flags)
     $fileB = [byte[]](1..120 | ForEach-Object { [byte]($_ * 11 % 256) })
-    $a = New-Object Thornswood.ModlistArchive
-    $a.Name = 'Thing-400-4-0.7z'; $a.Size = $fileB.Length; $a.Hash = [Thornswood.XxHash64]::OfBytes($fileB); $a.Kind = 'nexus'; $a.Game = 'SkyrimSpecialEdition'; $a.ModId = 400; $a.FileId = 4000; $a.ModName = 'Thing'
+    $hashT = $asm.GetType('Thornswood.XxHash64')
+    $listReader = $asm.GetType('Thornswood.CollectionModlist')
+    $installT = $asm.GetType('Thornswood.ModlistInstall')
+    $a = $asm.CreateInstance('Thornswood.ModlistArchive')
+    $a.Name = 'Thing-400-4-0.7z'; $a.Size = $fileB.Length; $a.Hash = $hashT::OfBytes($fileB); $a.Kind = 'nexus'; $a.Game = 'SkyrimSpecialEdition'; $a.ModId = 400; $a.FileId = 4000; $a.ModName = 'Thing'
     $dl = Join-Path $T 'downloads'
     function Down { [void]$download.Invoke($null, [object[]]@($a.psobject.BaseObject, [string]$dl, $null)) }
     $why = Stop-Of { Down }
@@ -404,11 +416,11 @@ try {
     $mine = Join-Path $dl 'Thing-400-4-0.7z'
     Yes 'D2 a Premium account''s file comes through the link Nexus gives, into downloads under its name' ($why -eq '' -and (Test-Path -LiteralPath $mine) -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($mine), $fileB) -and @(Get-ChildItem -LiteralPath $dl).Count -eq 1) ($why + ' | ' + ($srv.Asked() -join ' | '))
     Yes 'D3 asking Nexus for the link with the account''s token' (@($srv.Asked() | Where-Object { $_.StartsWith('GET /v1/games/skyrimspecialedition/mods/400/files/4000/download_link.json') }).Count -eq 1)
-    $wm = New-Object Thornswood.Layout.Modlist
+    $wm = $asm.CreateInstance('Thornswood.Layout.Modlist')
     $wm.AddNexusArchive($a.Name, $fileB.Length, $a.Hash, 'skyrimspecialedition', 400, 4000, 'Thing', '4.0')
     $wm.Inline((Bytes 'x'), 'portable.txt', $false)
     $wmf = Join-Path $T 'nexus.wabbajack'; $wm.Save($wmf)
-    Yes 'D4 so the install finds it there' ([Thornswood.ModlistInstall]::Missing([Thornswood.CollectionModlist]::Read($wmf), $dl).Count -eq 0)
+    Yes 'D4 so the install finds it there' ($installT::Missing($listReader::Read($wmf), $dl).Count -eq 0)
     Remove-Item -LiteralPath $mine
     $other = [byte[]]$fileB.Clone(); $other[3] = 0
     $srv.Files['4000'] = $other
@@ -525,8 +537,8 @@ try {
     Release 'ModOrganizer2/modorganizer' 'v2.5.2' @(@{ id = 21; name = 'Mod.Organizer-2.5.2.7z'; bytes = $mo2Zip })
     $espA = Bytes 'plugin A'; $espB = Bytes 'plugin B'; $espC = Bytes 'plugin C'
     $zipA = Zip @{ 'A.esp' = $espA }; $zipB = Zip @{ 'B.esp' = $espB }; $zipC = Zip @{ 'C.esp' = $espC }
-    $hx = { param($b) [Thornswood.XxHash64]::OfBytes([byte[]]$b) }
-    $wr = New-Object Thornswood.Layout.Modlist
+    $hx = { param($b) $hashT::OfBytes([byte[]]$b) }
+    $wr = $asm.CreateInstance('Thornswood.Layout.Modlist')
     $wr.AddHttpArchive('Mod.Organizer-2.5.2.7z', $mo2Zip.Length, (& $hx $mo2Zip), 'https://github.com/ModOrganizer2/modorganizer/releases/download/v2.5.2/Mod.Organizer-2.5.2.7z')
     $wr.AddNexusArchive('A-501-1-0.zip', $zipA.Length, (& $hx $zipA), 'skyrimspecialedition', 501, 5001, 'A', '1.0')
     $wr.AddNexusArchive('B-502-1-0.zip', $zipB.Length, (& $hx $zipB), 'skyrimspecialedition', 502, 5002, 'B', '1.0')
@@ -541,7 +553,7 @@ try {
     $wr.Inline((Bytes "+C`r`n+B`r`n+A`r`n"), 'profiles\Thornswood\modlist.txt', $false)
     $modlist = Join-Path $T 'collection-modlist.wabbajack'; $wr.Save($modlist)
     $modlistSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $modlist).Hash.ToLowerInvariant()
-    $wrVersion = [string]([Thornswood.CollectionModlist]::Read($modlist).Version)
+    $wrVersion = [string]($listReader::Read($modlist).Version)
     $modlistHead = 'modlist=' + $modlistSha + ' revision=' + $(if ($wrVersion -match '^(\d+)') { [int]$Matches[1] } else { 0 })
     function Record-Of([string]$mods) { $f = Join-Path $mods 'thornswood-deployment.txt'; if (Test-Path -LiteralPath $f) { return @([IO.File]::ReadAllLines($f)) } return @() }
     $srv.Files['5002'] = $zipB; $srv.Files['5003'] = $zipC
@@ -596,12 +608,12 @@ try {
     [IO.File]::WriteAllBytes($iniAt, $mine)
     $why = Stop-Of { Run-Setup $modsR (New-Steps $noPages $null) }
     Yes 'R10 a mod''s settings file the person changed since the whole install is kept on a run again' ($why -eq '' -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($iniAt), [byte[]]$mine)) $why
-    $other = @('modlist=an older one', ('Data\A.ini|A|A.ini|' + [Thornswood.XxHash64]::OfBytes([byte[]]$mine).ToString('x16') + '|' + $mine.Length))
+    $other = @('modlist=an older one', ('Data\A.ini|A|A.ini|' + $hashT::OfBytes([byte[]]$mine).ToString('x16') + '|' + $mine.Length))
     [IO.File]::WriteAllLines($recFile, [string[]]$other)
     $why = Stop-Of { Run-Setup $modsR (New-Steps $noPages $null) }
     Yes 'R11 one still as another modlist''s whole install left it takes this modlist''s copy, and the record is this modlist''s' ($why -eq '' -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($iniAt), [byte[]]$iniA) -and (Record-Of $modsR)[0] -eq $modlistHead) $why
     [IO.File]::WriteAllBytes($iniAt, $mine)
-    [IO.File]::WriteAllLines($recFile, [string[]]@('modlist=an older one', ('Data\A.ini|A|A.ini|' + [Thornswood.XxHash64]::OfBytes([byte[]]$iniA).ToString('x16') + '|' + $iniA.Length)))
+    [IO.File]::WriteAllLines($recFile, [string[]]@('modlist=an older one', ('Data\A.ini|A|A.ini|' + $hashT::OfBytes([byte[]]$iniA).ToString('x16') + '|' + $iniA.Length)))
     $why = Stop-Of { Run-Setup $modsR (New-Steps $noPages $null) }
     Yes 'R12 one changed since another modlist''s whole install is kept through this one' ($why -eq '' -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($iniAt), [byte[]]$mine)) $why
     Yes 'R13 and the last install''s record, set aside while it went in, is gone' (-not (Test-Path -LiteralPath (Join-Path $modsR 'thornswood-deployment-last.txt')))
@@ -739,7 +751,7 @@ try {
     $oldRoot = $rootField.GetValue($null)
     $oldSteam = $steamField.GetValue($null)
     function Revision([int]$rev, [int]$patch) {
-        $writer = New-Object Thornswood.Layout.Modlist
+        $writer = $asm.CreateInstance('Thornswood.Layout.Modlist')
         $writer.Name = 'Thornswood'
         $writer.Version = "$rev.0.0.0"
         $order = if ($rev -eq 18) { "+B`r`n+Retired" } else { '+B' }
