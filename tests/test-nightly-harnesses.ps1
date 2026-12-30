@@ -269,12 +269,12 @@ try {
     $of = [int]$o['count']
     $shards = @(($o['list'] | ConvertFrom-Json) | ForEach-Object { [string]$_ })
     Yes ("  and its list, run here, is the shares 1 to its count of $of (" + ($shards -join ', ') + ")") ($of -ge 2 -and (($shards -join ',') -eq ((1..$of) -join ',')))
-    Yes '  the nightly uses three standard Windows shares for its measured load (#6088)' ($of -eq 3)
-    if ($of -eq 3 -and ($shards -join ',') -eq '1,2,3') {
+    Yes '  the nightly uses four standard Windows shares for its measured load (#6088)' ($of -eq 4)
+    if ($of -eq 4 -and ($shards -join ',') -eq '1,2,3,4') {
         $nightlyRan = @(foreach ($shard in $shards) {
             $part = Run $a @('-Shard', $shard, '-Of', [string]$shards.Count)
             $ran = @(Ran $part.Said)
-            Yes "  nightly share $shard runs its part" ($part.Code -eq 0 -and $ran.Count -gt 0)
+            Yes "  nightly share $shard runs its two fixture harnesses" ($part.Code -eq 0 -and $ran.Count -eq 2)
             $ran
         })
         Yes '  the nightly matrix runs every fixture harness exactly once, including product harnesses' (
