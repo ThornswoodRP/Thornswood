@@ -157,7 +157,7 @@ function server(settings) {
   fs.writeFileSync(path.join(f.dir, 'server-settings.json'), JSON.stringify(Object.assign({ thornswoodServer: 'dev', port: 7787, databaseDriver: 'file', databaseName: 'world' }, settings)));
   return f;
 }
-function step(f, look, port = 'free') {
+function step(f, look, port = 'free', main = false, deployment = '') {
   // Give the real script a port list of its own. Never depend on the
   // runner's network or on a local server being stopped (#10775).
   const script = path.join(__dirname, '..', 'scripts', 'ops', 'Swap-ForgottenForms.ps1');
@@ -165,13 +165,17 @@ function step(f, look, port = 'free') {
     'function Get-NetUDPEndpoint {',
     '  [CmdletBinding()] param([int]$LocalPort)',
     '  if ($env:SWAP_PORT -eq "unknown") { throw "cannot list ports" }',
-    '  if (!$LocalPort -or $LocalPort -eq 7777) { [pscustomobject]@{ LocalPort = 7777 } }',
-    '  if ($env:SWAP_PORT -eq "busy") { [pscustomobject]@{ LocalPort = 7787 } }',
+    '  $other = if ($env:SWAP_SERVER -eq "main") { 7787 } else { 7777 }',
+    '  $ours = if ($env:SWAP_SERVER -eq "main") { 7777 } else { 7787 }',
+    '  if (!$LocalPort -or $LocalPort -eq $other) { [pscustomobject]@{ LocalPort = $other } }',
+    '  if ($env:SWAP_PORT -eq "busy") { [pscustomobject]@{ LocalPort = $ours } }',
     '}',
-    '& $env:SWAP_STEP -Server dev -Swap $env:SWAP_PAIR -Root $env:SWAP_ROOT' + (look ? ' -Look' : ''),
+    '& $env:SWAP_STEP -Server $env:SWAP_SERVER -Swap $env:SWAP_PAIR -Root $env:SWAP_ROOT' +
+        (look ? ' -Look' : '') + (deployment ? ' -Deployment $env:SWAP_DEPLOYMENT' : ''),
     'exit $LASTEXITCODE',
   ].join('\n');
-  const env = { ...process.env, SWAP_STEP: script, SWAP_ROOT: f.dir, SWAP_PAIR: SWAP, SWAP_PORT: port };
+  const env = { ...process.env, SWAP_STEP: script, SWAP_ROOT: f.dir, SWAP_PAIR: SWAP, SWAP_PORT: port,
+    SWAP_SERVER: main ? 'main' : 'dev', SWAP_DEPLOYMENT: deployment };
   const r = spawnSync('pwsh', ['-NoProfile', '-Command', command], { encoding: 'utf8', windowsHide: true, env });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
@@ -227,6 +231,42 @@ test('7 the step\'s look changes nothing, and the swap inside the Deployment\'s 
   } finally { fs.rmSync(f.dir, { recursive: true, force: true }); }
 });
 
+test('7 Main will only write for this Deployment with enough time on its own hold', () => {
+  if (!pwsh) { console.log('SKIP 7 no pwsh'); return; }
+  const f = server({ thornswoodServer: 'main', port: 7777, loadOrder: ['Skyrim.esm'], forgetPlugins: ['WindhelmSSE.esp'] });
+  try {
+    const before = [snapshot(f.forms), snapshot(f.priv)];
+    const active = path.join(f.dir, 'Thornswood-Agent', 'state', 'working-main.json');
+    const hold = path.join(f.dir, 'Thornswood-Watch', 'holds', 'Thornswood-Server.json');
+    for (const file of [active, hold]) fs.mkdirSync(path.dirname(file), { recursive: true });
+    const deployment = '10101555666';
+    const set = Math.floor(Date.now() / 1000);
+    const record = { target: 'Thornswood Server', by: 'the deploy agent, deployment-' + deployment,
+      why: 'the gate may still be swapping items in the saves', set, until: set + 7200 };
+    const refusal = id => {
+      const result = step(f, false, 'free', true, id);
+      assert.notEqual(result.code, 0, result.out);
+      assert.match(result.out, /STOP .*hold/i);
+      assert.deepEqual([snapshot(f.forms), snapshot(f.priv)], before);
+    };
+    const look = step(f, true, 'free', true);
+    assert.equal(look.code, 0, look.out);
+    refusal(''); // old agent
+    fs.writeFileSync(active, JSON.stringify({ Deployment: deployment, Env: 'main' }));
+    refusal(deployment);
+    fs.writeFileSync(hold, JSON.stringify({ ...record, until: set + 120 }));
+    refusal(deployment);
+    fs.writeFileSync(hold, JSON.stringify({ ...record, by: 'operator' }));
+    refusal(deployment);
+    fs.writeFileSync(hold, JSON.stringify(record));
+    refusal('10101555665'); // a previous request waking up under a later hold
+    const result = step(f, false, 'free', true, deployment);
+    assert.equal(result.code, 0, result.out);
+    assert.match(result.out, /SWAP DONE on main/);
+    for (const d of [f.forms, f.priv]) for (const [, t] of snapshot(d)) assert.ok(!t.includes(GLACIER), t);
+  } finally { fs.rmSync(f.dir, { recursive: true, force: true }); }
+});
+
 test('8 the verb is in the gate with its files, held to dev or main and a swap pair', () => {
   const verbs = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'vps', 'gate', 'verbs.json'), 'utf8'));
   const v = verbs.verbs['Swap-ForgottenForms'];
@@ -235,6 +275,9 @@ test('8 the verb is in the gate with its files, held to dev or main and a swap p
   for (const f of ['scripts/deploy/World.ps1', 'scripts/ops/SwapForgottenForms.js', 'scripts/release/Get-ScratchDir.ps1', 'scripts/vps/world.js']) assert.ok(v.reads.includes(f), f);
   assert.equal(v.params.Server, '^(dev|main)$');
   assert.equal(v.params.Look, 'switch');
+  const id = new RegExp(v.params.Deployment);
+  assert.ok(id.test('12345678900'));
+  for (const bad of ['0', '1 -Look', '12a', '-1', '01', '']) assert.ok(!id.test(bad));
   assert.ok(new RegExp(v.params.Swap).test(SWAP));
   assert.ok(!new RegExp(v.params.Swap).test(SWAP + ' -Root C:\\x'));
   const ps = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'ops', 'Swap-ForgottenForms.ps1'), 'utf8');

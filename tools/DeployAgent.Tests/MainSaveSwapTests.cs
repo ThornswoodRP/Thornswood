@@ -29,7 +29,9 @@ public sealed partial class AgentTests
         gh.Contents[ServerOrder.DroppedRecord + "@" + Commit] = DroppedWithSwap("18042:Skyrim.esm");
         BotRelease(gh, "build-75", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
         a.Gate = gate;
-        return (a, gh, s, made!, Promoted(gh, "build-75", 75));
+        var id = Promoted(gh, "build-75", 75);
+        if (gate is MainGate main) main.Deployment = id;
+        return (a, gh, s, made!, id);
     }
 
     static long HeldMinutes(Server server)
@@ -41,11 +43,20 @@ public sealed partial class AgentTests
 
     sealed class MainGate(Func<Action<string>, Task<GateRun>> run) : IGate
     {
+        public long Deployment;
         public Task<GateRun> Run(string line, TimeSpan wait, Action<string> log, CancellationToken ct)
         {
-            Assert.Equal(MainSwap, line);
+            Assert.Equal($"{MainSwap} -Deployment {Deployment}", line);
             return run(log);
         }
+    }
+
+    static void ShortenHold(Server server)
+    {
+        var file = Hold9605(server);
+        var h = JsonNode.Parse(Files.ReadShared(file))!.AsObject();
+        h["until"] = h["set"]!.GetValue<long>() + 60;
+        Files.WriteWhole(file, JsonSerializer.SerializeToUtf8Bytes(h));
     }
 
     // A retry after an interrupted swap need not request another conversion.
@@ -160,9 +171,9 @@ public sealed partial class AgentTests
             time.Add(HeldMinutes(srv!));
             foreach (var l in new[] { "waits its turn: the gate runs Build-Content", "its turn has come", $"gate run {SaveRun}: {MainSwap}" })
             {
-                Hold.Set(srv!.Env.Watch, srv.Env.Task, "almost expired", "test", 1, _ => { });
+                ShortenHold(srv!);
                 log("  gate: " + l);
-                time.Add(HeldMinutes(srv));
+                time.Add(HeldMinutes(srv!));
             }
             return Task.FromResult(new GateRun(0, ["SWAP DONE on main"]));
         });
@@ -184,10 +195,10 @@ public sealed partial class AgentTests
         var gate = new MainGate(async log =>
         {
             log("  gate: waits its turn: the gate runs Build-Content");
-            Hold.Set(srv!.Env.Watch, srv.Env.Task, "almost expired", "test", 1, _ => { });
+            ShortenHold(srv!);
             // No further broker lines. Wait for an actual renewal.
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            while (HeldMinutes(srv) != 120) await Task.Delay(10, deadline.Token);
+            while (HeldMinutes(srv!) != 120) await Task.Delay(10, deadline.Token);
             return new GateRun(0, ["SWAP DONE on main"]);
         });
         var w = MainSaveSwap(gate);
@@ -273,22 +284,73 @@ public sealed partial class AgentTests
     }
 
     [Theory]
+    [InlineData("lost")]
+    [InlineData("answered")]
+    [InlineData("absent")]
+    [InlineData("expired")]
+    [InlineData("checking")]
+    public async Task MainCannotRenewOrClearAHoldThatItNoLongerOwns(string how)
+    {
+        string file = "";
+        byte[]? expected = null;
+        var gate = new MainGate(log =>
+        {
+            var h = JsonNode.Parse(Files.ReadShared(file))!.AsObject();
+            if (how == "absent") File.Delete(file);
+            else
+            {
+                if (how == "expired") h["until"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 1;
+                else h["by"] = "the deploy agent, deployment-999999";
+                if (how == "checking") { File.Move(file, file + ".checking"); file += ".checking"; }
+                File.WriteAllText(file, h.ToJsonString());
+                expected = File.ReadAllBytes(file);
+            }
+            log("  gate: its turn has come");
+            log($"  gate: gate run {SaveRun}: {MainSwap}");
+            return Task.FromResult(how == "lost" ? new GateRun(65, [], Ended: false) : new GateRun(75, ["STOP Main save hold lost."]));
+        });
+        var (a, gh, s, srv, id) = MainSaveSwap(gate);
+        file = Hold9605(srv);
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Equal(0, ((FakeControl)srv.Control).Starts);
+        Assert.False(s.Running);
+        if (expected != null) Assert.Equal(expected, File.ReadAllBytes(file));
+        if (how is "absent" or "checking") Assert.False(File.Exists(Hold9605(srv)));
+    }
+
+    [Fact]
+    public async Task MainDoesNotRestartWhenAWriterLosesItsHoldEvenIfRenewalSucceededLater()
+    {
+        var gate = new MainGate(_ => Task.FromResult(new GateRun(75, ["STOP Main save hold lost."])));
+        var (a, gh, s, srv, id) = MainSaveSwap(gate);
+        await a.Pass("main", default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Equal(0, ((FakeControl)srv.Control).Starts);
+        Assert.False(s.Running);
+        Assert.Equal(120L, HeldMinutes(srv));
+    }
+
+    [Theory]
     [InlineData("refused")]
+    [InlineData("old gate")]
     [InlineData("ended")]
     [InlineData("no receipt")]
     public async Task MainCanRestoreWhenTheGateNeverTookTheSwapOrHasAnswered(string how)
     {
         var gate = new FakeGate();
-        gate.Answers[MainSwap] = how switch
+        var (a, gh, s, srv, id) = MainSaveSwap(gate);
+        var line = $"{MainSwap} -Deployment {id}";
+        gate.Answers[line] = how switch
         {
             "refused" => new GateRun(65, ["busy"], Taken: false),
+            "old gate" => new GateRun(64, ["@REFUSED unknown parameter -Deployment"]),
             "ended" => new GateRun(65, ["STOP the swap was refused"]),
             _ => new GateRun(0, []),
         };
-        var (a, gh, s, srv, id) = MainSaveSwap(gate);
         await a.Pass("main", default);
         HasStates(gh, s, id, "in_progress,failure");
-        Assert.Single(gate.Asked, MainSwap);
+        Assert.Single(gate.Asked, line);
         Assert.True(s.Running);
         Assert.Equal(1, ((FakeControl)srv.Control).Starts);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
