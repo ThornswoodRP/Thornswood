@@ -28,7 +28,8 @@
        line.
     4. Ship.ps1 and Publish-Update.ps1 ask before anything is built, and
        collection-revision.yml runs the check every hour with -Issue on the
-       VPS runners, with a token that can edit issues and nothing more.
+       Windows runner, with read access to the builds and Deployments and
+       write access to issues alone.
 
   Scratch folders and a loopback stand-in only.
 #>
@@ -72,7 +73,9 @@ $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\collection-revi
 Yes 'collection-revision.yml runs every hour and by hand' ($wf -match "(?m)^\s+- cron: '\d{1,2} \* \* \* \*'" -and $wf -match '(?m)^\s+workflow_dispatch:')
 Yes '  on GitHub''s Windows runner, main only (#4983)' ($wf -match '(?m)^    runs-on: windows-latest$' -and $wf -match "(?m)^    if: github\.ref == 'refs/heads/main'$" -and $wf -notmatch 'self-hosted')
 Yes '  with -Issue, the run''s own token and the repository' ($wf -match 'Check-CollectionRevisions\.ps1 -Issue' -and $wf -match 'GH_TOKEN: \$\{\{ github\.token \}\}' -and $wf -match 'REPO: \$\{\{ github\.repository \}\}')
-Yes '  and a token that can read the code and edit issues, nothing more' ($wf -match "(?ms)^permissions:\n  contents: read\n  issues: write\n(?!  )")
+Yes '  and a token that can read builds and Deployments and edit issues, nothing more' ($wf -match "(?ms)^permissions:\n  contents: read\n  deployments: read\n  issues: write\n(?!  )")
+$pub = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\collection-record.yml')).Replace("`r`n", "`n")
+Yes 'the same check after publication can also read Deployments' ($pub -match "(?m)^    permissions:\n      actions: read\n      contents: read\n      deployments: read\n      issues: write\n(?!      )" -and $pub -match 'Check-CollectionRevisions\.ps1 -Issue')
 
 # ---- 1. NexusPublished.ps1 against the stand-in -------------------------------------
 Write-Host 'NexusPublished.ps1'
