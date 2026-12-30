@@ -510,7 +510,7 @@ if (social && trade) {
     yes('one page can be shared without the rest',
         got.length === 1 && got[0].pages.length === 1 && got[0].pages[0].title === 'Open');
 
-    yes('and a journal can be thrown away', w2.soc.dropJournal(X, j2.id) &&
+    yes('and a journal can be thrown away', w2.soc.dropJournal(X, j2.id) === '' &&
         w2.soc.stateOf(X).journals.length === 0);
 
     // A friend who has logged off is still on the list, and a share is for them.
@@ -589,7 +589,7 @@ if (social && trade) {
         w5.soc.findJournal(mine, jA.id).pages.length === 0 &&
         w5.soc.findJournal(mine, jB.id).pages.length === 1);
     yes('J3 and dropping the third leaves the other two',
-        w5.soc.dropJournal(R, jC.id) && w5.soc.stateOf(R).journals.length === 2 &&
+        w5.soc.dropJournal(R, jC.id) === '' && w5.soc.stateOf(R).journals.length === 2 &&
         !w5.soc.findJournal(w5.soc.stateOf(R), jC.id));
   }
 

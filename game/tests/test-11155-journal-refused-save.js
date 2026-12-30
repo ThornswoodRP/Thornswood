@@ -25,7 +25,7 @@ const escCharacter = require('../../tests/fixtures/esc-character');
 const t = standIn.checks(), yes = t.yes;
 
 const PLUGINS = standIn.npcCatalogue().population.plugins;
-const w = standIn.world({ name: '11155-journal', settings: { thornswoodServer: 'main', loadOrder: PLUGINS }, loadOrder: PLUGINS });
+const w = standIn.world({ name: '11155-journal', settings: { thornswoodServer: 'test', loadOrder: PLUGINS }, loadOrder: PLUGINS });
 const CELL = '3c:Skyrim.esm';
 const BRENNA = w.person(0xff011155, { profileId: 1000, name: 'Brenna', cell: CELL, pos: [0, 0, 0] });
 const CORVIN = w.person(0xff011156, { profileId: 1002, name: 'Corvin', cell: CELL, pos: [40, 0, 0] });
@@ -72,7 +72,7 @@ const nameBox = function () { return labelled('input', 'Journal name'); };
 const lastLine = function () { return m.lines[m.lines.length - 1]; };
 
 // ------------------------------------------------------------ A. refused --
-const NOT = /could not be/;
+const NOT = /could not be saved/;
 function refused(what, line, menu) {
   const before = JSON.stringify(stored()), n = refusals;
   const heard = refusing(function () { return say(line); });
@@ -131,8 +131,12 @@ refused('throw away', '/journal drop ' + J, function () {
 });
 
 // -------------------------------------------------------------- B. saved --
-let h = say('/journal unshare ' + J + ' -');
-yes('B unshare (' + h.me + ')', h.me === 'Not shared any more.' && !shares());
+let h = say('/journal share ' + J + ' ' + P + ' 1002');
+h = say('/journal unshare ' + J + ' -');
+yes('B unshare the journal, and a page shared on its own stays shared (' + h.me + ')',
+  h.me === 'Not shared any more.' && !stored().journals[0].shared[1002] && stored().journals[0].pages[0].shared[1002] === true);
+h = say('/journal unshare ' + J + ' ' + P);
+yes('B unshare the page (' + h.me + ')', h.me === 'Not shared any more.' && !shares());
 h = say('/journal title ' + J + ' Road notes');
 yes('B rename says nothing and is kept (' + h.me + ')', h.me === '' && stored().journals[0].title === 'Road notes');
 h = say('/journal new Second');
