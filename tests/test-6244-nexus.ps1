@@ -819,8 +819,10 @@ try {
         if ($OnWindows) {
             $mine = Join-Path $mods 'downloads/my-copy.zip'
             $note = Join-Path $mods 'mods/Retired/notes.txt'
+            $currentNote = Join-Path $mods 'mods/B/notes.txt'
             [IO.File]::WriteAllBytes($mine, $zipA)
             [IO.File]::WriteAllText($note, 'mine')
+            [IO.File]::WriteAllText($currentNote, 'still mine')
         }
         $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) }
         Yes 'M6 retry publishes the new list and deployment together and keeps uninstall available' (
@@ -828,7 +830,15 @@ try {
             (Get-FileHash -LiteralPath $active).Hash -ne $oldList -and [IO.File]::Exists($incoming) -and -not [IO.File]::Exists($oldOnly) -and
             @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
         if ($OnWindows) {
+            # The launcher already removed A.esp during the update. Putting
+            # the same bytes back later does not transfer ownership to it.
+            $deployed = (Record-Of $mods) -join '|'
+            [IO.File]::WriteAllBytes($oldOnly, $espA)
             Remove-Revision
+            Yes 'M19 a retired name and a personal addition stay outside the new deployment and survive removal' (
+                $deployed.Contains('B.esp') -and -not $deployed.Contains('A.esp') -and -not $deployed.Contains('notes.txt') -and
+                [IO.File]::Exists($oldOnly) -and [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($oldOnly), [byte[]]$espA) -and
+                [IO.File]::Exists($currentNote) -and [IO.File]::ReadAllText($currentNote) -eq 'still mine')
             Yes 'M11 uninstall after the update removes both downloads and the retired mod, keeping additions' (
                 -not [IO.File]::Exists((Join-Path $mods 'downloads/A-501-1-0.zip')) -and
                 -not [IO.File]::Exists((Join-Path $mods 'downloads/B-502-1-0.zip')) -and

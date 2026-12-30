@@ -139,6 +139,17 @@ namespace Thornswood
                 changed = true;
             }
 
+            // Forget a retired name even if someone has already replaced
+            // or removed the file. Uninstall cannot claim a later copy.
+            internal bool Retire(string rel, string path, byte[] buffer)
+            {
+                if (!Files.Remove(rel, out var item)) return false;
+                changed = true;
+                using var folders = new Folders();
+                return folders.Hold(Path.GetDirectoryName(path)) &&
+                    OwnGame.DeleteIfMatching(path, s => s.Length == item.Size && XxHash64.OfStream(s, buffer) == item.Hash);
+            }
+
             public void Dispose() => Save();
 
             void Save()

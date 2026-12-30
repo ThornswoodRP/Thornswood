@@ -584,11 +584,9 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// Takes out of each mod folder the modlist names (mods\&lt;mod&gt;) every
-        /// file the modlist does not name there: what an earlier revision put
-        /// in that this one no longer has, and a .part an install cut short
-        /// left. Mod Organizer 2 then holds and shows exactly the modlist's
-        /// mods. A folder the modlist does not name, and everything outside
+        /// Removes obsolete files from each mod folder the modlist names
+        /// (mods\&lt;mod&gt;). With a release receipt, remove only unchanged files
+        /// we put there. A folder the modlist does not name, and everything outside
         /// mods (downloads, profiles, overwrite), is left as it is.
         /// </summary>
         static void Tidy(CollectionModlist m, string target, Action<string> say, Func<bool> stop, Action beforeChange)
@@ -603,6 +601,24 @@ namespace Thornswood
                 folders.Add(p[1]);
             }
             int gone = 0;
+            if (m.Receipt != null)
+            {
+                // Retire only our previous writes. Deployment already excludes
+                // every unlisted file when making the game's copy of the mods.
+                byte[] buffer = null;
+                foreach (string rel in m.Receipt.Files.Keys.ToArray())
+                {
+                    ModlistStop.Check(stop);
+                    if (named.Contains(rel)) continue;
+                    string[] p = rel.Split('\\');
+                    if (p.Length < 3 || !string.Equals(p[0], "mods", StringComparison.OrdinalIgnoreCase) ||
+                        !folders.Contains(p[1])) continue;
+                    beforeChange?.Invoke();
+                    if (m.Receipt.Retire(rel, Under(target, rel), buffer ??= new byte[(1 << 20) + 32])) gone++;
+                }
+                if (gone > 0) say?.Invoke(gone + " files the modlist no longer has were taken out of the mods");
+                return;
+            }
             foreach (string mod in folders)
             {
                 ModlistStop.Check(stop);
