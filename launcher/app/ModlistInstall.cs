@@ -47,6 +47,13 @@ namespace Thornswood
     public sealed class ModlistStop : Exception
     {
         public ModlistStop(string message) : base(message) { }
+
+        // Finish the current file, including its verification and rename.
+        // Check at boundaries, never halfway through replacing a file.
+        internal static void Check(Func<bool> stop)
+        {
+            if (stop != null && stop()) throw new ModlistStop("The install was stopped. Completed files are kept. To continue, press Install again.");
+        }
     }
 
     public sealed class ModlistArchive
@@ -363,11 +370,12 @@ namespace Thornswood
         /// under their own name with their size and xxHash64. A file there that is
         /// not those bytes counts as not there and is left for the caller.
         /// </summary>
-        public static List<ModlistArchive> Missing(CollectionModlist m, string downloads)
+        public static List<ModlistArchive> Missing(CollectionModlist m, string downloads, Func<bool> stop = null)
         {
             var missing = new List<ModlistArchive>();
             foreach (ModlistArchive a in m.Archives)
             {
+                ModlistStop.Check(stop);
                 string f = Path.Combine(downloads, a.Name);
                 if (!File.Exists(f) || new FileInfo(f).Length != a.Size || XxHash64.OfFile(f) != a.Hash) missing.Add(a);
             }
@@ -453,9 +461,10 @@ namespace Thornswood
         /// of the modlist's mod folders that it does not name is taken out
         /// (Tidy).
         /// </summary>
-        public static int Install(CollectionModlist m, string downloads, string target, string game, Unpack unpack, Action<string> say, IReadOnlyDictionary<string, ulong> wrote)
+        public static int Install(CollectionModlist m, string downloads, string target, string game, Unpack unpack, Action<string> say, IReadOnlyDictionary<string, ulong> wrote, Func<bool> stop = null)
         {
-            List<ModlistArchive> missing = Missing(m, downloads);
+            List<ModlistArchive> missing = Missing(m, downloads, stop);
+            ModlistStop.Check(stop);
             if (missing.Count > 0)
             {
                 var names = new List<string>();
@@ -477,30 +486,37 @@ namespace Thornswood
 
             foreach (ModlistArchive a in m.Archives)
             {
+                ModlistStop.Check(stop);
                 List<ModlistFile> files;
                 if (!byArchive.TryGetValue(a.Hash, out files)) continue;
                 var todo = new List<ModlistFile>();
                 foreach (ModlistFile f in files)
                 {
+                    ModlistStop.Check(stop);
                     string full = Under(target, f.To);
                     if (Already(full, f)) continue;
                     if (Changed(full, f, wrote)) kept.Add(f.To);
                     else todo.Add(f);
                 }
                 if (todo.Count == 0) continue;
+                ModlistStop.Check(stop);
                 if (Directory.Exists(work)) Directory.Delete(work, true);
                 Directory.CreateDirectory(work);
                 try
                 {
+                    ModlistStop.Check(stop);
                     unpack(Path.Combine(downloads, a.Name), work);
+                    ModlistStop.Check(stop);
                     var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     foreach (string full in Directory.EnumerateFiles(work, "*", SearchOption.AllDirectories))
                     {
+                        ModlistStop.Check(stop);
                         string rel = Path.GetRelativePath(work, full).Replace(Path.DirectorySeparatorChar, '\\');
                         if (!index.ContainsKey(rel)) index[rel] = full;
                     }
                     foreach (ModlistFile f in todo)
                     {
+                        ModlistStop.Check(stop);
                         string src;
                         if (!index.TryGetValue(f.InArchive, out src)) throw new ModlistStop(a.Say() + " holds no " + f.InArchive + ", which the modlist takes for " + f.To + ".");
                         string dest = Under(target, f.To);
@@ -525,6 +541,7 @@ namespace Thornswood
 
             foreach (ModlistFile f in m.Files.Where(d => d.Kind == "InlineFile" || d.Kind == "RemappedInlineFile"))
             {
+                ModlistStop.Check(stop);
                 string dest = Under(target, f.To);
                 byte[] b = m.Data(f.DataId);
                 if (f.Kind == "RemappedInlineFile") b = new UTF8Encoding(false).GetBytes(Remap(new UTF8Encoding(false).GetString(b), game, target, downloads));
@@ -534,11 +551,13 @@ namespace Thornswood
                 Put(dest, delegate (string part) { File.WriteAllBytes(part, b); });
                 written++;
             }
+            ModlistStop.Check(stop);
             if (kept.Count > 0 && say != null)
                 say("Kept " + kept.Count + " settings file" + (kept.Count == 1 ? "" : "s") + " you changed in the mods as you left " + (kept.Count == 1 ? "it" : "them") + ": " +
                     string.Join(", ", kept.Take(5)) + (kept.Count > 5 ? " and " + (kept.Count - 5) + " more" : "") +
                     ". Delete one to take the modlist's copy at the next install");
-            Tidy(m, target, say);
+            Tidy(m, target, say, stop);
+            ModlistStop.Check(stop);
             return written;
         }
 
@@ -550,7 +569,7 @@ namespace Thornswood
         /// mods. A folder the modlist does not name, and everything outside
         /// mods (downloads, profiles, overwrite), is left as it is.
         /// </summary>
-        static void Tidy(CollectionModlist m, string target, Action<string> say)
+        static void Tidy(CollectionModlist m, string target, Action<string> say, Func<bool> stop)
         {
             var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -564,17 +583,22 @@ namespace Thornswood
             int gone = 0;
             foreach (string mod in folders)
             {
+                ModlistStop.Check(stop);
                 string dir = Under(target, "mods\\" + mod);
                 if (!Directory.Exists(dir)) continue;
                 foreach (string full in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).ToList())
                 {
+                    ModlistStop.Check(stop);
                     string rel = "mods\\" + mod + "\\" + Path.GetRelativePath(dir, full).Replace(Path.DirectorySeparatorChar, '\\');
                     if (named.Contains(rel)) continue;
                     File.Delete(full);
                     gone++;
                 }
                 foreach (string sub in Directory.EnumerateDirectories(dir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).ToList())
+                {
+                    ModlistStop.Check(stop);
                     if (!Directory.EnumerateFileSystemEntries(sub).Any()) Directory.Delete(sub);
+                }
             }
             if (gone > 0 && say != null) say(gone + " files the modlist no longer has were taken out of the mods");
         }
