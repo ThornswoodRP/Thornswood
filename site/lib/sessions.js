@@ -10,7 +10,7 @@
 // file).
 module.exports = { crashedRow, findSession, lookedAtFor, markLooked,
   openSessionOf, pruneSessionLogs, putSessionLogs, putSessions, retentionSay,
-  sessionKey, sessionRows, slogFile, sweepSessions };
+  sessionForStaff, sessionKey, sessionRows, slogFile, sweepSessions };
 
 const fs     = require('fs');
 const path   = require('path');
@@ -108,18 +108,31 @@ function findSession(rows, key, who) {
   return -1;
 }
 
+// #9556. A crash log or a launcher exception can arrive without the end
+// post. Older launchers also sent quit even when Windows reported a crash.
+// Use the same marker as readTrouble, on its current-session line only.
+const SKYRIM_EXIT = [['Skyrim ended with Windows exception 0x', 'the Skyrim process exited with a Windows exception']];
+function launcherException(row) {
+  return row.troubleFile === 'launcher.log' && row.troubleAt === 'bad' &&
+    SKYRIM_EXIT.some(([mark]) => String(row.troubleLine || '').includes(mark));
+}
+function sessionForStaff(row) {
+  return launcherException(row) ? { ...row, exceptionExit: true } : row;
+}
+
 /*
   The session a launcher has open for this account on this server, newest
   start first, or null (#3155). A problem reported from the game is tied to
   it, so the issue on the board points at the logs the launcher sends for it
-  when the game closes. Open is no end yet; the game is running, so its
-  session has none. A session that never said its build counts for either.
+  when the game closes. A crash ends play even if its end time is missing.
+  A session that never said its build counts for either.
 */
 function openSessionOf(rows, who, channel) {
   let best = null;
   for (const r of rows) {
     if (!r || String(r.who) !== String(who) || Number(r.end) > 0) continue;
     if (r.channel && r.channel !== channel) continue;
+    if (r.why === 'crash' || crashedRow(r) || launcherException(r)) continue;
     if (!best || (Number(r.start) || 0) > (Number(best.start) || 0)) best = r;
   }
   return best;
@@ -404,7 +417,7 @@ function pruneSessionLogs() {
   return out;
 }
 
-Object.assign(module.exports, { SESSIONS, SESSIONS_DAYS, SLOG_ALL, SLOGS, writeSlogSet });
+Object.assign(module.exports, { SESSIONS, SESSIONS_DAYS, SKYRIM_EXIT, SLOG_ALL, SLOGS, writeSlogSet });
 
 // From modules loaded after this one, taken once this one is whole, so a
 // module that needs this one back finds all of it.

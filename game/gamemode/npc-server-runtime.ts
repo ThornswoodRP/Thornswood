@@ -276,10 +276,12 @@ function createNpcNavigation(api, now, report, ready, kept) {
     const bank={cell,ids,meshes:new Map(),tiles:cellTiles.get(cell),remaining:ids.length,ready:!ids.length,waiting:[]};
     banks.set(key,bank);
     for(const id of ids) {
+      // Only an unfinished mesh needs a job. sharedMeshes already records
+      // success. A null entry remembers a rejected record without its job.
       let entry=meshEntries.get(id);
-      if(!entry) {entry={id,cell,banks:[],complete:false};meshEntries.set(id,entry);meshWork.push(entry);}
-      if(entry.complete) finishMesh(bank,id);
-      else entry.banks.push(bank);
+      if(sharedMeshes.has(id) || entry===null) {finishMesh(bank,id);continue;}
+      if(!entry) {entry={id,cell,banks:[]};meshEntries.set(id,entry);meshWork.push(entry);}
+      entry.banks.push(bank);
     }
     return bank;
   }
@@ -357,10 +359,12 @@ function createNpcNavigation(api, now, report, ready, kept) {
         }
       }
       if(!done) {meshWork.unshift(job);return;}
-    } catch(e) { report('NPC mesh '+id.toString(16)+' rejected: '+e); }
-    job.complete=true;job.work=null;job.mesh=null;
+      meshEntries.delete(id);
+    } catch(e) {
+      meshEntries.set(id,null);
+      report('NPC mesh '+id.toString(16)+' rejected: '+e);
+    }
     for(const bank of job.banks) finishMesh(bank,id);
-    job.banks=[];
   }
   // The triangle this load uses for one the previous load handed over.
   function nodeAt(node) {
@@ -539,12 +543,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
   const tile=(cell,p)=>cell+':'+Math.floor(p[0]/512)+':'+Math.floor(p[1]/512);
+  function leaveTile(a) {
+    const occupants=a && a.tile && npcTiles.get(a.tile);
+    if(!occupants) return;
+    occupants.delete(a.id);
+    if(!occupants.size) npcTiles.delete(a.tile);
+  }
   function indexActor(a) {
     const key=tile(a.cell,a.pos);
     if (a.tile===key) return;
-    if (a.tile && npcTiles.has(a.tile)) {
-      const old=npcTiles.get(a.tile); old.delete(a.id); if(!old.size) npcTiles.delete(a.tile);
-    }
+    leaveTile(a);
     if(!npcTiles.has(key)) npcTiles.set(key,new Set());
     npcTiles.get(key).add(a.id); a.tile=key;
   }
@@ -732,7 +740,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       Number.isFinite(s.meleeReach) && s.meleeReach>=0 && Number.isFinite(s.meleeAllowance) &&
       s.meleeAllowance>=16 && s.meleeAllowance<=96;
   }
-  function walkable(n,s) { return npcWalkable(n.flags,s) && npcSwimRoom(n.points,s); }
+  function walkable(n,s) { return npcWalkable(n.flags,s) && (!s.swims || npcSwimRoom(n.points,s)); }
   // The engine's state knows a race can swim, not that it cannot walk; the
   // catalogue does (policy.swims), and where it was placed bounds its depth.
   function swimming(s,policy) {
@@ -962,12 +970,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // A walker found off its navmesh (placed above or below it, or moved there)
   // is put down onto it where it stands, as the game drops a placed actor
   // onto the floor.
-  function setDown(a,s) {
-    if(s.swims) return;
-    const floor=npcSurface(a.node,a.pos);
+  function setDown(a,points,rot) {
+    const floor=npcSurfaceOf(points,a.pos);
     if(floor===null || Math.abs(a.pos[2]-floor)<=1) return;
     const pos=[a.pos[0],a.pos[1],floor];
-    nativeCall('updateNpcMovement',a.id,pos,s.rot,0);
+    nativeCall('updateNpcMovement',a.id,pos,rot,0);
     a.pos=pos;a.path=[];
   }
   // Where an actor stands over a navmesh point: its lift above the floor, and
@@ -1160,7 +1167,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function passable(a,n) {
     let known=nodeGates.get(n);
     if(!known || known.bank!==a.bank) {
-      known={bank:a.bank,gates:gatesOf(a.bank,a.pos).filter(g=>covers(g,n.points))};
+      const gates=gatesOf(a.bank,a.pos);
+      // The mesh keeps each visited triangle alive. One empty list for the bank is enough.
+      if(!gates.length) return true;
+      known={bank:a.bank,gates:gates.filter(g=>covers(g,n.points))};
       nodeGates.set(n,known);
     }
     return !known.gates.some(gateShut);
@@ -1929,7 +1939,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       a.cell=s.cellOrWorld;a.bank=bank;a.node=node;a.pos=s.pos.slice();
       a.lift=liftOf(s,node,s.pos);a.path=[];a.target=0;indexActor(a);
     }
-    setDown(a,s);
+    // Reuse this step's three corners for the destination if the actor stays
+    // on this triangle. Keeping them on the node would retain them between steps.
+    const startNode=a.node,startPoints=s.swims ? null : startNode.points;
+    if(startPoints) setDown(a,startPoints,s.rot);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
     const shotAt=a.mode==='combat' ? a.target : 0;
@@ -2264,16 +2277,27 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(owner && owner.cellOrWorld===a.cell && distance(pos,owner.pos)<=FOLLOW_CLOSE) a.path=[];
     // Overlapping floors can contain the same point. Retain the current
     // triangle or a verified neighbor instead of selecting an unrelated one.
-    const options=[a.node,...a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh)).map(l=>l.node)];
-    const node=options.find(n=>walkable(n,s) && npcSurface(n,pos)!==null &&
-      (s.swims || Math.abs(pos[2]-npcSurface(n,pos)-a.lift)<2));
-    // A swimmer keeps its height over the bed, never above its depth.
-    if(node && s.swims) pos[2]=Math.min(npcSurface(node,pos)+a.lift,s.swimTop);
+    const links=a.node.links;
+    let node;
+    for(let i=-1;i<links.length;i++) {
+      const n=i<0 ? a.node : links[i].node;
+      if(i>=0 && !a.bank.meshes.has(n.mesh)) continue;
+      if(!npcWalkable(n.flags,s)) continue;
+      const points=n===startNode && startPoints ? startPoints : n.points;
+      if(!npcSwimRoom(points,s)) continue;
+      const height=npcSurfaceOf(points,pos);
+      if(height===null) continue;
+      // A swimmer keeps its height over the bed, never above its depth.
+      if(s.swims) pos[2]=Math.min(height+a.lift,s.swimTop);
+      else if(!(Math.abs(pos[2]-height-a.lift)<2)) continue;
+      node=n;
+      break;
+    }
     // Only a fight, what comes of one or the walk back after it leaves the
     // home circle (#8985, #10552).
     if(!(a.command || a.mode!=='ambient' && a.mode!=='follow' ? withinCell(a,pos) : withinHome(a,pos)))
       throw new Error('Movement would leave the home leash');
-    if(!node || (node!==a.node && !a.node.links.some(l=>l.node===node))) {
+    if(!node || (node!==a.node && !links.some(l=>l.node===node))) {
       throw new Error('Movement crossed an unverified navigation edge');
     }
     const delta=pos.map((v,j)=>v-a.pos[j]);
@@ -2308,7 +2332,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!a) return;
     try {update(a,longest);} catch(e) {
       reject(id,e);actors.delete(id);
-      if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+      leaveTile(a);
     }
   }
   function backgroundPass() {
@@ -2367,6 +2391,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // ownership is done again, because the engine kept it.
   const resuming=[];
   if(carry) {
+    // Older handovers could keep the empty sets of NPCs that left (#11201).
+    for(const [key,occupants] of npcTiles) if(!occupants.size) npcTiles.delete(key);
     const again=id=>{if(!preparing.includes(id)) preparing.push(id);};
     for(const [id,a] of actors) {
       const node=navigation.nodeAt(a.node);
@@ -2374,7 +2400,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // on the navmesh from its next step, as one taken on now does (#6474).
       if(node) {a.node=node;if(a.state) a.lift=liftOf(a.state,node,a.pos);continue;}
       actors.delete(id);
-      if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+      leaveTile(a);
       again(id);
     }
     for(const [id,h] of held) {
@@ -2416,8 +2442,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // Takes an actor out of everything that would step it, set it down or
   // prepare it, and keeps what is known about it.
   function idle(id) {
-    const a=actors.get(id);
-    if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+    leaveTile(actors.get(id));
     actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);hiding.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;
