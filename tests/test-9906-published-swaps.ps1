@@ -36,6 +36,8 @@
         makes on the published revision (Crash Logger's symbol file 852843,
         archived on 25 Dec 2026 before revision 7 went out); with no kept
         file the base's NO stands
+    P7  a change to deployAfter alone and alongside a move and an add:
+        show each new ordering, and refuse missing files and cycles (#11185)
     W   Publish-CollectionRecord.ps1 writes the kept file with the records
         that follow a publish, from the published draft's own collection.json
 
@@ -106,7 +108,7 @@ function New-Kept($R) {
     $mods = @(@($R.mods) | ForEach-Object {
             $hashes = @(@(@($_.plugins) | ForEach-Object { [ordered]@{ path = [string]$_; md5 = ('0' * 32) } }) + @([ordered]@{ path = ('readme-' + $_.fileId + '.txt'); md5 = ('1' * 32) }))
             [ordered]@{ name = $_.name; version = '1.0'; optional = $false; domainName = 'skyrimspecialedition'
-                source = [ordered]@{ type = 'nexus'; modId = $_.modId; fileId = $_.fileId; md5 = ('2' * 32); fileSize = 10; logicalFilename = $_.name; updatePolicy = 'exact'; tag = ('t' + $_.fileId).PadRight(10, 'x').Substring(0, 10) }
+                source = [ordered]@{ type = 'nexus'; modId = $_.modId; fileId = $_.fileId; md5 = ('{0:x32}' -f [long]$_.fileId); fileSize = 10; logicalFilename = $_.name; updatePolicy = 'exact'; tag = ('t' + $_.fileId).PadRight(10, 'x').Substring(0, 10) }
                 hashes = $hashes; author = 'a'; details = [ordered]@{ category = 'c'; type = '' }; phase = 0 } })
     $listed = @(@($R.plugins) | Where-Object { $_.enabled -ne $false } | ForEach-Object { [ordered]@{ name = $_.name; enabled = $true } })
     $rules = @(@($R.plugins) | Where-Object { @($_.after).Count } | ForEach-Object { [ordered]@{ name = ([string]$_.name).ToLowerInvariant(); after = @(@($_.after) | ForEach-Object { ([string]$_).ToLowerInvariant() }) } })
@@ -173,6 +175,7 @@ try {
     Yes 'P1b a new plugin whose rule misses the end of the list: NO, as the publisher says it' ($r.Code -eq 1 -and $r.Out -match 'N\.esp must name the tail Thornswood-Content\.esp in its load-after rules') $r.Out
     $r = Invoke-Check (New-Fixture 'p1-good' { param($c) Add-Delta $c @('Thornswood-Content.esp') })
     Yes 'P1c a new plugin that loads after the end of the list: YES, and the publisher adds it' ($r.Code -eq 0 -and $r.Out -match 'Delta, added') $r.Out
+    Yes 'P1d no mod rule is added without deployAfter' ($r.Out -notmatch ', mod rule:') $r.Out
 
     # 2. On the Dev collection the draft knew no plugin installed off the
     # list (CommonClothes.esp after RaceMenuMorphsCBBE.esp). The kept file
@@ -209,6 +212,40 @@ try {
 
     $r = Invoke-Check (New-Fixture 'p5' $null -NoKept)
     Yes 'P5 no kept file: YES, saying the change was not run on the published revision' ($r.Code -eq 0 -and $r.Out -match 'records/collection-published\.json is not here') $r.Out
+
+    # #11185: check what the publisher actually applies. Printing the planned
+    # change set alone would miss a rule lost on the way to applySwaps.
+    $r = Invoke-Check (New-Fixture 'p7-order' { param($c)
+        $c.Record.mods[1] | Add-Member -NotePropertyName deployAfter -NotePropertyValue @(1000, 3000)
+        $c.Record.mods[4] | Add-Member -NotePropertyName deployAfter -NotePropertyValue @(5000)
+    })
+    Yes 'P7 deployAfter alone orders multiple files and both files of one mod' ($r.Code -eq 0 -and
+        [regex]::Matches($r.Out, ', mod rule:').Count -eq 3 -and
+        $r.Out -match 'Beta, mod rule: deploys after Alpha' -and $r.Out -match 'Beta, mod rule: deploys after Gamma' -and
+        $r.Out -match 'Epsilon, mod rule: deploys after Epsilon Preloader') $r.Out
+    $r = Invoke-Check (New-Fixture 'p7-mixed' { param($c)
+        Add-Delta $c @('Thornswood-Content.esp')
+        $c.Record.mods[4].fileId = 5002
+        $c.Record.mods[1] | Add-Member -NotePropertyName deployAfter -NotePropertyValue @(4000, 5002)
+    })
+    Yes 'P7b ordering after both an added and a moved archive keeps their identities distinct' ($r.Code -eq 0 -and
+        $r.Out -match 'Delta, added: file 4000' -and $r.Out -match 'N\.esp, plugin: after Thornswood-Content\.esp' -and
+        $r.Out -match 'Epsilon, source\.fileId: 5001 -> 5002' -and
+        $r.Out -match 'Beta, mod rule: deploys after Delta' -and $r.Out -match '(?m)Beta, mod rule: deploys after Epsilon\r?$') $r.Out
+    $r = Invoke-Check (New-Fixture 'p7-missing' { param($c)
+        $c.Record.mods[1] | Add-Member -NotePropertyName deployAfter -NotePropertyValue @(9999)
+    })
+    Yes 'P7c a missing file stops the check' ($r.Code -eq 1 -and $r.Out -match 'deployAfter names file 9999, which the record does not have') $r.Out
+    $r = Invoke-Check (New-Fixture 'p7-cycle' { param($c)
+        $c.Record.mods[0] | Add-Member -NotePropertyName deployAfter -NotePropertyValue @(2000)
+        $c.Record.mods[1] | Add-Member -NotePropertyName deployAfter -NotePropertyValue @(1000)
+    })
+    Yes 'P7d the publisher rejects two opposing deployment rules' ($r.Code -eq 1 -and $r.Out -match 'the two rules would go round in a circle') $r.Out
+    $r = Invoke-Check (New-Fixture 'p7-no-md5' { param($c)
+        $c.Kept.published.mods[0].source.Remove('md5')
+        $c.Record.mods[1] | Add-Member -NotePropertyName deployAfter -NotePropertyValue @(1000)
+    })
+    Yes 'P7e a published archive with no hash cannot be named in a new mod rule' ($r.Code -eq 1 -and $r.Out -match 'Alpha has no md5 for its archive') $r.Out
 
     $choices = [pscustomobject]@{ type = 'fomod'; options = @([pscustomobject]@{ name = 'Main'; groups = @([pscustomobject]@{ name = 'Pick'; choices = @([pscustomobject]@{ name = 'Full'; idx = 1 }) }) }) }
     $root = New-Fixture 'p6' { param($c) Add-Delta $c @('Thornswood-Content.esp'); $d = @($c.Record.mods | Where-Object { $_.modId -eq 400 })[0]; $d | Add-Member -NotePropertyName choices -NotePropertyValue $choices }
