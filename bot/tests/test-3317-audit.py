@@ -136,6 +136,9 @@ class Place(object):
 class Guild(object):
     name = 'Thornswood stand-in'
 
+    async def active_threads(self):
+        return [t for c in self.channels for t in c.threads if hasattr(t, 'parent_id')]
+
     async def create_role(self, *a, **kw):
         WRITES.append(('create_role',))
 
@@ -206,15 +209,18 @@ def build():
             if s.get('post') and s.get('key') not in B.C.DRAFTS:
                 doc_in_order(g.channels[-1], s['key'], g.me.id)
             if s.get('index'):
-                g.channels[-1].threads = [forum_post(s['index'], g.me.id, True)]
+                ch = g.channels[-1]
+                ch.guild = g
+                ch.type = discord.ChannelType.forum
+                ch.threads = [forum_post(ch, s['index'], g.me.id, True)]
     # Each topic as the build sets it, once every channel it names is there.
     for ch, s in planned:
         ch.topic = B.topic_text(g, s)
     return g, named
 
 
-def forum_post(name, owner, pinned):
-    return types.SimpleNamespace(id=next(PLACES), name=name, owner_id=owner,
+def forum_post(forum, name, owner, pinned):
+    return types.SimpleNamespace(id=next(PLACES), name=name, owner_id=owner, parent_id=forum.id,
                                  flags=types.SimpleNamespace(pinned=pinned))
 
 
@@ -241,6 +247,8 @@ def run(g):
 g, named = build()
 n, out = run(g)
 yes('a server that matches the plan has no difference', n == 0)
+yes('the audit confirms the pin even when the server needs no changes',
+    '#lawspeakers-saga, its index post is pinned' in out)
 yes('the audit says nothing was changed', 'Nothing was changed.' in out)
 yes('the audit asked Discord for nothing', WRITES == [])
 yes('every doc channel\'s changelog is read and in order', '  Changelogs' in out and 'Changelog thread' not in out)
@@ -258,7 +266,7 @@ yes('who holds a staff rank is said', 'Lead Gamemaster: Djinn' in out)
 g, named = build()
 laws = [c for c in g.channels if c.name == 'lawspeakers-saga'][0]
 laws.threads[0].flags.pinned = False
-laws.threads.append(forum_post('A law', 77, True))
+laws.threads.append(forum_post(laws, 'A law', 77, True))
 n, out = run(g)
 yes('an index post that is not pinned, and the post that is, are two differences',
     n == 2 and 'DIFFERS  #lawspeakers-saga, its index post is not pinned' in out

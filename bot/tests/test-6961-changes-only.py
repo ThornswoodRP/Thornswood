@@ -161,6 +161,8 @@ class Channel(object):
     def type(self):
         if self.kind == 'voice':
             return discord.ChannelType.voice
+        if self.kind == 'forum':
+            return discord.ChannelType.forum
         return discord.ChannelType.text
 
     @property
@@ -198,6 +200,9 @@ class Guild(object):
         self.default_role = Role(self, '@everyone', 0, B.PLAIN.value)
         self._state = types.SimpleNamespace(http=types.SimpleNamespace(
             bulk_channel_update=self._positions))
+
+    async def active_threads(self):
+        return [t for c in self.channels for t in c.threads]
 
     async def _positions(self, guild_id, payload, reason=None):
         self.calls.append(('positions', None, payload))
@@ -291,6 +296,7 @@ class IndexPost(object):
        law_index_text of a forum with no other post (#7535)."""
     def __init__(self, forum, title):
         self.forum = forum
+        self.parent_id = forum.id
         self.id = next(IDS)
         self.name = title
         self.owner_id = forum.guild.me.id
