@@ -1465,7 +1465,12 @@ namespace Thornswood
                     && why.ValueKind == JsonValueKind.String
                     && why.GetString() == (code == 409 ? "already sent" : "no such session");
             }
-            catch (JsonException) { return false; }
+            catch (JsonException)
+            {
+                // A proxy can return a sign-in page. The caller logs the status
+                // and keeps the report. Never copy the response into our logs.
+                return false;
+            }
         }
 
         static void SendSessionLogs(string id, string ticket, string issues, string checks, List<string> logs, bool legacy)
