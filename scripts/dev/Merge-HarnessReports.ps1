@@ -26,6 +26,11 @@
               nightly's failure comment (Nightly-Issue.ps1). An empty file
               when nothing failed.
 
+  A failed check of a harness the runner was told not to judge
+  (Nightly-Harnesses.ps1 -Unjudged) is no failure here (#11039): it is
+  counted as not judged, and its harness is listed apart, by name, with how
+  many of its checks failed.
+
       .\scripts\dev\Merge-HarnessReports.ps1 -Path reports -Expect 5 -Out harnesses.xml
 
   -Path takes files, or folders whose *.xml files it reads, in name order.
@@ -106,9 +111,14 @@ $byHarness = [ordered]@{}
 $onlySkipped = [ordered]@{}
 $partSkipped = [ordered]@{}
 $passedWhole = 0
+# A harness the runner was told not to judge (#11039): how many of its checks
+# failed. None of them is a failure here. One that is in $byHarness too left a
+# process running, which fails it judged or not.
+$notJudged = [ordered]@{}
+$unjudgedChecks = 0; $unjudgedOnly = 0
 foreach ($s in $suites) {
     $h = $s.GetAttribute('name')
-    $ran = 0; $failedHere = 0
+    $ran = 0; $failedHere = 0; $unjudgedHere = 0
     $skippedHere = New-Object System.Collections.Generic.List[string]
     foreach ($c in $s.SelectNodes('testcase')) {
         $all++
@@ -119,10 +129,13 @@ foreach ($s in $suites) {
             if (-not $byHarness.Contains($h)) { $byHarness[$h] = New-Object System.Collections.Generic.List[object] }
             $byHarness[$h].Add($x)
         }
+        elseif ($c.GetAttribute('notjudged') -eq 'true') { $unjudgedChecks++; $unjudgedHere++ }
         elseif ($c.SelectSingleNode('skipped')) { $skip++; $skippedHere.Add($c.GetAttribute('name')) }
         else { $ran++ }
     }
+    if ($unjudgedHere) { $notJudged[$h] = $unjudgedHere }
     if ($failedHere) { continue }
+    if ($unjudgedHere) { $unjudgedOnly++; continue }
     if ($skippedHere.Count -and -not $ran) { $onlySkipped[$h] = $skippedHere }
     elseif ($skippedHere.Count) { $partSkipped[$h] = $skippedHere }
     else { $passedWhole++ }
@@ -135,7 +148,8 @@ if ($Out) {
     $root.SetAttribute('name', $Title)
     $root.SetAttribute('tests', [string]$all)
     $root.SetAttribute('failures', [string]$bad)
-    $root.SetAttribute('skipped', [string]$skip)
+    # As in each share's report, one that is not judged is written as skipped.
+    $root.SetAttribute('skipped', [string]($skip + $unjudgedChecks))
     [void]$merged.AppendChild($root)
     foreach ($s in $suites) { [void]$root.AppendChild($merged.ImportNode($s, $true)) }
     $dir = Split-Path -Parent ([IO.Path]::GetFullPath($Out))
@@ -204,16 +218,24 @@ function Failed-List([int]$room) {
     if ($left) { [void]$out.AppendLine(('{0} more failed test(s) are named in the merged report and on the run''s page.' -f $left)) }
     return $out.ToString()
 }
-$list = Failed-List $(if ($Failed) { 60000 } else { 900000 })
+# The harnesses that are not judged (#11039), by name, with how many of their
+# checks failed. Their FAIL lines are in the share's log.
+$apart = New-Object System.Text.StringBuilder
+if ($notJudged.Count) {
+    [void]$apart.AppendLine(('{0} harness(es) failed checks over a content build that is not of this checkout''s inputs, so those checks are not judged here:' -f $notJudged.Count))
+    [void]$apart.AppendLine('')
+    foreach ($h in $notJudged.Keys) { [void]$apart.AppendLine(('- `{0}`: {1}{2}' -f $h, $notJudged[$h], $(if ($byHarness.Contains($h)) { ', and it is in the failed list too' } else { '' }))) }
+}
+$list = Failed-List $(if ($Failed) { 60000 - $apart.Length } else { 900000 })
 
 # Markdown: a line of its own holds no line break.
 function Cell([string]$s) { ($s -replace '[\r\n]+', ' ').Trim() }
 $md = New-Object System.Text.StringBuilder
 [void]$md.AppendLine('## ' + $Title)
 [void]$md.AppendLine('')
-[void]$md.AppendLine(('{0} checks in {1} harnesses: {2} failed, {3} skipped.' -f $all, $suites.Count, $bad, $skip))
+[void]$md.AppendLine(('{0} checks in {1} harnesses: {2} failed, {3} skipped{4}.' -f $all, $suites.Count, $bad, $skip, $(if ($unjudgedChecks) { ", $unjudgedChecks not judged" } else { '' })))
 [void]$md.AppendLine('')
-[void]$md.AppendLine(('{0} harnesses: {1} failed, {2} passed, {3} passed with parts skipped, {4} ran nothing but skips.' -f $suites.Count, $byHarness.Count, $passedWhole, $partSkipped.Count, $onlySkipped.Count))
+[void]$md.AppendLine(('{0} harnesses: {1} failed, {2} passed, {3} passed with parts skipped, {4} ran nothing but skips{5}.' -f $suites.Count, $byHarness.Count, $passedWhole, $partSkipped.Count, $onlySkipped.Count, $(if ($unjudgedOnly) { ", $unjudgedOnly not judged" } else { '' })))
 # Skipped is not passed (#4197): each harness that skipped, by name, with
 # the lines it skipped, so a part nobody runs is seen every night.
 function Skipped-List($heading, $which) {
@@ -233,6 +255,12 @@ function Skipped-List($heading, $which) {
 }
 [void]$md.Append((Skipped-List 'Ran nothing but skips' $onlySkipped))
 [void]$md.Append((Skipped-List 'Passed, with parts skipped' $partSkipped))
+if ($apart.Length) {
+    [void]$md.AppendLine('')
+    [void]$md.AppendLine('### Not judged here')
+    [void]$md.AppendLine('')
+    [void]$md.Append($apart.ToString())
+}
 foreach ($p in $problems) { [void]$md.AppendLine(''); [void]$md.AppendLine('**' + (Cell $p) + '.**') }
 if ($list) {
     [void]$md.AppendLine('')
@@ -244,12 +272,15 @@ if ($Failed) {
     $said = New-Object System.Text.StringBuilder
     foreach ($p in $problems) { [void]$said.AppendLine('**' + (Cell $p) + '.**'); [void]$said.AppendLine('') }
     [void]$said.Append($list)
+    # Only beside a failure: this list is of what failed, and is empty when
+    # nothing did.
+    if ($said.Length -and $apart.Length) { [void]$said.Append($apart.ToString()) }
     $dir = Split-Path -Parent ([IO.Path]::GetFullPath($Failed))
     if ($dir) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
     [IO.File]::WriteAllText([IO.Path]::GetFullPath($Failed), $said.ToString(), (New-Object System.Text.UTF8Encoding $false))
 }
 
-Write-Host ('{0} checks in {1} harnesses from {2} report(s): {3} failed, {4} skipped' -f $all, $suites.Count, $files.Count, $bad, $skip)
+Write-Host ('{0} checks in {1} harnesses from {2} report(s): {3} failed, {4} skipped{5}' -f $all, $suites.Count, $files.Count, $bad, $skip, $(if ($unjudgedChecks) { ", $unjudgedChecks not judged" } else { '' }))
 if ($problems.Count) {
     foreach ($p in $problems) { Write-Host ('::error::' + $p) }
     exit 1

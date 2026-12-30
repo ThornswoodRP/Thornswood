@@ -297,7 +297,7 @@ console.log('PASS held and searching NPCs carry on, and their searches start aga
         legacy ? {} : {handover() { made1.handed++; return {key:options.key, mark:'runtime'}; }});
     },
     STAFF_DATA:{'quest-givers.json':{givers:{}}},
-    MERCHANT_TRADING: {prepareRoles: population => ({population, catalog:{byRef:{}}, roleTables:{}}),
+    MERCHANT_TRADING: {createSalesBook: () => ({release: () => ({counts: {sales: 0}, saved: true})}), prepareRoles: population => ({population, catalog:{byRef:{}}, roleTables:{}}),
       installMerchantTrading: () => ({nativeReady: () => true, start() {}, shutdown() {}})}
   };
   vm.createContext(ctx);

@@ -61,6 +61,7 @@ const KEPT = {
   thornswoodDelves: { page: 'the quests you finished' },
   thornswoodLootView: { page: PANELS },
   thornswoodDungeonRune: { page: PANELS },
+  thornswoodDungeonDark: { page: ORDERS },
   thornswoodLegend: { page: 'titles and renown' },
   thornswoodEmoteSlots: { page: 'your emote wheel' },
   thornswoodWrittenQuests: { page: 'the work and quests it has taken' },

@@ -133,6 +133,52 @@ yes('a change\'s Deployments are each part once, sorted',
     bot.deployments_of(['site/lib/a.js', 'bot/bot_news.py', 'site/server.js', 'docs/x.md']) == ['discord', 'site']
     and bot.deployments_of(['bot/content.py', 'bot/bot_news.py']) == ['discord', 'plan'])
 
+# #11068. The inbox cleanup removed the import and the file together.
+# Today's bot no longer lists the import. Read the actual file changes in
+# both orders, without consulting the live repository or sending anything.
+def retired_change(items):
+    api = bot.GITHUB_API + '/repos/' + bot.KNOWN_REPO
+    fixture = {
+        '/releases?per_page=100': [{'tag_name': 'build-1.3.59'}],
+        '/compare/build-1.3.59...build-1.3.60':
+            {'commits': [{'commit': {'message': 'Finish the inbox migration (#10403)'}}]},
+        '/pulls/10403': {'body': 'The inbox is sorted'},
+        '/pulls/10403/files?per_page=100&page=1': items,
+    }
+    original = bot.pr_release_notes
+    try:
+        bot.pr_release_notes = lambda bodies: [(b, []) for b in bodies]
+        return bot.release_about('build-1.3.60', lambda url: fixture[url.removeprefix(api)])
+    finally:
+        bot.pr_release_notes = original
+
+
+entry = {'filename': 'bot/bot.py', 'status': 'modified',
+         'patch': '@@ -210,7 +210,6 @@\n import bot_inbox\n-import bot_inbox_backlog  # noqa: E402,F401\n'}
+removed = {'filename': 'bot/bot_inbox_backlog.py', 'status': 'removed'}
+cleanup = retired_change([removed, {'filename': 'bot/bot_ready.py'}, entry])
+yes('removing a shipped module retires it on the Discord deployment',
+    cleanup['live'][0][3] == ['discord'] and removed['filename'] in cleanup['live'][0][1]['files'])
+state, w = {}, World()
+run(state, w, [doc('site', 'build-1.3.60', NOW - 41)], {'build-1.3.60': cleanup})
+yes('the site does not release news of a retired bot module', not titles(w))
+for _ in range(2):
+    run(state, w, [doc('discord', 'build-1.3.60', NOW - 21)], {'build-1.3.60': cleanup})
+yes('the retirement goes out exactly once with its Discord deployment',
+    titles(w) == ['The inbox is sorted'] and 'build-1.3.60' not in state['said']['live-wait'])
+renamed = {'filename': 'bot/bot_inbox.py', 'status': 'renamed', 'previous_filename': removed['filename']}
+mixed = retired_change([entry, renamed, {'filename': 'bot/content.py'}, {'filename': 'site/data/help.md'}])
+yes('a renamed module accounts for both names without releasing a plan or document early',
+    mixed['live'][0][3] == ['discord', 'document:help.md', 'plan'] and
+    {removed['filename'], renamed['filename']}.issubset(mixed['live'][0][1]['files']))
+yes('a missing patch, a different import or a file that was not removed still waits',
+    all(bot.NO_DEPLOYMENT in retired_change(pair)['live'][0][3] for pair in
+        [[{'filename': 'bot/bot.py'}, removed],
+         [entry, dict(removed, filename='bot/bot_not_imported.py')],
+         [entry, dict(removed, status='modified')],
+         [dict(entry, patch=' import bot_inbox_backlog\n'), removed]]))
+
+
 # ---- a change waits on its own Deployment ------------------------------------
 SITE_CHANGE = (9001, change('The map shows every hold'), ['site'], ['site'])
 BOT_CHANGE = (9002, change('The bot answers faster'), ['Discord'], ['discord'])

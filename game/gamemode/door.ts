@@ -346,6 +346,11 @@
     var row = l.ownerFacts[n];
     return {roles:row.roles.slice(), patron:row.patron};
   };
+  // The Discord name an account goes by, whether or not its person is in the world: staff see it beside a founder's (founding.ts).
+  globalThis.__thornswoodDiscordNameOf = function (profileId) {
+    var l = load(), row = l && l.ownerFacts[Number(profileId)];
+    return (row && row.name) || '';
+  };
   globalThis.__thornswoodRoleCatalog = function () {var l=load();return l?l.roleCatalog.map(r=>({...r})):[];};
   function freshPermissionFacts(l,pid) {
     var row=l&&l.ownerFacts[pid];

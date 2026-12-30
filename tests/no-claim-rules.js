@@ -11,5 +11,7 @@ module.exports = {
   groundAt: function () { return null; },
   heldRoom: function () { return false; },
   doorLine: function () { return ''; },
+  take: function () { return ''; },
+  takeable: function () { return false; },
   ended: function () { }
 };

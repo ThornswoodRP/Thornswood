@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-founding-a-faction-on-the-party-page-11a50264.webp",
+  "sha256": "11a5026414fe1e52d3d3eff0a1cdc5866d23bf5898db85bfaed46c423d7543a9",
+  "what": "Founding a faction on the Party page, with four who agreed. Made-up names.",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}
