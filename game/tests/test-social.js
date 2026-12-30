@@ -933,6 +933,37 @@ if (social && trade) {
   event('social:unavailable',{},()=>{},()=>{},text=>notes.push(text));
   yes('D5: missing transport gets a native visible retry instruction',notes.length===1&&/Try again/.test(notes[0]));
 }
+// #11169: an engine read that throws is not a first visit.
+{
+  const w = world(), id = w.person(0xff011169, 'Brenna', 1000);
+  const key = 'thornswoodSocial';
+  yes('a missing social record is initialized', !w.store[id][key] &&
+    !!w.soc.stateOf(id) && !!w.store[id][key]);
+  const record = w.soc.stateOf(id);
+  record.journals.push({ id: 'j1', title: 'Field notes', pages: [], shared: {} });
+  record.friends[1001] = { name: 'Corvin' };
+  record.muted[1002] = { name: 'Asta' };
+  w.soc.write(id, record);
+  const before = JSON.stringify(w.store[id][key]);
+  const get = w.mp.get, set = w.mp.set;
+  let reads = 0, writes = 0, refused = false;
+  w.mp.get = function (actor, prop) {
+    if (actor === id && prop === key && ++reads === 1) throw new Error('injected read failure');
+    return get.call(this, actor, prop);
+  };
+  w.mp.set = function (actor, prop, value) {
+    if (actor === id && prop === key) writes++;
+    return set.call(this, actor, prop, value);
+  };
+  try { w.soc.stateOf(id); }
+  catch (e) { refused = /social record could not be read/i.test(e.message); }
+  yes('a failed social read stops without retrying or writing', refused && reads === 1 && writes === 0);
+  yes('a failed social read leaves the whole saved record unchanged', JSON.stringify(w.store[id][key]) === before);
+  const after = w.soc.stateOf(id);
+  yes('the next read still finds the journal, friend and mute',
+    after.journals.some(j => j.title === 'Field notes') &&
+    after.friends[1001]?.name === 'Corvin' && after.muted[1002]?.name === 'Asta');
+}
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
