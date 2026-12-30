@@ -260,6 +260,9 @@ test('7 Main will only write for this Deployment with enough time on its own hol
     refusal(deployment);
     fs.writeFileSync(hold, JSON.stringify(record));
     refusal('10101555665'); // a previous request waking up under a later hold
+    fs.writeFileSync(hold + '.checking', JSON.stringify({ ...record, by: 'operator' }));
+    refusal(deployment);
+    fs.unlinkSync(hold + '.checking');
     const result = step(f, false, 'free', true, deployment);
     assert.equal(result.code, 0, result.out);
     assert.match(result.out, /SWAP DONE on main/);

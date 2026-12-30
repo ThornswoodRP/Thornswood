@@ -21,7 +21,7 @@ function mainSaveHeld({ root, deployment }) {
       h.why === 'the gate may still be swapping items in the saves' &&
       Number.isSafeInteger(h.set) && h.set > 0 && h.set * 1000 <= now &&
       Number.isSafeInteger(h.until) && h.until <= h.set + 7200 &&
-      Math.min(h.until * 1000, written + 7200000) >= now + 900000;
+      Math.min(h.until * 1000, written + 120 * 60000) >= now + 15 * 60000;
   } catch { return false; }
 }
 

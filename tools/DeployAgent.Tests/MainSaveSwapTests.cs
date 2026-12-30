@@ -30,7 +30,12 @@ public sealed partial class AgentTests
         BotRelease(gh, "build-75", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
         a.Gate = gate;
         var id = Promoted(gh, "build-75", 75);
-        if (gate is MainGate main) main.Deployment = id;
+        if (gate is MainGate main)
+        {
+            main.Deployment = id;
+            main.Working = Path.Join(cfg.Home, "state", "working-main.json");
+            main.Hold = Hold9605(made!);
+        }
         return (a, gh, s, made!, id);
     }
 
@@ -44,9 +49,18 @@ public sealed partial class AgentTests
     sealed class MainGate(Func<Action<string>, Task<GateRun>> run) : IGate
     {
         public long Deployment;
+        public string Working = "", Hold = "";
         public Task<GateRun> Run(string line, TimeSpan wait, Action<string> log, CancellationToken ct)
         {
             Assert.Equal($"{MainSwap} -Deployment {Deployment}", line);
+            // The writer compares these files with the original gate line.
+            using var active = JsonDocument.Parse(Files.ReadShared(Working));
+            Assert.Equal("main", active.RootElement.GetProperty("Env").GetString());
+            Assert.Equal(Deployment.ToString(), active.RootElement.GetProperty("Deployment").GetString());
+            using var held = JsonDocument.Parse(Files.ReadShared(Hold));
+            Assert.Equal("Thornswood Server", held.RootElement.GetProperty("target").GetString());
+            Assert.Equal($"the deploy agent, deployment-{Deployment}", held.RootElement.GetProperty("by").GetString());
+            Assert.InRange(held.RootElement.GetProperty("set").GetInt64(), 1L, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
             return run(log);
         }
     }
@@ -288,6 +302,10 @@ public sealed partial class AgentTests
     [InlineData("answered")]
     [InlineData("absent")]
     [InlineData("expired")]
+    [InlineData("invalid")]
+    [InlineData("other reason")]
+    [InlineData("second hold")]
+    [InlineData("operator after success")]
     [InlineData("checking")]
     public async Task MainCannotRenewOrClearAHoldThatItNoLongerOwns(string how)
     {
@@ -299,14 +317,23 @@ public sealed partial class AgentTests
             if (how == "absent") File.Delete(file);
             else
             {
-                if (how == "expired") h["until"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 1;
+                if (how == "expired")
+                {
+                    var expired = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 1;
+                    h["set"] = expired - 7200;
+                    h["until"] = expired;
+                }
+                else if (how == "other reason") h["why"] = "maintenance";
+                else if (how == "second hold") File.WriteAllText(file + ".checking", "operator");
+                else if (how == "operator after success") h["by"] = "operator";
                 else h["by"] = "the deploy agent, deployment-999999";
                 if (how == "checking") { File.Move(file, file + ".checking"); file += ".checking"; }
-                File.WriteAllText(file, h.ToJsonString());
-                expected = File.ReadAllBytes(file);
+                File.WriteAllText(file, how == "invalid" ? "{" : h.ToJsonString());
+                if (how != "expired") expected = File.ReadAllBytes(file);
             }
             log("  gate: its turn has come");
             log($"  gate: gate run {SaveRun}: {MainSwap}");
+            if (how == "operator after success") return Task.FromResult(new GateRun(0, ["SWAP DONE on main"]));
             return Task.FromResult(how == "lost" ? new GateRun(65, [], Ended: false) : new GateRun(75, ["STOP Main save hold lost."]));
         });
         var (a, gh, s, srv, id) = MainSaveSwap(gate);
@@ -317,8 +344,11 @@ public sealed partial class AgentTests
         Assert.False(s.Running);
         if (expected != null) Assert.Equal(expected, File.ReadAllBytes(file));
         if (how == "checking") Assert.False(File.Exists(Hold9605(srv)));
-        if (how == "absent")
+        if (how == "second hold") Assert.Equal("operator", File.ReadAllText(file + ".checking"));
+        if (how is "absent" or "expired")
         {
+            // The watchdog would remove an expired file and start Main.
+            // Only a check is permitted now. The old writer cannot resume.
             Assert.Equal(120L, HeldMinutes(srv));
             Assert.Contains("(check saves)", File.ReadAllText(file));
         }

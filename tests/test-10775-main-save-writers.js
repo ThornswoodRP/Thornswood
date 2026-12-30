@@ -25,7 +25,8 @@ try {
   activate();
   assert.ok(held(mainSwap));
   for (const change of [{ target: 'Thornswood Dev Server' }, { why: 'maintenance' },
-    { until: now - 1 }, { until: now + 600 }, { until: 'unreadable' }, { by: 'operator' }]) {
+    { set: now + 3600 }, { until: now - 1 }, { until: now + 600 }, { until: 'unreadable' }, { by: 'operator' },
+    { by: 'the deploy agent, deployment-' + deployment + ' (check saves)' }]) {
     activate(deployment, change);
     assert.ok(!held(mainSwap), JSON.stringify(change));
   }
@@ -37,6 +38,8 @@ try {
   assert.ok(!held(mainSwap));
   fs.unlinkSync(hold + '.checking');
   fs.writeFileSync(work, JSON.stringify({ Env: 'dev', Deployment: deployment }));
+  assert.ok(!held(mainSwap));
+  fs.writeFileSync(work, JSON.stringify({ Env: 'main', Deployment: Number(deployment) }));
   assert.ok(!held(mainSwap));
   fs.writeFileSync(work, '{');
   assert.ok(!held(mainSwap));

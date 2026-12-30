@@ -339,7 +339,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     // The agent starts with a restart hold and extends it for the save swap.
     // A renewal may only extend this Deployment's own live hold. A later
     // Deployment or an operator may have taken its place while the gate waited.
-    bool OwnsMainHold(string who)
+    bool OwnsMainHold(string who, bool forRecovery = false)
     {
         var file = Hold.FileFor(env.Watch, env.Task);
         try
@@ -347,11 +347,13 @@ public sealed class Server(EnvConfig env, HttpClient http)
             if (File.Exists(file + ".checking")) return false;
             using var doc = JsonDocument.Parse(Files.ReadShared(file));
             var h = doc.RootElement;
+            var now = DateTimeOffset.UtcNow;
             return h.TryGetProperty("target", out var target) && target.GetString() == env.Task &&
                 h.TryGetProperty("by", out var by) && by.GetString() == who &&
                 h.TryGetProperty("why", out var why) && why.GetString() == SaveReason &&
-                h.TryGetProperty("until", out var until) && until.GetInt64() > DateTimeOffset.UtcNow.ToUnixTimeSeconds() &&
-                File.GetLastWriteTimeUtc(file).AddMinutes(120) > DateTime.UtcNow;
+                h.TryGetProperty("set", out var start) && start.TryGetInt64(out var set) && set > 0 && set <= now.ToUnixTimeSeconds() &&
+                h.TryGetProperty("until", out var end) && end.TryGetInt64(out var until) && until > set && until <= set + 7200 &&
+                (forRecovery || (until > now.ToUnixTimeSeconds() && File.GetLastWriteTimeUtc(file).AddMinutes(120) > now.UtcDateTime));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
         {
@@ -377,6 +379,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
         var file = Hold.FileFor(env.Watch, env.Task);
         try
         {
+            if (File.Exists(file + ".checking")) return "the watchdog hold is being checked, so the server stays as it is";
             using var doc = JsonDocument.Parse(Files.ReadShared(file));
             var h = doc.RootElement;
             if (h.TryGetProperty("why", out var why) && why.GetString() == SaveReason &&
@@ -796,7 +799,8 @@ public sealed class Server(EnvConfig env, HttpClient http)
                     {
                         // This protects a manual check without authorising a
                         // stalled worker to resume under the renewed hold.
-                        bool renewed = Hold.Set(env.Watch, env.Task, SaveReason, who + " (check saves)", 120, log, onlyIfMissing: !OwnsMainHold(who));
+                        bool renewed = Hold.Set(env.Watch, env.Task, SaveReason, who + " (check saves)", 120, log,
+                            onlyIfMissing: !OwnsMainHold(who, forRecovery: true));
                         if (saves.Why != "") log(saves.Why);
                         var warning = renewed
                             ? "Main stays stopped for up to two hours. Check the save swap before the watchdog restarts Main."
