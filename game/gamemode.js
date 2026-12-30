@@ -114394,10 +114394,12 @@ module.exports = {
     });
   }
 
+  // null means there is no record; undefined means it could not be read.
   function readNow(actorId) {
-    var v = null;
-    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { v = null; }
-    if (!v || typeof v !== 'object') { return null; }
+    var v;
+    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { return undefined; }
+    if (v === null || v === undefined) { return null; }
+    if (typeof v !== 'object' || Array.isArray(v)) { return undefined; }
     /*
       Rebuilt field by field rather than handed back, the same as the needs
       block. That one learned the hard way that this is also where fields get
@@ -114442,7 +114444,8 @@ module.exports = {
 
   function stateOf(actorId) {
     var s = read(actorId);
-    if (!s) { s = fresh(); write(actorId, s); }
+    if (s === undefined) { throw new Error('The social record could not be read.'); }
+    if (s === null) { s = fresh(); write(actorId, s); }
     return s;
   }
 
