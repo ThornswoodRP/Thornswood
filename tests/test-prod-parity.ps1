@@ -49,8 +49,21 @@ T ($shape -match '"botKey":"string"' -and $shape -match '"port":"number"' -and $
 # ---- comparison ------------------------------------------------------------
 $sha = [Security.Cryptography.SHA256]::Create()
 function RepoSha([string]$rel) { $t = ([IO.File]::ReadAllText((Join-Path $repo $rel))) -replace "`r`n", "`n"; -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($t)) | ForEach-Object { $_.ToString('x2') }) }
-$now = [datetime]'2026-10-11T12:00:00Z'
+$now = '2026-10-11T12:00:00Z'
 $head = (& git -C $repo rev-parse HEAD 2>$null | Out-String).Trim()
+# Only the scratch checkouts change. Hash this checkout once and give
+# each set of facts its own editable list of those files (#6088).
+$voiceHash = RepoSha 'voice/voice-server.js'
+$checkoutFiles = [ordered]@{
+    'C:\Thornswood-Caddy\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile')
+    'C:\Thornswood-DevSignal\runtime\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile.signal')
+    'C:\Thornswood-Docs\server.js' = (RepoSha 'site/server.js')
+    'C:\Thornswood-Voice\voice-server.js' = $voiceHash
+    'C:\Thornswood-Voice-Dev\voice-server.js' = $voiceHash
+}
+foreach ($m in Get-ChildItem -LiteralPath (Join-Path $repo 'site/lib') -Filter *.js -File) {
+    $checkoutFiles[('C:\Thornswood-Docs\lib\' + $m.Name)] = RepoSha ('site/lib/' + $m.Name)
+}
 function Facts { $x = [ordered]@{
     takenUtc = '2026-10-11T12:00:00Z'; host = 'STANDIN'
     listeners = @(
@@ -82,9 +95,7 @@ function Facts { $x = [ordered]@{
     services = @(
         @{ name = 'sshd'; account = 'LocalSystem'; state = 'Running' }, @{ name = 'ThornswoodBot'; account = 'NT SERVICE\ThornswoodBot'; state = 'Running' },
         @{ name = 'actions.runner.X.thornswood-vps'; account = '.\thornswood-runner'; state = 'Running' })
-    files = [ordered]@{
-        'C:\Thornswood-Caddy\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile'); 'C:\Thornswood-DevSignal\runtime\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile.signal'); 'C:\Thornswood-Docs\server.js' = (RepoSha 'site/server.js')
-        'C:\Thornswood-Voice\voice-server.js' = (RepoSha 'voice/voice-server.js'); 'C:\Thornswood-Voice-Dev\voice-server.js' = (RepoSha 'voice/voice-server.js') }
+    files = [ordered]@{}
     certStore = 'C:\Thornswood-Caddy\data'
     certs = @(@{ subject = 'CN=thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-09-02T00:00:00Z'; notAfterUtc = '2026-12-01T00:00:00Z' },
               @{ subject = 'CN=www.thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-09-02T00:00:00Z'; notAfterUtc = '2026-12-01T00:00:00Z' })
@@ -99,25 +110,43 @@ function Facts { $x = [ordered]@{
     edgeVersion = ''
     edgeInstallBlocked = $true
 }
-# The site's modules (#5357), as the collector lists them.
-foreach ($m in @(Get-ChildItem -LiteralPath (Join-Path $repo 'site/lib') -Filter *.js -File)) { $x.files[('C:\Thornswood-Docs\lib\' + $m.Name)] = (RepoSha ('site/lib/' + $m.Name)) }
+foreach ($path in $checkoutFiles.Keys) { $x.files[$path] = $checkoutFiles[$path] }
 # The site and each voice folder deployed from this checkout's commit (#6581, #7564).
 $x.deployed = [ordered]@{ 'C:\Thornswood-Docs' = @{ name = 'build-1'; commit = $head }; 'C:\Thornswood-Voice' = @{ name = 'build-1'; commit = $head }; 'C:\Thornswood-Voice-Dev' = @{ name = 'build-1'; commit = $head } }
 $x }
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('prod-parity-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
-function Run($facts, [string]$record, [string]$script = $check) {
+function Run($facts, [string]$record, [string]$script = $check, [switch]$Cli) {
     $fp = Join-Path $scratch 'facts.json'; $rp = Join-Path $scratch 'report.md'
     Remove-Item $rp -EA SilentlyContinue
     $facts | ConvertTo-Json -Depth 6 | Set-Content $fp -Encoding utf8
-    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, '-Facts', $fp, '-Report', $rp, '-Now', '2026-10-11T12:00:00Z', '-Strict')
-    if ($record) { $a += @('-Record', $record) }
-    $o = & $boxPs @a 2>&1 | Out-String
-    @{ Code = $LASTEXITCODE; Out = $o; Report = $(if (Test-Path $rp) { Get-Content $rp -Raw } else { '' }) }
+    # Exercise all three exit codes through pwsh -File. For the other
+    # cases give the actual script a fresh session in this same PowerShell
+    # version. Each session has its own functions, commit cache and exit code.
+    if ($Cli) {
+        $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, '-Facts', $fp, '-Report', $rp, '-Now', $now, '-Strict')
+        if ($record) { $a += @('-Record', $record) }
+        $o = & $boxPs @a 2>&1 | Out-String
+        $code = $LASTEXITCODE
+    } else {
+        $options = @{ Facts = $fp; Report = $rp; Now = $now; Strict = $true }
+        if ($record) { $options.Record = $record }
+        $shell = [PowerShell]::Create()
+        try {
+            $null = $shell.AddCommand($script).AddParameters($options).AddStatement().AddScript('$LASTEXITCODE')
+            $result = $shell.Invoke()
+            if ($shell.HadErrors) { throw ($shell.Streams.Error | Out-String) }
+            if ($result.Count -ne 1 -or $result[0] -isnot [int]) { throw "Expected an exit code from $script" }
+            $code = $result[0]
+            $o = $shell.Streams.Information -join [Environment]::NewLine
+        } finally { $shell.Dispose() }
+    }
+    @{ Code = $code; Out = $o; Report = $(if (Test-Path $rp) { Get-Content $rp -Raw } else { '' }) }
 }
 try {
-    $x = Run (Facts) ''
+    $clean = Run (Facts) '' -Cli
+    $x = $clean
     T ($x.Code -eq 0) 'a box that matches the record has nothing to review'
     T ($x.Report -match '\| file \| C:\\Thornswood-Caddy\\Caddyfile \|[^\n]*\| same \| ok \|') 'the live Caddyfile is compared with scripts\deploy\Caddyfile'
     T ($x.Report -match 'botKey \(string\)' -and $x.Report -notmatch 'PLANTED') 'the report carries setting names and types only'
@@ -138,7 +167,7 @@ try {
     $b.certs[0].notBeforeUtc = '2026-07-18T00:00:00Z'; $b.certs[0].notAfterUtc = '2026-10-16T00:00:00Z'
     $b.files.'C:\Thornswood-Caddy\Caddyfile' = ('0' * 64)
     ($b.services | Where-Object { $_.name -eq 'ThornswoodBot' }).state = 'Stopped'
-    $x = Run $b ''
+    $x = Run $b '' -Cli
     T ($x.Code -eq 1) 'with -Strict, any difference to review fails'
     T ($x.Out -match 'REVIEW  listener tcp 3001: expected loopback node, found public node') 'the site on every address is caught'
     T ($x.Out -match 'REVIEW  listener tcp 8080: expected not listed in the record') 'a public port nobody wrote down is caught'
@@ -163,7 +192,7 @@ try {
     $live = (Get-Content (Join-Path $repo 'scripts\deploy\Caddyfile') -Raw)
     T ((Get-CaddyStore $live) -eq 'C:\Thornswood-Caddy\data') 'the tracked Caddyfile names C:\Thornswood-Caddy\data, the folder Setup-Domain fills'
 
-    $x = Run (Facts) ''
+    $x = $clean
     T ($x.Report -match '\| tls \| www\.thornswood\.net \|[^\n]*\| ok \|') 'www has a row of its own'
     T ($x.Report -match '\| renewal \| thornswood\.net \|[^\n]*issued 39 days ago, 56% of its 90 days left \| ok \|') 'a certificate inside its renewal time is ok'
     T ($x.Report -match '\| tls \| store \|[^\n]*C:\\Thornswood-Caddy\\data \| ok \|') 'the folder read is said'
@@ -220,7 +249,7 @@ try {
     $x = Run $tr ''
     T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') ('relay ports the TURN server opened inside both roles'' ranges give no row (' + (($x.Out -split "`n" | Where-Object { $_ -match 'REVIEW' }) -join '; ') + ')')
     T ($x.Report -notmatch ('udp ' + $pol.roles.dev.minPort + ' ')) '  and are not in the report at all, so the next deploy that finds other ports open files nothing'
-    $x = Run (Facts) ''
+    $x = $clean
     T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') 'with no allocation open, the range gives no row either'
     $tr = Facts
     $tr.listeners += @{ proto = 'udp'; address = '0.0.0.0'; port = ($pol.roles.dev.minPort + 2); process = 'node' }
@@ -285,7 +314,7 @@ try {
     T ($x.Code -eq 0 -and $x.Report -match 'intentional: stand-in reason') 'a difference listed as intentional is classed so, with its reason'
 
     $d = Facts; $d.versions.node = 'password=hunter2PLANTED'
-    $x = Run $d ''
+    $x = Run $d '' -Cli
     T ($x.Code -eq 2 -and -not $x.Report) 'a report holding something shaped like a secret is refused and not written'
 
     # ---- #2165 first live run: expected box state and the comment-blind Caddyfile
@@ -303,7 +332,7 @@ try {
     $x = Run $e ''
     T ($x.Code -eq 1 -and $x.Out -match 'REVIEW  file C:\\Thornswood-Caddy\\Caddyfile') 'a live Caddyfile whose body differs is still caught'
 
-    $x = Run (Facts) ''
+    $x = $clean
     T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') 'the Oct 11 run''s ten rows (3 tasks, udp 443, Windows ports) are recorded and pass'
     T ($x.Report -match '\| listener \| udp 443 \|[^\n]*\| ok \|') 'udp 443 for Caddy HTTP/3 is an expected listener'
     $h = Facts; ($h.listeners | Where-Object { $_.proto -eq 'udp' -and $_.port -eq 443 }).process = 'node'
