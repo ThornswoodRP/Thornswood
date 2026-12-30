@@ -16,6 +16,9 @@
 # naming the document and no "backed up" line, and Deploy-Docs stops before
 # it sends any document unless the box said "backed up".
 #
+# #9798: exercise the document loop and the end of a deploy together. The
+# agent owns the site app, so most document copies have no app to swap.
+#
 #   pwsh -File tests\test-docs-backup.ps1                 the repo's copy
 #   pwsh -File tests\test-docs-backup.ps1 -Path <file>    any other copy
 param([string]$Path)
@@ -97,15 +100,88 @@ $push = $text.IndexOf('Push $_.FullName "$Root/data/$(')
 yes 'Deploy-Docs stops before it sends any document unless every copy was backed up (#4219)' (
     $gate -gt 0 -and $push -gt $gate -and $text.Substring($gate, 600) -match 'exit 1')
 
-# #9798. A skipped document and a failed transfer leave no receipt.
-$sent = $text.IndexOf('$sentDocs += $_.Name')
-$success = $text.IndexOf('$null = Set-ThornswoodArtifactCurrent')
-$receipt = $text.IndexOf('$receiptFiles = @($sentDocs')
-yes 'only successfully sent documents get Main Server news after the site deploy succeeds' (
-    $push -gt 0 -and $sent -gt $push -and $sent -lt $push + 190 -and
-    $success -gt $sent -and $receipt -gt $success -and
-    $text.Contains('(''applied-'' + `$name + ''.json'')') -and
-    $text.Contains("commit = '`$(`$artifact.Commit)'; deployedUtc = [DateTime]::UtcNow"))
+# #9798. Of the remote commands only the receipt script runs, with its
+# destination replaced by a scratch folder.
+$agentAt = $text.IndexOf('if ($agentSite) { $appUnchanged')
+$agentMode = [scriptblock]::Create($text.Substring($agentAt, $text.IndexOf("`n", $agentAt) - $agentAt))
+$copyAt = $text.IndexOf('$there = @((Remote ')
+$copyEnd = $text.IndexOf('if (-not $sent)', $copyAt)
+$finishAt = $text.IndexOf('$restartWhy = ')
+$finishEnd = $text.IndexOf('# The public address,', $finishAt)
+$copyDocs = [scriptblock]::Create($text.Substring($copyAt, $copyEnd - $copyAt))
+# A failed swap must stop this one case instead of exiting the harness.
+$finish = [scriptblock]::Create($text.Substring($finishAt, $finishEnd - $finishAt).Replace('exit 1', "throw 'deploy failed'"))
+function Check-Receipt([string]$case) {
+    $App = Join-Path ([IO.Path]::GetTempPath()) ('ts-docs-receipt-' + [guid]::NewGuid().ToString('N'))
+    $data = Join-Path $App 'data'
+    $receipts = Join-Path $App 'receipts'
+    $Root = if ($case -eq 'other site') { 'C:/OtherSite' } else { 'C:/Thornswood-Docs' }
+    $rootWin = $Root.Replace('/', '\')
+    $Task = 'Test site'
+    $gone = @()
+    $artifact = @{ Commit = 'a' * 40 }
+    $agentSite = $case -eq 'agent site'
+    $appUnchanged = $case -notin 'agent site', 'swap', 'failed swap'
+    . $agentMode
+    $PutBack = $case -eq 'put back'
+    $docNames = if ($case -eq 'nothing copied') { @() } else { 'help.md' }
+    $ownerNew = $case -eq 'failed restart'
+    $events = [Collections.Generic.List[string]]::new()
+    function Push($file) {
+        if ($case -eq 'failed copy') { throw 'copy failed' }
+        $events.Add('sent ' + [IO.Path]::GetFileName($file))
+    }
+    function Get-ThornswoodHoldBy { 'test' }
+    function ServiceSwapVars { 'test swap' }
+    function Show-SwapResult { $case -ne 'failed swap' }
+    function Restore-SwapRecord { $events.Add('restored') }
+    function Save-SwapPreviousRecord {}
+    function Set-ThornswoodArtifactCurrent { $events.Add('swapped') }
+    function Remote([string]$command) {
+        if ($command.StartsWith('Get-ChildItem ')) { return 'help.md', 'board.json' }
+        if ($command.Contains('test swap')) { return 'swap' }
+        if ($command.Contains('RestartWhy')) { return 'restart refused' }
+        $destination = '''C:\Thornswood-Bot\data'''
+        if (-not $command.Contains($destination)) { throw 'unexpected remote command' }
+        $events.Add('receipt')
+        & ([scriptblock]::Create($command.Replace($destination, '$receipts')))
+    }
+    try {
+        $null = New-Item -ItemType Directory -Path $data, $receipts -Force
+        foreach ($name in 'help.md', 'board.json') { Set-Content -LiteralPath (Join-Path $data $name) -Value 'fixture' }
+        try {
+            if (-not $PutBack) { . $copyDocs }
+            . $finish
+        } catch {
+            if ($_.Exception.Message -notin 'deploy failed', 'copy failed') { throw }
+            $events.Add('stopped')
+        }
+        $files = @(Get-ChildItem -LiteralPath $receipts -File)
+        $record = if ($files.Count -eq 1) { Get-Content -Raw -LiteralPath $files[0].FullName }
+        $expected = switch ($case) {
+            'agent site'     { 'sent help.md,receipt' }
+            'unchanged app'  { 'sent help.md,receipt' }
+            'swap'           { 'sent help.md,swapped,receipt' }
+            'other site'     { 'sent help.md' }
+            'nothing copied' { '' }
+            'put back'       { 'restored' }
+            'failed copy'    { 'stopped' }
+            default          { 'sent help.md,stopped' }
+        }
+        $rightFiles = if ($expected.EndsWith('receipt')) {
+            $files.Count -eq 1 -and $files[0].Name -eq 'applied-help.md.json' -and
+                ($record | ConvertFrom-Json).commit -eq $artifact.Commit -and
+                $record -match '"deployedUtc":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"'
+        } else { $files.Count -eq 0 }
+        yes "document receipts, $case (#9798)" (($events -join ',') -eq $expected -and $rightFiles)
+    } finally {
+        Remove-Item -LiteralPath $App -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+foreach ($case in 'agent site', 'unchanged app', 'swap', 'other site', 'nothing copied', 'put back',
+                  'failed copy', 'failed restart', 'failed swap') {
+    Check-Receipt $case
+}
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)
