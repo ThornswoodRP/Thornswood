@@ -128,11 +128,11 @@ const { requestCopy, copyTurn } = require('./staff-policy-copy');
 const staffLedgerReads = new Map();
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
-  putSessionLogs, putSessions, retentionSay, sessionKey,
+  putSessionLogs, putSessions, retentionSay, sessionForStaff, sessionKey,
   sessionRows, SLOG_ALL, slogFile } = require('./sessions');
 const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
-const { applyTrouble, noteTrouble, readTrouble, sessionForStaff, TROUBLE_RULES } = require('./trouble');
+const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./trouble');
 const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, serverLogTail, sessionRow } = require('./serverlogs');
 const { changeFaction, changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog } = require('./members');
 const { logosForDoor, logoFromBot, logoFromGame } = require('./logos');

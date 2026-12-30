@@ -261,6 +261,24 @@ yes('Crashes not looked at still requires a real crash file', xFilter('unlooked'
 yes('search finds both a reported crash and the older exception without a crash file',
     sessionMatches(exits[0], 'crash', 'all', 'main') && sessionMatches(exits[5], 'crash', 'all', 'main'));
 
+// A retry can deliver the evidence even when the end never arrived.
+// It settles whether the game is running, not when it stopped.
+const noEnd = [
+  mk({ session:'file', who:'31', end:0, minutes:0, troubleAt:'bad', troubleFile:'crash.log' }),
+  mk({ session:'windows', who:'32', end:0, minutes:7, troubleAt:'bad', troubleFile:'launcher.log', exceptionExit:true }),
+  mk({ session:'reported', who:'33', end:0, minutes:0, why:'crash' }),
+  mk({ session:'script', who:'34', end:0, minutes:0, troubleAt:'bad', troubleFile:'launcher.log', trouble:'a script threw' })
+];
+const missing = await load({ data:{ sessions:noEnd } });
+const showing = mode => {
+  missing.pick('#sshow', mode);
+  return missing.all('[data-person]').map(p => p.dataset.person).sort().join();
+};
+yes('a known crash without an end never appears live, but an unrelated error does', showing('now') === '34');
+yes('those crashes stay under Crashed and No end sent', showing('bad') === '31,32,33' && showing('open') === '31,32,33');
+yes('a missing end does not add live minutes to a crashed game',
+    missing.win.sessionMins(noEnd[0]) === 0 && missing.win.sessionMins(noEnd[1]) === 7);
+
 const crashed = mk({ trouble:'the game crashed', troubleAt:'bad', troubleFile:'crash.log', troubleLine:'Uncaught TypeError: boom' });
 const wonting = mk({ trouble:'an update did not install', troubleAt:'warn' });
 const clean   = mk({});

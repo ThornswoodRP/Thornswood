@@ -873,12 +873,12 @@ function forMins(m) {
   return n < 60 ? n + ' min' : Math.floor(n / 60) + ' h ' + (n % 60) + ' min';
 }
 function sessionAt(s) { return s.start || s.end || 0; }
-/* No end means the game has not closed, or the closing word never reached
-   the site. It is said to be playing only while that is likely: the
-   person's newest session, begun within the last day. */
+/* A missing end stays visible under No end sent. A crash tells us play
+   stopped, even when we have no time to put in the Stopped column. */
 function sessionOpen(s) { return !s.end; }
 function sessionPlaying(s) {
-  return sessionOpen(s) && s.newest !== false && !!s.start && Date.now() - s.start < 86400000;
+  return sessionOpen(s) && s.newest !== false && !!s.start && Date.now() - s.start < 86400000 &&
+    sessionProblem(s) !== 'crash';
 }
 /* How long a session was, in minutes: so far, for one still going, and none
    for one whose end was never sent. */

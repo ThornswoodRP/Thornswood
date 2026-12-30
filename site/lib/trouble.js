@@ -9,14 +9,14 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { applyTrouble, noteTrouble, readTrouble, rereadTrouble,
-  sessionForStaff, sweepTrouble };
+  sweepTrouble };
 
 const fs     = require('fs');
 const path   = require('path');
 const { FOR_BOT } = require('./base');
 const { jsonFile, putJson } = require('./store');
 const { putSessions, retentionSay, sessionKey, sessionRows, SESSIONS_DAYS,
-  slogFile } = require('./sessions');
+  SKYRIM_EXIT, slogFile } = require('./sessions');
 
 /*
   Did this session go wrong, and how badly?
@@ -189,18 +189,6 @@ function crashOf(logs) {
 
 /* Red before yellow. Keep the crash report first, then a Windows exception
    exit observed by the launcher, then other red lines and load order. */
-const SKYRIM_EXIT = [['Skyrim ended with Windows exception 0x', 'the Skyrim process exited with a Windows exception']];
-/* #9556. Older launchers sent quit even after logging the exception.
-   Expose that evidence from the same current-session line we classified.
-   The original end reason and the file needed for snapshot review stay put. */
-function sessionForStaff(row) {
-  if (row.troubleFile === 'launcher.log' && row.troubleAt === 'bad' &&
-      SKYRIM_EXIT.some(([mark]) => String(row.troubleLine || '').includes(mark))) {
-    return { ...row, exceptionExit: true };
-  }
-  return row;
-}
-
 function readTrouble(logs, serverLines, profile) {
   const mine = {};
   for (const name of Object.keys(logs || {})) mine[name] = thisSessionOf(name, logs[name]);
