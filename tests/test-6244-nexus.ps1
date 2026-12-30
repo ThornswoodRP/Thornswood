@@ -50,7 +50,9 @@
        written;
     M  VeloRecord.Modlist writes the modlist a Release's signed record names,
        from that Release through GitHub's API, only when it is the sha256 and
-       size the record gives; a record with no modlist says so.
+       size the record gives; a record with no modlist says so. Stopping a
+       revision download through FromRelease leaves the previous install
+       identifiable for uninstall. Retrying publishes the new list and record.
 
   Builds the launcher from launcher\app\Thornswood.csproj with the modlist
   writer beside it (tests\Launcher-Csc.ps1) and calls these by reflection, with
@@ -648,6 +650,86 @@ try {
     Yes 'M2 a modlist that is not the one the record lists is refused, and nothing is written' ($why.Contains('is not the one its signed release record lists') -and @(Get-ChildItem -LiteralPath (Split-Path -Parent $mlTo)).Count -eq 0) $why
     $why = Get-Modlist (New-Record '' 0 $false) $mlTo
     Yes 'M3 a record with no modlist says this Release has none' ($why.Contains('lists no collection-modlist.wabbajack')) $why
+
+    # The same cache VeloRecord.Get reads after checking a signed release.
+    # The list bytes still come through GitHub.File on the loopback server.
+    $fromRelease = $Setup.GetMethod('FromRelease', $flags)
+    $sem = $fromRelease.GetParameters()[0].ParameterType
+    $held = $VR.GetField('held', $flags).GetValue($null)
+    $ours = $asm.GetType('Thornswood.ModlistUninstall').GetMethod('Ours', $flags)
+    $paths = $asm.GetType('Thornswood.Paths')
+    $rootField = $paths.GetField('Root')
+    $steamField = $paths.GetField('SteamCopy')
+    $oldRoot = $rootField.GetValue($null)
+    $oldSteam = $steamField.GetValue($null)
+    function Revision([int]$rev, [int]$patch) {
+        $writer = New-Object Thornswood.Layout.Modlist
+        $writer.Name = 'Thornswood'
+        $writer.Version = "$rev.0.0.0"
+        $writer.Inline((Bytes '+B'), 'profiles\Thornswood\modlist.txt', $false)
+        $writer.Inline((Bytes "revision $rev"), 'mods\B\info.txt', $false)
+        if ($rev -eq 19) {
+            $writer.AddNexusArchive('B-502-1-0.zip', $zipB.Length, (& $hx $zipB), 'skyrimspecialedition', 502, 5002, 'B', '1.0')
+            $writer.FromArchive((& $hx $zipB), 'B.esp', (& $hx $espB), $espB.Length, 'mods\B\B.esp')
+        }
+        $path = Join-Path $T "$patch.wabbajack"
+        $writer.Save($path)
+        $contents = [IO.File]::ReadAllBytes($path)
+        $tag = "build-1.3.$patch"
+        Release 'ThornswoodRP/Thornswood' $tag @(@{ id = $patch; name = 'collection-modlist.wabbajack'; bytes = $contents })
+        $manifest = New-Record (Sha $contents) $contents.Length $true
+        $manifest.Tag = $tag
+        $manifest.CollectionRevision = $rev
+        $held[$tag] = $manifest
+        return $sem.GetMethod('Parse', [type[]]@([string])).Invoke($null, @("1.3.$patch"))
+    }
+    function Install-Revision($on, $steps) {
+        $fromRelease.Invoke($null, [object[]]@($on.psobject.BaseObject, $steps.psobject.BaseObject))
+    }
+    try {
+        $scratch = Join-Path $T 'release-install'
+        $rootField.SetValue($null, [string]$scratch)
+        $steamField.SetValue($null, [string](Join-Path $T 'Steam'))
+        $mods = Join-Path $scratch 'Mods'
+        $active = Join-Path $mods 'collection-modlist.wabbajack'
+        $before = Revision 18 65431
+        $after = Revision 19 65432
+        $why = Stop-Of { Install-Revision $before (New-Steps $noPages $null) }
+        Yes 'M4 the first release installs an identifiable Mod Organizer collection' (
+            $why -eq '' -and $ours.Invoke($null, @()) -and (Record-Of $mods)[0].EndsWith('revision=18')) $why
+        $oldList = (Get-FileHash -LiteralPath $active).Hash
+        $oldRecord = (Record-Of $mods) -join '|'
+        $script:pages = @()
+        $stopAtPage = [Func[bool]] { $script:pages.Count -gt 0 }
+        $why = Stop-Of { Install-Revision $after (New-Steps $noPages $stopAtPage) }
+        Yes 'M5 Stop during a revision download leaves the previous list and deployment together for uninstall' (
+            $why.Contains('press Install again') -and $script:pages.Count -eq 1 -and
+            (Get-FileHash -LiteralPath $active).Hash -eq $oldList -and ((Record-Of $mods) -join '|') -ceq $oldRecord -and
+            $ours.Invoke($null, @()) -and @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
+        if ($OnWindows) {
+            # Windows refuses replacing this open file. The old record must
+            # be back in place before the failure reaches the launcher.
+            $openList = [IO.File]::OpenRead($active)
+            try { $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) } }
+            finally { $openList.Dispose() }
+            Yes 'M7 failure to replace an in-use list restores the last good deployment before writing any mod files' (
+                $why -ne '' -and $ours.Invoke($null, @()) -and ((Record-Of $mods) -join '|') -ceq $oldRecord -and
+                (Get-FileHash -LiteralPath $active).Hash -eq $oldList -and -not [IO.File]::Exists((Join-Path $mods 'mods/B/B.esp')) -and
+                [IO.File]::Exists((Join-Path $mods 'downloads/B-502-1-0.zip')) -and
+                -not [IO.File]::Exists((Join-Path $mods 'thornswood-deployment-last.txt')) -and
+                @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
+        }
+        $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) }
+        Yes 'M6 retry publishes the new list and deployment together and keeps uninstall available' (
+            $why -eq '' -and $ours.Invoke($null, @()) -and (Record-Of $mods)[0].EndsWith('revision=19') -and
+            (Get-FileHash -LiteralPath $active).Hash -ne $oldList -and [IO.File]::Exists((Join-Path $mods 'mods/B/B.esp')) -and
+            @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
+    } finally {
+        [void]$held.Remove('build-1.3.65431')
+        [void]$held.Remove('build-1.3.65432')
+        $rootField.SetValue($null, $oldRoot)
+        $steamField.SetValue($null, $oldSteam)
+    }
 }
 finally {
     $srv.Stop()

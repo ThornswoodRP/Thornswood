@@ -974,6 +974,10 @@ Uninstall under Windows' Installed apps runs the exe with `-uninstall`, and
 the launcher opens on Settings without starting up to play (startup step 10,
 ShellUninstall.cs). For the Mod Organizer 2 collection, ModlistUninstall.cs
 uses the list deposited before the first download by ModlistSetup.FromRelease.
+During an update the previous list stays beside its deployment record until
+the new archives are ready. Stopping a download leaves the installed revision
+identifiable. The new list takes its place as the old record is set aside,
+before any mod files change.
 It verifies each file under Mods while holding the file and its parent
 folders open, preserving edits and Vortex's other hard links. This happens
 in the launcher, including on a direct Velopack uninstall. The handover

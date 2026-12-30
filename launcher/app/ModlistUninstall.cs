@@ -8,8 +8,8 @@ using System.Text;
 namespace Thornswood
 {
     // Mods can also hold someone's own mods, settings and saves. The list
-    // arrives before even the first archive, whereas the deployment record
-    // names only the files that won conflicts and arrives last (#11035).
+    // arrives before the first archive on a new install. Updates keep the
+    // active list until the old deployment record is set aside (#11035).
     static class ModlistUninstall
     {
         static readonly StringComparer Names = StringComparer.OrdinalIgnoreCase;

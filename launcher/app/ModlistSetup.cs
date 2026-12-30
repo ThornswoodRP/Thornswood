@@ -70,6 +70,9 @@ namespace Thornswood
         /// ModlistStop with the reason, keeping what it got.
         /// </summary>
         public static int Run(string modlist, string mods, string tools, string game, Steps s)
+            => Install(modlist, mods, tools, game, s, null);
+
+        static int Install(string modlist, string mods, string tools, string game, Steps s, string publishTo)
         {
             Action<string> say = s.Say ?? (_ => { });
             CollectionModlist m = CollectionModlist.Read(modlist);
@@ -116,7 +119,19 @@ namespace Thornswood
             string recordFile = Path.Combine(mods, OwnGame.ModsRecordName);
             string lastFile = Path.Combine(mods, LastRecordName);
             bool same = File.Exists(recordFile) && File.ReadAllLines(recordFile).SequenceEqual(record);
-            if (!same && File.Exists(recordFile)) File.Move(recordFile, lastFile, true);
+            bool setAside = !same && File.Exists(recordFile);
+            if (setAside) File.Move(recordFile, lastFile, true);
+            if (publishTo != null)
+            {
+                // Do not expose the incoming list while the old deployment
+                // is active. No mod files have changed if the rename fails.
+                try { File.Move(modlist, publishTo, true); }
+                catch
+                {
+                    if (setAside) File.Move(lastFile, recordFile);
+                    throw;
+                }
+            }
             Dictionary<string, ulong> wrote = Wrote(File.Exists(recordFile) ? recordFile : lastFile);
 
             say("Putting in Mod Organizer 2 and the mods");
@@ -236,10 +251,21 @@ namespace Thornswood
             string said;
             VeloRecord.Manifest m = VeloRecord.Get(on, out said);
             string mods = OwnGame.ModsFolder;
-            string file = Path.Combine(mods, ModlistName);
-            VeloRecord.Modlist(m, file);
-            if (s.Say != null) s.Say("The modlist of " + m.Tag + ", collection revision " + m.CollectionRevision + ", held to its signed record");
-            return Run(file, mods, Path.Combine(mods, "tools"), Paths.SteamCopy, s);
+            string list = Path.Combine(mods, ModlistName);
+            // A first install needs its list even if it stops while downloading.
+            // An existing deployment needs its own list until installation
+            // starts, or uninstall cannot identify the previous revision.
+            bool stage = File.Exists(Path.Combine(mods, OwnGame.ModsRecordName));
+            string file = stage ? list + "." + Guid.NewGuid().ToString("N") + ".pending" : list;
+            try
+            {
+                VeloRecord.Modlist(m, file);
+                if (s.Say != null) s.Say("The modlist of " + m.Tag + ", collection revision " + m.CollectionRevision + ", held to its signed record");
+                string tools = Path.Combine(mods, "tools");
+                return stage ? Install(file, mods, tools, Paths.SteamCopy, s, list)
+                             : Run(file, mods, tools, Paths.SteamCopy, s);
+            }
+            finally { if (stage && File.Exists(file)) File.Delete(file); }
         }
 
         static string Sha256Of(string file)
