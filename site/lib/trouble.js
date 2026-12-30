@@ -333,7 +333,8 @@ function noteTrouble(row, found) {
     file: found.file,
     line: found.line
   });
-  if (putJson(TROUBLE_FILE, freshTrouble(all, Date.now()).slice(-TROUBLE_KEEP))) return true;
+  const fresh = freshTrouble(all, Date.now());
+  if (fresh && putJson(TROUBLE_FILE, fresh.slice(-TROUBLE_KEEP))) return true;
   console.error('[thornswood-docs] trouble ' + JSON.stringify({ event: 'write-failed', session: row.session, file: path.basename(TROUBLE_FILE) }));
   return false;
 }
@@ -355,10 +356,14 @@ function noteTrouble(row, found) {
 */
 function freshTrouble(rows, now, held) {
   const cut = (Number(now) || Date.now()) - SESSIONS_DAYS * 86400000;
-  const keep = held || new Set(sessionRows().filter((r) => r && r.keep).map((r) => String(r.session)));
+  if (!held) {
+    const sessions = sessionRows(null);
+    if (sessions === null) return null; // The alerts of kept sessions must stay too.
+    held = new Set(sessions.filter((r) => r && r.keep).map((r) => String(r.session)));
+  }
   return (Array.isArray(rows) ? rows : []).filter((t) => {
     if (!t || typeof t !== 'object') return false;
-    if (keep.has(String(t.session))) return true;
+    if (held.has(String(t.session))) return true;
     const at = Math.max(Number(t.start) || 0, Number(t.end) || 0, Number(t.at) || 0);
     return !(at > 0 && at < cut);
   });
@@ -369,7 +374,7 @@ function freshTrouble(rows, now, held) {
 function sweepTrouble(now) {
   const raw = jsonFile(TROUBLE_FILE, []);
   const rows = Array.isArray(raw) ? raw : [];
-  const kept = freshTrouble(rows, now);
+  const kept = freshTrouble(rows, now) || rows;
   const out = { rows: rows.length, kept: kept.length, written: false };
   if (kept.length === rows.length) return out;
   out.written = putJson(TROUBLE_FILE, kept);

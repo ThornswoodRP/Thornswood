@@ -17,7 +17,7 @@ const path   = require('path');
 const crypto = require('crypto');
 const { DATA } = require('./base');
 const { writeWhole } = require('./whole');
-const { jsonFile, putJson } = require('./store');
+const { putJson } = require('./store');
 
 /* Who played, when they started, when they stopped, and on which build.
  *
@@ -67,20 +67,21 @@ function freshSessions(rows, now) {
     return true;
   });
 }
-function sessionRows() {
-  const list = jsonFile(SESSIONS, []);
-  return freshSessions(list, Date.now());
+// A missing file is an empty list. When a file cannot be read, pages can
+// still show no rows. Callers that would discard evidence or write the list
+// back ask for null instead, from the same read that supplied the rows.
+function sessionRows(unreadable = []) {
+  const { doc, broken } = heldNow(SESSIONS);
+  return broken ? unreadable : freshSessions(doc, Date.now());
 }
 function putSessions(rows) {
   return putJson(SESSIONS, freshSessions(rows, Date.now()));
 }
 /* The timer's half for the rows. Writes only when something aged out, and a
    write that fails is said, the count and never what the rows hold (#2354).
-   A file that is there and cannot be read is left alone: jsonFile answers []
-   for it, and an empty list never writes over anything. */
+   An unreadable list has no rows to age and is left alone. */
 function sweepSessions(now) {
-  const raw = jsonFile(SESSIONS, []);
-  const rows = Array.isArray(raw) ? raw : [];
+  const { doc: rows } = heldNow(SESSIONS);
   const kept = freshSessions(rows, now);
   const out = { rows: rows.length, kept: kept.length, written: false };
   if (kept.length === rows.length) return out;
@@ -376,7 +377,9 @@ function pruneSessionLogs() {
     return out;
   }
   const cutoff = Date.now() - SLOG_DAYS * 86400000;
-  const held = new Set(sessionRows().filter(r => r && r.keep).map(r => String(r.session)));
+  const rows = sessionRows(null);
+  if (rows === null) return out; // We cannot tell which sets staff kept.
+  const held = new Set(rows.filter(r => r && r.keep).map(r => String(r.session)));
   for (const f of names) {
     if (!f.endsWith('.json')) continue;
     const key = f.slice(0, -5);
@@ -409,3 +412,4 @@ Object.assign(module.exports, { SESSIONS, SESSIONS_DAYS, SLOG_ALL, SLOGS, writeS
 // From modules loaded after this one, taken once this one is whole, so a
 // module that needs this one back finds all of it.
 const { isObjectLike } = require('./retention');
+const { heldNow } = require('./staff');

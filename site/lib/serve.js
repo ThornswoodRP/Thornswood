@@ -3110,7 +3110,8 @@ async function handle(req, res) {
     const st = await standingCached(t.d);
     if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned' });
 
-    const rows = sessionRows();
+    const rows = sessionRows(null);
+    if (rows === null) return sendJson(res, 500, { ok: false, why: 'could not save' });
     const at = findSession(rows, key, t.d);
     const now = Date.now();
 
@@ -3211,7 +3212,10 @@ async function handle(req, res) {
     /* Only for a session this account actually has a row for. Without this
        anybody linked could write a log set against any id they invented, and
        the folder would fill with sets belonging to no session. */
-    const rows = sessionRows();
+    // #11076. A confirmed 404 retires the launcher's saved copy. A failed
+    // read cannot say whether the account has this session.
+    const rows = sessionRows(null);
+    if (rows === null) return sendJson(res, 503, { ok: false, why: 'sessions unavailable' });
     const at = findSession(rows, key, t.d);
     if (at < 0) return sendJson(res, 404, { ok: false, why: 'no such session' });
 
