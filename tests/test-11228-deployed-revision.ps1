@@ -24,8 +24,11 @@ function Deployment([long]$id, [int]$build) {
     [pscustomobject]@{ id = $id; payload = [pscustomobject]@{ release = "build-1.3.$build" } }
 }
 $script:main = @([pscustomobject]@{ id = 8947064313; payload = '{"release":"build-1.3.358","run":99}' }, (Deployment 356 356))
-$script:dev = @((Deployment 370 370), (Deployment 369 369), (Deployment 368 368), (Deployment 367 367), (Deployment 366 366))
-$script:states = @{ '8947064313' = 'success'; '356' = 'success'; '370' = 'in_progress'; '369' = 'failure'; '368' = 'inactive'; '367' = 'waiting'; '366' = 'success' }
+$script:dev = @(370..365 | ForEach-Object { Deployment $_ $_ })
+$script:states = @{
+    '8947064313' = 'success'; '356' = 'success'; '370' = 'in_progress'; '369' = 'failure'
+    '368' = 'inactive'; '367' = 'waiting'; '366' = 'success'; '365' = 'success'
+}
 $script:problem = ''
 $script:issueCalls = 0
 $script:reads = [Collections.Generic.List[string]]::new()
@@ -49,6 +52,7 @@ function Invoke-RestMethod($Uri, $Headers) {
                 if ($script:problem -eq 'unreadable status') { throw 'Could not read statuses' }
                 if ($script:problem -eq 'empty status') { return ,@() }
                 if ($script:problem -eq 'missing state') { return ,@([pscustomobject]@{}) }
+                if ($script:problem -eq 'unknown state') { return ,@([pscustomobject]@{ state = 'unknown' }) }
             }
             return ,@([pscustomobject]@{ state = $script:states[$id] })
         }
@@ -63,6 +67,8 @@ function Invoke-RestMethod($Uri, $Headers) {
             if ($b -eq 366) {
                 if ($script:problem -eq 'unreadable manifest') { throw 'Could not read the manifest' }
                 if ($script:problem -eq 'wrong manifest') { $b = 370 }
+                if ($script:problem -eq 'missing revision') { return '{"tag":"build-1.3.366"}' }
+                if ($script:problem -eq 'invalid revision') { return '{"tag":"build-1.3.366","collectionRevision":[18]}' }
             }
             $revision = if ($b -in 356,366) { 17 } elseif ($b -eq 355) { 16 } else { 18 }
             return (@{ tag = "build-1.3.$b"; collectionRevision = $revision } | ConvertTo-Json -Compress)
@@ -85,10 +91,16 @@ try {
     $script:states['371'] = 'success'
     $script:main = @(1..100 | ForEach-Object { [pscustomobject]@{ id = $_; payload = @{} } }) + @((Deployment 371 371))
     Check 'a Main-only hotfix is found past a page of untagged waits' ((Get-ChannelReleaseRevision main).Tag -eq 'build-1.3.371' -and $script:reads -contains 'deployments?environment=Main&per_page=100&page=2')
+    $script:states['370'] = 'success'
+    $s = Get-RevisionState '.'
+    Check 'the rebuild is ready to close once both deployments succeed' ($s.Main -eq 18 -and $s.Dev -eq 18 -and !$s.Unread.Count -and !$s.Behind.Count)
+    $script:states['370'] = 'in_progress'
 
-    foreach ($case in 'unreadable status','empty status','missing state','unreadable manifest','wrong manifest','no success') {
+    # 365 is an older success on 18. Falling back to it when 366's manifest
+    # is unreadable would incorrectly settle the request for revision 18.
+    foreach ($case in 'unreadable status','empty status','missing state','unknown state','unreadable manifest','wrong manifest','missing revision','invalid revision','no success') {
         $script:problem = $case
-        if ($case -eq 'no success') { $script:states['366'] = 'error' }
+        if ($case -eq 'no success') { $script:states['366'] = 'error'; $script:states['365'] = 'inactive' }
         $s = Get-RevisionState '.'
         $untouched = $s.Unread.Count -eq 1 -and $s.Unread[0] -match '^dev' -and !$s.Behind.Count
         if ($untouched) { $untouched = (Sync-RevisionIssue $s) -match 'no issue was changed' }

@@ -34,8 +34,8 @@
   a release is never built on an old one and every launcher is held to the
   newest: Get-ShipNewestRevisionProblem asks Nexus (NexusPublished.ps1) and
   stops a release while the record is behind it or ahead of it.
-  Check-CollectionRevisions.ps1 holds Nexus, the record and both feeds to each
-  other every hour, and files the rebuild on the board when they part.
+  Check-CollectionRevisions.ps1 compares Nexus and the record to the builds
+  deployed to Dev and Main every hour. A difference opens a rebuild issue.
 
   Since #7193 a merged mod change publishes to the Dev collection that
   records\collection.json's dev names, and main's promotion copies the

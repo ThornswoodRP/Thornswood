@@ -1,9 +1,8 @@
 <#
   Check-CollectionRevisions.ps1
 
-  Holds Nexus's newest published collection revision, the record and both
-  feeds to each other, and keeps one issue on the board for the rebuild while
-  they part (#4068).
+  Compares the newest published Nexus revisions, the record and the builds
+  that Dev and Main run. Keeps one rebuild issue open while they differ.
 
       .\scripts\release\Check-CollectionRevisions.ps1            says, changes nothing
       .\scripts\release\Check-CollectionRevisions.ps1 -Issue     and opens or closes the issue
@@ -22,16 +21,16 @@
   WHAT IT READS. The newest published revision from Nexus
   (NexusPublished.ps1, the public read, no key), the revision
   records\collection-plugins.json names in this checkout, and the
-  collectionRevision in the signed manifest of the Release each channel runs
-  (ReleaseRevision.ps1), which is the number every launcher holds Play to
-  (#5767). Until 11 Nov that was the feed's, which only a Ship writes; nothing
-  ships through a Ship any more, and revision 8 sat behind 7 on both feeds
-  from 8 to 11 Nov. When records\collection.json names a Dev collection
-  (#7193), the newest is the Dev collection's, in the records' numbering
+  collectionRevision in the signed manifest of each channel's latest successful
+  Deployment (ReleaseRevision.ps1, #11228). A waiting or failed Deployment
+  leaves the previous build in place. That build supplies the number every
+  launcher holds Play to (#5767). Both feeds still showed revision 7 after
+  revision 8 shipped, from 8 to 11 Nov. When records\collection.json names
+  a Dev collection (#7193), use its newest revision in the records' numbering
   (plus dev.offset), and the main collection's newest is a fifth number, held
   to the one main runs: Vortex offers main's testers that one.
 
-  WHAT IT SAYS. Exit 0 when all four agree, 1 when they do not, with a line
+  WHAT IT SAYS. Exit 0 when all readings agree, 1 when they do not, with a line
   for each that is behind, 2 when one of them could not be read: a check that
   cannot read its numbers has not checked anything, so it never answers 0.
 
@@ -39,13 +38,13 @@
   and REPO set). While they part, one open issue named for the newest
   revision says what is behind, so the rebuild is on the board for the Desk:
   the record first (its merge release carries the revision to dev), then
-  main with the next promotion. None is opened while one for that revision is open. Once
-  all four say the same revision, every open one is closed by this, saying
-  so. An unreadable number changes no issue. Exit 0 once the issue is as it
+  main with the next promotion. None is opened while one for that revision is open.
+  Once the revisions agree, the check closes each open rebuild issue.
+  An unreadable number changes no issue. Exit 0 once the issue is as it
   should be, 2 as above.
 
-  tests\test-4068-revision-check.ps1 runs it against stand-ins. Works on
-  Windows PowerShell 5.1 and PowerShell 7.
+  tests\test-4068-revision-check.ps1 and tests\test-11228-deployed-revision.ps1
+  run it against stand-ins. Works on Windows PowerShell 5.1 and PowerShell 7.
 #>
 [CmdletBinding()]
 param([switch]$Issue)
@@ -76,7 +75,7 @@ function Invoke-RevisionApi {
     return $r
 }
 
-# The four numbers and what parts, as { Nexus; Record; Main; Dev; Unread;
+# The readings and any differences, as { Nexus; Record; Main; Dev; MainNexus; Unread;
 # Behind }. Unread names each number that could not be read; Behind holds a
 # line for each one that is not the newest published revision.
 function Get-RevisionState([string]$RepoDir) {
