@@ -271,8 +271,8 @@ with tempfile.TemporaryDirectory() as folder:
 
     calls, cache = [], {}
 
-    async def box(tag, rides):
-        return bot.box_builds(tag, rides, bot.box_receipts(folder), cache, compare)
+    async def box(tag, rides, commit):
+        return bot.box_builds(tag, rides, bot.box_receipts(folder), cache, commit, compare)
 
     state, w = {}, World()
     mixed = (9998, change('Help is here'), ['site', 'Discord'], ['site', 'document:help.md', 'plan'])
@@ -296,6 +296,75 @@ with tempfile.TemporaryDirectory() as folder:
     poll()
     yes('one post after the last application, comparisons reused across passes',
         titles(w) == ['Help is here'] and len(calls) == 2)
+    yes('without a verified merge every box comparison still requires the complete tag',
+        all('/compare/' + tag + '...' in url for url in calls))
+
+    # One copy went live before the next build. Its receipt covers the
+    # earlier change only, even though both changes share a tag.
+    tag = 'build-1.3.60'
+    earlier, later, applied = '1' * 40, '2' * 40, '3' * 40
+    api = bot.GITHUB_API + '/repos/' + bot.KNOWN_REPO
+    fixture = {
+        '/releases?per_page=100': [{'tag_name': 'build-1.3.59'}],
+        '/compare/build-1.3.59...build-1.3.60': {'commits': [
+            {'sha': earlier, 'commit': {'message': 'First edit (#9011)'}},
+            {'sha': later, 'commit': {'message': 'Second edit (#9012)'}},
+            {'sha': '4' * 40, 'commit': {'message': 'Build later'}}]},
+        '/pulls/9011': {'body': 'First edit', 'merged': True, 'merge_commit_sha': earlier},
+        '/pulls/9012': {'body': 'Second edit', 'merged': True, 'merge_commit_sha': later},
+        '/pulls/9011/files?per_page=100&page=1': [{'filename': 'site/data/help.md'}],
+        '/pulls/9012/files?per_page=100&page=1': [{'filename': 'site/data/help.md'}],
+    }
+    original = bot.pr_release_notes
+    try:
+        bot.pr_release_notes = lambda bodies: [(b, []) for b in bodies]
+        def edits():
+            return bot.release_about(tag, lambda url: fixture[url.removeprefix(api)])
+        info = edits()
+        fixture['/pulls/9011']['merge_commit_sha'] = later
+        fixture['/pulls/9012']['merged'] = False
+        yes('a mismatched PR number and an unmerged PR cannot replace the tag check',
+            all('commit' not in c for _, c, _, _ in edits()['live']))
+    finally:
+        bot.pr_release_notes = original
+
+    state, w, calls, cache = {}, World(), [], {}
+    docs = [doc('site', tag, NOW - 90)]
+
+    def compare_edits(url):
+        pair = url.split('/compare/')[-1].split('?')[0]
+        calls.append(pair)
+        return {'status': {earlier + '...' + applied: 'ahead',
+                           later + '...' + applied: 'behind',
+                           later + '...' + later: 'identical'}.get(pair, 'diverged')}
+
+    async def box_edits(tag, rides, commit):
+        return bot.box_builds(tag, rides, bot.box_receipts(folder), cache, commit, compare_edits)
+
+    def poll_edits(now=NOW):
+        asyncio.run(bot.news_once(state, docs, w.send, w.save, now=now,
+                                  about=about_of({tag: info}), box=box_edits, day=day))
+
+    receipt('help.md', '5' * 40, NOW - 80)
+    poll_edits()
+    yes('a copy from a divergent branch releases neither change', not titles(w))
+    receipt('help.md', applied, NOW - 40)
+    incomplete = bot.box_builds(tag, ['document:help.md'], bot.box_receipts(folder), cache, earlier, lambda _: {})
+    yes('an incomplete comparison cannot release the note or prevent another read',
+        not incomplete and (earlier, applied) not in cache)
+    poll_edits()
+    poll_edits()
+    yes('an applied document releases only the edit it contains before the build tag',
+        titles(w) == ['First edit'] and tag in state['said']['live-wait'])
+    yes('separate edits compare with the same copy once each',
+        calls.count(earlier + '...' + applied) == calls.count(later + '...' + applied) == 1)
+    receipt('help.md', later, NOW - 10)
+    poll_edits()
+    yes('an exact second merge still respects one daily post', titles(w) == ['First edit'])
+    poll_edits(NOW + 86400)
+    poll_edits(NOW + 86400)
+    yes('the next daily post includes the second edit exactly once',
+        titles(w) == ['First edit', 'Second edit'] and tag not in state['said']['live-wait'])
 
 print('')
 print('%d failed' % len(FAIL))
