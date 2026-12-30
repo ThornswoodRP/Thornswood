@@ -57,7 +57,8 @@ function Invoke-RestMethod {
     $q = @{}
     foreach ($kv in ($m.Groups[2].Value -split '&')) { $p = $kv -split '=', 2; $q[$p[0]] = $p[1] }
     $per = [int]$q['per_page']; $page = [int]$q['page']
-    $list = if ($m.Groups[1].Value -eq 'issues') { $script:Issues } else { $script:Comments }
+    # A page with just one issue is still an array.
+    $list = @(if ($m.Groups[1].Value -eq 'issues') { $script:Issues } else { $script:Comments })
     $from = ($page - 1) * $per
     $slice = @()
     if ($from -lt $list.Count) { $slice = @($list[$from..([Math]::Min($list.Count, $from + $per) - 1)]) }
@@ -182,7 +183,8 @@ $script:Comments = @(
     (Comment 22 208 ($fixed.Replace('gate.', 'gate. Ask <@123456789012345678> in C:\Users\GuestOne\Logs.'))),
     (Comment 22 209 ($fixed.Replace('2. Close', 'Written by someone. Close'))),
     (Comment 22 210 ($fixed.Replace('Server: Main', 'Notes from the day'))),
-    (Comment 22 211 ($fixed.Replace('3. Ask', 'Notes from me. Ask')))
+    (Comment 22 211 ($fixed.Replace('3. Ask', 'Notes from me. Ask'))),
+    (Comment 22 212 ("Test task: Check the gate.`nAsk <@123456789012345678>.`n" + $long))
 )
 $f = Find-NotPlain -Now $now
 function FixedRules([int]$id) { RulesOf $f "https://github.com/x/y/issues/22#issuecomment-$id" }
@@ -194,6 +196,7 @@ foreach ($id in 203,204,205,206,207,209,210,211) {
 }
 Yes 'the task is still checked for both kinds of personal details' ((FixedRules 208) -match 'personal path' -and
     (FixedRules 208) -match 'Discord id' -and (FixedRules 208) -notmatch 'longer')
+Yes 'a direct task also keeps its privacy checks' ((FixedRules 212) -eq 'Discord id')
 Yes 'a byline inside a task is reported' ((FixedRules 209) -match 'byline')
 
 # ---- 2. pages --------------------------------------------------------------------
