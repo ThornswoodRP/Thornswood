@@ -698,10 +698,9 @@ function standIn(root, break_, shipsLocked) {
 
 // The voice files the bot part carries, as merge-release.yml puts them in.
 const VOICE = path.join(ROOT, 'voice');
-// The voice service's start is a process coming up, as slow as the runner
-// is busy: a gate share's 4 cores at 100% once took it past the 4 s step
-// clock these cases use for what they break (the queue run of 22 Dec,
-// 06:50 UTC). Its wait ends at its listening line; this only bounds a hang.
+// On busy runners the real service missed the 4 s game clock at startup
+// on 22 Dec and again at the first welcome on 30 Dec (#11233). Wait only
+// for the listening line and each handshake, with a limit for a hang.
 const VOICE_MS = 60000;
 const NO_VOICE = path.join(TMP, 'a bot part with no voice');
 fs.mkdirSync(NO_VOICE);

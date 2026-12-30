@@ -204,7 +204,7 @@ class Relay {
     };
     this.ws.onclose = (ev) => { this.closed = 'closed (' + (ev && ev.code) + ')'; };
     this.ws.onerror = () => { if (!this.closed) { this.closed = 'refused'; } };
-    await this.until(() => this.welcome, ms, 'a welcome from the voice service');
+    await this.until(() => this.welcome, ms, 'welcome from the voice service');
     if (Number(this.welcome.profileId) !== this.profileId) {
       throw new Error('the voice service let ' + this.name + ' in as profile ' + this.welcome.profileId + ', not ' + this.profileId);
     }
