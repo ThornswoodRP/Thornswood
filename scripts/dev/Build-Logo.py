@@ -43,6 +43,9 @@ the game's menus play. Commit records/banner-loop.sha256 with the two files.
 Two ffmpeg versions can write different bytes for one picture, so --check
 compares the pair with that record without running ffmpeg. Never connects to
 anything.
+
+PNG compression can vary across machines. Keep the existing picture when
+its scanlines and all other chunks match, including every frame in an icon.
 """
 import hashlib
 import io
@@ -52,6 +55,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
@@ -211,6 +215,68 @@ def ico(frames):
     return head + body
 
 
+def png_contents(data, limit=0):
+    """Ignore only the compression and chunk boundaries of one IDAT stream."""
+    start = end = None
+    compressed = bytearray()
+    pos = 8
+    while pos < len(data):
+        size, kind = struct.unpack_from('>I4s', data, pos)
+        after = pos + 12 + size
+        if kind == b'IDAT':
+            crc, = struct.unpack_from('>I', data, after - 4)
+            if crc != zlib.crc32(data[pos + 4:after - 4]):
+                raise ValueError('damaged PNG data')
+            if start is None:
+                start = pos
+            elif end != pos:
+                raise ValueError('interrupted PNG data')
+            compressed.extend(data[pos + 8:after - 4])
+            end = after
+        pos = after
+    stream = zlib.decompressobj()
+    rows = stream.decompress(compressed, limit)
+    if not stream.eof or stream.unused_data:
+        raise ValueError('expected one complete PNG stream')
+    # The signature, dimensions, mode, metadata and end must match byte for byte.
+    return data[:start], rows, data[end:]
+
+
+def same_png(old, made):
+    expected = png_contents(made)
+    # Bound decompression of the file on disk by the picture we just built.
+    return png_contents(old, len(expected[1]) + 1) == expected
+
+
+def icon_frames(data, sizes):
+    frames = []
+    for i, size in enumerate(sizes):
+        length, offset = struct.unpack_from('<II', data, 6 + 16 * i + 8)
+        frames.append((size, data[offset:offset + length]))
+    # Reuse the writer to check the whole directory, offsets and file length.
+    if ico(frames) != data:
+        raise ValueError('invalid icon directory')
+    return [frame for _, frame in frames]
+
+
+def same_output(name, old, made):
+    """Compare one named build() output. JPEG and WebP stay byte-exact."""
+    if old == made:
+        return True
+    if not old:
+        return False
+    try:
+        if name.endswith('.png'):
+            return same_png(old, made)
+        for icon, sizes, _ in ICONS:
+            if name == icon:
+                frames = zip(icon_frames(old, sizes), icon_frames(made, sizes))
+                return all(same_png(a, b) for a, b in frames)
+    except (ValueError, zlib.error, struct.error):
+        return False
+    return False
+
+
 def held_still(im, seconds=60):
     """The WebP the launcher plays on its Play page: one picture, twice.
 
@@ -319,7 +385,7 @@ def main(argv):
     made = build()
     changed = {}
     for name, data in made.items():
-        if existing(out / name) == data:
+        if same_output(name, existing(out / name), data):
             print('same   ' + name)
         else:
             changed[name] = data

@@ -1,23 +1,42 @@
-"""#11214. Exercise the output step without drawing pictures or running ffmpeg."""
+"""#11214, #11217. Exercise the output step without needing Pillow or ffmpeg."""
 import contextlib
 import importlib.util
 import io
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
+import zlib
 
 
 ROOT = Path(__file__).resolve().parents[2]
 JPEG = 'site/public/banner.jpg'
 LOOP = 'site/public/banner.webm'
 RECORD = 'records/banner-loop.sha256'
+PNG = 'launcher/logo.png'
+ICON = 'site/public/favicon.ico'
 spec = importlib.util.spec_from_file_location('logo', ROOT / 'scripts/dev/Build-Logo.py')
 logo = importlib.util.module_from_spec(spec)
 with patch.dict(sys.modules, {'PIL': MagicMock()}):
     spec.loader.exec_module(logo)
+
+
+def chunk(name, body):
+    return struct.pack('>I', len(body)) + name + body + struct.pack('>I', zlib.crc32(name + body))
+
+
+def picture(size, level=9, colour=0, note=b'', tail=b''):
+    # One changed channel in the first pixel. Split the alternate stream
+    # between two chunks, as a different compressor can do on a large logo.
+    header = struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0)
+    rows = bytes((0, colour)) + bytes((4 * size + 1) * size - 2)
+    stream = zlib.compress(rows, level) + tail
+    parts = [stream] if level else [stream[:7], stream[7:]]
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header) + note +
+            b''.join(chunk(b'IDAT', part) for part in parts) + chunk(b'IEND', b''))
 
 
 class MenuLoop(unittest.TestCase):
@@ -48,19 +67,77 @@ class MenuLoop(unittest.TestCase):
         if self.refuse:
             raise subprocess.CalledProcessError(1, command)
 
-    def run_builder(self, check=False):
+    def run_builder(self, check=False, stale=LOOP):
         args = ['--out', str(self.out)]
         if check:
             args.append('--check')
         with contextlib.redirect_stdout(io.StringIO()) as output:
             code = logo.main(args)
         if check and code:
-            self.assertIn(LOOP, output.getvalue())
+            self.assertIn('STALE  ' + stale, output.getvalue())
         return code
 
     def files(self):
         return {p.relative_to(self.out): (p.read_bytes(), p.stat().st_mtime_ns)
                 for p in self.out.rglob('*') if p.is_file()}
+
+    def test_compression_only_changes_never_rewrite_png_or_icon(self):
+        self.made[PNG] = picture(256, level=0)
+        self.made[ICON] = logo.ico([(s, picture(s, level=0)) for s in logo.FAVICON])
+        self.run_builder()
+        before = self.files()
+        self.made[PNG] = picture(256)
+        self.made[ICON] = logo.ico([(s, picture(s)) for s in logo.FAVICON])
+        for name in (PNG, ICON):
+            self.assertNotEqual((self.out / name).read_bytes(), self.made[name])
+        self.assertEqual(self.run_builder(check=True, stale=PNG), 0)
+        self.assertEqual(self.run_builder(), 0)
+        self.assertEqual(self.files(), before)
+        self.assertEqual(len(self.calls), 1)
+
+    def check_damage(self, name, damaged):
+        for reason, data in damaged.items():
+            with self.subTest(reason=reason):
+                (self.out / name).write_bytes(data)
+                before = self.files()
+                self.assertEqual(self.run_builder(check=True, stale=name), 1)
+                self.assertEqual(self.files(), before)
+                self.assertEqual(self.run_builder(), 0)
+                self.assertEqual((self.out / name).read_bytes(), self.made[name])
+                self.assertEqual(len(self.calls), 1)
+
+    def test_png_changes_and_corruption_are_stale(self):
+        good = self.made[PNG] = picture(256)
+        self.run_builder()
+        # Cut one byte from IDAT, then give the shortened stream a valid CRC.
+        image = good.index(b'IDAT')
+        short = good[:image - 4] + chunk(b'IDAT', good[image + 4:-17]) + good[-12:]
+        self.check_damage(PNG, {
+            'pixel': picture(256, colour=1),
+            'dimensions': picture(255),
+            'metadata': picture(256, note=chunk(b'tEXt', b'Credit\0someone')),
+            'bad image CRC': good[:-16] + bytes(4) + good[-12:],
+            'short stream': short,
+            'extra compressed data': picture(256, tail=zlib.compress(b'more')),
+            'missing end': good[:-12],
+            'truncated': good[:40],
+            'trailing bytes': good + b'extra',
+        })
+
+    def test_every_icon_frame_and_directory_entry_must_match(self):
+        frames = [(s, picture(s)) for s in logo.FAVICON]
+        good = self.made[ICON] = logo.ico(frames)
+        self.run_builder()
+        self.check_damage(ICON, {
+            'middle pixel': logo.ico([frames[0], (32, picture(32, colour=1)), frames[2]]),
+            'missing size': logo.ico(frames[:-1]),
+            'wrong frame size': logo.ico([(16, picture(32))] + frames[1:]),
+            'broken last frame': logo.ico(frames[:-1] + [(48, picture(48)[:-1])]),
+            'wrong directory size': good[:6] + b'\x20' + good[7:],
+            'wrong offset': good[:18] + bytes(4) + good[22:],
+            'truncated last frame': good[:-1],
+            'trailing bytes': good + b'extra',
+        })
 
     def test_encoder_failure_keeps_previous_pair_and_retry_rebuilds_it(self):
         self.made['launcher/logo.png'] = b'first logo'
