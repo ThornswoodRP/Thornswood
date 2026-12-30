@@ -9,6 +9,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEV = ROOT / "scripts" / "dev"
@@ -614,6 +615,19 @@ class PopulationTests(unittest.TestCase):
             ref, actor = cat.placement(base, "giant", 0x1000)
             result = self.population.classify(context, ref, actor)
             self.assertEqual((result["keep"], result["habitat"]), (keep, habitat), base)
+
+    def test_what_skyrim_stood_at_an_outdoor_camp_is_cut(self):
+        # The camp's own enemies by tier stand there (#9587, dungeon-camps.json).
+        camps = json.loads((ROOT / "game/data/dungeon-camps.json").read_text(encoding="utf-8"))["camps"]
+        out = [ref for camp in camps for ref in camp["out"]]
+        self.assertEqual((len(out), self.population.camp_out()), (40, set(out)))
+        cat = self.catalogue
+        ref, actor = cat.placement("bandit", "dungeon", 0x1000)
+        self.assertTrue(self.population.classify(CAST.Cast(cat.tables), ref, actor)["keep"])
+        with mock.patch.object(self.population, "camp_out", lambda: {ref}):
+            result = self.population.classify(CAST.Cast(cat.tables), ref, actor)
+        self.assertEqual((result["keep"], result["reason"]),
+                         (False, "An outdoor camp with tiers stands here, and has enemies of its own"))
 
     def test_a_door_switched_off_at_the_start_leads_nowhere(self):
         # Its own flag, or an enable parent that is off (Cast.off): the game

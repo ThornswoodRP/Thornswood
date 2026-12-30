@@ -68,13 +68,17 @@ function Get-OtherWay([string]$path) {
     $loadsHelper = $false
     # A function the harness makes for itself (test-459-publish-record has a
     # Cmd that finds commands in a parsed script) is not cmd.exe.
+    $relevant = [System.Management.Automation.PSTokenType[]]@('Variable', 'String', 'Command', 'Member')
     $own = @{}
     for ($i = 0; $i + 1 -lt $tokens.Count; $i++) {
-        if ("$($tokens[$i].Type)" -eq 'Keyword' -and $tokens[$i].Content -eq 'function') { $own[$tokens[$i + 1].Content] = $true }
+        if ($tokens[$i].Type -eq [System.Management.Automation.PSTokenType]::Keyword -and $tokens[$i].Content -eq 'function') { $own[$tokens[$i + 1].Content] = $true }
     }
     for ($i = 0; $i -lt $tokens.Count; $i++) {
         $t = $tokens[$i]
-        $type = "$($t.Type)"
+        # Keep the original token indexes for lookahead. Most tokens are
+        # punctuation, whitespace or literals these checks never inspect.
+        if ($t.Type -notin $relevant) { continue }
+        $type = $t.Type.ToString()
         $at = 'line ' + $t.StartLine + ': '
         if ($type -eq 'Variable' -and $t.Content -match $envVar) { $hits.Add($at + '$' + $t.Content) }
         elseif ($type -eq 'Variable' -and $t.Content -eq 'IsWindows') { $hits.Add($at + '$IsWindows, which Windows PowerShell 5.1 does not have') }

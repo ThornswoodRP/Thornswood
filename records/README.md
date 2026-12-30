@@ -229,6 +229,10 @@ folder here is named below, under the heading it belongs to.
   watcher reads it once a day and tells #staff-updates two weeks before a
   written date, or when a token has none; `tests\test-4175-access-expiry.ps1`
   holds every secret a workflow here names to an entry.
+- `banner-loop.sha256` holds the hashes of the menu picture and the video
+  made from it (#11214). `python scripts/dev/Build-Logo.py` writes it after
+  ffmpeg finishes. Commit it with the two files. Add `--check` to verify
+  the pair without writing anything or needing ffmpeg.
 - `asset-provenance.json`: the asset provenance register (issue #2177). Every
   picture, video, sound, font, mesh, texture, interface file and plugin
   Thornswood hands to people or shows them: where it came from, who made it,
@@ -364,6 +368,12 @@ folder here is named below, under the heading it belongs to.
 - `collection-revision-6-rule.json`: the plugin rule passed to
   `New-NexusRevision -Rule` for collection revision 6, putting cheddars_mashups.esl
   after RaceCompatibility.esm (#3649, #4070, #6299).
+- `hold-places.json`: the buildings that are a hold's own and only its steward
+  claims (temples, Halls of the Dead, guard buildings, working buildings,
+  guild homes), the places nobody claims, and the hold of a gate on a road far
+  from any of its buildings, by hand (#9586).
+  `scripts\dev\Build-HoldPlaces.py` reads it and stops when one is not so any
+  more.
 - `load-order.json`: the load order the servers run and every content
   build reads, at the revision `collection-plugins.json` names, the five
   masters first and `Thornswood-Last.esp` last (issue #5191). A plugin a

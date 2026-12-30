@@ -103,6 +103,18 @@ try {
     Yes '  and the credits page''s' (@($bumped | Where-Object { $_ -match ('^FAULT site/data/site/credits\.md names SharpSRTP ' + $srtpRx) }).Count -eq 1)
     Yes '  and installer\licences''' (@($bumped | Where-Object { $_ -match ('^FAULT installer/licences/README\.txt names SharpSRTP ' + $srtpRx) }).Count -eq 1)
     Yes '  and nothing about any other package' (@($bumped | Where-Object { $_ -notmatch 'SharpSRTP' }).Count -eq 0)
+    # A literal pin can also be written as child metadata. It must give the
+    # same faults as the attribute, and go green with the same notice edits.
+    $app = 'launcher/app/Thornswood.csproj'
+    $child = '<PackageReference Include="SharpSRTP"><Version> ' + $srtpNext + ' </Version></PackageReference>'
+    Edit-Copy $t $app ('<PackageReference Include="SharpSRTP" Version="' + $srtpNext + '" />') $child
+    $childFaults = @(Find-PackageNoticeFaults $t)
+    Yes '  a Version element catches the same stale notices as the attribute' (($childFaults -join "`n") -ceq ($bumped -join "`n"))
+    $indirect = '<PackageReference Include="SharpSRTP"><Version>$(LibraryVersion)</Version></PackageReference>'
+    Edit-Copy $t $app $child $indirect
+    Yes '  a Version element read from a property has no local pin' (@(Get-PackageReferences $t $dirs $ignored | Where-Object Name -eq 'SharpSRTP').Count -eq 0)
+    Edit-Copy $t $app $indirect $child
+
     $p = Join-Path $t 'installer/licences/README.txt'
     [IO.File]::WriteAllText($p, [IO.File]::ReadAllText($p).Replace('SharpSRTP ' + $srtp, 'SharpSRTP ' + $srtpNext))
     $p = Join-Path $t 'site/data/site/credits.md'

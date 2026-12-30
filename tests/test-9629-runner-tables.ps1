@@ -129,10 +129,10 @@ Check "a change to the load order leaves every table a game step writes stale ($
 Check '  and a change to a page leaves none' ((Get-ThornswoodRunnerPlan $chain @('docs/GAMEMODE.md')).Stale.Count -eq 0)
 $here = Get-ThornswoodStaleInputs $root 'scripts/mods/Add-ContentRecords.py' 'HEAD'
 Check 'a change to game/gamemode/map-calendar.ts leaves no table of the build stale' (-not (& $under 'game/gamemode/map-calendar.ts' $here))
-Check 'though it is an input of the build, for the steps the runner runs' (& $under 'game/gamemode/map-calendar.ts' (Get-ThornswoodContentPaths -Repo $root -Tool 'scripts/mods/Add-ContentRecords.py').Paths)
+Check '  and it is no input of the build at all, so the box builds nothing new for it (#11023)' (-not (& $under 'game/gamemode/map-calendar.ts' (Get-ThornswoodContentPaths -Repo $root -Tool 'scripts/mods/Add-ContentRecords.py').Paths))
 Check 'a change to game/gamemode/header.ts does, for the recipe table reads it' (& $under 'game/gamemode/header.ts' $here)
-$whole = @(@($chain['steps']) | Where-Object { ($_['data'] -or $_['plugins']) -and @($_['uses']) -ccontains 'game/gamemode' } | ForEach-Object { [string]$_['tool'] })
-Check "no step that needs the game reads all of game/gamemode ($($whole -join ', '))" ($whole.Count -eq 0)
+$whole = @(@($chain['steps']) | Where-Object { @(@($_['reads']) + @($_['uses'])) -ccontains 'game/gamemode' } | ForEach-Object { [string]$_['tool'] })
+Check "no step reads all of game/gamemode, only the parts it names ($($whole -join ', '))" ($whole.Count -eq 0)
 
 # 3 to 5. A repository of its own.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('test-9629-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))

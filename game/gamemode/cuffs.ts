@@ -1061,7 +1061,8 @@ function auditCell(actorId) {
   MpObjectReference::OwnerOfTaken): owner is who it is taken from, or 0
   when it is no theft. The item keeps the stolen mark in the taker's pack.
   A group's coffer has no one owner for the engine to name, so the office
-  block says when it is the group that is robbed.
+  block says when it is the group that is robbed, and the property block when
+  it is the faction that holds the place.
 */
 function auditOwner(owner) {
   var id = Number(owner) || 0;
@@ -1072,8 +1073,12 @@ function auditOwner(owner) {
 }
 
 function noteTheft(how, actorId, baseId, count, sourceRefrId, owner) {
-  var officeTheft = globalThis.__thornswoodOffice;
-  var group = how === 'take' && !(Number(owner) > 0) && officeTheft ? officeTheft.robbed(sourceRefrId, actorId, baseId) : '';
+  var officeTheft = globalThis.__thornswoodOffice, held = globalThis.__thornswoodProperty;
+  var group = '';
+  if (how === 'take' && !(Number(owner) > 0)) {
+    group = (officeTheft && officeTheft.robbed(sourceRefrId, actorId, baseId)) ||
+            (held && held.robbedFaction(sourceRefrId, auditProfile(actorId))) || '';
+  }
   if (!(Number(owner) > 0) && !group) { return; }
   log('theft:', auditPerson(actorId), 'stole', Number(count) || 0, auditItem(baseId),
       'from', group || auditOwner(owner), how === 'pickup' ? 'off the ground' : 'out of ' + auditSource(sourceRefrId),

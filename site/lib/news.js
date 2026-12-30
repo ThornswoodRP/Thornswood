@@ -7,7 +7,7 @@
 
 const { DATA } = require('./base');
 const path = require('path');
-const { feedFile, newestSetup, readJsonQuiet, releaseNotes } = require('./feed');
+const { newestSetup, releaseNotes, serverCollection, clientCommit } = require('./feed');
 const { putJson } = require('./store');
 const newsPictures = require('../public/news-pictures');
 
@@ -34,21 +34,16 @@ const NEWS = path.join(DATA, 'news.json');
    2026.1102.716 is current") while build-1.3.4, 1.3.7 and 1.3.20 went to main
    after it. The same cause stalled the collection revision (#5767).
 
-   Which release main runs is the site's one answer to that, the Release of
-   main's setup program (feed.js newestSetup), which the Downloads page hands
-   out and whose record the collection revision comes from (serverRevision).
-   The launcher asks the Deployment to Main instead; the site's token reads
-   contents only, and promote-main.yml makes the Release and the Deployment in
-   the same step. While that build's note is not written yet, the page starts
+   The launcher number comes from Main's setup program (feed.js newestSetup),
+   which the Downloads page hands out. Until the update's note is written, the page starts
    at the newest there is. The notes come from the list of Releases
    the site already holds for launchers (feed.js releaseNotes), so the page
    asks GitHub nothing of its own. Each NEWS_LOOK_MS the page is made again
    from what is held, and written only when it changed. While GitHub has not
    answered yet the last page stays.
 
-   The collection link on the Downloads page still takes the collection's
-   address from the main feed, the one thing left there, and its revision from
-   main's Release (serverRevision); #5783 takes the feed off the site. */
+   Downloads gets its collection from the deployed Main build independently
+   of this page (feed.js serverCollection, #7877). */
 const NEWS_KEEP = 12;
 const NEWS_LOOK_MS = 60 * 1000;
 // merge-release.yml's QUIET_NOTE: every release is news (Patrick, 9 Nov), and
@@ -163,23 +158,11 @@ function newsOf(releases, on) {
   builds.sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0));
   return out.concat(builds.map((b) => noteOf(b.r.body, b.r.published_at))).slice(0, NEWS_KEEP);
 }
-// The collection the Downloads page links, from the main feed's collectionUrl
-// at its collectionRevision (#4115). downloads.js puts main's Release's
-// revision on it (#5767).
-function feedCollection(doc) {
-  let collection = String((doc && doc.collectionUrl) || '');
-  let collectionRevision = parseInt(doc && doc.collectionRevision, 10) || 0;
-  const cm = /^(.*?\/collections\/[A-Za-z0-9]+)([/?#].*)?$/.exec(collection);
-  if (collectionRevision > 0 && cm) collection = cm[1] + '/revisions/' + collectionRevision;
-  else collectionRevision = 0;
-  return { collection, collectionRevision };
-}
-// The page: main's launcher number, the collection, and the notes.
-function publicNews(releases, mainTag, doc, now) {
-  const on = String(mainTag || '').replace(/^main-/, '');
-  const c = feedCollection(doc);
-  return { launcher: newsVersion(on), collection: c.collection, collectionRevision: c.collectionRevision,
-           at: now.toISOString(), news: newsOf(releases, on) };
+// A server-only update can reuse an older installer. Keep its version
+// on the page, but start the notes at the build actually running on Main.
+function publicNews(releases, mainTag, now, deployed) {
+  const setup = String(mainTag || '').replace(/^main-/, '');
+  return { launcher: newsVersion(setup), at: now.toISOString(), news: newsOf(releases, deployed || setup) };
 }
 let newsWritten = '';    // the page last written, less its time
 let newsBusy = false;
@@ -189,15 +172,19 @@ async function refreshNews() {
   try {
     const main = newestSetup('main');
     if (!main || typeof main.tag !== 'string') return;    // GitHub not answered yet: asked again next time
+    // Start these cached reads before someone asks for Downloads or
+    // Credits. Neither page has to wait for the other, or for the news.
+    serverCollection();
+    clientCommit('main');
+    clientCommit('dev');
     const releases = await releaseNotes();
     if (!releases) return;
-    const file = feedFile('feed');
-    const page = publicNews(releases, main.tag, file ? readJsonQuiet(file) : null, new Date());
+    const page = publicNews(releases, main.tag, new Date(), main.build);
     const same = JSON.stringify(Object.assign({}, page, { at: '' }));
     if (same === newsWritten) return;
     if (!putJson(NEWS, page)) { console.error('[thornswood-docs] news: could not write ' + NEWS); return; }
     newsWritten = same;
-    console.log('[thornswood-docs] news: ' + page.news.length + ' entries, main on ' + main.tag);
+    console.log('[thornswood-docs] news: ' + page.news.length + ' entries, main on ' + (main.build || main.tag));
   } catch (e) {
     console.error('[thornswood-docs] news: ' + (e && e.message));
   } finally {

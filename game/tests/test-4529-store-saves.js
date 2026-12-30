@@ -23,7 +23,9 @@
        in the log with the file and never taken for a store that holds
        nothing; the first save keeps the bad file as <file>.unreadable-<time>
        with its bytes as they were and writes the new one whole; a save
-       that fails partway leaves the old file whole; no .tmp is left.
+       that fails partway leaves the old file whole; no new file is left; and
+       a program that has the old file open does not refuse the save, which
+       goes through the engine's mp.writeFileWhole (#2740), not node's rename.
     3. Each of the seven stores reads through storeRead and saves through
        storeWrite with what it read, and none writes its file in place.
     4. The real property block booted over a temp folder whose register is
@@ -40,6 +42,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 
@@ -88,7 +91,14 @@ BLOCKS.forEach(function (n) {
   if (!helper[n]) { yes('2 ' + n + ': there is a path to run', false); return; }
   const said = [];
   const clock = { t: 1790000000000 };
-  const box = { require: require, console: { log: function (s) { said.push(String(s)); } },
+  // Windows refuses node's rename over a file any program has open, and only that one.
+  let opened = '';
+  const nodeFs = Object.assign({}, fs, { renameSync: function (from, to) {
+    if (to === opened) { throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' }); }
+    return fs.renameSync(from, to);
+  } });
+  const box = { require: function (m) { return m === 'fs' ? nodeFs : require(m); }, mp: standInEngine({ writeFileWhole: writeWhole }),
+                console: { log: function (s) { said.push(String(s)); } },
                 Date: { now: function () { return clock.t; } }, JSON: JSON, String: String };
   vm.createContext(box);
   vm.runInContext(helper[n] + '\nthis.storeRead = storeRead; this.storeWrite = storeWrite;', box);
@@ -113,8 +123,8 @@ BLOCKS.forEach(function (n) {
   yes('2 ' + n + ': the first save keeps it aside, byte for byte',
       fs.existsSync(aside) && fs.readFileSync(aside, 'utf8') === HALF);
   yes('2 ' + n + ': and says so', said.some(function (s) { return s.indexOf(aside) >= 0; }));
-  yes('2 ' + n + ': and writes the new one whole, with no .tmp left',
-      JSON.parse(fs.readFileSync(f, 'utf8')).funds.whiterun === 1 && !fs.existsSync(f + '.tmp'));
+  yes('2 ' + n + ': and writes the new one whole, with no other file left',
+      JSON.parse(fs.readFileSync(f, 'utf8')).funds.whiterun === 1 && fs.readdirSync(path.dirname(f)).length === 2);
   clock.t += 1000;
   box.storeWrite(f, JSON.stringify({ funds: { whiterun: 2 } }), r);
   yes('2 ' + n + ': a later save sets nothing more aside',
@@ -130,9 +140,17 @@ BLOCKS.forEach(function (n) {
   r = box.storeRead(f, 'thing');
   yes('2 ' + n + ': so is a file cut to nothing', r.doc === null && !!r.bad);
 
-  // A save that fails partway (the .tmp cannot be written) leaves the old file whole.
   fs.writeFileSync(f, GOOD);
-  fs.mkdirSync(f + '.tmp');
+  opened = f;
+  let refused = '';
+  try { box.storeWrite(f, JSON.stringify({ funds: { whiterun: 3 } }), { doc: null, bad: '' }); } catch (e) { refused = e.message; }
+  yes('2 ' + n + ': a program that has the file open does not refuse the save' + (refused && ' (' + refused + ')'),
+      !refused && JSON.parse(fs.readFileSync(f, 'utf8')).funds.whiterun === 3);
+  opened = '';
+
+  // A save the engine cannot make leaves the old file whole.
+  fs.writeFileSync(f, GOOD);
+  box.mp.writeFileWhole = function () { throw new Error('Could not write ' + f + ' whole: flushing the new file'); };
   let threw = false;
   try { box.storeWrite(f, JSON.stringify({ funds: {} }), { doc: null, bad: '' }); } catch (e) { threw = true; }
   yes('2 ' + n + ': a save that fails partway throws and leaves the old file whole', threw && fs.readFileSync(f, 'utf8') === GOOD);
@@ -190,6 +208,7 @@ class FakeDate extends Date { static now() { return clock.t; } }
 function boot() {
   const logged = [];
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return []; } throw new Error('no reference ' + id); },
     set: function () { },

@@ -260,6 +260,8 @@ function Build {
     # The joins.json a restore set aside beside it (#3620), written by nobody.
     Put (Join-Path $Bot 'data\joins.json-before-restore-20261020-101500') ('{"900":{"last":38,"members":{"' + $ME + '":37,"' + $YOU + '":38}}}')
     Put (Join-Path $Bot 'data\open-tickets.json') ('{"900:' + $ME + '":123,"900:' + $YOU + '":456}')
+    # The reactions carried over when the rules message was sent again (#10998).
+    Put (Join-Path $Bot 'data\rules-carried.json') ('{"900":["' + $ME + '","' + $YOU + '"]}')
 }
 
 try {
@@ -471,7 +473,7 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
         try { $botSaid = @(& $pyExe[0] @($pyExe | Select-Object -Skip 1) -c ('import sys; sys.path.insert(0, r"' + (Join-Path $Repo 'bot') + '"); import harness_bot; harness_bot.whole().apply_deletion_requests()') 2>&1 | ForEach-Object { "$_" }) -join "`n" }
         finally { $ErrorActionPreference = $eap; Remove-Item Env:\THORNSWOOD_BOT_DATA, Env:\DISCORD_TOKEN -ErrorAction SilentlyContinue }
         $botRan = $true
-        Yes 'the bot took its request as it started, and said so with counts' ($botSaid -match 'join numbers 1, open tickets 1; done' -and -not (Test-Path (Join-Path $Bot 'data\deletion-requests.json')))
+        Yes 'the bot took its request as it started, and said so with counts' ($botSaid -match 'join numbers 1, open tickets 1, carried reactions 1; done' -and -not (Test-Path (Join-Path $Bot 'data\deletion-requests.json')))
     } else { Write-Host 'SKIP  the bot''s start: no Python 3.11 with discord.py here (bot\tests\test-2758-deletion-requests.py runs it nightly)' }
 
     $D = Join-Path $Site 'data'
@@ -560,6 +562,8 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
         Yes 'their join number is gone and the last number given out stays' ($null -eq $jn.'900'.members.$ME -and $jn.'900'.members.$YOU -eq 40 -and $jn.'900'.last -eq 40)
         $ot = J (Join-Path $Bot 'data\open-tickets.json')
         Yes 'their open ticket is forgotten' ($null -eq $ot."900:$ME" -and $null -ne $ot."900:$YOU")
+        $rc = J (Join-Path $Bot 'data\rules-carried.json')
+        Yes 'their reaction to the rules carried over is forgotten, the other stays (#10998)' ((@($rc.'900') -join ',') -eq $YOU)
     }
 
     # ---- the record ---------------------------------------------------------------

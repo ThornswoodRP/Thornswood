@@ -39,10 +39,15 @@ async function run(options = {}) {
     spawnSync(exe, args, config) { trace.waits.push({ exe, args, env: config.env }); return { status: 0, stdout: '', stderr: '' }; },
   };
   class Socket {
-    constructor(url) { this.url = url; trace.sockets.push(url); queueMicrotask(() => { if (this.onopen) this.onopen(); }); }
+    constructor(url) {
+      this.url = url;
+      trace.sockets.push(url);
+      if (options.stallSocket && url.includes('/page/')) return;
+      queueMicrotask(() => { if (this.onopen) this.onopen(); });
+    }
     send(text) {
       const request = JSON.parse(text);
-      if (request.method === 'Browser.close') { trace.close++; child.finish(0); return; }
+      if (request.method === 'Browser.close') { trace.close++; if (!options.stallClose) child.finish(0); return; }
       trace.calls.push(request);
       const answer = (m) => queueMicrotask(() => this.onmessage({ data: JSON.stringify(m) }));
       // The page's load comes before or after the navigation's own answer.
@@ -53,21 +58,42 @@ async function run(options = {}) {
       }
       else if (request.method === 'Runtime.evaluate' && options.silent && request.params.expression === 'audio-expression') return;
       else if (request.method === 'Runtime.evaluate' && options.silent === 'page') return;
+      else if (request.method === 'Runtime.evaluate' && options.groups && options.groups.includes(request.params.expression)) {
+        const at = options.groups.indexOf(request.params.expression);
+        const elapsed = options.times[at];
+        if (elapsed === null) return;
+        // Deliver the reply before Node's timer callback, even when the
+        // deadline passed while it was busy processing the previous reply.
+        now += elapsed;
+        if (at === options.throws) answer({ id: request.id, result: { exceptionDetails: { text: 'layout failed' } } });
+        else answer({ id: request.id, result: { result: { value: 'measured ' + at } } });
+      }
       else if (request.method === 'Runtime.evaluate') answer({ id: request.id, result: { result: { value: 'rendered' } } });
       else answer({ id: request.id, result: {} });
     }
     close() {}
   }
   const sandbox = {
-    module: { exports: {} }, URL, Buffer,
+    module: { exports: {} }, URL, Buffer, AbortController,
     require(name) { return { fs: fakeFs, os: { tmpdir: () => '/owned-temp', platform: () => options.windows ? 'win32' : 'linux' }, path, child_process: fakeCp, url: require('url') }[name]; },
     process: { env: {} }, Date: { now: () => now }, WebSocket: Socket,
     setTimeout(fn, ms) { return setTimeout(() => { now += options.advance || ms; fn(); }, 0); }, clearTimeout,
-    async fetch(url, how) { trace.fetch.push(how && how.method + ' ' + url); return { json: async () => ({ type: 'page', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/owned' }) }; },
+    async fetch(url, how) {
+      trace.fetch.push(how && how.method + ' ' + url);
+      if (options.stallPage) return new Promise((_, bad) => {
+        how.signal.addEventListener('abort', () => { trace.aborted = true; bad(new Error('cancelled')); });
+      });
+      return { json: async () => ({ type: 'page', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/owned' }) };
+    },
   };
   vm.runInNewContext(source, sandbox, { filename: 'actual-chrome-audio.js' });
   let value, error;
-  try { value = await sandbox.module.exports.evaluate('owned-chrome', 'audio-expression', options.ms); }
+  const C = sandbox.module.exports;
+  try {
+    value = options.groups
+      ? await C.evaluateGroups('owned-chrome', options.groups, 180000, 225000)
+      : await C.evaluate('owned-chrome', 'audio-expression', options.ms);
+  }
   catch (e) { error = e; }
   return { value, error, trace, now };
 }
@@ -96,6 +122,74 @@ const endpoint = 'ws://127.0.0.1:9222/devtools/browser/owned-123';
     busy.trace.calls[2].params.url === page && busy.trace.calls[3].params.expression === 'audio-expression');
   const early = await run({ loadFirst: true, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
   yes('a load that comes before the navigation\'s answer is not waited for again', early.value === 'rendered' && !early.error);
+  // #11080. Only a complete answer advances the clock. The diagnostic on
+  // another socket can succeed even when the layout promise never resolves.
+  const groups = ['first', 'second', 'third'];
+  const series = (times, extra) => run({ groups, times, ...extra, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
+  const sent = r => r.trace.calls.filter(c => c.method === 'Runtime.evaluate' && groups.includes(c.params.expression))
+    .map(c => c.params.expression).join();
+  const slow = await series([90000, 90000, 20000]);
+  yes('three completed groups can outlast a single call without opening another page or losing results',
+    !slow.error && slow.value.join() === 'measured 0,measured 1,measured 2' && sent(slow) === groups.join() &&
+    slow.trace.fetch.length === 1 && slow.trace.close === 1 && slow.trace.removed.length === 1);
+  const stuck = await series([10000, null, 2000]);
+  yes('a stalled second group still fails on its own deadline even when the page responds to diagnostics',
+    !!stuck.error && /Runtime\.evaluate.*2 of 3/.test(stuck.error.message) && /still runs script/.test(stuck.error.message) &&
+    stuck.now === 190050 && sent(stuck) === 'first,second' && stuck.trace.close === 1 && stuck.trace.removed.length === 1);
+  const total = await series([130000, 80000, null]);
+  yes('successive groups cannot extend the overall deadline',
+    !!total.error && /3 of 3/.test(total.error.message) && total.now === 225000 && total.trace.close === 1);
+  const late = await series([180010, 0, 0]);
+  yes('a late answer does not start the next group even if the timer has not fired',
+    !!late.error && sent(late) === 'first' && late.trace.removed.length === 1);
+  const threw = await series([1000, 1000, 1000], { throws: 1 });
+  yes('a page exception aborts that share with the original cause and cleans up',
+    !!threw.error && /layout failed/.test(threw.error.message) && sent(threw) === 'first,second' && threw.trace.close === 1);
+  const pageStall = await series([], { stallPage: true });
+  yes('an unresponsive new page is cancelled inside the first budget',
+    !!pageStall.error && pageStall.trace.aborted && pageStall.now === 180000 && !sent(pageStall) && pageStall.trace.close === 1);
+  const socketStall = await series([], { stallSocket: true });
+  yes('a stalled page connection never starts measurements or exceeds the first budget',
+    !!socketStall.error && socketStall.now === 180000 && !sent(socketStall) && socketStall.trace.close === 1);
+  const frozen = await series([null], { stallClose: true });
+  yes('an unresponsive browser is stopped when even its close request stalls',
+    !!frozen.error && /1 of 3/.test(frozen.error.message) && frozen.now === 185000 &&
+    frozen.trace.kill === 1 && frozen.trace.close === 1 && frozen.trace.removed.length === 1);
+  // The 10 standard sizes and 64 setting combinations currently make
+  // uneven shares. Run the real scheduling and assembly with a fake page.
+  const measure = require('./fixtures/menu-measurements');
+  const views = Array.from({ length: 74 }, (_, i) => [1000 + i, 720, 980, 0, 13, 85]);
+  const prepare = 'window.prepare();';
+  let pages = 0, starts = 0;
+  const measured = [], sizes = [];
+  function fakePage(expressions) {
+    pages++;
+    const context = vm.createContext({ window: { prepare() {
+      starts++;
+      this.measureMenus = batch => {
+        sizes.push(batch.length);
+        return batch.map(at => { measured.push(at[0]); return { at }; });
+      };
+    } } });
+    return expressions.map(js => vm.runInContext(js, context));
+  }
+  const rows = await measure(views, prepare, fakePage);
+  yes('three browsers prepare once each and measure four views at a time, including the short last groups',
+    starts === 3 && pages === 3 && sizes.length === 20 && Math.max(...sizes) === 4 && sizes.filter(n => n === 1).length === 2);
+  yes('all 74 screen settings run exactly once and return in the order needed for comparison',
+    measured.length === views.length && new Set(measured).size === views.length &&
+    JSON.stringify(rows.map(row => row.at)) === JSON.stringify(views));
+  for (const [what, change] of [
+    ['a missing group', data => data.pop()],
+    ['a missing row', data => data[0].pop()],
+    ['a repeated row', data => { data[0][1] = data[0][0]; }],
+  ]) {
+    let error;
+    try {
+      await measure(views, prepare, expressions => { const data = fakePage(expressions); change(data); return data; });
+    } catch (e) { error = e; }
+    yes(what + ' fails the menu check instead of shrinking its coverage', !!error && /menu layout/.test(error.message));
+  }
   // #9986: a question Chrome leaves unanswered is named, with whether the page
   // itself still runs script.
   for (const [silent, says] of [['expression', /still runs script \(rendered\)/], ['page', /ran no script for 5 s/]]) {

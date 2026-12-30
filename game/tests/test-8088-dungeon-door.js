@@ -117,12 +117,14 @@ function world(extra) {
     getIdFromDesc: function (d) { W.reads++; return REFS[d] ? REFS[d].id : 0; },
     getDescFromId: function (id) { return byId[id] || ('ff' + Number(id).toString(16) + ':Skyrim.esm'); },
     get: function (id, what) {
-      if (id === 0 && what === 'onlinePlayers') { return Object.keys(actors).map(Number); }
+      if (id === 0 && what === 'onlinePlayers') { return W.online || Object.keys(actors).map(Number); }
       const a = actors[id];
       if (a) {
         if (what === 'profileId') { return a.profileId; }
+        if (what === 'isDead') { return a.dead === true; }
         if (what === 'worldOrCellDesc') { return a.cell; }
         if (what === 'pos') { return a.pos.slice(); }
+        if (what === 'isDead') { return !!a.dead; }
       }
       const d = byId[id];
       if (d) {
@@ -166,6 +168,7 @@ function world(extra) {
     BUILDING_NAME: { [TEMPLE]: 'Bleak Falls Temple', [BARROW]: 'Bleak Falls Barrow', [HOUSE]: 'Riverwood Trader' }
   };
   box.globalThis = box;
+  box.__thornswoodDungeonClaims = require('../../tests/no-claim-rules');
   box.__thornswoodDungeonLoot = loot;
   box.__thornswoodSocial = social;
   box.__thornswoodProperty = { wayOut: function (d) { return d === DOOR_OUT; } };
@@ -357,6 +360,11 @@ if (block) {
   yes('F2d tier 2 gives no boss, location or loot hints',
       t2.tier === 2 && t2.enemyKinds === 'Possible enemies: frostbite spiders and skeevers.' &&
       !('chests' in t2) && !('lock' in t2) && !('people' in t2) && !('foes' in t2));
+  MINE_PLACE.quiet = true;
+  yes('F2e a place made for stealth says so', picked(3).enemyKinds.endsWith('bandits. Most of them walk a round here, so ' +
+      'you can slip past: crouch, and keep behind them.'));
+  delete MINE_PLACE.quiet;
+  picked(2);
   const said = [];
   W.sets.length = 0;
   api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); });
@@ -422,6 +430,14 @@ if (block) {
   api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); });
   yes('G4 Enter alone at tier 4 is refused, says why, and the door stays shut',
       W.calls.length === 0 && said.length === 1 && /Tier 4 needs 3 or more people from your party going in together, and you are on your own\./.test(said[0]));
+  yes('G4b staff see who was turned away, from where, and the words', (function () {
+    const r = api.refused()[0];
+    return r && r.pid === 100 && r.tier === 4 && r.place === last().name && r.why === said[0] && r.times === 1;
+  })());
+  api.pressed(ME, 0xd7, DOOR_CRYPT);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('G4c the same again soon after is the same row, twice', api.refused()[0].times === 2 &&
+    api.refused().filter(function (r) { return r.tier === 4 && r.pid === 100; }).length === 1);
   yes('G5 somebody at the door who is not in the party is not counted', api.partyHere(ME, 0xd7) === 1);
   W.party = [100, 101, 104];
   W.actors[FRIEND].cell = WORLD; W.actors[FRIEND].pos = [6100, 0, 0];
@@ -441,6 +457,76 @@ if (block) {
       W.calls.length === 3 && W.calls.every(function (c) { return c.self.desc === DOOR_CRYPT && c.letThrough === true; }));
   W.actors[PAL].cell = TEMPLE;
   yes('G10 a party member in another cell is not at the door', api.partyHere(ME, 0xd7) === 2);
+  // Patrick, 27 Dec 2026 (A on q-9587-tier4-join): anybody may join a tier 4 fight that has 3 or more.
+  W.party = [103];
+  W.actors[OTHER].pos = [6030, 0, 0];
+  [ME, FRIEND, PAL].forEach(function (id) { W.actors[id].cell = CRYPT; });
+  W.actors[PAL].dead = true;
+  const before = W.calls.length, alone = [];
+  api.pressed(OTHER, 0xd7, DOOR_CRYPT);
+  api.command(['/dungeon', 'enter'], OTHER, 103, function (p, line) { alone.push(line); });
+  yes('G11 with two alive inside tier 4, somebody on their own is refused', W.calls.length === before && /you are on your own/.test(alone[0] || ''));
+  W.actors[PAL].dead = false;
+  api.pressed(OTHER, 0xd7, DOOR_CRYPT);
+  const joins = W.views(OTHER)[W.views(OTHER).length - 1].v;
+  yes('G12 with three fighting there the panel says they can join', /3 are fighting there now, so you can join them\./.test(joins.group));
+  api.command(['/dungeon', 'enter'], OTHER, 103, function () { });
+  yes('G13 and Enter lets them in', W.calls.length === before + 1 && W.calls[before].letThrough === true);
+}
+
+{
+  // Whoever comes while enough are fighting in there joins them, and a leader who fell counts the party still inside.
+  const W = world(), api = W.api, said = [];
+  const last = function () { return W.views(ME)[W.views(ME).length - 1].v; };
+  const enter = function () { said.length = 0; api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); }); };
+  const inside = function (id, dead) { W.actors[id].cell = CRYPT; W.actors[id].dead = !!dead; };
+  W.party = [100];
+  W.actors[ME].pos = [6030, 0, 0];
+  inside(FRIEND); inside(STRANGER); inside(OTHER, true);
+  api.pressed(ME, 0xd7, DOOR_CRYPT); enter();
+  yes('G17 two fighting in there and one down are not enough to join at tier 4', W.calls.length === 0 && /Tier 4 needs 3 or more/.test(said[0] || ''));
+  inside(OTHER); api.pressed(ME, 0xd7, DOOR_CRYPT);
+  yes('G18 with three the panel says they can be joined', last().group === 'It needs 3 or more people, and 3 are fighting there now, so you can join them.');
+  enter();
+  yes('G19 and somebody on their own goes in', W.calls.length === 1);
+  W.calls.length = 0; W.party = [100, 101, 102];
+  W.actors[OTHER].cell = WORLD;
+  api.pressed(ME, 0xd7, DOOR_CRYPT); enter();
+  yes('G20 a leader who fell goes back in to the two of the party still fighting', W.calls.length === 1);
+}
+
+// ===================================================================== G2. a tier for one person
+if (block) {
+  MINE_PLACE.solo = [3];
+  const W = world(), api = W.api;
+  const last = function (id) { return W.views(id)[W.views(id).length - 1].v; };
+  const door = function (id, x) { W.actors[id].cell = WORLD; W.actors[id].pos = [x, 0, 0]; api.pressed(id, 0xd6, DOOR_MINE); };
+  const pick = function (id, pid) { api.command(['/dungeon', 'tier', '3'], id, pid, function () { }); };
+  const enter = function (id, pid) { const out = []; W.sets.length = 0; api.command(['/dungeon', 'enter'], id, pid, function (p, line) { out.push(p + ' ' + line); }); return out; };
+  door(ME, -2970); door(FRIEND, -2960); pick(ME, 100);
+  yes('G11 the panel says it is for one person, and asks nobody to be ready',
+    /^It is made for one person\./.test(last(ME).group) && last(ME).partyCount === 0 && last(FRIEND).canReady === false);
+  const told = enter(ME, 100);
+  yes('G12 the leader goes in without the party, and the member at the door sees it on the panel',
+    W.actors[ME].cell === MINE3 && W.actors[FRIEND].cell === WORLD && told.length === 0 && last(FRIEND).tier === 3);
+  yes('G13 the member cannot follow', last(FRIEND).canEnter === false && last(FRIEND).note === "Your party's leader is in there alone. Only one person goes in at a time." &&
+    /^101 Somebody is in there on their own\./.test(enter(FRIEND, 101)[0]) && W.actors[FRIEND].cell === WORLD);
+  door(OTHER, -2950); pick(OTHER, 103);
+  yes('G14 nor can anybody else, and staff see it; the other tiers are open',
+    last(OTHER).offered[2].locked && !last(OTHER).offered[1].locked && enter(OTHER, 103).length === 1 && W.actors[OTHER].cell === WORLD && api.refused()[0].pid === 103);
+  // Their connection goes: the place is kept for them, then is anybody's.
+  const now = Date.now, at = Date.now();
+  api.wentOut(ME);
+  const online = Object.keys(W.actors).map(Number).filter(function (id) { return id !== ME; });
+  W.online = online;
+  door(OTHER, -2950); pick(OTHER, 103);
+  yes('G15 somebody whose connection went keeps the place', last(OTHER).offered[2].locked === true);
+  try {
+    Date.now = function () { return at + 6 * 60000; };
+    door(OTHER, -2950); pick(OTHER, 103);
+    yes('G16 for five minutes', !last(OTHER).offered[2].locked && enter(OTHER, 103).length === 0 && W.actors[OTHER].cell === MINE3);
+  } finally { Date.now = now; }
+  delete MINE_PLACE.solo;
 }
 
 // ===================================================================== H. a built dungeon over a place with copies

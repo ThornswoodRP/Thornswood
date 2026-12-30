@@ -344,8 +344,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -551,7 +550,7 @@ return module.exports;
         act('undo')(cart, out.out);
         throw new Error('It could not be put in your pack, so it stays on the cart.');
       }
-      try { act('finish')(cart, out.out, receipt('credit')); } catch (eFinish) {
+      try { act('finish')(cart, out.out, receipt(how === 'taken' ? 'credit:take' : 'credit')); } catch (eFinish) {
         clog('handed', JSON.stringify(out.entry), 'from', cart, 'to', String((Number(actorId) >>> 0).toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the carts\' book could not be written. Tell staff with /helpme.');
@@ -619,6 +618,24 @@ return module.exports;
       return cart;
     }
 
+    /*
+      WHICH NOTICE THIS IS, for the relay, which says nothing at or below a
+      number it was already told in a stream (#8797). The register's own count
+      cannot number it: a wipe starts it again at 0, and an older register put
+      back uses the same numbers a second time (#11120). A take's receipt can.
+      It names the server run that made it, and a register is only ever
+      changed for another between runs, and its n only goes up within a run,
+      through a gamemode reload too (receipt above). It stays with the take,
+      so asking again after a restart, or from a copy put back, is the same
+      notice. A take from before #11120 has a receipt with no "take" in it,
+      and keeps the name and number the relay may already know it by.
+    */
+    function noticeOf(cart, seq) {
+      var out = reg.state.holds[cart].outs.filter(function (o) { return o.seq === seq; })[0];
+      var made = /^cart-credit:take:(.+):([0-9]+)$/.exec(out.receipt);
+      return made ? { stream: 'cart-raid:' + cart + ':' + made[1], seq: Number(made[2]) } : { stream: 'cart-raid:' + cart, seq: seq };
+    }
+
     // The relay remembers accepted notices by stream and sequence (#8797).
     // Send oldest first, one take per notice, so a new raid cannot change the
     // key of a notice whose reply was lost. Never step over a pending take.
@@ -637,7 +654,7 @@ return module.exports;
             : live && live.seq === take.seq
               ? 'Somebody takes ' + take.count + ' ' + H.itemName(take.entry) + ' from your cart.'
               : TRADE_CARTS.awayLine(reg, cart, [take], H.itemName);
-          var result = await sayTargeted(driverId, text, { stream: 'cart-raid:' + cart, seq: take.seq });
+          var result = await sayTargeted(driverId, text, noticeOf(cart, take.seq));
           if (result !== 'accepted') { break; }
           // The same take and recipient still identify the notice if the
           // cart docked while the relay was writing.

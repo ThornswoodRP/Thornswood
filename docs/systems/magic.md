@@ -189,14 +189,15 @@ The College does not set prices, mint coin, or grant a profession.
 The study desks and the lessons are the only things the building adds
 to the numbers.
 
-The halls are claimable buildings. A claim on them is the College's
-problem and the court's, the same as any other hall.
+The halls are a guild's home: Winterhold's steward claims them and gives
+them to the Archmage (see
+[What only the steward claims](property.md#what-only-the-steward-claims)).
 
 ## The Archmage
 
 Whoever holds the doors of the Hall of the Elements is the Archmage.
-How they came to hold it is roleplay, and the same rules work whoever
-it is (issue 10546).
+Winterhold's steward gives it to them. Who that is and why is roleplay,
+and the same rules work whoever it is (issue 10546).
 
 The Archmage has a page, The College, under Office in the Esc menu,
 a tab in the College of Winterhold's own section. There they name up to five Master Wizards, one for each school, and
@@ -273,7 +274,9 @@ Shadow Weave, Conjure Dread Shade and Shadow Legion.
 The Forsworn: Viperbolt, Spider Touch, Web, Exhume Wolf, Conjure Ursine
 Familiar, Troll's Blood, Poison Strikes and Poison Nova.
 
-The Daedric Cults are not one of the sixteen factions yet. Patrick
+A Daedric cult [a party founded](factions.md#founding-one-from-a-party) has
+this list from the day staff approve it. The Daedric Cults themselves are not
+one of the sixteen factions yet. Patrick
 decided on 13 December that they come in the way any new faction does,
 through the Faction Leader application as Other, with the Leader role
 Daedric Cults Leader. Until somebody holds that role nobody is a member,

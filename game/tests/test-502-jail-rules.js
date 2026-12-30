@@ -225,6 +225,7 @@ const box = {
   setInterval: function () { return 1; }, clearInterval: function () { },
   setTimeout: function () { return 0; },
   log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
+  __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
   __thornswoodOffices: officesOf,
   __thornswoodOfficesOnRecord: officesOf,
   __thornswoodCharacter: {

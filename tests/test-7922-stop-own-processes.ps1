@@ -119,11 +119,50 @@ foreach ($l in $kept) { Yes ('a stop through a held Process, a mark or a stand-i
 # The folders left out are looked for only below the checkout (#9794): a
 # checkout that is itself a worktree in the repository's worktrees folder has
 # "worktrees" in every full path, and matching the full path found nothing.
-$harnesses = @(Get-ChildItem -LiteralPath $Repo -Recurse -File -Filter 'test-*.ps1' -ErrorAction SilentlyContinue |
-    Where-Object {
-        $below = $_.FullName.Substring($Repo.Length).Replace('\', '/')
-        $below -match '^/([^/]+/)?tests/test-[^/]+\.ps1$' -and $below -notmatch '/(worktrees|node_modules|temp)/'
-    })
+function Get-ProcessRuleFiles([string]$root) {
+    # Only tests/ and <product>/tests/ contain files in the audit's scope.
+    foreach ($folder in Get-ChildItem -LiteralPath $root -Directory -ErrorAction Stop) {
+        if ($folder.Name -in @('worktrees', 'node_modules', 'temp') -or
+            ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+        if ($folder.Name -eq 'tests') {
+            Get-ChildItem -LiteralPath $folder.FullName -File -Filter 'test-*.ps1' -ErrorAction Stop
+        }
+        foreach ($sub in Get-ChildItem -LiteralPath $folder.FullName -Directory -Filter 'tests' -ErrorAction Stop) {
+            if (-not ($sub.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                Get-ChildItem -LiteralPath $sub.FullName -File -Filter 'test-*.ps1' -ErrorAction Stop
+            }
+        }
+    }
+}
+
+# Observe directory opens, not just the list the audit returns.
+& {
+    $root = Join-Path ([IO.Path]::GetTempPath()) ('audit-11177-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        foreach ($rel in 'tests/test-root.ps1', 'game/tests/test-kept.ps1', 'game/tests/deep/test-omit.ps1', 'temp/tests/test-scratch.ps1') {
+            $file = Join-Path $root $rel
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file)
+            [IO.File]::WriteAllText($file, '')
+        }
+        $scratch = Join-Path $root 'temp'
+        $opened = [Collections.Generic.List[string]]::new()
+        function Get-ChildItem {
+            param($LiteralPath, $Filter, [switch]$File, [switch]$Directory, [switch]$Recurse, $ErrorAction)
+            $opened.Add($LiteralPath)
+            if ($Recurse) { $opened.Add($scratch) }
+            Microsoft.PowerShell.Management\Get-ChildItem @PSBoundParameters
+        }
+        $paths = @(Get-ProcessRuleFiles $root | ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') } | Sort-Object)
+        Yes 'the process audit does not enumerate scratch' (-not $opened.Contains($scratch))
+        Yes 'the process audit keeps only root and product tests' (($paths -join '|') -ceq 'game/tests/test-kept.ps1|tests/test-root.ps1')
+        $missing = Join-Path $root 'not-there'
+        $reported = $false
+        try { $null = Get-ProcessRuleFiles $missing } catch { $reported = $_.CategoryInfo.TargetName -eq $missing }
+        Yes 'a process audit enumeration error names the failed path' $reported
+    } finally { Remove-Item -LiteralPath $root -Recurse -Force }
+}
+
+$harnesses = @(Get-ProcessRuleFiles $Repo)
 Yes ('the harnesses are found (' + $harnesses.Count + ')') ($harnesses.Count -gt 100)
 foreach ($h in $harnesses) {
     $rel = $h.FullName.Substring($Repo.Length + 1).Replace('\', '/')

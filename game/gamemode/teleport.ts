@@ -1210,7 +1210,7 @@
     if((verb==='pin'||verb==='unpin')&&parts.length===4&&typeof soc.pinJournal==='function')return soc.pinJournal(actorId,parts[2],parts[3],verb==='unpin');
 
     if (verb === 'drop') {
-      return soc.dropJournal(actorId, String(parts[2] || '')) ? 'Thrown away.' : 'No such journal.';
+      return soc.dropJournal(actorId, String(parts[2] || '')) || 'Thrown away.';
     }
 
     if (verb === 'page') {
@@ -1250,9 +1250,7 @@
       if (!b3) { return 'No such journal.'; }
       var want = parts.slice(3).join(' ').trim();
       if (!want) { return 'Call it what?'; }
-      b3.title = want.slice(0, 60);
-      soc.write(actorId, s3);
-      return '';
+      return soc.titleJournal(actorId, b3.id, want);
     }
 
     if (verb === 'leave') { return soc.leaveJournal(actorId, Number(parts[2]), String(parts[3] || '')); }
@@ -1270,14 +1268,7 @@
 
       if (verb === 'unshare') {
         if (parts.length === 5) { return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, parts[4]); }
-        if (pid2 === '-') { book.shared = {}; }
-        else {
-          for (var p = 0; p < book.pages.length; p++) {
-            if (book.pages[p].id === pid2) { book.pages[p].shared = {}; }
-          }
-        }
-        soc.write(actorId, s2);
-        return 'Not shared any more.';
+        return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, '') || 'Not shared any more.';
       }
 
       if(verb==='shareaccess') {
@@ -1889,6 +1880,11 @@
       var mine = soc.profileOf(actorId);
       var rest = parts.slice(1).join(' ').trim();
 
+      function socialSave(result, refusal) {
+        if (result === null) { toProfile(profileId, refusal); }
+        soc.push(actorId);
+      }
+
       // An unqualified answer takes the newest offer. A prompt supplies its
       // own ID and an expired or repeated answer cannot take another offer.
       if (word === '/yes' || word === '/no' || word === '/request-answer-v1') {
@@ -1911,6 +1907,9 @@
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
           }
+          // A founding or a faction handed over (founding.ts).
+          if (o.kind === 'found') { globalThis.__thornswoodBooks.agree(mine, o.from, false, ''); }
+          if (o.kind === 'hand') { globalThis.__thornswoodBooks.takeOver(mine, false); }
           // The one who asked reads the no as they know the person: a book's
           // invite goes to whoever the crosshair is on, a stranger too, and a
           // stranger who says no never joins the book (#7476, #10882).
@@ -1933,6 +1932,13 @@
           return true;
         }
         if (!themActor) { toProfile(profileId, o.fromName + ' has gone.'); return true; }
+        if (o.kind === 'found' || o.kind === 'hand') {
+          var answered = o.kind === 'found' ? globalThis.__thornswoodBooks.agree(mine, o.from, true, soc.nameOfPerson(actorId))
+            : globalThis.__thornswoodBooks.takeOver(mine, true);
+          toProfile(profileId, answered.text);
+          if (answered.ok) { say(themActor, soc.nameInLine(themActor, actorId, true) + ' said yes.'); }
+          return true;
+        }
         if (soc.blockedBetween(actorId, themActor)) { toProfile(profileId, 'That person is not accepting your requests.'); return true; }
         if (o.kind === 'friend') {
           /* BOTH SIDES, because a friends list with one name in it is a
@@ -2081,8 +2087,7 @@
       if (word === '/mute' && rest.indexOf('text ') === 0) {
         var textWho = soc.resolveKnown(actorId, rest.slice(5).trim());
         if (!textWho.pid) { toProfile(profileId, textWho.why); return true; }
-        soc.toggleText(actorId, textWho.pid, textWho.name);
-        soc.push(actorId);
+        socialSave(soc.toggleText(actorId, textWho.pid, textWho.name), 'The text mute change could not be saved.');
         return true;
       }
       if (word === '/hidename' && (rest === '' || rest === 'list')) {
@@ -2097,15 +2102,13 @@
         return true;
       }
       if (word === '/hidename' && rest === 'all') {
-        soc.toggleNamesAll(actorId);
-        soc.push(actorId);
+        socialSave(soc.toggleNamesAll(actorId), 'The change to hidden names could not be saved.');
         return true;
       }
       if (word === '/hidename') {
         var nameWho = soc.resolveKnown(actorId, rest);
         if (!nameWho.pid) { toProfile(profileId, nameWho.why); return true; }
-        soc.toggleName(actorId, nameWho.pid, nameWho.name);
-        soc.push(actorId);
+        socialSave(soc.toggleName(actorId, nameWho.pid, nameWho.name), 'The change to hidden names could not be saved.');
         return true;
       }
       /*
@@ -2117,8 +2120,7 @@
       if (word === '/captions') {
         var capM = /^(share|see) (on|off)$/.exec(rest);
         if (!capM) { toProfile(profileId, 'Use the switches on Voice, on Settings in the Esc menu.'); return true; }
-        soc.setCaptions(actorId, capM[1], capM[2] === 'on');
-        soc.push(actorId);
+        socialSave(soc.setCaptions(actorId, capM[1], capM[2] === 'on'), 'The change to Voice as words could not be saved.');
         return true;
       }
       /*
@@ -2144,13 +2146,12 @@
         // Mute all strangers on Online in the Esc menu: the state its button names.
         var strangers = /^strangers (on|off)$/.exec(rest);
         if (strangers) {
-          soc.setStrangersOff(actorId, strangers[1] === 'on');
-          soc.push(actorId); return true;
+          socialSave(soc.setStrangersOff(actorId, strangers[1] === 'on'), 'The change to muting strangers could not be saved.');
+          return true;
         }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
-        soc.toggleMute(actorId, muteWho.pid, muteWho.name);
-        soc.push(actorId);
+        socialSave(soc.toggleMute(actorId, muteWho.pid, muteWho.name), 'The voice mute change could not be saved.');
         return true;
       }
 
@@ -2161,8 +2162,7 @@
         var gonePid = Number(rest.slice(7));
         var sfp = soc.stateOf(actorId);
         if (!sfp.friends[gonePid]) { toProfile(profileId, 'They are not on your friends list.'); return true; }
-        soc.dropFriend(actorId, gonePid);
-        soc.push(actorId);
+        socialSave(soc.dropFriend(actorId, gonePid), 'Removing the friend could not be saved.');
         return true;
       }
 
@@ -2170,18 +2170,15 @@
       if (word === '/friend' && rest.indexOf('remove ') === 0) {
         var gone = rest.slice(7).trim().toLowerCase();
         var sf = soc.stateOf(actorId);
-        var dropped = '';
         for (var fk in sf.friends) {
           if (!Object.prototype.hasOwnProperty.call(sf.friends, fk)) { continue; }
           var fname = String((sf.friends[fk] && sf.friends[fk].name) || '');
           if (fname.toLowerCase() === gone || fname.toLowerCase().indexOf(gone) === 0) {
-            soc.dropFriend(actorId, Number(fk));
-            dropped = fname;
-            break;
+            socialSave(soc.dropFriend(actorId, Number(fk)), 'Removing the friend could not be saved.');
+            return true;
           }
         }
-        if (!dropped) { toProfile(profileId, 'Nobody on your list by that name.'); }
-        soc.push(actorId);
+        toProfile(profileId, 'Nobody on your list by that name.');
         return true;
       }
 
@@ -2261,8 +2258,7 @@
       // Not a friend in a disguise (#10549): they are asked like any stranger,
       // or the ask would take them off the list and give them away.
       if (word === '/friend' && soc.isFriend(actorId, theirPid) && soc.knowsName(actorId, them)) {
-        soc.dropFriend(actorId, theirPid);
-        soc.push(actorId);
+        socialSave(soc.dropFriend(actorId, theirPid), 'Removing the friend could not be saved.');
         return true;
       }
 

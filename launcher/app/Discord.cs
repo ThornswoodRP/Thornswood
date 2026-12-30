@@ -1135,13 +1135,18 @@ namespace Thornswood
                 sb.Append(",\"issues\":").Append(IssuesJson());
                 sb.Append(",\"checks\":").Append(ChecksJson());
                 sb.Append(",\"logs\":{");
+                // Send writes UTF-8 and the site limits the bytes it receives.
+                // Count the escaped fields and reserve the two closing braces.
+                int bytes = Encoding.UTF8.GetByteCount(sb.ToString()) + 2;
                 int n = 0;
                 foreach (string one in logs)
                 {
                     // Keep the other logs when this one would exceed the upload limit.
-                    if (sb.Length + one.Length + 3 > LogBodyMax) continue;
+                    int cost = Encoding.UTF8.GetByteCount(one) + (n > 0 ? 1 : 0);
+                    if (bytes + cost > LogBodyMax) continue;
                     if (n > 0) sb.Append(",");
                     sb.Append(one);
+                    bytes += cost;
                     n++;
                 }
                 sb.Append("}}");
@@ -1253,10 +1258,9 @@ namespace Thornswood
         /// <summary>
         /// The last of a log, or "" when there is nothing worth sending.
         ///
-        /// The tail, because a crash is at the end and the front of a long log
-        /// is the same twenty lines of start-up every time. FileShare is
-        /// everything: the game may still be letting go of these, and a log
-        /// that cannot be opened is worth skipping rather than worth throwing.
+        /// Most logs need only the tail. The input log also needs its first
+        /// mouse reads. The game may still be releasing a file when we
+        /// read it. Skip any file we cannot open.
         /// </summary>
         const int LogTailBytes = 192 * 1024;
         static string ReadLogTail(string path)
@@ -1274,6 +1278,8 @@ namespace Thornswood
                 {
                     long len = fs.Length;
                     if (len == 0) return "";
+                    if (len > LogTailBytes && keepHeadBytes == 0 && Path.GetFileName(path) == "thornswood-input.log")
+                        return ReadInputExcerpt(fs);
                     bool split = len > LogTailBytes && keepHeadBytes > 0;
                     string head = "";
                     if (split)
@@ -1302,11 +1308,35 @@ namespace Thornswood
             catch { return ""; }
         }
 
+        // #7763. Five-second meters crowd the first 40 mouse reads out of
+        // a long session's tail. Reserve 24 KiB for startup, including the
+        // device timings. Cut at newline bytes before decoding either end.
+        static string ReadInputExcerpt(FileStream fs)
+        {
+            const int startBytes = 24 * 1024;
+            const string gap = "... middle of input log omitted ...\n";
+            var head = new byte[startBytes];
+            fs.ReadExactly(head);
+            int end = Array.LastIndexOf(head, (byte)'\n') + 1;
+
+            // Include one byte before the tail to keep a line that fits exactly.
+            var tail = new byte[LogTailBytes - startBytes - Encoding.UTF8.GetByteCount(gap) + 1];
+            fs.Seek(-tail.Length, SeekOrigin.End);
+            fs.ReadExactly(tail);
+            int first = Array.IndexOf(tail, (byte)'\n') + 1;
+            int last = Array.LastIndexOf(tail, (byte)'\n') + 1;
+            if (end == 0 && first == last) return "";
+
+            // A malformed byte in a device name must not expand past the cap.
+            var utf8 = Encoding.GetEncoding(Encoding.UTF8.CodePage,
+                EncoderFallback.ReplacementFallback, DecoderFallback.ReplacementFallback);
+            return utf8.GetString(head, 0, end) + gap + utf8.GetString(tail, first, last - first);
+        }
+
         /// <summary>
-        /// The most one set of logs may come to. The site reads a body of at
-        /// most 1 MB and 64 KB (server.js, /api/play/logs: SLOG_ALL plus
-        /// 64 KB) and drops the connection past that, and it keeps no more
-        /// than 1 MB of logs from a set anyway.
+        /// The launcher's limit for the full JSON request in UTF-8 bytes.
+        /// /api/play/logs in site/lib/serve.js allows another 64 KiB for
+        /// metadata. Beyond that the site rejects the entire set (#9556).
         /// </summary>
         const int LogBodyMax = 1024 * 1024;
 

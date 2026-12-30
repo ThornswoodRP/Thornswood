@@ -80,7 +80,7 @@ if (Get-Command Read-ThornswoodCreationPlugins -ErrorAction SilentlyContinue) {
 # the collection, and Last is built on every machine from its recipe.
 $script:CollectionOurs = @('Thornswood-Content.esp', 'Thornswood-Last.esp')
 $script:CollectionRecordKeys = @('version', 'issue', 'what', 'collection', 'game', 'revision', 'dev', 'mods', 'plugins', 'dropped')
-$script:CollectionModKeys = @('modId', 'fileId', 'name', 'plugins', 'choices', 'dropPatch')
+$script:CollectionModKeys = @('modId', 'fileId', 'name', 'plugins', 'choices', 'dropPatch', 'deployAfter')
 $script:CollectionPluginKeys = @('name', 'enabled', 'master', 'light', 'masters', 'after')
 $script:CollectionDroppedKeys = @('name', 'mod', 'why')
 
@@ -150,6 +150,20 @@ function Get-CollectionRecordShapeProblems($R) {
         if ((Get-CollectionKeys $m) -contains 'dropPatch') {
             if (-not ($m.dropPatch -is [array]) -or -not @($m.dropPatch).Count) { $out.Add("${who}: dropPatch is not a list of paths") }
             foreach ($d in @($m.dropPatch)) { if (-not ($d -is [string]) -or -not $d.Trim() -or $d -match '^[\\/]|\.\.') { $out.Add("${who}: dropPatch '$d' is not a path in the mod") } }
+        }
+        # deployAfter: the files of the record whose copies this mod's
+        # files replace where both put the same file, as a mod rule "after"
+        # in Vortex says (#9569). Written only when there is one.
+        if ((Get-CollectionKeys $m) -contains 'deployAfter') {
+            if (-not ($m.deployAfter -is [array]) -or -not @($m.deployAfter).Count) { $out.Add("${who}: deployAfter is not a list of file ids") }
+            $was = $null
+            foreach ($a in @($m.deployAfter)) {
+                if (-not ($a -is [int] -or $a -is [long]) -or $a -lt 1) { $out.Add("${who}: deployAfter names '$a', which is not a file id"); continue }
+                if ($a -eq $m.fileId) { $out.Add("${who}: deployAfter names its own file") }
+                elseif (-not @($mods | Where-Object { $_.fileId -eq $a }).Count) { $out.Add("${who}: deployAfter names file $a, which the record does not have") }
+                if ($null -ne $was -and $a -le $was) { $out.Add("${who}: deployAfter is not in file id order, each once") }
+                $was = $a
+            }
         }
     }
 
@@ -578,6 +592,7 @@ function ConvertTo-CollectionRecordText($R) {
         $row = '    { "modId": ' + [long]$m.modId + ', "fileId": ' + [long]$m.fileId + ', "name": ' + (& $q $m.name) + ', "plugins": ' + (ConvertTo-CollectionJsonList $m.plugins)
         if ((Get-CollectionKeys $m) -contains 'choices') { $row += ', "choices": ' + (ConvertTo-CollectionChoicesText $m.choices) }
         if ((Get-CollectionKeys $m) -contains 'dropPatch') { $row += ', "dropPatch": ' + (ConvertTo-CollectionJsonList $m.dropPatch) }
+        if ((Get-CollectionKeys $m) -contains 'deployAfter' -and @($m.deployAfter).Count) { $row += ', "deployAfter": [' + ((@($m.deployAfter) | ForEach-Object { [string][long]$_ }) -join ', ') + ']' }
         $L.Add($row + ' }' + $(if ($i -lt $mods.Count - 1) { ',' } else { '' }))
     }
     $L.Add('  ],')
@@ -693,13 +708,18 @@ function New-CollectionRecordFromLayout([string]$Dir) {
     $listPos = @{}
     $i = 0
     foreach ($p in @($layout.plugins)) { $listPos[([string]$p.name).ToLowerInvariant()] = $i; $i++ }
+    # The mod rules the lay-out deployed by, as the files each deploys after.
+    $deployAfter = @{}
+    foreach ($r in @($layout.modRules)) { if ($r) { $deployAfter[[long]$r.fileId] = [long[]]@(@($r.after) | ForEach-Object { [long]$_ } | Sort-Object -Unique) } }
     $mods = New-Object Collections.Generic.List[object]
     foreach ($m in @(@($layout.mods) | Sort-Object { [long]$_.modId }, { [long]$_.fileId })) {
         $placed = @()
         if ($byFile.ContainsKey([long]$m.fileId)) {
             $placed = @(@($byFile[[long]$m.fileId]) | Where-Object { $listPos.ContainsKey($_.ToLowerInvariant()) } | Sort-Object { $listPos[$_.ToLowerInvariant()] } | ForEach-Object { $canon[$_.ToLowerInvariant()] })
         }
-        $mods.Add([pscustomobject][ordered]@{ modId = [long]$m.modId; fileId = [long]$m.fileId; name = [string]$m.name; plugins = [string[]]$placed })
+        $row = [ordered]@{ modId = [long]$m.modId; fileId = [long]$m.fileId; name = [string]$m.name; plugins = [string[]]$placed }
+        if ($deployAfter.ContainsKey([long]$m.fileId) -and $deployAfter[[long]$m.fileId].Count) { $row.deployAfter = $deployAfter[[long]$m.fileId] }
+        $mods.Add([pscustomobject]$row)
     }
     $plugins = New-Object Collections.Generic.List[object]
     foreach ($p in @($layout.plugins)) {
@@ -774,6 +794,9 @@ function Compare-CollectionRecord($Want, $Got) {
         if (-not $gm.ContainsKey($k)) { continue }
         $a = (@($m.plugins) -join ', '); $b = (@($gm[$k].plugins) -join ', ')
         if ($a -cne $b) { $out.Add("mod/file ${k}: the record says it puts [$a] in Data, the draft [$b]") }
+        $wd = (@(@($m.deployAfter) | Where-Object { $null -ne $_ } | ForEach-Object { [long]$_ } | Sort-Object -Unique) -join ', ')
+        $gd = (@(@($gm[$k].deployAfter) | Where-Object { $null -ne $_ } | ForEach-Object { [long]$_ } | Sort-Object -Unique) -join ', ')
+        if ($wd -ne $gd) { $out.Add("mod/file ${k}: the record says it deploys after files [$wd], the draft's mod rules [$gd]") }
     }
     $wn = @(@($Want.plugins) | ForEach-Object { [string]$_.name })
     $gn = @(@($Got.plugins) | ForEach-Object { [string]$_.name })
@@ -805,7 +828,7 @@ function Compare-CollectionRecord($Want, $Got) {
   What New-NexusRevision.ps1 has to do to the published revision to make the
   revision the record describes. $Collection is the published revision's
   collection.json, as Vortex wrote it. Returns
-    { Add; Answers; Remove; RemoveFile; DropPlugin; Move; Rule; Problems; Empty }
+    { Add; Answers; Remove; RemoveFile; DropPlugin; Move; Rule; ModRule; Problems; Empty }
   Add     one per new file: { modId; fileId; plugins = [{ name; after }];
           choices? }, New-NexusRevision -Add's file
   Answers one per file both keep whose installer answers the record gives
@@ -824,6 +847,9 @@ function Compare-CollectionRecord($Want, $Got) {
           lists its files, which New-NexusRevision reads from the record (#6908)
   Rule    { name; after } for a plugin already on the list whose rule changes
           (-Rule's file)
+  ModRule { fileId; after = [file ids] } a mod rule the record's deployAfter
+          gives and the published revision has not: that file deploys after
+          those (-ModRule's file, #9569)
   Problems what the record asks that New-NexusRevision cannot do, one line
           each; nothing is drafted while there is one.
   Anything else the record changes (a light flag, a plugin switched off, the
@@ -843,6 +869,7 @@ function Get-CollectionChangeSet($R, $Collection) {
     $remove = New-Object Collections.Generic.List[long]
     $removeFile = New-Object Collections.Generic.List[long]
     $move = New-Object Collections.Generic.List[object]
+    $movedTo = @{}
     $addedPlugins = @{}
     $pluginBy = @{}
     foreach ($p in @($R.plugins)) { $pluginBy[([string]$p.name).ToLowerInvariant()] = $p }
@@ -890,6 +917,7 @@ function Get-CollectionChangeSet($R, $Collection) {
             if ((Get-CollectionKeys $here[0].Entry) -contains 'dropPatch') { $mv.dropPatch = [string[]]@($here[0].Entry.dropPatch) }
             if ($hasChoices -and $listed) { $mv.choices = $here[0].Entry.choices }
             $move.Add([pscustomobject]$mv)
+            $movedTo[$there[0].FileId] = $here[0].FileId
             continue
         }
         $problems.Add("mod $mid has files $(@($pAll | ForEach-Object { $_.FileId }) -join ', ') in the published revision and $(@(@($R.mods) | Where-Object { [long]$_.modId -eq $mid } | ForEach-Object { $_.fileId }) -join ', ') in the record; New-NexusRevision moves a mod with one file to one new file, so which file becomes which is not known")
@@ -947,6 +975,37 @@ function Get-CollectionChangeSet($R, $Collection) {
             $rule.Add([pscustomobject][ordered]@{ name = [string]$p.name; after = [string[]]@($p.after) })
         }
     }
+    # Mod rules (#9569): which file deploys after which where both put the
+    # same file. The published revision's rules "after" and "before" are
+    # matched to its entries by the archive's md5, as the lay-out matches
+    # them (NexusLayout.Match), and a file that moves keeps its rules.
+    $byMd5 = @{}
+    foreach ($e in @($Collection.mods)) { if ($e.source -and $e.source.type -eq 'nexus' -and $e.source.md5) { $byMd5[([string]$e.source.md5).ToLowerInvariant()] = [long]$e.source.fileId } }
+    $fileOf = { param($side) if ($side -and $side.fileMD5 -and $byMd5.ContainsKey(([string]$side.fileMD5).ToLowerInvariant())) { $f = $byMd5[([string]$side.fileMD5).ToLowerInvariant()]; if ($movedTo.ContainsKey($f)) { $movedTo[$f] } else { $f } } else { $null } }
+    $pubPairs = @{}
+    # $mr, not $r: PowerShell's names ignore case, so $r is the record $R.
+    foreach ($mr in @($Collection.modRules)) {
+        if (-not $mr -or ($mr.type -ne 'after' -and $mr.type -ne 'before')) { continue }
+        $sf = & $fileOf $mr.source; $tf = & $fileOf $mr.reference
+        if ($null -eq $sf -or $null -eq $tf) { continue }
+        if ($mr.type -eq 'after') { $pubPairs["$sf>$tf"] = $true } else { $pubPairs["$tf>$sf"] = $true }
+    }
+    $recFiles = @{}; foreach ($m in @($R.mods)) { $recFiles[[long]$m.fileId] = $true }
+    $recPairs = @{}
+    $modRule = New-Object Collections.Generic.List[object]
+    foreach ($m in @($R.mods)) {
+        $new = @()
+        foreach ($a in @($m.deployAfter | Where-Object { $null -ne $_ })) {
+            $recPairs["$([long]$m.fileId)>$([long]$a)"] = $true
+            if (-not $pubPairs.ContainsKey("$([long]$m.fileId)>$([long]$a)")) { $new += [long]$a }
+        }
+        if ($new.Count) { $modRule.Add([pscustomobject][ordered]@{ fileId = [long]$m.fileId; after = [long[]]$new }) }
+    }
+    foreach ($k in $pubPairs.Keys) {
+        $two = $k.Split('>')
+        if (-not $recFiles.ContainsKey([long]$two[0]) -or -not $recFiles.ContainsKey([long]$two[1])) { continue }
+        if (-not $recPairs.ContainsKey($k)) { $problems.Add("the published revision has a mod rule that file $($two[0]) deploys after file $($two[1]), and the record's deployAfter does not say so; New-NexusRevision adds a mod rule and does not take one out") }
+    }
     return [pscustomobject]@{
         Add      = $add.ToArray()
         Answers  = $answers.ToArray()
@@ -955,8 +1014,9 @@ function Get-CollectionChangeSet($R, $Collection) {
         DropPlugin = $dropPlugin.ToArray()
         Move     = $move.ToArray()
         Rule     = $rule.ToArray()
+        ModRule  = $modRule.ToArray()
         Problems = $problems.ToArray()
-        Empty    = (-not $add.Count -and -not $answers.Count -and -not $remove.Count -and -not $removeFile.Count -and -not $dropPlugin.Count -and -not $move.Count -and -not $rule.Count)
+        Empty    = (-not $add.Count -and -not $answers.Count -and -not $remove.Count -and -not $removeFile.Count -and -not $dropPlugin.Count -and -not $move.Count -and -not $rule.Count -and -not $modRule.Count)
     }
 }
 
@@ -970,5 +1030,6 @@ function Format-CollectionChangeSet($C) {
     foreach ($r in @($C.RemoveFile)) { $out.Add("take file $r out") }
     foreach ($d in @($C.DropPlugin)) { $out.Add("take $($d.name) off the files mod $($d.modId) file $($d.fileId) lists") }
     foreach ($r in @($C.Rule)) { $out.Add("$($r.name) loads after $(@($r.after) -join ', ')") }
+    foreach ($r in @($C.ModRule)) { $out.Add("file $($r.fileId) deploys after file$(if (@($r.after).Count -gt 1) { 's' }) $(@($r.after) -join ', ')") }
     return $out.ToArray()
 }

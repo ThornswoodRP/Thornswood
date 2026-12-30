@@ -16,17 +16,13 @@ puts up a new one and nobody moves one. Which stalls there are is read
 out of the game's own records, the same way the woodworking benches and
 the stations are placed ([Where the stations stand](station-placement.md)).
 
-A stall is one of the market counters Skyrim's cities have, wherever the
-game stands one in a town: in a city's market, at Solitude's docks, in
-Winterhold's or Granite Hill's square. A counter in somebody's yard is
-that house's, not the market's, and a counter out on a road is in no
-town; neither is a stall. On 26 October that came to 50 stalls: 12 in
-Windhelm, 11 in Solitude, 7 in Riften, 7 in Winterhold, 6 in Whiterun,
-3 in Markarth, 2 in Granite Hill and 2 in Markarth Side.
+Look for the market counters in Markarth, Riften, Solitude, Whiterun
+and Windhelm. Counters in private yards and along the road are outside
+the market. To see whether you can use a particular counter, stand by
+it and look for the Market stall prompt.
 
-Stand at a stall's counter and a line names the lock key, X unless you
-changed it: Market stall. Press it and the stall's panel opens. Nothing
-is typed. Walk away and the panel closes.
+Press the lock key (X by default) to open the stall's panel. Walk away
+and the panel closes.
 
 ## Claiming one
 

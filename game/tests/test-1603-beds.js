@@ -31,6 +31,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -251,6 +252,7 @@ function needsRig() {
   const store = {};
   const g = {};
   const fake = standInEngine({
+    writeFileWhole: writeWhole,
     // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
     getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
@@ -270,6 +272,7 @@ function needsRig() {
 
 function boot(needs) {
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     // The sky's clock is the rig's own, so the night the needs read (#10645) is its.
     getRealmClock: function () { return { realMs: clock.t, gameMs: clock.t, rate: 1 }; },
     makeProperty: function () { },
@@ -297,6 +300,7 @@ function boot(needs) {
     clearInterval: function () { },
     log: function () { },
     __thornswoodNeeds: needs,
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     // The K panel's writer, so a redraw of the holder's page can be counted.
     __thornswoodCharacter: {
       stateOf: function () { return { v: 1 }; },

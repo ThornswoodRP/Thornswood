@@ -32,7 +32,10 @@
   character earns are the character's (Patrick, 16 Oct: "it's character based
   not account based"):
     - the title Champion of <place>, one for each place they cleared;
-    - renown, the reputation: RENOWN_PER_LEGEND for each place they cleared.
+    - renown, the reputation: RENOWN_PER_LEGEND for each place they cleared,
+      and what other deeds gave (addRenown): a faction's relic brought back to
+      it (dungeon-loot.ts, relicsTraded) is the first. Renown is worked out
+      from the titles and the deeds, never kept as a sum of its own.
   Both are kept on the character (LEGEND_PROPERTY), so they go with it when it
   is deleted and nothing else needs to forget them.
 
@@ -80,6 +83,11 @@
     <dataDir>/lore-timeline.json, which the site shows on its world page
     (site/lib/pages.js) and the resources server hands out like online.json.
     When a place is cleared or opens, everybody in the world is told.
+
+    THINGS THERE IS ONE OF. The dungeon loot block writes two more kinds of
+    line (note): a one-of-a-kind thing is lost again, when whoever had it
+    stayed away or was deleted, and a faction's relic was brought back to it.
+    Neither says who.
 
   A LEGEND CLEARED MORE THAN ONCE (#9577). Patrick, 27 Dec 2026, his answer B
   on the page: Sleeping Tree Camp takes three clears, 24 hours apart, and is
@@ -210,6 +218,9 @@
     cleared places are kept, and the line fills the open slots from there.
   */
   var readable = true;
+  // The timeline's lines about a one-of-a-kind thing (note).
+  var OF_THINGS = { lost: true, returned: true };
+  function soundName(v) { return typeof v === 'string' && /^[^\n]{1,96}$/.test(v); }
   function emptyRecord() { return { cleared: {}, opened: {}, runs: {}, timeline: [] }; }
   function stamps(raw) {
     var out = {};
@@ -262,8 +273,12 @@
     for (var i = 0; i < tl.length; i++) {
       var t = tl[i];
       if (t && Number.isSafeInteger(t.at) && t.at > 0 && typeof t.place === 'string' && t.place &&
-          (t.what === 'opened' || t.what === 'cleared')) {
+          (t.what === 'opened' || t.what === 'cleared' || (OF_THINGS[t.what] && soundName(t.item)))) {
         var row = { at: t.at, what: t.what, place: t.place, hold: typeof t.hold === 'string' ? t.hold : '' };
+        if (OF_THINGS[t.what]) {
+          row.item = t.item;
+          if (soundName(t.faction)) { row.faction = t.faction; }
+        }
         if (t.what === 'cleared' && Number.isSafeInteger(t.people) && t.people > 0) { row.people = t.people; }
         if (t.what === 'cleared' && typeof t.faction === 'string' && /^[^\n]{1,96}$/.test(t.faction)) { row.faction = t.faction; }
         if (t.what === 'cleared' && Number.isSafeInteger(t.run) && t.run > 0 && Number.isSafeInteger(t.of) && t.of >= t.run) {
@@ -280,15 +295,11 @@
 
   /* Writes the record whole, then renames it in. True when it is on disk. */
   function writeRecord(next) {
-    var fs = require('fs');
     var file = legendsPath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({
+      mp.writeFileWhole(file, JSON.stringify({
         version: 1, cleared: next.cleared, opened: next.opened, runs: next.runs, timeline: next.timeline
       }));
-      var fd = fs.openSync(file + '.tmp', 'r+');
-      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-      fs.renameSync(file + '.tmp', file);
     } catch (e) {
       llog('could not write', file + ':', (e && e.message) || e);
       return false;
@@ -315,6 +326,8 @@
     if (t.what === 'opened') {
       return where + ' opened as a Legend.';
     }
+    if (t.what === 'lost') { return t.item + ' is lost again. It was first found in ' + t.place + (t.hold ? ', in ' + t.hold : '') + '.'; }
+    if (t.what === 'returned') { return t.item + ' was brought back to ' + theFaction(t.faction || '') + '.'; }
     var who = t.people ? (t.people === 1 ? 'one adventurer' : 'a party of ' + t.people) : 'adventurers';
     if (t.run && t.run < t.of) {
       return where + ' was cleared by ' + who + ', who became its champions. That is clear ' + t.run + ' of ' + t.of +
@@ -348,15 +361,31 @@
     write carries them all.
   */
   function writeTimeline(timeline) {
-    var fs = require('fs');
     var file = dataPath();
     var entries = timeline.map(function (t) { return { at: t.at, date: gameDate(t.at), line: entryLine(t) }; });
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ at: Date.now(), entries: entries }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ at: Date.now(), entries: entries }));
     } catch (e) {
       llog('could not write the timeline', file + ':', (e && e.message) || e);
     }
+  }
+
+  /*
+    One line about a one-of-a-kind thing (dungeon-loot.ts): { what: 'lost' or
+    'returned', item, place, faction }. Kept like an opening or a clear, and
+    everybody in the world is told. True when it is on disk.
+  */
+  function note(row) {
+    if (!readable || !row || !OF_THINGS[row.what] || !soundName(row.item) || !row.place ||
+        (row.what === 'returned' && !soundName(row.faction))) { return false; }
+    var next = JSON.parse(JSON.stringify(record));
+    var line = { at: Date.now(), what: row.what, place: String(row.place),
+                 hold: PLACES[row.place] ? PLACES[row.place].hold : '', item: row.item };
+    if (row.what === 'returned') { line.faction = row.faction; }
+    next.timeline.push(line);
+    if (!writeRecord(next)) { return false; }
+    tellEveryone('Word spreads: ' + entryLine(line));
+    return true;
   }
 
   // ------------------------------------------------------------- the line --
@@ -436,7 +465,7 @@
   function readLegend(actorId) {
     var v = null;
     try { v = mp.get(actorId, LEGEND_PROPERTY); } catch (e) { v = null; }
-    var out = { titles: [], renown: 0 };
+    var out = { titles: [], deeds: 0 };
     if (!v || typeof v !== 'object') { return out; }
     var ts = Array.isArray(v.titles) ? v.titles : [];
     for (var i = 0; i < ts.length; i++) {
@@ -447,8 +476,26 @@
         out.titles.push(kept);
       }
     }
-    out.renown = Number.isSafeInteger(v.renown) && v.renown > 0 ? v.renown : 0;
+    out.deeds = Number.isSafeInteger(v.deeds) && v.deeds > 0 ? v.deeds : 0;
     return out;
+  }
+
+  /* Their renown: every place they cleared, and what other deeds gave. A world event's title carries none (grant). */
+  function renownOf(rec) { return rec.titles.filter(function (t) { return !t.title; }).length * RENOWN_PER_LEGEND + rec.deeds; }
+
+  /* Renown for a deed that is no Legend's clear. Answers what they have now, or 0 when it could not be kept. */
+  function addRenown(actorId, n) {
+    if (!actorId || !Number.isSafeInteger(n) || n <= 0) { return 0; }
+    var rec = readLegend(actorId);
+    rec.deeds += n;
+    try { mp.set(actorId, LEGEND_PROPERTY, rec); }
+    catch (e) {
+      delete held[actorId];
+      llog('could not give', actorId.toString(16), n, 'renown:', e);
+      return 0;
+    }
+    held[actorId] = lineOf(rec);
+    return renownOf(rec);
   }
 
   function titleOf(place) { return (PLACES[place] && PLACES[place].title) || 'Champion of ' + place; }
@@ -459,10 +506,11 @@
     same words.
   */
   function lineOf(rec) {
-    if (!rec.titles.length && !rec.renown) { return ''; }
+    var renown = renownOf(rec);
+    if (!rec.titles.length && !renown) { return ''; }
     var names = rec.titles.map(function (t) { return t.title || titleOf(t.place); });
     var line = names.join(', ');
-    if (rec.renown) { line += (line ? '. ' : '') + 'Renown ' + rec.renown; }
+    if (renown) { line += (line ? '. ' : '') + 'Renown ' + renown; }
     return line;
   }
 
@@ -685,7 +733,6 @@
         continue;
       }
       rec.titles.push({ place: place, at: now });
-      rec.renown += RENOWN_PER_LEGEND;
       try { mp.set(who, LEGEND_PROPERTY, rec); }
       catch (e3) {
         // Read fresh next time, whatever the engine kept.
@@ -694,7 +741,7 @@
         continue;
       }
       held[who] = lineOf(rec);
-      say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + rec.renown + '.');
+      say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + renownOf(rec) + '.');
     }
     llog(place, of > 1 ? 'cleared (' + run + ' of ' + of + ') by' : 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
          champions.map(function (a) { return a.toString(16); }).join(' '));
@@ -864,7 +911,7 @@
   }
 
   g.__thornswoodLegends = {
-    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf, grant: grant, fillSlots: fillSlots,
+    onDeath: onDeath, fameOf: fameOf, addRenown: addRenown, note: note, titleOf: titleOf, grant: grant, fillSlots: fillSlots,
     places: function () { return Object.keys(PLACES); },
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },

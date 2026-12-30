@@ -203,7 +203,7 @@ court and its guards is sent them, apart from staff.
 | Taxes | The four taxes, the fares that leave the hold, and who owes tax | The court. The Jarl sets the taxes, the Jarl or the Steward the fares |
 | Board | The court's proclamations on the hold's board, and the court's own notes | The court; a guard reads the proclamations |
 | Jails | Each cell of the hold's jail: locked or open, who is in it, who locked it, and Lock and Unlock from within 15 m | The guards. The Jarl reads it |
-| Door | The hold's buildings and stalls, their rent and who holds them | The Jarl and the Steward |
+| Places | Every place of the hold somebody can claim, its rent and who holds it, and giving it, taking it back or evicting | The Jarl and the Steward |
 | Notice Board | Where the hold's board stands, moving it, and its fees | The Jarl and the Steward |
 | Drop Box | What is in the hold's drop box, taken at the board only | The court |
 
@@ -301,10 +301,10 @@ court under Office in the Esc menu. A row shows the profile beside the name, so 
 characters with one name are told apart. Naming and Remove send the change
 to the site (`/api/office`), which checks the Jarl's role, or the staff
 role, again and sets the role in Discord with the bot's token; the game
-reads the roles back at once and writes the page again. On the Door page a
+reads the roles back at once and writes the page again. On the Places page a
 steward sees their hold's buildings and stalls, the door they
 opened last on top, who holds each and the rent owed there, with
-Evict, Set rent and No rent, and Rent paid beside each person who owes
+Give, Take Back, Evict, Set Rent and No Rent, and Rent Paid beside each person who owes
 there, the holder or somebody who held it before (#3893, #3895), but never on their own rent, which the hold's other officer or staff settles (#4866); and their own hold's board, moved to where
 the steward stands. A steward no longer marks a container as a hold's
 box: the drop box on the board is the only one (Patrick, 15 Oct, #2298). Evict and moving a

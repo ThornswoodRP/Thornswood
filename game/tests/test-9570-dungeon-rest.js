@@ -28,6 +28,8 @@
        so it pays again, and the door asks. He leaves again: with a full
        clock it rests 5 minutes later, and is active 30 minutes on.
     F  Cleared: every enemy dead and the end chest paid, it rests at once.
+       Bob, inside when it was cleared, keeps the other chests and the dead
+       until he leaves; to Una, who comes after, it is a resting dungeon.
     G  A restart: it is still resting, and wakes on its clock.
     H  Nobody goes: every place found rests when its own clock runs out, not
        all at once, and is active again 30 minutes on.
@@ -223,6 +225,22 @@ yes('F1 every draugr dead and the end chest not opened: still active', state().a
 const f2 = open(END, BOB);
 yes('F2 the end chest pays', f2.gold > 0);
 yes('F3 and the place rests at once, Bob still inside', state().active === false);
+const UNA = w.person(0xff001602, { profileId: 1102, name: 'Una', cell: ROOM, pos: [10, 0, 0], inventory: { entries: [] } });
+w.row(UNA).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() };
+w.arrive(UNA);
+const f4 = open(C1, UNA);
+yes('F4 the other chest pays Una nothing, and Bob all of it', f4.gold === 0 && f4.got === 0 && open(C1, BOB).gold > 0);
+yes('F5 every draugr lies where it fell', enemies.every(function (e) { return w.row(e.id).isDisabled !== true && w.row(e.id).isDead; }));
+w.moveTo(BOB, ROOM, w.row(enemies[1].id).pos); w.moveTo(UNA, ROOM, w.row(enemies[1].id).pos);
+yes('F6 Bob may search one, Una may not', w.box().__thornswoodDungeonLoot.onBody(UNA, enemies[1].id) === null &&
+    w.box().__thornswoodDungeonLoot.onBody(BOB, enemies[1].id) === '');
+yes('F7 none of them stands up while he is there', R().holdsDown(enemies[1].id) === true);
+w.run(30000);
+const f8 = w.row(enemies[2].id).isDisabled !== true;
+out();
+w.run(30000);
+yes('F8 Bob out, Una still in: the dead are gone', f8 && enemies.every(function (e) { return w.row(e.id).isDisabled === true; }));
+w.moveTo(UNA, OUTSIDE, [9000, 9000, 0]);
 
 // ----------------------------------------------------------------- G --
 const until = state().until;
@@ -287,13 +305,15 @@ const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: OUTSIDE, 
 w.arrive(ADA);
 w.run(1000);
 const page = function () { return (w.row(ADA).thornswoodStaffWorld || {}).dungeons; };
-// The answer to a line, with its words: the page is sent again without them when something on it changes.
+// The answer to a line, with its words: read as it is sent, since the page is sent again without them when something on it changes.
 let answer = {};
 const told = function () { return answer; };
+const sends = w.box().mp, send = sends.set;
+sends.set = function (id, key, value) { if (key === 'thornswoodStaffWorld' && id === ADA && value && value.said) { answer = value; } return send.apply(sends, arguments); };
 function ask(who, line) {
   answer = {};
   w.say(who, line);
-  for (let i = 0; i < 6; i++) { w.run(50); const v = w.row(ADA).thornswoodStaffWorld; if (v && v.said) { answer = v; } }
+  w.run(300);
 }
 const wire = function (v) { return encodeURIComponent(JSON.stringify(v)); };
 const key = R().placeFor(ROOM).key;
@@ -309,6 +329,11 @@ yes('S2 every place has a tier and a name (' + all.length + ' places, without a 
 yes('S3 this one is open with one person inside', !!mine() && mine().active === true && mine().inside === 1 && mine().tiers.join() === '4');
 ask(ADA, '/staffworld dungeons query ' + wire(['', 20]));
 yes('S4 the next page starts at 21', page().offset === 20);
+w.box().__thornswoodDungeonEntry.refused = function () { return [{ at: w.now(), pid: 1102, who: 'Bob', place: 'Kilkreath Ruins', tier: 4, why: 'Too few.', times: 1 }]; };
+ask(ADA, '/staffworld dungeons query ' + wire(['bob', 0]));
+yes('S4b who was turned away at a door is on it, found by name', page().refused.length === 1 && page().refused[0].why === 'Too few.');
+ask(ADA, '/staffworld dungeons query ' + wire(['bleak', 0]));
+yes('S4c and by the place', page().refused.length === 0);
 ask(ADA, '/staffworld dungeons cooldown ' + wire(key));
 yes('S5 an admin starts its cooldown: it rests and its draugr are off (' + told().said + ')', told().ok && state().active === false &&
     enemies.every(function (e) { return w.row(e.id).isDisabled === true; }) && state().until > w.now());

@@ -326,12 +326,16 @@ function checkBakeryOrder() {
 */
 function checkDungeonWork() {
   const data=name=>JSON.parse(fs.readFileSync(path.join(REPO_DIR,'game','data',name),'utf8').replace(/^\uFEFF/,''));
-  const STAFF={'dungeon-work.json':data('dungeon-work.json'),'dungeon-tiers.json':data('dungeon-tiers.json'),'merchant-traders.json':data('merchant-traders.json')};
+  const STAFF={'dungeon-work.json':data('dungeon-work.json'),'dungeon-tiers.json':data('dungeon-tiers.json'),'dungeon-camps.json':data('dungeon-camps.json'),'merchant-traders.json':data('merchant-traders.json')};
   const dungeon=slice(gm,'// ==== thornswood dungeon quests ====','// ==== end thornswood dungeon quests ====');
   const actor=620,mate=621,far=622,GOLD='f:Skyrim.esm',said=[],bodies={};
   const refs=Object.keys(STAFF['merchant-traders.json'].byRef),traderId={};
   refs.forEach((ref,i)=>{traderId[ref]=npcIds[ref]=npcIds[ref]||88000+i;npcStates[npcIds[ref]]=npcStates[npcIds[ref]]||{ref};});
-  let party=[actor];
+  let party=[actor],runs=3;
+  // The outdoor camps (#9587) as dungeon-camps.ts answers for them: each one room, at the tier it runs at now.
+  const camps=STAFF['dungeon-camps.json'].camps.map(c=>{
+    const end=Object.keys(c.chests).find(ref=>c.chests[ref]==='end');
+    return {name:c.name,hold:c.hold,tiers:Object.keys(c.wants).map(Number),cells:[end.toLowerCase()],copies:{},camp:true,chest:end};});
   // Where the front door of Redoran's Retreat and its trader stand, for the map mark.
   const spots={},door=Object.keys(STAFF['dungeon-tiers.json'].places.find(p=>p.name==="Redoran's Retreat").waysIn)[0];
   npcIds[door]=95500;npcStates[95500]={ref:door};
@@ -348,6 +352,7 @@ function checkDungeonWork() {
       ctx.STAFF_DATA=STAFF;
       ctx.packCount=(id,item)=>have(id,item);
       ctx.say=(who,line)=>said.push(who+' '+line);
+      ctx.__thornswoodDungeonCamps={places:()=>camps,tier:()=>runs,roomOfActor:()=>''};
       ctx.__thornswoodDungeonLoot.TIER_PLACES=STAFF['dungeon-tiers.json'].places;
       ctx.__thornswoodMerchantTrade.questRole=id=>{const ref=refs.find(r=>traderId[r]===id);return ref?STAFF['merchant-traders.json'].byRef[ref].role:'';};
       ctx.__thornswoodWrittenQuests={has:()=>false,activeView:()=>[],finishedView:()=>[],describe:()=>[],noteHeld(){},near:who=>who===actor?party:[who]};
@@ -361,9 +366,9 @@ function checkDungeonWork() {
   yes('10510: every row of dungeon-work.json is offered and bound to its rooms',
     mine.length===STAFF['dungeon-work.json'].work.length && mine.every(r=>DQ.bound(r.id)));
   const uncovered=[];
-  STAFF['dungeon-tiers.json'].places.forEach(p=>p.tiers.filter(t=>t===3||t===4).forEach(t=>{
+  STAFF['dungeon-tiers.json'].places.concat(camps).forEach(p=>p.tiers.filter(t=>t===3||t===4).forEach(t=>{
     if(!rows.some(r=>r.delve.place===p.name&&r.delve.tier===t))uncovered.push(p.name+' at tier '+t);}));
-  yes('10510: every tier 3 and 4 dungeon has work from the guild; add a row to game/data/dungeon-work.json for: '+(uncovered.join(', ')||'none'),uncovered.length===0);
+  yes('10510: every tier 3 and 4 dungeon and outdoor camp has work from the guild; add a row to game/data/dungeon-work.json for: '+(uncovered.join(', ')||'none'),uncovered.length===0);
   const row=id=>mine.find(r=>r.id===id),show=(id,who=actor)=>svc.describe(who,traderId[row(id).merchantRef]).find(r=>r.id===id);
   const act=(verb,id,who=actor)=>svc.act(who,verb,id,null,traderId[row(id).merchantRef]);
   const kill=(id,who=actor,n=1)=>{bodies[95000]=bound[id].rooms[bound[id].rooms.length-1];for(let i=0;i<n;i++)svc.noteKill(who,95000);};
@@ -423,6 +428,11 @@ function checkDungeonWork() {
     open==='available' && show(V).state==='unavailable' && !act('take',V).ok && closed(V) && closed(W) && !quiet(W) && show(Z).canReturn && !closed(Z));
   act('abandon',W);act('abandon',Z);delete w.ctx.__thornswoodDungeonRest;
 
+  // An outdoor camp has no door to shut, so work there never waits for other work.
+  yes('10510 camps: work at one names what guards its chest, says to go to it and not into it, and has no work before it',
+    mine.filter(r=>camps.some(c=>c.name===r.delve.place)).length===14 && mine.every(r=>!camps.some(c=>c.name===r.delve.place) ||
+      / Go to /.test(r.check) && !/ Go into /.test(r.check) && !r.delve.after && !/undefined/.test(r.check)));
+
   // A party opens the end chest once.
   const P='d-ironbind-3';
   party=[actor,mate];
@@ -438,6 +448,7 @@ function checkDungeonWork() {
   let gold=0;
   mine.slice().sort((a,b)=>a.delve.tier-b.delve.tier).forEach(r=>{
     const d=r.delve,took=act('take',r.id);
+    runs=d.tier;
     if(d.kills)kill(r.id,actor,d.kills);
     if(!d.kills||d.chest)DQ.endChest(actor,bound[r.id].room);
     const paid=act('return',r.id);

@@ -47,6 +47,8 @@
                              paid. Both go, so the next start makes a fresh
                              one, as on a first deploy: one without the other
                              stops the dungeon rewards.
+    private\dungeon-claims.json how often each dungeon with a claim rule
+                             was cleared, in the world set aside (#9586).
     private\deleted-characters.json, a list of deleted characters the server
                              has not let go of yet (#2351). It names entries in
                              the registers above, so it goes aside with them
@@ -314,7 +316,7 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
            'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json',
            'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
            'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
-           'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized',
+           'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized', 'private\dungeon-claims.json',
            'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
            'private\deleted-purse-marks.json')
 # The release parts (game\gamemode.js PARTS) whose registers are all in

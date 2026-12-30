@@ -681,6 +681,16 @@ if (beat) {
   yes('and the costliest handlers: slowOne took 50 ms over 10 runs, worst 5',
       !!m && Number(m[1]) === 50 && Number(m[2]) === 5);
   yes('and how the server\'s own NPCs stand, at its end (#10742)', /; NPCs: \d+ owned, \d+ active, /.test(line) || !sandbox.__thornswoodNpcRuntime);
+  // With nobody on it is every tenth beat. After #10743 that beat
+  // threw on a variable that was gone, and the timer's catch said nothing.
+  const online = mp.get;
+  mp.get = function (id, k) { return k === 'onlinePlayers' ? [] : online.apply(mp, arguments); };
+  const had = fs.readFileSync(logFile, 'utf8').length;
+  let threw = '';
+  try { for (let i = 0; i < 10; i++) { beat.beat(); } } catch (e) { threw = String(e); }
+  mp.get = online;
+  const idle = fs.readFileSync(logFile, 'utf8').slice(had).split('\n').filter(function (l) { return / server: \d+s, 0 on, /.test(l); });
+  yes('with nobody on, ten beats write it once (' + (threw || idle.length) + ')', !threw && idle.length === 1);
   const handler = vm.runInContext("guard('answers', function (a) { return a * 2; })", sandbox);
   yes('guard still hands back what the handler returns', handler(21) === 42);
   const thrower = vm.runInContext("guard('throws', function () { throw new Error('x'); })", sandbox);

@@ -87,6 +87,8 @@ try {
   put(VERSIONS, versions(rows(old, '2026-11-15')));
   put('site/server.js', '// fixture\n');
   put('site/lib/one.js', '// fixture\n');
+  const seats = JSON.stringify({ people: 24, staffSeats: 4, dev: { people: 3 } });
+  put('records/most-online.json', seats);
   run('add', '-A');
   at('2026-11-15T12:00:00Z', 'commit', '-qm', 'Old wording');
   // The pull request: new wording, the page saying PENDING, and no rows.
@@ -128,13 +130,15 @@ try {
   const inZip = name => {
     const r = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command',
       'Add-Type -AssemblyName System.IO.Compression.FileSystem; $z=[IO.Compression.ZipFile]::OpenRead($env:TS_ZIP); ' +
-      'try { $r=[IO.StreamReader]::new($z.GetEntry($env:TS_ENTRY).Open()); [Console]::Out.Write($r.ReadToEnd()); $r.Dispose() } finally { $z.Dispose() }'],
-      { encoding: 'utf8', env: { ...process.env, TS_ZIP: zip, TS_ENTRY: name } });
+      'try { if ($z.Entries.FullName -like "public/*most-online.json") { throw "public seat record" } ' +
+      '$r=[IO.StreamReader]::new($z.GetEntry($env:TS_ENTRY).Open()); [Console]::Out.Write($r.ReadToEnd()); $r.Dispose() } finally { $z.Dispose() }'],
+      { windowsHide: true, encoding: 'utf8', env: { ...process.env, TS_ZIP: zip, TS_ENTRY: name } });
     return r.stdout || '';
   };
   yes('App-Part.ps1 -Part site puts the stamped page and rows in the zip, not the tree\'s',
     pack.status === 0 && inZip('data/site/privacy.md') === landed.stamped.privacy &&
     inZip('public/page-versions.json') === landed.stamped.versions);
+  yes('the site zip keeps the checkout seat record outside public/', inZip('data/site/most-online.json') === seats);
 
   // A later wording lands on 20 Nov: the 17 Nov page still reads back to 17 Nov.
   put(PRIVACY, page('Newer wording.'));
