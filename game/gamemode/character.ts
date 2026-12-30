@@ -2030,8 +2030,8 @@
     THE LOOK PROMPT'S ROW (#1634). The social block builds the near list
     every pass and asks these two, so the prompt offers a Master "Take on as
     apprentice" for exactly the people arrange lets them offer to, with the
-    halves it could be. masterRecord is asked once per person per pass, and
-    somebody who is a Master of nothing costs that one read and no more.
+    halves it could be. masterRecord is asked only when somebody is in
+    reach, once per person per pass even if they have no mastery (#11220).
     takeOnMark is asked for each person near a Master and answers
     [{ h: half, k: 'sister' | 'outside' | 'class' }], or null when there is none. The
     list decides only what is drawn: offerIt asks all of it again when the

@@ -476,7 +476,7 @@
       var dyeing = -1;   // asked once, and only with somebody near
       var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
-      var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
+      var teacher = null;   // #11220: read only for a visible person in reach
       var mage = null;   // asked once, and only with somebody near
       var w = {};
       for (var b = 0; b < at.length; b++) {
@@ -513,6 +513,7 @@
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
         // a: the halves this Master could take them on in (#1634).
+        if (teacher === null) { teacher = (ch && ch.masterRecord && ch.masterRecord(me.id)) || false; }
         var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
         // ts: the spells you could teach them (#10541).
