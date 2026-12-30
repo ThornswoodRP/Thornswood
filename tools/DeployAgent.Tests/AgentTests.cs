@@ -764,6 +764,60 @@ public sealed partial class AgentTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    public async Task FailedRollbackNamesTheReleaseAndHowThatServerRecovers(bool main, bool swap, bool longTag)
+    {
+        Agent a;
+        FakeGitHub gh;
+        FakeServer s;
+        if (main) (a, gh, s, _) = MakeMain();
+        else (a, gh, s, _, _) = Make();
+        var tag = longTag ? "build-" + new string('x', 80) : "build-1.3.389";
+        if (swap)
+        {
+            var (oldFiles, oldRec) = Build(ForkA);
+            Install(s, oldFiles, oldRec);
+            var (newFiles, newRec) = Build(ForkB);
+            PinRelease(gh, tag, "// new gamemode\n", newFiles, newRec);
+            ((FakeControl)made!.Control).OnStart = () => throw new ControlException("the task is refused");
+        }
+        else
+        {
+            s.WriteGamemode("BROKEN old gamemode\n");
+            GamemodeRelease(gh, tag, "BROKEN new gamemode\n");
+        }
+        var id = main ? Promoted(gh, tag, 55) : gh.AddDeployment("Dev", Commit, $"{{\"release\":\"{tag}\"}}");
+        await a.Pass(main ? "main" : "dev", default);
+        HasStates(gh, s, id, "in_progress,error");
+        var status = (string)gh.Last(id)!["description"]!;
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
+        Assert.Contains(swap ? "the previous server build is back and does not answer either" : "the old gamemode did not take either", log);
+        Assert.Contains("ERROR: " + status, log);
+        Assert.Contains(tag, log);
+        Assert.Contains(longTag ? "tag in log" : tag, status);
+        Assert.Contains(main ? "Main" : "Dev", status);
+        Assert.Contains(swap ? "server build rollback failed" : "gamemode rollback failed", status);
+        Assert.Equal(!main, Noted(s));
+        if (main)
+        {
+            Assert.Contains("promote-main.yml", status);
+            Assert.Contains("last successful Main tag", status);
+            Assert.Contains("Patrick's approval", status);
+            Assert.DoesNotContain("Dev", status, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("-PutBack", log);
+        }
+        else
+        {
+            Assert.Contains("agent retries", status);
+            Assert.DoesNotContain("promote-main.yml", status);
+        }
+    }
+
+    [Theory]
     [InlineData("nobody", "nobody approved run 55")]
     [InlineData("rejected", "EvilPatrick06 rejected run 55")]
     [InlineData("devfailed", "dev has not run build-1")]
