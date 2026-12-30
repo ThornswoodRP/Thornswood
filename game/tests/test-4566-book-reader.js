@@ -10,8 +10,8 @@ const source = gm.buildParts(null, ['written-book-reader.ts']);
 assert.ok(gm.order(gm.SOURCE).includes('written-book-reader.ts'));
 const handler = () => { throw new Error('unexpected server call'); };
 let sourceBody, property;
-const mp = {
-  _twReadWrittenBook: handler,
+const standInEngine = require('../../tests/stand-in-engine');
+const mp = standInEngine({
   makeEventSource(name, code) {
     assert.equal(name, '_twReadWrittenBook');
     sourceBody = code;
@@ -20,7 +20,8 @@ const mp = {
     assert.equal(name, 'thornswoodWrittenBookRead');
     property = definition;
   }
-};
+});
+mp._twReadWrittenBook = handler;
 vm.runInNewContext(helper + '\n' + source, {mp});
 assert.equal(mp._twReadWrittenBook, handler);
 assert.equal(property.isSession, true);
