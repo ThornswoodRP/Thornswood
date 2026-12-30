@@ -34,7 +34,8 @@ namespace Thornswood
         public static string Beside(string file) => null;
         public static string HeldSessions() => "";
         public static void NoteLookedAt(string csv) { }
-        public static void Remember(string file, string id) { }
+        public static readonly Dictionary<string, string> Remembered = new();
+        public static void Remember(string file, string id) => Remembered.Add(id, file);
     }
     public class Config { }
     public class Issue
@@ -145,6 +146,9 @@ namespace Thornswood
                 Link("123456", "old");
                 string first = Start("first");
                 var sendFirst = Discord.CaptureSessionLogs(first);
+                Yes("the original crash belongs to the first game before any send",
+                    Http.Bodies.Count == 0 && CrashDump.Remembered.TryGetValue(first, out var crash)
+                    && crash == Path.Combine(Files.SkseLogDir, "crash-synthetic.log"));
                 string second = Start("second");
                 string keep = File.ReadAllText(marker);
                 Yes("Play can start another game before any HTTP request", sendFirst != null && Http.Bodies.Count == 0);
@@ -177,6 +181,7 @@ namespace Thornswood
                 Yes("the interrupted upload keeps its own crash after restart", Original(names[1], "second"));
                 Yes("only the two receipts clear, leaving the running marker", Http.Bodies.Count == 2
                     && Reports().Length == 0 && File.ReadAllText(marker) == keep);
+                Yes("a retry never binds a later crash to either old session", CrashDump.Remembered.Count == 0);
                 Discord.ResumePendingSession();
                 Yes("a reopened launcher adopts the running session", Discord.SessionId == third);
             }
