@@ -69,6 +69,15 @@ namespace Thornswood
         public string ModName;
         public string Url;
 
+        // A hit in the cache did not put the file there. Only the three
+        // download paths that actually publish a file can claim it (#11035).
+        internal Action<ModlistArchive> Acquired;
+        internal void Publish(string got, string to)
+        {
+            File.Move(got, to, true);
+            Acquired?.Invoke(this);
+        }
+
         public string Say()
         {
             if (Kind == "nexus") return (string.IsNullOrEmpty(ModName) ? Name : ModName) + " (mod " + ModId + ", file " + FileId + ")";
@@ -99,6 +108,7 @@ namespace Thornswood
         public string Name;
         public string Version;
         public string GameType;
+        internal ModlistUninstall.Receipt Receipt;
         public readonly List<ModlistArchive> Archives = new List<ModlistArchive>();
         public readonly List<ModlistFile> Files = new List<ModlistFile>();
         readonly Dictionary<string, byte[]> data = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -542,6 +552,7 @@ namespace Thornswood
                             if (made.LongLength != f.Size || XxHash64.OfBytes(made) != f.Hash) throw new ModlistStop("The patch for " + f.To + " does not make the file the modlist names.");
                             Put(dest, delegate (string part) { File.WriteAllBytes(part, made); }, beforeChange);
                         }
+                        m.Receipt?.Wrote(f.To, f.Size, f.Hash);
                         written++;
                     }
                     if (say != null) say(a.Say() + ": " + todo.Count + " files");
@@ -559,6 +570,7 @@ namespace Thornswood
                 if (File.Exists(dest) && File.ReadAllBytes(dest).AsSpan().SequenceEqual(b)) continue;
                 if (f.Kind == "InlineFile" && Changed(dest, f, wrote)) { kept.Add(f.To); continue; }
                 Put(dest, delegate (string part) { File.WriteAllBytes(part, b); }, beforeChange);
+                m.Receipt?.Wrote(f.To, b.LongLength, XxHash64.OfBytes(b));
                 written++;
             }
             ModlistStop.Check(stop);

@@ -216,7 +216,7 @@ namespace Thornswood
                 catch (Exception ex) { throw new ModlistStop(a.Say() + " could not be downloaded: " + Failure.Why("ModlistFetch.ByAddress, download " + a.Name, ex, got) + "."); }
                 if (new FileInfo(got).Length != a.Size || XxHash64.OfFile(got) != a.Hash)
                     throw new ModlistStop(a.Say() + " arrived, and is not the file the modlist names, so it was not kept.");
-                File.Move(got, to, true);
+                a.Publish(got, to);
             }
             finally { if (File.Exists(got)) File.Delete(got); }
         }
@@ -328,7 +328,7 @@ namespace Thornswood
                 if (File.Exists(got)) File.Delete(got);
                 if (move) File.Move(from, got);
                 else if (!(OperatingSystem.IsWindows() && CreateHardLink(got, from, IntPtr.Zero))) File.Copy(from, got);
-                File.Move(got, to, true);
+                a.Publish(got, to);
             }
             catch (Exception ex) { throw new ModlistStop(a.Say() + " is on this PC at " + from + ", and could not be taken into " + downloads + ": " + Failure.Why("ModlistFetch.Take, " + a.Name, ex, to) + "."); }
             finally { if (File.Exists(got)) File.Delete(got); }

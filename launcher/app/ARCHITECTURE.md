@@ -977,8 +977,13 @@ uses the list deposited before the first download by ModlistSetup.FromRelease.
 During an update the previous list stays beside its deployment record until
 the new archives are ready. Stopping a download leaves the installed revision
 identifiable. The new list takes its place as the old record is set aside,
-before any mod files change.
-It verifies each file under Mods while holding the file and its parent
+before any mod files change. On Windows, signed installs keep one compressed
+receipt in `Mods/thornswood-install.dat`, protected for the Windows user
+and install path. It records completed file writes and downloads across
+revisions, including work finished before Stop. Cache hits add nothing.
+An older deployment can identify the mod files it installed but cannot
+vouch for its downloads. An edited or unreadable receipt stops removal.
+The launcher verifies each file under Mods while holding the file and its parent
 folders open, preserving edits and Vortex's other hard links. This happens
 in the launcher, including on a direct Velopack uninstall. The handover
 script always skips Mods (#11035).

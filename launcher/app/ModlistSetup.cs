@@ -37,7 +37,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text;
 
 namespace Thornswood
@@ -72,11 +71,32 @@ namespace Thornswood
         public static int Run(string modlist, string mods, string tools, string game, Steps s)
             => Install(modlist, mods, tools, game, s, null);
 
-        static int Install(string modlist, string mods, string tools, string game, Steps s, string publishTo)
+        static int Install(string modlist, string mods, string tools, string game, Steps s, string publishTo, string signed = null)
         {
             Action<string> say = s.Say ?? (_ => { });
             ModlistStop.Check(s.Stop);
-            CollectionModlist m = CollectionModlist.Read(modlist);
+            CollectionModlist m;
+            string digest;
+            using (var input = File.OpenRead(modlist))
+            {
+                digest = VeloRecord.Sha256(input);
+                if (signed != null && !string.Equals(signed, digest, StringComparison.OrdinalIgnoreCase))
+                    throw new ModlistStop("The modlist changed after it was verified.");
+                m = CollectionModlist.Read(modlist);
+            }
+            // Only a list from FromRelease may record files for uninstall.
+            // Save on Stop and failure as well as success, before the next
+            // run can replace a list. A cache hit never calls Acquired.
+            using var receipt = signed != null && OperatingSystem.IsWindows()
+                ? new ModlistUninstall.Receipt(mods) : null;
+            if (receipt != null)
+            {
+                if (!ModlistUninstall.Valid(m)) throw new ModlistStop("This is not a Thornswood modlist.");
+                receipt.Begin(mods, publishTo, digest);
+                m.Receipt = receipt;
+                foreach (var archive in m.Archives)
+                    archive.Acquired = a => receipt.Wrote(Path.Combine("downloads", a.Name), a.Size, a.Hash);
+            }
             string downloads = Path.Combine(mods, "downloads");
             string sevenZip = SevenZip.Ensure(tools, say, s.Stop);
 
@@ -122,7 +142,7 @@ namespace Thornswood
             // which says which settings files the person has changed since
             // (Wrote), a run cut short and pressed again included.
             ModlistStop.Check(s.Stop);
-            List<string> record = Deployment(m, Sha256Of(modlist));
+            List<string> record = Deployment(m, digest);
             string recordFile = Path.Combine(mods, OwnGame.ModsRecordName);
             string lastFile = Path.Combine(mods, LastRecordName);
             bool same = File.Exists(recordFile) && File.ReadAllLines(recordFile).SequenceEqual(record);
@@ -149,6 +169,7 @@ namespace Thornswood
                     if (setAside) File.Move(lastFile, recordFile);
                     throw;
                 }
+                receipt?.Published(digest);
                 started = true;
             }
 
@@ -279,6 +300,9 @@ namespace Thornswood
             VeloRecord.Manifest m = VeloRecord.Get(on, out said);
             ModlistStop.Check(s.Stop);
             string mods = OwnGame.ModsFolder;
+            using var folders = new ModlistUninstall.Folders();
+            if (OperatingSystem.IsWindows() && !folders.Hold(Path.Combine(mods, "downloads"), create: true))
+                throw new ModlistStop("The mods and downloads folders must be regular folders.");
             string list = Path.Combine(mods, ModlistName);
             // A first install needs its list even if it stops while downloading.
             // Keep an existing list even when a previous run ended between
@@ -290,16 +314,10 @@ namespace Thornswood
                 VeloRecord.Modlist(m, file);
                 if (s.Say != null) s.Say("The modlist of " + m.Tag + ", collection revision " + m.CollectionRevision + ", held to its signed record");
                 string tools = Path.Combine(mods, "tools");
-                return stage ? Install(file, mods, tools, Paths.SteamCopy, s, list)
-                             : Run(file, mods, tools, Paths.SteamCopy, s);
+                return Install(file, mods, tools, Paths.SteamCopy, s, stage ? list : null,
+                    m.File("modlist", ModlistName).Sha256);
             }
             finally { if (stage && File.Exists(file)) File.Delete(file); }
-        }
-
-        static string Sha256Of(string file)
-        {
-            using (var fs = File.OpenRead(file))
-                return Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
         }
     }
 }

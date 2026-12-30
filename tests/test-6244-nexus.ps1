@@ -873,6 +873,38 @@ try {
                         [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes((Join-Path $vortexR 'A renamed.zip')), [byte[]]$zipA)) $why
                 }
             }
+            $scratch = Join-Path $T 'release-borrowed'
+            $rootField.SetValue($null, [string]$scratch)
+            $mods = Join-Path $scratch 'Mods'
+            $cached = Join-Path $mods 'downloads/A-501-1-0.zip'
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $cached))
+            [IO.File]::WriteAllBytes($cached, $zipA)
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            $receipt = Join-Path $mods 'thornswood-install.dat'
+            $proof = [IO.File]::ReadAllBytes($receipt)
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            Yes 'M15 checking an unchanged release keeps the same receipt' (
+                [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($receipt), $proof))
+            $active = Join-Path $mods 'collection-modlist.wabbajack'
+            $last = Join-Path $mods 'thornswood-deployment-last.txt'
+            [IO.File]::Move((Join-Path $mods 'thornswood-deployment.txt'), $last)
+            $original = [IO.File]::ReadAllBytes($active)
+            [IO.File]::Copy((Join-Path $T '65432.wabbajack'), $active, $true)
+            $incoming = Join-Path $mods 'mods/B/B.esp'
+            [IO.File]::WriteAllBytes($incoming, $espB)
+            Remove-Revision
+            Yes 'M16 a replacement list with no active record grants no ownership' (
+                -not $ours.Invoke($null, @()) -and [IO.File]::Exists($incoming) -and [IO.File]::Exists($active))
+            [IO.File]::WriteAllBytes($active, $original)
+            [IO.File]::WriteAllText($receipt, 'partial')
+            Remove-Revision
+            Yes 'M17 interrupted proof cannot authorize a removal' (
+                [IO.File]::Exists($active) -and [IO.File]::Exists((Join-Path $mods 'mods/B/A.esp')))
+            [IO.File]::WriteAllBytes($receipt, $proof)
+            Remove-Revision
+            Yes 'M18 even an exact cache hit stays when uninstall removes the files this install actually wrote' (
+                [IO.File]::Exists($cached) -and [IO.File]::Exists($incoming) -and -not [IO.File]::Exists($active) -and
+                -not [IO.File]::Exists($receipt) -and -not [IO.File]::Exists((Join-Path $mods 'mods/B/A.esp')))
         }
 
         # A process ended after setting the record aside but before replacing the list.
