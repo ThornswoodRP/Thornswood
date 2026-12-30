@@ -60,11 +60,11 @@ expiry. It checks staff restraints against the profile on the signed pass.
 Only that profile can enter. A pass issued just to keep an existing game
 running through an update cannot start another game.
 
-A bad answer returns the player to character selection. If no answer
-arrives within three minutes, the server refuses that connection too.
-The player never enters the world while waiting. The command relay
-still checks the session and the one-game limit for each Discord
-account. A rehearsal with `thornswoodRequirePass` explicitly set to
+A bad answer returns you to character selection. If no answer arrives
+within three minutes, the server refuses that connection too. You stay
+out of the world while waiting. The command relay still checks the
+session and the one-game limit for each Discord account. A rehearsal
+with `thornswoodRequirePass` explicitly set to
 `false` skips the challenge requirement. Leave it on for both servers.
 
 The door separately checks `private\allowed.json`, refreshed from the
