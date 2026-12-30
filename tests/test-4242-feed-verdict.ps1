@@ -60,7 +60,16 @@ function Send-FeedStore($channel, $dir, $files) {
             $log = (& pwsh @argv 2>&1 | Out-String)
             $rc = $LASTEXITCODE
             $calls = (Get-Content -LiteralPath $trace -Raw).Trim()
-            $claim = $log -match 'picks (this|it) up|site serves it now|Downloads page links it within'
+            $claim = $log.Contains('Sent version.json to the Main feed.')
+            $notice = if ($name -eq 'Set-Server') {
+                'Other launchers keep their settings. New installers use scripts/vps/vps.json and launcher/setup-channels.json.'
+            } else {
+                'Downloads uses the collection and revision deployed on Main. This command leaves that link unchanged.'
+            }
+            if ($case -in @('no-push', 'published', 'same', 'send-failure', 'no-receipt')) {
+                Yes "$name $case distinguishes the feed from deployed settings" (
+                    $log.Contains($notice) -and $log -notmatch 'picks (this|it) up|site serves it now|Downloads page links|Downloads page still|Everyone else')
+            }
             $cfgAfter = [IO.File]::ReadAllText($cfg); $feedAfter = [IO.File]::ReadAllText($feed)
             if ($case -in @('0','65536','1.5','no','-1','999999999999','read-failure','bad-json','bad-shape')) {
                 $expectedCalls = if ($case -in @('read-failure','bad-json','bad-shape')) { 'receive' } else { '' }
@@ -69,7 +78,7 @@ function Send-FeedStore($channel, $dir, $files) {
             }
             $updated = ($cfgAfter | ConvertFrom-Json).$field -ceq $expected -and ($feedAfter | ConvertFrom-Json).$field -ceq $expected
             switch ($case) {
-                'no-push' { Yes "$name no-push stages locally without a public claim" ($rc -eq 0 -and $calls -eq 'receive' -and $updated -and !$claim -and $log -match 'Not pushed') }
+                'no-push' { Yes "$name no-push stages locally without a public claim" ($rc -eq 0 -and $calls -eq 'receive' -and $updated -and !$claim -and $log.Contains('Not pushed, as asked. Both files changed locally.')) }
                 'send-failure' { Yes "$name publish refusal leaves a local edit only" ($rc -eq 1 -and $updated -and !$claim -and $log -match 'offline publisher refused') }
                 'no-receipt' { Yes "$name missing publish receipt fails" ($rc -eq 1 -and !$claim) }
                 'same' { Yes "$name already published reports no new publish" ($rc -eq 0 -and $updated -and !$claim -and $log -match 'already') }

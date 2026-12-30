@@ -67,7 +67,7 @@ function Receive-FeedStore([string]`$Channel, [string]`$Dir) {
 function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Add-Content -LiteralPath `$script:StubLog -Value ("send|`$Channel|`$Dir|" + (`$Files -join ','))
     # The receipt the real Send-FeedStore gives (Feed-Store.ps1): the setter
-    # says the site serves it only when Sent names it (#4242).
+    # confirms the feed write only when Sent names it (#4242).
     return @{ Sent = @(`$Files); Same = @() }
 }
 "@
@@ -88,7 +88,8 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  version.json gains collectionUrl and keeps its packs' ($v.collectionUrl -eq $Url -and @($v.packs)[0].id -eq 'p1' -and $v.launcherVersion -eq '1.2.1')
     Yes '  with no byte order mark' (-not (Bom (Join-Path $Rel 'version.json')))
     Yes '  nothing received or sent' ((Logged).Count -eq 0)
-    Yes '  and it says it was not pushed, and that the Downloads page still links the old one' ($r.Out -match 'Not pushed, as asked\. Until it is, the Downloads page still links the old one\.')
+    $downloads = 'Downloads uses the collection and revision deployed on Main. This command leaves that link unchanged.'
+    Yes '  the local edit leaves Downloads on the deployed collection' ($r.Out.Contains('Not pushed, as asked. Both files changed locally.') -and $r.Out.Contains($downloads))
     # #4505: no launcher reads the feed (#5608), so it never says one picks it up.
     Yes '  other installed launchers keep their own address' ($r.Out -match 'Other launchers' -and $r.Out -match 'installed ones: unchanged, each keeps the address in its own config\.json')
     $installerNotice = 'New installers use CollectionUrl from launcher/setup-channels.json. This command leaves it unchanged.'
@@ -110,13 +111,13 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  then sends only version.json for main' ($sent.Count -eq 2 -and $sent[1] -eq "send|main|$Store|version.json")
     Yes '  with the quotes around a pasted address taken off, and the old address replaced' ((J (Join-Path $Store 'version.json')).collectionUrl -eq $Url)
     Yes '  and the folder given to -ReleaseDir untouched' ($null -eq (J (Join-Path $Rel 'version.json')).PSObject.Properties['collectionUrl'])
-    Yes '  it says the Downloads page links it, at the old collection''s revision until a release is made with this one (#4505)' ($r.Out -match 'sent; the Downloads page links it within a minute' -and $r.Out.Contains('which is still https://old''s until a release is made with this one.'))
+    Yes '  the receipt confirms the feed only, and Downloads stays on Main' ($r.Out.Contains('Sent version.json to the Main feed.') -and $r.Out.Contains($downloads) -and $r.Out -notmatch 'within a minute|until a release is made')
     Yes '  sending the main feed leaves the installer source alone and says so' ($r.Out.Contains($installerNotice) -and [IO.File]::ReadAllText($settings) -ceq $installerSource)
     Yes '  and that installed launchers keep their own' ($r.Out -match 'installed ones: unchanged, each keeps the address in its own config\.json')
     Reset
     W (Join-Path $Store 'version.json') ('{"launcherVersion":"1.2.1","packs":[],"news":[],"collectionUrl":"' + $Url + '"}')
     $r = Run @('-Url', $Url)
-    Yes 'the same address again says nothing about an old revision' ($r.Code -eq 0 -and $r.Out -notmatch 'until a release is made')
+    Yes 'repeating the address never promises a different revision' ($r.Code -eq 0 -and $r.Out.Contains($downloads) -and $r.Out -notmatch 'until a release is made')
 
     # 4. Receiving fails: nothing changed on either side, and it says so (#4242:
     #    until then this machine's config.json was written first).
@@ -139,7 +140,7 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     $readers = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'launcher\app') -Filter '*.cs' | Where-Object { [IO.File]::ReadAllText($_.FullName) -cmatch 'collectionUrl' })
     Yes '  and no launcher code reads the feed''s collectionUrl' ($readers.Count -eq 0)
     # #7876: the installer builds its config from the versioned settings.
-    # Publishing the Downloads link does not update the installer or other launchers.
+    # Publishing the feed changes neither Downloads nor the installer.
     $setup = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\release\Build-SetupFiles.ps1'))
     Yes '  setup takes CollectionUrl from launcher/setup-channels.json, independent of the feed' (
         $setup.Contains('launcher/setup-channels.json') -and $setup.Contains("'CollectionUrl'") -and
