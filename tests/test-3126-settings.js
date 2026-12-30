@@ -398,6 +398,9 @@ attempt('A', function () {
 
   // Screen.
   p.press('tab', 'screen');
+  s.setState({ fov: { value: 65, min: 60, max: 140, def: 65 } });
+  yes('A14 the reset position says Default instead of reporting a guessed angle',
+      /data-set="Fov"[^>]*value="65"><span class="much">Default<\/span>/.test(p.html()));
   s.setState({ fov: { value: 90, min: 60, max: 140, def: 65 }, needsBars: false, ownName: false, partyStrip: true, textSize: 130 });
   const screen = p.html();
   yes('A14 the screen page shows the field of view the front said, 90', /data-set="Fov"[^>]*min="60" max="140"[^>]*value="90"/.test(screen));
@@ -698,45 +701,94 @@ attempt('C', function () {
       /PTT_KEY = grab\('PushToTalk', 47\);/.test(voice) && /MODE_KEY = grab\('VoiceModeKey', 48\);/.test(voice) && /LOCK_KEY = grab\('VoiceLockKey', 24\);/.test(voice));
   yes('C5 and both ask the front which key a second one stands for', /T\.mainKey\(e\.code\)/.test(emotes) && /front\.mainKey\(e\.code\)/.test(voice));
 
-  // The field of view, applied the moment it changes.
-  const fv = ['function fovOf(text) {', 'function setFov(v) {', 'function applyFov() {', 'function fovChanged(text) {']
-    .map(function (f) { return liftFrom(front, f, '  '); });
-  yes('C6 the field of view pieces are in the front', fv.every(Boolean));
-  if (fv.every(Boolean)) {
-    const cam = [];
-    const said = [];
-    const makeFov = new Function('sp', 'say', 'log', "'use strict';\nconst FOV_MIN = 60, FOV_MAX = 140, FOV_DEFAULT = 65;\nlet wantedFov = 0;\nlet fovOverrideApplied = false;\n" +
-      fv.join('\n') + '\nreturn { changed: fovChanged, apply: applyFov, wanted: function () { return wantedFov; } };');
-    const fov = makeFov({ setCameraFOV(a, b) { cam.push(a + '/' + b); } },
-      function (t) { said.push(t); }, function () { });
-    const rejected = makeFov({ setCameraFOV() { throw new Error('camera unavailable'); } },
-      function (t) { said.push(t); }, function () { });
-    const missing = makeFov({}, function (t) { said.push(t); }, function () { });
-    yes('C6 absent or throwing native reports failure and keeps the preference',
-        rejected.changed('Fov = 90\n') === false && rejected.wanted() === 90 &&
-        missing.changed('Fov = 90\n') === false && missing.wanted() === 90 &&
-        !said.some(function (t) { return t.includes('field of view set to'); }));
-    fov.changed('Fov = 90\n');
-    yes('C6 set on Settings, the camera has it at once', cam.join() === '90/90' && fov.wanted() === 90);
-    fov.changed('');
-    yes('C6 put back to Skyrim\'s own, the camera is set to 65 once and then left alone', cam.join() === '90/90,65/65' && fov.wanted() === 0);
-    fov.changed('');
-    yes('C6 and not again', cam.length === 2);
-    const retried = [];
-    let cameraReady = true;
-    const recovering = makeFov({ setCameraFOV(a) {
-      if (!cameraReady) { throw new Error('camera unavailable'); }
-      retried.push(a);
-    } }, function () { }, function () { });
-    recovering.changed('Fov = 90\n');
-    cameraReady = false;
-    const reset = recovering.changed('');
-    cameraReady = true;
-    recovering.apply();
-    recovering.apply();
-    yes('C6 a failed restore retries through the existing camera hook and only applies once',
-        reset === false && retried.join() === '90,65');
+  // Run the whole camera block. Saving a key must not touch the camera.
+  const fovBlock = between(front, '  const FOV_INI = ', '\n  /*\n    HOW FAR PEOPLE AND NPCS ARE DRAWN');
+  function cameraFixture(text, available = true) {
+    const on = {}, once = {}, writes = [], messages = [];
+    let time = 30000, ready = true;
+    const sp = {
+      on(name, fn) { on[name] = fn; },
+      once(name, fn) { once[name] = fn; },
+      setCameraFOV(v) { writes.push(v); if (!ready) throw new Error('no camera'); },
+      setCameraFOVPreference(v) { writes.push(v); if (!ready) throw new Error('no camera'); }
+    };
+    if (!available) delete sp.setCameraFOVPreference;
+    const hooks = new Function('sp', 'guard', 'readText', 'say', 'log', 'Date',
+      "'use strict';\n" + fovBlock + '\nreturn { changed: fovChanged, wanted: () => wantedFov };')(
+      sp, (_, fn) => fn, () => text, t => messages.push(t), () => {}, { now: () => time });
+    return { writes, messages, changed: hooks.changed, wanted: hooks.wanted, ready(value) { ready = value; },
+      emit(name) {
+        time += 1500;
+        const first = once[name];
+        delete once[name];
+        if (first) first({});
+        if (on[name]) on[name]({});
+      } };
   }
+  const startup = cameraFixture('Fov = 94\n');
+  startup.emit('update');
+  yes('C6 startup applies the saved angle once', startup.writes.join() === '94');
+  for (let k = 0; k < 6; k++) startup.emit('update');
+  startup.emit('cameraStateChanged');
+  startup.emit('menuClose');
+  startup.emit('loadGame');
+  yes('C6 an installed preference costs no timer, menu, state or load rewrites', startup.writes.length === 1);
+  const beforeSave = startup.writes.length;
+  startup.changed('Fov = 94\nChatFade = 30\n');
+  yes('C6 an unrelated save makes no camera call or announcement',
+      startup.writes.length === beforeSave && startup.messages.length === 0);
+  const noAngle = cameraFixture('Fov = \r\n99\r\n');
+  const decimal = cameraFixture('\uFEFFfov = 91.5 ; own choice\r\n');
+  noAngle.emit('update');
+  decimal.emit('update');
+  yes('C6 a setting stays on its own line, accepts a fraction and ignores an INI comment',
+      !noAngle.writes.length && decimal.writes.join() === '91.5');
+  const mixed = cameraFixture('');
+  mixed.emit('update');
+  const writer = writerRig('FOV = 90\r\n', {});
+  writer.set('Fov', 100);
+  mixed.changed(writer.file);
+  mixed.changed('fov = 102\n');
+  yes('C6 the camera reads the spelling preserved by the settings writer', mixed.writes.join() === '100,102');
+  mixed.changed('Fov = 65\n');
+  mixed.changed('');
+  yes('C6 reset releases the preference once, leaving the configured defaults to the game',
+      mixed.writes.length === 3 && mixed.writes[2] === null);
+
+  const absentCamera = cameraFixture('', false);
+  const rejected = cameraFixture('');
+  rejected.ready(false);
+  yes('C6 a missing or throwing native keeps the requested angle without announcing it',
+      absentCamera.changed('Fov = 90\n') === false && absentCamera.wanted() === 90 &&
+      rejected.changed('Fov = 90\n') === false && rejected.wanted() === 90 &&
+      !absentCamera.messages.length && !rejected.messages.length);
+  rejected.ready(true);
+  rejected.emit('loadGame');
+  rejected.emit('loadGame');
+  yes('C6 an unavailable camera is retried at load until it accepts the preference',
+      rejected.writes.join() === '90,90');
+  const camera = cameraFixture('');
+  camera.emit('update');
+  camera.changed('Fov = -1\n');
+  camera.changed('Fov = 141\n');
+  camera.changed('Fov = NaN\n');
+  camera.changed('Fov = 65\n');
+  yes('C6 absent, invalid and default settings at rest leave the camera alone',
+      !camera.writes.length && !camera.messages.length);
+  yes('C6 settings apply immediately at the two ends of the slider',
+      camera.changed('Fov = 60\n') && camera.changed('Fov = 140\n') &&
+      camera.writes.join() === '60,140' && camera.messages.length === 2);
+  camera.ready(false);
+  const tried = camera.changed('Fov = 110\n');
+  const reset = camera.changed('');
+  camera.ready(true);
+  camera.emit('update');
+  camera.emit('loadGame');
+  camera.emit('loadGame');
+  camera.changed('');
+  yes('C6 reset after a failed edit releases the last good preference and retries only a failed release',
+      tried === false && reset === false && camera.messages.length === 2 && camera.wanted() === 0 &&
+      JSON.stringify(camera.writes) === '[60,140,110,null,null]');
   yes('C7 the look and the page are two of the overlays, the look first',
       /const OVERLAYS = \['thornswood-theme\.js',[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front));
   yes('C7 opened and closed on its own move the settings claim, ready, opened and up hand it the state, and set, use, many and reset go to their writers',

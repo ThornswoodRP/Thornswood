@@ -1776,6 +1776,14 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     return Array.isArray(value) && value.length === 3 && value.every(v => number(v) !== null) ? value.slice() : null;
   }
   function flag(read) { const value = safe(read); return typeof value === 'boolean' ? value : null; }
+  function fieldOfView() {
+    const raw = sp.getCameraFOV();
+    if (!raw) { return null; }
+    const { world, firstPerson, defaultWorld, defaultFirstPerson } = raw;
+    if (![world, firstPerson, defaultWorld, defaultFirstPerson].every(v =>
+        Number.isFinite(v) && v > 0 && v < 180)) { return null; }
+    return { world, firstPerson, defaultWorld, defaultFirstPerson };
+  }
   function sample() {
     const pc = safe(() => sp.Game.getPlayer());
     const actorXYZ = point(safe(() => [pc.getPositionX(), pc.getPositionY(), pc.getPositionZ()]));
@@ -1799,6 +1807,7 @@ if (steps.some(s => s && s.cameraTrace === true)) {
       targetLocationMatches: targetLocationMatches,
       actorTargetZ: actorXYZ && targetXYZ && targetLocationMatches ? actorXYZ[2] - targetXYZ[2] : null,
       cameraState: Number.isInteger(camera) && camera >= 0 && camera <= 15 ? camera : null,
+      fov: safe(fieldOfView),
       // The pinned public API has no camera world-position getter. Mode and
       // actor height cannot be substituted for actual camera displacement.
       cameraWorldAvailable: false, cameraWorldXYZ: null, cameraActorDistance: null,
@@ -1890,6 +1899,7 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     }
     active.pending = active.pending.filter(w => !w.done);
     if (value.cameraState !== active.last.cameraState) { record('state', value); }
+    else if (JSON.stringify(value.fov) !== JSON.stringify(active.last.fov)) { record('fov', value); }
     active.last = value;
   });
 }

@@ -305,6 +305,19 @@ contents from the native diagnostic. Missing APIs or target data are `null`.
 `actorTargetZ` is reported only when the target location matches the actual
 world/cell; an old target is not a current walking destination. Read its age.
 
+For #4642, `sample.fov` records the current `world` and `firstPerson` angles
+and the two Display settings, `defaultWorld` and `defaultFirstPerson`, in
+degrees. A missing or invalid read gives `null`. A change between samples
+gets a `fov` line even if the camera mode stays the same. Ordinary samples
+are 250 ms apart, so they can miss a shorter change.
+
+With the slider at Default, record both original settings. Choose 90, then
+check both views after a door, a menu, the map, a horse ride and a load.
+Use separate timed waits if needed. Both defaults should stay at 90 through
+the transitions. A temporary zoom can change a live angle. Check the view
+after the zoom ends. Returning to Default should restore each original
+setting, even if they differed.
+
 A game mouse-wheel down records the preceding update sample, then the next
 update and a sample at least 250ms later. `beforeSampleAgeMs` makes the timing
 explicit: the first sample is not a synchronous pre-native-input measurement.
