@@ -44,7 +44,7 @@ $history = "# $name.yml, which waits on this workflow's workflow_run, never ran"
 # The files git tracks, and not a walk of the checkout (#11163): a walk went
 # into temp, where harnesses running beside this one make and remove scratch,
 # and a file that went between the walk and the read stopped a Dev release.
-. (Join-Path $Here 'Tracked-Paths.ps1')
+. (Join-Path $Repo 'tests/Tracked-Paths.ps1')
 $tracked = @(Get-TrackedPaths $Repo)
 $text = @('.ps1', '.psm1', '.psd1', '.js', '.mjs', '.cjs', '.ts', '.cs', '.py', '.md', '.yml', '.yaml', '.json', '.txt', '.csv', '.html', '.css', '.toml', '.xml')
 $self = [IO.Path]::GetFullPath($MyInvocation.MyCommand.Path)
