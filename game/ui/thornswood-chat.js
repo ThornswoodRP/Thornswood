@@ -694,20 +694,21 @@
   */
   var PING_EVERY = 25000, SILENT_AFTER = 70000;
   setInterval(function () {
-    if (!ws || ws.readyState !== 1) return;
-    // Only a welcome admits this socket. Until then a stray message
-    // cannot extend the join deadline, and no ping is sent (#6494).
-    var since = joined ? ws.heartbeat.heard : ws.heartbeat.opened;
+    if (!ws || (ws.readyState !== 0 && ws.readyState !== 1)) return;
+    // The upgrade can stall before onopen (#11243). Once open, only
+    // welcome ends the separate wait for admission (#6494).
+    var opening = ws.readyState === 0;
+    var since = opening ? ws.heartbeat.started : joined ? ws.heartbeat.heard : ws.heartbeat.opened;
     if (heartbeatNow() - since > SILENT_AFTER) {
       var dead = ws;
-      heartbeatSummary(dead, joined ? 'silent' : 'no_welcome');
+      heartbeatSummary(dead, opening ? 'open_timeout' : joined ? 'silent' : 'no_welcome');
       ws = null;
       dead.onopen = dead.onclose = dead.onerror = dead.onmessage = null;
       try { dead.close(); } catch (e) { }
       lost();
       return;
     }
-    if (!joined) return;
+    if (opening || !joined) return;
     try { sendFrame(ws, { t: 'ping' }); ws.heartbeat.pingTx++; } catch (e) { }
   }, PING_EVERY);
 
