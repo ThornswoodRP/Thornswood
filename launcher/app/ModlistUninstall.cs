@@ -74,7 +74,11 @@ namespace Thornswood
                 scope = Encoding.UTF8.GetBytes("Thornswood install 1\n" + Path.GetFullPath(mods).ToUpperInvariant());
                 FileAttributes attributes;
                 try { attributes = File.GetAttributes(file); }
-                catch (FileNotFoundException) { return; }
+                catch (FileNotFoundException)
+                {
+                    // A first install or a deployment from before receipts has no record yet.
+                    return;
+                }
                 if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
                     throw new InvalidDataException("The mod install receipt is a link.");
                 stored = File.ReadAllBytes(file);
@@ -172,8 +176,12 @@ namespace Thornswood
                             });
                     }
                 }
-                catch (FileNotFoundException) { replaced = true; } // Already gone.
-                catch (DirectoryNotFoundException) { replaced = true; }
+                catch (IOException ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+                {
+                    // A missing parent also proves the retired file is gone.
+                    // A sharing violation must keep the entry for a retry.
+                    replaced = true;
+                }
                 if (!removed && !replaced)
                     throw new ModlistStop("Could not remove " + rel + ". Close anything using it and press Install again.");
                 Files.Remove(rel);
