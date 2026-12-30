@@ -250,7 +250,8 @@ fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
 const ACCT = '555000111';
 const NOW = Date.now();
 fs.writeFileSync(path.join(dir, 'data', 'linked.json'), JSON.stringify({
-  [ACCT]: { name: 'aela', profiles: [11] }, '555000999': { name: 'farkas', profiles: [13] }
+  [ACCT]: { name: 'aela', profiles: [11] }, '555000999': { name: 'farkas', profiles: [13] },
+  '555000014': { profiles: [14] }, '555000015': { profiles: [15] }, '555000016': { profiles: [16] }
 }));
 const S = (session, who, channel, start, end) => ({ session, who, name: '', profile: 0, channel, version: '1.2.3',
   start, end, minutes: 0, why: '', note: '' });
@@ -258,7 +259,13 @@ fs.writeFileSync(path.join(dir, 'data', 'sessions.json'), JSON.stringify([
   S('dev-ended-1', ACCT, 'dev', NOW - 7200000, NOW - 3600000),
   S('main-open-old', ACCT, 'main', NOW - 600000, 0),
   S('dev-open-now', ACCT, 'dev', NOW - 300000, 0),
-  S('farkas-open', '555000999', 'dev', NOW - 100000, 0)
+  S('farkas-open', '555000999', 'dev', NOW - 100000, 0),
+  // #9556. The end post was lost, but the logs reached the site.
+  { ...S('crash-file', '555000014', 'dev', NOW - 60000, 0), troubleAt: 'bad', troubleFile: 'crash.log' },
+  { ...S('crash-exit', '555000015', 'dev', NOW - 60000, 0), troubleAt: 'bad', troubleFile: 'launcher.log',
+    troubleLine: 'Skyrim ended with Windows exception 0xC0000005.' },
+  { ...S('script-error', '555000016', 'dev', NOW - 60000, 0), troubleAt: 'bad', troubleFile: 'launcher.log',
+    troubleLine: 'TypeError: script error' }
 ]));
 const gameDir = path.join(dir, 'game');
 fs.mkdirSync(path.join(gameDir, 'private'), { recursive: true });
@@ -362,6 +369,12 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       { kind, profileId, said, about: 'Somebody' });
     const mainRoute = '/api/report/game';
     const devRoute = '/dev/api/report/game';
+    for (const [pid, expected] of [[14, ''], [15, ''], [16, 'script-error']]) {
+      const reply = await post(devRoute, pid, 'problem', 'Check the session for ' + pid);
+      const problem = inbox()[0];
+      yes('a report skips a crashed game but keeps an unrelated script error (' + pid + ')',
+          reply.status === 200 && problem.discordId === '5550000' + pid && problem.session === expected);
+    }
     const accepted = new Array(5).fill(200);
     const statuses = async (limit, fn) => {
       const out = [];
