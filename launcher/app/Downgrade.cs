@@ -1346,19 +1346,19 @@ namespace Thornswood
         /// </summary>
         sealed class SteamLog
         {
-            readonly Log[] files;
+            readonly LogCursor[] files;
 
             public SteamLog(string steam)
             {
                 files = new[] {
-                    new Log(Path.Combine(steam, "logs\\console_log.txt")),
-                    new Log(Path.Combine(steam, "logs\\content_log.txt")),
+                    new LogCursor(Path.Combine(steam, "logs\\console_log.txt")),
+                    new LogCursor(Path.Combine(steam, "logs\\content_log.txt")),
                 };
             }
 
             // Steam can rotate and refill a log between two polls. The offset
             // belongs to one file, even after Steam names it .previous.txt.
-            sealed class Log
+            sealed class LogCursor
             {
                 public readonly string FileName;
                 string id;
@@ -1366,7 +1366,7 @@ namespace Thornswood
                 bool measured;
                 string earlier = "";
 
-                public Log(string fileName)
+                public LogCursor(string fileName)
                 {
                     FileName = fileName;
                     try
@@ -1380,8 +1380,11 @@ namespace Thornswood
                 static FileStream Open(string path)
                 {
                     try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
-                    catch (FileNotFoundException) { return null; }
-                    catch (DirectoryNotFoundException) { return null; }
+                    catch (IOException ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+                    {
+                        // Both files can be absent between a rename and the next write.
+                        return null;
+                    }
                 }
 
                 static string Id(FileStream file) =>
@@ -1442,7 +1445,7 @@ namespace Thornswood
             public string Since()
             {
                 var sb = new StringBuilder();
-                foreach (Log file in files) sb.Append(file.Read()).Append('\n');
+                foreach (LogCursor file in files) sb.Append(file.Read()).Append('\n');
                 return sb.ToString();
             }
 
@@ -1456,7 +1459,7 @@ namespace Thornswood
             public string Tail(int lines)
             {
                 var sb = new StringBuilder();
-                foreach (Log file in files)
+                foreach (LogCursor file in files)
                 {
                     var kept = new List<string>();
                     foreach (string line in file.Read().Replace("\r", "").Split('\n'))
