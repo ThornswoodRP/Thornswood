@@ -170,6 +170,35 @@ function heldFrom(root, ctx) {
 }
 
 {
+  // An ordinary step in the middle of a route. With links already known
+  // and no new path to find, checking the floor needs one set of corners.
+  const world = engine(1), active = start(world, load());
+  world.advance(60000);
+  const carried = handover(active);
+  const actor = carried.runtime.actors.get(1);
+  assert.ok(actor);
+  const here = actor.pos.slice();
+  const center = actor.node.center;
+  actor.path = [center.map((v,i) => (v + here[i]) / 2)];
+  actor.dwell = 0;
+  const ctx = load();
+  const next = start(world, ctx, carried);
+  const step = next.runtime.getActorStatus(1);
+  // Warm the link cache after the handover, before counting point reads.
+  const mesh = carried.runtime.navigation.sharedMeshes.get(step.mesh);
+  assert.ok(ctx.npcTriangleAt(mesh,step.triangle).links.length);
+  const points = ctx.npcTrianglePoints;
+  let reads = 0;
+  ctx.npcTrianglePoints = (g,i) => { reads++; return points(g,i); };
+  const before = world.moves.length;
+  for(let elapsed=0; elapsed<18000 && world.moves.length===before; elapsed+=100) world.advance(100);
+  assert.equal(world.moves.length, before + 1, 'One background step on the existing path');
+  assert.equal(reads, 1, 'The current position and its destination share the same three corners');
+  handover(next);
+  console.log('PASS a step on a known triangle reads its corners once after reload (#9718)');
+}
+
+{
   // A loaded cast, carried to the next load.
   const world = engine(40), first = load();
   const a = start(world, first);
