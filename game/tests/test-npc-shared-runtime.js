@@ -68,6 +68,12 @@ function actor(overrides = {}) {
 
 function fixture(options = {}) {
   const context = { Buffer, Math, Date, Number, Map, Set, JSON, __thornswoodRisen:options.risen };
+  if (options.observeCache) context.WeakMap = class extends WeakMap {
+    set(key, value) {
+      options.observeCache(key, value);
+      return super.set(key, value);
+    }
+  };
   vm.createContext(context);
   vm.runInContext(source.slice(begin, end), context);
   assert.equal(typeof context.startSharedNpcServerRuntime, 'function',
@@ -401,6 +407,19 @@ function grid() {
   }
   return geometry(vertices, triangles);
 }
+test('A bank without gates keeps one empty result for all its walking NPCs', () => {
+  let emptyBanks = 0, emptyTriangles = 0;
+  const f = fixture({count:4, meshes:new Map([[60, grid()]]), gates:[],
+    observeCache(key, value) {
+      if (key.meshes && Array.isArray(value) && !value.length) emptyBanks++;
+      if (Number.isInteger(key.index) && value.gates && !value.gates.length) emptyTriangles++;
+    }});
+  f.advance(120000);
+  assert.equal(f.moved.size, 4, 'all four wander with nobody nearby');
+  assert.equal(emptyBanks, 1, 'the bank is checked once');
+  assert.equal(emptyTriangles, 0, 'no empty gate lists are stored per triangle');
+  f.stop();
+});
 test('Madena faces into White Hall at rest and follows her route while walking (#9511)', () => {
   const id=0x1a6c3, home=[300,300,0], cell=0x13a80;
   const f=fixture({ids:[id],start:12*HOUR,meshes:new Map([[cell,grid()]]),

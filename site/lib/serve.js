@@ -128,7 +128,7 @@ const { requestCopy, copyTurn } = require('./staff-policy-copy');
 const staffLedgerReads = new Map();
 const { notePc, pcsSharedBy, withSharedPcs } = require('./pcs');
 const { crashedRow, findSession, lookedAtFor, markLooked, openSessionOf,
-  putSessionLogs, putSessions, retentionSay, sessionKey,
+  putSessionLogs, putSessions, retentionSay, sessionForStaff, sessionKey,
   sessionRows, SLOG_ALL, slogFile } = require('./sessions');
 const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
@@ -4165,7 +4165,7 @@ async function handle(req, res) {
         // the last 30 days (pcs.js), for staff only like the rest.
         linked: w.admin && staffPolicy.allowed('main', w, 'record', Date.now(), 'admin') ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
         records: w.admin && staffPolicy.allowed('main', w, 'record', Date.now(), 'admin') ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
-        sessions: w.admin ? sessionRows() : [],
+        sessions: w.admin ? sessionRows().map(sessionForStaff) : [],
         inbox: w.admin && staffPolicy.allowed('main', w, 'reports', Date.now(), 'admin') ? reportInboxFor(trimInbox(jsonFile(INBOX, []), Date.now()),w.id) : []
       });
     }

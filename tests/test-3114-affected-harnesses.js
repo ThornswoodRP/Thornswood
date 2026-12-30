@@ -462,6 +462,16 @@ try {
       stale.run.includes(file) && stale.why[file].includes('through tests/gamemode-tables.js') && fresh.run.includes(file));
   }
   yes('the older build can still judge the letters check', !stale.run.includes(other));
+  // #11037: the gate map predates the charcoal check's return to the
+  // gate. Its joined() reads HOLD_PLACE even before it reads the fuel.
+  const smith = 'game/tests/test-smith-charcoal.js';
+  const withHold = output.concat('game/gamemode-tables/HOLD_PLACE.json');
+  const older = A.staleChecks(cmap, [smith], base, head, withHold, ['scripts/dev'], output);
+  yes('the nightly leaves charcoal unjudged over the older build even before its first trace',
+      older.run.includes(smith) && older.why[smith].includes('through tests/gamemode-tables.js'));
+  yes('the matching build runs and judges charcoal',
+      A.contentChecks(cmap, [smith], [...head.keys()], withHold).run.includes(smith) &&
+      !A.staleChecks(cmap, [smith], head, head, withHold, ['scripts/dev'], withHold).run.includes(smith));
   // A folder the chain writes whole names no file of its own (#10028).
   const books = 'tests/test-4443-profession-counts.js';
   cmap.harnesses[books] = { always: 'did not pass when traced (exit 1)' };
