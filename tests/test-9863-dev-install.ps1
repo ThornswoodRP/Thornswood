@@ -96,6 +96,7 @@ try {
     $script:releases = @(BuildRelease $manifest)
     $script:manifests = @{ $manifest.tag = $manifest }
     $script:refuseSignature = ''; $script:badCatalog = ''; $script:asked = @()
+    $script:games = @{}
     function Get-PublishSignRefusal($Path, $ExpectedSigner) {
         if (-not $ExpectedSigner -or [IO.File]::ReadAllText($Path) -ceq $script:refuseSignature) { 'bad signer' }
     }
@@ -111,8 +112,12 @@ try {
         $path = [string]$args[1]
         if ($args[0] -eq 'release' -and $path -eq 'download') {
             $t = $args[2]
-            $script:asked += $t
             $dir = $args[[array]::IndexOf($args, '-D') + 1]
+            if ($args -ccontains 'game-files.json') {
+                Put $dir 'game-files.json' $script:games[$t]
+                return
+            }
+            $script:asked += $t
             if (-not $script:manifests.ContainsKey($t) -or $args -cnotcontains 'manifest.cat' -or $args -cnotcontains 'manifest.json') { throw "unexpected download of $t" }
             Put $dir 'manifest.cat' $t
             Put $dir 'manifest.json' ($script:manifests[$t] | ConvertTo-Json -Depth 7)
@@ -123,7 +128,6 @@ try {
         if ($path -like '*/deployments?environment=Dev&per_page=1') { return ('[' + ($dep | ConvertTo-Json -Depth 5) + ']') }
         if ($path -match '/releases/tags/(.+)$') { $t = $Matches[1]; return ($script:releases | Where-Object tag_name -ceq $t | ConvertTo-Json -Depth 7) }
         if ($path -eq "repos/$repo/releases?per_page=100&page=1") { return (ConvertTo-Json -InputObject $script:releases -Depth 7) }
-        if ($path -like '*/releases/assets/7') { return ($script:manifests[$dep.payload.release] | ConvertTo-Json -Depth 7) }
         throw "a read nobody expected: $path"
     }
     $pin = Get-RealClientPin $repo (Get-RealClientDeployment $repo '42')
@@ -206,7 +210,15 @@ try {
     }
     $source = $target | ConvertTo-Json -Depth 7 | ConvertFrom-Json
     $source.tag='build-1.3.360'; $source.version='1.3.360'; $source.commit='385005780d4680c9124bbdb9384ce7cb9a11d1fb'
-    $source.parts.game[1].sha256 = '5' * 64
+    function GameList($build, [string]$locked = 'a') {
+        $list = [ordered]@{schema=1;channel='dev';commit=$build.commit;files=@([ordered]@{path='A';sha256=('3' * 64)})
+            gone=@();locked=@([ordered]@{path='B';sha256=($locked * 64)})} | ConvertTo-Json -Depth 5 -Compress
+        $script:games[$build.tag] = $list
+        Put $scratch 'game-files.json' $list
+        $build.parts.game[1].sha256 = (Get-FileHash -LiteralPath (Join-Path $scratch 'game-files.json')).Hash.ToLowerInvariant()
+    }
+    GameList $target
+    GameList $source
     [array]::Reverse($source.parts.launcher)
     $full = 'Thornswood-1.3.360-dev-full.nupkg'
     $source.parts | Add-Member NoteProperty velopack @([pscustomobject]@{name=$full; sha256=('6' * 64)})
@@ -261,6 +273,24 @@ try {
     $source.parts.velopack += $source.parts.velopack[0]
     Refuses 'C15 duplicate full packages cannot be disambiguated' { ReadPin } 'package'
     $source.parts.velopack = @($source.parts.velopack[0])
+    $script:games[$source.tag] += ' '
+    Refuses 'C17 an inventory with a bad hash is refused' { ReadPin } 'game-files.json'
+    GameList $source 'b'
+    Refuses 'C18 identical game archives cannot hide a different locked outfit' { ReadPin } 'game-files.json'
+    GameList $source
+    $source.parts.launcher += $source.parts.launcher[0]
+    Refuses 'C19 a repeated library makes the list ambiguous' { ReadPin } 'launcher'
+    $source.parts.launcher = @($source.parts.launcher[0],$source.parts.launcher[1])
+    $source.launcherVersion = '2026.1229.1848'
+    Refuses 'C20 different launcher source versions are refused' { ReadPin } 'launcher'
+    $source.launcherVersion = $target.launcherVersion
+    $published.immutable = $false
+    Refuses 'C21 a mutable release is refused' { ReadPin } 'published'
+    $published.immutable = $true
+    $source.parts.velopack[0].name = $full.Replace('-dev-', '-main-')
+    Refuses 'C22 a Main package cannot stand in for a Dev package' { ReadPin } 'package'
+    $source.parts.velopack[0].name = $full
+    Yes 'C23 after restoring the original records the runner accepts .360 again' ((ReadPin).PackageTag -ceq $source.tag)
     $target.parts | Add-Member NoteProperty velopack @([pscustomobject]@{name='Thornswood-1.3.361-dev-delta.nupkg'; sha256=('c' * 64)})
     Refuses 'C16 a broken package on the target does not fall back' { ReadPin } 'package'
 
