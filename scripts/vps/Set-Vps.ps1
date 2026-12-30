@@ -26,12 +26,10 @@
   name, a DNS record in Cloudflare, and never by its address, because the
   repository is going public. A new box is that record pointed at its
   address (docs\MOVING-THE-SERVER.md), and no file changes. So this refuses
-  an IP address. Launchers already installed take a new name from the feed
-  (Set-Server.ps1), so nothing is written into the launcher to move them.
-
-  What it does NOT do, because Set-Server.ps1 already does it properly:
-  config.json on this machine, and version.json for everyone else's launcher.
-  Run that one after this one. It is printed at the end.
+  an IP address. Launchers already installed keep their own config.json.
+  Set-Server.ps1 changes that file on this machine and updates the Main
+  feed record. To change the defaults for new installers, build them after
+  the rename. Keep the previous name working until existing installs move.
 
   Reads and rewrites files in the repo only. Nothing is sent anywhere.
 #>
@@ -178,12 +176,14 @@ Write-Host ''
 Say '  1. The name itself: in Cloudflare, DNS, Records, an A record for it to' 'White'
 Say '     the box, DNS only (the grey cloud), because the game port is UDP.' 'White'
 Write-Host ''
-Say '  2. This machine and everyone else, in one go, once the name resolves:' 'White'
+Say '  2. Once the name resolves, update this machine and the Main feed record.' 'White'
 # Say has no -NoNewline (a stray one went to $args and split this line in
 # two, issue #1086), so the command and its name are one Write-Host pair.
 Write-Host '       .\scripts\ops\Set-Server.ps1 -Address ' -NoNewline -ForegroundColor Gray
 Write-Host $Address -ForegroundColor Green
 Say '     It checks the box answers by that name first.' 'DarkGray'
+Say '     Existing installs keep their settings. Keep the old name working' 'Yellow'
+Say '     until they move. Rebuild installers to distribute the new default.' 'Yellow'
 Write-Host ''
 Say '  Then on every machine that reaches the box over ssh, so its Host block' 'DarkGray'
 Say '  and known_hosts line carry the new name: .\scripts\vps\Setup-SshKey.ps1' 'DarkGray'
