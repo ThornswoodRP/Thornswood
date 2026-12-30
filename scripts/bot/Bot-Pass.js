@@ -598,17 +598,16 @@ function guardRole(root, settings, profileId) {
 // The pass. opts: { root, id, loadMs, stepMs, spawn, addon, profileId, log,
 // voiceFrom (the voice files, the bot's own folder when unset), voiceDir
 // (where the voice copy runs, <root>/../voice when unset), voiceMs (how long
-// the voice service may take to say it is listening, stepMs when unset) }.
+// to wait for the listener and for each relay handshake, stepMs when unset) }.
 // Returns { ok, lines: [{ step, ok, detail }], blob, tail }.
 async function pass(opts) {
   const root = path.resolve(opts.root);
   const log = opts.log || (() => {});
   const loadMs = opts.loadMs || 600000;
   const stepMs = opts.stepMs || 60000;
-  // Starting the voice service is a process coming up, which takes as long as
-  // the machine is busy; the wait ends at its listening line, and this clock
-  // only bounds a service that hangs. A caller that shortens stepMs for the
-  // steps it breaks keeps this one apart.
+  // The listening line tells us the port is ready. Each bot must still
+  // obtain a token and hear its own welcome from that separate process.
+  // A short clock for a broken game step must not cut off that work (#11233).
   const voiceMs = opts.voiceMs || stepMs;
   const lines = [];
   // A FAIL from the character on says what the gamemode's creation said
@@ -710,7 +709,7 @@ async function pass(opts) {
   const joinRelay = async (bot, pid, key, what) => {
     const r = new Relay(voice, { profileId: pid, name: bot.name, log });
     relays.push(r);
-    await r.connect(stepMs);
+    await r.connect(voiceMs);
     const now = Date.now();
     const serverName = String(settings.thornswoodServer || '').trim().toLowerCase() || 'main';
     const seenAt = server.lines.length;

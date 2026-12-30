@@ -698,10 +698,9 @@ function standIn(root, break_, shipsLocked) {
 
 // The voice files the bot part carries, as merge-release.yml puts them in.
 const VOICE = path.join(ROOT, 'voice');
-// The voice service's start is a process coming up, as slow as the runner
-// is busy: a gate share's 4 cores at 100% once took it past the 4 s step
-// clock these cases use for what they break (the queue run of 22 Dec,
-// 06:50 UTC). Its wait ends at its listening line; this only bounds a hang.
+// On busy runners the real service missed the 4 s game clock at startup
+// on 22 Dec and again at the first welcome on 30 Dec (#11233). Wait only
+// for the listening line and each handshake, with a limit for a hang.
 const VOICE_MS = 60000;
 const NO_VOICE = path.join(TMP, 'a bot part with no voice');
 fs.mkdirSync(NO_VOICE);
@@ -732,7 +731,22 @@ function failedAt(r, step) {
 
 (async () => {
   // ------------------------------------------------------------------ whole
-  const good = await run('good');
+  // #11233. Observe the actual waits on every connection, including the
+  // restart and the other towns. A listening port is not yet a joined bot.
+  const until = relay.Relay.prototype.until;
+  const joins = [], replies = [];
+  let good;
+  try {
+    relay.Relay.prototype.until = function (test, ms, what) {
+      (this.welcome ? replies : joins).push(ms);
+      return until.call(this, test, ms, what);
+    };
+    good = await run('good');
+  } finally { relay.Relay.prototype.until = until; }
+  yes('the first, restarted and town bots use the voice clock through welcome (' + joins.join(', ') + ')',
+    joins.length === 2 + OTHER_TOWNS.length && joins.every((ms) => ms === VOICE_MS));
+  yes('gameplay replies still use the short step clock',
+    replies.length > 0 && replies.every((ms) => ms === 4000));
   yes('a good server passes the whole pass', good.r.ok === true);
   // Both runs asked to stop by stop.json naming their own process (#9056):
   // the restart's, and the pass's end. A run whose process was killed would
@@ -825,6 +839,25 @@ function failedAt(r, step) {
   const novoice = await run('novoice', 'no voice');
   yes('a bot part with no voice service: FAIL on loads, before the server is started, saying so',
     failedAt(novoice.r, 'loads') && novoice.s.state.runs === 0 && /carries no voice service/.test(novoice.r.lines[0].detail));
+  // Drop the real welcome on one socket. Once it has arrived we can
+  // expire the wait without holding up the test or racing a busy runner.
+  let silent;
+  try {
+    relay.Relay.prototype.until = async function (test, ms, what) {
+      let dropped = false;
+      const receive = this.ws.onmessage;
+      this.ws.onmessage = (ev) => {
+        if (JSON.parse(String(ev.data)).t === 'welcome') { dropped = true; return; }
+        receive(ev);
+      };
+      await until.call(this, () => dropped, ms, 'the test socket to receive its welcome');
+      return until.call(this, test, 0, what);
+    };
+    silent = await run('silent');
+  } finally { relay.Relay.prototype.until = until; }
+  yes('a missing welcome fails at relay before a join pass and the voice service stops',
+    failedAt(silent.r, 'relay') && /welcome from the voice service/.test(silent.r.lines.find((l) => !l.ok).detail) &&
+    !silent.s.state.commands.length && !(await voiceUp(silent.root)));
   const nopass = await run('nopass', 'no pass');
   yes('the gamemode does not take the join pass: FAIL on relay, with what it said',
     failedAt(nopass.r, 'relay') && /The gamemode said: \[thornswood\] join pass from profile \d+ not taken: a signature/.test(nopass.r.lines.find((l) => !l.ok).detail));
