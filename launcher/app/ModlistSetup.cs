@@ -71,7 +71,8 @@ namespace Thornswood
         public static int Run(string modlist, string mods, string tools, string game, Steps s)
             => Install(modlist, mods, tools, game, s, null);
 
-        static int Install(string modlist, string mods, string tools, string game, Steps s, string publishTo, string signed = null)
+        static int Install(string modlist, string mods, string tools, string game, Steps s, string publishTo,
+                           string signed = null, bool first = false)
         {
             Action<string> say = s.Say ?? (_ => { });
             ModlistStop.Check(s.Stop);
@@ -92,10 +93,18 @@ namespace Thornswood
             if (receipt != null)
             {
                 if (!ModlistUninstall.Valid(m)) throw new ModlistStop("This is not a Thornswood modlist.");
-                receipt.Begin(mods, publishTo, digest);
+                receipt.Begin(mods, first ? null : publishTo, digest);
                 m.Receipt = receipt;
                 foreach (var archive in m.Archives)
                     archive.Acquired = a => receipt.Wrote(Path.Combine("downloads", a.Name), a.Size, a.Hash);
+            }
+            if (first)
+            {
+                // Never expose a first list without its empty receipt. A
+                // stopped download may already have found a borrowed cache.
+                File.Move(modlist, publishTo);
+                publishTo = null;
+                ModlistStop.Check(s.Stop);
             }
             string downloads = Path.Combine(mods, "downloads");
             string sevenZip = SevenZip.Ensure(tools, say, s.Stop);
@@ -307,17 +316,16 @@ namespace Thornswood
             // A first install needs its list even if it stops while downloading.
             // Keep an existing list even when a previous run ended between
             // setting its record aside and replacing its list.
-            bool stage = File.Exists(list) || File.Exists(Path.Combine(mods, OwnGame.ModsRecordName));
-            string file = stage ? list + "." + Guid.NewGuid().ToString("N") + ".pending" : list;
+            bool first = !File.Exists(list) && !File.Exists(Path.Combine(mods, OwnGame.ModsRecordName));
+            string file = list + "." + Guid.NewGuid().ToString("N") + ".pending";
             try
             {
                 VeloRecord.Modlist(m, file);
                 if (s.Say != null) s.Say("The modlist of " + m.Tag + ", collection revision " + m.CollectionRevision + ", held to its signed record");
                 string tools = Path.Combine(mods, "tools");
-                return Install(file, mods, tools, Paths.SteamCopy, s, stage ? list : null,
-                    m.File("modlist", ModlistName).Sha256);
+                return Install(file, mods, tools, Paths.SteamCopy, s, list, m.File("modlist", ModlistName).Sha256, first);
             }
-            finally { if (stage && File.Exists(file)) File.Delete(file); }
+            finally { if (File.Exists(file)) File.Delete(file); }
         }
     }
 }

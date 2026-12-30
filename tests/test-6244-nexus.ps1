@@ -889,13 +889,19 @@ try {
             $cached = Join-Path $mods 'downloads/A-501-1-0.zip'
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $cached))
             [IO.File]::WriteAllBytes($cached, $zipA)
+            $active = Join-Path $mods 'collection-modlist.wabbajack'
+            $why = Stop-Of { Install-Revision $before (New-Steps $noPages ([Func[bool]] { [IO.File]::Exists($active) })) }
+            $stopped = $why.Contains('install was stopped') -and [IO.File]::Exists($active)
+            Remove-Revision
+            Yes 'M20 Stop as soon as the first list appears gives no ownership over an existing download' (
+                $stopped -and -not [IO.File]::Exists($active) -and [IO.File]::Exists($cached) -and
+                @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
             [void](Install-Revision $before (New-Steps $noPages $null))
             $receipt = Join-Path $mods 'thornswood-install.dat'
             $proof = [IO.File]::ReadAllBytes($receipt)
             [void](Install-Revision $before (New-Steps $noPages $null))
             Yes 'M15 checking an unchanged release keeps the same receipt' (
                 [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($receipt), $proof))
-            $active = Join-Path $mods 'collection-modlist.wabbajack'
             $last = Join-Path $mods 'thornswood-deployment-last.txt'
             [IO.File]::Move((Join-Path $mods 'thornswood-deployment.txt'), $last)
             $original = [IO.File]::ReadAllBytes($active)

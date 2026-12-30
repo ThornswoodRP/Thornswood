@@ -88,8 +88,11 @@ namespace Thornswood
             {
                 if (list == null)
                 {
-                    // Even a first install that downloads nothing can have
-                    // borrowed a cache. Do not fall back to the legacy list.
+                    // Without the installed list no previous ownership
+                    // carries over, even when installing the same release.
+                    Files.Clear();
+                    List = null;
+                    LastRecord = "";
                     Published(digest);
                     Save();
                     return;
