@@ -151,11 +151,14 @@ namespace Thornswood
             newsHead = null;
             NewsItem[] items = published.Where(n => n != null && (dev || !n.IsDev)).ToArray();
             int unread = items.Count(n => IsNewPost(n, readSince));
-            win.TxtNewsCount.Text = items.Length + (items.Length == 1 ? " post" : " posts") + (unread > 0 ? " · " + unread + " new since your last session" : "");
+            // Dev reads Main's version separately. Before the first successful
+            // notes read an empty list tells us nothing about the difference.
+            win.TxtNewsCount.Text = dev && items.Length == 0 ? "" :
+                items.Length + (items.Length == 1 ? " post" : " posts") + (unread > 0 ? " · " + unread + " new since your last session" : "");
             win.BtnNewsRead.IsEnabled = unread > 0;
             Badge(win.NavNews, win.BadgeNews, win.TxtBadgeNews, unread, "News", unread == 1 ? "new post" : "new posts");
 
-            if (items.Length == 0)
+            if (!dev && items.Length == 0)
             {
                 var empty = new TextBlock();
                 empty.Text = "Nothing posted yet.";
@@ -191,7 +194,11 @@ namespace Thornswood
                 // after a theme change; the read goes out only while the tab is
                 // the page in front of somebody.
                 var hb = new TextBlock();
-                if (ahead == 0)
+                if (items.Length == 0)
+                {
+                    hb.Text = "Release notes are unavailable.";
+                }
+                else if (ahead == 0)
                 {
                     hb.Text = "Nothing here that Main lacks.";
                 }
