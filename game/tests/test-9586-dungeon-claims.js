@@ -213,7 +213,7 @@ yes('D1 one bandit killed again and again is no clear, nor is all but one', time
 slay(camp.slice(-1));
 yes('D2 all of them down is one', times('halted-stream-camp') === 1);
 PARTY.forEach(a => at(a, D.halted, 40));
-yes('D3 a party of no Bandits is told (' + claim(ADA, D.halted) + ')', /of the Bandits, and you are not one of them\.$/.test(last(ADA)) && !holder(HALTED));
+yes('D3 a party of no Bandits is told (' + claim(ADA, D.halted) + ')', /of one bandit gang, and you are not of one\.$/.test(last(ADA)) && !holder(HALTED));
 
 // ------------------------------------------------------------ E. experts --
 yes('E1 Rockwallow Mine is refused to somebody who is no Expert Miner (' + claim(FEN, D.rockwallow) + ')', last(FEN) === 'Rockwallow Mine is claimed by an Expert Miner. You are not one.' && !holder(ROCKWALLOW));

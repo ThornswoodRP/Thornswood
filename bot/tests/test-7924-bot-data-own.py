@@ -109,22 +109,18 @@ shutil.rmtree(named, ignore_errors=True)
 # 3. Outside bot/ nothing imports the bot itself, so every harness that loads
 # it goes through whole() above.
 LOADS = re.compile(r'(?<![\w.])(?:import\s+bot|from\s+bot\s+import)(?![\w])|import_module\(\s*[\'"]bot[\'"]|__import__\(\s*[\'"]bot[\'"]')
-SKIP = {'.git', 'node_modules', 'bot'}
+# The files git tracks: a walk went into temp, where other harnesses make and
+# remove scratch (#11163).
+tracked = subprocess.run(['git', '-C', ROOT, 'ls-files', '-z'], check=True, stdout=subprocess.PIPE).stdout.decode('utf-8').split('\0')
 found = []
-for top, dirs, files in os.walk(ROOT):
-    dirs[:] = [d for d in dirs if not (d in SKIP and top == ROOT) and d not in ('.git', 'node_modules')]
-    for name in files:
-        if not name.endswith(('.py', '.js', '.ps1', '.psm1', '.yml', '.sh', '.cs')):
-            continue
-        path = os.path.join(top, name)
-        try:
-            with open(path, encoding='utf-8', errors='replace') as f:
-                text = f.read()
-        except OSError:
-            continue
-        for m in LOADS.finditer(text):
-            line = text.count('\n', 0, m.start()) + 1
-            found.append('%s:%d' % (os.path.relpath(path, ROOT), line))
+for name in tracked:
+    if name.startswith('bot/') or not name.endswith(('.py', '.js', '.ps1', '.psm1', '.yml', '.sh', '.cs')):
+        continue
+    with open(os.path.join(ROOT, name), encoding='utf-8', errors='replace') as f:
+        text = f.read()
+    for m in LOADS.finditer(text):
+        line = text.count('\n', 0, m.start()) + 1
+        found.append('%s:%d' % (name, line))
 yes('3 outside bot/, nothing imports the bot but harness_bot.whole()', not found, ', '.join(found))
 
 

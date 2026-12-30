@@ -134,7 +134,8 @@ $shell = (Get-Process -Id $PID).Path
 
 # One of the Nexus scripts of this checkout in a pwsh of its own, given its
 # parameters as a hashtable, never through a command line. What it prints
-# goes to a private file. Forward a revision refusal or a layout diagnosis.
+# goes to a private file. Forward the sanitized revision refusal, or the
+# layout diagnosis and any mod rules required to finish the layout.
 # Returns its exit code.
 $script:Step = 0
 function Invoke-RecordStep([string]$Name, $Params) {
@@ -145,6 +146,10 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $run = {
         param($scriptPath, $arguments64)
         $p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($arguments64)) | ConvertFrom-Json -AsHashtable
+        # The installer can read this variable in its caller's scope.
+        # Keep it out of the environment inherited by archive tools.
+        $ThornswoodLayoutStep = $env:THORNSWOOD_LAYOUT_STEP
+        $env:THORNSWOOD_LAYOUT_STEP = $null
         try { & $scriptPath @p; exit $LASTEXITCODE }
         catch {
             # Preserve the original error in the private log. The parent reads
@@ -154,7 +159,7 @@ function Invoke-RecordStep([string]$Name, $Params) {
             $line = if ($_.InvocationInfo.ScriptName -eq $scriptPath) { $_.InvocationInfo.ScriptLineNumber }
                     elseif ($_.ScriptStackTrace -match ([regex]::Escape($scriptPath) + ': line (\d+)')) { [int]$Matches[1] }
                     else { 0 }
-            [Console]::Error.WriteLine(('{0} {1} {2} 0x{3:X8}' -f $env:THORNSWOOD_LAYOUT_STEP, $line, $cause.GetType().Name, $cause.HResult))
+            [Console]::Error.WriteLine(('{0} {1} {2} 0x{3:X8}' -f $ThornswoodLayoutStep, $line, $cause.GetType().Name, $cause.HResult))
             throw
         }
     }
@@ -177,7 +182,9 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $se = $proc.StandardError.ReadToEndAsync()
     $proc.WaitForExit()
     [IO.File]::WriteAllText($log, $so.Result + "`n" + $se.Result, $utf8)
+    $public = @($so.Result, $se.Result)
     if ($Name -eq 'Install-NexusRevision') {
+        $public = @()
         if ($proc.ExitCode -ne 0) {
             # These are Head captions from the installer. Die also prints the
             # paths and messages it was given, so do not forward its STOP text.
@@ -193,10 +200,19 @@ function Invoke-RecordStep([string]$Name, $Params) {
                 if ($Matches[2]) { $detail += ', ' + $Matches[2] + ' (' + $Matches[3] + ')' }
             }
             Say ('  ' + $Name + ': STOP. ' + $phase + $detail) 'Red'
+            # Only Die's mod-rule list is public, including the relative
+            # files and the instruction for setting deployAfter. The rest
+            # of either stream can contain a key, a URL or a local path.
+            $prefix = $marker + ' rule '
+            $rules = foreach ($line in ($se.Result -split "`r?`n")) {
+                if ($line.StartsWith($prefix, [StringComparison]::Ordinal)) { $line.Substring($prefix.Length) }
+            }
+            $public = @($rules -join "`n")
         }
     }
-    else {
-        foreach ($l in @(($so.Result + "`n" + $se.Result) -split "`r?`n" | Where-Object { $_ -match '^\s*STOP\.' })) { Say ('  ' + $Name + ': ' + $l.Trim()) 'Red' }
+    foreach ($text in $public) {
+        $stop = @(Select-NexusStopText $text)
+        if ($stop.Count) { Say ('  ' + $Name + ': ' + $stop[0].Trim()) 'Red'; foreach ($l in @($stop | Select-Object -Skip 1)) { Say ('    ' + $l) 'Red' } }
     }
     return $proc.ExitCode
 }
@@ -309,6 +325,10 @@ if ($cs.DropPlugin.Count) { $params.DropPlugin = [string[]]@($cs.DropPlugin | Fo
 if ($cs.Rule.Count) {
     $params.Rule = Join-Path $Work 'rule.json'
     [IO.File]::WriteAllText($params.Rule, (ConvertTo-Json -InputObject @($cs.Rule | ForEach-Object { [ordered]@{ name = $_.name; after = @($_.after) } }) -Depth 4), $utf8)
+}
+if ($cs.ModRule.Count) {
+    $params.ModRule = Join-Path $Work 'mod-rule.json'
+    [IO.File]::WriteAllText($params.ModRule, (ConvertTo-Json -InputObject @($cs.ModRule | ForEach-Object { [ordered]@{ fileId = [long]$_.fileId; after = [long[]]@($_.after) } }) -Depth 4), $utf8)
 }
 if (-not $cs.Move.Count -and -not $cs.Add.Count -and -not $cs.Answers.Count) { Say '  none' }
 

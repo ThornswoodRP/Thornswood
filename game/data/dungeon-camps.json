@@ -1,7 +1,7 @@
 {
   "issue": 9587,
   "decided": "Patrick, 27 Dec 2026, on the designer's 16 outdoor camps: \"when you walk a certain distance to it than it bring up the same door menu popup, you can than choose the tier, this only comes up like the dungeons if the camp is active otherwise the camp is empty\"; active, inactive and cooldown are the dungeons', there are no copies, and a second party that comes while people are fighting fights at the same tier and shares the same loot. The easiest tier's enemies stand at an active camp, and a higher tier brings more and makes all of them tougher.",
-  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
+  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called, boss, what one is called that guards an end chest (the guild's work there says it), and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
   "ask": 8400,
   "leave": 14000,
   "inside": 2400,
@@ -28,6 +28,7 @@
     },
     "bandit-chief": {
       "word": "bandits",
+      "boss": "a bandit chief",
       "base": [
         "3dee2:Skyrim.esm"
       ]
@@ -54,12 +55,14 @@
     },
     "draugr-overlord": {
       "word": "draugr",
+      "boss": "a draugr overlord",
       "base": [
         "ddd57:Skyrim.esm"
       ]
     },
     "ghost": {
       "word": "ghosts",
+      "boss": "a ghost",
       "base": [
         "9cb62:Skyrim.esm",
         "9cb62:Skyrim.esm",
@@ -68,6 +71,7 @@
     },
     "necromancer": {
       "word": "necromancers",
+      "boss": "a necromancer",
       "base": [
         "551b0:Skyrim.esm",
         "551b8:Skyrim.esm",
@@ -102,12 +106,14 @@
     },
     "bear": {
       "word": "bears",
+      "boss": "a bear",
       "base": [
         "23a8a:Skyrim.esm"
       ]
     },
     "snow-bear": {
       "word": "snow bears",
+      "boss": "a snow bear",
       "base": [
         "23a8c:Skyrim.esm"
       ]
@@ -120,6 +126,7 @@
     },
     "frost-troll": {
       "word": "frost trolls",
+      "boss": "a frost troll",
       "base": [
         "23abb:Skyrim.esm"
       ]
@@ -138,12 +145,14 @@
     },
     "wispmother": {
       "word": "a wispmother",
+      "boss": "a wispmother",
       "base": [
         "23abd:Skyrim.esm"
       ]
     },
     "giant": {
       "word": "giants",
+      "boss": "a giant",
       "base": [
         "30437:Skyrim.esm",
         "30438:Skyrim.esm"
@@ -183,6 +192,7 @@
     },
     "spriggan-matron": {
       "word": "spriggans",
+      "boss": "a spriggan matron",
       "base": [
         "f3905:Skyrim.esm"
       ]
@@ -426,7 +436,7 @@
     {
       "id": "yorgrim-overlook",
       "name": "Yorgrim Overlook",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "barrow",
       "at": [94400, 53300, -3546],
       "reach": 2200,
@@ -454,7 +464,7 @@
     {
       "id": "stonehill-bluff",
       "name": "Stonehill Bluff",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [17300, 43900, -1700],
       "reach": 3300,
@@ -474,7 +484,7 @@
     {
       "id": "red-road-pass",
       "name": "Red Road Pass",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "bandit",
       "at": [21305, 80094, -10229],
       "reach": 2200,
@@ -502,7 +512,7 @@
     {
       "id": "windward-ruins",
       "name": "Windward Ruins",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "bandit",
       "at": [19350, 93300, -11843],
       "reach": 2200,
@@ -530,7 +540,7 @@
     {
       "id": "helas-folly",
       "name": "Hela's Folly",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [51458, 122100, -13911],
       "reach": 4400,
@@ -571,7 +581,7 @@
     {
       "id": "tumble-arch-pass",
       "name": "Tumble Arch Pass",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [67430, 30700, -7100],
       "reach": 2800,
@@ -603,7 +613,7 @@
     {
       "id": "blizzard-rest",
       "name": "Blizzard Rest",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [38921, 38885, -8581],
       "reach": 2800,

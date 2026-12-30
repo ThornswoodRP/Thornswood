@@ -248,15 +248,19 @@ function Say($m, $c = 'Gray') {
     else { Write-Host $m -ForegroundColor $c }
 }
 function Head($m) { Say ''; Say $m 'Cyan'; Say ('-' * $m.Length) 'DarkGray' }
-function Die($m) {
-  # The publisher cannot print the refusal text. Give it the line that
-  # refused, or the operation passed to Step, without its arguments.
-  if ($env:THORNSWOOD_LAYOUT_STEP -cmatch '^[a-f0-9]{32}$') {
+function Die($m, [switch]$ModRules) {
+  # Report the refusing line without the arguments. Only the mod-rule report
+  # contains public names and relative paths by construction. Mark every line
+  # separately so neither a tool's STOP nor the scratch paths below reach CI.
+  if ($ThornswoodLayoutStep -cmatch '^[a-f0-9]{32}$') {
     $caller = Get-PSCallStack | Where-Object { $_.ScriptName -eq $PSCommandPath -and $_.FunctionName -notin 'Die', 'Step' } | Select-Object -First 1
-    if ($caller) { [Console]::Error.WriteLine(('{0} {1}' -f $env:THORNSWOOD_LAYOUT_STEP, $caller.ScriptLineNumber)) }
+    if ($caller) { [Console]::Error.WriteLine(('{0} {1}' -f $ThornswoodLayoutStep, $caller.ScriptLineNumber)) }
   }
   # The message may quote a download link or the key: say it fit for the public log.
   if (Get-Command Format-NexusPublicText -ErrorAction SilentlyContinue) { $m = Format-NexusPublicText ([string]$m) }
+  if ($ModRules -and $ThornswoodLayoutStep -cmatch '^[a-f0-9]{32}$') {
+    foreach ($line in (("STOP. " + $m) -split "`r?`n")) { [Console]::Error.WriteLine("$ThornswoodLayoutStep rule $line") }
+  }
   Write-Host ''
   Write-Host "STOP. $m" -ForegroundColor Red
   if ($script:Changed) { Write-Host $script:Changed -ForegroundColor Yellow }
@@ -271,7 +275,7 @@ function Step([scriptblock]$b) { try { return (& $b) } catch { Die $_.Exception.
 # The publisher logs only the phase, line, exception type and error number.
 # Let its catch see the original error. Direct runs still get a scrubbed STOP.
 trap {
-  if ($env:THORNSWOOD_LAYOUT_STEP -cmatch '^[a-f0-9]{32}$') { break }
+  if ($ThornswoodLayoutStep -cmatch '^[a-f0-9]{32}$') { break }
   $at = if ($_.InvocationInfo -and $_.InvocationInfo.ScriptLineNumber) { ' (line ' + $_.InvocationInfo.ScriptLineNumber + ')' } else { '' }
   Die ($_.Exception.Message + $at)
 }
@@ -808,16 +812,30 @@ foreach ($key in $claims.Keys) {
     $win = $null
     foreach ($x in $c) { if (@($c | Where-Object { $_.Entry -ne $x.Entry -and -not $before[$x.Entry].Contains($_.Entry) }).Count -eq 0) { $win = $x; break } }
     if (-not $win) {
-      $pair = (@($c | ForEach-Object { $col.Entries[$_.Entry].Name } | Sort-Object -Unique) -join ' and ')
-      if (-not $unordered.ContainsKey($pair)) { $unordered[$pair] = 0 }
-      $unordered[$pair]++
+      # A collection supplies its own mod names. A name with a link, a path
+      # or a line break has a public identifier we can use instead.
+      $pair = (@($c | ForEach-Object {
+        $entry = $col.Entries[$_.Entry]
+        if ($entry.Name -match '[/\\\p{C}\p{Zl}\p{Zp}]|::|##\[|(?i)\b(?:api[-_ ]?key|key|token|signature|sig|md5|expires)\s*[:=]') { 'Nexus file ' + $entry.FileId }
+        else { $entry.Name }
+      } | Sort-Object -Unique) -join ' and ')
+      # Each shared file is named with whether the copies are the same, so
+      # which mod should win is decided from what differs, not guessed: the
+      # stop on 29 Dec named only "Hunterborn SE - Hunterborn and Immersive
+      # Weapons (3 files)" (#9569). A file -Record measured and let go is
+      # read from its facts.
+      $shas = @($c | ForEach-Object { if ($script:Facts.ContainsKey($_.Staged.Full)) { $script:Facts[$_.Staged.Full].Sha256 } else { [Thornswood.Layout.NexusLayout]::Sha256Of($_.Staged.Full) } } | Sort-Object -Unique)
+      if (-not $unordered.ContainsKey($pair)) { $unordered[$pair] = New-Object System.Collections.Generic.List[string] }
+      $shared = $c[0].Rel
+      if ($shared -match '[:/\p{C}\p{Zl}\p{Zp}]|^\\|\\\\|(?:^|\\)\.\.(?:\\|$)|##\[') { $shared = '[invalid relative name]' }
+      $unordered[$pair].Add(($shared + $(if ($shas.Count -eq 1) { ' (the same in each)' } else { ' (differs)' })))
       continue
     }
     $won += $c.Count - 1
   }
   $placed.Add([pscustomobject]@{ Rel = $win.Rel; Full = $win.Staged.Full; Entry = $win.Entry; Over = @($c | Where-Object { $_ -ne $win } | ForEach-Object { $_.Entry }); Size = 0; Sha256 = '' })
 }
-if ($unordered.Count) { Die ("No mod rule says which of these Vortex deploys last, and they share files, so which copy Vortex keeps depends on its own state:`n  " + (($unordered.Keys | Sort-Object | ForEach-Object { $_ + ' (' + $unordered[$_] + ' files)' }) -join "`n  ") + "`nGive each pair a mod rule in Vortex on One, one of the two loading after the other, and lay out the revision that publishes.") }
+if ($unordered.Count) { Die ("No mod rule says which of these Vortex deploys last, and they share files, so which copy Vortex keeps depends on its own state:`n  " + (($unordered.Keys | Sort-Object | ForEach-Object { $_ + ' (' + $unordered[$_].Count + ' files):' + (@($unordered[$_] | Sort-Object | ForEach-Object { "`n    " + $_ }) -join '') }) -join "`n  ") + "`nGive the mod whose copies Vortex should keep a deployAfter with the fileId of the other in records\collection.json, as docs\COLLECTION-CHANGES.md says under Two mods that put the same file, and publish again.") -ModRules }
 Say ('  ' + $placed.Count + ' files; ' + $won + ' copies lost to a mod the rules deploy later')
 
 # Plugins: the collection's list first, in its order (gamebryo.tsx, the
@@ -944,6 +962,13 @@ $layoutRecord = [ordered]@{
   # install's load order itself under these rules, so they, and not the
   # list's order, are what a deployment is held to (Compare-NexusLayout.ps1).
   pluginRules = @($col.PluginRules | ForEach-Object { [ordered]@{ name = $_.Name; after = @($_.After | ForEach-Object { [string]$_ }) } })
+  # The mod rules the files were deployed by, as the files each Nexus entry
+  # deploys after (#9569), which the record's deployAfter is held to.
+  modRules = @(for ($i = 0; $i -lt $col.Entries.Count; $i++) {
+      $e = $col.Entries[$i]
+      $af = @(@($edges[$i]) | ForEach-Object { $col.Entries[$_] } | Where-Object { $_.FileId -gt 0 } | ForEach-Object { [long]$_.FileId } | Sort-Object -Unique)
+      if ($e.FileId -gt 0 -and $af.Count) { [ordered]@{ fileId = [long]$e.FileId; after = [long[]]$af } }
+    })
 }
 # slidersets.json: each placed BodySlide slider set file, with files.txt's
 # sha256, and the sets it holds, metadata only (#5888, SliderSets.ps1).

@@ -94,7 +94,7 @@
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
       var G = K.groups, kept = function (word) { return G.rows(true).some(function (r) { return r.key.indexOf(word + ':') === 0; }); };
       if (kept('court')) add('staff-courts','Courts','Staff','People','court-staff','');
-      if (kept('book')) add('staff-groups','Businesses and factions','Staff','People','group-staff','');
+      if (kept('book') || ((G.view() || {}).asks || []).length) add('staff-groups','Businesses and Factions','Staff','People','group-staff','');
       if(S.character.staffWorldRules)add('staff-guild','Merchant\'s Guild','Staff','Economy','staff-guild','');
       if(S.character.staffWorld)add('staff-economy','Activity','Staff','Economy','staff-world','economy');
       if(S.character.staffQuests)add('staff-quests','Quests','Staff','Content','staff-quests','');

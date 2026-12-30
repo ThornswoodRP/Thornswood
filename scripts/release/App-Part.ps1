@@ -104,6 +104,9 @@ switch ($Part) {
     Add-Tree 'site/lib' 'lib'
     Add-Tree 'site/public' 'public'
     Add-Tree 'site/data/site' 'data/site'
+    # The site needs Main's seat count even while the game is down (#7877).
+    # Keep the source record beside the pages, outside public/.
+    Add-One 'data/site/most-online.json' 'records/most-online.json'
     # The privacy page in the tree says no day (#8195): the day its wording
     # reached main is only known once it has landed, so it is put in here,
     # from the history the release checks out, with the rows an installer's

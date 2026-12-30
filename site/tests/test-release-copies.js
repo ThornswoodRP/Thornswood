@@ -266,6 +266,9 @@ async function main() {
     t5.api.newestSetup('main'); for (let n = 0; n < 40; n++) await tick();
     return t5;
   };
+  t = await look5b({ Main: [[813, 'build-1.3.23', 'success']] });
+  yes('a Main build without a new installer keeps its own collection build beside the earlier installer',
+      (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.22' && t.api.newestSetup('main').build === 'build-1.3.23');
   t = await look5b({ Dev: [[902, 'build-1.3.22', 'failure'], [901, 'build-1.3.21', 'success']],
     Main: [[812, 'build-1.3.22', 'in_progress'], [811, 'build-1.3.21', 'success']] });
   yes('a new install gets the build its server runs, not a newer one whose Deployment the box refused: dev is ' + (t.api.newestSetup('dev') || {}).tag,

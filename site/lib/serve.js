@@ -816,7 +816,7 @@ async function handle(req, res) {
         let md = pageMarkdown(route.slice(1));
         if (md !== null && route === '/credits') {
           const facts = creditsFacts();
-          md = fillCreditsCommits(md, facts.deployed, facts.feeds);
+          md = fillCreditsCommits(md, facts.deployed, facts.clients);
           // The Patreon supporters, by their tier's role (#7592). A list that
           // cannot be read leaves the page's own words in place.
           let byRole = null;

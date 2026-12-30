@@ -500,9 +500,11 @@ try {
         Yes 'D1 it stops on a record behind or ahead of Nexus before anything is drafted' ($pub -match 'NexusPublished\.ps1' -and $pub.IndexOf('NexusPublished.ps1') -lt $iDraft)
         Yes 'D2 it drafts, lays the draft out, then holds it to the record' ($iDraft -gt 0 -and $iLay -gt $iDraft -and $iCmp -gt $iLay)
         Yes 'D3 a draft that does not match is discarded, and only a match is published' ($iDiscard -gt $iCmp -and $iPublish -gt $iDiscard)
-        Yes 'D4 nothing it ran prints to the public log but its STOP lines' ($pub -match 'STOP\.' -and $pub -notmatch 'Write-Host \$inner')
+        Yes 'D4 nothing it ran prints to the public log but its STOP message, whole, through Select-NexusStopText' ($pub -match 'Select-NexusStopText \$text' -and $pub -notmatch 'Write-Host \$inner')
 
         # Exercise the publisher's child process, with no real archive or Nexus key.
+        $nexus = Join-Path $Repo 'scripts/release/Nexus.ps1'
+        . $nexus
         $ast = [Management.Automation.Language.Parser]::ParseFile($pubPath, [ref]$null, [ref]$null)
         $stepFn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-RecordStep' }, $true)
         . ([scriptblock]::Create($stepFn.Extent.Text))
@@ -538,9 +540,9 @@ try {
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{}
         Yes 'D8 a successful layout prints nothing from the child' ($rc -eq 0 -and $messages.Count -eq 0)
         $messages.Clear()
-        [IO.File]::WriteAllText((Join-Path $Work 'New-NexusRevision.ps1'), 'Write-Host "STOP. draft refused"; exit 3', $utf8)
+        [IO.File]::WriteAllText((Join-Path $Work 'New-NexusRevision.ps1'), 'Write-Host "STOP. draft refused"; Write-Host "  file 123 token=PRIVATE-MARK"; exit 3', $utf8)
         $rc = Invoke-RecordStep 'New-NexusRevision' @{}
-        Yes 'D9 an explicit revision refusal still reaches the operator' ($rc -eq 3 -and $messages.Count -eq 1 -and $messages[0] -match 'New-NexusRevision: STOP\. draft refused')
+        Yes 'D9 an explicit revision refusal still reaches the operator' ($rc -eq 3 -and $messages.Count -eq 2 -and $messages[0] -match 'New-NexusRevision: STOP\. draft refused' -and $messages[1].Trim() -eq 'file 123 token=[cut]')
 
         # The real installer rejects these mutually exclusive modes before
         # creating folders, fetching archives or reading a key.
@@ -550,6 +552,45 @@ try {
         $rc = Invoke-RecordStep 'Install-NexusRevision' @{ Game = $bad; Record = $bad; NoPause = $true }
         $at = (Select-String -LiteralPath $installer -SimpleMatch 'if ($Game -and $Record) { Die').LineNumber
         Yes 'D10 a real refusal identifies the failing line without printing the arguments' ($rc -eq 1 -and $at -gt 0 -and $messages.Count -eq 1 -and $messages[0].Trim() -eq "Install-NexusRevision: STOP. Reading the collection, line $at" -and -not (Test-Path -LiteralPath $bad)) ($messages -join ' | ')
+
+        # Run the real winner selection and Die on claims whose SHA256s
+        # the installer has recorded already. No archive or tool is needed.
+        $die = $layout.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Die' }, $false)
+        $choose = $layout.EndBlock.Statements | Where-Object { $_.Extent.Text -match '^(\$placed = |\$unordered = |foreach \(\$key in \$claims\.Keys\)|if \(\$unordered\.Count\))' }
+        $fixture = @(
+            'param($Nexus)'
+            '. $Nexus'
+            $die.Extent.Text
+            {
+                $ErrorActionPreference = 'Stop'
+                $NoPause = $true
+                if ($env:THORNSWOOD_LAYOUT_STEP) { throw 'Layout marker visible to tools' }
+                $Record = Join-Path $PSScriptRoot 'PRIVATE-MARK'
+                Write-Host 'Deploying, as Vortex would'
+                Write-Host 'STOP. PRIVATE-MARK'
+                [Console]::Error.WriteLine('00000000000000000000000000000000 rule STOP. PRIVATE-MARK')
+                $col = @{ Entries = @(@{ Name = 'Alpha' }, @{ Name = 'Beta' }, @{ Name = 'Gamma' },
+                                      @{ Name = 'https://example.invalid/PRIVATE-MARK'; FileId = 44 }) }
+                $before = @{ 0 = @(); 1 = @(); 2 = @(); 3 = @() }
+                $script:Facts = @{ a = @{ Sha256 = 'x' }; b = @{ Sha256 = 'y' } }
+                function Claim($i, $file, $id) { @{ Entry = $i; Rel = $file; Staged = @{ Full = $id } } }
+                $claims = @{
+                    first  = @((Claim 0 'Data\Shared.dds' a), (Claim 1 'Data\Shared.dds' b))
+                    second = @((Claim 0 'Data\Common.nif' a), (Claim 1 'Data\Common.nif' a))
+                    third  = @((Claim 0 'Data\Three.dds' a), (Claim 2 'Data\Three.dds' b))
+                    fourth = @((Claim 0 'C:\PRIVATE-MARK' a), (Claim 3 'C:\PRIVATE-MARK' b))
+                }
+            }.ToString()
+            $choose | ForEach-Object { $_.Extent.Text }
+        ) -join "`n"
+        [IO.File]::WriteAllText($install, $fixture, $utf8)
+        $messages.Clear()
+        $Here = $Work
+        $rc = Invoke-RecordStep 'Install-NexusRevision' @{ Nexus = $nexus }
+        $report = $messages -join "`n"
+        Yes 'D11 a deployment refusal shows the source line and every mod pair' ($rc -eq 1 -and $report -match 'Deploying, as Vortex would, line \d+' -and $report -match 'No mod rule says' -and $report -match 'Alpha and Beta \(2 files\)' -and $report -match 'Alpha and Gamma \(1 files\)') $report
+        Yes 'D12 shared files retain the copy comparison and the deployAfter instruction' ($report.Contains('Data\Common.nif (the same in each)') -and $report.Contains('Data\Shared.dds (differs)') -and $report.Contains('Data\Three.dds (differs)') -and $report.Contains('deployAfter with the fileId')) $report
+        Yes 'D13 a fabricated STOP, a link in a mod name and private paths stay out' ($report -notmatch 'PRIVATE-MARK|example\.invalid|publisher' -and $report.Contains('Nexus file 44')) $report
     }
 }
 finally {

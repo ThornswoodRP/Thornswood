@@ -25,7 +25,7 @@ from bot_task_text import strip_footer
 from bot_notices import _github_time
 from bot_pings import UPDATES_PING_ROLE, ping_role
 from bot_github import GITHUB_API, KNOWN_REPO, _github_get, pass_failure
-from bot_main_news import hotfix_of, main_note, release_range
+from bot_main_news import COMMIT, hotfix_of, main_note, release_range
 
 
 # A release's news is posted when it is deployed, not when somebody remembers
@@ -37,7 +37,9 @@ from bot_main_news import hotfix_of, main_note, release_range
 # #staff-news, by the id in dev-channel.txt, and a main release in #updates,
 # by the id in news-channel.txt (by id and never by name). #updates was #news
 # until Patrick renamed it on 28 Nov 2026; the id, and the file, stayed. One
-# post a tag and server, written down in news-said.json.
+# post a tag and server, written down in news-said.json. The agent replaces
+# its file on each deployment. Keep the receipts for unsent server posts in
+# that same record until their posts go out or they age out (#11070).
 # Only the Dev Deployment is dev news. A build also goes to Site and Discord
 # bot in Deployments of their own, and until 21 Dec 2026 any of the three was
 # read as dev's: build-1.3.263 was posted as on the dev server because the
@@ -149,6 +151,76 @@ def news_plan(docs, state, now):
     return out
 
 
+def _server_receipt(doc):
+    """Only the agent's fields needed to verify the range and make a post."""
+    if (not isinstance(doc, dict) or not news_channel_of(doc.get('environment'))
+            or not isinstance(doc.get('tag'), str) or not doc['tag'].strip()
+            or not COMMIT.fullmatch(str(doc.get('commit')))
+            or _github_time(doc.get('deployedUtc')) is None):
+        return None
+    receipt = {k: doc.get(k) for k in ('environment', 'tag', 'commit', 'deployedUtc', 'name', 'body')}
+    if all(v is None or isinstance(v, str) for v in receipt.values()):
+        return receipt
+    return None
+
+
+def _pending_server_news(state):
+    """An old record has no pending list. A damaged one must not be replaced."""
+    saved = state.get('pending', [])
+    said = state.get('said', {})
+    if not isinstance(saved, list) or not isinstance(said, dict):
+        raise ValueError('Unreadable release news record')
+    for channel, records in said.items():
+        if not isinstance(records, dict):
+            raise ValueError('Unreadable release news record')
+        for rec in records.values():
+            if not isinstance(rec, dict) or type(rec.get('at')) not in (int, float):
+                raise ValueError('Unreadable release news record')
+            if channel == 'live-wait' and not isinstance(rec.get('told', []), list):
+                raise ValueError('Unreadable list of waiting changes')
+    seen = {'dev': set(), 'main': set()}
+    for doc in saved:
+        if not isinstance(doc, dict) or _server_receipt(doc) != doc:
+            raise ValueError('Unreadable pending release')
+        tags = seen[news_channel_of(doc['environment'])]
+        tag = doc['tag'].strip()
+        if tag in tags or len(tags) >= NEWS_KEEP:
+            raise ValueError('Invalid pending release list')
+        tags.add(tag)
+    return saved, seen
+
+
+def _queue_server_news(docs, state, now, save):
+    """Remember the whole batch before asking GitHub or Discord about any
+       of it. Leave room for each server and never evict a waiting post to
+       admit a newer one. A full queue can take the agent's file next pass."""
+    saved, seen = _pending_server_news(state)
+    # Give saved entries priority even if a replacement file is backdated.
+    # news_plan then orders the combined receipts by deployment time.
+    receipts = list(saved)
+    room = {'dev': NEWS_KEEP, 'main': NEWS_KEEP}
+    for channel, _doc, how in news_plan(saved, state, now):
+        if how == 'post':
+            room[channel] -= 1
+    fresh = filter(None, map(_server_receipt, docs))
+    for channel, doc, how in news_plan(fresh, state, now):
+        if doc['tag'].strip() in seen[channel]:
+            continue
+        if how == 'post':
+            if not room[channel]:
+                continue
+            room[channel] -= 1
+        receipts.append(doc)
+    plan = news_plan(receipts, state, now)
+    pending = [doc for _, doc, how in plan if how == 'post']
+    if pending != saved:
+        # A failed disk write must not look like a successful checkpoint
+        # on the next pass through the same in-memory state.
+        save(dict(state, pending=pending))
+        state['pending'] = pending
+    return plan
+
+
 # WHAT A POST SAYS (Patrick, 12 Nov 2026). The title is the change itself,
 # the note's headline, as the posts of October were, and the footer says
 # where it went, what it changed and the build, "build" once: "Dev server ·
@@ -246,6 +318,25 @@ def bot_modules(folder=None):
             return set(m.group(1) + '.py' for m in map(BOT_MODULE.match, f.read().splitlines()) if m)
     except OSError:
         return set()
+
+
+def retired_bot_modules(changes):
+    """A removed module cannot be in today's imports (#11068). Only a
+       matching import removed from bot.py in that same change proves
+       the old name rode with the bot. A missing patch proves nothing."""
+    imports, removed = set(), set()
+    for item in changes:
+        path = item.get('filename')
+        if path == 'bot/bot.py':
+            for line in (item.get('patch') or '').splitlines():
+                match = BOT_MODULE.fullmatch(line[1:]) if line.startswith('-') else None
+                if match:
+                    imports.add(match.group(1) + '.py')
+        old = path if item.get('status') == 'removed' else (
+            item.get('previous_filename') if item.get('status') == 'renamed' else None)
+        if old and old.startswith('bot/'):
+            removed.add(old[len('bot/'):])
+    return removed & imports
 
 
 def deployment_of(path, modules=None):
@@ -376,7 +467,9 @@ $answer = switch ($ask.what) {
     'builds' { [Thornswood.ReleaseNotes.NewsPost]::OfBuilds($bodies, $false) }
     default { throw "no such question: $($ask.what)" }
 }
-ConvertTo-Json -InputObject $answer -Depth 4 -Compress
+# #11069. Match json.dumps on the way in. JSON escapes preserve the exact
+# text even when the service's PowerShell output uses a legacy code page.
+ConvertTo-Json -InputObject $answer -Depth 4 -Compress -EscapeHandling EscapeNonAscii
 """
 
 
@@ -722,17 +815,23 @@ def release_about(tag, get=None):
             continue
         number = int(pm.group(1))
         pr = get('%s/pulls/%d' % (repo, number)) or {}
-        files = []
+        changes, files = [], []
         for page in range(1, 31):
             got = get('%s/pulls/%d/files?per_page=100&page=%d' % (repo, number, page)) or []
             for f in got:
+                # Across pages, only the import diff and old module names matter.
+                if f.get('filename') == 'bot/bot.py':
+                    changes.append(f)
+                elif f.get('status') in ('removed', 'renamed'):
+                    changes.append({key: f.get(key) for key in ('filename', 'previous_filename', 'status')})
                 files.append(f.get('filename'))
                 if f.get('previous_filename'):
                     files.append(f.get('previous_filename'))
             if len(got) < 100:
                 break
         if is_main_server_change(files):
-            live.append((number, {'body': pr.get('body') or '', 'files': files}, areas_of(files), deployments_of(files, mods)))
+            rides = deployments_of(files, mods | retired_bot_modules(changes))
+            live.append((number, {'body': pr.get('body') or '', 'files': files}, areas_of(files), rides))
         else:
             areas.update(areas_of(files))
     notes = pr_release_notes([change['body'] for _n, change, _a, _r in live])
@@ -833,13 +932,50 @@ async def _day_news(said, ready, send, save, day, now):
     return True
 
 
+def _remember_app_builds(said, docs, plan, now, save):
+    """Any app's news can bring a build Dev refused (#9784). A recovered
+       Dev receipt can also be its build's last record. Remember both before
+       clearing a delivered server post. Main runs neither app. Only actual
+       app deployments or box receipts can later prove a change went live."""
+    tags = said.setdefault('live', {})
+    waits = said.setdefault('live-wait', {})
+    candidates = [d for d in docs if news_channel_of(d.get('environment')) != 'main']
+    candidates.extend(d for channel, d, _how in plan if channel == 'dev')
+    seen = {}
+    for doc in sorted(candidates, key=lambda d: str(d.get('deployedUtc') or '')):
+        seen.setdefault(str(doc.get('tag')).strip(), doc)
+    for tag in waits:
+        seen.setdefault(tag, None)
+    changed = False
+    for tag, doc in seen.items():
+        if tag in tags:
+            if tag in waits:
+                waits.pop(tag)
+                changed = True
+            continue
+        if tag in waits:
+            continue
+        at = _github_time(doc.get('deployedUtc'))
+        if at is not None and now - at > NEWS_MAX_AGE:
+            tags[tag] = {'at': int(now), 'how': 'old'}
+            _keep_newest(tags)
+        else:
+            waits[tag] = {'at': int(now), 'told': []}
+            _keep_newest(waits)
+        changed = True
+    if changed:
+        save()
+    return seen
+
+
 async def news_once(state, docs, send, save, now=None, about=None, ranges=None, box=None, day=None):
     """
     One pass. send(channel, parts) posts and gives the message or None.
-    state is news-said.json's dict, changed in place; save(state) after each
-    release written down. Returns the (channel, tag, how) done this pass. A
-    release that could not be posted is left for the next pass, and the ones
-    after it in that channel wait, so they stay in order.
+    state is news-said.json's dict, changed in place. Save new receipts
+    before posting and each result as it is written down. Returns the
+    (channel, tag, how) done this pass. A release that could not be posted
+    is left for the next pass, and the ones after it in that channel wait,
+    so they stay in order.
 
     about(tag), when given, is release_about's answer for a tag, or None when
     GitHub could not say: the dev post's footer names the areas from it, and
@@ -857,9 +993,12 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None, 
     rules could not be asked.
     """
     now = time.time() if now is None else now
+    plan = _queue_server_news(docs, state, now, save)
     said = state.setdefault('said', {})
+    if about is not None:
+        seen = _remember_app_builds(said, docs, plan, now, lambda: save(state))
     done, stuck = [], set()
-    for channel, doc, how in news_plan(docs, state, now):
+    for channel, doc, how in plan:
         if channel in stuck:
             continue
         tag = str(doc.get('tag')).strip()
@@ -888,6 +1027,7 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None, 
                 rec['source'] = made['from']['tag_name']
             rec['commit'] = doc.get('commit')
             rec['deployedUtc'] = doc.get('deployedUtc')
+            state['pending'].remove(doc)
         mine = said.setdefault(channel, {})
         mine[tag] = rec
         _keep_newest(mine)
@@ -899,33 +1039,16 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None, 
     tags = said.setdefault('live', {})
     waits = said.setdefault('live-wait', {})
     prs = said.setdefault('live-pr', {})
-    seen, ready, waiting = {}, [], set()
-    for doc in sorted(docs, key=lambda d: str(d.get('deployedUtc') or '')):
-        # Any app's news brings its build's changes, a build dev refused too
-        # (#9784). Main's does not: neither app runs Main's build.
-        if news_channel_of(doc.get('environment')) != 'main':
-            seen.setdefault(str(doc.get('tag')).strip(), doc)
-    for tag in waits:
-        seen.setdefault(tag, None)
+    ready, waiting = [], set()
 
     def build_of(tag):
         m = TAG_NUMBER.match(tag)
         return int(m.group(1)) if m else -1
     for tag in sorted(seen, key=lambda t: (build_of(t), t)):
-        if tag in tags:
-            waits.pop(tag, None)
+        if tag not in waits:
             continue
         doc = seen[tag]
         at = _github_time(doc.get('deployedUtc')) if doc else None
-        if tag not in waits and at is not None and now - at > NEWS_MAX_AGE:
-            tags[tag] = {'at': int(now), 'how': 'old'}
-            _keep_newest(tags)
-            save(state)
-            continue
-        if tag not in waits:
-            waits[tag] = {'at': int(now), 'told': []}
-            _keep_newest(waits)
-            save(state)
         info = await about(tag)
         if info is None:
             waiting.add(tag)
@@ -1213,6 +1336,11 @@ async def watch_release_news():
     await client.wait_until_ready()
     loop = asyncio.get_running_loop()
     state = _state_read(NEWS_SAID)
+    if state is not None:
+        try:
+            _pending_server_news(state)
+        except ValueError:
+            state = None
     if state is None:
         log('news: %s will not read, so no release news is posted until it is '
             'fixed by hand (posting from empty would say old releases again)'
