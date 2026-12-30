@@ -792,7 +792,7 @@
     if (!s.friends[pid]) { return false; }
     delete s.friends[pid];
     endShares(s, function (k) { return String(k) === String(pid); });
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     knownPass();
     return true;
   }
@@ -891,11 +891,12 @@
     }
     return out;
   }
+  // The switches answer their saved setting, or null when the write fails.
   function toggleMute(actorId, pid, name) {
     var s = stateOf(actorId);
     var on = !s.muted[pid];
     if (on) { s.muted[pid] = name || true; } else { delete s.muted[pid]; }
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return on;
   }
@@ -903,7 +904,7 @@
   function setStrangersOff(actorId, on) {
     var s = stateOf(actorId);
     s.strangersOff = !!on;
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return s.strangersOff;
   }
@@ -913,7 +914,7 @@
     if (!s.textOff) { s.textOff = {}; }
     var on = !s.textOff[pid];
     if (on) { s.textOff[pid] = name || true; } else { delete s.textOff[pid]; }
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return on;
   }
@@ -923,15 +924,13 @@
     if (!s.namesOff) { s.namesOff = {}; }
     var on = !s.namesOff[pid];
     if (on) { s.namesOff[pid] = name || true; } else { delete s.namesOff[pid]; }
-    write(actorId, s);
-    return on;
+    return write(actorId, s) ? on : null;
   }
 
   function toggleNamesAll(actorId) {
     var s = stateOf(actorId);
     s.namesAll = !s.namesAll;
-    write(actorId, s);
-    return !!s.namesAll;
+    return write(actorId, s) ? s.namesAll : null;
   }
 
   /*
@@ -948,8 +947,7 @@
   function setCaptions(actorId, which, on) {
     var s = stateOf(actorId);
     if (which === 'share') { s.captionShare = !!on; } else { s.captionSee = !!on; }
-    write(actorId, s);
-    return !!on;
+    return write(actorId, s) ? !!on : null;
   }
 
   /*
