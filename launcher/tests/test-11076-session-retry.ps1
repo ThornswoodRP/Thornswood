@@ -105,9 +105,14 @@ namespace Thornswood
         static string Start(string label)
         {
             Label = label;
-            string id = Discord.NewSession(DateTime.UtcNow);
+            // File timestamps may lag UtcNow on the runner. Give this
+            // synthetic crash a known time inside this game.
+            DateTime ended = DateTime.UtcNow;
+            string id = Discord.NewSession(ended.AddSeconds(-1));
             File.WriteAllText(gameLog, label + " " + Secret);
-            File.WriteAllText(Path.Combine(Files.SkseLogDir, "crash-synthetic.log"), "error " + label);
+            string crash = Path.Combine(Files.SkseLogDir, "crash-synthetic.log");
+            File.WriteAllText(crash, "error " + label);
+            File.SetLastWriteTimeUtc(crash, ended);
             return id;
         }
         static bool Original(string id, string label)
@@ -118,7 +123,7 @@ namespace Thornswood
             var logs = b.GetProperty("logs");
             return b.GetProperty("ticket").GetString() == Key("123456", "renewed")
                 && logs.GetProperty("thornswood-front.log").GetString() == label + " tk1.[ticket removed]"
-                && logs.GetProperty("crash.log").GetString().Contains("error " + label)
+                && logs.TryGetProperty("crash.log", out var crash) && crash.GetString().Contains("error " + label)
                 && b.GetProperty("issues")[0].GetProperty("text").GetString() == label + " issue tk1.[ticket removed]"
                 && b.GetProperty("checks")[0].GetProperty("name").GetString() == label
                 && !b.GetRawText().Contains(Secret);
