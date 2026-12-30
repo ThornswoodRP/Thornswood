@@ -221,6 +221,8 @@
     K.whenLeave(function () {
       if (!request(line)) return;
       what.list = list;
+      var prior = facts() && facts().journalSave;
+      what.saveSeq = prior && prior.seq || 0;
       wanted = what;
     }, true);
   }
@@ -451,6 +453,11 @@
     var j = facts();
     if (!j) { K.show(K.none('Waiting for the server.')); return; }
     answered();
+    // New page has no page id when sent, so it is not an edit in answered().
+    var reply = j.journalSave;
+    if (wanted && wanted.book && reply && reply.newPage && reply.status === 'refused' &&
+        reply.journalId === wanted.book && reply.title === 'New page' && reply.text === '' &&
+        reply.seq > wanted.saveSeq) wanted = null;
     var undone = changeRefused();
     var all = books();
     if (wanted) {
