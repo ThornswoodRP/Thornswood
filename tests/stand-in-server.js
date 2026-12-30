@@ -269,12 +269,18 @@ function slots(order) {
   });
 }
 
+// The clock a world starts at when it names none: a Monday.
+const STARTS_AT = Date.UTC(2026, 9, 26, 12, 0, 0);
+
 /*
   A world. opts:
     name      what the harness is, for the temp folder
     start     the clock at the start, ms since 1970 (default 26 Oct 2026, noon)
     settings  more server-settings.json
     files     { 'private/property.json': object or text } written before boot
+    omens     true: the holds draw their omens of the week by chance, as the
+              server does. Otherwise they have drawn for the week the world
+              starts in, and none is there (drawnOmens below)
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
     before    code run in front of the gamemode, in its scope: what a harness
@@ -315,7 +321,7 @@ function world(opts) {
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
   const files = Object.assign({ 'private/door.json': Object.assign({ passKey: PASS_KEY }, opts.site ? { site: 'https://site.invalid', key: 'door-key' } : {}) },
-    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
+    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.omens ? {} : drawnOmens(opts.start || STARTS_AT), opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
     fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -337,7 +343,7 @@ function world(opts) {
   process.chdir(dir);
 
   const SLOTS = slots(LOAD_ORDER);
-  let clock = opts.start || Date.UTC(2026, 9, 26, 12, 0, 0);
+  let clock = opts.start || STARTS_AT;
   class FakeDate extends Date {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
     static now() { return clock; }
@@ -1602,7 +1608,11 @@ function world(opts) {
       queue.push(t);
       return t;
     }
-    function clear(t) { timers.delete(t); }
+    function clear(t) {
+      // Like Node, drop the callback now. The queue can keep its slot for
+      // hours of simulated time, long past the reload that cancelled it.
+      if (timers.delete(t)) t.fn = null;
+    }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
     // Give the gamemode its own ordinary global object. Over the two
     // days of #7738 the same timers read globals millions of times. Going
@@ -2279,6 +2289,20 @@ function alphaLedgerFiles() {
       require('../game/data/merchant-roster.json'), require('../game/data/npc-population.json'));
   }
   return { 'private/merchant-ledger.json': ledgerCache, 'private/merchant-ledger.initialized': '1' };
+}
+/*
+  The omens' file once every hold has drawn for the week of this moment
+  (dungeon-omens.ts). Which dungeon gets an omen, and which one, is chance: a
+  second of every enemy, or of the boss, keeps a dungeon from being cleared
+  until they fall too, so a harness that clears one passed or failed by the
+  draw (#11103). test-dungeon-omens.js draws, and holds what each omen does.
+*/
+function drawnOmens(start) {
+  const week = Math.floor((start - Date.UTC(1970, 0, 4, 7)) / (7 * 24 * 3600000)), drawn = {};
+  require('../game/data/dungeon-tiers.json').places.forEach(function (p) {
+    drawn[p.hold.replace(/^the /, 'The ')] = { week: week, key: '' };
+  });
+  return { 'private/dungeon-omens.json': { version: 1, omens: {}, drawn: drawn } };
 }
 let catalogueCache = null;
 function npcCatalogue() {

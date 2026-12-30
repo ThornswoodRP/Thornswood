@@ -44,6 +44,12 @@
        changes no content input finds its base's draft and waits like the
        rest (#9629), and a build of its key made of a commit it does not
        hold is laid as its own;
+    3i. a merge that changes how the key is made (#11023): queue-content.yml
+       keeps key-by.txt, the commit of main's scripts that made the build's
+       key, and the pick makes the key again with those scripts, laying the
+       build when they make its key and count every input the merge's own
+       scripts count, or when it was made of the merge itself, and stopping
+       otherwise;
     7. every workflow lays the build with .github/actions/lay-content, which
        has GitHub's download step take it, and none downloads it itself;
     6. the merge release runs the content checks over the build it took, in
@@ -208,6 +214,13 @@ try {
     Check '3 -Keep keeps the two files it took, byte for byte, for the artifact' ($r.Code -eq 0 -and
         (Sha ([IO.File]::ReadAllBytes((Join-Path $kept 'content.zip')))) -eq (Sha ([IO.File]::ReadAllBytes((Join-Path $assets 'content.zip')))) -and
         (Sha ([IO.File]::ReadAllBytes((Join-Path $kept 'content-build.json')))) -eq (Sha ([IO.File]::ReadAllBytes((Join-Path $assets 'content-build.json')))))
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    Check '3 and keeps no key-by.txt for main''s build' (-not (Test-Path -LiteralPath (Join-Path $kept 'key-by.txt')))
+    $keptQ = Join-Path $tmp 'kept-queued'
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-AssetDir', $assets, '-Take', '-Commit', $head, '-Queued', $head, '-Keep', $keptQ, '-Output', '')
+    $by = if (Test-Path -LiteralPath (Join-Path $keptQ 'key-by.txt')) { (Get-Content -LiteralPath (Join-Path $keptQ 'key-by.txt') -Raw).Trim() } else { '' }
+    Check '3 a queued merge''s -Keep keeps key-by.txt too, the commit of the scripts that made the key (#11023)' ($r.Code -eq 0 -and $by -ceq (TGit $root @('rev-parse', 'HEAD'))[0])
     TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
 
@@ -586,6 +599,71 @@ exit 1
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $refusedDir, '-Queued', $head, '-Output', '')
     Check '3h a refused.txt stops the lay with its words, writing nothing' (
         $r.Code -eq 1 -and $r.Text -match "STOP\. No content build of the queued merge $head`: the box's build \(Deployment 4242\) failed\." -and -not (Test-Path -LiteralPath (Join-Path $repo 'game/content/Thornswood-Content.esp')))
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+
+    # A merge that changes how the key is made (#11023): queue-content.yml and
+    # the box make the key with main's scripts, named in key-by.txt, so the
+    # pick makes it again with those, not with the merge's own.
+    $lib = [IO.File]::ReadAllText((Join-Path $root 'scripts/mods/ContentPaths.ps1'))
+    # The base list ContentPaths.ps1 starts from, as it is written there.
+    $m = [regex]::Match($lib, "foreach \(\`$p in (@\((?:'[^']+'(?:, )?)+\))\) \{ \`$paths\.Add\(\`$p\) \}")
+    $baseList = $m.Groups[1].Value
+    $bases = @([regex]::Matches($baseList, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+    Check '3i the stand-in finds the base list it changes' ($m.Success -and $bases -ccontains 'game/data')
+    function ListOf([string[]]$Names) { return '@(' + (($Names | ForEach-Object { "'$_'" }) -join ', ') + ')' }
+    function MainScripts([string]$List, [string]$Why) {
+        TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+        [IO.File]::WriteAllText((Join-Path $repo 'scripts/mods/ContentPaths.ps1'), $lib.Replace($baseList, $List))
+        TGit $repo @('add', 'scripts/mods/ContentPaths.ps1') | Out-Null
+        TGit $repo @('commit', '--quiet', '-m', $Why) | Out-Null
+        $c = (TGit $repo @('rev-parse', 'HEAD'))[0]
+        TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+        $at = Join-Path $tmp ('by-' + $c.Substring(0, 8))
+        foreach ($f in 'scripts/mods/ContentPaths.ps1', 'scripts/mods/CreationPlugins.ps1', 'scripts/release/RecordShape.ps1') {
+            $to = Join-Path $at $f
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+            [IO.File]::WriteAllText($to, (TGit $repo @('show', ($c + ':' + $f))) -join "`n")
+        }
+        $k = @(& pwsh -NoProfile -NonInteractive -Command ('. ''{0}''; $c = Get-ThornswoodContentPaths -Repo ''{1}'' -Tool ''scripts/mods/Add-ContentRecords.py''; (Get-ThornswoodContentKey -Repo ''{1}'' -Commit {2} -Server dev -Paths $c.Paths).Key' -f (Join-Path $at 'scripts/mods/ContentPaths.ps1'), $repo, $head))[-1]
+        return [pscustomobject]@{ Commit = $c; Key = "$k".Trim() }
+    }
+    function ByDir([string]$K, [string]$By, [string]$Of = $head) {
+        $d = Plant $newest -K $K
+        $rec = Get-Content -LiteralPath (Join-Path $d 'content-build.json') -Raw | ConvertFrom-Json
+        $rec.commit = $Of
+        [IO.File]::WriteAllText((Join-Path $d 'content-build.json'), ($rec | ConvertTo-Json -Depth 4))
+        [IO.File]::WriteAllText((Join-Path $d 'key-by.txt'), $By + "`n")
+        return $d
+    }
+    # Main counts all of docs, which this merge counts by name.
+    $wide = MainScripts (ListOf ($bases + 'docs')) 'main counts all of docs'
+    Check '3i the stand-in for main makes another key of the merge' ($wide.Key -cmatch '^[0-9a-f]{64}$' -and $wide.Key -cne $key)
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $wide.Key $wide.Commit $gone), '-Queued', $head, '-Output', $out)
+    Check '3i a build held to the key main''s scripts make of the merge is laid, when those count every input the merge''s count' (
+        $r.Code -eq 0 -and $r.Text -match "KEY BY $($wide.Commit)" -and $r.Text -match 'SAME KEY' -and @(Get-Content -LiteralPath $out) -ccontains "key=$($wide.Key)")
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $key $wide.Commit), '-Queued', $head, '-Output', '')
+    Check '3i and a build of the merge''s own key is laid as before, key-by.txt or not' ($r.Code -eq 0 -and $r.Text -match 'SAME KEY' -and $r.Text -notmatch 'KEY BY')
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir ('a' * 64) $wide.Commit), '-Queued', $head, '-Output', '')
+    Check '3i and a build of neither key stops, writing nothing' ($r.Code -eq 1 -and $r.Text -match "is for dev $('a' * 64), not dev $key" -and -not (Test-Path -LiteralPath (Join-Path $repo 'game/content/Thornswood-Content.esp')))
+    # Main counts less than the merge: game/data only by name.
+    $narrow = MainScripts (ListOf @($bases | Where-Object { $_ -cne 'game/data' })) 'main counts less'
+    Check '3i a stand-in for main that counts less makes another key again' ($narrow.Key -cmatch '^[0-9a-f]{64}$' -and $narrow.Key -cne $key -and $narrow.Key -cne $wide.Key)
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $narrow.Key $narrow.Commit $gone), '-Queued', $head, '-Output', '')
+    Check '3i a build of another commit held only to fewer inputs than the merge counts stops, naming them' (
+        $r.Code -eq 1 -and $r.Text -match 'this merge''s own scripts count inputs those do not: .*game/data' -and -not (Test-Path -LiteralPath (Join-Path $repo 'game/content/Thornswood-Content.esp')))
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $narrow.Key $narrow.Commit $head), '-Queued', $head, '-Output', '')
+    Check '3i but a build made of the merge itself is the merge''s, whichever scripts keyed it' ($r.Code -eq 0 -and $r.Text -match 'a build of this merge itself')
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (ByDir $wide.Key ('d' * 40)), '-Queued', $head, '-Output', '')
+    Check '3i scripts of a commit the checkout does not hold stop the lay' ($r.Code -eq 1 -and $r.Text -match "made by the scripts of $('d' * 40), which this checkout does not hold")
     TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
 

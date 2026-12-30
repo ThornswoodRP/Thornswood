@@ -166,13 +166,15 @@ try {
 # ---- 3. the step, over stand-in answers --------------------------------------
 $H = '1111111111111111111111111111111111111111'
 $P = '2222222222222222222222222222222222222222'
-function New-World { return @{ head = $H; prs = @(); files = @{}; branchPin = $null; pinBehind = 0; pinCheck = $null; pinMergeable = $null; queuedPr = $null; forkRuns = @(); arts = @{}; engineRuns = @(); compare = @{} } }
+function New-World { return @{ head = $H; prs = @(); files = @{}; branchPin = $null; pinBehind = 0; pinCheck = $null; pinNote = $null; noteSaid = @(); pinMergeable = $null; queuedPr = $null; forkRuns = @(); arts = @{}; engineRuns = @(); compare = @{} } }
 function Get-Answer($w) {
     $PinHead = '6666666666666666666666666666666666666666'
     return {
         param([string]$path)
         if ($path -eq 'repos/ThornswoodRP/Thornswood/branches/engine-pin%2Fnext') { return [pscustomobject]@{ commit = [pscustomobject]@{ sha = $PinHead } } }
         if ($path -eq "repos/ThornswoodRP/Thornswood/commits/$PinHead/check-runs?check_name=Build%20check%20result") { return [pscustomobject]@{ check_runs = @($w.pinCheck | Where-Object { $_ }) } }
+        if ($path -eq "repos/ThornswoodRP/Thornswood/commits/$PinHead/check-runs?check_name=Release%20note") { return [pscustomobject]@{ check_runs = @($w.pinNote | Where-Object { $_ }) } }
+        if ($path -like 'repos/ThornswoodRP/Thornswood/check-runs/700/annotations*') { return , @($w.noteSaid) }
         if ($path -match '^repos/ThornswoodRP/Thornswood/pulls/(\d+)$') { return [pscustomobject]@{ number = [int]$Matches[1]; mergeable = $w.pinMergeable } }
         if ($path -like 'repos/ThornswoodRP/skymp/branches/*') { return [pscustomobject]@{ commit = [pscustomobject]@{ sha = $w.head } } }
         if ($path -like 'repos/ThornswoodRP/Thornswood/pulls?state=open*') { return , @($w.prs) }
@@ -360,6 +362,8 @@ function Cure($w, [string[]]$commits = @($M1, $M2)) {
         if ($path -eq 'repos/ThornswoodRP/Thornswood/pulls?state=open&head=ThornswoodRP%3Aengine-pin%2Fnext') { return , @($w.prs) }
         if ($path -eq 'repos/ThornswoodRP/Thornswood/pulls/42') { return [pscustomobject]@{ number = 42; mergeable = $w.mergeable } }
         if ($path -eq 'repos/ThornswoodRP/Thornswood/branches/engine-pin%2Fnext') { return [pscustomobject]@{ commit = [pscustomobject]@{ sha = $PinHead; parents = @([pscustomobject]@{ sha = $Base }) } } }
+        if ($path -eq "repos/ThornswoodRP/Thornswood/commits/$PinHead/check-runs?check_name=Release%20note") { return [pscustomobject]@{ check_runs = @($w.note | Where-Object { $_ }) } }
+        if ($path -like 'repos/ThornswoodRP/Thornswood/check-runs/700/annotations*') { return , @($w.noteSaid) }
         if ($path -like "repos/ThornswoodRP/Thornswood/commits/$PinHead/check-runs*") { return [pscustomobject]@{ check_runs = @($w.check | Where-Object { $_ }) } }
         if ($path -like 'repos/ThornswoodRP/Thornswood/actions/runs/600/jobs*') { return [pscustomobject]@{ jobs = @($w.jobs) } }
         if ($path -like 'repos/ThornswoodRP/Thornswood/check-runs/501/annotations*') { return , @($w.notes) }
@@ -400,6 +404,84 @@ try {
     [IO.File]::WriteAllText($rep, '<testsuites name="harnesses"><testsuite name="test-temp-folder.ps1"><testcase name="a"/><testcase name="b"><skipped/></testcase></testsuite><testsuite name="launcher/tests/test-b.ps1"><testcase name="a"/></testsuite><testsuite name="test-c.ps1"><testcase name="a"><skipped/></testcase></testsuite><testsuite name="test-d.ps1"><testcase name="a"/><testcase name="b"><failure>x</failure></testcase></testsuite></testsuites>')
     Yes '  a gate report gives the harnesses that passed by path, without one that only skipped or failed' ((@(Read-EnginePinReport $rep) -join '|') -ceq 'tests/test-temp-folder.ps1|launcher/tests/test-b.ps1')
 } finally { Remove-Item -LiteralPath $rep -Force -ErrorAction SilentlyContinue }
+
+# ---- 3c. a pin red only on a temporary mark of main's (#11127) ----------------
+# On 29 Dec 2026 the pin #11074 was green on Build check result and red on
+# Release note, for two temporary marks main still had. The wake and the look
+# read the build alone, so nothing would have made it again once they came out.
+# The refusals here are Check-Temporary.js's own, and main is a small checkout.
+$checker = Join-Path $root 'scripts/dev/Check-Temporary.js'
+$js = 'const { judge } = require(process.argv[1]); const m = (n) => ({ kind: ''TEMPORARY'', issues: [n], file: ''game/plugins/thornswood-front.js'', from: 9, to: 11, what: ''what a bed sends'' }); console.log(JSON.stringify(judge(''Closes #12'' + String.fromCharCode(10) + ''Closes #13'', [m(12), m(13)], '''', true)));'
+$refused = @((& node -e $js $checker) | ConvertFrom-Json | ForEach-Object { $_ })
+Yes 'marked: the checker refuses the two marks of the issues a pin finishes (#11127)' ($refused.Count -eq 2)
+$exit1 = [pscustomobject]@{ path = '.github'; annotation_level = 'failure'; message = 'Process completed with exit code 1.' }
+$markSaid = @($exit1) + @($refused | ForEach-Object { [pscustomobject]@{ path = $_.file; annotation_level = 'failure'; message = ('{0}:{1} {2}' -f $_.file, $_.line, $_.why) } })
+function Note-Run([string]$status, $conclusion) { return [pscustomobject]@{ id = 700; name = 'Release note'; status = $status; conclusion = $conclusion } }
+$mainTree = Join-Path ([IO.Path]::GetTempPath()) ('test-5148-main-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
+$treeBefore = Get-Variable -Name EnginePinTree -ValueOnly -ErrorAction SilentlyContinue
+$mainFile = Join-Path $mainTree 'game/plugins/thornswood-front.js'
+function Set-MainMarks([int[]]$issues) {
+    [IO.File]::WriteAllText($mainFile, (@("'use strict';") + @($issues | ForEach-Object { "// TEMPORARY #${_}: what a bed sends", 'f();', "// END TEMPORARY #$_" }) -join "`n"))
+}
+try {
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $mainFile)
+    Set-MainMarks @()
+    & git -C $mainTree init -q
+    & git -C $mainTree add game
+    $EnginePinTree = $mainTree
+    function New-NoteRed {
+        $w = New-Red
+        $w.check.conclusion = 'success'; $w.note = Note-Run 'completed' 'failure'; $w.noteSaid = $markSaid
+        return $w
+    }
+    function New-NoteBehind {
+        $w = New-Behind
+        $w.pinCheck = Check-Run 320 'completed' 'success'; $w.pinNote = Note-Run 'completed' 'failure'; $w.noteSaid = $markSaid
+        return $w
+    }
+
+    $c = Cure (New-NoteRed)
+    Yes '  once main has neither mark, the wake starts a look, and says which marks' ($c.Wake -and $c.Why -match 'Release note' -and $c.Why -match '#12, #13')
+    $s = Step (New-NoteBehind)
+    Yes '  and that look makes the pin again, and says why' ($s.Step -eq 'pin' -and $s.Run -eq 95 -and $s.Why -match 'Release note at 666666666666' -and $s.Why -match '#12, #13')
+    $w = New-NoteBehind; $w.pinBehind = 0
+    Yes '  a pin already on main as it is stays ready' ((Step $w).Step -eq 'ready')
+
+    Set-MainMarks @(12, 13)
+    $c = Cure (New-NoteRed)
+    Yes '  while main has both marks, a merge starts no look' (-not $c.Wake -and $c.Why -match 'main still has')
+    Yes '    and a look leaves the pin ready' ((Step (New-NoteBehind)).Step -eq 'ready')
+    Set-MainMarks @(13)
+    $c = Cure (New-NoteRed)
+    Yes '  one mark of the two left: the pin would be red again, so it is left alone' (-not $c.Wake -and $c.Why -match '#13' -and (Step (New-NoteBehind)).Step -eq 'ready')
+    Set-MainMarks @(99)
+    Yes '  a mark of another issue is no reason to wait' ((Cure (New-NoteRed)).Wake -and (Step (New-NoteBehind)).Step -eq 'pin')
+
+    Set-MainMarks @()
+    $own = [pscustomobject]@{ path = 'game/plugins/x.js'; annotation_level = 'failure'; message = 'game/plugins/x.js:4 a new log line: log(1).' }
+    foreach ($case in @(
+            @{ what = 'red only on its own text'; status = 'completed'; conclusion = 'failure'; said = @($exit1) },
+            @{ what = 'red on a mark and on something of its own'; status = 'completed'; conclusion = 'failure'; said = @($markSaid) + @($own) },
+            @{ what = 'green on Release note'; status = 'completed'; conclusion = 'success'; said = $markSaid },
+            @{ what = 'whose Release note still runs'; status = 'in_progress'; conclusion = $null; said = $markSaid })) {
+        $w = New-NoteRed; $w.note = Note-Run $case.status $case.conclusion; $w.noteSaid = $case.said
+        $b = New-NoteBehind; $b.pinNote = Note-Run $case.status $case.conclusion; $b.noteSaid = $case.said
+        Yes "  a pin $($case.what) is left alone, by the wake and by the look" (-not (Cure $w).Wake -and (Step $b).Step -eq 'ready')
+    }
+    $w = New-NoteRed; $w.check.status = 'in_progress'; $w.check.conclusion = $null
+    $b = New-NoteBehind; $b.pinCheck = Check-Run 321 'in_progress' $null
+    Yes '  a pin whose build still runs is left alone, by the wake and by the look' (-not (Cure $w).Wake -and (Step $b).Step -eq 'ready')
+    $w = New-NoteRed; $w.check.conclusion = 'failure'
+    Yes '  a pin red on its own build too is not woken for the mark' (-not (Cure $w @($M1)).Wake)
+
+    # Marks that cannot be read are not marks that are gone.
+    Remove-Item -LiteralPath $mainFile -Force
+    $threw = ''; try { $null = Cure (New-NoteRed) } catch { $threw = $_.Exception.Message }
+    Yes '  a checkout whose marks cannot be read stops the wake, it never passes for one without them' ($threw -match 'no file to read')
+} finally {
+    $EnginePinTree = $treeBefore
+    if (Test-Path -LiteralPath $mainTree) { Remove-Item -LiteralPath $mainTree -Recurse -Force }
+}
 
 # ---- 4. the notes -------------------------------------------------------------
 $fake = {

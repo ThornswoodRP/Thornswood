@@ -50,8 +50,9 @@
     embassy   the embassy and remnant rolls (the embassy block)
     dungeon   the character on each dungeon chest's reservation (dungeon loot)
     cargo     the character on every line and hand out of the trade ships'
-              manifest, every piece kept where it was (the trade ships
-              block, #511)
+              manifest, every piece kept where it was, and their loads onto a
+              ship or cart still waiting on a pack save, settled or struck
+              off (the trade ships block, #511, #10995)
     stalls    every market stall the character kept ends, and what was on
               it goes to the hold's drop box with no name on it (the market
               stalls block, #3160)
@@ -76,7 +77,8 @@
     merchants the guild traders' supply waits, commission promises and a
               trade still waiting on the character, in the ledger and in
               each trader's own saved copy, retired traders' too (the purse
-              service, at NPC startup, #2652)
+              service, at NPC startup, #2652), and their name on the
+              traders' Sales record (#10996)
     furniture their place and name on every room's list of who may arrange
               it, the rooms they held with their lists and saved layouts,
               and their name on a bedroll they laid on the road (the

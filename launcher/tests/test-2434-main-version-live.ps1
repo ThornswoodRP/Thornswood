@@ -123,11 +123,15 @@ function Run {
     Yes ('main answered 1.3.0, and that is what the header says: ' + $h) ($h -eq "$on Main is on 1.3.0." -and -not [bool]$fReading.GetValue($null))
     $logBefore = if (Test-Path -LiteralPath $logFile) { [IO.File]::ReadAllText($logFile) } else { '' }
     Yes '  and a read that worked writes nothing in launcher.log' ($logBefore -notmatch 'News tab')
-    [void]$mRead.Invoke($null, @($null, 'could not reach GitHub'))
+    $sn = Get-Content -LiteralPath (Join-Path $Src 'ShellNews.cs') -Raw
+    $source = [regex]::Match($sn, 'Failure\.Why\("ShellNews", ex, "([^"]+)"\)').Groups[1].Value
+    $why = $asm.GetType('Thornswood.Failure').GetMethod('Why', [type[]]@([string], [Exception], [string]))
+    $reason = $why.Invoke($null, @('ShellNews', [Net.Http.HttpRequestException]::new('offline'), $source))
+    [void]$mRead.Invoke($null, @($null, $reason))
     $h = [string]$mHead.Invoke($null, @())
     $log = if (Test-Path -LiteralPath $logFile) { [IO.File]::ReadAllText($logFile) } else { '' }
     Yes ('a read that failed goes back to naming only this build: ' + $h) ($h -eq $on)
-    Yes '  and says why in launcher.log, naming main''s Release' ($log -match 'The News tab could not read what main is on from main''s newest Release on GitHub \(releases\.main\.json\) \(could not reach GitHub\)')
+    Yes '  and names GitHub as the unreachable service when its Release cannot be read' ($log -match 'The News tab could not read what main is on from main''s newest Release on GitHub \(releases\.main\.json\) \(GitHub could not be reached\)')
     [void]$mRead.Invoke($null, @($null, 'a second failure'))
     $log = [IO.File]::ReadAllText($logFile)
     Yes '  once a session, not at every opening of the tab' (([regex]::Matches($log, 'The News tab could not read')).Count -eq 1)
@@ -137,7 +141,6 @@ function Run {
     Yes 'MainLauncherVersion reads the newest Release with main''s feed through ChannelSource, then MainVersionOf' ($mv -match '(?s)public static string MainLauncherVersion\(Config cfg\).*?new ChannelSource\("main", 1\);.*?GetReleaseFeed\(.*?"main"\).*?return MainVersionOf\(')
     $vu = Get-Content -LiteralPath (Join-Path $Src 'VeloUpdate.cs') -Raw
     Yes '  and the update check reads the newest and the MaxDeltas before it (#5608)' ($vu -match 'new ChannelSource\(channel, MaxDeltas \+ 1\)' -and $vu -match '\.Take\(take\)')
-    $sn = Get-Content -LiteralPath (Join-Path $Src 'ShellNews.cs') -Raw
     Yes 'the header names nothing of the feed''s frozen numbers' ($sn -match '(?s)static string DevHeadText\(\)\s*\{.*?Updater\.Version.*?\n        \}' -and $sn -notmatch 'pendingDoc\.mainVersion' -and $sn -notmatch 'pendingDoc\.launcherVersion')
     Yes 'BuildNews asks main only on a dev build, and only while the News page is the one shown' ($sn -match '(?s)if \(cfg\.IsDev\)\s*\{.*?if \(pages != null && pages\[PageNews\]\.IsVisible\) ReadMainVersion\(\);')
     Yes 'BuildNews keeps the header line, so an answer is put in without rebuilding the list' ($sn -match 'newsHead = ht;' -and $sn -match '(?s)static void MainVersionRead\(string got, string why\).*?if \(newsHead != null\) newsHead\.Text = DevHeadText\(\);')

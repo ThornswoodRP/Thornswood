@@ -40,10 +40,11 @@
   WHAT IS PERSISTENT AND WHAT IS NOT, decided here rather than discovered
   later. Friends, mutes and journals are on the character and survive a
   restart, because losing your friends list to a deploy is not a thing anybody
-  would forgive. A PARTY IS A SESSION, held in memory and gone when the server
-  bounces, because a party is who you are playing with this evening and a
-  party that survived a restart would have you in a group with four people who
-  logged off hours ago.
+  would forgive. A PARTY IS THIS EVENING'S, and it comes through a restart and
+  a lost connection too: three people in the middle of a tier 4 are not to be
+  refused at its door because the server came back up. Whoever does not come
+  back within SOCIAL.partyAwayFor leaves it, so nobody is in a group with four
+  people who logged off hours ago.
   ============================================================================
 */
 (function () {
@@ -89,7 +90,11 @@
       is a checkbox everybody ticks once and forgets.
     */
     partyBonus: 0.15,
-    mostParty: 6
+    mostParty: 6,
+    // How long somebody who is not on keeps their place in a party, from when
+    // they went or from when the server came back up: long enough to start the
+    // game again.
+    partyAwayFor: 10 * 60 * 1000
   };
 
   // ------------------------------------------------------------- storage --
@@ -146,10 +151,12 @@
     });
   }
 
+  // null means there is no record; undefined means it could not be read.
   function readNow(actorId) {
-    var v = null;
-    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { v = null; }
-    if (!v || typeof v !== 'object') { return null; }
+    var v;
+    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { return undefined; }
+    if (v === null || v === undefined) { return null; }
+    if (typeof v !== 'object' || Array.isArray(v)) { return undefined; }
     /*
       Rebuilt field by field rather than handed back, the same as the needs
       block. That one learned the hard way that this is also where fields get
@@ -194,7 +201,8 @@
 
   function stateOf(actorId) {
     var s = read(actorId);
-    if (!s) { s = fresh(); write(actorId, s); }
+    if (s === undefined) { throw new Error('The social record could not be read.'); }
+    if (s === null) { s = fresh(); write(actorId, s); }
     return s;
   }
 
@@ -993,6 +1001,11 @@
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
+    // A typed name finds only somebody whose name you know: a stranger's
+    // real name, or its first letters, gets the same answer as a name nobody
+    // has (#11045). The form id the look prompt sends still finds anyone.
+    var byForm = parseInt(want, 16) === target.actorId;
+    if (!byForm && !knowsName(actorId, target.actorId)) { return { pid: 0, name: '', why: 'Nobody here by that name.' }; }
     return { pid: profileOf(target.actorId), name: nameSeenBy(actorId, target.actorId), why: '' };
   }
 
@@ -1126,16 +1139,64 @@
 
   // ------------------------------------------------------------ parties --
   /*
-    A PARTY IS A SESSION AND LIVES IN MEMORY. See the block comment.
+    A PARTY COMES THROUGH A RESTART. See the block comment. Every change is
+    written whole to private/parties.json: who is in it, by profile id and the
+    character they joined as, and who leads. Nothing else is, so whoever is
+    not on after a restart is counted as away from when the server came up.
+
+    p.chosen is who leads. While they are away p.leader, which everything else
+    reads, is the first member who is on, and it is theirs again when they are
+    back. A member who comes back as another character has left.
 
     Held as one table of parties rather than a field on each character,
     because every question anybody asks of a party is about the whole of it:
     who is in it, is anybody near me, dissolve it. A field per member would be
     the same facts written five times and five chances to disagree.
   */
-  var parties = {};      // partyId -> { leader, members: [pid], at }
+  var parties = {};      // partyId -> { leader, chosen, members: [pid], as: { pid: actorId }, at }
   var inParty = {};      // pid -> partyId
   var nextParty = 1;
+  var partyAway = {};    // pid -> when a member was first seen not to be on
+  var partiesOk = true;  // false while the file is there and cannot be read: it is left as it is
+
+  function partiesPath() {
+    var priv = 'private';
+    try { var st = mp.getServerSettings(); if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; } } catch (e) { /* the default folder */ }
+    return priv.replace(/[\\/]+$/, '') + '/parties.json';
+  }
+  function saveParties() {
+    if (!partiesOk) { return; }
+    try {
+      var rows = Object.keys(parties).map(function (id) {
+        var p = parties[id];
+        return { leader: p.chosen, at: p.at, members: p.members.map(function (m) { return { p: m, a: p.as[m] || 0 }; }) };
+      });
+      mp.writeFileWhole(partiesPath(), JSON.stringify({ version: 1, parties: rows }));
+    } catch (e) { slog('the parties were not saved, so a restart now ends them:', e); }
+  }
+  function loadParties() {
+    var raw = null, file = partiesPath();
+    function id(n) { return Number.isSafeInteger(n) && n > 0; }
+    try { raw = require('fs').readFileSync(file, 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { partiesOk = false; slog('could not read', file + ', so a restart ends parties until it is fixed:', e); }
+      return;
+    }
+    try {
+      var doc = JSON.parse(String(raw)), seen = {};
+      if (!doc || doc.version !== 1 || !Array.isArray(doc.parties)) { throw new Error('not version 1'); }
+      doc.parties.forEach(function (row) {
+        if (!row || !id(row.at) || !Array.isArray(row.members) || row.members.length < 2 || row.members.length > SOCIAL.mostParty ||
+            !row.members.every(function (m) { var ok = m && id(m.p) && Number.isSafeInteger(m.a) && m.a >= 0 && !seen[m.p]; if (ok) { seen[m.p] = true; } return ok; }) ||
+            !row.members.some(function (m) { return m.p === row.leader; })) { throw new Error('a party does not read'); }
+      });
+      doc.parties.forEach(function (row) {
+        var key = 'p' + (nextParty++), p = { leader: row.leader, chosen: row.leader, members: [], as: {}, at: row.at };
+        row.members.forEach(function (m) { p.members.push(m.p); if (m.a) { p.as[m.p] = m.a; } inParty[m.p] = key; });
+        rotatePartyIntent(p, true);
+        parties[key] = p;
+      });
+    } catch (e2) { partiesOk = false; slog(file, 'is refused and left as it is, so a restart ends parties until it is fixed:', e2); }
+  }
 
   // Public only to party owners. These bind an intent, never grant authority.
   // Retire the UI capability on entropy failure; ordinary party play continues.
@@ -1160,7 +1221,8 @@
     var p = partyOf(leaderPid);
     if (!p) {
       var id = 'p' + (nextParty++);
-      p = { leader: leaderPid, members: [leaderPid], at: Date.now() };
+      p = { leader: leaderPid, chosen: leaderPid, members: [leaderPid], as: {}, at: Date.now() };
+      p.as[leaderPid] = actorForProfile(leaderPid);
       rotatePartyIntent(p, true);
       parties[id] = p;
       inParty[leaderPid] = id;
@@ -1170,7 +1232,9 @@
     leaveParty(pid);
     rotatePartyIntent(p, false);
     p.members.push(pid);
+    p.as[pid] = actorForProfile(pid);
     inParty[pid] = inParty[leaderPid];
+    saveParties();
     return '';
   }
 
@@ -1182,13 +1246,42 @@
     rotatePartyIntent(p, false);
     if (at !== -1) { p.members.splice(at, 1); }
     delete inParty[pid];
-    if (p.leader === pid) { p.leader = p.members[0] || 0; }
+    delete p.as[pid];
+    delete partyAway[pid];
+    if (p.chosen === pid) { p.chosen = p.leader !== pid ? p.leader : p.members.filter(actorForProfile)[0] || p.members[0] || 0; }
+    if (p.leader === pid) { p.leader = p.chosen; }
     // A party of one is not a party.
     if (p.members.length < 2) {
-      for (var i = 0; i < p.members.length; i++) { delete inParty[p.members[i]]; }
+      for (var i = 0; i < p.members.length; i++) { delete inParty[p.members[i]]; delete partyAway[p.members[i]]; }
       delete parties[id];
     }
+    saveParties();
     return true;
+  }
+
+  /*
+    Who of each party is on, once a pass; here is { pid: actorId }. Somebody
+    away keeps their place for SOCIAL.partyAwayFor, and the lead stands with
+    somebody who is on until whoever has it is back.
+  */
+  function partyPlaces(here, now) {
+    for (var member in inParty) {
+      if (!Object.prototype.hasOwnProperty.call(inParty, member)) { continue; }
+      var pid = Number(member), p = partyOf(pid);
+      if (!p) { continue; }
+      if (here[pid]) {
+        delete partyAway[pid];
+        if (!p.as[pid]) { p.as[pid] = here[pid]; saveParties(); }
+        else if (p.as[pid] !== here[pid]) { leaveParty(pid); }
+      } else if (!partyAway[pid]) { partyAway[pid] = now; }
+      else if (now - partyAway[pid] >= SOCIAL.partyAwayFor) { leaveParty(pid); }
+    }
+    for (var id in parties) {
+      if (!Object.prototype.hasOwnProperty.call(parties, id)) { continue; }
+      var party = parties[id];
+      var lead = here[party.chosen] ? party.chosen : party.members.filter(function (m) { return here[m]; })[0] || party.chosen;
+      if (lead !== party.leader) { rotatePartyIntent(party, false); party.leader = lead; pushMembers(party.members.slice()); }
+    }
   }
 
   function partyMember(actorId, who) {
@@ -1240,7 +1333,8 @@
     if (p.members.indexOf(whoPid) === -1) { return 'They are not in your party.'; }
     if (p.leader === whoPid) { return 'They already lead this party.'; }
     rotatePartyIntent(p, false);
-    p.leader = whoPid;
+    p.leader = p.chosen = whoPid;
+    saveParties();
     pushMembers(p.members.slice());
     return '';
   }
@@ -1251,8 +1345,9 @@
     if (p.leader !== leaderPid) { return 'Only the leader can do that.'; }
     var id = inParty[leaderPid];
     var left = p.members.slice();
-    for (var i = 0; i < left.length; i++) { delete inParty[left[i]]; }
+    for (var i = 0; i < left.length; i++) { delete inParty[left[i]]; delete partyAway[left[i]]; }
     delete parties[id];
+    saveParties();
     pushMembers(left);
     return '';
   }
@@ -1363,8 +1458,21 @@
       pages: [], shared: {}, at: Date.now()
     };
     s.journals.push(j);
-    write(actorId, s);
+    if (!write(actorId, s)) { return { why: changeRefused(actorId, 'new', 'The new journal could not be saved.') }; }
     return { journal: j, why: '' };
+  }
+
+  /*
+    A CHANGE THE RECORD DID NOT TAKE (#11155). The person is told, in words
+    that hold whether or not the engine applied it before it failed, and the
+    menu is told too, with the journals as they are: it had already drawn the
+    new name or access, and was waiting for the new journal, and nothing in
+    the journals themselves moves when a save is refused.
+  */
+  var refusedChanges = {};
+  function changeRefused(actorId, what, why) {
+    refusedChanges[actorId] = { at: saveSeqNow(), what: what };
+    return why;
   }
 
   function findJournal(s, id) {
@@ -1489,16 +1597,18 @@
     return remove?'Map pin removed.':'Your present location is pinned to the page.';
   }
 
+  function titleJournal(actorId, journalId, title) {
+    var s = stateOf(actorId), book = findJournal(s, journalId);
+    if (!book) { return 'No such journal.'; }
+    book.title = title.slice(0, 60);
+    return write(actorId, s) ? '' : changeRefused(actorId, 'title', 'The new name could not be saved.');
+  }
+
   function dropJournal(actorId, journalId) {
-    var s = stateOf(actorId);
-    for (var i = 0; i < s.journals.length; i++) {
-      if (s.journals[i].id === journalId) {
-        s.journals.splice(i, 1);
-        write(actorId, s);
-        return true;
-      }
-    }
-    return false;
+    var s = stateOf(actorId), book = findJournal(s, journalId);
+    if (!book) { return 'No such journal.'; }
+    s.journals.splice(s.journals.indexOf(book), 1);
+    return write(actorId, s) ? '' : changeRefused(actorId, 'drop', 'Throwing the journal away could not be saved.');
   }
 
   function pushJournalSave(actorId) {
@@ -1628,13 +1738,14 @@
     return '';
   }
 
-  /* One person's or one office's share taken away, of the journal or of one page. */
+  /* One person's or one office's share taken away, of the journal or of one page. With nobody named, every share of it. */
   function takeShare(actorId,journalId,pageId,who) {
     var s=stateOf(actorId),book=findJournal(s,journalId);
     var held=book&&(pageId?book.pages.find(function(p){return p.id===pageId;}):book);
     if(!held)return 'No such journal.';
-    if(held.shared)delete held.shared[who];
-    return write(actorId,s)?'':'The share could not be taken away.';
+    if(!who)held.shared={};
+    else if(held.shared)delete held.shared[who];
+    return write(actorId,s)?'':changeRefused(actorId,'share','Taking the share away could not be saved.');
   }
   /* Somebody it is shared with puts it down: their own shares end, never an office's. */
   function leaveJournal(actorId,ownerPid,journalId) {
@@ -1669,8 +1780,7 @@
       if (!found.shared) { found.shared = {}; }
       found.shared[pid] = access;
     }
-    write(actorId, s);
-    return '';
+    return write(actorId, s) ? '' : changeRefused(actorId, 'share', 'The share could not be saved.');
   }
 
   /*
@@ -1767,7 +1877,8 @@
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
     var save = journalSaveState(actorId, false);
-    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
+    var refused = refusedChanges[actorId];
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0, refused ? refused.at : 0,
       SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var offices=journalOffices(mine), officeKeys=offices.map(function(o){return 'office:'+o.id;});
     parts.push(officeKeys.join(','));
@@ -1790,7 +1901,8 @@
       offices: officesNow(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
-      journalSave: save ? save.result : null
+      journalSave: save ? save.result : null,
+      refused: refusedChanges[actorId] || null
     };
   }
 
@@ -1905,7 +2017,7 @@
       for (var k = 0; k < p.members.length; k++) {
         var mp2 = p.members[k];
         party.push({
-          p: mp2, name: here[mp2] ? (mp2 === mine || sees(s, mp2) ? here[mp2] : STRANGER) : 'somebody',
+          p: mp2, name: here[mp2] ? (mp2 === mine || sees(s, mp2) ? here[mp2] : STRANGER) : (s.friends[mp2] && s.friends[mp2].name) || STRANGER,
           leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
         });
       }
@@ -2215,6 +2327,7 @@
         delete panelWas[sentActor];
         delete journalsWas[sentActor];
         delete commandsWas[sentActor];
+        delete refusedChanges[sentActor];
       }
     }
     for (var i = 0; i < all.length; i++) {
@@ -2234,13 +2347,9 @@
       if (!Object.prototype.hasOwnProperty.call(offers, pid)) { continue; }
       standingOffers(pid, now);
     }
-    // Anybody who logged out leaves their party.
     var herePids = {};
-    for (var k = 0; k < all.length; k++) { herePids[profileOf(all[k])] = true; }
-    for (var member in inParty) {
-      if (!Object.prototype.hasOwnProperty.call(inParty, member)) { continue; }
-      if (!herePids[member]) { leaveParty(Number(member)); }
-    }
+    for (var k = 0; k < all.length; k++) { herePids[profileOf(all[k])] = all[k]; }
+    partyPlaces(herePids, now);
   }
 
   // ----------------------------------------------------------- properties --
@@ -2362,6 +2471,7 @@
          'over a head; the prompt, the P panel, offers, trades and the chat say Stranger');
   }
 
+  loadParties();
   if (g.__thornswoodSocialTimer) { try { clearInterval(g.__thornswoodSocialTimer); } catch (e) { } }
   g.__thornswoodSocialTimer = setInterval(guard('socialTick', tick), SOCIAL.nearEvery);
 
@@ -2382,14 +2492,14 @@
     disbandParty: disbandParty,
     confirmPartyAction: confirmPartyAction,
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
-    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
+    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, titleJournal: titleJournal, dropJournal: dropJournal,
     share: share, takeShare: takeShare, leaveJournal: leaveJournal, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY, NEAR_PROPERTY: NEAR_PROPERTY,
     newConnections: newConnections
   };
 
-  slog('ready: friends and journals are kept, a party is a session,',
+  slog('ready: friends and journals are kept, a party comes through a restart,',
        'nearby list every', SOCIAL.nearEvery + 'ms within', SOCIAL.nearReach + ' units');
 })();
 // ==== end thornswood social ====

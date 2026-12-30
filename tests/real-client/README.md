@@ -140,8 +140,9 @@ A new Dev release needs step 2 again, for the launcher to update itself, and
 step 3 when its collection revision is new.
 
 To take the install away, close its launcher and delete the folder. Do not use
-Uninstall in it: Velopack knows both launchers by one name, so that would take
-Main's launcher's uninstall entry out of Windows too.
+Uninstall in it: that leaves `Mods`, the mods and their archives, behind
+(#11035). A launcher from before #10719 also takes Main's launcher's uninstall
+entry out of Windows.
 
 ## Only when asked
 
@@ -359,13 +360,14 @@ puts the weapon away, turns to third person with F, opens the wheel with G and
 clicks Dance in its list as a person does. It takes pictures from one to
 twenty-one seconds. For twenty seconds after a wheel emote starts,
 `thornswood-emotes.js` logs every change of the graph variables it watches, so
-its log says which one marks the end of the dance. The bedroll (#9514) goes to
-Iron-Breaker Mine in Dawnstar with `/tp`, faces its bedroll, and lies down and
-gets up with E. Pictures are taken in third person.
-`thornswood-front.js` logs every event the character's graph is sent for four
-seconds after getting in and out, and the sit and sleep state on getting out
-and two seconds later. Both logs come back with the run under `game\`. Nobody
-else is needed.
+its log under `game\` says which one marks the end of the dance.
+
+For the bedroll (#9514), the character goes to Iron-Breaker Mine in Dawnstar
+with `/tp`, faces the bedroll and presses E to lie down and again to get up.
+The furniture entries in `results.jsonl` record those two events. Check the
+third-person pictures `bedroll-lying`, `bedroll-getting-up` and `bedroll-up-5s`
+for the pose and open eyes. If the face is out of view, the pictures cannot
+confirm whether the eyes opened.
 
 ## A punch at nothing
 
@@ -450,6 +452,17 @@ twelve seconds in no armour, twelve in iron armour, and nine blocking with a
 shield. The numbers are in the Dev server log, one line a blow (`weapon hit`,
 and `weapon hit refused as too fast`), by their time. The task names begin
 with the issue and name the weapon, so one that fails leaves the others.
+
+## Archers
+
+`archers.json` is the check for #10192. It is not added to any automatic
+run, and runs only on a tick on the shared game card. Outside Morthal it
+spawns a bandit with a bow and a dagger, then a skeleton with only a bow.
+The character stands 300 units off for sixteen seconds and right beside it
+for twelve, and strikes neither. Both are expected to shoot from a distance;
+up close the bandit takes its dagger and the skeleton goes on shooting. The
+Dev server log has each arrow and blow that hits (`weapon hit`), by its time,
+and the server's own line in thornswood.log counts the shots.
 
 ## A throne's camera
 
