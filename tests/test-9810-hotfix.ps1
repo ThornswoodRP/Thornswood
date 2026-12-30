@@ -48,6 +48,34 @@ function Why([scriptblock]$do) { try { $null = & $do; return '' } catch { return
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $rel 'HotfixPromotion.ps1')
 
+# An older build can go back on Main after both its Dev and Main successes
+# have slipped past the first hundred Deployments. An inactive Deployment
+# still proves it ran if it succeeded before, even on another status page.
+$past = {
+    param($path)
+    if ($path -match '/deployments\?environment=(Main|Dev|Hotfix)&per_page=100(?:&page=(\d+))?$') {
+        $where = $Matches[1]
+        if (!$Matches[2] -or $Matches[2] -eq '1') {
+            return ,@(1..100 | ForEach-Object { [pscustomobject]@{ id = $_; payload = [pscustomobject]@{} } })
+        }
+        if ($Matches[2] -ne '2') { throw 'Read past the last Deployment page' }
+        if ($where -eq 'Hotfix') { throw 'Hotfix page unavailable' }
+        $id = if ($where -eq 'Main') { 103 } else { 167 }
+        return ,@([pscustomobject]@{ id = $id; payload = '{"release":"build-1.3.191"}' })
+    }
+    if ($path -match '/deployments/(103|167)/statuses\?per_page=100(?:&page=(\d+))?$') {
+        if ($Matches[1] -eq '103' -and (!$Matches[2] -or $Matches[2] -eq '1')) {
+            return ,@(1..100 | ForEach-Object { [pscustomobject]@{ state = 'inactive' } })
+        }
+        return ,@([pscustomobject]@{ state = 'success' })
+    }
+    throw "Unexpected history read of $path"
+}
+Yes 'Dev ran the requested build on a later page' (Test-ReleaseRan 'build-1.3.191' 'Dev' 'O/R' $past)
+Yes 'Main ran it before the later inactive statuses' (Test-ReleaseRan 'build-1.3.191' 'Main' 'O/R' $past)
+Yes 'another tag on the same page is no proof' (-not (Test-ReleaseRan 'build-1.3.190' 'Main' 'O/R' $past))
+Yes 'failure on a later page stops the check' ((Why { Test-ReleaseRan 'build-1.3.191' 'Hotfix' 'O/R' $past }) -eq 'Hotfix page unavailable')
+
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-9810-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
 $null = New-Item -ItemType Directory -Path $tmp
 $utf8 = New-Object Text.UTF8Encoding($false)

@@ -132,19 +132,24 @@ function Review([string]$state, [string]$environment = 'Main') {
 function Case([string]$name, [string]$tag, $mainDeps, [hashtable]$statuses, $runs, [hashtable]$refuse = @{}, [hashtable]$reviews = @{}, $hotfixes = @(), [string]$environment = 'Dev', [string]$after = '', $devDeps = @()) {
     $table = @{}
     # GitHub's pages of a hundred, the last one the first that is not full.
-    for ($i = 0; ; $i++) {
-        $part = @(@($mainDeps) | Select-Object -Skip ($i * 100) -First 100)
-        $table["repos/$R/deployments?environment=Main&per_page=100&page=$($i + 1)"] = (ConvertTo-Json -InputObject $part -Depth 6 -Compress)
-        if ($part.Count -lt 100) { break }
+    $byEnv = @{ Main = $mainDeps; Dev = $devDeps; Hotfix = $hotfixes }
+    foreach ($channel in $byEnv.Keys) {
+        for ($i = 0; ; $i++) {
+            $part = @($byEnv[$channel] | Select-Object -Skip ($i * 100) -First 100)
+            $table["repos/$R/deployments?environment=$channel&per_page=100&page=$($i + 1)"] = (ConvertTo-Json -InputObject $part -Depth 6 -Compress)
+            if ($part.Count -lt 100) { break }
+        }
     }
-    $table["repos/$R/deployments?environment=Hotfix&per_page=100"] = (ConvertTo-Json -InputObject @($hotfixes) -Depth 6 -Compress)
-    $table["repos/$R/deployments?environment=Dev&per_page=30"] = (ConvertTo-Json -InputObject @($devDeps) -Depth 6 -Compress)
     foreach ($k in $statuses.Keys) {
         $status = $statuses[$k]
         if ($status -is [string]) { $status = [ordered]@{ state = $status } }
         $table["repos/$R/deployments/$k/statuses?per_page=1"] = (ConvertTo-Json -InputObject @($status) -Compress)
     }
-    $table["repos/$R/actions/workflows/promote-main.yml/runs?per_page=50"] = (ConvertTo-Json -InputObject ([ordered]@{ workflow_runs = @($runs) }) -Depth 6 -Compress)
+    for ($i = 0; ; $i++) {
+        $part = @($runs | Select-Object -Skip ($i * 100) -First 100)
+        $table["repos/$R/actions/workflows/promote-main.yml/runs?per_page=100&page=$($i + 1)"] = (ConvertTo-Json -InputObject ([ordered]@{ workflow_runs = $part }) -Depth 6 -Compress)
+        if ($part.Count -lt 100) { break }
+    }
     foreach ($k in $reviews.Keys) { $table["repos/$R/actions/runs/$k/approvals"] = (ConvertTo-Json -InputObject @($reviews[$k]) -Depth 6 -Compress) }
     foreach ($k in $refuse.Keys) { $table[$k] = '!' }
     $dir = Join-Path $scratch $name
@@ -235,6 +240,17 @@ try {
     $mine = Run-Of 7 'build-1.3.146' 'in_progress' '' 'github-actions[bot]'
     $c = Case 'after' '' $mainOld $st150 @($mine) @{} @{} $hf '' '7' $dev150
     Yes '   once it is over, the build Dev runs is started, not one the box is still at' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch150)
+    $c = Case 'after-waits' '' $mainOld $st150 @($mine) @{} @{} $hf '' '7' ($noise + $dev150)
+    Yes '   a page of waits cannot hide the build Dev runs after a hotfix' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch150)
+    $c = Case 'after-refused' '' $mainOld $st150 @($mine) @{ "repos/$R/deployments?environment=Dev&per_page=100&page=2" = $true } @{} $hf '' '7' ($noise + $dev150)
+    Yes '   an unreadable later Dev page stops the check without starting anything' ($c.Code -ne 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'Deployments to Dev')
+    $history = @(foreach ($n in 1..100) { Run-Of (200 + $n) "build-1.3.$n" 'completed' 'success' 'github-actions[bot]' })
+    $c = Case 'old-rejection' '' $mainOld $st150 ($history + (Run-Of 6 'build-1.3.150' 'completed' 'failure' 'github-actions[bot]')) @{} @{} $hf '' '7' $dev150
+    Yes '   a rejected promotion on a later page is never requested again' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'was started before')
+    $c = Case 'older-hotfix' 'build-1.3.150' $mainOld $st150 @($mine) @{} $wait7 ($noise + $hf)
+    Yes '   a waiting hotfix on a later page keeps its place' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'the hotfix build-1\.3\.146 is')
+    $c = Case 'refused-next' 'build-1.3.150' $mainOld $st150 (@($olderAutomatic) + $history) @{ "repos/$R/actions/workflows/promote-main.yml/runs?per_page=100&page=2" = $true } $wait7 $hf
+    Yes '   an unreadable later promotion page stops before even the first cancellation' ($c.Code -ne 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'runs of promote-main.yml')
     $c = Case 'after-cancelled' '' $mainOld $st150 @($mine, (Run-Of 6 'build-1.3.150' 'completed' 'cancelled' 'github-actions[bot]')) @{} @{} $hf '' '7' $dev150
     Yes '   again too when it was cancelled for the hotfix' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch150)
     $c = Case 'after-rejected' '' $mainOld $st150 @($mine, (Run-Of 6 'build-1.3.150' 'completed' 'failure' 'github-actions[bot]')) @{} @{} $hf '' '7' $dev150
@@ -247,7 +263,7 @@ try {
     $c = Case 'odd-tag' 'build-20261103.2' $mainOld @{ 10 = 'success' } @()
     Yes '6. a Deployment of no build-1.3.<n> Release starts nothing' ($c.Code -eq 0 -and $c.Writes.Count -eq 0)
 
-    $c = Case 'refused' 'build-1.3.146' $mainOld @{ 10 = 'success' } @() @{ "repos/$R/actions/workflows/promote-main.yml/runs?per_page=50" = $true }
+    $c = Case 'refused' 'build-1.3.146' $mainOld @{ 10 = 'success' } @() @{ "repos/$R/actions/workflows/promote-main.yml/runs?per_page=100&page=1" = $true }
     Yes '7. the runs cannot be read: the step is red and starts nothing' ($c.Code -ne 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'could not be read')
     $c = Case 'refused-main' 'build-1.3.146' $mainOld @{ 10 = 'success' } @() @{ "repos/$R/deployments?environment=Main&per_page=100&page=1" = $true }
     Yes '   the Main Deployments cannot be read: red, nothing started' ($c.Code -ne 0 -and $c.Writes.Count -eq 0)
