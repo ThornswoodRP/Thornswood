@@ -17,15 +17,37 @@ was traced on, so with only the nightly map every pull request counted hours
 of other people's merges as its own change (PR 8292 changed two site files
 and ran 1,533 of 1,785 harnesses). The queue's pick measures the group's
 change from the newest map, and the harnesses that change reaches, and those
-that always run, run on its Windows shares under the trace; every other
+that always run, run on its shares under the trace; every other
 harness read nothing that changed, so it keeps its entry from that map
 (`Affected-Harnesses.js compose`). A change that reaches the whole gate
 keeps no map in the queue: gate-map.yml traces again after it.
 `Gate-Map.ps1 -Fetch` reads the newer of the two. Given a map, the queue's
-run then runs only what its change reaches, all on Windows under the trace,
-and `Tested-Tree.js` counts that as main's whole gate for the queue's run
-alone: every other harness passed on the map's tree and reads nothing the
+run then runs only what its change reaches, each on its own platform under
+the trace, and `Tested-Tree.js` counts that as main's whole gate for the
+queue's run alone: every other harness passed on the map's tree and reads nothing the
 change touched.
+Since #8975 the queue's Linux shares are traced too, with eBPF
+(`scripts/dev/Trace-Gate-Linux.ps1`, `Trace-GateLinux.bt` and the reader
+`Trace-GateLinux.js`), so a harness Linux runs as fully as Windows keeps its
+Linux share in the queue. On 200 Linux gate harnesses the trace took 278 s
+against 289 s and 260 s untraced, lost no line, and strace saw no path it
+missed (run 49210816225). Its entries in the map are marked Linux and read
+by a Linux map's rules. On the runners' kernel a probe on a
+`syscalls:sys_enter_*` tracepoint ran on processor 0 only, so every call's
+entry is read from `raw_syscalls:sys_enter` by its number, and each share's
+trace starts with a probe on every processor that must come back whole.
+A harness's Linux verdict is about its own file as the gate map measured it
+(#10718). A pull request or queue run that has another version of that file
+runs the harness on Windows, and the queue's map drops the verdict, until
+gate-map.yml measures the new file.
+A changed test helper does not drop the verdicts of the harnesses that load
+it, since about 100 load `tests/Launcher-Csc.ps1` alone (#10734). The map's
+platforms file keeps the SKIP and NOT RUN lines each verdict was measured
+with, and the Linux share fails a harness that can load the changed helper
+and says any other line: the part it skipped ran nowhere. If the skip is
+meant, say so in the harness's own file, and it runs on Windows. A helper
+that checks less and says nothing is seen only by the gate map, which counts
+passing lines.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs
@@ -63,7 +85,8 @@ on the box, and a pull request built there runs only what its change can
 reach. Sections 1 to 9 are the Linux study as it was measured. A Windows
 map drops the Linux-only rules in section 5 and keeps the git rule and the
 rule for a harness that did not pass. It adds two more: a harness runs when
-anything outside the harnesses opened the checkout while it ran, and when a
+anything outside the harnesses opened the checkout while it ran (other than
+Windows or GitHub's runner looking at a file a harness had just used), and when a
 file changes in place in a folder it listed, because a Windows listing
 gives every entry's size and times.
 
@@ -252,7 +275,9 @@ except the content checks the newest content build cannot check, which main
 would leave out too and the merge release runs over the merge's own build;
 its shares then say ", content checks at release", and Tested-Tree counts
 that for a merge queue run only. Since #5961 a queue run given a map runs
-only what its change from that map reaches; its shares say ", what the
+only what its change from that map reaches, and every content check beside
+it, since no change between two trees shows a new content build (#9629);
+its shares say ", what the
 change from the map reaches", and Tested-Tree counts that for a merge queue
 run only too. So after a queued merge main finds that run and builds nothing
 again; after a pull request whose gate ran less, main builds in full.
@@ -270,7 +295,7 @@ in `scripts/dev/Affected-Harnesses.js`, send it to the whole gate.
 | Path | Why |
 |---|---|
 | The gate's part of `.github/workflows/build.yml` and `build-pr.yml` | Their top-level permissions, env and defaults, and the job "gate" (the Windows shares, less its name, needs and if) through its step `id: gate`. Since #3874 the traced tree carries a hash of that part (`#gate-shape`, written by `Affected-Harnesses.js tree`), and only a change to it, or a tree with no hash to compare, forces the whole gate. Any other change in those two files (the triggers, the concurrency, the pick, "Tree checks", "Launcher builds", the Linux shares' job "gate-linux", "Build check result") makes them ordinary files, as is every other workflow: a harness that reads one has it in its map, as test-1306-pr-workflow.js does with build.yml. Adding or removing either file still forces it. |
-| `scripts/dev/Run-Gate.ps1`, `Gate-Map.ps1`, `Nightly-Harnesses.ps1`, `Gate-Harnesses.ps1`, `Harness-Files.ps1`, `Affected-Harnesses.js`, `Trace-HarnessReads.js` | They list, choose, run and trace the harnesses. |
+| `scripts/dev/Run-Gate.ps1`, `Gate-Map.ps1`, `Nightly-Harnesses.ps1`, `Gate-Harnesses.ps1`, `Harness-Files.ps1`, `Affected-Harnesses.js`, `Trace-HarnessReads.js`, `Trace-GateLinux.js` | They list, choose, run and trace the harnesses. |
 | `tests/gate-excluded.txt` | It is the gate list. |
 | A code helper in `tests/` or in a product's own `tests/` folder (`*.ps1`, `*.psm1`, `*.js`, `*.cjs`, `*.mjs`, `*.py`, `*.c` not named `test-*`) | Belt and braces: a helper is already in the map of every harness that reads it. The rule catches a helper that only Windows loads. Over the 40 merges it cost 1.2 points of time share and two whole gates (#3061 `fork-git.js`, #3053 `bot-python.js`). `tests/README.md` is not code. |
 | `.gitattributes` | It changes the bytes of every file a Windows checkout writes, without any blob changing. |
@@ -287,7 +312,7 @@ handled exactly:
 - **Whole-tree listings.** A harness that walks a tree has every folder it listed in `lists`, so any add or remove under that tree hits it.
 - **git.** A harness that asks git always runs (section 5).
 - **A lost trace.** node or pwsh opens a harness's own file to run it, so a trace that holds no read of that file lost the run, and its reads say nothing. The map then cannot clear the harness, whether it is built now or was built before this rule. Main's map of 30 Nov 2026 held six harnesses with no reads at all. Two of them read every gamemode table, so they were not counted as content checks, and a pull request that added a table ran them over the older build and they stopped on the missing file (#4722).
-- **Code loaded by its path.** A harness the map cannot clear is judged by its text and the code it requires. It can also reach the build through test code it names by its path and runs in a sandbox or compiles itself, or by laying the tables' folder beside the gamemode it boots (`path.join(path.dirname(SRC), 'gamemode-tables')`). Both count now. Until they did, three harnesses that boot the whole gamemode ran over the older build in the merge queue and stopped on a table the gamemode had gained (#7819). Product code a harness names by its path is not followed: reading the gamemode as text, or lifting a block out of it, reads no table.
+- **Code loaded by its path.** A harness the map cannot clear is judged by its text and the code it requires. It can also reach the build through test code it names by its path and runs in a sandbox or compiles itself, or by laying the tables' folder beside the gamemode it boots (`path.join(path.dirname(SRC), 'gamemode-tables')`). Both count now. Until they did, three harnesses that boot the whole gamemode ran over the older build in the merge queue and stopped on a table the gamemode had gained (#7819). Product code a harness names by its path is not followed: reading the gamemode as text, or lifting a block out of it, reads no table. A `.ps1` harness that runs other test code, a harness or a helper, is held back with it, and one that only reads or names it is not (#10856).
 
 ## 5. Who always runs, and why (measured, 556 gate harnesses)
 

@@ -87,6 +87,29 @@ function headOf(kind, words) {
   return cut(s, FLOAT_CHARS);
 }
 
+/* WHAT SOMEBODY OF A WORLD EVENT SAYS (#10494), above their head: all of it,
+   a line at a time, in the same 80 characters. A person's line is cut there
+   because the rest stands in the box beside them. A story's words are longer,
+   and who says them is worth looking at, so the machine that draws them shows
+   the next piece when the one before has been read (thornswood-front.js).
+   Whole sentences stay together while they fit; a longer one breaks between
+   words. */
+function pieces(lines) {
+  const out = [];
+  for (const line of lines) {
+    let held = '';
+    for (const sentence of plainLine(line).split(/(?<=[.!?]) /)) {
+      if (held && held.length + 1 + sentence.length > FLOAT_CHARS) { out.push(held); held = ''; }
+      for (const word of sentence.split(' ')) {
+        if (held && held.length + 1 + word.length > FLOAT_CHARS) { out.push(held); held = ''; }
+        held = held ? held + ' ' + word : word;
+      }
+    }
+    if (held) out.push(held);
+  }
+  return out;
+}
+
 function floatLine(raw) {
   const trimmed = plainLine(raw);
   if (!trimmed) return null;
@@ -209,6 +232,7 @@ module.exports = {
   FLOAT_CHARS: FLOAT_CHARS,
   FLOAT_MS: FLOAT_MS,
   floatLine: floatLine,
+  pieces: pieces,
   plainLine: plainLine,
   headOf: headOf,
   emoteHead: emoteHead,

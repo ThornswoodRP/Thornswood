@@ -136,8 +136,11 @@ function readVideoCode(code, name) {
 
   body is base64url JSON: p the profile number, s the server ("main" or "dev"),
   v the launcher version, d the Discord id, i when it was issued and x when it
-  runs out, both unix milliseconds. mac is base64url HMAC-SHA256 over "jp1." and
-  the body, keyed on cfg.passKey. site\tests\test-join-pass-site.js and
+  runs out, both unix milliseconds. k is 1 on a pass that only keeps a
+  session already proved and starts none, for a launcher its channel has moved
+  past (#10247), and is not there on any other. mac is base64url HMAC-SHA256
+  over "jp1." and the body, keyed on cfg.passKey.
+  site\tests\test-join-pass-site.js and
   tests\test-join-pass-game.js hold one pass in common, so the two ends cannot
   drift apart. Ten minutes, though the game server lets a pass prove one
   session only, and start one only in the minute and a half after i (#1320),
@@ -151,7 +154,7 @@ function b64u(buf) {
 }
 
 function makePass(key, o) {
-  const body = b64u(JSON.stringify({ p: o.p, s: o.s, v: o.v, d: o.d, i: o.i, x: o.x }));
+  const body = b64u(JSON.stringify({ p: o.p, s: o.s, v: o.v, d: o.d, i: o.i, x: o.x, ...(o.keep ? { k: 1 } : {}) }));
   const mac = b64u(crypto.createHmac('sha256', key).update('jp1.' + body).digest());
   return 'jp1.' + body + '.' + mac;
 }

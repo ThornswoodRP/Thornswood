@@ -13,21 +13,28 @@
   gives them, once per account, for a set gold. What this block keeps is the
   dungeon half of each:
 
-  - PROGRESS. Each delve names a place, a tier and a room of that place. The
+  - PROGRESS. Each delve names a place, a tier and perhaps one room of it. The
     work is done when the character opens the end chest in that tier's room
     while holding it. From tier 2 up the end chest stays shut until the room's
     boss is beaten (#8105), so opening it is beating the place. The dungeon
     loot block asks endChest at each end chest press it lets through.
-  - KILLS. A delve with kills instead of a tier (the Golden Claw's warrior
-    work) is done by defeating that many of anything in the named room, at
-    any of the place's tiers: the room itself and each of its copies. The
+  - KILLS. A delve with kills is done by defeating that many of anything in
+    its rooms: the tier's, or with no tier (the Golden Claw's warrior work)
+    the named room at any of the place's tiers. With chest as well, the end
+    chest has to be opened too. The
     custom quests block counts them on the held work as each death is noted
     (noteKill there), and asks slainIn for the victim's room only when the
     killer holds such work.
-  - THE DOOR. A delve with after (work that must be finished first) shuts its
-    tier at the place's door until the account has finished that work
-    (doorRefusal, asked by the dungeon entry block's Enter), and says who to
-    ask. The earlier quest is the way in.
+  - WHAT IS FETCHED (#10510). A delve with fetch puts that guild token in the
+    pack as the end chest opens (tokenFound there), to be handed over.
+  - AN OUTDOOR CAMP (#9587, dungeon-camps.ts) is one room, named by its end
+    chest, whose tier is the one it runs at now. Its work counts only while
+    that is the work's own tier, and an enemy is the camp's wherever it falls.
+  - THE DOOR. A delve with after (work that must be finished first) is not
+    offered before that work, and at tier 4 its tier stays shut at the
+    place's door until the account has finished it (doorRefusal, asked by the
+    dungeon entry block's Enter), which says who to ask. The earlier quest is
+    the way in. Tier 3 has no such lock: anybody may go in without the work.
 
   Progress is kept on the character (DELVE_PROPERTY), like the quests
   themselves, so it goes with a deleted character and needs nothing else to
@@ -46,65 +53,59 @@
   function lower(s) { return String(s || '').toLowerCase(); }
 
   /*
-    Each delve row with the room it is done in: the tier's copy of the named
-    room, or the room itself where the tier is the place's own (lowest) one.
-    A row whose place, tier or room the tier table does not have is not bound,
-    and the guild does not offer it.
+    Each delve row with the rooms it is done in: the named room, or every room
+    of the place when it names none (#10510), in the tier's copy, or as Skyrim
+    has them where the tier is the place's own (lowest) one. Kill work with no
+    tier (the Golden Claw) counts in every tier. A row whose place, tier or
+    room the tier table does not have is not bound, and the guild does not
+    offer it. doors are the place's front doors, for the map mark; a camp's is
+    its end chest.
   */
   var ROWS = {};
   var BY_ROOM = {};
   var KILL_ROOMS = {};
   var KILL_ANY = false;
+  function camps() { return g.__thornswoodDungeonCamps || null; }
+  function roomsIn(place, tier, named) {
+    if (place.camp) { return place.cells.slice(); }
+    var own = (place.cells || []).filter(function (c) { return !named || lower(c) === lower(named); });
+    if (Number((place.tiers || [])[0]) === tier) { return own.map(lower); }
+    var cells = ((place.copies || {})[tier] || {}).cells || {};
+    return Object.keys(cells).filter(function (c) { return !named || lower(c) === lower(named); }).map(function (c) { return lower(cells[c]); });
+  }
   (function () {
     var quests = g.__thornswoodQuests;
     var loot = g.__thornswoodDungeonLoot;
     var rows = (quests && typeof quests.delves === 'function') ? quests.delves() : [];
-    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i], d = row.delve, place = null;
-      for (var j = 0; j < places.length; j++) { if (places[j] && places[j].name === d.place) { place = places[j]; break; } }
-      var room = '';
-      if (d.kills) {
-        var rooms = [];
-        if (place && (place.cells || []).some(function (c) { return lower(c) === lower(d.room); })) {
-          rooms.push(lower(d.room));
-          for (var t in (place.copies || {})) {
-            if (!Object.prototype.hasOwnProperty.call(place.copies, t)) { continue; }
-            var tierCells = (place.copies[t] && place.copies[t].cells) || {};
-            for (var k in tierCells) {
-              if (Object.prototype.hasOwnProperty.call(tierCells, k) && lower(k) === lower(d.room)) { rooms.push(lower(tierCells[k])); }
-            }
-          }
-        }
-        if (!rooms.length) { qlog('no room', d.room, 'at', d.place, 'for', row.id + '; it is not offered'); continue; }
-        ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: 0, room: rooms[0], rooms: rooms, kills: d.kills, after: d.after || '' };
-        for (var r = 0; r < rooms.length; r++) { (KILL_ROOMS[rooms[r]] = KILL_ROOMS[rooms[r]] || []).push(row.id); }
-        KILL_ANY = true;
-        continue;
+    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES.slice() : [];
+    if (camps()) { places = places.concat(camps().places()); }
+    rows.forEach(function (row) {
+      var d = row.delve;
+      var place = places.filter(function (p) { return p && p.name === d.place; })[0];
+      var tiers = !place ? [] : d.tier ? (place.tiers || []).filter(function (t) { return Number(t) === d.tier; }) : place.tiers || [];
+      var rooms = [];
+      tiers.forEach(function (t) { rooms = rooms.concat(roomsIn(place, Number(t), d.room)); });
+      if (!rooms.length) {
+        qlog('no tier', d.tier || 'any', 'room', d.room || 'at all', 'at', d.place, 'for', row.id + '; it is not offered');
+        return;
       }
-      if (place && Array.isArray(place.tiers) && place.tiers.indexOf(d.tier) >= 0) {
-        if (Number(place.tiers[0]) === d.tier) {
-          room = (place.cells || []).some(function (c) { return lower(c) === lower(d.room); }) ? lower(d.room) : '';
-        } else {
-          var copy = place.copies && place.copies[d.tier];
-          var cells = (copy && copy.cells) || {};
-          for (var c in cells) {
-            if (Object.prototype.hasOwnProperty.call(cells, c) && lower(c) === lower(d.room)) { room = lower(cells[c]); }
-          }
-        }
-      }
-      if (!room) { qlog('no tier', d.tier, 'room', d.room, 'at', d.place, 'for', row.id + '; it is not offered'); continue; }
-      ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: d.tier, room: room, after: d.after || '' };
-      (BY_ROOM[room] = BY_ROOM[room] || []).push(row.id);
-    }
+      ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: d.tier || 0, room: rooms[0], rooms: rooms,
+        kills: d.kills || 0, after: d.after || '', from: d.from || '', fetch: d.fetch || '',
+        cells: place.cells || [], doors: place.camp ? [place.chest] : Object.keys(place.waysIn || {}), camp: !!place.camp };
+      if (d.kills) { KILL_ANY = true; }
+      rooms.forEach(function (room) {
+        if (d.kills) { (KILL_ROOMS[room] = KILL_ROOMS[room] || []).push(row.id); }
+        if (!d.kills || d.chest) { (BY_ROOM[room] = BY_ROOM[room] || []).push(row.id); }
+      });
+    });
   })();
 
-  function nameOf(id) {
-    var rows = [];
-    try { rows = g.__thornswoodQuests.delves(); } catch (e) { rows = []; }
-    for (var i = 0; i < rows.length; i++) { if (rows[i].id === id) { return rows[i].name; } }
-    return id;
+  /* Whether the room runs at the work's tier now: a camp's changes, a dungeon's rooms are one tier's each. */
+  function runsAt(id, room) {
+    return !ROWS[id].camp || camps().tier(room) === ROWS[id].tier;
   }
+
+  function nameOf(id) { return bound(id) ? ROWS[id].name : id; }
 
   function readDone(actorId) {
     var v = null;
@@ -127,24 +128,41 @@
   /*
     An end chest the dungeon loot block let through (its boss is down) was
     opened by this character in this room. Each work held open for that room
-    is done. Answers the ids it marked.
+    is done, for them and for whoever of their party stands near, as a party's
+    kill is (Patrick, 21 Dec 2026): a cleared place rests as its end chest is
+    opened, so the chest opens once for the whole party. Answers the ids it
+    marked for the one who opened it.
   */
   function endChest(actorId, cell) {
-    var ids = BY_ROOM[lower(cell)] || [];
-    var quests = g.__thornswoodQuests;
+    var ids = (BY_ROOM[lower(cell)] || []).filter(function (id) { return runsAt(id, cell); });
+    var quests = g.__thornswoodQuests, written = g.__thornswoodWrittenQuests;
     if (!ids.length || !quests || typeof quests.holdsOpen !== 'function') { return []; }
-    var had = readDone(actorId), marked = [];
+    var near = written && typeof written.near === 'function' ? written.near(actorId, actorId) : [actorId];
+    return near.map(function (who) { return chestFor(quests, who, ids, cell); })[0];
+  }
+  function chestFor(quests, actorId, ids, cell) {
+    var had = readDone(actorId), marked = [], kept = false;
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
-      if (had[id] || !quests.holdsOpen(actorId, id)) { continue; }
+      if (!quests.holdsOpen(actorId, id)) { continue; }
+      if (ROWS[id].fetch) { if (quests.tokenFound(actorId, id)) { marked.push(id); } continue; }
+      if (had[id]) { continue; }
       had[id] = Date.now();
+      kept = true;
       marked.push(id);
     }
+    if (kept) {
+      try { mp.set(actorId, DELVE_PROPERTY, { done: had }); }
+      catch (e) {
+        qlog('could not keep', marked.join(' '), 'for', Number(actorId).toString(16) + ':', e);
+        marked = marked.filter(function (id) { return !!ROWS[id].fetch; });
+      }
+    }
     if (!marked.length) { return []; }
-    try { mp.set(actorId, DELVE_PROPERTY, { done: had }); }
-    catch (e) { qlog('could not keep', marked.join(' '), 'for', Number(actorId).toString(16) + ':', e); return []; }
     for (var k = 0; k < marked.length; k++) {
-      say(actorId, 'You have done what ' + nameOf(marked[k]) + ' asks. Return to the trader who gave you the work.');
+      var ready = typeof quests.lessonReady !== 'function' || quests.lessonReady(actorId, marked[k]);
+      say(actorId, ready ? 'You have done what ' + nameOf(marked[k]) + ' asks. Return to the trader who gave you the work.' :
+        'The end chest of ' + nameOf(marked[k]) + ' is open. There are still enemies here to defeat for it.');
     }
     qlog(Number(actorId).toString(16), 'did', marked.join(' '), 'in', cell);
     return marked;
@@ -158,9 +176,9 @@
   function slainIn(victimId) {
     if (!KILL_ANY) { return []; }
     var cell = '';
-    try { cell = lower(mp.get(victimId, 'worldOrCellDesc')); }
+    try { cell = lower(camps() && camps().roomOfActor(victimId) || mp.get(victimId, 'worldOrCellDesc')); }
     catch (e) { qlog('could not read where', Number(victimId).toString(16), 'died:', e); return []; }
-    return (KILL_ROOMS[cell] || []).slice();
+    return (KILL_ROOMS[cell] || []).filter(function (id) { return runsAt(id, cell); });
   }
 
   /*
@@ -172,12 +190,12 @@
     for (var id in ROWS) {
       if (!Object.prototype.hasOwnProperty.call(ROWS, id)) { continue; }
       var row = ROWS[id];
-      if (!row.after || row.place !== placeName || row.tier !== Number(tier)) { continue; }
+      if (!row.after || row.tier < 4 || row.place !== placeName || row.tier !== Number(tier)) { continue; }
       var finished = false;
       try { finished = !!(quests && quests.lessonComplete && quests.lessonComplete(actorId, row.after)); } catch (e) { finished = false; }
       if (!finished) {
         return 'The way into ' + placeName + ' at tier ' + row.tier + ' is not known to you. ' +
-          'Finish ' + nameOf(row.after) + ' for the guild first; its trader knows where it starts.';
+          'Finish ' + nameOf(row.after) + ' for the guild first; ' + (bound(row.after) && ROWS[row.after].from ? ROWS[row.after].from + ' gives it.' : 'its trader knows where it starts.');
       }
     }
     return '';

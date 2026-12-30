@@ -37,8 +37,10 @@ namespace Thornswood.DeployAgent;
 /// Deploy-DevGamemode -LoadOrder -FromRecord and Deploy-Server hold to
 /// (Test-ThornswoodLoadOrderDrop). Any other is refused. Before 27 Nov 2026
 /// every drop was refused here, so the first Release of a revision that took
-/// a plugin out (13, without McmRecorder.esp) could reach neither server: the
-/// gate's order move runs only after a Deployment is in.</summary>
+/// a plugin out (13, without McmRecorder.esp) could reach neither server.
+///
+/// Both Dev and Main check the bytes of plugins the order keeps against the
+/// Release's records (Stale, #9605 and #10491).</summary>
 public static class ServerOrder
 {
     /// <summary>The catalogue table in the Release's gamemode-tables.zip.</summary>
@@ -147,6 +149,22 @@ public static class ServerOrder
         return o;
     }
 
+    /// <summary>The names of the game's own files in its Data folder, by the
+    /// Release commit's records/skyrim-files.json; none when the commit has no
+    /// such file (null).</summary>
+    public static HashSet<string> ReadGameOwn(byte[]? skyrimFiles)
+    {
+        var o = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (skyrimFiles == null) return o;
+        using var d = JsonDocument.Parse(skyrimFiles);
+        if (d.RootElement.ValueKind != JsonValueKind.Object || !d.RootElement.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"{SkyrimFiles} has no files");
+        const string data = "Data\\";
+        foreach (var f in files.EnumerateObject())
+            if (f.Name.StartsWith(data, StringComparison.OrdinalIgnoreCase)) o.Add(f.Name[data.Length..]);
+        return o;
+    }
+
     /// <summary>The order the Release's tables name, or null when they carry
     /// no catalogue (a Release from before #6182 had it in gamemode.js, made
     /// from the committed order the server already ran).</summary>
@@ -234,6 +252,42 @@ public static class ServerOrder
         return o;
     }
 
+    static readonly System.Text.RegularExpressions.Regex Desc = new(@"^([0-9a-f]{1,8}):([A-Za-z0-9_.-]+\.es[mpl])$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>The plugin a descriptor ("13f598:WindhelmSSE.esp") names.</summary>
+    public static string PluginOf(string desc) => Desc.Match(desc) is { Success: true } m ? m.Groups[2].Value : "";
+
+    /// <summary>The items a revision's dropped rows swap for kept ones (#9569):
+    /// a row's "becomes" maps an item of that row's plugin to one of a plugin
+    /// the revision keeps. Patrick, 27 Dec 2026: "just the clean water
+    /// exchange". Rows of another revision, or none, swap nothing. ONE SHOT:
+    /// this goes once Dev and Main have both run the swap.</summary>
+    public static Dictionary<string, string> Becomes(byte[]? dropped, Collection record)
+    {
+        var o = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (dropped == null) return o;
+        var going = MayDrop(dropped, record);
+        if (going.Count == 0) return o;
+        using var d = JsonDocument.Parse(dropped);
+        foreach (var x in d.RootElement.GetProperty("dropped").EnumerateArray().Where(r => r.TryGetProperty("becomes", out _)))
+        {
+            var b = x.GetProperty("becomes");
+            var name = x.GetProperty("name").GetString() ?? "";
+            if (b.ValueKind != JsonValueKind.Object) throw new InvalidDataException($"{DroppedRecord}: {name}'s becomes is not an object of item to item");
+            foreach (var p in b.EnumerateObject())
+            {
+                var to = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() ?? "" : "";
+                if (!PluginOf(p.Name).Equals(name, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"{DroppedRecord}: {name}'s becomes swaps {p.Name}, which is not an item of {name}");
+                var keeps = PluginOf(to);
+                if (keeps == "" || going.Contains(keeps))
+                    throw new InvalidDataException($"{DroppedRecord}: {name}'s becomes swaps {p.Name} for \"{to}\", which is not an item of a plugin the revision keeps");
+                o[p.Name] = to;
+            }
+        }
+        return o;
+    }
+
     /// <summary>The order a commit records for the servers, which its content
     /// build moves to that commit's collection record.</summary>
     public const string OrderRecord = "records/load-order.json";
@@ -255,7 +309,10 @@ public static class ServerOrder
     /// root (server-settings.json with the new loadOrder, and plugins/X for
     /// each plugin copied from the store), to the staged file; Entries, the
     /// new loadOrder as written; Added and the store it read.</summary>
-    public sealed record Move(Dictionary<string, string> Files, List<string> Entries, List<string> Added, string Store);
+    /// <summary>Forgotten are the plugins this order puts into forgetPlugins for
+    /// the first time on this server (#9569): the Deployment that does it is the
+    /// one that swaps their items (Becomes) while the server is stopped.</summary>
+    public sealed record Move(Dictionary<string, string> Files, List<string> Entries, List<string> Added, string Store, List<string>? Forgotten = null);
 
     /// <summary>Whether the server's order is the one wanted, name for name,
     /// in the same order; the gamemode compares the same way.</summary>
@@ -267,6 +324,39 @@ public static class ServerOrder
     {
         var w = new HashSet<string>(want, StringComparer.OrdinalIgnoreCase);
         return entries.Select(NameOf).Where(n => !w.Contains(n)).ToList();
+    }
+
+    /// <summary>The plugins of want the server loads already whose file in
+    /// its plugins folder is not the one the Release commit's records name,
+    /// though the name is the same (#9605): a new collection revision can
+    /// change a plugin and leave the order as it was. Until 27 Dec 2026 only
+    /// the gate's Deploy-DevGamemode, run after a dev Deployment was in, sent
+    /// those. ours are the Release's own plugins, which ServerPlugins holds.
+    /// game are the game's own files (ReadGameOwn), which the record lists too
+    /// and no store holds: one of them is left as it is and said. Any other
+    /// is changed whether the store has it or not, so a store that lost it
+    /// stops the Deployment (Stage) and never passes for a game file.</summary>
+    public static List<string> Stale(string root, IReadOnlyList<string> entries, IReadOnlyList<string> want, Collection record, string storeRoot, IReadOnlyCollection<string> ours, IReadOnlyDictionary<string, Creation> creation, IReadOnlySet<string> game, Action<string> log)
+    {
+        var plugins = Path.Combine(root, ServerPlugins.Dir);
+        var store = Path.Combine(storeRoot, record.Slug + "-" + record.Revision);
+        var loads = new HashSet<string>(entries.Select(NameOf), StringComparer.OrdinalIgnoreCase);
+        var o = new List<string>();
+        foreach (var n in want)
+        {
+            var on = Path.Combine(plugins, n);
+            if (!loads.Contains(n) || ours.Contains(n, StringComparer.OrdinalIgnoreCase) || !File.Exists(on)) continue;
+            if (creation.TryGetValue(n, out var cc))
+            {
+                if (!IsGame(on, cc.Plugin) || (cc.Archive != null && !IsGame(Path.Combine(plugins, cc.Archive.Name), cc.Archive))) o.Add(n);
+                continue;
+            }
+            if (!record.Rows.TryGetValue(n, out var row) || Is(on, row)) continue;
+            if (game.Contains(n) && !File.Exists(Path.Combine(store, n)))
+                log($"load order: {n} on the server is not the record's bytes; it is one of the game's own files ({SkyrimFiles}), which the box's store of the collection does not hold, so it is left as it is");
+            else o.Add(n);
+        }
+        return o;
     }
 
     /// <summary>Stages the move of the server at root to want: its settings
@@ -286,9 +376,11 @@ public static class ServerOrder
     /// new character first stands (ReadStart): the settings keep it as a plain
     /// form id, whose top byte is the plugin's place among the full plugins,
     /// so it is written again for each order. Every server build the agent
-    /// puts in loads light plugins, which take no such place.</summary>
+    /// puts in loads light plugins, which take no such place. stale are the
+    /// plugins the server loads already at other bytes than the records name
+    /// (Stale): each keeps its entry and is staged like one the order adds.</summary>
     public static Move Stage(string root, IReadOnlyList<string> want, Collection record, string storeRoot, string stage, IReadOnlyCollection<string> ours, Action<string> log, IReadOnlyCollection<string>? mayDrop = null,
-        IReadOnlyDictionary<string, Creation>? creation = null, string gameData = "", Start? start = null, IReadOnlyCollection<string>? since = null)
+        IReadOnlyDictionary<string, Creation>? creation = null, string gameData = "", Start? start = null, IReadOnlyCollection<string>? since = null, IReadOnlyCollection<string>? stale = null)
     {
         // Every name is joined to a folder below, so each has to be a plain
         // file name: Of holds a Release's to that, and so does any caller.
@@ -324,9 +416,19 @@ public static class ServerOrder
         var newEntries = new List<string>();
         foreach (var n in want)
         {
-            if (have.TryGetValue(n, out var e)) { newEntries.Add(e); continue; }
-            added.Add(n);
-            newEntries.Add(prefix + n);
+            var does = "adds";
+            if (have.TryGetValue(n, out var e))
+            {
+                newEntries.Add(e);
+                if (stale == null || !stale.Contains(n, StringComparer.OrdinalIgnoreCase)) continue;
+                does = "changes";
+                log($"load order: {n} on the server is not the bytes the Release's records name, so theirs go in");
+            }
+            else
+            {
+                added.Add(n);
+                newEntries.Add(prefix + n);
+            }
             if (ours.Contains(n, StringComparer.OrdinalIgnoreCase))
             {
                 if (!File.Exists(Path.Combine(plugins, n))) throw new InvalidDataException($"the Release's order names {n}, which neither the server nor the Release has");
@@ -343,7 +445,7 @@ public static class ServerOrder
                     if (IsGame(at, g)) { log($"load order: {g.Name} is on the server already, the recorded bytes of Skyrim's own"); continue; }
                     var src = Path.Combine(gameStore, g.Name);
                     if (!IsGame(src, g))
-                        throw new InvalidDataException($"the Release's order adds {n}, a file of Skyrim itself, and {g.Name} is not on the server or in the box's store of the game's own files ({gameStore}) at the recorded {(g.Sha256 ? "sha256" : "sha1")} {g.Hash[..12]}; send it from Patrick's PC with scripts/mods/Send-GameArchives.ps1 (docs/LOAD-ORDER-MOVE.md)");
+                        throw new InvalidDataException($"the Release's order {does} {n}, a file of Skyrim itself, and {g.Name} is not on the server or in the box's store of the game's own files ({gameStore}) at the recorded {(g.Sha256 ? "sha256" : "sha1")} {g.Hash[..12]}; send it from Patrick's PC with scripts/mods/Send-GameArchives.ps1 (docs/LOAD-ORDER-MOVE.md)");
                     var dst = Path.Combine(stage, ServerPlugins.Dir, g.Name);
                     Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
                     Files.Copy(src, dst);
@@ -359,7 +461,7 @@ public static class ServerOrder
             if (Is(on, row)) { log($"load order: {n} is on the server already, the record's bytes"); continue; }
             var from = Path.Combine(store, n);
             if (!Is(from, row))
-                throw new InvalidDataException($"the Release's order adds {n}, which is not on the server or in the box's store of {record.Slug} revision {record.Revision} ({store}) at the record's sha256 {row.Sha256[..12]}; the gate's Deploy-DevGamemode -LoadOrder -FromRecord fills the store");
+                throw new InvalidDataException($"the Release's order {does} {n}, which is not on the server or in the box's store of {record.Slug} revision {record.Revision} ({store}) at the record's sha256 {row.Sha256[..12]}; the box's content build of that revision fills the store");
             var to = Path.Combine(stage, ServerPlugins.Dir, n);
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             Files.Copy(from, to);
@@ -380,10 +482,12 @@ public static class ServerOrder
         var forget = settings["forgetPlugins"] is JsonArray fa
             ? fa.Select(x => x?.GetValue<string>() ?? "").Where(x => x != "").ToList()
             : new List<string>();
+        var forgotten = new List<string>();
         foreach (var x in dropped.Except(refused, StringComparer.OrdinalIgnoreCase))
             if (!forget.Contains(x, StringComparer.OrdinalIgnoreCase))
             {
                 forget.Add(x);
+                forgotten.Add(x);
                 log($"load order: {x} goes in forgetPlugins, so a save that names one of its forms loads without it");
             }
         foreach (var x in forget.Where(x => want.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList())
@@ -418,7 +522,7 @@ public static class ServerOrder
         Directory.CreateDirectory(stage);
         Files.WriteWhole(staged, JsonSerializer.SerializeToUtf8Bytes(settings, new JsonSerializerOptions { WriteIndented = true }));
         files[Settings] = staged;
-        return new Move(files, newEntries, added, store);
+        return new Move(files, newEntries, added, store, forgotten);
     }
 
     static bool IsGame(string path, GameFile g)

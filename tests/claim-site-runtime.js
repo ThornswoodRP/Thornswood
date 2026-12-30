@@ -11,11 +11,11 @@ const read = name => JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8')
 const catalogue = read('doors.json');
 const tables = Object.fromEntries(['BUILDING_BY_DOOR', 'BUILDING_NAME', 'WAY_OUT', 'BUILDING_CODE']
   .map(name => [name, read(path.join('tables', name + '.json'))]));
-const candidates = Object.entries(catalogue.sites).filter(([, site]) => site.passageOnly);
+const candidates = Object.entries(catalogue.sites).filter(([, site]) => site.passageOnly || site.kind === 'exterior-gateway' || site.kind === 'standalone');
 assert.ok(candidates.length > 0, 'the compiler must admit new sites');
 const script = new vm.Script(fs.readFileSync(path.join(ROOT, 'game/gamemode/property.ts'), 'utf8'));
 const embassyScript = new vm.Script(fs.readFileSync(path.join(ROOT, 'game/gamemode/embassy-and-remnant.ts'), 'utf8'));
-let claims = 0, refusals = 0, passages = 0;
+let claims = 0, refusals = 0, passages = 0, gates = 0;
 // locked: the engine's locks kept over a restart (#9062), by door.
 function world(doors, files = new Map(), sourceTables = tables, embassy = false, locked = {}) {
   files.set('server-settings.json', JSON.stringify({ dataDir: 'data', privDir: 'private' }));
@@ -59,6 +59,7 @@ function world(doors, files = new Map(), sourceTables = tables, embassy = false,
     table: name => sourceTables[name] || {}, require: name => name === 'fs' ? fakeFs : require(name),
     notify() {}, say() {}, log() {}, guard: (name, fn) => fn,
     setInterval: () => 1, clearInterval() {}, BENCH_BY_BASE: {},
+    __thornswoodDungeonClaims: require('./no-claim-rules'),
   });
   if (embassy) embassyScript.runInContext(box);
   script.runInContext(box);
@@ -86,22 +87,36 @@ for (const [site] of candidates) {
     'hands over a deed that carries the code');
   look(b); command(b, '/claim');
   assert.equal(property.holderOf(site)?.by, 501, site + ' refuses a second claimant'); refusals++;
-  // Every leaf is a way through (WAY_OUT), so the site has no lock to turn
-  // and the server's lock (#9062) stays off every one of them.
-  assert.ok(!['lock', 'unlock'].includes(refs.get(a).thornswoodDoorLine?.x), site + ' offers no lock');
-  command(a, '/lock');
-  for (const d of doors) {
-    assert.ok(refs.get(idOf(d)).isLocked !== true, d + ' remains passable'); passages++;
+  look(a);
+  if (catalogue.sites[site].passageOnly) {
+    // Every door of it stands inside the room (WAY_OUT), so there is no lock to turn
+    // and the server's lock (#9062) stays off every one of them.
+    assert.ok(!['lock', 'unlock'].includes(refs.get(a).thornswoodDoorLine?.x), site + ' offers no lock');
+    command(a, '/lock');
+    for (const d of doors) assert.ok(refs.get(idOf(d)).isLocked !== true, d + ' remains passable');
+    passages++;
+    continue;
   }
+  // A gate is locked by whoever holds it, and nobody else (#9586). One standing open is swung shut first.
+  look(b);
+  assert.ok(!['lock', 'unlock'].includes(refs.get(b).thornswoodDoorLine?.x), site + ' offers a stranger no lock');
+  assert.equal(refs.get(a).thornswoodDoorLine?.x, 'lock', site + ' offers its holder the lock');
+  refs.get(idOf(doors[0])).isOpen = true;
+  command(a, '/lock');
+  for (const d of doors) assert.equal(refs.get(idOf(d)).isLocked, true, d + ' is locked');
+  assert.equal(refs.get(idOf(doors[0])).isOpen, false, doors[0] + ' is shut');
+  command(a, '/unlock');
+  for (const d of doors) assert.equal(refs.get(idOf(d)).isLocked, false, d + ' is unlocked');
+  gates++;
 }
 // A genuinely empty embassy after the reset is not a synthetic office claim.
 // The real embassy module still runs, including its role/roll authority.
-const EMBASSY = 'e48e:The Great City of Solitude.esp';
-const EMBASSY_DOOR = '5cb0:The Great City of Solitude.esp';
+const EMBASSY = '16a06:Skyrim.esm';
+const EMBASSY_DOOR = '37f40:Skyrim.esm';
 const embassyTables = {
   ...tables,
   BUILDING_BY_DOOR: { ...tables.BUILDING_BY_DOOR, [EMBASSY_DOOR]: EMBASSY },
-  BUILDING_NAME: { ...tables.BUILDING_NAME, [EMBASSY]: 'Abandoned Warehouse' },
+  BUILDING_NAME: { ...tables.BUILDING_NAME, [EMBASSY]: 'Proudspire Manor' },
   WAY_OUT: { ...tables.WAY_OUT },
 };
 delete embassyTables.WAY_OUT[EMBASSY_DOOR];
@@ -119,4 +134,4 @@ assert.equal(e.property.holderOf(EMBASSY)?.by, 501, 'restart preserves the real 
 assert.equal(e.property.buildingLocked(EMBASSY), true, 'restart preserves its actual lock, the engine\'s');
 e.look(e.b); e.command(e.b, '/claim');
 assert.equal(e.property.holderOf(EMBASSY)?.by, 501, 'existing owner remains protected after restart');
-console.log(JSON.stringify({ claims, refusedHijacks: refusals, passableLeaves: passages, embassyRestart: true }));
+console.log(JSON.stringify({ claims, refusedHijacks: refusals, lockedGates: gates, passableRooms: passages, embassyRestart: true }));

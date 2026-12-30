@@ -1,8 +1,8 @@
 <#
   test-start-screen-art.ps1
 
-  The sealed scroll's pictures ride in every pack that carries the start
-  screen's page. Issue #883.
+  The sealed scroll's pictures, and the thorn border's (#10377), ride in every
+  pack that carries the start screen's page. Issue #883.
 
   WHAT HAPPENED. Djinn, 28 September, on the Main launcher: the first start
   after the update went straight to the character slots, with no scroll.
@@ -63,7 +63,15 @@ Yes 'the page still answers a missing picture by going straight to the slots' ($
 # ---- the list is the pictures the page names ---------------------------------
 Yes 'Ship-Rules has $ShipTravelsWith with the page as a key' ((Get-Variable ShipTravelsWith -EA SilentlyContinue) -and $ShipTravelsWith.ContainsKey($pageKey))
 $named = @([regex]::Matches($page, 'src="(thornswood-[A-Za-z0-9-]+\.(?:webp|png|jpg|gif|svg))"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
-Yes "the page names its pictures: $($named -join ', ')" ($named.Count -ge 2)
+# The thorn border (#10377) is a file of its own that the page calls, with one picture.
+$thorns = [IO.File]::ReadAllText((Join-Path $ui 'thornswood-thorns.js'))
+Yes 'the page puts the thorn border round its box' ($page.Contains('window.thornswoodThorns.put(elPanel)'))
+$named += 'thornswood-thorns.js'
+# Its colours are the look's, in a file the plugins load as well.
+Yes 'the page takes its colours from the look' ($page.Contains('window.thornswoodTheme.GREEN'))
+$named += 'thornswood-theme.js'
+$named += @([regex]::Matches($thorns, "art\.src = '(thornswood-[A-Za-z0-9-]+\.webp)'") | ForEach-Object { $_.Groups[1].Value })
+Yes "the page names its pictures: $($named -join ', ')" ($named.Count -eq 5)
 $list = @()
 if ((Get-Variable ShipTravelsWith -EA SilentlyContinue) -and $ShipTravelsWith.ContainsKey($pageKey)) { $list = @($ShipTravelsWith[$pageKey]) }
 foreach ($n in $named) {
@@ -71,7 +79,7 @@ foreach ($n in $named) {
     Yes "  $n is in game\ui, where Go.ps1 copies it from" (Test-Path -LiteralPath (Join-Path $ui $n))
 }
 foreach ($w in $list) {
-    Yes "  $w is a picture the page names, not a stray" ($named -contains (Split-Path $w -Leaf))
+    Yes "  $w is one the page names, not a stray" ($named -contains (Split-Path $w -Leaf))
     Yes "  $w is ours and would be packed (not another server's, not this machine's)" (-not (Test-ShipOtherServer $w) -and -not (Test-ShipMachine $w))
 }
 $go = [IO.File]::ReadAllText((Join-Path $RepoRoot 'scripts/release/Go.ps1'))
@@ -81,13 +89,13 @@ Yes 'Go.ps1 puts the .webp pictures into the game folder a Ship scans' ($go -mat
 Yes 'Ship-Rules has Get-ShipTravelsWith' ([bool](Get-Command Get-ShipTravelsWith -EA SilentlyContinue))
 if (-not (Get-Command Get-ShipTravelsWith -EA SilentlyContinue)) { Done }
 $a = @(Get-ShipTravelsWith @($pageKey, 'Data\Platform\Plugins\thornswood-front.js'))
-Yes "a pack with the page gets both pictures: $($a -join ', ')" ($a.Count -eq 2 -and $a -contains 'Data\Platform\UI\thornswood-scroll.webp' -and $a -contains 'Data\Platform\UI\thornswood-scroll-open.webp')
+Yes "a pack with the page gets all its pictures: $($a -join ', ')" ($a.Count -eq $list.Count -and $a -contains 'Data\Platform\UI\thornswood-scroll.webp' -and $a -contains 'Data\Platform\UI\thornswood-scroll-open.webp')
 $b = @(Get-ShipTravelsWith @('Data\Platform\Plugins\thornswood-front.js', 'Data\Platform\UI\thornswood-party.js'))
 Yes 'a pack without the page gets nothing extra' ($b.Count -eq 0)
 $c = @(Get-ShipTravelsWith @($pageKey, 'Data\Platform\UI\thornswood-scroll.webp'))
-Yes 'a picture already in the pack is not added twice' ($c.Count -eq 1 -and $c[0] -eq 'Data\Platform\UI\thornswood-scroll-open.webp')
+Yes 'a picture already in the pack is not added twice' ($c.Count -eq $list.Count - 1 -and $c -notcontains 'Data\Platform\UI\thornswood-scroll.webp')
 $d = @(Get-ShipTravelsWith @('data\platform\ui\THORNSWOOD-SELECT.JS'))
-Yes 'the page is matched whatever the case of the path' ($d.Count -eq 2)
+Yes 'the page is matched whatever the case of the path' ($d.Count -eq $list.Count)
 Yes 'nothing changed, nothing added' (@(Get-ShipTravelsWith @()).Count -eq 0)
 
 # ---- the block in Publish-Update, run as shipped ----------------------------

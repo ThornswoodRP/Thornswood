@@ -89,7 +89,7 @@ yes('the pages index.html loads are read too, the character choice among them ('
 // The Esc menu is one page in many files, read whole under its frame's name.
 const escMenu = require('../../tests/fixtures/esc-menu');
 const PAGES = OVERLAYS.concat(IN_INDEX).filter(function (f) { return f === 'thornswood-menu.js' || escMenu.files.indexOf(f) < 0; });
-const THEMED = ['thornswood-hallboard.js', 'thornswood-help.js', 'thornswood-settings.js'];
+const THEMED = ['thornswood-hallboard.js', 'thornswood-help.js', 'thornswood-select.js', 'thornswood-settings.js'];
 function pageText(file) {
   return file === 'thornswood-menu.js' ? escMenu.source() : THEMED.indexOf(file) >= 0 ? escMenu.themed(file) : read('game', 'ui', file);
 }
@@ -147,11 +147,6 @@ const OPEN = {
   'thornswood-hallboard.js': { name: 'thornswoodHallBoard', open(p) { p.win.thornswoodHallBoard.setData({ notes: [{ title: 'Hives', text: 'The north hives are full.', name: 'Aela', at: 1793016151000 }] }); } },
   'thornswood-pet.js': { name: 'thornswoodPet', open(p) { p.win.thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here.'], meets: [{ ok: true, text: 'You have no pet yet.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true }] }); } },
   'thornswood-afk.js': { name: 'thornswoodAfk', open(p) { p.win.thornswoodAfk.ask(60); } },
-  // The group book and staff's boards, which the Esc menu draws in its own page.
-  'thornswood-journal.js': { name: 'thornswoodJournal', open(p) {
-    p.win.thornswoodJournal.setData({ group: { show: true, canBusiness: true, books: [] } });
-    p.win.thornswoodJournal.attachEsc(p.doc.body.appendChild(p.doc.createElement('div')), 'books');
-  } },
   // Character creation: up while the server says somebody is still making a character.
   'thornswood-creation.js': { name: 'thornswoodCreation',
     before(p) { p.run('thornswood-skills.js', read('game', 'ui', 'thornswood-skills.js')); p.run('thornswood-menu.js', escMenu.source()); },

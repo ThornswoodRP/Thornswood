@@ -50,7 +50,7 @@ if (!block) { console.log('\n' + pass + ' passed, ' + fail + ' failed'); process
 
 const PROP = (/var QUEST_PROPERTY = '([^']+)';/.exec(block) || [])[1];
 yes('the block names the property it keeps each person\'s quests in', PROP === 'thornswoodQuests');
-yes('and keeps no map of people in the process', !/new Map\(\)/.test(block) && !/\bpeople\b/.test(block));
+yes('and keeps no map of people in the process', !/new Map\(\)/.test(block) && !/\b(?:var|let|const|this\.)\s*people\b|\bpeople\s*[[=.]/.test(block));
 const EBONY_CELL = (/ebony: \{ cell: '([^']+)' \}/.exec(block) || [])[1];
 const RUBY_CELL = (/Ruby: '([^']+)'/.exec(block) || [])[1];
 yes('the ebony and ruby places are bound by cell', !!EBONY_CELL && !!RUBY_CELL);
@@ -206,6 +206,8 @@ function restart() {
 
 function checkIvoryClaw() {
   const claw = 'ab7bb:Skyrim.esm';
+  const CLAWS = new Function(/^const DRAGON_CLAWS = \{[\s\S]*?^\};$/m.exec(gm)[0] + '\nreturn DRAGON_CLAWS;')();
+  const IVORY = CLAWS.ivory;
   const actor = 85940;
   const setup = boot();
   setup.ctx.packCount = have;
@@ -213,22 +215,31 @@ function checkIvoryClaw() {
   const nearby = () => true;
   forms[actor] = { inv: {}, props: {[PROP]: {v: 1, open: {}, cool: {}, future: {data: 1}}} };
   yes('a distant character cannot take the claw',
-    service.takeIvoryClaw(actor, () => false) === 'You are too far away to take the claw.' && have(actor, claw) === 0);
+    service.takeClaw(actor, IVORY, () => false).line === 'You are too far away to take the claw.' && have(actor, claw) === 0);
   fault.noAdd.push(claw);
   yes('a failed pack write leaves the same claw claim available',
-    /Try again/.test(service.takeIvoryClaw(actor, nearby)) && !forms[actor].props[PROP].folgunthurIvoryClaw);
+    /Try again/.test(service.takeClaw(actor, IVORY, nearby).line) && !forms[actor].props[PROP].folgunthurIvoryClaw);
   fault.noAdd.pop();
   yes('taking the claw commits the pack and its claim together, preserving unrelated state',
-    service.takeIvoryClaw(actor, nearby) === 'You recover the Ivory Dragon Claw.' && have(actor, claw) === 1 &&
+    JSON.stringify(service.takeClaw(actor, IVORY, nearby)) ===
+      JSON.stringify({held: true, given: true, line: 'You recover the Ivory Dragon Claw.'}) && have(actor, claw) === 1 &&
     forms[actor].props[PROP].folgunthurIvoryClaw === true && forms[actor].props[PROP].future.data === 1);
   const restarted = restart();
   restarted.ctx.packCount = have;
   const afterRestart = boot(restarted.ctx).svc;
   forms[actor].inv[claw] = 0;
   yes('reconnect cannot draw another claw even after the original leaves the pack',
-    /already recovered/.test(afterRestart.takeIvoryClaw(actor, nearby)) && have(actor, claw) === 0);
+    /already recovered/.test(afterRestart.takeClaw(actor, IVORY, nearby).line) && have(actor, claw) === 0);
   yes('a different character can recover their own copy from the same ledge',
-    /recover the Ivory Dragon Claw/.test(afterRestart.takeIvoryClaw(actor + 1, nearby)) && have(actor + 1, claw) === 1);
+    /recover the Ivory Dragon Claw/.test(afterRestart.takeClaw(actor + 1, IVORY, nearby).line) && have(actor + 1, claw) === 1);
+  // The other claws (#8492): each its own field, beside the ivory one and the rest of the record.
+  const others = Object.keys(CLAWS).filter((key) => key !== 'ivory');
+  yes('each of the seven other claws is given once, and each keeps its own mark (' + others.length + ')', others.length === 7 &&
+    others.every((key) => {
+      const row = CLAWS[key], first = afterRestart.takeClaw(actor + 1, row, nearby), again = afterRestart.takeClaw(actor + 1, row, nearby);
+      return first.given && first.held && first.line === 'You recover the ' + row.name + '.' && again.held && !again.given &&
+        have(actor + 1, row.claw) === 1 && forms[actor + 1].props[PROP][row.kept] === true;
+    }) && forms[actor + 1].props[PROP].folgunthurIvoryClaw === true && new Set(Object.keys(CLAWS).map((k) => CLAWS[k].kept)).size === 8);
 }
 
 function checkBakeryOrder() {
@@ -308,8 +319,154 @@ function checkBakeryOrder() {
 // The merchant harnesses take this file's text up to the next line as their
 // fixture, so nothing above it opens a block that closes below it.
 
+/*
+  THE GUILD'S WORK IN EVERY TIER 3 AND 4 DUNGEON (#10510), taken, done and
+  turned in through this block and the dungeon quests block together, on the
+  real tier table, traders and rows.
+*/
+function checkDungeonWork() {
+  const data=name=>JSON.parse(fs.readFileSync(path.join(REPO_DIR,'game','data',name),'utf8').replace(/^\uFEFF/,''));
+  const STAFF={'dungeon-work.json':data('dungeon-work.json'),'dungeon-tiers.json':data('dungeon-tiers.json'),'dungeon-camps.json':data('dungeon-camps.json'),'merchant-traders.json':data('merchant-traders.json')};
+  const dungeon=slice(gm,'// ==== thornswood dungeon quests ====','// ==== end thornswood dungeon quests ====');
+  const actor=620,mate=621,far=622,GOLD='f:Skyrim.esm',said=[],bodies={};
+  const refs=Object.keys(STAFF['merchant-traders.json'].byRef),traderId={};
+  refs.forEach((ref,i)=>{traderId[ref]=npcIds[ref]=npcIds[ref]||88000+i;npcStates[npcIds[ref]]=npcStates[npcIds[ref]]||{ref};});
+  let party=[actor],runs=3;
+  // The outdoor camps (#9587) as dungeon-camps.ts answers for them: each one room, at the tier it runs at now.
+  const camps=STAFF['dungeon-camps.json'].camps.map(c=>{
+    const end=Object.keys(c.chests).find(ref=>c.chests[ref]==='end');
+    return {name:c.name,hold:c.hold,tiers:Object.keys(c.wants).map(Number),cells:[end.toLowerCase()],copies:{},camp:true,chest:end};});
+  // Where the front door of Redoran's Retreat and its trader stand, for the map mark.
+  const spots={},door=Object.keys(STAFF['dungeon-tiers.json'].places.find(p=>p.name==="Redoran's Retreat").waysIn)[0];
+  npcIds[door]=95500;npcStates[95500]={ref:door};
+  spots[95500]={cellOrWorldDesc:'3c:Skyrim.esm',pos:[1,2,3]};
+  spots[npcIds['1a684:Skyrim.esm']]={cellOrWorldDesc:'1a26f:Skyrim.esm',pos:[4,5,6]};
+  function service() {
+    const ctx=boot().ctx;
+    ctx.__beforeQuestStartup=()=>{
+      const read=ctx.mp.get;
+      ctx.mp.get=(id,key)=>key==='profileId'?id:bodies[id]&&key==='worldOrCellDesc'?bodies[id]:
+        spots[id]?key==='isDisabled'?false:key==='locationalData'?spots[id]:read(id,key):read(id,key);
+      ctx.__thornswoodAccountProfiles=pid=>[pid];
+      ctx.mp.getActorsByProfileId=pid=>[pid];
+      ctx.STAFF_DATA=STAFF;
+      ctx.packCount=(id,item)=>have(id,item);
+      ctx.say=(who,line)=>said.push(who+' '+line);
+      ctx.__thornswoodDungeonCamps={places:()=>camps,tier:()=>runs,roomOfActor:()=>''};
+      ctx.__thornswoodDungeonLoot.TIER_PLACES=STAFF['dungeon-tiers.json'].places;
+      ctx.__thornswoodMerchantTrade.questRole=id=>{const ref=refs.find(r=>traderId[r]===id);return ref?STAFF['merchant-traders.json'].byRef[ref].role:'';};
+      ctx.__thornswoodWrittenQuests={has:()=>false,activeView:()=>[],finishedView:()=>[],describe:()=>[],noteHeld(){},near:who=>who===actor?party:[who]};
+    };
+    const made=boot(ctx);
+    vm.runInContext(dungeon,ctx);
+    return made;
+  }
+  let w=service(),svc=w.svc,DQ=w.ctx.__thornswoodDungeonQuests;
+  const rows=svc.delves(),mine=rows.filter(r=>/^d-/.test(r.id)),bound=DQ.rows();
+  yes('10510: every row of dungeon-work.json is offered and bound to its rooms',
+    mine.length===STAFF['dungeon-work.json'].work.length && mine.every(r=>DQ.bound(r.id)));
+  const uncovered=[];
+  STAFF['dungeon-tiers.json'].places.concat(camps).forEach(p=>p.tiers.filter(t=>t===3||t===4).forEach(t=>{
+    if(!rows.some(r=>r.delve.place===p.name&&r.delve.tier===t))uncovered.push(p.name+' at tier '+t);}));
+  yes('10510: every tier 3 and 4 dungeon and outdoor camp has work from the guild; add a row to game/data/dungeon-work.json for: '+(uncovered.join(', ')||'none'),uncovered.length===0);
+  const row=id=>mine.find(r=>r.id===id),show=(id,who=actor)=>svc.describe(who,traderId[row(id).merchantRef]).find(r=>r.id===id);
+  const act=(verb,id,who=actor)=>svc.act(who,verb,id,null,traderId[row(id).merchantRef]);
+  const kill=(id,who=actor,n=1)=>{bodies[95000]=bound[id].rooms[bound[id].rooms.length-1];for(let i=0;i<n;i++)svc.noteKill(who,95000);};
+  const ask=id=>svc.activeView(actor).find(r=>r.id===id);
+
+  // A token to fetch.
+  const F='d-redoran-3',TOKEN='17000:Thornswood-Content.esp';
+  yes('10510 fetch: taken, it waits for its end chest',act('take',F).ok && !show(F).canReturn && act('return',F).why==='delve-progress' && ask(F).progress==='0 / 1');
+  yes('10510 mark: on the way, the map marks the dungeon\'s own door',String(ask(F).position)==='1,2,3');
+  DQ.endChest(actor,bound['d-redoran-4'].room);
+  yes('10510 fetch: another tier\'s end chest gives nothing',have(actor,TOKEN)===0);
+  DQ.endChest(actor,bound[F].room);DQ.endChest(actor,bound[F].room);
+  yes('10510 fetch: its own gives the Guild Satchel, once',have(actor,TOKEN)===1 && show(F).canReturn && ask(F).progress==='1 / 1');
+  yes('10510 mark: done, it marks the trader',String(ask(F).position)==='4,5,6');
+  w=service();svc=w.svc;DQ=w.ctx.__thornswoodDungeonQuests;
+  yes('10510 fetch: a restart keeps it found',show(F).canReturn);
+  yes('10510 fetch: leaving the work takes the satchel back, and it has to be found again',
+    act('abandon',F).ok && have(actor,TOKEN)===0 && act('take',F).ok && !show(F).canReturn);
+  DQ.endChest(actor,bound[F].room);
+  yes('10510 fetch: turned in, the satchel goes and 60 gold comes, once',
+    act('return',F).ok && have(actor,TOKEN)===0 && have(actor,GOLD)===60 && !act('take',F).ok);
+
+  // Kills, in the tier and nowhere else.
+  const K='d-orotheim-3';
+  act('take',K);
+  bodies[95001]=bound['d-orotheim-4'].room;svc.noteKill(actor,95001);
+  yes('10510 kills: one at another tier does not count',show(K).kills===0 && show(K).count===6);
+  kill(K,actor,5);
+  yes('10510 kills: five of six is not enough',show(K).kills===5 && act('return',K).why==='delve-kills');
+  kill(K);
+  yes('10510 kills: six is, with no end chest to open',show(K).canReturn && act('return',K).ok);
+
+  // Both, in either order, and the earlier work first.
+  const FIRST='d-movarth-3',B='d-movarth-4';
+  yes('10510 after: the tier 4 work and its door wait for the tier 3 work, and the door names its trader',
+    act('take',B).why==='delve-before' && /The missing of Morthal/.test(DQ.doorRefusal(actor,"Movarth's Lair",4)) &&
+    /the Cook in Morthal gives it/.test(DQ.doorRefusal(actor,"Movarth's Lair",4)) && DQ.doorRefusal(actor,"Movarth's Lair",3)==='');
+  act('take',FIRST);DQ.endChest(actor,bound[FIRST].room);act('return',FIRST);
+  yes('10510 after: finished, both open',DQ.doorRefusal(actor,"Movarth's Lair",4)==='' && act('take',B).ok);
+  said.length=0;DQ.endChest(actor,bound[B].room);
+  yes('10510 both: the end chest alone is not enough, and says so',!show(B).canReturn && act('return',B).why==='delve-kills' && /still enemies/.test(said.join()));
+  kill(B,actor,10);
+  yes('10510 both: with the kills it is done',show(B).canReturn && /You have done what The rest of the brood asks/.test(said.join()) && act('return',B).ok);
+
+  // Its dungeon is away between two turns (#10367): work still to do says so, and work that is done does not.
+  const W='d-darkshade-3',Z='d-swindler-3',away=new Set(),shut=new Set();
+  w.ctx.__thornswoodDungeonRest={isActive:room=>!away.has(room)&&!shut.has(room),isShut:room=>shut.has(room)};
+  act('take',W);act('take',Z);
+  const quiet=id=>/is quiet now/.test(show(id).check);
+  const before=quiet(W)||quiet(Z);
+  DQ.endChest(actor,bound[Z].room);away.add(bound[W].room);away.add(bound[Z].room);
+  yes('10510 away: work names no room and still says when its dungeon is quiet, until it is done',!before && quiet(W) && show(Z).canReturn && !quiet(Z));
+  // One staff shut down (#8492): nobody is sent there, work held says so, and work that is done is still paid.
+  const V='d-southfringe-3',closed=id=>/is closed for now/.test(show(id).check),open=show(V).state;
+  shut.add(bound[W].room);shut.add(bound[Z].room);shut.add(bound[V].room);
+  yes('10510 shut: work that names no room is not given while its dungeon is shut down, held work says it is closed, and done work does not',
+    open==='available' && show(V).state==='unavailable' && !act('take',V).ok && closed(V) && closed(W) && !quiet(W) && show(Z).canReturn && !closed(Z));
+  act('abandon',W);act('abandon',Z);delete w.ctx.__thornswoodDungeonRest;
+
+  // An outdoor camp has no door to shut, so work there never waits for other work.
+  yes('10510 camps: work at one names what guards its chest, says to go to it and not into it, and has no work before it',
+    mine.filter(r=>camps.some(c=>c.name===r.delve.place)).length===14 && mine.every(r=>!camps.some(c=>c.name===r.delve.place) ||
+      / Go to /.test(r.check) && !/ Go into /.test(r.check) && !r.delve.after && !/undefined/.test(r.check)));
+
+  // A party opens the end chest once.
+  const P='d-ironbind-3';
+  party=[actor,mate];
+  [actor,mate,far].forEach(who=>act('take',P,who));
+  DQ.endChest(actor,bound[P].room);
+  yes('10510 party: the end chest does the work of whoever of the party stands near, and of nobody else',
+    show(P).canReturn && show(P,mate).canReturn && !show(P,far).canReturn);
+  party=[actor];
+
+  // Every one of them, end to end, on one character.
+  [actor,mate,far].forEach(who=>delete forms[who]);
+  const stuck=[];
+  let gold=0;
+  mine.slice().sort((a,b)=>a.delve.tier-b.delve.tier).forEach(r=>{
+    const d=r.delve,took=act('take',r.id);
+    runs=d.tier;
+    if(d.kills)kill(r.id,actor,d.kills);
+    if(!d.kills||d.chest)DQ.endChest(actor,bound[r.id].room);
+    const paid=act('return',r.id);
+    gold+=r.gold;
+    if(!took.ok||!paid.ok||paid.gold!==(d.tier===3?60:150))stuck.push(r.id);
+  });
+  yes('10510: each of them can be taken, done and turned in for its tier\'s pay ('+(stuck.join(' ')||'all')+')',!stuck.length && have(actor,GOLD)===gold);
+  yes('10510: and no token is left behind',!Object.keys(form(actor).inv).some(i=>/^1700/.test(i)&&form(actor).inv[i]));
+  const size=Buffer.byteLength(JSON.stringify(form(actor).props[PROP]),'utf8');
+  yes('10510: one character that did them all in a month has room left in its record ('+size+' of 16384 bytes)',size<12000);
+  delete forms[actor];
+}
+
 function checkApprenticeLessons() {
   const actor=520,alt=521,arcadia=npcIds['1a66d:Skyrim.esm'],belethor=npcIds['1a672:Skyrim.esm'],adrianne=npcIds['1a67c:Skyrim.esm'];
+  // The Skyrim Army's lieutenant on the road below White River Watch (#9578), who is no trader.
+  const GIVER=require('../data/quest-givers.json').givers.ThornswoodGiverWhiteRiver,lieutenant=npcIds[GIVER.ref]=npcIds[GIVER.ref]||992;
+  npcStates[lieutenant]=npcStates[lieutenant]||{ref:GIVER.ref,base:GIVER.base,world:GIVER.world,pos:GIVER.pos.slice()};
   // A body lying in Bleak Falls Barrow's halls above the sanctum, for the claw work's kills (#8108).
   const barrowDead=990,elsewhereDead=991;
   let standing, learned=[], tasted=[], delved=[];
@@ -324,13 +481,13 @@ function checkApprenticeLessons() {
       ctx.__thornswoodAccountProfiles=()=>[77,78];
       ctx.mp.getActorsByProfileId=pid=>[pid===77?actor:alt];
       ctx.__questRankRead=()=>({...standing,staffSpells:learned});
-      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':id===adrianne?'Smith':'';
+      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':id===adrianne?'Smith':id===lieutenant?GIVER.role:'';
       ctx.__thornswoodAlchemy={tasteRefusal:(id,required)=>required.every(item=>tasted.includes(item))?'':'missing taste'};
       ctx.__thornswoodStaffSpells={rankOf:spell=>staff[spell]?.rank};
       // The dungeon's half of the guild's dungeon work (#8108).
       // The pack count the Golden Claw rows ask (#8108): the saved pack here.
       ctx.packCount=(id,item)=>have(id,item);
-      ctx.__thornswoodDungeonQuests={bound:id=>id.indexOf('q-bleak-falls-')===0,done:(who,id)=>delved.includes(who+':'+id),
+      ctx.__thornswoodDungeonQuests={bound:id=>/^q-(bleak-falls|white-river)-/.test(id),done:(who,id)=>delved.includes(who+':'+id),
         slainIn:victim=>victim===barrowDead?['q-bleak-falls-claw']:[]};
     };
     return boot(ctx).svc;
@@ -444,6 +601,35 @@ function checkApprenticeLessons() {
     delete forms[actor];
     delete forms[alt];
   }
+  /*
+    THE BROKEN OATH (#9578): White River Watch at tier 3, from the Army's lieutenant. The
+    gold, the weapon and the piece of armor are drawn as it is turned in, and
+    the deserters' ledger is handed over for more.
+  */
+  for (const ledger of [0,1]) {
+    let svc=service();
+    const OATH='q-white-river-oath',GOLD='f:Skyrim.esm';
+    const show=()=>svc.describe(actor,lieutenant).find(row=>row.id===OATH);
+    const act=verb=>svc.act(actor,verb,OATH,null,lieutenant);
+    const row=new Function('return ['+block.slice(block.indexOf("{id:'q-white-river-oath'"),block.indexOf('\n  ];',block.indexOf("{id:'q-white-river-oath'")))+'][0]')();
+    standing={v:1,prof:'miner',ranks:{}};
+    yes('9578: no trader has it, only the lieutenant, who has nothing else',
+      !svc.describe(actor,adrianne).some(r=>r.id===OATH) && svc.describe(actor,lieutenant).map(r=>r.id).join()===OATH);
+    yes('9578: the lieutenant offers the oath to anyone and says what comes with its gold',
+      show().state==='available' && show().gold===40 && /weapon and a piece of armor/.test(show().gives));
+    yes('9578: it waits for its end chest', act('take').ok && act('return').why==='delve-progress');
+    delved.push(actor+':'+OATH);
+    if(ledger)form(actor).inv[row.bonus.item]=1;
+    const gold=have(actor,GOLD),done=act('return'),paid=have(actor,GOLD)-gold,more=ledger?row.bonus.gold:0;
+    yes('9578: turned in '+(ledger?'with':'without')+' the ledger it pays '+(40+more)+' to '+(70+more)+' gold',
+      done.ok && done.gold===paid && paid>=40+more && paid<=70+more && have(actor,row.bonus.item)===0);
+    yes('9578: and one weapon and one piece of armor, which its answer names',
+      done.items.length===2 && row.draws.every((list,i)=>list.filter(r=>have(actor,r[0])===1).map(r=>r[1]).join()===done.items[i]));
+    yes('9578: once', show().state==='complete' && !act('take').ok);
+    delved.length=0;
+    delete forms[actor];
+    delete forms[alt];
+  }
 }
 
 let w = boot();
@@ -451,6 +637,7 @@ if (block) {
 checkIvoryClaw();
 checkBakeryOrder();
 checkApprenticeLessons();
+checkDungeonWork();
 yes('the server starts the quest service', !!w.svc && !!w.svc.mineRare &&
     !w.logged.some(function (l) { return /failed to start/.test(l); }));
 yes('the property is made, seen by nobody\'s client', !!w.ctx.__made[PROP] &&

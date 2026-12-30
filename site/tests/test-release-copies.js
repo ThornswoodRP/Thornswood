@@ -70,7 +70,7 @@ function load(answer, feedDocs) {
     'const { https, feedFile, readJsonQuiet } = env;\n' + block + '\n' +
     'releaseGitHub = (p) => { if (p.startsWith(\'/deployments\')) { env.deployCalls.push(p); return Promise.resolve(env.deploys(p)); } env.calls.push(p); return Promise.resolve(env.answer(p)); };\n' +
     'return { releaseCopy, releaseCopies, RELEASE_LOOK_MS, feedReleaseTag, newestSetup, assetLocation, ASSET_KEEP_MS,\n' +
-    '  releaseAsset, releaseList, releaseNotes, RELEASE_KEEP_MS, LIST_SIGNED_MS, signed: (v) => { githubSigned = v; } };');
+    '  releaseAsset, releaseList, releaseNotes, RELEASE_KEEP_MS, LIST_SIGNED_MS, launcherStanding, ON_ASK_MS, signed: (v) => { githubSigned = v; } };');
   // releaseGitHub is a function declaration in the block, so it can be
   // replaced by assignment inside the same function body.
   env.answer = answer;
@@ -266,6 +266,9 @@ async function main() {
     t5.api.newestSetup('main'); for (let n = 0; n < 40; n++) await tick();
     return t5;
   };
+  t = await look5b({ Main: [[813, 'build-1.3.23', 'success']] });
+  yes('a Main build without a new installer keeps its own collection build beside the earlier installer',
+      (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.22' && t.api.newestSetup('main').build === 'build-1.3.23');
   t = await look5b({ Dev: [[902, 'build-1.3.22', 'failure'], [901, 'build-1.3.21', 'success']],
     Main: [[812, 'build-1.3.22', 'in_progress'], [811, 'build-1.3.21', 'success']] });
   yes('a new install gets the build its server runs, not a newer one whose Deployment the box refused: dev is ' + (t.api.newestSetup('dev') || {}).tag,
@@ -301,6 +304,99 @@ async function main() {
   const keptDev = t.api.newestSetup('dev');
   t.api.newestSetup('dev'); for (let n = 0; n < 6; n++) await tick();
   yes('Deployments GitHub would not give keep what the last look found', !!keptDev && t.api.newestSetup('dev') === keptDev);
+
+  // ---- 5c. the launcher a channel is on (#10247) --------------------------
+  // build-1.3.23 changed only the bot (no launcher feed on it, no Deployment);
+  // build-1.3.24 changed only the gamemode, so its server runs it and its
+  // launchers stay on 1.3.22.
+  const feedOn = (tag, ch) => asset('releases.' + ch + '.json', E, 5);
+  const list5c = [
+    rel('build-1.3.21', '2026-11-15T21:00:00Z', [feedOn('', 'dev')]),
+    rel('build-1.3.22', '2026-11-15T22:14:00Z', [feedOn('', 'dev')]),
+    rel('build-1.3.23', '2026-11-15T22:40:00Z', []),
+    rel('build-1.3.24', '2026-11-15T22:50:00Z', []),
+    rel('main-build-1.3.21', '2026-11-15T20:00:00Z', [feedOn('', 'main')]),
+    rel('main-build-1.3.22', '2026-11-15T23:00:00Z', [feedOn('', 'main')])
+  ];
+  const stand = (by, list) => {
+    const s = { list: list || list5c };
+    // GitHub as the look asks it: one Release by its tag, and the tags by the
+    // start of their names, oldest name first as GitHub lists them.
+    s.t = load((p) => {
+      if (p.startsWith('/releases?')) return releases(s.list);
+      if (p.startsWith('/releases/tags/')) {
+        const r = s.list.find((x) => x.tag_name === decodeURIComponent(p.slice('/releases/tags/'.length)));
+        return r ? { status: 200, body: r } : { status: 404, why: 'GitHub answered 404' };
+      }
+      if (p.startsWith('/git/matching-refs/tags/')) {
+        const start = p.slice('/git/matching-refs/tags/'.length);
+        return releases(s.list.map((x) => x.tag_name).filter((x) => x.startsWith(start)).sort().map((x) => ({ ref: 'refs/tags/' + x })));
+      }
+      return { status: 404, why: 'GitHub answered 404' };
+    }, {});
+    s.t.env.deploys = deploysOf(by);
+    s.t.api.signed(true);
+    s.is = async (ch, v) => { const g = await s.t.api.launcherStanding(ch, v); return g.is + (g.need ? ' ' + g.need : ''); };
+    return s;
+  };
+  const DEV21 = [901, 'build-1.3.21', 'success'], DEV22 = [902, 'build-1.3.22', 'success'];
+  let c = stand({ Dev: [DEV22, DEV21], Main: [[811, 'build-1.3.21', 'success']] });
+  yes('the launcher its server runs is on, one before it is off and told which it needs',
+      await c.is('dev', '1.3.22') === 'on' && await c.is('dev', '1.3.21') === 'off 1.3.22');
+  yes('  each channel by its own Deployment: main is on 1.3.21 while dev is on 1.3.22',
+      await c.is('main', '1.3.21') === 'on' && await c.is('main', '1.3.22') === 'off 1.3.21');
+  // On 28 Dec 2026 the first person in after a release got no join pass: the
+  // look read all 525 Releases, eleven seconds, where the pass has ten.
+  c = stand({ Dev: [DEV22, DEV21] });
+  await c.is('dev', '1.3.22');
+  yes('  and the first ask after a release reads that build\'s own Release, never the whole list',
+      c.t.calls.join(' ') === '/releases/tags/build-1.3.22');
+  c = stand({ Main: [[811, 'build-1.3.21', 'success']] });
+  await c.is('main', '1.3.21');
+  yes('  main its main-build Release', c.t.calls.join(' ') === '/releases/tags/main-build-1.3.21');
+  c = stand({ Dev: [[930, 'build-1.3.110', 'success']] }, [rel('build-1.3.9', '2026-11-10T01:00:00Z', [feedOn('', 'dev')]),
+    rel('build-20261108.4', '2026-11-08T01:00:00Z', [feedOn('', 'dev')]), rel('build-1.3.108', '2026-12-01T01:00:00Z', [feedOn('', 'dev')]),
+    rel('build-1.3.109', '2026-12-01T02:00:00Z', []), rel('build-1.3.110', '2026-12-01T03:00:00Z', []),
+    rel('build-1.3.111', '2026-12-01T04:00:00Z', [feedOn('', 'dev')])]);
+  yes('with no launcher on that build, the ones below it are read newest first, to the first that has one',
+      await c.is('dev', '1.3.108') === 'on' && c.t.calls.join(' ') === '/releases/tags/build-1.3.110 /git/matching-refs/tags/build- ' +
+        '/releases/tags/build-1.3.109 /releases/tags/build-1.3.108');
+  c = stand({ Dev: [[904, 'build-1.3.24', 'success'], DEV22] });
+  yes('a build that carries no launcher leaves its channel on the one before it', await c.is('dev', '1.3.22') === 'on' &&
+      await c.is('dev', '1.3.21') === 'off 1.3.22');
+  c = stand({ Dev: [[902, 'build-1.3.22', 'in_progress'], DEV21] });
+  yes('while a build is still going in, the launcher before it is on: nobody is sent to an update that is not there',
+      await c.is('dev', '1.3.21') === 'on');
+  c.t.env.deploys = deploysOf({ Dev: [DEV22, DEV21] });
+  c.t.clock.now += c.t.api.ON_ASK_MS;
+  yes('the first launcher on the new build is let in at once, not refused on the answer held', await c.is('dev', '1.3.22') === 'on');
+  yes('  and from then on the one before it is off', await c.is('dev', '1.3.21') === 'off 1.3.22');
+  c = stand({ Dev: [DEV21] });
+  await c.is('dev', '1.3.21');
+  c.t.env.deploys = deploysOf({ Dev: [DEV22, DEV21] });
+  c.t.clock.now += c.t.api.LIST_SIGNED_MS;
+  yes('with only old launchers asking, the move is seen within a minute', await c.is('dev', '1.3.21') === 'off 1.3.22');
+  c = stand({ Dev: [DEV21] }, list5c.slice(0, 1));
+  await c.is('dev', '1.3.21');
+  c.list = list5c;
+  c.t.env.deploys = deploysOf({ Dev: [DEV22, DEV21] });
+  c.t.clock.now += c.t.api.ON_ASK_MS;
+  yes('a Release published since the list was last read is read before its Deployment is judged', await c.is('dev', '1.3.22') === 'on');
+  c = stand({ Main: [[814, 'build-1.3.21', 'success'], [813, 'build-1.3.22', 'success']] });
+  yes('an older build put back on a channel is the one its launchers need', await c.is('main', '1.3.21') === 'on' &&
+      await c.is('main', '1.3.22') === 'off 1.3.21');
+  c = stand({ Dev: [DEV22] });
+  await c.is('dev', '1.3.22');
+  const spent = c.t.env.deployCalls.length;
+  for (let n = 0; n < 50; n++) await c.is('dev', '1.3.' + (100 + n));
+  yes('fifty made up numbers in a row ask GitHub nothing more', c.t.env.deployCalls.length === spent);
+  c.t.env.deploys = () => ({ status: 0, why: 'GitHub did not answer inside ten seconds' });
+  c.t.clock.now += c.t.api.LIST_SIGNED_MS;
+  yes('GitHub not answering: the launcher last known to be right is on, any other unknown and never refused as behind',
+      await c.is('dev', '1.3.22') === 'on' && await c.is('dev', '1.3.21') === 'unknown');
+  c = stand({ Dev: [] });
+  c.t.env.deploys = () => ({ status: 0, why: 'GitHub did not answer inside ten seconds' });
+  yes('  and before GitHub has ever answered, every number is unknown', await c.is('dev', '1.3.22') === 'unknown');
 
   // ---- 6. where GitHub keeps an asset, from the API (#5608) ---------------
   const where = (id) => STORE + id + '?sp=r&sig=x';

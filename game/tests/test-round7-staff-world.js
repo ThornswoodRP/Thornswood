@@ -10,10 +10,11 @@ const box={Date,Map,Set,guard:(_n,f)=>f,setInterval:f=>{watch=f;return 1;},clear
   mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev'}),getIdFromDesc:ref=>ref==='one'?1:0,get:(id,key)=>id===0?[11,12,12]:id===11?101:102,getActorRuntimeIdentity:id=>String(id),makeProperty:()=>{},set:(...a)=>views.push(a)}),
   __thornswoodStaffPermissions:{allows:(_p,k,t)=>((k==='world'&&allowed||k==='rules'&&rulesAllowed)&&(t!=='admin'||admin)||k==='movement'&&movement)},
   __thornswoodStaff:{authorizeTool:()=>proof?'':'proof missing',tell:(...a)=>delivered.push(a),nameOf:()=> 'Staff',record:(...a)=>records.push(a),goToHabitat:(_c,_p,_a,key)=>movement&&key==='buckettwo',recentRecord:()=>({rows:[{did:'announce',at:'2026-12-01T00:00:00Z',by:'Staff',why:'Existing note'},{did:'ban',why:'Private action'}]})},
-  __thornswoodCommandTools:{register:()=>{}},__thornswoodSeason:{WEEK:100,epoch:()=>epoch,setEpoch:n=>{if(save){epoch=n;return true;}return false;},seasonAt:()=> 'spring',turnsAt:()=>2000,winterCold:()=>winterCold,setWinterCold:n=>{if(!save||!(n>=0&&n<=30))return false;winterCold=n;return true;},staffWeatherView:()=>({revision:weatherRevision,rows:[{climate:'RiftHoldLocation',name:'The Rift',kind:'rain'}]}),staffWeather:(revision,climate,kind,minutes)=>{if(!save||revision!==weatherRevision||climate!=='RiftHoldLocation'||!(kind==='storm'&&minutes===30))return false;weatherRevision++;return true;}},
+  __thornswoodCommandTools:{register:()=>{}},__thornswoodSeason:{WEEK:100,epoch:()=>epoch,turnTo:n=>{if(save){epoch=n;return true;}return false;},seasonAt:()=> 'spring',turnsAt:()=>2000,winterCold:()=>winterCold,setWinterCold:n=>{if(!save||!(n>=0&&n<=30))return false;winterCold=n;return true;},staffWeatherView:()=>({revision:weatherRevision,rows:[{climate:'RiftHoldLocation',name:'The Rift',kind:'rain'}]}),staffWeather:(revision,climate,kind,minutes)=>{if(!save||revision!==weatherRevision||climate!=='RiftHoldLocation'||!(kind==='storm'&&minutes===30))return false;weatherRevision++;return true;}},
   __thornswoodEconomy:{snapshot:()=>({days:{'2026-12-01':{rift:{bought:{x:2}}},'2026-12-02':{rift:{bought:{x:3}}}},names:{x:'Bread'}})},
   __thornswoodNpcPopulation:{staffSpawnCounts:()=>[{key:'bucketone',alive:1}],staffHabitatView:()=>({revision:habitatRevision,editable:true,rows:[{key:'buckettwo',placed:1,value:{cap:null,returnMinutes:null}}]}),staffHabitatSave:(rev,key,value)=>{if(rev!==habitatRevision||key!=='buckettwo'||!save||value&&value.cap<1)return false;habitatRevision++;return true;},spawned:()=>[],staffNpcView:()=>({revision:npcRevision,kinds:[{kind:'enemy:nord'}],protected:[{reference:'one'}]}),staffNpcSave:(revision,key,value)=>{if(!save||revision!==npcRevision||key!=='enemy:nord')return false;npcRevision++;return true;}},__thornswoodNpcRuntime:{getStatus:()=>({loaded:1,controlled:1})},
   __thornswoodPlaceName:cell=>cell==='cell'?'The Bannered Mare':'',WORLDSPACES:new Set(['tamriel']),DATA:{capitals:{RiftHoldLocation:{town:'Riften',pos:[0,0,0]}}},
+  groundOf:(_world,pos)=>({name:pos[0]===-1?'Ivarstead':'',hold:'RiftHoldLocation',via:'location'}),
   __thornswoodPatrolSettings:{view:()=>({revision:patrolRevision}),change:(_p,_a,r,v)=>{if(r!==patrolRevision||v[0]!=='global')return false;patrolRevision++;return true;}},
   NPC_POPULATION_DATA:{keep:[row('one','trader','city'),row('two','enemy','dungeon')]},holdAt:()=> 'RiftHoldLocation'};
 vm.createContext(box);vm.runInContext(block,box);const api=box.__thornswoodStaffWorld;
@@ -52,12 +53,14 @@ movement=false;call('spawns','goto','"buckettwo"');yes('movement permission inde
 allowed=true;movement=true;
 box.NPC_POPULATION_DATA.keep.length=0;box.NPC_POPULATION_DATA.keep.push(row('two','enemy','dungeon'));
 for(let i=0;i<65;i++)box.NPC_POPULATION_DATA.keep.push(row('p'+i,'animal','wilderness','tamriel',[i<40?40000:0,40000,0]));
+box.NPC_POPULATION_DATA.keep.push(row('village','trader','city','tamriel',[-1,0,0]));
 vm.runInContext(block,box);const fresh=box.__thornswoodStaffWorld;api.command=fresh.command;
 call('spawns','query','["wildlife","Species",20]');yes('server search matches actual species, pages at most 20 rows',view().spawns.rows.length===20&&view().spawns.offset===20&&view().spawns.total===65);
 yes('a wild place goes by the way from its town',view().spawns.rows[0].place==='Far north-east of Riften'&&view().spawns.rows[0].hold==='The Rift');
 call('spawns','query','["wildlife","north of riften",0]');yes('the search reads the place as it is written',view().spawns.total===25&&view().spawns.rows[0].place==='North of Riften');
 call('spawns','query','["wildlife","Species",20]');call('spawns','view');yes('refresh retains authorized bounded query',view().spawns.offset===20&&view().spawns.group==='wildlife');
 call('spawns','query','["wildlife","Species",300]');yes('out-of-range page clamps to actual last page',view().spawns.offset===60&&view().spawns.rows.length===5);
+call('spawns','query','["towns","Ivarstead",0]');yes('a place the game names goes by that name, not by the way from its town',view().spawns.total===1&&view().spawns.rows[0].place==='Ivarstead'&&view().spawns.rows[0].hold==='The Rift');
 call('spawns','query','["towns","missing",0]');yes('no match yields an empty view',view().spawns.total===0&&view().spawns.rows.length===0);
 allowed=false;call('npcs','view');yes('Rules-only delegation retains its own NPC view',view().allowed&&view().npcs.revision===5);
 rulesAllowed=false;watch();yes('Rules permission revocation clears NPC data',!view().allowed&&view().npcs===undefined);

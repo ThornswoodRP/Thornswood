@@ -98,6 +98,7 @@ function game() {
     connected: true,
     choice: false,
     gone: 0,
+    hudPages: 0,
     logs: [],
     placeReports: [],
     fireDistance: 125,
@@ -107,8 +108,10 @@ function game() {
   const handlers = {};
   const sp = {
     on: function (name, fn) { handlers[name] = fn; },
-    Game: { getPlayer: function () { return g.player; } },
-    Weather: { getCurrentWeather: () => null },
+    Game: { getPlayer: function () { return g.player; }, getFormEx: id => ({ id }) },
+    Weather: { getCurrentWeather: () => g.sky || null, from: f => f && {
+      getFormID: () => f.id, getClassification: () => f.id === 0x1e00088a ? 2 : 1
+    } },
     callNative: () => '',
     mpClientPlugin: { isConnected: function () { return g.connected; } }
   };
@@ -118,17 +121,18 @@ function game() {
   };
   const choiceUp = function () { return g.choice; };
   const menuGone = function () { g.gone++; g.choice = false; };
+  const hudPageUp = function () { g.hudPages++; };
   const log = function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); };
   const guard = function (name, fn) { return fn; };
   const clockDate = { now: function () { return g.clock; } };
-  const fn = new Function('sp', 'globalThis', 'gameMenuOpen', 'choiceUp', 'menuGone', 'log', 'guard', 'Date', 'PROFILE', 'tellServer', 'fireDistance',
+  const fn = new Function('sp', 'globalThis', 'gameMenuOpen', 'choiceUp', 'menuGone', 'hudPageUp', 'log', 'guard', 'Date', 'PROFILE', 'tellServer', 'fireDistance',
     'let menuPhase = 0;\nconst chooseAtMenu = true;\nlet relogAt = 0;\n' + require('../../tests/fixtures/menu-phase.js') + 'let loadedOutOfWorld = 0;\n' +
     'let placeAt = 0, placeFireAt = 0, placeSaid = "", placeFire = -1, placeBeat = 0, fireFlame = -1;\n' +
     'const FIRE_INSIDE = 90, PLACE_FAST = 250, PLACE_SLOW = 1000, PLACE_LIVE = 100, PLACE_BEAT = 30000;\n' +
     'const say = () => {};\n' + ground + '\n' + onLoad + '\n' + came + '\n' + onPlace +
     '\nreturn { frame: cameBack, menuPhase: function () { return menuPhase; },' +
     ' relog: function (at) { relogAt = at; } };');
-  g.api = fn(sp, g.world, gameMenuOpen, choiceUp, menuGone, log, guard, clockDate, 7,
+  g.api = fn(sp, g.world, gameMenuOpen, choiceUp, menuGone, hudPageUp, log, guard, clockDate, 7,
     line => g.placeReports.push(line), () => g.fireDistance);
   g.samplePlace = () => {
     g.clock += 1000;
@@ -173,6 +177,25 @@ function game() {
 }
 
 if (came && onLoad && onPlace) {
+  // #9497. The map draws WorldMapWeather, but the character stays in the
+  // rain. Keep sampling the ground, water and fire while the map is open.
+  {
+    const g = game();
+    g.sky = { getFormID: () => 0xa6858, getClassification: () => 0 };
+    g.world.thornswoodOpenMap = { skyId: 0x1e00088a };
+    g.samplePlace();
+    g.fireDistance = 250;
+    g.samplePlace();
+    g.world.thornswoodOpenMap.skyId = 0x1e000817;
+    g.samplePlace();
+    yes('the character keeps the rain, latest fire distance and regional fog on the map',
+        g.placeReports.join('|') === '/place rain 1e00088a 0 0 0 125|/place rain 1e00088a 0 0 0 250|/place outdoors 1e000817 0 0 0 250');
+    g.world.thornswoodOpenMap = null;
+    g.sky = null;
+    g.samplePlace();
+    yes('closing the map goes back to the weather over the character',
+        g.placeReports.at(-1) === '/place outdoors - 0 0 0 250');
+  }
   // R1: in the world, a save something else loads is not an arrival.
   {
     const g = game();
@@ -196,6 +219,7 @@ if (came && onLoad && onPlace) {
     yes('R2 THE BUG: back in the world, it is marked as back',
         arrived && g.world.__thornswoodInWorld === true);
     yes('R2 the menu stands down', g.api.menuPhase() === 9);
+    yes('R2 the bars are drawn again, once (#10721)', g.hudPages === 1);
     yes('R2 and says so in the log', g.logs.join('\n').indexOf('back in the world as profile 7') !== -1);
     yes('R2 a choice already closed by the pick is left alone', g.gone === 0);
     yes('R2 once, not every frame after', !g.frames(50) && g.logs.length === 1);
@@ -292,6 +316,27 @@ if (came && onLoad && onPlace) {
     yes('R8 the same place is reported once to the returned session',
         g.placeReports.length === 2 && g.placeReports[1] === report);
   }
+}
+
+// The world can still have a party invitation or an action bar when
+// Change character opens the choice. Read the actual fixed layers.
+{
+  function ui(name) {
+    return fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-' + name + '.js'), 'utf8');
+  }
+  function layer(source, selector) {
+    const line = source.split('\n').find(line => line.includes(selector));
+    const match = line && /z-index:(\d+)/.exec(line);
+    return match ? Number(match[1]) : NaN;
+  }
+  const selector = ui('select');
+  const choice = layer(selector, '#ts-select{position:fixed');
+  yes('The choice covers party invitations and maneuvers after Change character',
+      choice > layer(ui('party'), '#ts-ask{position:fixed') &&
+      choice > layer(ui('maneuvers'), "ID + '{position:fixed"));
+  yes('The loading page can still cover the choice and the choice can leave the world',
+      choice < layer(ui('loadscreen'), "ID + '{position:fixed") &&
+      selector.includes('#ts-select.gone{display:none}'));
 }
 
 console.log('');

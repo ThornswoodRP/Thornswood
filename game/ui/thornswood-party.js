@@ -93,86 +93,84 @@
   function WORDS(n) { return 'max(12px,calc(' + n + ' * var(--u)))'; }
   var CSS = [
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:var(--text,#d9cfb4)}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:880px;max-width:calc(100vw - 48px);height:620px;',
-    '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid var(--edge,rgba(198,170,109,.42));',
-    '  outline:1px solid var(--line,rgba(198,170,109,.14));outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:var(--bright,#f6e9c8);border-bottom:1px solid var(--line,rgba(198,170,109,.22));display:flex;align-items:baseline;gap:14px}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:var(--dim,rgba(217,207,180,.7));font-style:italic}',
+    '  background:var(--veil);',
+    '  font-family:var(--font);color:var(--text)}',
+    '#' + ID + '.on{display:grid;place-items:center;place-content:center}',
+    '#' + ID + ' .panel{position:relative;width:calc(880px*var(--wide,1)*var(--big,1));max-width:calc(var(--sw,100vw) - 72px);height:calc((var(--sh,100vh) - 72px)*var(--tall,1));',
+    '  max-height:calc(var(--sh,100vh) - 72px);display:grid;grid-template-rows:auto 1fr auto;',
+    '  background:var(--win);border-radius:calc(var(--round) + 4px);',
+    '  box-shadow:0 24px 80px rgba(0,0,0,.7)}',
+    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:calc(var(--size,15px) + 12px);font-family:var(--head);font-weight:normal;line-height:1.1;',
+    '  color:var(--bright);border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:14px}',
+    '#' + ID + ' h2 .sub{font-size:var(--size,15px);color:var(--dim);font-style:italic}',
     '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;',
-    '  align-content:start;font-size:16px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid var(--line,rgba(198,170,109,.22));',
-    '  display:flex;gap:10px;align-items:center;font-size:13.5px;font-style:italic;color:var(--dim,rgba(217,207,180,.7))}',
-    '#' + ID + ' h3{margin:0 0 8px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:var(--acc,rgba(198,170,109,.85));font-weight:normal;border-bottom:1px solid var(--line,rgba(198,170,109,.22))}',
+    '  align-content:start;font-size:calc(var(--size,15px) + 2px)}',
+    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid var(--line);',
+    '  display:flex;gap:10px;align-items:center;font-size:calc(var(--size,15px) - 0.5px);font-style:italic;color:var(--dim)}',
+    '#' + ID + ' h3{margin:0 0 8px;padding-bottom:6px;font-size:max(12px,calc(var(--size,15px) - 2px));letter-spacing:.24em;text-transform:uppercase;',
+    '  color:var(--acc);font-weight:normal;border-bottom:1px solid var(--line)}',
     '#' + ID + ' .row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap;',
-    '  border:1px solid var(--line,rgba(198,170,109,.30));background:var(--panel,rgba(0,0,0,.20));margin-bottom:8px}',
-    '#' + ID + ' .row .nm{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}',
+    '  border:1px solid var(--line);background:var(--panel);margin-bottom:8px}',
+    '#' + ID + ' .row .nm{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(var(--size,15px) + 3px)}',
     '#' + ID + ' .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:1 1 220px;min-width:0}',
-    '#' + ID + ' .kicker{display:block;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:var(--acc,rgba(198,170,109,.85));margin-bottom:4px}',
+    '#' + ID + ' .kicker{display:block;font-size:max(12px,calc(var(--size,15px) - 2px));letter-spacing:.24em;text-transform:uppercase;',
+    '  color:var(--acc);margin-bottom:4px}',
     // online or not, drawn as the K panel draws a pip: a square with a gold
     // hairline, lit green (the K panel's colour for what is yours) when on
-    '#' + ID + ' .dot{width:9px;height:9px;border:1px solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.2));flex:none}',
-    '#' + ID + ' .dot.on{background:var(--ok,#7fb877);border-color:var(--ok,#9fcf92)}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.25));color:var(--acc,#e9d19b);',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
+    '#' + ID + ' .dot{width:9px;height:9px;border:1px solid var(--edge);background:var(--panel);flex:none}',
+    '#' + ID + ' .dot.on{background:var(--ok);border-color:var(--ok)}',
+    '#' + ID + ' button{font:max(12px,calc(var(--size) - .5px))/1.45 var(--font);cursor:pointer;min-height:30px;padding:0 13px;',
+    '  border:1px solid var(--btnline);border-radius:var(--round);background:var(--btn);color:var(--bright);white-space:nowrap}',
     '#' + ID + ' button[data-confirm]{max-width:100%;white-space:normal;overflow-wrap:anywhere}',
-    '#' + ID + ' button.go{background:var(--acc,#c6aa6d);border-color:var(--acc,#e9d19b);color:var(--acc-ink,#1b1205)}',
-    '#' + ID + ' .talk{margin-left:6px;font-size:12px;color:var(--ok,#9fcf92)}',
-    '#' + ID + ' .none{color:var(--dim,rgba(217,207,180,.7));font-style:italic;padding:6px 2px}',
-    '#' + ID + ' .ask{border:1px solid var(--acc,#e9d19b);background:var(--accsoft,rgba(201,162,75,.16));',
+    '#' + ID + ' button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
+    '#' + ID + ' button.go{background:linear-gradient(180deg,var(--main1),var(--main2));border-color:var(--mainline);color:var(--main-ink);font-weight:600}',
+    '#' + ID + ' .talk{margin-left:6px;font-size:max(12px,calc(var(--size,15px) - 2px));color:var(--ok)}',
+    '#' + ID + ' .none{color:var(--dim);font-style:italic;padding:6px 2px}',
+    '#' + ID + ' .ask{border:1px solid var(--acc);background:var(--accsoft);',
     '  padding:14px 16px;display:flex;gap:12px;align-items:center}',
     /*
       The request card and the strip are drawn to the approved prompts screen
       (the UI redesign): sizes are a 1920 by 1080 screen's pixels, U(n), and
       words never go under 12.
     */
-    '#ts-ask,#ts-party-strip{--u:min(calc(100vw / 1920),calc(100vh / 1080))}',
-    '#ts-ask{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:2147483200;',
-    '  pointer-events:none;font-family:"Palatino Linotype",Palatino,Georgia,serif;color:var(--text,#d9cfb4)}',
-    '#ts-ask .card{position:relative;pointer-events:auto;box-sizing:border-box;min-width:' + U(420) + ';',
-    '  background:rgba(11,10,8,.94);border:' + U(1) + ' solid var(--edge,rgba(198,170,109,.42));',
-    '  outline:' + U(1) + ' solid var(--line,rgba(198,170,109,.14));outline-offset:' + U(4) + ';',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);padding:' + U(22) + ' ' + U(26) + ';display:flex;gap:' + U(16) + ';align-items:center}',
-    '#ts-ask .who{flex:1;font-size:' + WORDS(20) + ';line-height:1.35;color:#f6e9c8;max-width:' + U(520) + '}',
-    '#ts-ask .kicker{display:flex;gap:' + U(10) + ';font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:var(--acc,rgba(198,170,109,.85));margin-bottom:' + U(6) + '}',
+    '#ts-ask{--u:1px}#ts-party-strip{--u:min(calc(100vw / 1920),calc(100vh / 1080))}',
+    '#ts-ask{position:fixed;left:50%;top:16%;transform:translateX(-50%) scale(var(--one,1));transform-origin:50% 0;z-index:2147483200;',
+    '  pointer-events:none;font-family:var(--font);color:var(--text)}',
+    '#ts-ask .card{position:relative;pointer-events:auto;box-sizing:border-box;min-width:420px;border-radius:calc(var(--round) + 4px);',
+    '  background:var(--win);box-shadow:0 24px 80px rgba(0,0,0,.7);padding:22px 26px 26px;display:flex;gap:16px;align-items:center}',
+    '#ts-ask .who{flex:1;font-size:calc(var(--size) + 4px);line-height:1.35;color:var(--bright);max-width:' + U(520) + '}',
+    '#ts-ask .kicker{display:flex;gap:' + U(10) + ';font-size:' + WORDS(12) + ';letter-spacing:.24em;text-transform:uppercase;',
+    '  color:var(--acc);margin-bottom:' + U(6) + '}',
     '#ts-ask b{font-weight:normal}',
-    '#ts-ask button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:' + U(1) + ' solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.25));color:var(--acc,#e9d19b);',
-    '  padding:' + U(8) + ' ' + U(18) + ';font-size:' + WORDS(16) + ';line-height:1.375;letter-spacing:.14em;',
-    '  text-transform:uppercase;white-space:nowrap}',
-    '#ts-ask kbd{display:block;font-family:inherit;font-size:12px;line-height:1.3;letter-spacing:normal;text-transform:none;margin-top:' + U(4) + '}',
-    '#ts-ask button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#ts-ask button{font:max(12px,calc(var(--size) - .5px))/1.45 var(--font);cursor:pointer;min-height:30px;padding:0 13px;',
+    '  border:1px solid var(--btnline);border-radius:var(--round);background:var(--btn);color:var(--bright);white-space:nowrap}',
+    '#ts-ask kbd{display:block;font-family:inherit;font-size:' + WORDS(12) + ';line-height:1.3;letter-spacing:normal;text-transform:none;margin-top:' + U(4) + '}',
+    '#ts-ask button.go{background:linear-gradient(180deg,var(--main1),var(--main2));border-color:var(--mainline);color:var(--main-ink);font-weight:600}',
     // The seconds sit in the heading's line and the bar runs along the foot.
-    '#ts-ask .left,#' + ID + ' .ask .left{margin-left:auto;letter-spacing:.08em;color:#e9d19b}',
-    '#ts-ask .bar,#' + ID + ' .ask .bar{position:absolute;left:0;bottom:0;height:max(4px,' + U(6) + ');background:#c6aa6d}',
-    '#ts-ask .last .left,#' + ID + ' .ask .last .left{color:#d9a27a}',
-    '#ts-ask .last .bar,#' + ID + ' .ask .last .bar{background:#d9a27a}',
-    '#ts-ask .gone{font-size:' + WORDS(20) + ';color:#d9a27a;text-shadow:0 2px 4px rgba(0,0,0,.7);white-space:nowrap}',
-    '#' + ID + ' .ask{position:relative;--u:min(calc(100vw / 1920),calc(100vh / 1080))}',
+    '#ts-ask .left,#' + ID + ' .ask .left{margin-left:auto;letter-spacing:.08em;color:var(--acc)}',
+    '#ts-ask .bar,#' + ID + ' .ask .bar{position:absolute;left:0;bottom:0;height:max(4px,' + U(6) + ');background:var(--acc)}',
+    '#ts-ask .left{text-transform:none}',
+    // Clear of the thorns along the foot.
+    '#ts-ask .bar{left:24px;bottom:13px;height:4px;max-width:calc(100% - 48px)}',
+    '#ts-ask .last .left,#' + ID + ' .ask .last .left{color:var(--bad)}',
+    '#ts-ask .last .bar,#' + ID + ' .ask .last .bar{background:var(--bad)}',
+    '#ts-ask .gone{font-size:calc(var(--size) + 4px);color:var(--bad);text-shadow:0 2px 4px rgba(0,0,0,.7);white-space:nowrap}',
+    '#' + ID + ' .ask{position:relative;--u:1px}',
     '#' + ID + ' .ask .kicker{display:flex;gap:10px}',
     '#' + ID + ' .ask .who{flex:1}',
-    '#' + ID + ' .ask b{font-weight:normal;font-size:16.5px;color:var(--bright,#f6e9c8)}',
-    '#' + ID + ' .note{color:var(--dim,rgba(217,207,180,.7));font-size:12.5px;line-height:1.5}',
-    '#' + ID + ' .tag{font-size:12px;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;',
-    '  border:1px solid var(--line,rgba(198,170,109,.30));padding:1px 6px;color:var(--dim,rgba(217,207,180,.7))}',
-    '#' + ID + ' .tag.p{border-color:var(--ok,rgba(160,205,150,.85));color:var(--ok,#9fcf92)}',
-    '#' + ID + ' .tag.m{border-color:var(--bad,#d9a27a);color:var(--bad,#d9a27a)}',
+    '#' + ID + ' .ask b{font-weight:normal;font-size:calc(var(--size,15px) + 2.5px);color:var(--bright)}',
+    '#' + ID + ' .note{color:var(--dim);font-size:max(12px,calc(var(--size,15px) - 1.5px));line-height:1.5}',
+    '#' + ID + ' .tag{font-size:max(12px,calc(var(--size,15px) - 2px));letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;',
+    '  border:1px solid var(--line);padding:1px 6px;color:var(--dim)}',
+    '#' + ID + ' .tag.p{border-color:var(--ok);color:var(--ok)}',
+    '#' + ID + ' .tag.m{border-color:var(--bad);color:var(--bad)}',
     // The K panel's scrollbars, the same rules scoped to this panel, so it
     // has them whether or not the K panel's page loaded first.
     '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:var(--panel,rgba(0,0,0,.25))}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:var(--line,rgba(198,170,109,.35));border:2px solid transparent;',
+    '#' + ID + ' ::-webkit-scrollbar-track{background:var(--panel)}',
+    '#' + ID + ' ::-webkit-scrollbar-thumb{background:var(--line);border:2px solid transparent;',
     '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:var(--edge,rgba(233,209,155,.55));background-clip:padding-box}',
+    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:var(--edge);background-clip:padding-box}',
     '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
   ].join('\n');
 
@@ -263,7 +261,7 @@
     var bits = [];
     for (var i = 0; i < where.length; i++) {
       var row = where[i];
-      var name = esc2(row.n || 'somebody');
+      var name = esc2(row.n || 'Somebody');
 
       // The authenticated party row and position feed share the profile ID.
       // Names are display strings and multiple members may be Stranger.
@@ -286,7 +284,7 @@
       */
       if (String(them.cell) !== String(mine.cell)) {
         bits.push('<span style="margin:0 ' + U(14) + ';color:#e9d19b">' + name +
-          ' <span style="color:' + STRIP_MUTED + ';font-size:' + WORDS(13) + '">elsewhere</span></span>');
+          ' <span style="color:' + STRIP_MUTED + ';font-size:' + WORDS(13) + '">Elsewhere</span></span>');
         continue;
       }
 
@@ -353,7 +351,7 @@
     root.id = ID;
     root.innerHTML =
       '<div class="panel">' +
-      '<h2>Friends and party<span class="sub" id="' + ID + '-sub"></span></h2>' +
+      '<h2>Friends and Party<span class="sub" id="' + ID + '-sub"></span></h2>' +
       '<div class="body" id="' + ID + '-body"></div>' +
       '<div class="foot"><span id="' + ID + '-foot"></span>' +
       '<span style="flex:1"></span>' +
@@ -407,8 +405,6 @@
     });
     return root;
   }
-
-  function closesLine() { return 'Escape closes this.'; }
 
   // The double quote too, since a request's key goes in an attribute, which
   // is double quoted (#4475), and a group book's name can hold one.
@@ -477,7 +473,7 @@
         var whoId = m.p != null ? m.p : m.name;
         html += '<div class="row"><span class="dot' + (m.on ? ' on' : '') + '"></span>' +
                 '<span class="nm">' + esc(m.name) + (m.me ? ' (you)' : '') + talkingMark(m.p) + '</span>' +
-                (m.leader ? '<span class="tag p">leader</span>' : '') +
+                (m.leader ? '<span class="tag p">Leader</span>' : '') +
                 (!m.me && m.on && window.thornswoodManeuvers && window.thornswoodManeuvers.canCover && window.thornswoodManeuvers.canCover()
                   ? '<span class="tools"><button data-do="cover" data-who="' + esc(whoId) + '">Cover</button></span>' : '') +
                 (!m.me && iLead
@@ -508,22 +504,22 @@
         var friendId = f.p != null ? f.p : f.name;
         html += '<div class="row"><span class="dot' + (f.on ? ' on' : '') + '"></span>' +
                 '<span class="nm">' + esc(f.name) + '</span>' +
-                (f.party ? '<span class="tag p">party</span>' : '') +
-                (f.muted ? '<span class="tag m">muted</span>' : '') +
-                (f.textOff ? '<span class="tag m">text hidden</span>' : '') +
-                (f.nameOff ? '<span class="tag m">name hidden</span>' : '') +
+                (f.party ? '<span class="tag p">Party</span>' : '') +
+                (f.muted ? '<span class="tag m">Muted</span>' : '') +
+                (f.textOff ? '<span class="tag m">Text hidden</span>' : '') +
+                (f.nameOff ? '<span class="tag m">Name hidden</span>' : '') +
                 '<span class="tools">' +
-                (f.on && !f.party ? '<button data-do="ask" data-who="' + esc(friendId) + '">Ask to party</button>' : '') +
-                '<button data-do="mute" data-who="' + esc(friendId) + '">' + (f.muted ? 'Unmute voice' : 'Mute voice') + '</button>' +
-                '<button data-do="mtext" data-who="' + esc(friendId) + '">' + (f.textOff ? 'Show text' : 'Hide text') + '</button>' +
-                '<button data-do="mname" data-who="' + esc(friendId) + '">' + (f.nameOff ? 'Show name' : 'Hide name') + '</button>' +
+                (f.on && !f.party ? '<button data-do="ask" data-who="' + esc(friendId) + '">Ask to Party</button>' : '') +
+                '<button data-do="mute" data-who="' + esc(friendId) + '">' + (f.muted ? 'Unmute Voice' : 'Mute Voice') + '</button>' +
+                '<button data-do="mtext" data-who="' + esc(friendId) + '">' + (f.textOff ? 'Show Text' : 'Hide Text') + '</button>' +
+                '<button data-do="mname" data-who="' + esc(friendId) + '">' + (f.nameOff ? 'Show Name' : 'Hide Name') + '</button>' +
                 '<button data-do="drop" data-who="' + esc(friendId) + '">Remove</button>' +
                 '</span></div>';
       }
     }
     html += '<div class="row" style="border:none;background:none;padding-left:2px">' +
             '<span class="nm">Names over heads: ' + (data.namesAll ? 'hidden' : 'shown') +
-            '</span><button data-do="nameall">' + (data.namesAll ? 'Show names' : 'Hide every name') + '</button></div>';
+            '</span><button data-do="nameall">' + (data.namesAll ? 'Show Names' : 'Hide Every Name') + '</button></div>';
     html += '</div>';
 
     /*
@@ -560,7 +556,7 @@
         '<button data-do="sortname"' + (onlineSort === 'name' ? ' disabled' : '') + '>Name</button>' +
         '<button data-do="sortnear"' + (onlineSort === 'near' ? ' disabled' : '') + '>Nearest</button>' +
         '<button data-do="strangers" data-who="' + (data.strangersOff ? 'off' : 'on') + '"' + (data.strangersOff ? ' class="go"' : '') + '>' +
-        (data.strangersOff ? 'Strangers muted' : 'Mute all strangers') + '</button></span></div>';
+        (data.strangersOff ? 'Strangers Muted' : 'Mute All Strangers') + '</button></span></div>';
       var roster = data.online.slice().sort(function (a,b) {
         return Number(b.me) - Number(a.me) ||
           (onlineSort === 'near' ? Number(a.nearest) - Number(b.nearest) : String(a.name).localeCompare(String(b.name))) ||
@@ -574,8 +570,8 @@
           (person.me ? '<span class="tag">You</span>' : '<span class="tools">' +
             (nearby ? '<button data-do="trade" data-who="' + esc(nearby.id) + '">Trade</button>' +
             (nearby.party ? '' : '<button data-do="ask" data-who="' + esc(nearby.id) + '">Invite</button>') +
-            (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add friend</button>') +
-            (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid cart</button>' : '') +
+            (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add Friend</button>') +
+            (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid Cart</button>' : '') +
             dyeButtons(nearby.id) : '') +
             switches(person) + '<button data-do="' + (person.blocked ? 'unblock' : 'block') + '" data-who="' +
             esc(person.p) + '">' + (person.blocked ? 'Unblock' : 'Block') + '</button>' +
@@ -584,22 +580,22 @@
       html += '</div>';
     }
     if (!escHost || !Array.isArray(data.online)) {
-    html += '<div data-esc-part="online"><h3>Near you</h3>';
+    html += '<div data-esc-part="online"><h3>Near You</h3>';
     if (!data.near || !data.near.length) {
       html += '<div class="none">Nobody near.</div>';
     } else {
       for (var ni = 0; ni < data.near.length; ni++) {
         var nr = data.near[ni];
         html += '<div class="row"><span class="nm">' + esc(nr.name) + '</span>' +
-                (nr.friend ? '<span class="tag">friend</span>' : '') +
-                (nr.party ? '<span class="tag p">party</span>' : '') +
+                (nr.friend ? '<span class="tag">Friend</span>' : '') +
+                (nr.party ? '<span class="tag p">Party</span>' : '') +
                 // Their titles and renown from a tier 5 clear (#8111).
                 (nr.fame ? '<span class="tag">' + esc(nr.fame) + '</span>' : '') +
                 '<span class="tools">' +
-                (nr.friend ? '' : '<button data-do="befriend" data-who="' + esc(nr.id) + '">Add friend</button>') +
+                (nr.friend ? '' : '<button data-do="befriend" data-who="' + esc(nr.id) + '">Add Friend</button>') +
                 '<button data-do="trade" data-who="' + esc(nr.id) + '">Trade</button>' +
                 // A trade cart on the road goes with its driver (#3158): Raid cart opens it.
-                (nr.cart ? '<button data-do="raid" data-who="' + esc(nr.id) + '">Raid cart</button>' : '') +
+                (nr.cart ? '<button data-do="raid" data-who="' + esc(nr.id) + '">Raid Cart</button>' : '') +
                 dyeButtons(nr.id) +
                 switches(nr) +
                 '</span></div>';
@@ -614,18 +610,18 @@
       when there is one.
     */
     if (Array.isArray(data.leftCarts) && data.leftCarts.length) {
-      html += '<div><h3>Carts left on the road</h3>';
+      html += '<div><h3>Carts Left on the Road</h3>';
       for (var li2 = 0; li2 < data.leftCarts.length; li2++) {
         var lc = data.leftCarts[li2];
         if (!lc || typeof lc.id !== 'string' || !/^[0-9a-f]{1,8}$/.test(lc.id)) { continue; }
-        html += '<div class="row"><span class="nm">' + esc(lc.name || 'somebody') + '\'s cart' +
+        html += '<div class="row"><span class="nm">' + esc(lc.name || 'Somebody') + '\'s cart' +
                 (lc.to ? ', bound for ' + esc(lc.to) : '') + '</span>' +
-                '<span class="tools"><button data-do="raid" data-who="' + esc(lc.id) + '">Raid cart</button></span></div>';
+                '<span class="tools"><button data-do="raid" data-who="' + esc(lc.id) + '">Raid Cart</button></span></div>';
       }
       html += '</div>';
     }
 
-    html += '<div data-esc-part="online"><h3>Muted and hidden</h3>';
+    html += '<div data-esc-part="online"><h3>Muted and Hidden</h3>';
     if (!data.hidden || !data.hidden.length) {
       html += '<div class="none">Nobody.</div>';
     } else {
@@ -647,13 +643,13 @@
     */
     var cap = data.captions || {};
     var capShare = cap.share === true, capSee = cap.see !== false;
-    html += '<div data-esc-part="online"><h3>Voice as words</h3>' +
+    html += '<div data-esc-part="online"><h3>Voice as Words</h3>' +
             '<div class="row"><span class="nm">Show my voice as words: ' + (capShare ? 'on' : 'off') +
             '</span><span class="tools"><button data-do="capshare" data-who="' + (capShare ? 'off' : 'on') + '">' +
-            (capShare ? 'Turn off' : 'Turn on') + '</button></span></div>' +
+            (capShare ? 'Turn Off' : 'Turn On') + '</button></span></div>' +
             '<div class="row"><span class="nm">See other people\'s words: ' + (capSee ? 'on' : 'off') +
             '</span><span class="tools"><button data-do="capsee" data-who="' + (capSee ? 'off' : 'on') + '">' +
-            (capSee ? 'Turn off' : 'Turn on') + '</button></span></div>' +
+            (capSee ? 'Turn Off' : 'Turn On') + '</button></span></div>' +
             '</div>';
 
     put(body, html);
@@ -661,7 +657,7 @@
     Array.prototype.forEach.call(body.querySelectorAll('[data-esc-part]'), function (part) { part.hidden = !!escHost && part.getAttribute('data-esc-part') !== escSection; });
     sub.textContent = (data.friends ? data.friends.length : 0) + ' friend' +
                       ((data.friends && data.friends.length === 1) ? '' : 's');
-    foot.textContent = closesLine();
+    foot.textContent = '';
 
     var buttons = body.querySelectorAll('button[data-do]');
     for (var k = 0; k < buttons.length; k++) {
@@ -761,19 +757,26 @@
 
   /* Mute voice, Hide text and Hide name for one person, by profile id, the way a friend's are. */
   function switches(r) {
-    return '<button data-do="mute" data-who="' + esc(r.p) + '">' + (r.muted ? 'Unmute voice' : 'Mute voice') + '</button>' +
-           '<button data-do="mtext" data-who="' + esc(r.p) + '">' + (r.textOff ? 'Show text' : 'Hide text') + '</button>' +
-           '<button data-do="mname" data-who="' + esc(r.p) + '">' + (r.nameOff ? 'Show name' : 'Hide name') + '</button>';
+    return '<button data-do="mute" data-who="' + esc(r.p) + '">' + (r.muted ? 'Unmute Voice' : 'Mute Voice') + '</button>' +
+           '<button data-do="mtext" data-who="' + esc(r.p) + '">' + (r.textOff ? 'Show Text' : 'Hide Text') + '</button>' +
+           '<button data-do="mname" data-who="' + esc(r.p) + '">' + (r.nameOff ? 'Show Name' : 'Hide Name') + '</button>';
   }
 
   function offerWords(kind, about) {
     if (kind === 'friend') { return 'wants to be friends.'; }
     if (kind === 'party') { return 'is asking you to join their party.'; }
     if (kind === 'apprentice') { return 'offers to take you on as an apprentice.'; }
+    if (kind === 'college') { return 'invites you into the College of Winterhold.'; }
+    if (kind === 'teach') { return 'offers to teach you ' + (about || 'a spell') + '. It costs you a spell point.'; }
     // A hair dye (#2675): nothing is used and nothing written until Accept.
     if (kind === 'dye') { return 'offers to dye your hair with ' + (about || 'a hair dye') + '.'; }
+    // Three mages for a ritual (#10548): Accept stands you in it.
+    if (kind === 'ritual') { return 'asks you to join ' + (about || 'a ritual') + '.'; }
     // A group book invite, "the business The Bee" (#1591). Accept joins it.
     if (kind === 'book') { return 'invites you into ' + (about || 'a group book') + '.'; }
+    // A faction the party founds, "a bandit gang called The Red Lantern Band", and one handed to a member (#10471).
+    if (kind === 'found') { return 'asks you to found ' + about + '.'; }
+    if (kind === 'hand') { return 'offers you ' + about + ' to lead.'; }
     return 'is offering to trade.';
   }
 
@@ -840,6 +843,8 @@
     if (askHtml !== next) {
       askHtml = next;
       askEl.innerHTML = next;
+      var card = askEl.querySelector('.card');
+      if (card && window.thornswoodThorns) window.thornswoodThorns.put(card, { size: 0.4, foot: false });
       var buttons = askEl.querySelectorAll('button[data-do]');
       for (var i = 0; i < buttons.length; i++) {
         buttons[i].onclick = function () {

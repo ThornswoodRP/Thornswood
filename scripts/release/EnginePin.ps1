@@ -365,36 +365,107 @@ function Find-EnginePinBuiltBefore([string]$Pin, [string]$ForkHead, [scriptblock
 # Why engine-pin/next, behind main, has to be made again, or '' when it
 # does not (Thornswood #4523): its pull request conflicts with main, or the
 # newest run of the check main's ruleset requires for the build ended red at
-# the branch's head. Only that check: Test tasks and Release note read the
-# pull request's body, which a remake does not change. A check still queued
-# or running, or green, is no reason, so a pin waiting on its checks or in
-# the merge queue is never pushed over.
+# the branch's head, or its Release note is red only on temporary marks main
+# no longer has (Get-EnginePinNote). Nothing else those two say counts: Test
+# tasks and the rest of Release note read the pull request's own text, which
+# a remake does not change. A check still queued or running, or green, is no
+# reason, so a pin waiting on its checks or in the merge queue is never
+# pushed over.
 $EnginePinCheck = 'Build check result'
+$EnginePinNoteCheck = 'Release note'
+$EnginePinGood = @('success', 'skipped', 'neutral')
+# The checkout of main whose temporary marks are read: this one. Both
+# workflows that ask check out main.
+$EnginePinTree = Join-Path $PSScriptRoot '../..'
 function Get-EnginePinStale($Ours, [scriptblock]$Get) {
     if ($Ours) {
         $pr = & $Get ("repos/{0}/pulls/{1}" -f $EnginePinThornswood, $Ours.number)
         if ((Get-EnginePinValue $pr 'mergeable') -eq $false) { return "its pull request #$($Ours.number) conflicts with main" }
     }
     $red = Get-EnginePinRed $Get
-    if (-not $red) { return '' }
-    return ("its {0} at {1} ended {2}" -f $EnginePinCheck, $red.Sha.Substring(0, 12), $red.Run.conclusion)
+    if ($red) { return ("its {0} at {1} ended {2}" -f $EnginePinCheck, $red.Sha.Substring(0, 12), $red.Run.conclusion) }
+    $note = Get-EnginePinNote $Get
+    if ($note.Cured) { return "its $($note.Why)" }
+    return ''
+}
+
+# engine-pin/next's head, and its first parent, the main it was made on.
+function Get-EnginePinHead([scriptblock]$Get) {
+    $br = & $Get ("repos/{0}/branches/{1}" -f $EnginePinThornswood, [uri]::EscapeDataString($EnginePinBranch))
+    $at = Get-EnginePinValue $br 'commit'
+    $sha = ([string](Get-EnginePinValue $at 'sha')).ToLowerInvariant()
+    if ($sha -notmatch '^[0-9a-f]{40}$') { throw "GitHub gave no head for $EnginePinBranch" }
+    $base = ([string](Get-EnginePinValue (@(Get-EnginePinValue $at 'parents') | Select-Object -First 1) 'sha')).ToLowerInvariant()
+    return [pscustomobject]@{ Sha = $sha; Base = $base }
+}
+
+# The newest run of one check at a commit once it has ended, or $null while
+# there is none or it runs.
+function Get-EnginePinEnded([string]$Sha, [string]$Check, [scriptblock]$Get) {
+    $list = & $Get ("repos/{0}/commits/{1}/check-runs?check_name={2}" -f $EnginePinThornswood, $Sha, [uri]::EscapeDataString($Check))
+    $run = @(@(Get-EnginePinValue $list 'check_runs') | Where-Object { $_ -and [string]$_.name -eq $Check } |
+        Sort-Object { [long]$_.id } -Descending) | Select-Object -First 1
+    if (-not $run -or [string]$run.status -ne 'completed') { return $null }
+    return $run
 }
 
 # The newest run of the required check at engine-pin/next's head when it
 # ended red, with that head and its first parent, the main it was made on.
 # $null while there is none, it runs, or it is green.
 function Get-EnginePinRed([scriptblock]$Get) {
-    $br = & $Get ("repos/{0}/branches/{1}" -f $EnginePinThornswood, [uri]::EscapeDataString($EnginePinBranch))
-    $at = Get-EnginePinValue $br 'commit'
-    $sha = ([string](Get-EnginePinValue $at 'sha')).ToLowerInvariant()
-    if ($sha -notmatch '^[0-9a-f]{40}$') { throw "GitHub gave no head for $EnginePinBranch" }
-    $list = & $Get ("repos/{0}/commits/{1}/check-runs?check_name={2}" -f $EnginePinThornswood, $sha, [uri]::EscapeDataString($EnginePinCheck))
-    $run = @(@(Get-EnginePinValue $list 'check_runs') | Where-Object { $_ -and [string]$_.name -eq $EnginePinCheck } |
-        Sort-Object { [long]$_.id } -Descending) | Select-Object -First 1
-    if (-not $run -or [string]$run.status -ne 'completed') { return $null }
-    if (@('success', 'skipped', 'neutral') -contains [string]$run.conclusion) { return $null }
-    $base = ([string](Get-EnginePinValue (@(Get-EnginePinValue $at 'parents') | Select-Object -First 1) 'sha')).ToLowerInvariant()
-    return [pscustomobject]@{ Sha = $sha; Base = $base; Run = $run }
+    $at = Get-EnginePinHead $Get
+    $run = Get-EnginePinEnded $at.Sha $EnginePinCheck $Get
+    if (-not $run -or $EnginePinGood -contains [string]$run.conclusion) { return $null }
+    return [pscustomobject]@{ Sha = $at.Sha; Base = $at.Base; Run = $run }
+}
+
+# A RELEASE NOTE THAT IS RED ON MAIN'S MARKS (#11127). Since #10723 that check
+# also runs scripts\dev\Check-Temporary.js over the tree, and refuses a pull
+# request that finishes an issue whose temporary log or test is still in. A
+# pin finishes the issues its fork pull requests name, and the marks are
+# main's, so a merge that takes them out turns the check green, on a new run
+# only. On 29 Dec 2026 the pin #11074 was green on its build and red on two
+# such marks, and the wake said "is not red".
+#
+# It goes by the marks in main as it is, not by what one merge changed: while
+# main has one the pin was refused for, a remake would be red again and none is
+# started, and a merge missed while a check ran is seen at the next one. A pin
+# refused for anything of its own as well is left alone, and so is one whose
+# build is not green, which Get-EnginePinRed answers for.
+#
+# Cured is true only when a remake can turn the check green; Why says what was
+# seen, and is '' when the check is not red.
+function Get-EnginePinNote([scriptblock]$Get) {
+    function Saw([bool]$cured, [string]$why) { return [pscustomobject]@{ Cured = $cured; Why = $why } }
+    $at = Get-EnginePinHead $Get
+    $build = Get-EnginePinEnded $at.Sha $EnginePinCheck $Get
+    if (-not $build -or $EnginePinGood -notcontains [string]$build.conclusion) { return (Saw $false '') }
+    $run = Get-EnginePinEnded $at.Sha $EnginePinNoteCheck $Get
+    if (-not $run -or $EnginePinGood -contains [string]$run.conclusion) { return (Saw $false '') }
+    $what = "$EnginePinNoteCheck at $($at.Sha.Substring(0, 12)) ended $($run.conclusion)"
+    $issues = @()
+    foreach ($a in @(& $Get ("repos/{0}/check-runs/{1}/annotations?per_page=100" -f $EnginePinThornswood, $run.id) | ForEach-Object { $_ })) {
+        # ".github" is the runner's own line, that a step ended red.
+        if ([string](Get-EnginePinValue $a 'annotation_level') -ne 'failure' -or [string](Get-EnginePinValue $a 'path') -eq '.github') { continue }
+        # Check-Temporary.js's words (judge), which test-5148-engine-pin.ps1 reads from it.
+        if ([string](Get-EnginePinValue $a 'message') -notmatch 'this pull request finishes #(\d+), and what was added to find it is still here') {
+            return (Saw $false "$what on the pull request's own text")
+        }
+        $issues += [int]$Matches[1]
+    }
+    $issues = @($issues | Sort-Object -Unique)
+    if (-not $issues.Count) { return (Saw $false "$what on the pull request's own text") }
+    $left = @(Get-EnginePinMarked $issues)
+    if ($left.Count) { return (Saw $false ("$what on temporary marks main still has: #" + ($left -join ', #'))) }
+    return (Saw $true ("$what on temporary marks main no longer has: #" + ($issues -join ', #')))
+}
+
+# Those of the issues that a TEMPORARY mark in main's checkout still names, as
+# Check-Temporary.js reads the marks.
+function Get-EnginePinMarked([int[]]$Issues) {
+    $said = @(& node (Join-Path $PSScriptRoot '../dev/Check-Temporary.js') --tree $EnginePinTree --marked ($Issues -join ',') | ForEach-Object { [string]$_ })
+    if ($LASTEXITCODE -ne 0) { throw ('the temporary marks of main could not be read: ' + ($said -join ' ')) }
+    return @($said | Where-Object { $_ -match '^#\d+$' } | ForEach-Object { [int]$_.Substring(1) })
 }
 
 # A MERGE THAT CAN CURE A RED PIN (#10179). Get-EnginePinStep makes a red pin
@@ -445,7 +516,11 @@ function Get-EnginePinCure([string[]]$Commits, [scriptblock]$Get, [scriptblock]$
     $pr = & $Get ("repos/{0}/pulls/{1}" -f $EnginePinThornswood, $ours.number)
     if ((Get-EnginePinValue $pr 'mergeable') -eq $false) { return (Said $true "pull request #$($ours.number) conflicts with main") }
     $red = Get-EnginePinRed $Get
-    if (-not $red) { return (Said $false "pull request #$($ours.number) is not red") }
+    if (-not $red) {
+        $note = Get-EnginePinNote $Get
+        if ($note.Why) { return (Said $note.Cured "pull request #$($ours.number): $($note.Why)") }
+        return (Said $false "pull request #$($ours.number) is not red")
+    }
 
     if ([string](Get-EnginePinValue $red.Run 'details_url') -notmatch '/actions/runs/(\d+)') { throw "GitHub gave no run for $EnginePinCheck at $($red.Sha)" }
     $jobs = & $Get ("repos/{0}/actions/runs/{1}/jobs?filter=latest&per_page=100" -f $EnginePinThornswood, $Matches[1])
@@ -520,7 +595,7 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get, [scriptblock]$IsQueu
     # Behind main alone is no reason: main moves on every merge, so a green
     # or still-building pin would be made again for ever. A branch behind main
     # is made again on main's head, from the same record, only when its
-    # pull request conflicts or its required check ended red at its head
+    # pull request conflicts or a required check a remake can cure is red
     # (Get-EnginePinStale).
     if ($at) {
         $cmp = & $Get ("repos/{0}/compare/main...{1}" -f $EnginePinThornswood, $EnginePinBranch)
@@ -692,12 +767,12 @@ function Read-EnginePinBody([string]$Title, [string]$Body) {
 # "Release note:" line, held to the rules by the fork's own check. The pin
 # is one pull request, so it carries one note in the shape every pull
 # request's note has (PrNote.Read, NoteRules.ShapeProblems): one title, then
-# "- " lines. The title is the first note's headline, and the lines are every
-# note's own "- " lines, in merge order. Until #8338 the notes were joined
-# with PrNote.Join, which is a release's join: it writes every later
-# headline as a "- " line, so the pin's one note carried other notes' titles
-# as if they were changes, and a release joined them a second time.
-# ReleaseNote is that note, '' when every one says none; NoNote names
+# "- " lines. NewsPost.AsOneNote makes it (#10489): the title is the one note's
+# headline or, for several, their areas, and the lines are every note's own
+# "- " lines, in merge order, each naming its area where that is not the
+# pin's. Until #8338 every later headline was a "- " line too, so a release
+# told those changes twice. ReleaseNote is that note, '' when every one says
+# none, and NewsArea the pin's own; NoNote names
 # the fork pull requests with no line, which the pin's body says so a person
 # writes the line there, rather than any being taken as none.
 #
@@ -783,17 +858,9 @@ function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
         if ($w.Kind -eq 'none') { $noTask.Add(('No test task for #{0}: {1}' -f $i, $(if ([string]$w.Text) { $w.Text } else { 'nobody would notice this fix.' }))) }
         elseif ($w.Kind -eq 'more') { $moreToCome.Add(('More to come on #{0}: {1}' -f $i, $w.Text)) }
     }
-    # One note (header, THE RELEASE NOTE): the first headline, then every
-    # note's own lines, each once.
-    $note = New-Object System.Collections.Generic.List[string]
-    $said = New-Object 'System.Collections.Generic.HashSet[string]'
-    foreach ($b in $noted) {
-        $r = [Thornswood.ReleaseNotes.PrNote]::Read($b)
-        if ($r.None -or -not $r.Headline) { continue }
-        if (-not $note.Count) { $note.Add($r.Headline); [void]$said.Add($r.Headline.Trim().ToLowerInvariant()) }
-        foreach ($d in $r.Details) { if ($said.Add(($d -replace '^\s*-\s*', '').Trim().ToLowerInvariant())) { $note.Add($d) } }
-    }
+    # One note (header, THE RELEASE NOTE).
+    $note = [Thornswood.ReleaseNotes.NewsPost]::AsOneNote([string[]]$noted.ToArray())
     return [pscustomobject]@{ PullRequests = $lines.ToArray(); Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); Count = $prs.Count
                               NoTestTask = $noTask.ToArray(); MoreToCome = $moreToCome.ToArray(); NotOpen = $notOpen.ToArray()
-                              ReleaseNote = ($note -join "`n"); NoNote = $noNote.ToArray() }
+                              ReleaseNote = $note.Item1; NewsArea = $note.Item2; NoNote = $noNote.ToArray() }
 }

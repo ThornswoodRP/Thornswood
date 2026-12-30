@@ -1,21 +1,100 @@
 {
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order, and last the copy of its endChest, if it has one. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541). joins names, for a tier that keeps every enemy Skyrim placed, the kinds the enemies added to it are (dungeon-added.json, #10368). stays names the actors of a place that no tier swaps, each with why, and endChestLock on a place is its own end chest locks by tier, in place of the table's. holds is how many enemies the designer's list gives a place in each tier, its bosses with them, from and to; scripts/dev/Place-DungeonThings.py fills a tier to the middle of it. loot is what a place's own list pays by tier (game/gamemode/dungeon-loot.ts, A PLACE WITH PILES OF ITS OWN) (#9578). plainChests names a boss chest of Skyrim's that is not the place's end chest, with the plain base it takes in every tier and why (#9579). location is the place's own in the masters, whose every room with a door is one of the place's (#8635). endChest is a place's end chest that Skyrim stands outdoors: the chest, the room each copy keeps its own in and where it stands there (pos, and rot in radians), with why; the one outdoors is the lowest tier's and gets that tier's lock. quiet (Patrick, 6 Dec 2026: a few dungeons are made for stealth and escape): some of its enemies walk rounds, and none starts a fight before it sees or hears somebody (npc-server-runtime.ts, notices). solo (Patrick, 6 Dec 2026: a few tier 3 dungeons for lone wolves): the tiers of a place that take one person at a time (dungeon-entry.ts, soloTaken).",
   "rest": {
-    "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). Read by game/gamemode/dungeon-rest.ts.",
+    "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests at least, until its turn. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). activeAtOnce (Patrick, 23 Dec 2026, and the number on 27 Dec, #10367): how many dungeons of tiers 1 to 4 are active at once, shared over the holds by how many each has, one each at least; a cleared one goes inactive and the next in its hold takes its turn. Read by game/gamemode/dungeon-rest.ts.",
+    "activeAtOnce": 30,
     "activeMinutes": 60,
     "restMinutes": 30,
     "leftMinutes": 5
+  },
+  "omens": {
+    "about": "Patrick, 27 Dec 2026: each Sunday one active dungeon in each hold gets a change for a week, its end chest pays a little more and the traders talk about it, and staff can put a change on any dungeon. health: what share of its health each enemy keeps where there are twice as many. chestGold: how many times its gold the end chest pays, and chestThings: how many more things it holds. Read by game/gamemode/dungeon-omens.ts.",
+    "health": 0.6,
+    "chestGold": 1.25,
+    "chestThings": 1
+  },
+  "roadside": {
+    "about": "Patrick, 6 Dec 2026: beginners find something in somewhat hidden containers by the roads and the cities too, not only in dungeons. Each is one Skyrim stands outdoors with nobody hostile near it, unlocked or with a Novice or Apprentice lock. It pays each character a tier 1 chest once, and uses none of their tier 1 runs (dungeon-loot.ts, onRoadside). where is for people who read this file.",
+    "containers": {
+      "365d6:skyrim.esm": "near Brinewater Grotto, outside Solitude",
+      "c76c6:skyrim.esm": "on the shore by Dawnstar",
+      "c76b3:skyrim.esm": "on the slopes above Dawnstar",
+      "e93eb:skyrim.esm": "by the Abandoned Prison, in Eastmarch",
+      "fcb27:skyrim.esm": "in the pass near Fort Neugrad",
+      "99782:skyrim.esm": "by the road east of Falkreath",
+      "3e8a7:skyrim.esm": "by the road near Lost Valley Redoubt",
+      "993fb:skyrim.esm": "by the road near Halldir's Cairn",
+      "993a6:skyrim.esm": "in the woods north of Falkreath",
+      "643e1:skyrim.esm": "in the woods by Lakeview Manor",
+      "9790c:skyrim.esm": "near Bonechill Passage",
+      "99535:skyrim.esm": "by the road between Falkreath and Riverwood",
+      "231b8:skyrim.esm": "by the East Empire warehouse, under Solitude",
+      "d95e8:skyrim.esm": "near Chillwind Depths",
+      "60a8f:skyrim.esm": "by the road near Labyrinthian",
+      "60a57:skyrim.esm": "above the road near Labyrinthian",
+      "613f6:skyrim.esm": "by the road into Labyrinthian",
+      "61430:skyrim.esm": "on the rocks by Labyrinthian",
+      "6cd44:skyrim.esm": "near Ironbind Barrow",
+      "10e7d6:skyrim.esm": "by the road near Kolskeggr Mine",
+      "45a3d:skyrim.esm": "near Purewater Run, by Markarth",
+      "106900:skyrim.esm": "by the road near Old Hroldan",
+      "c260a:skyrim.esm": "in the marsh by Morthal",
+      "1068ed:skyrim.esm": "in the west of the plains of Whiterun",
+      "cd6df:skyrim.esm": "near Anga's Mill",
+      "a7362:skyrim.esm": "near Hillgrund's Tomb",
+      "476cc:skyrim.esm": "by Treva's Watch",
+      "4e1f4:skyrim.esm": "by the river at Treva's Watch",
+      "10689f:skyrim.esm": "near Stendarr's Beacon",
+      "8a81c:skyrim.esm": "by the road near Fort Greenwall",
+      "10e7ad:skyrim.esm": "near Angarvunde",
+      "cf306:skyrim.esm": "by the road south of Riften",
+      "6b4be:skyrim.esm": "on the arch over the bay at Solitude",
+      "988da:skyrim.esm": "by the road into Solitude",
+      "ef53b:skyrim.esm": "by the road near Fort Greymoor",
+      "10e7d0:skyrim.esm": "near Whitewatch Tower",
+      "10e5b9:skyrim.esm": "under the walls of Whiterun",
+      "dc579:skyrim.esm": "near Battle-Born Farm",
+      "db5a6:skyrim.esm": "by the road in the west of the plains of Whiterun",
+      "10e7cf:skyrim.esm": "by the road near Brittleshin Pass",
+      "f18d6:skyrim.esm": "by the road near Loreius Farm",
+      "c740c:skyrim.esm": "near Greenspring Hollow",
+      "10e77b:skyrim.esm": "by the road near Barleydark Farm",
+      "73fd3:skyrim.esm": "by the road west of Anga's Mill",
+      "ecabe:skyrim.esm": "near Mixwater Mill"
+    }
   },
   "copyIds": {
     "first": "200000",
     "step": "4000"
   },
   "enemies": {
-    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all.",
-    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$",
+    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all. A base with no plugin after it is one of the server's own people, by its editor id in dungeon-people.json (#9578). with, on a boss row, names the bosses that stand beside the first; the end chest waits for them all.",
+    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer|Hare)$|^DA05|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$|^MS08|^Orthorn$|^MG03Caller$|^MQ103|^dunKorvanjund|^Anska$|^DBInitiate|^DBTortureVictim|Mannequin|^Enc(Goat|Chicken|Dog)|^VerenDuleri|^Thorek|^DBContractMaluril$|^AmaundMotierre$|^Rexus$|^dunVolunruudGenealogist$|^IsabelleRolaine$|^DA02Champion$|^dunHalldirsDeadBandit|^(Swanhvir|Jesper|TeebaEi|GesturRockbreaker)$|^dunSouthfringe(SelveniNethri|PetFox)$|^dunMossMotherHunter|^dunRannLvlWarlockAssistant$|^dunFellglowJailor$|^DLC1LvlDawnguard|^Enc(Elk|Deer)(Female|Male)$",
     "kinds": {
+      "imperial-renegade": "^ThornswoodImperialRenegade",
+      "mercenary": "^ThornswoodRenegadeMercenary",
+      "imperial-deserter": "^ThornswoodImperialDeserter",
+      "imperial-defector": "^ThornswoodImperialDefector",
+      "legion": "^ThornswoodLegion",
+      "stormcloak": "^ThornswoodStormcloak",
+      "mythic-dawn": "^ThornswoodMythicDawn",
+      "boethian": "^ThornswoodBoethiah",
+      "assassin": "^ThornswoodRogueAssassin",
+      "thalmor": "^ThornswoodThalmorJusticiar",
+      "thalmor-agent": "^ThornswoodThalmorAgent",
+      "dremora": "^ThornswoodDremora",
+      "named-dremora": "dremora",
+      "sanctuary-guardian": "BrotherhoodSentry",
+      "halldir": "^dunHalldirsBoss",
+      "volunruud-boss": "^DunVolunruudBoss",
+      "southfringe-warlock": "^dunSouthfringe(Boss|Spellsword)$",
+      "vaermina": "VaerminaDevotee",
+      "dwarven": "dwarven",
+      "mudcrab": "mudcrab",
+      "horker": "horker",
+      "atronach": "atronach|familiar",
       "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
       "skeleton": "skeleton",
       "bandit": "bandit|^dunFrostmereCryptBridgeGuard$",
@@ -36,7 +115,18 @@
       "sabrecat": "sabrecat|AnimalMountainSnowPredator",
       "wisp": "wisp",
       "icewraith": "icewraith",
-      "dragon": "^dunLabyrinthianUndeadDragon$"
+      "dragon": "^dunLabyrinthianUndeadDragon$",
+      "deserter-studded": "^ThornswoodDeserterStudded",
+      "deserter-scaled": "^ThornswoodDeserterScaled",
+      "deserter-steel": "^ThornswoodDeserterSteel",
+      "deserter-leather": "^ThornswoodDeserterLeather",
+      "deserter-carved": "^ThornswoodDeserterCarved",
+      "timber-wolf": "^EncWolf_Indoor$",
+      "spriggan": "spriggan",
+      "feral-werewolf": "^ThornswoodFeralWerewolf$",
+      "frost-troll": "trollfrost",
+      "brown-bear": "^EncBear$",
+      "cave-bear": "bearcave"
     },
     "roles": {
       "missile": "missile|archer",
@@ -213,6 +303,221 @@
         "melee2h": "9192c:Skyrim.esm",
         "missile": "9192c:Skyrim.esm",
         "magic": "9192c:Skyrim.esm"
+      },
+      "deserter-studded": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterStuddedMelee1H",
+        "melee2h": "ThornswoodDeserterStuddedMelee2H",
+        "missile": "ThornswoodDeserterStuddedMissile",
+        "magic": "ThornswoodDeserterStuddedMelee1H"
+      },
+      "deserter-scaled": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterScaledMelee1H",
+        "melee2h": "ThornswoodDeserterScaledMelee2H",
+        "missile": "ThornswoodDeserterScaledMissile",
+        "magic": "ThornswoodDeserterScaledMelee1H"
+      },
+      "deserter-steel": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterSteelMelee1H",
+        "melee2h": "ThornswoodDeserterSteelMelee2H",
+        "missile": "ThornswoodDeserterSteelMissile",
+        "magic": "ThornswoodDeserterSteelMelee1H"
+      },
+      "deserter-leather": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterLeatherMelee1H",
+        "melee2h": "ThornswoodDeserterLeatherMelee2H",
+        "missile": "ThornswoodDeserterLeatherMissile",
+        "magic": "ThornswoodDeserterLeatherMelee1H"
+      },
+      "deserter-carved": {
+        "word": "Skyrim Army deserters",
+        "melee1h": "ThornswoodDeserterCarvedMelee1H",
+        "melee2h": "ThornswoodDeserterCarvedMelee2H",
+        "missile": "ThornswoodDeserterCarvedMissile",
+        "magic": "ThornswoodDeserterCarvedMelee1H"
+      },
+      "timber-wolf": {
+        "word": "wolves",
+        "melee1h": "10f2a2:Skyrim.esm",
+        "melee2h": "10f2a2:Skyrim.esm",
+        "missile": "10f2a2:Skyrim.esm",
+        "magic": "10f2a2:Skyrim.esm"
+      },
+      "spriggan": {
+        "word": "spriggans",
+        "melee1h": "23ab9:Skyrim.esm",
+        "melee2h": "23ab9:Skyrim.esm",
+        "missile": "23ab9:Skyrim.esm",
+        "magic": "23ab9:Skyrim.esm"
+      },
+      "feral-werewolf": {
+        "word": "feral werewolves",
+        "melee1h": "ThornswoodFeralWerewolf",
+        "melee2h": "ThornswoodFeralWerewolf",
+        "missile": "ThornswoodFeralWerewolf",
+        "magic": "ThornswoodFeralWerewolf"
+      },
+      "imperial-renegade": {
+        "word": "Imperial renegades",
+        "melee1h": "ThornswoodImperialRenegadeMelee1H",
+        "melee2h": "ThornswoodImperialRenegadeMelee2H",
+        "missile": "ThornswoodImperialRenegadeMissile",
+        "magic": "ThornswoodImperialRenegadeMelee1H"
+      },
+      "mercenary": {
+        "word": "mercenaries",
+        "melee1h": "ThornswoodRenegadeMercenaryMelee1H",
+        "melee2h": "ThornswoodRenegadeMercenaryMelee2H",
+        "missile": "ThornswoodRenegadeMercenaryMissile",
+        "magic": "ThornswoodRenegadeMercenaryMelee1H"
+      },
+      "imperial-deserter": {
+        "word": "Imperial deserters",
+        "melee1h": "ThornswoodImperialDeserterMelee1H",
+        "melee2h": "ThornswoodImperialDeserterMelee2H",
+        "missile": "ThornswoodImperialDeserterMissile",
+        "magic": "ThornswoodImperialDeserterMelee1H"
+      },
+      "imperial-defector": {
+        "word": "Imperial defectors",
+        "melee1h": "ThornswoodImperialDefectorMelee1H",
+        "melee2h": "ThornswoodImperialDefectorMelee2H",
+        "missile": "ThornswoodImperialDefectorMissile",
+        "magic": "ThornswoodImperialDefectorMelee1H"
+      },
+      "legion": {
+        "word": "Imperial Legion soldiers",
+        "melee1h": "ThornswoodLegionSoldierMelee1H",
+        "melee2h": "ThornswoodLegionSoldierMelee2H",
+        "missile": "ThornswoodLegionSoldierMissile",
+        "magic": "ThornswoodLegionSoldierMelee1H"
+      },
+      "stormcloak": {
+        "word": "Stormcloak renegades",
+        "melee1h": "ThornswoodStormcloakRenegadeMelee1H",
+        "melee2h": "ThornswoodStormcloakRenegadeMelee2H",
+        "missile": "ThornswoodStormcloakRenegadeMissile",
+        "magic": "ThornswoodStormcloakRenegadeMelee1H"
+      },
+      "mythic-dawn": {
+        "word": "Mythic Dawn cultists",
+        "melee1h": "ThornswoodMythicDawnMelee1H",
+        "melee2h": "ThornswoodMythicDawnMelee2H",
+        "missile": "ThornswoodMythicDawnMissile",
+        "magic": "ThornswoodMythicDawnMage"
+      },
+      "boethian": {
+        "word": "Boethiah cultists",
+        "melee1h": "ThornswoodBoethiahCultistMelee1H",
+        "melee2h": "ThornswoodBoethiahCultistMelee2H",
+        "missile": "ThornswoodBoethiahCultistMissile",
+        "magic": "ThornswoodBoethiahCultistMage"
+      },
+      "assassin": {
+        "word": "rogue assassins",
+        "melee1h": "ThornswoodRogueAssassinMelee1H",
+        "melee2h": "ThornswoodRogueAssassinMelee2H",
+        "missile": "ThornswoodRogueAssassinMissile",
+        "magic": "ThornswoodRogueAssassinMelee1H"
+      },
+      "thalmor": {
+        "word": "Thalmor Justiciars",
+        "melee1h": "ThornswoodThalmorJusticiarMelee1H",
+        "melee2h": "ThornswoodThalmorJusticiarMelee1H",
+        "missile": "ThornswoodThalmorJusticiarMissile",
+        "magic": "ThornswoodThalmorJusticiarMage"
+      },
+      "thalmor-agent": {
+        "word": "Thalmor agents",
+        "melee1h": "ThornswoodThalmorAgentMelee1H",
+        "melee2h": "ThornswoodThalmorAgentMelee1H",
+        "missile": "ThornswoodThalmorAgentMissile",
+        "magic": "ThornswoodThalmorAgentMage"
+      },
+      "dremora": {
+        "word": "Dremora",
+        "melee1h": "ThornswoodDremoraMelee",
+        "melee2h": "ThornswoodDremoraMelee",
+        "missile": "ThornswoodDremoraMissile",
+        "magic": "ThornswoodDremoraWarlock"
+      },
+      "vaermina": {
+        "word": "Vaermina cultists",
+        "melee1h": "9ddcd:Skyrim.esm",
+        "melee2h": "9ddcd:Skyrim.esm",
+        "missile": "9ddcd:Skyrim.esm",
+        "magic": "9ddcd:Skyrim.esm",
+        "ambush": {
+          "melee1h": "9ddd2:Skyrim.esm",
+          "melee2h": "9ddd2:Skyrim.esm",
+          "missile": "9ddd2:Skyrim.esm",
+          "magic": "9ddd2:Skyrim.esm"
+        }
+      },
+      "dwarven": {
+        "word": "Dwarven automatons",
+        "melee1h": "10ec92:Skyrim.esm",
+        "melee2h": "10ec92:Skyrim.esm",
+        "missile": "10ec91:Skyrim.esm",
+        "magic": "10ec91:Skyrim.esm",
+        "ambush": {
+          "melee1h": "10ee51:Skyrim.esm",
+          "melee2h": "10ee51:Skyrim.esm",
+          "missile": "10ee4d:Skyrim.esm",
+          "magic": "10ee4d:Skyrim.esm"
+        }
+      },
+      "chaurus": {
+        "word": "chaurus",
+        "melee1h": "1fa28:Skyrim.esm",
+        "melee2h": "1fa28:Skyrim.esm",
+        "missile": "1fa28:Skyrim.esm",
+        "magic": "1fa28:Skyrim.esm"
+      },
+      "mudcrab": {
+        "word": "mudcrabs",
+        "melee1h": "8cacc:Skyrim.esm",
+        "melee2h": "8cacc:Skyrim.esm",
+        "missile": "8cacc:Skyrim.esm",
+        "magic": "8cacc:Skyrim.esm"
+      },
+      "horker": {
+        "word": "horkers",
+        "melee1h": "23ab1:Skyrim.esm",
+        "melee2h": "23ab1:Skyrim.esm",
+        "missile": "23ab1:Skyrim.esm",
+        "magic": "23ab1:Skyrim.esm"
+      },
+      "atronach": {
+        "word": "flame atronachs",
+        "melee1h": "23aa6:Skyrim.esm",
+        "melee2h": "23aa6:Skyrim.esm",
+        "missile": "23aa6:Skyrim.esm",
+        "magic": "23aa6:Skyrim.esm"
+      },
+      "frost-troll": {
+        "word": "frost trolls",
+        "melee1h": "23abb:Skyrim.esm",
+        "melee2h": "23abb:Skyrim.esm",
+        "missile": "23abb:Skyrim.esm",
+        "magic": "23abb:Skyrim.esm"
+      },
+      "brown-bear": {
+        "word": "bears",
+        "melee1h": "23a8a:Skyrim.esm",
+        "melee2h": "23a8a:Skyrim.esm",
+        "missile": "23a8a:Skyrim.esm",
+        "magic": "23a8a:Skyrim.esm"
+      },
+      "cave-bear": {
+        "word": "cave bears",
+        "melee1h": "23a8b:Skyrim.esm",
+        "melee2h": "23a8b:Skyrim.esm",
+        "missile": "23a8b:Skyrim.esm",
+        "magic": "23a8b:Skyrim.esm"
       }
     },
     "endChestLock": {
@@ -267,11 +572,18 @@
           "spider",
           "skeever"
         ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a giant frostbite spider",
+          "base": "23aab:Skyrim.esm"
+        }
       }
     },
     {
       "name": "Pinewatch",
       "hold": "Falkreath",
+      "quiet": true,
       "location": "1928a:Skyrim.esm",
       "tiers": [
         1,
@@ -481,6 +793,7 @@
     {
       "name": "Serpent's Bluff Redoubt",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "192c4:Skyrim.esm",
       "tiers": [
         1,
@@ -717,7 +1030,8 @@
       ],
       "cells": [
         "4624f:Skyrim.esm",
-        "27d1c:Skyrim.esm"
+        "27d1c:Skyrim.esm",
+        "15255:Skyrim.esm"
       ],
       "waysIn": {
         "465a1:Skyrim.esm": {
@@ -732,6 +1046,32 @@
             0.0,
             0.0
           ]
+        },
+        "26cfa:Skyrim.esm": {
+          "room": "15255:Skyrim.esm",
+          "pos": [
+            9984.0,
+            -4768.0,
+            -642.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -1.1920928955078125e-07
+          ]
+        },
+        "27eef:Skyrim.esm": {
+          "room": "15255:Skyrim.esm",
+          "pos": [
+            -1664.037353515625,
+            6977.9765625,
+            768.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1415927410125732
+          ]
         }
       },
       "copies": {
@@ -739,16 +1079,33 @@
           "first": "224000",
           "cells": {
             "4624f:Skyrim.esm": "224000:Thornswood-Content.esp",
-            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp"
+            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp",
+            "15255:Skyrim.esm": "224002:Thornswood-Content.esp"
           }
         },
         "3": {
           "first": "228000",
           "cells": {
             "4624f:Skyrim.esm": "228000:Thornswood-Content.esp",
-            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp"
+            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp",
+            "15255:Skyrim.esm": "228002:Thornswood-Content.esp"
           }
         }
+      },
+      "endChest": {
+        "ref": "f8b48:Skyrim.esm",
+        "room": "27d1c:Skyrim.esm",
+        "pos": [
+          13190.0,
+          2330.0,
+          896.0
+        ],
+        "rot": [
+          0.0,
+          0.0,
+          3.1415927410125732
+        ],
+        "why": "Skyrim stands Kilkreath's end chest outdoors, by the Ruins door, where no copy can hold it; each copy keeps its own in its Catacombs, on the floor beside Malkoran's pedestal, facing the hall (#8635)."
       },
       "enemies": {
         "1": [
@@ -942,7 +1299,25 @@
             "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
             "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
             "1cdd9:Skyrim.esm": "2f8002:Thornswood-Content.esp"
+          },
+          "shared": {
+            "21edb:Skyrim.esm": {
+              "why": "The Tribune, Morokei's chamber: a worldspace only tier 5 gets into (doorsFor and lockedOutside), so it is tier 5's own, with a boss and the end chest (Patrick's answer A on the tenth dungeon question, 13 Dec 2026, #9540).",
+              "bossRef": "86cf4:Skyrim.esm",
+              "bossChest": {
+                "ref": "ca310:Skyrim.esm",
+                "base": "20671:Skyrim.esm",
+                "why": "The chest behind Morokei is Labyrinthian's end chest. Skyrim gives it a boss chest's base and no mark."
+              }
+            }
           }
+        }
+      },
+      "bosses": {
+        "5": {
+          "word": "a dragon priest",
+          "base": "2025c:Skyrim.esm",
+          "species": "dragonpriest"
         }
       },
       "enemies": {
@@ -1020,6 +1395,9 @@
           "ambush": "b7989:Skyrim.esm",
           "species": "draugr"
         }
+      },
+      "joins": {
+        "5": ["draugr", "spider"]
       }
     },
     {
@@ -1033,7 +1411,10 @@
         "15208:Skyrim.esm",
         "25e24:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["draugr"]
+      }
     },
     {
       "name": "Raldbthar",
@@ -1046,13 +1427,20 @@
         "15257:Skyrim.esm",
         "78124:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["falmer", "bandit"]
+      }
     },
     {
       "name": "Mzinchaleft",
       "hold": "Hjaalmarch",
+      "design": "The designer's hold list, #9583",
       "location": "19280:Skyrim.esm",
       "tiers": [
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
@@ -1060,7 +1448,104 @@
         "be46a:Skyrim.esm",
         "58663:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15e51:Skyrim.esm": {
+          "room": "1523d:Skyrim.esm",
+          "pos": [
+            261.5511779785156,
+            -1025.77783203125,
+            0.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "58e24:Skyrim.esm": {
+          "room": "58663:Skyrim.esm",
+          "why": "the lift from Blackreach, which comes up beside the end chest; inside, it leads down to Blackreach"
+        },
+        "bfef6:Skyrim.esm": {
+          "room": "58663:Skyrim.esm",
+          "why": "the lift from the hillside, which comes down beside the end chest; inside, it leads up and out"
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "374000",
+          "cells": {
+            "1523d:Skyrim.esm": "374000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "374001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "374002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "378000",
+          "cells": {
+            "1523d:Skyrim.esm": "378000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "378001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "378002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "37c000",
+          "cells": {
+            "1523d:Skyrim.esm": "37c000:Thornswood-Content.esp",
+            "be46a:Skyrim.esm": "37c001:Thornswood-Content.esp",
+            "58663:Skyrim.esm": "37c002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "bandit"
+        ],
+        "3": [
+          "warlock",
+          "skeleton",
+          "ghost"
+        ],
+        "4": [
+          "falmer",
+          "dwarven",
+          "chaurus"
+        ],
+        "5": [
+          "falmer",
+          "bandit",
+          "dwarven",
+          "chaurus"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "4": {
+          "word": "a Dwarven centurion",
+          "base": "10fce6:Skyrim.esm",
+          "ambush": "10fce7:Skyrim.esm"
+        }
+      },
+      "plainChests": {
+        "172b4:Skyrim.esm": {
+          "base": "2069a:Skyrim.esm",
+          "why": "A chest near the front of the ruin. The end chest is the one beside the centurion, in the last room."
+        },
+        "bfd61:Skyrim.esm": {
+          "base": "20659:Skyrim.esm",
+          "why": "The Falmer's chest halfway down. The end chest is the one beside the centurion, in the last room."
+        }
+      }
     },
     {
       "name": "Dead Men's Respite",
@@ -1291,14 +1776,82 @@
     {
       "name": "Nightcaller Temple",
       "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
       "location": "192b9:Skyrim.esm",
       "tiers": [
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
         "9aa4a:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "17081:Skyrim.esm": {
+          "room": "9aa4a:Skyrim.esm",
+          "pos": [
+            4701.27685546875,
+            -157.0880126953125,
+            -649.0882568359375
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -0.785398006439209
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3bc000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3bc000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3c0000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3c0000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3c4000",
+          "cells": {
+            "9aa4a:Skyrim.esm": "3c4000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "vaermina"
+        ],
+        "3": [
+          "vaermina"
+        ],
+        "4": [
+          "vaermina"
+        ],
+        "5": [
+          "orc",
+          "vaermina",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        },
+        "3": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        },
+        "4": {
+          "word": "a priest of Vaermina",
+          "base": "ThornswoodVaerminaPriest"
+        }
+      }
     },
     {
       "name": "Volkihar Ruins",
@@ -1314,7 +1867,10 @@
         "Volkihar Clan",
         "Dawnguard"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["skeleton", "vampire"]
+      }
     },
     {
       "name": "Dustman's Cairn",
@@ -1416,25 +1972,89 @@
       "cells": [
         "15239:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "joins": {
+        "5": ["warlock"]
+      }
     },
     {
       "name": "Hob's Fall Cave",
       "hold": "Winterhold",
+      "design": "The designer's hold list, #9584",
       "location": "19198:Skyrim.esm",
       "tiers": [
+        2,
+        3,
         5
       ],
       "cells": [
         "1525f:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15e09:Skyrim.esm": {
+          "room": "1525f:Skyrim.esm",
+          "pos": [
+            2481.666259765625,
+            899.5316772460938,
+            7646.185546875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.4207881689071655
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3c8000",
+          "cells": {
+            "1525f:Skyrim.esm": "3c8000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3cc000",
+          "cells": {
+            "1525f:Skyrim.esm": "3cc000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "skeleton",
+          "icewraith"
+        ],
+        "3": [
+          "skeleton",
+          "icewraith",
+          "warlock"
+        ],
+        "5": [
+          "warlock",
+          "skeleton"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
     },
     {
       "name": "Korvanjund",
       "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
       "location": "19261:Skyrim.esm",
       "tiers": [
+        1,
+        2,
+        3,
+        4,
         5
       ],
       "cells": [
@@ -1442,7 +2062,94 @@
         "2954c:Skyrim.esm",
         "2954d:Skyrim.esm"
       ],
-      "copies": {}
+      "waysIn": {
+        "15d85:Skyrim.esm": {
+          "room": "152a1:Skyrim.esm",
+          "pos": [
+            -255.9997100830078,
+            -5952.0,
+            608.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "380000",
+          "cells": {
+            "152a1:Skyrim.esm": "380000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "380001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "380002:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "384000",
+          "cells": {
+            "152a1:Skyrim.esm": "384000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "384001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "384002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "388000",
+          "cells": {
+            "152a1:Skyrim.esm": "388000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "388001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "388002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "38c000",
+          "cells": {
+            "152a1:Skyrim.esm": "38c000:Thornswood-Content.esp",
+            "2954c:Skyrim.esm": "38c001:Thornswood-Content.esp",
+            "2954d:Skyrim.esm": "38c002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "skeever"
+        ],
+        "2": [
+          "skeleton",
+          "skeever",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "draugr"
+        ],
+        "4": [
+          "stormcloak"
+        ],
+        "5": [
+          "draugr"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a Stormcloak commander",
+          "base": "ThornswoodStormcloakCommander"
+        }
+      }
     },
     {
       "name": "Graywinter Watch",
@@ -1501,6 +2208,7 @@
     {
       "name": "Redoran's Retreat",
       "hold": "Whiterun",
+      "quiet": true,
       "location": "19295:Skyrim.esm",
       "tiers": [
         1,
@@ -1582,6 +2290,7 @@
     {
       "name": "Broken Fang Cave",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "1914d:Skyrim.esm",
       "tiers": [
         1,
@@ -1663,6 +2372,7 @@
     {
       "name": "Brittleshin Pass",
       "hold": "Whiterun",
+      "solo": [3],
       "location": "19197:Skyrim.esm",
       "tiers": [
         1,
@@ -1828,6 +2538,7 @@
     {
       "name": "Movarth's Lair",
       "hold": "Hjaalmarch",
+      "quiet": true,
       "location": "1bdfc:Skyrim.esm",
       "tiers": [
         1,
@@ -1967,10 +2678,12 @@
           "bandit"
         ],
         "3": [
-          "bandit"
+          "bandit",
+          "thalmor-agent"
         ],
         "4": [
-          "bandit"
+          "bandit",
+          "thalmor-agent"
         ]
       },
       "bosses": {
@@ -2048,10 +2761,12 @@
           "bandit"
         ],
         "3": [
-          "bandit"
+          "bandit",
+          "deserter-studded"
         ],
         "4": [
           "bandit",
+          "deserter-scaled",
           "wolf"
         ]
       },
@@ -2076,7 +2791,7 @@
     {
       "name": "Bronze Water Cave",
       "hold": "the Pale",
-      "location": "1919d:Skyrim.esm",
+      "location": "46bac:Skyrim.esm",
       "tiers": [
         1,
         2
@@ -2979,17 +3694,17 @@
       },
       "enemies": {
         "1": [
-          "bandit"
+          "deserter-studded"
         ],
         "2": [
-          "bandit"
+          "deserter-scaled",
+          "stormcloak"
         ]
       },
       "bosses": {
         "2": {
-          "word": "a bandit chief",
-          "base": "3df17:Skyrim.esm",
-          "ambush": "f31e2:Skyrim.esm"
+          "word": "a deserter leader",
+          "base": "ThornswoodDeserterLeader"
         }
       }
     },
@@ -3014,14 +3729,2217 @@
     {
       "name": "White River Watch",
       "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
       "location": "192c5:Skyrim.esm",
       "tiers": [
-        1
+        1,
+        2,
+        3
       ],
       "cells": [
         "151f9:Skyrim.esm"
       ],
-      "copies": {}
+      "holds": {
+        "1": [
+          5,
+          7
+        ],
+        "2": [
+          8,
+          12
+        ],
+        "3": [
+          10,
+          14
+        ]
+      },
+      "waysIn": {
+        "15ed2:Skyrim.esm": {
+          "room": "151f9:Skyrim.esm",
+          "pos": [
+            2700.36328125,
+            -1967.7919921875,
+            -225.94552612304688
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.10000002384185791
+          ]
+        }
+      },
+      "waysOut": {
+        "1c3df:Skyrim.esm": {
+          "room": "151f9:Skyrim.esm",
+          "why": "the door on the overlook opens beside the upper chamber, where the leaders and the end chest are; inside, it leads out to the overlook"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "32c000",
+          "cells": {
+            "151f9:Skyrim.esm": "32c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "330000",
+          "cells": {
+            "151f9:Skyrim.esm": "330000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "stays": {
+        "86a88:Skyrim.esm": "the bandits' caged wolf, no deserter",
+        "1c401:Skyrim.esm": "Ulfr the Blind, one of Skyrim's named people, whom the NPC catalogue takes out of every tier by his name",
+        "e166a:Skyrim.esm": "a bandit who lies dead in the watch"
+      },
+      "enemies": {
+        "1": [
+          "deserter-studded"
+        ],
+        "2": [
+          "deserter-scaled"
+        ],
+        "3": [
+          "deserter-scaled",
+          "deserter-carved",
+          "deserter-leather",
+          "deserter-steel",
+          "deserter-studded"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a pair of deserter leaders",
+          "base": "ThornswoodDeserterLeader",
+          "with": [
+            {
+              "base": "ThornswoodDeserterLeader"
+            }
+          ]
+        },
+        "3": {
+          "word": "a deserter lieutenant and a sergeant",
+          "base": "ThornswoodDeserterLieutenant",
+          "with": [
+            {
+              "base": "ThornswoodDeserterSergeant"
+            }
+          ]
+        }
+      },
+      "loot": {
+        "1": {"urn": [1, 3], "chest": [3, 7], "end": [6, 10], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace"], ["studded armor"]], "body": {"things": 2, "gold": [1, 5], "of": ["skull", "iron dagger", "studded armor", "lockpick"]}},
+        "2": {"urn": [3, 6], "chest": [6, 10], "end": [11, 20], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace", "steel sword", "steel war axe", "steel dagger"], ["scaled armor", "scaled boots", "scaled bracers", "scaled helmet"]], "body": {"things": 4, "gold": [4, 9], "of": ["skull", "iron dagger", "lockpick", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet"]}},
+        "3": {"urn": [5, 9], "chest": [6, 12], "end": [15, 35], "gear": [["iron sword", "iron war axe", "iron dagger", "iron greatsword", "iron mace", "steel sword", "steel war axe", "steel dagger"], ["studded armor", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "nordic carved armor", "nordic carved boots", "nordic carved gauntlets", "leather armor", "leather helmet", "steel armor", "steel helmet"]], "body": {"things": 5, "gold": [6, 10], "of": ["skull", "iron dagger", "lockpick", "Ancient Nord Sword", "Ancient Nord Arrow", "studded armor", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "nordic carved armor", "nordic carved boots", "nordic carved gauntlets", "leather armor", "leather helmet", "steel armor", "steel helmet"]}}
+      },
+      "endChestLock": {
+        "1": 1
+      }
+    },
+    {
+      "name": "Bloated Man's Grotto",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "18eef:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "1fae2:Skyrim.esm"
+      ],
+      "holds": {
+        "2": [
+          6,
+          6
+        ],
+        "3": [
+          6,
+          6
+        ],
+        "4": [
+          3,
+          5
+        ]
+      },
+      "waysIn": {
+        "1bb3a:Skyrim.esm": {
+          "room": "1fae2:Skyrim.esm",
+          "pos": [
+            1912.2391357421875,
+            -2625.857666015625,
+            1774.46044921875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7999942302703857
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "334000",
+          "cells": {
+            "1fae2:Skyrim.esm": "334000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "338000",
+          "cells": {
+            "1fae2:Skyrim.esm": "338000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "stays": {
+        "85535:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85536:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85538:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85539:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552d:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "8552f:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "85529:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a4e:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a52:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a53:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on",
+        "f9a55:Skyrim.esm": "switched on only by Skyrim's own quest of the hunt, which nobody here is on"
+      },
+      "plainChests": {
+        "f99cc:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "a second boss chest of Skyrim's; the designer's list has one final chest, which is 9530b:Skyrim.esm"
+        }
+      },
+      "enemies": {
+        "2": [
+          "timber-wolf"
+        ],
+        "3": [
+          "timber-wolf",
+          "timber-wolf",
+          "spriggan",
+          "timber-wolf",
+          "timber-wolf"
+        ],
+        "4": [
+          "feral-werewolf"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "an alpha wolf",
+          "base": "ThornswoodAlphaWolf"
+        },
+        "3": {
+          "word": "a hunting werewolf",
+          "base": "ThornswoodHuntingWerewolf"
+        },
+        "4": {
+          "word": "a feral werewolf and a spriggan",
+          "base": "ThornswoodFeralWerewolf",
+          "with": [
+            {
+              "base": "23ab9:Skyrim.esm"
+            }
+          ]
+        }
+      },
+      "loot": {
+        "2": {"urn": [2, 4], "chest": [5, 10], "end": [11, 25], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel sword", "steel war axe", "steel dagger"]], "common": ["wolf pelt", "leather", "leather strip", "iron arrow", "iron ore", "iron ingot"], "chances": [[0.05, ["silver sword", "silver greatsword"]]]},
+        "3": {"urn": [4, 6], "chest": [5, 10], "end": [25, 50], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "silver sword", "silver greatsword"]], "common": ["wolf pelt", "werewolf pelt", "leather", "leather strip", "iron arrow", "steel arrow", "lockpick"], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}},
+        "4": {"urn": [10, 25], "chest": [30, 60], "end": [70, 150], "gear": [["leather armor", "leather helmet", "scaled armor", "scaled boots", "scaled bracers", "scaled helmet", "steel armor", "steel helmet"], ["silver sword", "silver greatsword"]], "common": ["silver ingot", "wolf pelt", "werewolf pelt", "leather", "leather strip", "steel arrow", "lockpick"], "chances": [[0.33, ["spell tome", "silver ingot", "greater soul gem"]]], "bodies": {"beast": ["leather", "leather strip", "iron arrow", "hunting bow", "iron dagger"], "spriggan": ["spriggan sap"]}}
+      }
+    },
+    {
+      "name": "Halted Stream Camp",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19193:Skyrim.esm",
+      "tiers": [
+        2
+      ],
+      "cells": [
+        "43fab:Skyrim.esm"
+      ],
+      "copies": {},
+      "enemies": {
+        "2": [
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Silent Moons Camp",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "192a9:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "15211:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15ea0:Skyrim.esm": {
+          "room": "15211:Skyrim.esm",
+          "pos": [
+            -704.0,
+            -160.0,
+            479.3550109863281
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        },
+        "53f99:Skyrim.esm": {
+          "room": "15211:Skyrim.esm",
+          "pos": [
+            1386.569580078125,
+            -1471.331298828125,
+            74.19436645507812
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "33c000",
+          "cells": {
+            "15211:Skyrim.esm": "33c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "imperial-renegade"
+        ],
+        "3": [
+          "imperial-renegade",
+          "mercenary"
+        ]
+      },
+      "bossChest": {
+        "ref": "5403c:Skyrim.esm",
+        "base": "2064f:Skyrim.esm",
+        "why": "The chest at the end, which Skyrim does not mark as one."
+      },
+      "bosses": {
+        "2": {
+          "word": "a renegade captain",
+          "base": "ThornswoodRenegadeCaptain"
+        },
+        "3": {
+          "word": "a renegade captain",
+          "base": "ThornswoodRenegadeCaptain"
+        }
+      }
+    },
+    {
+      "name": "Swindler's Den",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "18ee2:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "41777:Skyrim.esm"
+      ],
+      "waysIn": {
+        "42477:Skyrim.esm": {
+          "room": "41777:Skyrim.esm",
+          "pos": [
+            1444.3255615234375,
+            -1664.4248046875,
+            1958.389892578125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "340000",
+          "cells": {
+            "41777:Skyrim.esm": "340000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "imperial-deserter"
+        ],
+        "3": [
+          "imperial-deserter",
+          "imperial-defector"
+        ]
+      },
+      "bossRef": "42469:Skyrim.esm",
+      "bosses": {
+        "2": {
+          "word": "a deserter captain",
+          "base": "ThornswoodImperialDeserterCaptain"
+        },
+        "3": {
+          "word": "a deserter captain",
+          "base": "ThornswoodImperialDeserterCaptain"
+        }
+      }
+    },
+    {
+      "name": "Rannveig's Fast",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19290:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15229:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e71:Skyrim.esm": {
+          "room": "15229:Skyrim.esm",
+          "pos": [
+            -1984.4560546875,
+            1600.232421875,
+            64.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7484555314695172e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "104191:Skyrim.esm": {
+          "room": "15229:Skyrim.esm",
+          "why": "the back door from the lowest hall, beside the warlock; inside, it leads out to the hillside"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "344000",
+          "cells": {
+            "15229:Skyrim.esm": "344000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "348000",
+          "cells": {
+            "15229:Skyrim.esm": "348000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "34c000",
+          "cells": {
+            "15229:Skyrim.esm": "34c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "ghost",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "ghost",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "ghost",
+          "warlock"
+        ],
+        "4": [
+          "draugr",
+          "spider",
+          "ghost",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "4": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Moldering Ruins",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "3cfd:Dawnguard.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "285d:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "2801:Dawnguard.esm": {
+          "room": "285d:Dawnguard.esm",
+          "pos": [
+            3548.962646484375,
+            5989.5947265625,
+            7445.41064453125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -3.1415927410125732
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "350000",
+          "cells": {
+            "285d:Dawnguard.esm": "350000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Fellglow Keep",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "19177:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15283:Skyrim.esm",
+        "3ff10:Skyrim.esm"
+      ],
+      "waysIn": {
+        "71aa3:Skyrim.esm": {
+          "room": "15283:Skyrim.esm",
+          "pos": [
+            -1146.9998779296875,
+            -230.9998779296875,
+            369.7230529785156
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.7853981852531433
+          ]
+        }
+      },
+      "waysOut": {
+        "71ae6:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the keep's front door, which opens into the middle floor past the cellars; inside, it leads out to the courtyard"
+        },
+        "71c05:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the same front door once a quest of Skyrim's locks it"
+        },
+        "c9e20:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the way down from the ring chamber, which nobody reaches: both doors up to it start switched off, and rubble stands in the hall"
+        },
+        "c9e21:Skyrim.esm": {
+          "room": "3ff10:Skyrim.esm",
+          "why": "the other way down from the ring chamber"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "354000",
+          "cells": {
+            "15283:Skyrim.esm": "354000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "354001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "358000",
+          "cells": {
+            "15283:Skyrim.esm": "358000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "358001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "35c000",
+          "cells": {
+            "15283:Skyrim.esm": "35c000:Thornswood-Content.esp",
+            "3ff10:Skyrim.esm": "35c001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "ghost",
+          "skeever"
+        ],
+        "2": [
+          "ghost",
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "ghost",
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "4": [
+          "ghost",
+          "skeleton",
+          "draugr",
+          "warlock",
+          "atronach"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a ghost of the Caller",
+          "base": "ThornswoodCallerGhost"
+        }
+      }
+    },
+    {
+      "name": "Darkshade",
+      "hold": "Whiterun",
+      "design": "The designer's hold list, #9582",
+      "location": "1915e:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "15296:Skyrim.esm"
+      ],
+      "waysIn": {
+        "b6048:Skyrim.esm": {
+          "room": "15296:Skyrim.esm",
+          "pos": [
+            -2023.90283203125,
+            3572.53125,
+            -1652.1455078125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.0799930095672607
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "360000",
+          "cells": {
+            "15296:Skyrim.esm": "360000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "364000",
+          "cells": {
+            "15296:Skyrim.esm": "364000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit"
+        ],
+        "3": [
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Ustengrav",
+      "hold": "Hjaalmarch",
+      "design": "The designer's hold list, #9583",
+      "location": "192bf:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "270ab:Skyrim.esm",
+        "152aa:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15d7b:Skyrim.esm": {
+          "room": "270ab:Skyrim.esm",
+          "pos": [
+            -4358.294921875,
+            2150.989990234375,
+            505.8401184082031
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.5707963705062866
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "368000",
+          "cells": {
+            "270ab:Skyrim.esm": "368000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "368001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "36c000",
+          "cells": {
+            "270ab:Skyrim.esm": "36c000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "36c001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "370000",
+          "cells": {
+            "270ab:Skyrim.esm": "370000:Thornswood-Content.esp",
+            "152aa:Skyrim.esm": "370001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "draugr"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "bandit"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "warlock",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Shrine of Mehrunes Dagon",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "240e6:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "cells": [
+        "2529e:Skyrim.esm"
+      ],
+      "waysIn": {
+        "240ec:Skyrim.esm": {
+          "room": "2529e:Skyrim.esm",
+          "pos": [
+            -128.0,
+            -154.09228515625,
+            63.999996185302734
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1415927410125732
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "390000",
+          "cells": {
+            "2529e:Skyrim.esm": "390000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "394000",
+          "cells": {
+            "2529e:Skyrim.esm": "394000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "398000",
+          "cells": {
+            "2529e:Skyrim.esm": "398000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "mythic-dawn"
+        ],
+        "3": [
+          "dremora",
+          "mythic-dawn"
+        ],
+        "4": [
+          "dremora",
+          "mythic-dawn"
+        ],
+        "5": [
+          "dremora",
+          "mythic-dawn"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a Mythic Dawn master",
+          "base": "ThornswoodMythicDawnMaster"
+        },
+        "3": {
+          "word": "a Dremora lord",
+          "base": "ThornswoodDremoraLord"
+        },
+        "4": {
+          "word": "a Dremora lord",
+          "base": "ThornswoodDremoraLord"
+        },
+        "5": {
+          "word": "Mehrunes Dagon",
+          "base": "ThornswoodMehrunesDagon"
+        }
+      },
+      "opened": {
+        "240ec:Skyrim.esm": "The shrine's only door, which Skyrim keeps locked with a key only its own quest gives, so nobody could get in (#9584)."
+      }
+    },
+    {
+      "name": "Wreck of the Brinehammer",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192a0:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "94322:Skyrim.esm"
+      ],
+      "waysIn": {
+        "56c25:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            2893.450439453125,
+            964.257080078125,
+            10514.337890625
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.4831936359405518
+          ]
+        },
+        "94483:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            1500.612548828125,
+            2519.28369140625,
+            10611.5751953125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7499977350234985
+          ]
+        },
+        "94bd0:Skyrim.esm": {
+          "room": "94322:Skyrim.esm",
+          "pos": [
+            1326.194580078125,
+            2366.227783203125,
+            10511.23046875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7499982714653015
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "39c000",
+          "cells": {
+            "94322:Skyrim.esm": "39c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3a0000",
+          "cells": {
+            "94322:Skyrim.esm": "3a0000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "mudcrab"
+        ],
+        "2": [
+          "mudcrab",
+          "skeever"
+        ],
+        "3": [
+          "mudcrab",
+          "skeever",
+          "horker"
+        ]
+      },
+      "bossChest": {
+        "ref": "95648:Skyrim.esm",
+        "base": "2064f:Skyrim.esm",
+        "why": "The chest at the end, which Skyrim does not mark as one."
+      }
+    },
+    {
+      "name": "High Gate Ruins",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19195:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "15262:Skyrim.esm",
+        "2f83e:Skyrim.esm",
+        "2f83d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e03:Skyrim.esm": {
+          "room": "15262:Skyrim.esm",
+          "pos": [
+            252.36541748046875,
+            -560.2540893554688,
+            0.00018310546875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            5.960465188081798e-08
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3a4000",
+          "cells": {
+            "15262:Skyrim.esm": "3a4000:Thornswood-Content.esp",
+            "2f83e:Skyrim.esm": "3a4001:Thornswood-Content.esp",
+            "2f83d:Skyrim.esm": "3a4002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "draugr",
+          "skeleton",
+          "ghost"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Dawnstar Sanctuary",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19429:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "cells": [
+        "193ee:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1951a:Skyrim.esm": {
+          "room": "193ee:Skyrim.esm",
+          "pos": [
+            1938.9210205078125,
+            2220.873046875,
+            6272.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.3207966089248657
+          ]
+        }
+      },
+      "waysOut": {
+        "84b2d:Skyrim.esm": {
+          "room": "193ee:Skyrim.esm",
+          "why": "the hole in the roof that a quest of Skyrim's opens; inside, it leads out to the hill"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3a8000",
+          "cells": {
+            "193ee:Skyrim.esm": "3a8000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3ac000",
+          "cells": {
+            "193ee:Skyrim.esm": "3ac000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3b0000",
+          "cells": {
+            "193ee:Skyrim.esm": "3b0000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "3b4000",
+          "cells": {
+            "193ee:Skyrim.esm": "3b4000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever"
+        ],
+        "2": [
+          "assassin"
+        ],
+        "3": [
+          "assassin",
+          "legion"
+        ],
+        "4": [
+          "assassin",
+          "legion",
+          "thalmor"
+        ],
+        "5": [
+          "assassin",
+          "legion",
+          "thalmor",
+          "deserter-scaled"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a rogue assassin leader",
+          "base": "ThornswoodRogueAssassinLeader"
+        },
+        "3": {
+          "word": "a rogue assassin leader",
+          "base": "ThornswoodRogueAssassinLeader"
+        },
+        "4": {
+          "word": "an Imperial Legion officer",
+          "base": "ThornswoodLegionOfficer"
+        },
+        "5": {
+          "word": "an Imperial Legion officer",
+          "base": "ThornswoodLegionOfficer"
+        }
+      },
+      "plainChests": {
+        "e8a68:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "A chest off the main hall. The end chest is the one Skyrim marks."
+        }
+      },
+      "opened": {
+        "1951a:Skyrim.esm": "The Black Door, the sanctuary's way in from the shore, which Skyrim keeps switched off until its own quest opens it (#9584)."
+      },
+      "takenOut": {
+        "19517:Skyrim.esm": "The talking Black Door that stands in the same place until Skyrim's quest swaps it for the door that opens (#9584)."
+      }
+    },
+    {
+      "name": "Yngvild",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192ca:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "151f4:Skyrim.esm",
+        "227b9:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15edc:Skyrim.esm": {
+          "room": "151f4:Skyrim.esm",
+          "pos": [
+            -9174.9697265625,
+            5314.74267578125,
+            3526.3828125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -3.1415908336639404
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3b8000",
+          "cells": {
+            "151f4:Skyrim.esm": "3b8000:Thornswood-Content.esp",
+            "227b9:Skyrim.esm": "3b8001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "skeleton",
+          "skeever",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "skeever",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Duskglow Crevice",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19172:Skyrim.esm",
+      "tiers": [
+        2
+      ],
+      "cells": [
+        "15290:Skyrim.esm"
+      ],
+      "holds": {
+        "2": [
+          28,
+          28
+        ]
+      },
+      "copies": {},
+      "enemies": {
+        "2": [
+          "skeever"
+        ]
+      }
+    },
+    {
+      "name": "Irkngthand",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "1919d:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "52cb5:Skyrim.esm",
+        "7614c:Skyrim.esm",
+        "527f2:Skyrim.esm"
+      ],
+      "waysIn": {
+        "60777:Skyrim.esm": {
+          "room": "52cb5:Skyrim.esm",
+          "pos": [
+            -12977.3203125,
+            -9235.623046875,
+            -8608.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.5707964897155762
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3d0000",
+          "cells": {
+            "52cb5:Skyrim.esm": "3d0000:Thornswood-Content.esp",
+            "7614c:Skyrim.esm": "3d0001:Thornswood-Content.esp",
+            "527f2:Skyrim.esm": "3d0002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "bandit",
+          "skeever"
+        ],
+        "3": [
+          "dwarven",
+          "falmer",
+          "spider"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a Falmer warlord",
+          "base": "3e082:Skyrim.esm"
+        }
+      },
+      "plainChests": {
+        "bb1c6:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "The bandits' chest near the way in. The end chest is the one in the last hall."
+        },
+        "c745a:Skyrim.esm": {
+          "base": "2069a:Skyrim.esm",
+          "why": "A side chest of the last hall, which holds the end chest too."
+        }
+      },
+      "opened": {
+        "60777:Skyrim.esm": "The ruin's front door, which Skyrim keeps locked with no key until a quest of the Thieves Guild (#9584)."
+      }
+    },
+    {
+      "name": "Shrouded Grove",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192a6:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "15215:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e9a:Skyrim.esm": {
+          "room": "15215:Skyrim.esm",
+          "pos": [
+            -305.9479675292969,
+            -154.39089965820312,
+            -215.06069946289062
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.7853981852531433
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3d4000",
+          "cells": {
+            "15215:Skyrim.esm": "3d4000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3d8000",
+          "cells": {
+            "15215:Skyrim.esm": "3d8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "timber-wolf",
+          "cave-bear"
+        ],
+        "3": [
+          "spriggan",
+          "cave-bear",
+          "timber-wolf"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a spriggan",
+          "base": "23ab9:Skyrim.esm"
+        },
+        "3": {
+          "word": "a spriggan matron",
+          "base": "f3905:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Volunruud",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "192c3:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "151fb:Skyrim.esm",
+        "2031a:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e05:Skyrim.esm": {
+          "room": "151fb:Skyrim.esm",
+          "pos": [
+            718.6843872070312,
+            -4099.095703125,
+            330.98468017578125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -0.30840253829956055
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3dc000",
+          "cells": {
+            "151fb:Skyrim.esm": "3dc000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3dc001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3e0000",
+          "cells": {
+            "151fb:Skyrim.esm": "3e0000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3e0001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "3e4000",
+          "cells": {
+            "151fb:Skyrim.esm": "3e4000:Thornswood-Content.esp",
+            "2031a:Skyrim.esm": "3e4001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Rockwallow Mine",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "2e770:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "2e760:Skyrim.esm"
+      ],
+      "waysIn": {
+        "2e762:Skyrim.esm": {
+          "room": "2e760:Skyrim.esm",
+          "pos": [
+            -672.6660766601562,
+            843.6467895507812,
+            44.95587158203125
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            2.356194496154785
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3e8000",
+          "cells": {
+            "2e760:Skyrim.esm": "3e8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "orc"
+        ],
+        "2": [
+          "orc"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "an orc chief",
+          "base": "e8b1f:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Lost Valkygg",
+      "hold": "the Pale",
+      "design": "The designer's hold list, #9584",
+      "location": "19262:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "1cdd3:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1d437:Skyrim.esm": {
+          "room": "1cdd3:Skyrim.esm",
+          "pos": [
+            -7570.88916015625,
+            45654.32421875,
+            4091.264404296875
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            9.5367431640625e-07
+          ]
+        }
+      },
+      "waysOut": {
+        "1d43b:Skyrim.esm": {
+          "room": "1cdd3:Skyrim.esm",
+          "why": "the lower door, below the last hall; inside, it leads out"
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3ec000",
+          "cells": {
+            "1cdd3:Skyrim.esm": "3ec000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "skeever"
+        ],
+        "2": [
+          "draugr",
+          "skeleton",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Southfringe Sanctum",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1914c:Skyrim.esm",
+      "tiers": [
+        2,
+        3
+      ],
+      "cells": [
+        "20bfe:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15d6b:Skyrim.esm": {
+          "room": "20bfe:Skyrim.esm",
+          "pos": [
+            144791.0625,
+            -68095.3828125,
+            9521.9970703125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.4499984979629517
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "3f0000",
+          "cells": {
+            "20bfe:Skyrim.esm": "3f0000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "North Skybound Watch",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "4b679:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "47817:Skyrim.esm"
+      ],
+      "waysIn": {
+        "485a6:Skyrim.esm": {
+          "room": "47817:Skyrim.esm",
+          "pos": [
+            -3008.153564453125,
+            -12130.2978515625,
+            -641.8363647460938
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.541595220565796
+          ]
+        },
+        "49056:Skyrim.esm": {
+          "room": "47817:Skyrim.esm",
+          "pos": [
+            0.0,
+            1504.0,
+            256.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            3.092390775680542
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3f4000",
+          "cells": {
+            "47817:Skyrim.esm": "3f4000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "3f8000",
+          "cells": {
+            "47817:Skyrim.esm": "3f8000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "bandit"
+        ],
+        "2": [
+          "bandit",
+          "warlock"
+        ],
+        "3": [
+          "bandit",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a necromancer",
+          "base": "e1050:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Greywater Grotto",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1918c:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "1526b:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15df1:Skyrim.esm": {
+          "room": "1526b:Skyrim.esm",
+          "pos": [
+            -1311.1575927734375,
+            1177.9730224609375,
+            -223.85482788085938
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.851593017578125
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "3fc000",
+          "cells": {
+            "1526b:Skyrim.esm": "3fc000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "400000",
+          "cells": {
+            "1526b:Skyrim.esm": "400000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "wolf"
+        ],
+        "3": [
+          "icewraith",
+          "bear",
+          "sabrecat"
+        ]
+      }
+    },
+    {
+      "name": "Bloodlet Throne",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "16f85:Skyrim.esm",
+      "tiers": [
+        3,
+        4
+      ],
+      "cells": [
+        "16ea1:Skyrim.esm"
+      ],
+      "waysIn": {
+        "16eb1:Skyrim.esm": {
+          "room": "16ea1:Skyrim.esm",
+          "pos": [
+            1023.8604736328125,
+            -1890.3897705078125,
+            1032.9853515625
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.04159554839134216
+          ]
+        }
+      },
+      "copies": {
+        "4": {
+          "first": "404000",
+          "cells": {
+            "16ea1:Skyrim.esm": "404000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "3": [
+          "vampire",
+          "warlock"
+        ],
+        "4": [
+          "vampire",
+          "warlock"
+        ]
+      },
+      "bosses": {
+        "3": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "4": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Bonechill Passage",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "fda46:Skyrim.esm",
+      "tiers": [
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "3538d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "5fc0e:Skyrim.esm": {
+          "room": "3538d:Skyrim.esm",
+          "pos": [
+            31.817317962646484,
+            513.9214477539062,
+            -98.98882293701172
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "5fc1f:Skyrim.esm": {
+          "room": "3538d:Skyrim.esm",
+          "pos": [
+            -5094.33544921875,
+            1056.43212890625,
+            1356.826416015625
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.1373989582061768
+          ]
+        }
+      },
+      "copies": {
+        "3": {
+          "first": "408000",
+          "cells": {
+            "3538d:Skyrim.esm": "408000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "40c000",
+          "cells": {
+            "3538d:Skyrim.esm": "40c000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "2": [
+          "wolf"
+        ],
+        "3": [
+          "icewraith",
+          "bear",
+          "sabrecat"
+        ],
+        "4": [
+          "icewraith",
+          "bear",
+          "sabrecat",
+          "frost-troll"
+        ]
+      }
+    },
+    {
+      "name": "Halldir's Cairn",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "19192:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "15265:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15dfd:Skyrim.esm": {
+          "room": "15265:Skyrim.esm",
+          "pos": [
+            -736.0,
+            1935.8232421875,
+            -513.4904174804688
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.0999960899353027
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "410000",
+          "cells": {
+            "15265:Skyrim.esm": "410000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "414000",
+          "cells": {
+            "15265:Skyrim.esm": "414000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "418000",
+          "cells": {
+            "15265:Skyrim.esm": "418000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "ghost",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "ghost",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "wisp"
+        ],
+        "4": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "wisp"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a wispmother",
+          "base": "23abd:Skyrim.esm"
+        },
+        "4": {
+          "word": "a wispmother and Halldir's ghost",
+          "base": "64b1c:Skyrim.esm",
+          "with": [
+            {
+              "base": "23abd:Skyrim.esm"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Knifepoint Ridge",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "8e1b7:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "79f9f:Skyrim.esm"
+      ],
+      "waysIn": {
+        "7a1b4:Skyrim.esm": {
+          "room": "79f9f:Skyrim.esm",
+          "pos": [
+            808.6287841796875,
+            4646.8486328125,
+            7386.4453125
+          ],
+          "rot": [
+            -1.4993993602274713e-08,
+            -9.03258410289709e-07,
+            1.5873947143554688
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "41c000",
+          "cells": {
+            "79f9f:Skyrim.esm": "41c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "420000",
+          "cells": {
+            "79f9f:Skyrim.esm": "420000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "424000",
+          "cells": {
+            "79f9f:Skyrim.esm": "424000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "boethian"
+        ],
+        "2": [
+          "boethian"
+        ],
+        "3": [
+          "boethian"
+        ],
+        "4": [
+          "boethian"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        },
+        "3": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        },
+        "4": {
+          "word": "a priest of Boethiah",
+          "base": "ThornswoodBoethiahPriest"
+        }
+      },
+      "plainChests": {
+        "a162e:Skyrim.esm": {
+          "base": "3ac21:Skyrim.esm",
+          "why": "A chest on the way in. The end chest is the one Skyrim marks, beside the boss."
+        }
+      }
+    },
+    {
+      "name": "Moss Mother Cavern",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "1927e:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "1e49d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e4d:Skyrim.esm": {
+          "room": "1e49d:Skyrim.esm",
+          "pos": [
+            -55545.29296875,
+            -51327.0234375,
+            2419.02294921875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            0.9840517640113831
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "428000",
+          "cells": {
+            "1e49d:Skyrim.esm": "428000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "42c000",
+          "cells": {
+            "1e49d:Skyrim.esm": "42c000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "430000",
+          "cells": {
+            "1e49d:Skyrim.esm": "430000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "timber-wolf"
+        ],
+        "2": [
+          "brown-bear"
+        ],
+        "3": [
+          "brown-bear",
+          "cave-bear"
+        ],
+        "4": [
+          "cave-bear",
+          "brown-bear"
+        ]
+      }
+    },
+    {
+      "name": "Ancestor Glade",
+      "hold": "Falkreath",
+      "design": "The designer's hold list, #9585",
+      "location": "3583:Dawnguard.esm",
+      "tiers": [
+        4,
+        5
+      ],
+      "cells": [
+        "48c7:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "48d7:Dawnguard.esm": {
+          "room": "48c7:Dawnguard.esm",
+          "pos": [
+            1069.55126953125,
+            -5623.06396484375,
+            1346.62109375
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.029204130172729492
+          ]
+        }
+      },
+      "copies": {
+        "5": {
+          "first": "434000",
+          "cells": {
+            "48c7:Dawnguard.esm": "434000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "4": [
+          "spriggan"
+        ],
+        "5": [
+          "spriggan"
+        ]
+      },
+      "bosses": {
+        "4": {
+          "word": "a spriggan earth mother",
+          "base": "13b74:Dawnguard.esm"
+        },
+        "5": {
+          "word": "a spriggan earth mother",
+          "base": "13b74:Dawnguard.esm"
+        }
+      }
     }
   ]
 }

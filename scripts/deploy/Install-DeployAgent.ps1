@@ -48,8 +48,9 @@
   pass runs as: "Thornswood Bot Pass", on demand only, node running
   Bot-Pass.js in C:\Thornswood-BotPass\run, as LOCAL SERVICE, Limited, with
   a SID of its own (NT TASK\Thornswood Bot Pass) and rights in that folder
-  only, below normal priority, the way the game servers run
-  (ServiceAccount.ps1, #2578, #4077). It never goes on SYSTEM: when the SID
+  only, the way the game servers run (ServiceAccount.ps1, #2578, #4077). Its
+  disk and memory priority are normal, and Bot-Pass.js lowers its own
+  processor priority to below normal, so the game servers go first. It never goes on SYSTEM: when the SID
   or the rules cannot be set, or LOCAL SERVICE could read what no service
   may, the bot pass is left off and this says why, and Deployments go in
   without one. Once it is set up, agent.json names the folder and every dev
@@ -316,7 +317,9 @@ if (-not ((`$ns + '.Signature') -as [type])) { Add-Type -TypeDefinition ([regex]
 `$t = (`$ns + '.Signature') -as [type]
 foreach (`$f in `$cat, `$new) {
   `$said = ''
-  `$why = `$t::Refusal(`$f, '$signer', [ref]`$said)
+  `$unopened = `$null
+  `$why = `$t::Refusal(`$f, '$signer', [ref]`$said, [ref]`$unopened)
+  if (`$why -and `$unopened) { `$why = `$why.TrimEnd('.') + ': ' + `$unopened.Message }
   if (`$why) { Refuse ((Split-Path -Leaf `$f) + ' ' + `$why) }
 }
 `$st = [string](Test-FileCatalog -CatalogFilePath `$cat -Path (Join-Path `$stage 'files'))
@@ -439,9 +442,12 @@ $(Get-ThornswoodServiceAccountScript)
       if (`$LASTEXITCODE -ne 0) { throw ('icacls could not set the rules on ' + `$passRoot) }
       `$run = Join-Path `$passRoot 'run'
       `$action = New-ScheduledTaskAction -Execute `$nodeExe -Argument ('"' + `$run + '\bot\Bot-Pass.js" --root "' + `$run + '\server" --out "' + `$run + '\result.json"') -WorkingDirectory `$run
-      # On demand only (the agent starts it), below normal priority (7), and
-      # a time limit past the agent's own 30 minutes.
-      `$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 40) -Priority 7
+      # On demand only (the agent starts it), and a time limit past the
+      # agent's own 30 minutes. Priority 4, not 7: at 7 Windows also gives
+      # the pass's server very low disk priority, and a content build then
+      # kept its saves past their deadline (#10762). Bot-Pass.js lowers the
+      # processor priority itself.
+      `$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 40) -Priority 4
       if (Get-ScheduledTask -TaskName `$passTask -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName `$passTask -Confirm:`$false }
       Register-ScheduledTask -TaskName `$passTask -Action `$action -Settings `$settings -Principal (New-ThornswoodServicePrincipal) | Out-Null
       `$sid = Get-ThornswoodTaskSid `$passTask
@@ -459,7 +465,7 @@ $(Get-ThornswoodServiceAccountScript)
   if (`$passWhy) { 'BOT PASS NOT SET UP: ' + `$passWhy + '. Dev Deployments go in without one until it is.' }
   else {
     `$cfg.environments.dev | Add-Member -NotePropertyName botPassRoot -NotePropertyValue `$passRoot -Force
-    'bot pass: the task ' + `$passTask + ' runs node ' + `$nodeExe + ' as LOCAL SERVICE, Limited, NT TASK\' + `$passTask + ', below normal priority; every dev Deployment waits on it'
+    'bot pass: the task ' + `$passTask + ' runs node ' + `$nodeExe + ' as LOCAL SERVICE, Limited, NT TASK\' + `$passTask + ', at priority 4, and lowers its own processor priority; every dev Deployment waits on it'
   }
 }
 [IO.File]::WriteAllText(`$cfgPath, (`$cfg | ConvertTo-Json -Depth 10))

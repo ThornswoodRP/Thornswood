@@ -24,8 +24,8 @@
                                                  runs a script, from the secret
                                                  NEXUS_API_KEY of the "desk"
                                                  environment (#2841)
-      %LOCALAPPDATA%\Thornswood\Nexus\api-key.txt
-                                                 the file, on One, written by
+      %LOCALAPPDATA%\Thornswood-Release\Nexus\api-key.txt
+                                                 the file on One, outside the launcher folder, written by
                                                  Set-NexusKey.ps1 at a prompt
 
   The variable is used when it is set; otherwise the file. Neither is in the
@@ -41,12 +41,9 @@
   THORNSWOOD_NEXUS_STANDIN (http://127.0.0.1:<port>). Then the real key is
   never read: the stand-in is sent THORNSWOOD_NEXUS_STANDIN_KEY, a made-up
   value the harness sets, and an address that is not loopback is refused.
-  A harness that runs a hundred scripts at one commit works the launcher
-  number out once, as this does, and gives it to them in
-  THORNSWOOD_NEXUS_STANDIN_APP_VERSION. Without the stand-in it is not read.
 
   EVERY REQUEST to Nexus carries Application-Name Thornswood and
-  Application-Version, main's launcher number (LauncherVersion.ps1), as
+  Application-Version, the script client's version, as
   the acceptable use policy asks
   (https://help.nexusmods.com/article/114-api-acceptable-use-policy).
 
@@ -61,6 +58,9 @@
       Invoke-NexusGraph query [variables] one request to the v2 GraphQL API
       Edit-NexusCollection id fields      a collection's own category, summary
                                           and description, which a publish needs
+      Get-NexusPageChanges summary description info
+                                          which of the two a collection's page
+                                          takes from the revision going out
       Get-NexusArchiveFacts path          size and md5 of a local archive
       Send-NexusUpload facts said seconds onNexus carryOn
                                           the whole upload: create, send,
@@ -90,23 +90,9 @@ function Get-NexusField($obj, [string]$name) {
   return $p.Value
 }
 
-# Main's launcher number for this checkout (LauncherVersion.ps1, #5179): git
-# holds 0.0.0 in Updater.cs, so the number is worked out from the history,
-# which a shallow checkout does not have and says so. Worked out once in a
-# run, the first time a request needs it: the checkout does not move under a
-# run, so every request sends the same number. Asked of git for each request,
-# as it was from #5179 until 1 Nov, every request started two git processes,
-# and tests\test-2914-nexus-scripts.ps1 went from about 390 processes to
-# about 1300 and past its 300 seconds on a Windows runner.
-$script:NexusAppVersion = ''
-function Get-NexusAppVersion {
-  if ($script:NexusAppVersion) { return $script:NexusAppVersion }
-  if ((Test-NexusStandIn) -and $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION) { return $env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION }
-  . (Join-Path $script:NexusHere 'LauncherVersion.ps1')
-  try { $script:NexusAppVersion = Get-LauncherVersion -RepoDir (Join-Path $script:NexusHere '..\..') }
-  catch { throw ($_.Exception.Message + ' It is sent to Nexus as Application-Version.') }
-  return $script:NexusAppVersion
-}
+# Nexus requires Application-Version. These scripts are not a numbered
+# launcher release, so identify them with the unversioned marker.
+function Get-NexusAppVersion { return '0.0.0' }
 
 # The address every request goes to: Nexus itself, or the harness's stand-in.
 function Get-NexusBase {
@@ -130,7 +116,7 @@ function Test-NexusStandIn { return [bool]$env:THORNSWOOD_NEXUS_STANDIN }
 
 function Get-NexusKeyFile {
   if (-not $env:LOCALAPPDATA) { return '' }
-  return (Join-Path $env:LOCALAPPDATA 'Thornswood\Nexus\api-key.txt')
+  return (Join-Path $env:LOCALAPPDATA 'Thornswood-Release\Nexus\api-key.txt')
 }
 
 # Where the key was read from, in words, for a script to say. Never the key.
@@ -160,12 +146,45 @@ function Read-NexusKey {
   }
   if (-not $k) {
     $where = Get-NexusKeyFile
-    if (-not $where) { $where = '%LOCALAPPDATA%\Thornswood\Nexus\api-key.txt (on One)' }
+    if (-not $where) { $where = '%LOCALAPPDATA%\Thornswood-Release\Nexus\api-key.txt (on One)' }
     throw ('There is no Nexus API key on this machine, so nothing was sent to Nexus. A cloud session holds none: run the script through pwsh scripts/release/Nexus-Run.ps1 -Line ''<script> <parameters>''. On One the key is ' + $where + ', which .\scripts\release\Set-NexusKey.ps1 writes at a prompt.')
   }
   if ($k -match '\s') { throw ('The Nexus API key read from ' + $script:NexusKeyFrom + ' has a space or a line break inside it, so it is not one key. Nothing was sent to Nexus.') }
   $script:NexusKey = $k
   return $k
+}
+
+# A sentence fit for a public log (#9569). The Nexus scripts' STOP lines go
+# to collection-record.yml's log, which anybody can read, and the message of
+# an error can hold what must not: a signed download link carries its
+# signature in its query, and a key can be quoted back. So every address
+# keeps its scheme, host and path and loses its query and fragment, the key
+# in use is cut wherever it appears, and so is any apikey= or key: value.
+function Format-NexusPublicText([string]$Text) {
+  if (-not $Text) { return '' }
+  $t = [regex]::Replace($Text, '(?i)\b((?:https?|ftp)://[^\s?#''"<>]+)[?#][^\s''"<>]*', '$1?...')
+  $t = [regex]::Replace($t, '(?i)\b(api[-_ ]?key|apikey|key|token|signature|sig|md5|expires)(\s*[:=]\s*)[^\s,;&''"]+', '$1$2[cut]')
+  foreach ($k in @($script:NexusKey, $env:THORNSWOOD_NEXUS_API_KEY, $env:THORNSWOOD_NEXUS_STANDIN_KEY)) {
+    $k = ([string]$k).Trim()
+    if ($k.Length -ge 8) { $t = $t.Replace($k, '[the key]') }
+  }
+  return $t
+}
+
+# What a step's output says when it stops, for the public log (#9569). Die
+# writes "STOP. " and the whole message and then ends, so the message is the
+# STOP line and every line after it in that stream. A message can run over
+# several lines, such as the list of mods with no rule between them, and the
+# first line alone named none of them on 29 Dec. Each line is made fit for a
+# public log first.
+function Select-NexusStopText([string]$Output) {
+  $lines = @(([string]$Output) -split "`r?`n")
+  $at = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*STOP\.') { $at = $i; break } }
+  if ($at -lt 0) { return @() }
+  $end = $lines.Count - 1
+  while ($end -gt $at -and -not $lines[$end].Trim()) { $end-- }
+  return @($lines[$at..$end] | ForEach-Object { Format-NexusPublicText $_.TrimEnd() })
 }
 
 $script:NexusApiClient = $null
@@ -315,6 +334,23 @@ function Edit-NexusCollection([string]$CollectionId, $Fields, [string]$What = ''
   if (-not $body.Count) { throw 'Nothing to set on the collection.' }
   if (-not $What) { $What = 'Setting the ' + (@($body.Keys) -join ', ') + ' of collection ' + $CollectionId }
   [void](Invoke-NexusApi 'PATCH' ('/v3/collections/' + $CollectionId) ($body | ConvertTo-Json -Compress) $What)
+}
+
+# What a collection's own page has to be given so it says what the revision
+# going out says (#4234): the summary and the description of the revision's
+# collection.json, $Info, each only when the page's differs. The page shows the
+# collection's own text, which publishing a revision does not change. Line ends
+# and space at the two ends are not a difference. Text the revision does not
+# carry is left out, so the page keeps its own.
+function Get-NexusPageChanges([string]$Summary, [string]$Description, $Info) {
+  $has = @{ summary = $Summary; description = $Description }
+  $changes = [ordered]@{}
+  foreach ($k in @('summary', 'description')) {
+    $t = [string](Get-NexusField $Info $k)
+    if (-not $t.Trim()) { continue }
+    if ($t.Replace("`r`n", "`n").Trim() -cne ([string]$has[$k]).Replace("`r`n", "`n").Trim()) { $changes[$k] = $t }
+  }
+  return $changes
 }
 
 # ------------------------------------------------------------ the archive ---

@@ -26,7 +26,8 @@
 //      or any worldspace of its own with none of the three is never measured
 //      against the capitals, and wakes where a death in the hold of the door
 //      the person came in by would (Patrick, 5 Oct): Blackreach come in from
-//      the Reach at Markarth's temple, the Pit at Windhelm's, with no door
+//      the Reach at Markarth's temple, Fort Dawnguard's courtyard come in
+//      from its hall at Riften's, with no door
 //      recorded at the fallback and saying so; what a press writes on the
 //      character (nextCameIn, noteCameIn, onActivate, the property, both
 //      death paths); a death in Tamriel, in a walled city, in a small
@@ -116,11 +117,11 @@ yes('resolveArrival and the helpers it calls are sliced out of gamemode.js', !!a
 if (!arrivalSrc) { done(); } else {
 // The functions of the slice, with mp and log stood in for where a test needs them.
 function sliceParts(mp) {
-  return new Function('DATA', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'mp', 'log',
+  return new Function('DATA', 'PLACES', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION', 'mp', 'log',
     arrivalSrc + '\nreturn { resolveArrival: resolveArrival,' +
     ' nextCameIn: typeof nextCameIn === "function" ? nextCameIn : null,' +
     ' noteCameIn: typeof noteCameIn === "function" ? noteCameIn : null };')(
-    DATA, new Set(DATA.worldspaces), 'temple', 'whiterun', mp || null, function () { });
+    DATA, require('../../tests/gamemode-tables').table('PLACES'), new Set(DATA.worldspaces), 'temple', 'whiterun', mp || null, function () { });
 }
 const parts = sliceParts(null);
 const resolve = parts.resolveArrival;
@@ -151,8 +152,7 @@ yes('the worldspace is matched whole and without case, as the Solstheim branch i
 const none = [
   ['Blackreach', { desc: '1ee62:Skyrim.esm', pos: [30000, 60000, -8000] }],
   ['the Soul Cairn', { desc: '1408:Dawnguard.esm', pos: [11694.0, -3113.3, 941.1] }],
-  ['Sovngarde', { desc: '2ee41:Skyrim.esm', pos: [-20000, 10000, 2000] }],
-  ['an arena floor', { desc: '1a654:Solitude Arena.esp', pos: [1576, 2038, 2304] }]
+  ['Sovngarde', { desc: '2ee41:Skyrim.esm', pos: [-20000, 10000, 2000] }]
 ];
 for (const n of none) {
   a = resolve(n[1]);
@@ -172,11 +172,13 @@ yes('no worldspace of its own reaches the capitals or the mainland\'s doors' + (
 // on the character (CAME_IN_PROPERTY); the presses here are the ones a person
 // makes walking in.
 const doorsIn = DATA.ownWorldDoors || {};
+// Fort Dawnguard's courtyard (DLC1HunterHQWorld), a worldspace of its own.
+const COURTYARD = '1db8:Dawnguard.esm';
 yes('DATA.ownWorldDoors lists the doors into each worldspace of its own, the same in own-worlds.json (' + Object.keys(doorsIn).length + ')',
   Object.keys(doorsIn).length > 0 && JSON.stringify(data.ownWorldDoors) === JSON.stringify(doorsIn) &&
   Object.keys(doorsIn).every(function (d) { return has(own, doorsIn[d]); }));
-yes('  the Pit has its two, from the waiting room and the palace',
-  doorsIn['18b3c7:WindhelmSSE.esp'] === '38c22:WindhelmSSE.esp' && doorsIn['19b62a:WindhelmSSE.esp'] === '38c22:WindhelmSSE.esp');
+yes('  Fort Dawnguard\'s courtyard has its door from the hills and the four from its hall',
+  ['110b5', '2101', '11c64', '11c65', 'dc15'].every(function (d) { return doorsIn[d + ':Dawnguard.esm'] === COURTYARD; }));
 yes('  Blackreach has Mzinchaleft\'s and Raldbthar\'s, and not the doors of its own side rooms',
   doorsIn['58e22:Skyrim.esm'] === '1ee62:Skyrim.esm' && doorsIn['7829a:Skyrim.esm'] === '1ee62:Skyrim.esm' &&
   !has(doorsIn, 'b2a58:Skyrim.esm') && !has(doorsIn, '7bfdb:Skyrim.esm'));
@@ -186,10 +188,10 @@ a = resolve({ desc: '1ee62:Skyrim.esm', pos: [30000, 60000, -8000],
 yes('a death in Blackreach, come in by a door pressed in the Reach, wakes at the Reach\'s place, Markarth\'s temple (' +
     a.destination + ' ' + a.slot + ', ' + a.via + ')',
   a.destination === 'markarth' && a.slot === 'temple' && a.hold === 'ReachHoldLocation' && a.via === 'came-in-by');
-a = resolve({ desc: '38c22:WindhelmSSE.esp', pos: [137821.2, 43137.9, -12463.9],
-  cameIn: { lastHold: 'EastmarchHoldLocation', world: '38c22:WindhelmSSE.esp', hold: 'EastmarchHoldLocation', door: '18b3c7:WindhelmSSE.esp' } });
-yes('a death in the Pit, come in from Windhelm, wakes at Windhelm\'s place, the Temple of Talos (' + a.destination + ' ' + a.slot + ', ' + a.via + ')',
-  a.destination === 'windhelm' && a.slot === 'temple' && a.hold === 'EastmarchHoldLocation' && a.via === 'came-in-by');
+a = resolve({ desc: COURTYARD, pos: [0, 0, 0],
+  cameIn: { lastHold: 'RiftHoldLocation', world: COURTYARD, hold: 'RiftHoldLocation', door: '2101:Dawnguard.esm' } });
+yes('a death in Fort Dawnguard\'s courtyard, come in from the Rift, wakes at the Rift\'s place, Riften\'s temple (' + a.destination + ' ' + a.slot + ', ' + a.via + ')',
+  a.destination === 'riften' && a.slot === 'temple' && a.hold === 'RiftHoldLocation' && a.via === 'came-in-by');
 const next = parts.nextCameIn;
 yes('gamemode.js has nextCameIn, the rule for what a press writes', typeof next === 'function');
 if (typeof next === 'function') {
@@ -223,22 +225,46 @@ if (typeof next === 'function') {
   rec = press(rec, '6998d:Skyrim.esm', { desc: '69857:Skyrim.esm', pos: [-4420, 741, 1305] });
   yes('from Alftand\'s worldspace into Blackreach, the hold they came into Alftand with is carried (' + rec.hold + ')',
     rec.world === '1ee62:Skyrim.esm' && rec.hold === 'WinterholdHoldLocation');
-  // The Pit: walked through Windhelm, then in from the waiting room, which no hold maps.
-  rec = press(null, '1677a:Skyrim.esm', { desc: '1691d:Skyrim.esm', pos: [134000, 39000, -12000] });
-  yes('a press in Windhelm\'s streets writes Eastmarch as the last hold (' + rec.lastHold + ')', rec.lastHold === 'EastmarchHoldLocation' && !rec.world);
-  rec = press(rec, '18b3c7:WindhelmSSE.esp', { desc: '18b3ba:WindhelmSSE.esp', pos: [2048, 3223, 1323] });
-  yes('  the Pit\'s door from its waiting room, which no hold maps, writes the Pit and Eastmarch', rec.world === '38c22:WindhelmSSE.esp' && rec.hold === 'EastmarchHoldLocation');
-  a = resolve({ desc: '38c22:WindhelmSSE.esp', pos: [137821.2, 43137.9, -12463.9], cameIn: rec });
-  yes('  and a death in the Pit wakes at Windhelm\'s place, the Temple of Talos (' + a.destination + ' ' + a.slot + ', ' + a.via + ')',
-    a.destination === 'windhelm' && a.slot === 'temple' && a.hold === 'EastmarchHoldLocation' && a.via === 'came-in-by');
+  // Fort Dawnguard: walked through Riften, then out to the courtyard from
+  // the fort's hall, which no hold maps.
+  rec = press(null, '16bb5:Skyrim.esm', { desc: '16bb4:Skyrim.esm', pos: [170000, -95000, 10000] });
+  yes('a press in Riften\'s streets writes the Rift as the last hold (' + rec.lastHold + ')', rec.lastHold === 'RiftHoldLocation' && !rec.world);
+  rec = press(rec, '2101:Dawnguard.esm', { desc: '1dba:Dawnguard.esm', pos: [0, 0, 0] });
+  yes('  the courtyard\'s door from the fort\'s hall, which no hold maps, writes the courtyard and the Rift', rec.world === COURTYARD && rec.hold === 'RiftHoldLocation');
+  a = resolve({ desc: COURTYARD, pos: [0, 0, 0], cameIn: rec });
+  yes('  and a death in the courtyard wakes at the Rift\'s place, Riften\'s temple (' + a.destination + ' ' + a.slot + ', ' + a.via + ')',
+    a.destination === 'riften' && a.slot === 'temple' && a.hold === 'RiftHoldLocation' && a.via === 'came-in-by');
   // A door recorded into another worldspace is not the door they came in by.
   a = resolve({ desc: '1ee62:Skyrim.esm', pos: [0, 0, 0], cameIn: rec });
-  yes('a record for the Pit says nothing about Blackreach: the fallback, own-world-no-door', a.via === 'own-world-no-door' && a.destination === 'whiterun');
-  a = resolve({ desc: '38c22:WindhelmSSE.esp', pos: [0, 0, 0], cameIn: { lastHold: null, world: '38c22:WindhelmSSE.esp', hold: null, door: '18b3c7:WindhelmSSE.esp' } });
+  yes('a record for the courtyard is no door into Blackreach: the hold they were last in, the Rift (' + a.destination + ', ' + a.via + ')',
+    a.via === 'last-hold' && a.destination === 'riften' && a.hold === 'RiftHoldLocation');
+  // Main's log, 27 Nov: brought to the Soul Cairn by staff, last in the Rift,
+  // and woke in Whiterun (#10246).
+  a = resolve({ desc: '1408:Dawnguard.esm', pos: [0, 0, 0], cameIn: { lastHold: 'RiftHoldLocation', world: '', hold: null, door: '' } });
+  yes('no door into the Soul Cairn and last in the Rift: Riften\'s temple (' + a.destination + ', ' + a.via + ')',
+    a.via === 'last-hold' && a.destination === 'riften' && a.hold === 'RiftHoldLocation');
+  a = resolve({ desc: COURTYARD, pos: [0, 0, 0], cameIn: { lastHold: null, world: COURTYARD, hold: null, door: '2101:Dawnguard.esm' } });
   yes('a door in with no hold anywhere behind it: the fallback, own-world-no-hold', a.via === 'own-world-no-hold' && a.destination === 'whiterun');
   // Solstheim is unchanged by a record.
   a = resolve({ desc: SOLSTHEIM, pos: [netchDoor[0], netchDoor[1], 0], cameIn: rec });
   yes('Solstheim, which has places of its own, is unchanged by the door they came in by (' + a.cell + ')', a.cell === 'DLC2RRTheRetchingNetch' && a.via === 'own-world');
+}
+// data.json is written by hand, so the build names a hold it says has nowhere
+// to wake while the load order has a hall of the dead or temple in it (#10246).
+{
+  const W = require('../../scripts/dev/Build-WakeTable.js');
+  const t = {
+    cells: { hall: { edid: 'FalkreathHouseofArkay' }, inn: { edid: 'DeadMansDrink' } },
+    doors: {
+      out: { world: '3c:Skyrim.esm', cell: '', to: 'in' }, in: { world: '', cell: 'hall', to: 'out' },
+      outInn: { world: '3c:Skyrim.esm', cell: '', to: 'inInn' }, inInn: { world: '', cell: 'inn', to: 'outInn' }
+    }
+  };
+  const kinds = { hall: 'temple', inn: 'inn' }, holds = { hall: 'FalkreathHoldLocation', inn: 'FalkreathHoldLocation' };
+  const says = function (to) { return W.missedHolds(t, new Set(['3c:Skyrim.esm']), kinds, { FalkreathHoldLocation: to }, holds); };
+  yes('a hold data.json gives nowhere to wake, with a temple in the load order, is named (' + says(null).join() + ')',
+    says(null).length === 1 && /FalkreathHouseofArkay/.test(says(null)[0]));
+  yes('and not once data.json has a place for it', says('falkreath').length === 0);
 }
 // The press and the death are wired to it.
 const store = {};
@@ -269,10 +295,15 @@ yes('the property is made, and both death paths hand the record to resolveArriva
 
 // Tamriel's coordinates, as before.
 a = resolve({ desc: '3c:Skyrim.esm', pos: [22000, -4000, 0] });
-yes('a death outside Whiterun wakes in Whiterun\'s temple, by the nearest capital (' + a.destination + ', ' + a.via + ')',
-  a.destination === 'whiterun' && a.slot === 'temple' && a.via === 'nearest-capital');
+yes('a death outside Whiterun wakes in Whiterun\'s temple, by whose ground it is (' + a.destination + ', ' + a.via + ')',
+  a.destination === 'whiterun' && a.slot === 'temple' && a.via === 'location');
+// Where the game's own ground is another hold's than the nearest capital's (#10246).
+for (const [town, x, y, hold, temple] of [['Rorikstead', -20, 1, 'WhiterunHoldLocation', 'whiterun'], ['Ivarstead', 18, -17, 'RiftHoldLocation', 'riften']]) {
+  a = resolve({ desc: '3c:Skyrim.esm', pos: [x * 4096 + 2048, y * 4096 + 2048, 0] });
+  yes('a death in ' + town + ' wakes in its own hold\'s temple (' + a.hold + ', ' + a.destination + ')', a.hold === hold && a.destination === temple && a.via === 'location');
+}
 a = resolve({ desc: '16bb4:Skyrim.esm', pos: [176000, -97000, 11000] });
-yes('a death inside Riften\'s walls wakes in the Temple of Mara (' + a.destination + ')', a.destination === 'riften' && a.via === 'nearest-capital');
+yes('a death inside Riften\'s walls wakes in the Temple of Mara (' + a.destination + ')', a.destination === 'riften' && a.via === 'location');
 a = resolve({ desc: '1cdd3:Skyrim.esm', pos: [-12404, 44258, 1711] });
 yes('a death in LabyrinthianWorld, laid out in Tamriel\'s coordinates, is still the hold it stands in (' + a.hold + ', ' + a.reason + ')',
   a.hold === 'HjaalmarchHoldLocation' && a.reason === 'borrowed');

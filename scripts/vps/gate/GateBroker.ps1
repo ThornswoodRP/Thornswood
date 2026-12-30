@@ -55,39 +55,37 @@
   asked from the cloud while the deploy agent's content build ran (about
   six minutes after each merge to main) was refused, not run after it.
 
-  A TRIAL STEPS BEHIND A RELEASE'S BUILD (#10053). Build-Content -Stations
-  measures the crafting stations for a pull request, takes about 20 minutes,
-  and no release waits for it. When its turn comes while a release waits for
-  its content build (main's, or a hotfix's), it steps behind that build, is
-  told so, and has the next turn once that build's has ended. It is held to
-  the same question again then, so a newer ask goes before it too. What a
-  release waits for is read in two places: the callers in line here, and,
-  because the deploy agent brings its asks here one at a time, the newest
-  Deployments to Content on GitHub that have no status yet. When GitHub does
-  not say, the trial is refused with that reason: whether it would hold up a
-  release is then not known.
-  WHY. On 22 Dec 2026 a trial came 11 seconds after main asked for its build,
-  while a queued merge's build ran. The agent could bring main's ask here only
-  a minute after that build ended, behind the trial, so the release waited 18
-  minutes for a measurement.
-  A MERGE GROUP WAITS TOO, AND A RUNNING TRIAL GIVES WAY (#9130). A merge
-  group's checks wait for the box's build of that merge (#6879), so the build
-  of a merge the queue holds now goes before a trial as a release's does: its
-  ask on GitHub, while its commit heads a branch of the merge queue, and its
-  caller in line here. A trial that runs when a release's build, or such a
-  merge's, comes into line here is ended with everything it started, told
-  why, and has the next turn once that build has ended; it starts again from
-  the beginning, since it keeps nothing until its end. The line is looked at
-  every five seconds while it runs.
-  WHY. On 23 Dec 2026 a trial took the lane at 12:15 PM Mountain and held it
-  for 45 minutes. Four queued merges' builds waited behind it, a merge group
-  waited 50 minutes for its build and was dropped from the queue, and the
-  build at the head of that line was refused three seconds after its turn
-  came, its group having left the queue meanwhile.
+  A TRIAL LETS WHAT WAITS GO FIRST, THEN RUNS TO ITS END (#10833).
+  Build-Content -Stations measures the crafting stations for a pull request
+  and takes about 20 minutes; Build-Content -Limited builds main a second
+  time to compare the two accounts (#7624). Either is a trial. When a
+  trial's turn first comes, it looks at what waits: the content builds a
+  release waits for (main's, or a hotfix's) and the builds of the merges the
+  queue holds now (#9130), both those in line here and the asks on GitHub
+  the deploy agent has yet to bring. It lets every one of those go first,
+  is told so, and has the next turn once they have all ended. Then it runs
+  to its end. Builds asked after its first turn wait behind it, about 20
+  minutes at most; a trial that runs is never ended for one. What waited is
+  remembered as it was then: each caller in line, and each ask by its
+  Deployment's id. An ask has ended when GitHub says success, failure, error
+  or inactive; one the agent has taken (in_progress) still waits while a
+  caller for its build is in line here. The agent can answer an ask without
+  a turn here (one it refuses unbuilt, or one a newer ask stands for), so a
+  trial that waits is looked at again each minute the line is empty, as
+  well as after each such build's turn. When GitHub does not say, the trial
+  is refused with that reason: what waits is then not known.
+  WHY. Until 28 Dec 2026 a trial gave way to every such build, a newer ask
+  included, at each turn and while it ran (#10053 on 22 Dec, so a release
+  never waited for a measurement, and #9130 on 23 Dec). On a day of merges
+  a newer ask always came, so a trial was never sure of a turn: on 28 Dec
+  one asked at 4:43 PM Mountain had not started at 5:17 PM, while two
+  main builds and a string of merge groups' asks went before it, and the
+  next Dev release waited for its result. Patrick picked this rule on the
+  report page that day (q-10833-measurement-turn: A).
   WHAT IS LEFT. The agent says in_progress on GitHub a moment before it
-  connects here. A trial whose turn comes inside that moment sees an ask that
-  is taken and no caller for it, as it does while a finished build is put up,
-  and runs; once the agent's caller is in line, it gives way as above.
+  connects here. A trial looked at inside that moment finds the ask taken
+  and no caller for it, as it does while a finished build is put up, and
+  runs.
 
   TWO LANES (#6231). Beside that pipe the read lane listens on \\.\pipe\thornswood-gate-read, in a
   runspace of this same process, with a checkout of its own,
@@ -276,8 +274,7 @@ function Stop-Child($Process) {
 # One program to its end, its output sent line by line as it comes and its
 # errors after it. Returns its exit code; -1 when it outlived $Minutes and
 # was ended with everything it started.
-function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Minutes, [scriptblock]$Yield = $null) {
-    $script:Yielded = ''
+function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Minutes) {
     $si = New-Object Diagnostics.ProcessStartInfo
     $si.FileName = $File
     $si.Arguments = Join-ThornswoodGateArgs $Words
@@ -302,26 +299,12 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
     # The clock is read on every pass, a line or no line: a verb that prints
     # at least once a second never left the read without a line, so it was
     # never stopped and held the pipe for as long as it ran (#4868).
-    $looked = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
         if ((Get-Date) -gt $until) {
             Send ('| the gate ended it: it ran past its ' + $Minutes + ' minutes')
             Stop-Child $p
             Log ('STEP ' + (Get-ThornswoodGateStepName $File $Words) + ' ended -1, past its ' + $Minutes + ' minutes, after ' + $clock.ElapsedMilliseconds + ' ms')
             return -1
-        }
-        # A trial gives the lane to a build a release or a merge group waits
-        # for (#9130), looked for every five seconds.
-        if ($Yield -and $looked.Elapsed.TotalSeconds -ge 5) {
-            $looked.Restart()
-            $to = & $Yield
-            if ($to) {
-                Send ('| the gate ended it: ' + $to + ' goes first')
-                Stop-Child $p
-                Log ('STEP ' + (Get-ThornswoodGateStepName $File $Words) + ' ended -2, for ' + $to + ', after ' + $clock.ElapsedMilliseconds + ' ms')
-                $script:Yielded = $to
-                return -2
-            }
         }
         if ($next.Wait(1000)) {
             if ($null -eq $next.Result) { break }
@@ -455,59 +438,52 @@ function Get-QueueHeads {
     return @(Get-ThornswoodGateQueueHeads (Invoke-RestMethod @GateAsk -Uri ((Get-GateApi) + '/git/matching-refs/heads/gh-readonly-queue/main/')))
 }
 
-# What a caller in line here asks for that goes before a trial, in words, or
-# '' when none does: a release's content build, or the build of a merge the
-# queue holds, $Heads (#9130). A queued merge's build whose group has left
-# the queue is refused unbuilt, so it holds nothing up.
-function Get-LineBuildWait([string[]]$Heads) {
-    foreach ($t in $Shared.Line.ToArray()) {
-        if ($t.Read.Status -ne 'RanToCompletion') { continue }
-        $line = Read-RequestLine $t.Read.Result
-        $part = Get-ThornswoodGateContentPart $line
-        if ($part -ceq 'release') { return 'the content build a release waits for, which is in line here' }
-        if ($part -ceq 'queued' -and $Heads -ccontains (Get-ThornswoodGateQueuedCommit $line)) { return 'the content build of a merge the merge queue holds, which is in line here' }
-    }
-    return ''
-}
-
-# What goes before a trial, in words, or '' when nothing does (A TRIAL STEPS
-# BEHIND above): a content build a release or a merge group waits for.
-# GitHub is asked before the line is read, so an ask the agent takes between
-# the two is seen in line. Throws when GitHub does not answer.
-function Get-ReleaseWait {
+# What waits before a trial now (A TRIAL LETS WHAT WAITS GO FIRST above): the
+# asks on GitHub a release or a merge group waits for that the deploy agent
+# has yet to bring here, each by its Deployment's id, and the callers in line
+# for such builds. Each is said in words. GitHub is asked before the line is
+# read, so an ask the agent takes between the two is seen in line. Throws
+# when GitHub does not answer.
+function Get-TrialWaits {
     $api = Get-GateApi
     $heads = Get-QueueHeads
     $asks = Invoke-RestMethod @GateAsk -Uri ($api + '/deployments?environment=Content&per_page=100')
+    $waits = New-Object 'Collections.Generic.List[object]'
     foreach ($d in @(Get-ThornswoodGateReleaseAsks $asks $heads)) {
         $said = Invoke-RestMethod @GateAsk -Uri ($api + '/deployments/' + [long]$d.id + '/statuses?per_page=1')
         if (-not @($said | Where-Object { $_.state }).Count) {
-            $p = $d.payload
-            if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { $p = $null } }
-            $what = if ($p -and $p.queued) { 'the content build of a merge the merge queue holds' } else { 'the content build a release asked for' }
-            return ($what + ' (Deployment ' + [long]$d.id + '), which the deploy agent has yet to bring here')
+            $key = Get-ThornswoodGateBuildKey $d
+            $what = if ($key -like 'q:*') { 'the content build of a merge the merge queue holds' } else { 'the content build a release asked for' }
+            $waits.Add([pscustomobject]@{ Ask = [long]$d.id; Key = $key; Caller = $null; What = ($what + ' (Deployment ' + [long]$d.id + '), which the deploy agent has yet to bring here') })
         }
     }
-    return (Get-LineBuildWait $heads)
-}
-
-# While a trial runs: what in line goes before it, or ''. The queue's heads
-# are read from GitHub at most every 30 seconds, and only while a queued
-# merge's build is in line; when GitHub does not answer, that build goes
-# first, since a merge group may be waiting for it.
-function Get-YieldTo {
-    $queuedInLine = $false
     foreach ($t in $Shared.Line.ToArray()) {
         if ($t.Read.Status -ne 'RanToCompletion') { continue }
-        $part = Get-ThornswoodGateContentPart (Read-RequestLine $t.Read.Result)
-        if ($part -ceq 'release') { return 'the content build a release waits for, which is in line here' }
-        if ($part -ceq 'queued') { $queuedInLine = $true }
+        $line = Read-RequestLine $t.Read.Result
+        if (-not (Test-ThornswoodGateGoesBeforeTrial $line $heads)) { continue }
+        $what = if ((Get-ThornswoodGateContentPart $line) -ceq 'release') { 'the content build a release waits for, which is in line here' } else { 'the content build of a merge the merge queue holds, which is in line here' }
+        $waits.Add([pscustomobject]@{ Ask = 0; Key = (Get-ThornswoodGateLineKey $line); Caller = $t; What = $what })
     }
-    if (-not $queuedInLine) { return '' }
-    if (-not $script:HeadsAt -or ((Get-Date) - $script:HeadsAt).TotalSeconds -ge 30) {
-        try { $script:Heads = @(Get-QueueHeads) } catch { return ('the content build of a merge the merge queue may hold, which is in line here (GitHub did not say which merges it holds: ' + $_.Exception.Message + ')') }
-        $script:HeadsAt = Get-Date
+    return $waits.ToArray()
+}
+
+# Of what a trial let go first, the first that still waits, in words, or ''
+# when all of it has ended. A caller waits while it is in line; an ask while
+# GitHub says it has not ended and the agent has not taken it, or has taken
+# it and its caller is in line. Throws when GitHub does not answer.
+function Get-StillWaiting($LetFirst) {
+    $inLine = @($Shared.Line.ToArray() | Where-Object { $_.Read.Status -eq 'RanToCompletion' })
+    foreach ($w in @($LetFirst)) {
+        if ($w.Caller) {
+            foreach ($t in $inLine) { if ([object]::ReferenceEquals($t, $w.Caller)) { return $w.What } }
+            continue
+        }
+        $said = @(Invoke-RestMethod @GateAsk -Uri ((Get-GateApi) + '/deployments/' + $w.Ask + '/statuses?per_page=1'))
+        if (Test-ThornswoodGateAskEnded $said) { continue }
+        if (-not @($said | Where-Object { $_.state }).Count) { return $w.What }
+        foreach ($t in $inLine) { if ((Get-ThornswoodGateLineKey (Read-RequestLine $t.Read.Result)) -ceq $w.Key) { return ($w.What -replace ', which the deploy agent has yet to bring here$', ', which is in line here now') } }
     }
-    return (Get-LineBuildWait $script:Heads)
+    return ''
 }
 
 # The line a caller's request holds, or $null when it is not one LINE.
@@ -558,7 +534,7 @@ function Invoke-Request($Turn) {
         # finds it busy knows what for and since when (#6231).
         $holds = [string]$Shared.Holds
         $inLine = $Shared.Line.Count
-        Send ('| GATE RUNS ' + $(if ($holds) { $holds } else { 'nothing that changes the box now' }) + $(if ($inLine) { ', and ' + $inLine + ' more wait their turn' } else { '' }) + $(if ($Shared.Behind) { ', and ' + $Shared.Behind + ' behind a release''s content build' } else { '' }))
+        Send ('| GATE RUNS ' + $(if ($holds) { $holds } else { 'nothing that changes the box now' }) + $(if ($inLine) { ', and ' + $inLine + ' more wait their turn' } else { '' }) + $(if ($Shared.Behind) { ', and ' + $Shared.Behind + ' behind the builds that waited before it' } else { '' }))
         Send '@END 0'
         Log ('PING' + $LaneTag)
         return
@@ -616,16 +592,30 @@ function Invoke-Request($Turn) {
         Send ('| main at ' + $commit + ', the named commit')
     }
 
-    # A trial steps behind the content build a release waits for (#10053).
+    # A trial lets what waits go first, then runs to its end (#10833).
     if ($Lane -eq 'change' -and (Get-ThornswoodGateContentPart $line) -ceq 'trial') {
-        try { $before = Get-ReleaseWait }
-        catch { Send ('@REFUSED GitHub did not say whether a release waits for its content build, which goes before this measurement: ' + $_.Exception.Message + ' Nothing was run.'); Send '@END 66'; Log ('END ' + $id + ' 66 GitHub did not say what a release waits for: ' + $_.Exception.Message); return }
-        if ($before) {
-            Send ('| steps behind ' + $before + '; it has the next turn once that build has ended')
-            Log ('BEHIND ' + $id + ' steps behind ' + $before)
-            $Turn.Behind = $true
-            return
+        try {
+            if ($null -eq $Turn.LetFirst) {
+                $waits = @(Get-TrialWaits)
+                $Turn.LetFirst = $waits
+                if ($waits.Count) {
+                    Send ('| steps behind ' + $waits[0].What + $(if ($waits.Count -gt 1) { ', and ' + ($waits.Count - 1) + ' more build(s) that waited before it' } else { '' }) + '; it lets the builds that waited go first, then runs to its end, and builds asked after this wait behind it')
+                    Log ('BEHIND ' + $id + ' lets ' + $waits.Count + ' go first: ' + (($waits | ForEach-Object { $_.What }) -join '; '))
+                    $Turn.Behind = $true
+                    return
+                }
+            } else {
+                $still = Get-StillWaiting $Turn.LetFirst
+                if ($still) {
+                    Send ('| still steps behind ' + $still + ', which waited before it')
+                    Log ('BEHIND ' + $id + ' still lets go first: ' + $still)
+                    $Turn.Behind = $true
+                    return
+                }
+                Send '| the builds that waited before it have ended; it runs now, to its end'
+            }
         }
+        catch { Send ('@REFUSED GitHub did not say whether a release waits for its content build, which goes before this measurement: ' + $_.Exception.Message + ' Nothing was run.'); Send '@END 66'; Log ('END ' + $id + ' 66 GitHub did not say what a release waits for: ' + $_.Exception.Message); return }
     }
 
     $script = Join-Path $Repo ($req.Script.Replace('/', '\'))
@@ -637,14 +627,7 @@ function Invoke-Request($Turn) {
         New-Item -ItemType Directory -Path $outDir -Force | Out-Null
         $words += @($req.Out, $outDir)
     }
-    $yield = if ($Lane -eq 'change' -and (Get-ThornswoodGateContentPart $line) -ceq 'trial') { { Get-YieldTo } } else { $null }
-    $code = Invoke-Child ([string]$Cfg.pwsh) $words $Repo $req.Minutes $yield
-    if ($code -eq -2) {
-        Send ('| steps behind ' + $script:Yielded + '; it has the next turn once that build has ended, and starts again from the beginning')
-        Log ('BEHIND ' + $id + ' ended for ' + $script:Yielded)
-        $Turn.Behind = $true
-        return
-    }
+    $code = Invoke-Child ([string]$Cfg.pwsh) $words $Repo $req.Minutes
     if ($outDir) {
         $all = @(Get-ChildItem -LiteralPath $outDir -Recurse -File)
         $size = ($all | Measure-Object -Property Length -Sum).Sum
@@ -705,7 +688,7 @@ if ($Lane -eq 'accept' -or $Lane -eq 'readaccept') {
             # Its request is read as it comes, so the change lane knows what
             # those still in line ask for (#10053).
             $read = (New-Object IO.StreamReader($came, $Utf8, $false, 4096, $true)).ReadLineAsync()
-            $InLine.Add([pscustomobject]@{ Pipe = $came; Waited = $busy; Read = $read; Behind = $false })
+            $InLine.Add([pscustomobject]@{ Pipe = $came; Waited = $busy; Read = $read; Behind = $false; LetFirst = $null })
             $came = $null
         }
     }
@@ -792,15 +775,26 @@ $readAcceptLane.Runspace = $readAcceptSpace
 $readAcceptRun = $readAcceptLane.BeginInvoke()
 function Why-Ended($lane) { ((@($lane.Streams.Error | ForEach-Object { $_.ToString() }) -join ' ') + ' ' + $(if ($lane.InvocationStateInfo.Reason) { $lane.InvocationStateInfo.Reason.Message })).Trim() }
 $exit = 0
-# The trials that stepped behind a release's content build, in the order they
-# came (A TRIAL STEPS BEHIND above). Each is Behind until such a build's turn
-# has ended, however it ended, and then goes before the line.
+# The trials that let what waited go first, in the order they came (A TRIAL
+# LETS WHAT WAITS GO FIRST above). Each is Behind until a build's turn that
+# may be one of those has ended, however it ended, or the line has been empty
+# for a minute, and then goes before the line to be looked at again.
 $Trials = New-Object 'Collections.Generic.List[object]'
 while ($true) {
     # The next caller in line, as it came.
     $turn = $Trials | Where-Object { -not $_.Behind } | Select-Object -First 1
     if ($turn) { [void](Step-Owed 1) }
+    $idle = [Diagnostics.Stopwatch]::StartNew()
     while (-not $turn -and -not $Shared.Line.TryTake([ref]$turn, 1000)) {
+        # An ask a trial let go first can be answered with no turn here
+        # (refused unbuilt, or stood for by a newer ask), so a trial that
+        # waits is looked at again each minute nothing comes.
+        if ($Trials.Count -and $idle.Elapsed.TotalSeconds -ge 60) {
+            $turn = $Trials[0]
+            $turn.Behind = $false
+            [void](Step-Owed 1)
+            break
+        }
         # A lane that takes no callers leaves every caller at Gate.ps1's
         # connect, so the broker ends and its task starts it again. Every
         # line comes to the read lane's pipe first, so the same holds for

@@ -30,6 +30,9 @@ to List-CellRefs.py that came with it:
       every Havok block carries its first bytes in hex;
   M9  each animation a model carries is listed (#9928): its name, its length,
       the events it sends, and where each node it moves starts and ends;
+  M10 a bounding box a model carries as extra data (BSBound, the BBX of a
+      creature's skeleton.nif) gives its name, centre and half sizes
+      (#10574);
   C1  a reference a later plugin deletes bare (no NAME, no DATA) keeps the
       base and place the plugin before gave it, says which plugin placed
       it, and so is still listed as deleted when in reach.
@@ -166,6 +169,18 @@ def stair_nif():
     return nif.bytes()
 
 
+def skeleton_nif():
+    """A creature's skeleton: a root node carrying a BSBound named BBX,
+    centred 60 units up, 30 by 40 by 60 units to each side."""
+    nif = FX.Nif()
+    root = nif.add('NiNode')
+    box = nif.add('BSBound')
+    nif.blocks[root] = ['NiNode', nif.av('NPC Root', 0, (0.0, 0.0, 0.0), IDENT, 1.0, extra=(box,)) +
+                        struct.pack('<II', 0, 0)]
+    nif.blocks[box] = ['BSBound', struct.pack('<i3f3f', nif.string('BBX'), 0.0, 0.0, 60.0, 30.0, 40.0, 60.0)]
+    return nif.bytes()
+
+
 def run(data, models):
     p = subprocess.run([sys.executable, LISTER, '--data', data, '--models', models],
                        capture_output=True, text=True, timeout=60, cwd=ROOT)
@@ -184,15 +199,15 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     os.makedirs(data)
     # Skyrim's own archive and a later plugin's both hold the model.
     FX.archive(os.path.join(data, 'Skyrim - Meshes0.bsa'), [(FOLDER, 'forge01.nif', forge_nif('Vanilla'))])
-    FX.archive(os.path.join(data, 'JKs Skyrim.bsa'), [(FOLDER, 'forge01.nif', forge_nif('Later'))], compressed=True)
+    FX.archive(os.path.join(data, 'Embers XD.bsa'), [(FOLDER, 'forge01.nif', forge_nif('Later'))], compressed=True)
 
     code, rows, out = run(data, MODEL)
     head = rows[0] if rows else {}
     byname = {r.get('name'): r for r in rows if 'name' in r}
     yes('M3 the later plugin\'s archive is the copy read (%s)' % head.get('read'),
-        head.get('read') == 'JKs Skyrim.bsa' and 'Later' in byname)
+        head.get('read') == 'Embers XD.bsa' and 'Later' in byname)
     yes('M3 both archives are named as holders, Skyrim\'s first (%s)' % head.get('foundIn'),
-        head.get('foundIn') == ['Skyrim - Meshes0.bsa', 'JKs Skyrim.bsa'])
+        head.get('foundIn') == ['Skyrim - Meshes0.bsa', 'Embers XD.bsa'])
     yes('the run exits 0 when the model is read (%d)' % code, code == 0)
 
     fire, embers = byname.get('ForgeFire', {}), byname.get('Embers', {})
@@ -281,6 +296,16 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('M8 every Havok block carries its first bytes in hex',
         all(r.get('hex') for r in (coll, body, box)) and coll.get('hex', '').startswith(struct.pack('<i', 1).hex()))
     yes('M8 the run exits 0 (%d)' % code, code == 0)
+
+    creatures = os.path.join(data, 'meshes', 'Actors', 'Fixture', 'Character Assets')
+    os.makedirs(creatures)
+    with open(os.path.join(creatures, 'skeleton.nif'), 'wb') as f:
+        f.write(skeleton_nif())
+    code, rows, out = run(data, 'Actors\\Fixture\\Character Assets\\skeleton.nif')
+    bound = next((r for r in rows if r.get('type') == 'BSBound'), {})
+    yes('M10 a BSBound gives its name, centre and half sizes (%s %s %s)' % (bound.get('name'), bound.get('center'), bound.get('halfExtents')),
+        code == 0 and bound.get('name') == 'BBX' and bound.get('center') == [0.0, 0.0, 60.0] and
+        bound.get('halfExtents') == [30.0, 40.0, 60.0])
 
     for bad, what in (('..\\..\\Thornswood-Last.esp', 'a path out of meshes'),
                       ('Architecture\\..\\Forge01.nif', 'a path with ..'),

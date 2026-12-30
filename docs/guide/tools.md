@@ -223,7 +223,7 @@ pwsh scripts/vps/Box-Run.ps1 -Line 'Check-Site'
 pwsh scripts/vps/Box-Run.ps1 -Line 'Get-Logs -Lines 300'
 ```
 
-`Check-Site` says whether the website answers. `Get-Logs` brings the tail of the site, bot, game server, and voice logs back to your machine and prints the folder. `-Lines 40000` pulls more. Older rolled copies come only from the last 2 days unless `-Days 5` says otherwise (`-Days 0` is all of them), and `-Match Loading,chargen` keeps only the lines holding either word. In a gate line, use `-Match "ready, on:"` for one phrase including its comma. Directly in PowerShell, add `-LiteralMatch` for that phrase. A filtered pull shows up to 8 KiB of matches in the private receipt. The files hold the full result. This keeps a pull from a cloud thread fits under what the gate sends back. `Get-Logs -Deployment 8767913085` brings one Deployment's log and nothing else, whole: it is how a failed content build is read, and the build's status on GitHub ends with that line (the number is the Deployment's).
+`Check-Site` says whether the website answers. `Get-Logs` brings the tail of the site, bot, game server, and voice logs back to your machine and prints the folder. `-Lines 40000` pulls more. Older rolled copies come only from the last 2 days unless `-Days 5` says otherwise (`-Days 0` is all of them), and `-Match "Loading character,chargen"` keeps only the lines holding any word of that list, quoted or not. `-Phrase "ready, on:"` keeps the lines holding that one phrase, its comma included. When no line matches, the pull says what it looked for. A filtered pull shows up to 8 KiB of matches in the private receipt. The files hold the full result. This keeps a pull from a cloud thread fits under what the gate sends back. `Get-Logs -Deployment 8767913085` brings one Deployment's log and nothing else, whole: it is how a failed content build is read, and the build's status on GitHub ends with that line (the number is the Deployment's).
 
 The machines that hold a key from before 31 Oct keep it; `docs\BOX-ACCESS.md` in the private ops repo has those, and the secrets table below says how one is changed.
 
@@ -311,14 +311,14 @@ Nothing to run: the merge's Release carries the bot's code and the join card art
 pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Release -Environment discord -Tag <tag>'
 ```
 
-The bot's avatar is uploaded by hand in the Discord developer portal. No script sends that file. The token and the door key are in [P. Secrets, by name and place, never by value](secrets.md).
+The bot's avatar and the server's icon, banner and invite background go up with `scripts\deploy\Apply-Discord.ps1 -OnBox -Pictures`. The token and the door key are in [P. Secrets, by name and place, never by value](secrets.md).
 
 ### Learn more about Bot
 
 - discord.py, the library the bot uses: https://discordpy.readthedocs.io/en/stable/
 - The library's repository: https://github.com/Rapptz/discord.py
 - Discord's developer docs: https://discord.com/developers/docs/intro
-- The developer portal, where the bot token and the avatar are set: https://discord.com/developers/applications
+- The developer portal, where the bot token is set: https://discord.com/developers/applications
 
 ## J. Node
 

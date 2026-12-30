@@ -390,8 +390,8 @@ namespace Thornswood
             switch (r.At(port))
             {
                 case Where.Answers: return (r.Ping >= 0 ? r.Ping : r.TcpFor(port)) + " ms";
-                case Where.NoName: return "name not found";
-                default: return "no reply";
+                case Where.NoName: return "Name not found";
+                default: return "No reply";
             }
         }
 

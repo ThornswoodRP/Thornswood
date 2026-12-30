@@ -140,9 +140,23 @@ class Eligibility(unittest.TestCase):
         self.assertIn('302:Skyrim.esm', out)
         self.assertEqual(self.tables['BUILDING_NAME']['300:Skyrim.esm'], 'Room 300')
 
-    def test_new_ambiguous_routes_never_shut_someone_in(self):
-        for fid in ('101', '102', '103', '201', '202', '601'):
-            self.assertIn(fid + ':Skyrim.esm', self.tables['WAY_OUT'])
+    def test_a_gate_locks_and_a_door_inside_a_room_does_not(self):
+        # Every leaf here stands in one world, so none of a gate's is inside.
+        for fid in ('101', '102', '103', '201', '202'):
+            self.assertNotIn(fid + ':Skyrim.esm', self.tables['WAY_OUT'])
+        self.assertIn('601:Skyrim.esm', self.tables['WAY_OUT'])
+
+    def test_the_leaf_inside_a_city_is_a_way_out(self):
+        spec = importlib.util.spec_from_file_location('claim_site_sides', ROOT / 'scripts/dev/claim_sites.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        cells = {'1:Skyrim.esm': {'world': '3c:Skyrim.esm'}, '2:Skyrim.esm': {'world': '1691d:Skyrim.esm'}}
+        placed = {'a:Skyrim.esm': {'cell': '1:Skyrim.esm', 'to': 'b:Skyrim.esm'},
+                  'b:Skyrim.esm': {'cell': '2:Skyrim.esm', 'to': 'a:Skyrim.esm'},
+                  'c:Skyrim.esm': {'cell': '2:Skyrim.esm'}}
+        by_door, _, way_out = module.expand(cells, placed, {}, {}, {}, {}, {})[:3]
+        self.assertEqual(by_door, {'a:Skyrim.esm': 'a:Skyrim.esm', 'b:Skyrim.esm': 'a:Skyrim.esm', 'c:Skyrim.esm': 'c:Skyrim.esm'})
+        self.assertEqual(way_out, {'b:Skyrim.esm': 1})
 
     def test_exact_hall_excluded_without_excluding_same_door_base(self):
         self.assertNotIn('401:Skyrim.esm', self.mapped())
@@ -196,7 +210,7 @@ class Eligibility(unittest.TestCase):
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         counts = json.loads(result.stdout)
-        self.assertEqual(counts, {'claims': 4, 'refusedHijacks': 4, 'passableLeaves': 6, 'embassyRestart': True})
+        self.assertEqual(counts, {'claims': 4, 'refusedHijacks': 4, 'lockedGates': 3, 'passableRooms': 1, 'embassyRestart': True})
 
 
 if __name__ == '__main__':

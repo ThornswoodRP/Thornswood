@@ -100,12 +100,6 @@ Yes 'an enum value outside its list is refused' ((Words 'Deploy-DevGamemode -Npc
 # nothing else, never the folder it reads.
 Yes 'Read-LauncherStarts takes -Days, a number, and nothing else' ((Words 'Read-LauncherStarts -Days 7') -eq '-Days|7' -and (Words 'Read-LauncherStarts') -eq '' -and
     (Words 'Read-LauncherStarts -Days week') -eq 'REFUSED' -and (Words 'Read-LauncherStarts -Folder x') -eq 'REFUSED')
-# Where the cursor came up (#6200): the same, a number of days and nothing else.
-Yes 'Read-CursorLines takes -Days, a number, and nothing else' ((Words 'Read-CursorLines -Days 7') -eq '-Days|7' -and (Words 'Read-CursorLines') -eq '' -and
-    (Words 'Read-CursorLines -Days week') -eq 'REFUSED' -and (Words 'Read-CursorLines -Folder x') -eq 'REFUSED')
-# What the game wrote about mining (#4549): the same.
-Yes 'Read-MiningLines takes -Days, a number, and nothing else' ((Words 'Read-MiningLines -Days 7') -eq '-Days|7' -and (Words 'Read-MiningLines') -eq '' -and
-    (Words 'Read-MiningLines -Days week') -eq 'REFUSED' -and (Words 'Read-MiningLines -Folder x') -eq 'REFUSED')
 # The read-only listers of Skyrim's own data (#5736): a lister by its short
 # name and a server, never a path or a script of the caller's.
 Yes 'List-GameData takes a named lister and a server, and nothing else' ((Words 'List-GameData -Lister KillMoveIdles') -eq '-Lister|KillMoveIdles' -and
@@ -134,6 +128,19 @@ Yes 'Install-Bridge takes -Status, -Record and -Wait, never -Remove or a site' (
 Yes 'Setup-Domain takes -TaskOnly and -SkipDnsCheck, never a domain, an address or another Caddy' ((Words 'Setup-Domain -TaskOnly') -eq '-TaskOnly' -and
     (Words 'Setup-Domain -Domain x.net') -eq 'REFUSED' -and (Words 'Setup-Domain -Email a') -eq 'REFUSED' -and (Words 'Setup-Domain -CaddyVersion 1') -eq 'REFUSED' -and (Words 'Setup-Domain -AsSystem') -eq 'REFUSED')
 Yes 'Read-Availability reads the box''s own alerts.jsonl over -Days, never a path' ((Words 'Read-Availability -Days 28') -eq '-NoPause|-Days|28' -and (Words 'Read-Availability -Path x') -eq 'REFUSED')
+# The watchdog's log further back than its report's 25 lines (#3217). A verb
+# of its own on Watch-Services.ps1, because that script takes -Lines together
+# with -Install, -Remove and -SetWebhook, and this one can name none of them.
+Yes 'Read-WatchLog takes -Lines, 1 to 20000, and nothing else' ((Words 'Read-WatchLog -Lines 18000') -eq '-NoPause|-Lines|18000' -and (Words 'Read-WatchLog') -eq '-NoPause' -and
+    (Words 'Read-WatchLog -Lines 1') -eq '-NoPause|-Lines|1' -and (Words 'Read-WatchLog -Lines 9999') -eq '-NoPause|-Lines|9999' -and (Words 'Read-WatchLog -Lines 20000') -eq '-NoPause|-Lines|20000')
+foreach ($bad in '20001', '30000', '100000', '0', '007', 'all', '1e4', '12.5', '-5') { Yes "  -Lines $bad is refused" ((Words "Read-WatchLog -Lines $bad") -eq 'REFUSED') }
+foreach ($change in 'Install', 'Remove', 'SetWebhook') {
+    Yes "  -$change, which changes the box, is refused with -Lines, before or after it, and alone" ((Words "Read-WatchLog -Lines 100 -$change") -eq 'REFUSED' -and
+        (Words "Read-WatchLog -$change -Lines 100") -eq 'REFUSED' -and (Words "Read-WatchLog -$change") -eq 'REFUSED')
+}
+Yes '  it goes to the read lane, and Watch-Services, which installs, takes no -Lines' ((Test-ThornswoodGateRequest -Line 'Read-WatchLog -Lines 100' -Verbs $verbs).Lane -eq 'read' -and
+    $verbs.verbs.'Read-WatchLog'.script -eq 'scripts/vps/Watch-Services.ps1' -and
+    (Words 'Watch-Services -Lines 100') -eq 'REFUSED' -and (Words 'Watch-Services -Install -Lines 100') -eq 'REFUSED')
 Yes 'Send-Backups installs with an IPv4 address only, reads its status, or sends; never another root, folder or user' ((Words 'Send-Backups -Install -VmHost 10.0.0.5') -eq '-NoPause|-Install|-VmHost|10.0.0.5' -and
     (Words 'Send-Backups') -eq '-NoPause' -and (Words 'Send-Backups -Status') -eq '-NoPause|-Status' -and
     (Words 'Send-Backups -Install -VmHost vm.example') -eq 'REFUSED' -and (Words 'Send-Backups -Root x') -eq 'REFUSED' -and
@@ -449,6 +456,9 @@ foreach (`$l in 'Deploy-DevGamemode -Restart -Why "a gamemode update"', 'Install
 # What a content build's line is to a release (#10053).
 $parts = @('Build-Content -Stations', 'Build-Content -Stations -Branch x', 'Build-Content -Server dev -Queued x', 'Build-Content -Server dev', 'Build-Content -Server main -Hotfix x', 'Get-Logs -Dev', '', 'Build-Content "' | ForEach-Object { Get-ThornswoodGateContentPart $_ })
 Yes 'a -Stations line is a trial, a -Queued one a queued merge''s, any other Build-Content a release''s, and nothing else is one' (($parts -join ',') -eq 'trial,trial,queued,release,release,,,')
+# A -Limited measurement counted as a release's own build, so it never gave
+# way: on 29 Nov 2026 one held Dev's content build for 43 minutes (#7624).
+Yes '  a -Limited line is a trial too, and a -Queued one stays a queued merge''s with -Limited beside it' ((@('Build-Content -Limited', 'Build-Content -Server dev -Limited', 'Build-Content -Server main -Limited', 'Build-Content -Limited -Queued x' | ForEach-Object { Get-ThornswoodGateContentPart $_ }) -join ',') -eq 'trial,trial,trial,queued')
 $k = 'a' * 64
 $asksOf = { param([string]$json, [string[]]$heads = @()) (@(Get-ThornswoodGateReleaseAsks ($json | ConvertFrom-Json) $heads) | ForEach-Object { $_.id }) -join ',' }
 Yes 'the asks a release may wait for: the newest for main and the newest hotfix''s, and no queued merge''s while the queue holds none' (
@@ -462,6 +472,19 @@ $headsOf = { param([string]$json) (@(Get-ThornswoodGateQueueHeads ($json | Conve
 Yes 'the queue''s heads are the commits of its branches, and nothing else' ((& $headsOf ('[{"ref":"refs/heads/gh-readonly-queue/main/pr-1-' + $qb + '","object":{"sha":"' + $qa + '"}},{"ref":"refs/heads/main","object":{"sha":"' + $qb + '"}},{"ref":"refs/heads/gh-readonly-queue/main/pr-2-x","object":{"sha":"short"}}]')) -eq $qa -and (& $headsOf '[]') -eq '')
 Yes 'a -Queued line names its commit, and no other line does' ((Get-ThornswoodGateQueuedCommit ('Build-Content -Server dev -Queued ' + $qa)) -eq $qa -and (Get-ThornswoodGateQueuedCommit 'Build-Content -Server dev') -eq '' -and (Get-ThornswoodGateQueuedCommit 'Build-Content -Queued x') -eq '' -and (Get-ThornswoodGateQueuedCommit 'Build-Content "') -eq '')
 Yes '  and an ask the agent would refuse unbuilt is none, nor is no ask at all' ((& $asksOf '[{"id":4,"task":"deploy","payload":{"content":"short","server":"dev"}}]') -eq '' -and (& $asksOf '[]') -eq '')
+# What a trial lets go first, and how the asks it let go are found again (#10833).
+Yes 'a release''s build and a held merge''s go before a trial, and a merge''s whose group left, another trial or another verb do not' (
+    (@('Build-Content -Server dev', 'Build-Content -Server main -Hotfix x', ('Build-Content -Server dev -Queued ' + $qa), ('Build-Content -Server dev -Queued ' + $qb), 'Build-Content -Stations', 'Build-Content -Limited', 'Get-Logs -Dev' | ForEach-Object { Test-ThornswoodGateGoesBeforeTrial $_ @($qa) }) -join ',') -eq 'True,True,True,False,False,False,False')
+$keyOf = { param([string]$json) Get-ThornswoodGateBuildKey ($json | ConvertFrom-Json) }
+Yes 'an ask and the line the agent sends for it name the same build' (
+    (& $keyOf ('{"id":1,"payload":{"content":"' + $k + '","server":"dev","queued":"' + $qa + '"}}')) -eq (Get-ThornswoodGateLineKey ('Build-Content -Server dev -Queued ' + $qa)) -and
+    (& $keyOf ('{"id":2,"payload":{"content":"' + $k + '","server":"dev","hotfix":true,"commit":"' + $qb + '"}}')) -eq (Get-ThornswoodGateLineKey ('Build-Content -Server dev -Hotfix ' + $qb)) -and
+    (& $keyOf ('{"id":3,"payload":"{\"content\":\"' + $k + '\",\"server\":\"main\"}"}')) -eq (Get-ThornswoodGateLineKey 'Build-Content -Server main') -and
+    (Get-ThornswoodGateLineKey 'Build-Content -Server dev') -ne (Get-ThornswoodGateLineKey 'Build-Content -Server main') -and
+    (Get-ThornswoodGateLineKey 'Get-Logs -Dev') -eq '')
+$endedOf = { param([string]$json) Test-ThornswoodGateAskEnded ($json | ConvertFrom-Json) }
+Yes 'an ask has ended once GitHub says success, failure, error or inactive, and not while it has no status or is taken' (
+    (@('[{"state":"success"}]', '[{"state":"failure"}]', '[{"state":"error"}]', '[{"state":"inactive"},{"state":"in_progress"}]', '[]', '[{"state":"in_progress"}]', '[{"state":"queued"}]', '[{"state":"pending"}]' | ForEach-Object { & $endedOf $_ }) -join ',') -eq 'True,True,True,True,False,False,False,False')
 # The lanes (#6231): ping and a verb marked onlyReads read; every other verb
 # changes, and only the boolean true marks one.
 $laneOf = { param($l) (Test-ThornswoodGateRequest -Line $l -Verbs $verbs).Lane }
@@ -482,6 +505,10 @@ foreach ($p in $verbs.verbs.PSObject.Properties) {
     $takes = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
     $isSwitch = @{}
     foreach ($pp in @($ast.ParamBlock.Parameters)) { $isSwitch[$pp.Name.VariablePath.UserPath] = ($pp.StaticType -eq [switch]) }
+    # -WhatIf is not in the param block: [CmdletBinding(SupportsShouldProcess = $true)]
+    # gives the script it as a switch, so a verb may pass it (#5575, Harden-VPS).
+    $should = @($ast.ParamBlock.Attributes | Where-Object { $_.TypeName.Name -eq 'CmdletBinding' } | ForEach-Object { $_.NamedArguments } | Where-Object { $_.ArgumentName -eq 'SupportsShouldProcess' -and ($_.ExpressionOmitted -or $_.Argument.Extent.Text -eq '$true') })
+    if ($should.Count -gt 0) { $takes += 'WhatIf'; $isSwitch['WhatIf'] = $true }
     foreach ($q in @($v.params.PSObject.Properties)) {
         Yes "$($p.Name) -$($q.Name): the script takes it" ($takes -contains $q.Name)
         if ($takes -contains $q.Name) { Yes "$($p.Name) -$($q.Name): a switch in the script is a switch at the gate, and a value a value" ($isSwitch[$q.Name] -eq ($q.Value -eq 'switch')) }

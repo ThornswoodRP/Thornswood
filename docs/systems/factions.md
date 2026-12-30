@@ -11,12 +11,29 @@ traders and cannot be joined.
 The server keeps a group, not any one character. It survives a restart, and
 it is still there when the owner is away.
 
+## Contents
+
+- [Who can see it](#who-can-see-it)
+- [Named factions](#named-factions)
+- [Founding one from a party](#founding-one-from-a-party)
+- [The faction's roles in Discord](#the-factions-roles-in-discord)
+- [Starting one](#starting-one)
+- [Overview](#overview)
+- [Roles](#roles)
+- [The people](#the-people)
+- [The coffer](#the-coffer)
+- [The board](#the-board)
+- [Events](#events)
+- [The price list](#the-price-list)
+- [The chat](#the-chat)
+- [Where this is](#where-this-is)
+
 ## Who can see it
 
 The pages are there for a character in the group, and for whoever may start
 one: an account that holds Business Owner, a faction's Leader role or Dev.
 Nobody else is shown that the group exists (Patrick, 21 Dec 2026). Staff
-have every group on one page, Groups, under Staff.
+have every group on one page, Businesses and Factions, under Staff.
 
 A person sees only the pages their role opens: Overview, People, Roles,
 Prices, Coffer, Board, Events and Chat.
@@ -35,8 +52,9 @@ live in `bot/factions.json`, and each one's place in 4E 205 is in
 one gives that faction's Leader role, which is already there: the
 application does not make a new Discord role. A faction has one leader.
 No GM or staff member (Loremaster, Discord Moderator, or any other staff role) may hold an in-game RP role with faction leadership, such as a Jarl or a faction lead.
-A new faction comes only through that application, as Other, and gets
-its Leader role the same way.
+A big faction that needs a Leader role of its own comes through that
+application, as Other. A smaller one is [founded in the
+game](#founding-one-from-a-party) and has no role in Discord.
 The Daedric Cults are waited for that way (Patrick, 13 December, issue
 8583): their Leader role is Daedric Cults Leader, the name the game's
 Daedric spell list reads, so their members learn that list
@@ -50,6 +68,55 @@ old Leader stays a member until the new one removes them. Staff do not hand
 a faction on; giving the role in Discord is how it moves. While two
 accounts hold the same Leader role, neither owns it, as with a Jarl role
 two accounts hold.
+
+## Founding one from a party
+
+Five or more of a party found a faction of their own, and staff approve it
+(Patrick, 27 Dec 2026, #10471). It costs nothing.
+
+1. The party's leader presses Found a Faction on the Party page. With fewer
+   than five in the party the button is off and says so.
+2. They pick its kind, name it and say what it is for.
+3. Everybody standing with them is asked, and has 45 seconds. Once five have
+   agreed, the leader among them, and stand together, the leader sends it to
+   staff.
+4. A Gamemaster, a Loremaster or the Council approves it or refuses it, on
+   Businesses and Factions under Staff. Nobody answers a request they are
+   part of. A refusal says why. The leader changes the name or what it is for
+   and sends it again at once; another kind needs the five to agree again.
+5. Approved, it is the leader's faction with everybody who agreed in it. It
+   can't be approved once fewer than five of them are free to join, and the
+   staff page says who is not.
+
+The leader is told each answer in the game, or the next time they are in it.
+
+| Kind | What it gives |
+| --- | --- |
+| Bandit Gang | Its people are bandits: they may claim the bandit camps |
+| Daedric Cult | It may claim the places of the Daedric Cults, and its people learn their [spells](magic.md) |
+| Other | Neither |
+
+It works as any other faction does, with these differences:
+
+- It has no role and no channel in Discord, so no Discord Officer either.
+- It is one character's, not an account's. An account leads one at most, and
+  nobody on staff leads one.
+- Hand Over, beside a member on People, offers it to that member, who has 45
+  seconds to accept. Staff can hand it on too.
+- A new name goes to staff first. The old one stays until they approve it.
+- It goes on with fewer than five. It is over once none of its people was in
+  the world for 30 days, or when its owner disbands it. Its name is free
+  again, its places are nobody's from that moment, and the gold stays in the
+  coffer's chest.
+
+### Places
+
+It may hold as many places as it can clear and keep, by the rules on
+[Property](property.md#dungeons-and-camps-that-may-be-claimed). A bandit camp
+nobody holds is a gang's at once. Any other place, and any place somebody
+holds, is its once staff approve. The place is its owner's to lock and to give
+up, everybody in it passes the doors, and it goes with the faction to a new
+owner. People outside read "a bandit gang" where its own people read its name.
 
 ## The faction's roles in Discord
 
@@ -70,7 +137,7 @@ A business has no role in Discord.
 
 ## Starting one
 
-New group is a page under Office. Business Owner may start one business,
+New group is the last page under Office. Business Owner may start one business,
 and name it. A second is refused. It is the account's, so another character
 on the same account does not get a second, and any character on that account
 opens it as its owner. A Dev may start one business without holding
@@ -157,7 +224,9 @@ Invite somebody near you lists the people standing by, and asks the one you
 pick. The offer stands for 45 seconds and can be taken back. It comes up on
 their screen as a prompt, which names the group, with Accept and Refuse. Until they
 accept, they are not told anything else about it. When anybody may ask,
-every member can bring somebody in.
+every member can bring somebody in. The answer to an invite, the Asked
+list and a refusal name somebody you know and call anybody else Stranger,
+as the buttons do ([#10882](https://github.com/ThornswoodRP/Thornswood/issues/10882)).
 
 Leave is on your own row. The owner does not leave; they disband.
 
@@ -242,7 +311,8 @@ everybody.
 ## Where this is
 
 All of it is in the server, and every step is a button on the pages. The
-group itself is the books block (`game/gamemode/groups.ts`), kept in
+group itself is the books block (`game/gamemode/groups.ts`, with `game/gamemode/founding.ts` for one a
+party founded and what waits for staff), kept in
 `private\books.json` with what Discord was last told of each faction. The
 coffer, the board and the pages every kind of group shares are the office
 block (`game/gamemode/office.ts`), kept in `private\office.json`; a coffer's

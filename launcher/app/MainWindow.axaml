@@ -581,16 +581,82 @@
       </Style>
     </ControlTheme>
 
-    <ControlTheme x:Key="SelectField" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+    <!-- Every dropdown: the box, its list and the list's rows. The stock
+         control draws all three from its own theme's colours, and restyling
+         the box alone left its list a flat grey one with a blue row in it,
+         whatever theme the launcher is on (#10481). -->
+    <ControlTheme x:Key="SelectField" TargetType="ComboBox">
       <Setter Property="Background" Value="{DynamicResource Sunk}"/>
       <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Hair}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="5"/>
       <Setter Property="Padding" Value="10,6"/>
       <Setter Property="FontSize" Value="12.5"/>
       <Setter Property="MinHeight" Value="32"/>
-      <Style Selector="^:focus-visible"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Style>
+      <Setter Property="MaxDropDownHeight" Value="300"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid>
+            <Border Name="box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="5" MinHeight="{TemplateBinding MinHeight}">
+              <Grid ColumnDefinitions="*,28">
+                <TextBlock Name="placeholder" Text="{TemplateBinding PlaceholderText}" Foreground="{DynamicResource Muted}"
+                           Margin="{TemplateBinding Padding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           IsVisible="{TemplateBinding SelectionBoxItem, Converter={x:Static ObjectConverters.IsNull}}"/>
+                <ContentPresenter Name="picked" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                  Margin="{TemplateBinding Padding}" VerticalAlignment="Center" TextBlock.TextTrimming="CharacterEllipsis"/>
+                <Path Name="arrow" Grid.Column="1" Data="M 0,0 L 4.5,4.5 L 9,0" Width="9" Height="4.5" Stroke="{DynamicResource Muted}" StrokeThickness="1.4"
+                      HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+              </Grid>
+            </Border>
+            <Rectangle Name="ring" RadiusX="3" RadiusY="3" Margin="3" IsVisible="False" IsHitTestVisible="False"
+                       Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeDashArray="2,2"/>
+            <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}" IsLightDismissEnabled="True"
+                   PlacementTarget="{Binding ElementName=box}" Placement="Bottom" VerticalOffset="4" WindowManagerAddShadowHint="False"
+                   MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+              <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource GoldEdge}" BorderThickness="1" CornerRadius="5" Padding="4">
+                <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                              VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+                  <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Border#box"><Setter Property="BorderBrush" Value="{DynamicResource GoldEdge}"/></Style>
+      <Style Selector="^:dropdownopen /template/ Border#box"><Setter Property="BorderBrush" Value="{DynamicResource GoldEdge}"/></Style>
+      <Style Selector="^:dropdownopen /template/ Path#arrow"><Setter Property="Stroke" Value="{DynamicResource GoldHi}"/></Style>
+      <Style Selector="^:focus-visible /template/ Rectangle#ring"><Setter Property="IsVisible" Value="True"/></Style>
+      <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
+    </ControlTheme>
+    <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox" BasedOn="{StaticResource SelectField}"/>
+    <!-- The row that is picked looks as a picked mode button does. -->
+    <ControlTheme x:Key="{x:Type ComboBoxItem}" TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid>
+            <Border Name="row" Background="Transparent" CornerRadius="3">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+            </Border>
+            <Rectangle Name="ring" RadiusX="2" RadiusY="2" Margin="2" IsVisible="False" IsHitTestVisible="False"
+                       Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeDashArray="2,2"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Border#row"><Setter Property="Background" Value="{DynamicResource WashHi}"/></Style>
+      <Style Selector="^:selected">
+        <Setter Property="Foreground" Value="{DynamicResource GoldHi}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+      </Style>
+      <Style Selector="^:selected /template/ Border#row"><Setter Property="Background" Value="{DynamicResource AccentSoft}"/></Style>
+      <Style Selector="^:focus-visible /template/ Rectangle#ring"><Setter Property="IsVisible" Value="True"/></Style>
     </ControlTheme>
 
     <!-- A slider in the launcher's own colours: a thin line, the filled part
@@ -874,9 +940,9 @@
            one block, so changing how the window is backed is a change here
            and in Art.cs, not across the pages.
 
-           The banner, the same picture as the site's banner.jpg and
-           banner.mp4, fills the window and crops what does not fit
-           (UniformToFill, centred). It has the Thornswood logo in it, so no
+           The banner with the trees and the name (#10483) fills the window
+           and crops what does not fit (UniformToFill, centred). It has the
+           Thornswood name in it, so no
            wordmark is drawn over it. Its moving copy, from Art.HeaderFrames,
            is painted frame by frame into HeaderArtVideo through the same
            brush, so the two line up. Then each approved gallery picture is
@@ -1242,8 +1308,8 @@
                 <StackPanel>
                   <Grid ColumnDefinitions="*,92,56" Margin="9,0,9,8">
                     <tw:CapsText Grid.Column="0" Text="Realm" Theme="{StaticResource Eyebrow}" Margin="0"/>
-                    <TextBlock Grid.Column="1" Text="awake" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
-                    <TextBlock Grid.Column="2" Text="ping" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                    <TextBlock Grid.Column="1" Text="Awake" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                    <TextBlock Grid.Column="2" Text="Ping" Theme="{StaticResource Small}" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                   </Grid>
                   <StackPanel x:Name="ServerRows" Spacing="4">
                     <Button x:Name="BtnServerMain" Theme="{StaticResource RealmRow}" AutomationProperties.Name="Main server">
@@ -1562,28 +1628,24 @@
                 <Border Grid.Row="6" Grid.ColumnSpan="3" Theme="{StaticResource Slab}" VerticalAlignment="Top">
                   <StackPanel Spacing="12">
                     <tw:CapsText Text="Display" Theme="{StaticResource Eyebrow}" Margin="0"/>
-                    <Grid x:Name="DisplayControls" ColumnDefinitions="*,18,Auto">
-                      <WrapPanel ItemSpacing="18" LineSpacing="12">
-                        <StackPanel Spacing="5">
-                          <TextBlock Theme="{StaticResource Small}" Text="Mode"/>
-                          <Border BorderBrush="{DynamicResource Hair}" BorderThickness="1" CornerRadius="5" ClipToBounds="True" Height="32">
-                            <StackPanel x:Name="DisplayModeRow" Orientation="Horizontal"/>
-                          </Border>
-                        </StackPanel>
-                        <StackPanel Spacing="5" Width="220">
-                          <TextBlock Theme="{StaticResource Small}" Text="Resolution"/>
-                          <ComboBox x:Name="BoxResolution" Theme="{StaticResource SelectField}" AutomationProperties.Name="Resolution" HorizontalAlignment="Stretch"/>
-                        </StackPanel>
-                        <StackPanel Spacing="5" Width="150">
-                          <TextBlock Theme="{StaticResource Small}" Text="Frame limit"/>
-                          <ComboBox x:Name="BoxFrameLimit" Theme="{StaticResource SelectField}" AutomationProperties.Name="Frame limit, in frames per second" HorizontalAlignment="Stretch"/>
-                        </StackPanel>
-                        <CheckBox x:Name="ChkVSync" Theme="{StaticResource SettingSwitch}" Content="VSync" Height="32" VerticalAlignment="Bottom"/>
-                        <CheckBox x:Name="ChkLockRes" Theme="{StaticResource SettingSwitch}" Content="Lock resolution" Height="32" VerticalAlignment="Bottom"/>
-                      </WrapPanel>
-                      <Button Grid.Column="2" x:Name="BtnSaveDisplay" Theme="{StaticResource Solid}" Content="Apply" VerticalAlignment="Bottom" Margin="0,0,0,1"/>
-                    </Grid>
-                    <TextBlock x:Name="TxtDisplayNote" Theme="{StaticResource Small}" AutomationProperties.LiveSetting="Polite"/>
+                    <WrapPanel x:Name="DisplayControls" ItemSpacing="18" LineSpacing="12">
+                      <StackPanel Spacing="5">
+                        <TextBlock Theme="{StaticResource Small}" Text="Mode"/>
+                        <Border BorderBrush="{DynamicResource Hair}" BorderThickness="1" CornerRadius="5" ClipToBounds="True" Height="32">
+                          <StackPanel x:Name="DisplayModeRow" Orientation="Horizontal"/>
+                        </Border>
+                      </StackPanel>
+                      <StackPanel Spacing="5" Width="220">
+                        <TextBlock Theme="{StaticResource Small}" Text="Resolution"/>
+                        <ComboBox x:Name="BoxResolution" Theme="{StaticResource SelectField}" AutomationProperties.Name="Resolution" HorizontalAlignment="Stretch"/>
+                      </StackPanel>
+                      <StackPanel Spacing="5" Width="150">
+                        <TextBlock Theme="{StaticResource Small}" Text="Frame limit"/>
+                        <ComboBox x:Name="BoxFrameLimit" Theme="{StaticResource SelectField}" AutomationProperties.Name="Frame limit, in frames per second" HorizontalAlignment="Stretch"/>
+                      </StackPanel>
+                      <CheckBox x:Name="ChkVSync" Theme="{StaticResource SettingSwitch}" Content="VSync" Height="32" VerticalAlignment="Bottom"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="TxtDisplayNote" Theme="{StaticResource Small}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                   </StackPanel>
                 </Border>
                 <Border Grid.Row="8" Grid.Column="0" Theme="{StaticResource Slab}" VerticalAlignment="Top">

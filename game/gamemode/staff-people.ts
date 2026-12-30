@@ -45,7 +45,7 @@
   function text(v, most) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most || TEXT_MOST); }
   function placeName(actor) {
     var f = g.__thornswoodPlaceName;
-    return (typeof f === 'function' && String(f(mp.get(actor, 'worldOrCellDesc')) || '')) || 'somewhere unknown';
+    return (typeof f === 'function' && String(f(mp.get(actor, 'worldOrCellDesc'), mp.get(actor, 'pos')) || '')) || 'somewhere unknown';
   }
   function here() {
     return online().map(function (a) { return { pid: profileOf(a), name: nameOf(a) }; }).filter(function (p) { return p.pid > 0; })
@@ -114,17 +114,23 @@
   }
 
   // --------------------------------------------------------- the trade log --
-  // The site keeps it, and answers one search a second.
-  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
+  // The site keeps it, and answers one search a second. The kinds are the
+  // site's LEDGER_KINDS, which tests\test-10901-ledger-kinds.js holds them to.
+  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff', 'theft'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
   function askTrades(sub) {
     var st = g.__thornswoodStaff, p = sub.pick, key = JSON.stringify(p);
     if (sub.asking || Date.now() - (sub.asked || 0) < (sub.askedFor === key ? TRADES_MS : SITE_EACH_MS)) { return; }
-    if (!st || !st.tradeLogCall) { sub.trades = { rows: [], error: 'The trade log is not running on this server.' }; return; }
+    if (!st || !st.tradeLogCall) {
+      sub.tradesFor = key;
+      sub.trades = { rows: [], error: 'The trade log is not running on this server.' };
+      return;
+    }
     sub.asking = true; sub.askedFor = key; sub.asked = Date.now();
     st.tradeLogCall({ byProfileId: sub.pid, q: text(p.q, 64), flagged: p.flagged === true, days: TRADE_DAYS.indexOf(p.days) >= 0 ? p.days : 1,
       kind: TRADE_KINDS.indexOf(p.kind) >= 0 ? p.kind : '', limit: 100 }, function (ok, result) {
       sub.asking = false;
-      if (JSON.stringify(sub.pick) !== key) { return; }
+      if (state.open[sub.actor] !== sub || JSON.stringify(sub.pick) !== key) { return; }
+      sub.tradesFor = key;
       sub.trades = ok && result && Array.isArray(result.rows) ? { rows: result.rows, more: !!result.more } : { rows: [], error: 'The trade log could not be read: ' + text(result, 160) };
       push(sub);
     });
@@ -133,7 +139,7 @@
   // -------------------------------------------------------------- the pages --
   function claimsData(sub) {
     var w = (g.__thornswoodProperty || {}).staff, farms = (g.__thornswoodFarming || {}).staff, stalls = g.__thornswoodStalls, pick = sub.pick;
-    var kind = ['farms', 'storage', 'stalls'].indexOf(pick.kind) >= 0 ? pick.kind : 'property', id = text(pick.id, 100), out = { kind: kind, rows: [], people: here() };
+    var kind = ['farms', 'storage', 'stalls', 'lost'].indexOf(pick.kind) >= 0 ? pick.kind : 'property', id = text(pick.id, 100), out = { kind: kind, rows: [], people: here() };
     if (!w) { return { kind: kind, rows: [], people: [], error: 'Claims are not running on this server.' }; }
     if (kind === 'property') {
       out.rows = w.claims();
@@ -144,6 +150,9 @@
     } else if (kind === 'storage') {
       out.rows = w.storage();
       if (id && pick.look && out.rows.some(function (r) { return r.id === id; })) { out.more = { id: id, looked: true, items: w.storageItems(id) }; }
+    } else if (kind === 'lost') {
+      out.rows = w.lost();
+      if (id && out.rows.some(function (r) { return r.id === id; })) { out.more = { id: id, chests: w.lostItems(id) }; }
     } else if (kind === 'farms') {
       out.rows = farms ? farms.farms().map(function (f) { f.hold = holdAt({ desc: f.cell, pos: [f.pos[0], f.pos[1], 0] }) || ''; return f; }) : [];
     } else { out.rows = stalls ? stalls.claimsView(sub.pid) : []; }
@@ -231,8 +240,7 @@
     var w = (g.__thornswoodProperty || {}).staff, hold = text(sub.pick.hold, 20);
     if (!w) { return { rows: [], error: 'The boards are not running on this server.' }; }
     var rows = w.boards();
-    var turn = mp.get(sub.actor, 'angle');
-    return { rows: rows, stand: placeName(sub.actor), facing: Math.round(Number(turn && turn[2]) || 0), hold: hold, wall: rows.some(function (r) { return r.hold === hold; }) ? w.wall(hold) : [] };
+    return { rows: rows, stand: placeName(sub.actor), hold: hold, wall: rows.some(function (r) { return r.hold === hold; }) ? w.wall(hold) : [] };
   }
   var READ = {
     online: onlineData, claims: claimsData, give: give, record: record, boards: boards,
@@ -246,7 +254,7 @@
     },
     rents: function (sub) {
       var w = (g.__thornswoodProperty || {}).staff, stalls = g.__thornswoodStalls;
-      return w ? { rows: w.rents(), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
+      return w ? { rows: w.rents(sub.pid), stalls: stalls ? stalls.claimsView(sub.pid) : [] } : { rows: [], stalls: [], error: 'Claims are not running on this server.' };
     },
     progression: progression,
     contracts: function () {
@@ -254,7 +262,8 @@
       return c ? { rows: c.staffRows() } : { rows: [], error: 'Contracts are not running on this server.' };
     },
     trades: function (sub) {
-      var ledger = g.__thornswoodLedger, rows = sub.askedFor === JSON.stringify(sub.pick) ? sub.trades : null;
+      // askedFor dates the last request. Only the completed search owns rows or an error (#10786).
+      var ledger = g.__thornswoodLedger, rows = sub.tradesFor === JSON.stringify(sub.pick) ? sub.trades : null;
       return Object.assign({ flag: ledger ? ledger.flagFrom() : 0 }, rows || { rows: null });
     },
     reports: function (sub) { return Object.assign({ detail: sub.detail || null }, sub.reports || { rows: null }); }
@@ -272,7 +281,7 @@
     if (online().indexOf(sub.actor) < 0 || profileOf(sub.actor) !== sub.pid) { delete state.open[sub.actor]; return false; }
     if (mayOpen(sub.pid, sub.page)) { return true; }
     delete state.open[sub.actor];
-    send(sub.actor, { page: sub.page, pick: {}, data: { error: 'You may not open this page now.' }, said: null });
+    send(sub.actor, { page: sub.page, pick: sub.page === 'trades' ? sub.pick : {}, data: { error: 'You may not open this page now.' }, said: null });
     return false;
   }
   function push(sub, said) {
@@ -352,7 +361,12 @@
       if (a.kind === 'storage') { return W().storageAssign(text(a.id, 100), to); }
       if (!them) { return { ok: false, said: 'Pick somebody in the world.' }; }
       r = F().assign(was, to, nameOf(them));
-      if (r.ok) { tellPid(was, 'Staff gave your farm to ' + nameOf(them) + '.'); tellPid(to, 'Staff gave you ' + r.name + '\'s farm.'); }
+      // Each is named to the other only if they know each other (#7476, #10846).
+      if (r.ok) {
+        var soc = g.__thornswoodSocial, from = actorOf(was), known = !!(from && soc && soc.knowsName && soc.knowsName(from, them));
+        tellPid(was, 'Staff gave your farm to ' + (known ? nameOf(them) : 'a stranger') + '.');
+        tellPid(to, 'Staff gave you ' + (from && soc && soc.knowsName && soc.knowsName(them, from) ? r.name + '\'s farm.' : 'a farm.'));
+      }
       return { ok: r.ok, said: r.said, who: to, whoName: nameOf(them), note: 'the farm of ' + r.name };
     } },
     days: { needs: 'claims', did: 'extend claim', run: function (a) { return W().addDays(text(a.id, 100), Number(a.n)); } },
@@ -360,10 +374,13 @@
     unclaim: { needs: 'claims', did: 'unclaim', why: true, run: function (a) {
       return W().unclaim(a.kind === 'farms' ? 'farm' : a.kind === 'storage' ? 'storage' : 'property', text(a.id, 100), a.why);
     } },
+    // What somebody had in a city that fell (#10494): the things, and the place itself.
+    givelost: { needs: 'claims', did: 'give lost things', run: function (a, me) { return W().giveLost(text(a.id, 100), me); } },
+    returnlost: { needs: 'claims', did: 'give lost claim', run: function (a, me) { return W().returnLost(text(a.id, 100), me); } },
     evict: { needs: 'claims', did: 'evict', why: true, run: function (a) { return W().unclaim('property', text(a.id, 100), a.why); } },
     ripen: { needs: 'claims', did: 'ripen plot', run: function (a) { var r = F().ripen(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
     clear: { needs: 'claims', did: 'clear plot', run: function (a) { var r = F().clear(Number(a.id), Number(a.plot)); return { ok: r.ok, said: r.said, who: Number(a.id), whoName: g.__thornswoodFarming.holderName(Number(a.id)), note: r.crop }; } },
-    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a) { return W().forgive(text(a.id, 100), Number(a.pid)); } },
+    forgive: { needs: 'claims', did: 'forgive rent', why: true, run: function (a, me) { return W().forgive(text(a.id, 100), Number(a.pid), me.pid); } },
     message: { needs: 'reports', did: 'message', run: function (a, me) {
       var to = Number(a.pid), them = actorOf(to), words = text(a.text);
       if (!them) { return { ok: false, said: 'They are not in the world now.' }; }
@@ -414,9 +431,10 @@
     if (a.do === 'close') { delete state.open[actor]; return true; }
     if (a.do === 'open') {
       var page = own(PAGES, String(a.page)) ? String(a.page) : '';
-      if (!page || !mayOpen(pid, page)) { send(actor, { page: String(a.page).slice(0, 20), pick: {}, data: { error: 'You may not open this page now.' }, said: null }); return true; }
+      var pick = a.pick && typeof a.pick === 'object' && !Array.isArray(a.pick) ? a.pick : {};
+      if (!page || !mayOpen(pid, page)) { send(actor, { page: String(a.page).slice(0, 20), pick: page === 'trades' ? pick : {}, data: { error: 'You may not open this page now.' }, said: null }); return true; }
       if (!sub || sub.page !== page || sub.pid !== pid) { sub = state.open[actor] = { actor: actor, pid: pid, page: page, sent: '' }; }
-      sub.pick = a.pick && typeof a.pick === 'object' && !Array.isArray(a.pick) ? a.pick : {};
+      sub.pick = pick;
       sub.sent = '';
       if ((page === 'reports' || (page === 'online' && allows(pid, 'reports'))) && !sub.asked) { askReports(sub, 'view'); }
       if (page === 'trades') { askTrades(sub); }

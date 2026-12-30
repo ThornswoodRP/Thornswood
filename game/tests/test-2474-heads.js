@@ -91,13 +91,13 @@ function constLine(src, name) {
     on: function (ev, fn) { if (ev === 'update') { handlers.push(fn); } }
   };
   const lines = [];
-  const make = new Function('sp', 'globalThis', 'guard', 'say', 'nearList',
+  const make = new Function('sp', 'globalThis', 'guard', 'say', 'nearList', 'PROFILE',
     'const PARTY_COLOUR = ' + PARTY + ';\nconst PLAIN_COLOUR = ' + PLAIN + ';\n' +
     'const HIDDEN_COLOUR = ' + HIDDEN + ';\n' + front.slice(a, b) +
     '\nreturn { tagWants: tagWants, partyList: partyList };');
   const near = {};
   const T = make(sp, g, function (n, f) { return f; }, function (l) { lines.push(l); },
-                 function () { return near; });
+                 function () { return near; }, 776081946);
   yes('it runs once a frame', handlers.length === 1);
   const frame = handlers[0];
 
@@ -214,6 +214,36 @@ function constLine(src, name) {
   store.idTextNickname = null;
   frame();
   yes('switching away or clearing the nameplate map leaves no orphan numbers', rendered.size === 0);
+
+  /*
+    YOUR OWN NAME (#10240). The client keeps it out of the table of other
+    people's names, so it stood with no number. It says which text it is in
+    __thornswoodOwnNameText, only while it is drawn.
+  */
+  const numbers = () => [...rendered.values()].map(t => t.text).join();
+  positions.set(40, [960, 270]);
+  g.__thornswoodOwnNameText = 40;
+  frame();
+  const own = [...rendered.values()][0];
+  yes('your own name has your number under it, alone in the world with no table of names',
+      numbers() === '#776081946' && own.x === 960 && own.y === 296 && own.size === firstNumber.size &&
+      own.color.join() === firstNumber.color.join());
+  positions.set(40, [980, 300]);
+  frame();
+  yes('and it follows your name', numbers() === '#776081946' && own.x === 980 && own.y === 326);
+  store.idTextNickname = { [BJORN]: 16 };
+  frame();
+  yes('beside somebody else each name has its own number',
+      [...rendered.values()].map(t => t.text).sort().join() === '#123456789,#776081946');
+  g.thornswoodHideAllNames = 1;
+  frame();
+  yes('hiding other people\'s names leaves yours', numbers() === '#776081946');
+  g.thornswoodHideAllNames = 0;
+  delete g.__thornswoodOwnNameText;
+  frame();
+  yes('your number goes when your name does', numbers() === '#123456789');
+  store.idTextNickname = null;
+  frame();
 }
 
 // ---------------------------------------------------------- the server's id
@@ -254,43 +284,6 @@ function constLine(src, name) {
     yes('and the server\'s id is never looked up as if it were this machine\'s', asked.indexOf(0xff000816) === -1);
     yes('somebody this machine has not placed is nobody', localRef(0xff000999) === null);
   }
-}
-
-// #9498. The movement sample must read the same local actor as the voice
-// mark, including when the server's number happens to name somebody else.
-{
-  const part = (start, stop) => front.slice(front.indexOf(start), front.indexOf(stop, front.indexOf(start)));
-  const samples = [], asked = [], remote = 0xff000816, local = 0xff000003;
-  let x = 0, now = 100000, actorId = local, tick;
-  const person = {
-    getFormID: () => actorId, getPositionX: () => x, getPositionY: () => 0, getPositionZ: () => 0,
-    getAnimationVariableFloat: () => 0
-  };
-  const sp = {
-    storage: {idTextNickname: {[remote]: 5}},
-    Game: {getFormEx(id) { asked.push(id); return id === actorId ? person : null; }},
-    Actor: {from: ref => ref}, ObjectReference: {from: ref => ref},
-    on: (event, fn) => { if (event === 'update') tick = fn; }
-  };
-  const g = {thornswoodSocialClientId: id => id === remote ? actorId : 0};
-  new Function('sp', 'globalThis', 'Date', 'guard', 'say',
-    part('  function localRef(serverId) {', '  /* The head, in screen pixels') +
-    part('  function nameTags() {', '  function removeCharacterNumberTag') +
-    part('  const floatLast = {};', '  const tagWrote = {};')
-  )(sp, g, {now: () => now}, (_, fn) => fn, line => samples.push(line));
-  tick();
-  x = 180; now += 2000; tick();
-  yes('a gliding player uses only the local actor for both samples', asked.length === 2 && asked.every(id => id === local));
-  yes('the line still identifies the server actor and movement', samples.length === 1 && samples[0].includes('person ff000816 moved 180 units'));
-  x += 180; now += 2000; tick();
-  yes('the same slide does not fill the log', samples.length === 1);
-  actorId++; x += 1000; now += 32000; tick();
-  yes('a new copy after a teleport starts with no movement', samples.length === 1);
-  x += 120; now += 2000; tick();
-  yes('the new copy can show the problem too', samples.length === 2);
-  delete g.thornswoodSocialClientId;
-  now += 2000; tick();
-  yes('without the mapping no server number is used as a local actor', asked.length === 5);
 }
 
 // ------------------------------------------------- the mark, live, by mode

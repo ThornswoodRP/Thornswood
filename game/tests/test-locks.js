@@ -90,7 +90,7 @@ function liftFn(name) {
   const PAIR = { 0xf0: 0xf0, 0xf1: 0xf0, 0xb0: 0xb0, 0xb1: 0xb0 };
   const HOLDER = 7, STRANGER = 9;
 
-  const names = ['wayOut', 'mayPass', 'doorsOf', 'lockedNow', 'turnLock', 'waysIn',
+  const names = ['wayOut', 'mayPass', 'mayLock', 'collegeOpens', 'doorsOf', 'buildingOf', 'lockedNow', 'turnLock', 'waysIn',
                  'buildingLocked', 'lockBuilding', 'latchWaysOut', 'claimEnded'];
   const parts = names.map(liftFn);
   yes('the lock and access policy functions are in the gamemode: ' + names.filter((n, i) => !parts[i]).join(', '),
@@ -118,12 +118,13 @@ function liftFn(name) {
       }
     });
     const api = new Function('mp', 'BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'holdsKey',
-      'holdsDeed', 'idOf', 'jailHoldOf', 'holdsMasterKey', 'nameOf', 'plog',
+      'holdsDeed', 'idOf', 'jailHoldOf', 'holdsMasterKey', 'nameOf', 'plog', 'noClaimRules', 'g',
       // No jail and no road to one in this town, so no guard passes (#5969):
       // game/tests/test-5969-jail-road.js holds that.
       // No faction's base in a tier copy here (#9587): test-8110-faction-legends.js holds that.
-      'var doorIndex = null;\nfunction guardsPass() { return false; }\nfunction hallMoved() { }\nfunction isCopyBase() { return false; }\n' + parts.filter(Boolean).join('\n') +
-      '\nreturn { mayPass: mayPass, waysIn: waysIn, buildingLocked: buildingLocked,' +
+      // Nor any place with a claim rule (#9586).
+      require('../../tests/no-hold-places')(src) + 'function cleared() { return noClaimRules; }\nvar doorIndex = null;\nfunction guardsPass() { return false; }\nfunction hallMoved() { }\nfunction isCopyBase() { return false; }\n' + parts.filter(Boolean).join('\n') +
+      '\nreturn { mayPass: mayPass, mayLock: mayLock, waysIn: waysIn, buildingLocked: buildingLocked,' +
       ' lockBuilding: lockBuilding, claimEnded: claimEnded, lockedNow: lockedNow };')(
       mp, BY, OUT, claims,
       function (b) { return claims[b] || null; },
@@ -134,7 +135,7 @@ function liftFn(name) {
       // 0x113 carries the house's working master key (#2254).
       function (actorId, b) { return actorId === 0x113 && b === HOUSE; },
       function () { return 'the house'; },
-      function () { said.push([].slice.call(arguments).join(' ')); });
+      function () { said.push([].slice.call(arguments).join(' ')); }, require('../../tests/no-claim-rules'), opts.g || {});
     api.lock = lock; api.latch = latch; api.said = said;
     return api;
   }
@@ -159,6 +160,11 @@ function liftFn(name) {
     yes('the holder, a key and a master key turn it; a stranger does not',
         T.mayPass(0x107, HOLDER, HOUSE) && T.mayPass(0x111, 11, HOUSE) && T.mayPass(0x113, 13, HOUSE) &&
         !T.mayPass(0x109, STRANGER, HOUSE));
+    // The College's halls open to its members while the Archmage holds them (#10546).
+    const M = town({ g: { __thornswoodCollegeOffice: { opens: function (pid, b, by) { return pid === 21 && b === HOUSE && by === HOLDER; } } } });
+    yes('the College says who else may open and lock one of its halls, and nobody else does',
+        M.mayPass(0x121, 21, HOUSE) && M.mayLock(0x121, 21, HOUSE) && !M.mayPass(0x109, STRANGER, HOUSE) &&
+        !M.mayLock(0x109, STRANGER, HOUSE) && !T.mayPass(0x121, 21, HOUSE));
     yes('nobody turns the lock of a building nobody holds', !T.mayPass(0x107, HOLDER, 'x:Test.esp'));
     T.claimEnded(HOUSE);
     yes('a claim that ends unlocks its ways in', !T.buildingLocked(HOUSE) && !T.lockedNow('f1:Test.esp'));
@@ -227,32 +233,37 @@ function liftFn(name) {
         '42285:Skyrim.esm': ['gate:riften-main', true],
         '42286:Skyrim.esm': ['gate:riften-main', false],
       };
-      const passage = { 'exterior-gateway': { count: 0, missed: 0 }, standalone: { count: 0, missed: 0 } };
+      const gates = { count: 0, shut: 0 }, inner = { count: 0, missed: 0 };
+      const OPEN = ['3c:Skyrim.esm', '800:Dragonborn.esm'];
       let ingress = 0, ingressOut = 0;
       for (const d of streetDoors) {
         const site = sites[ALL[d]], town = townSides[d];
         if (town && ALL[d] === town[0]) { continue; }
-        // An interior site's passageOnly flag cannot exempt its street side.
-        if (site && site.passageOnly === true && Object.hasOwn(passage, site.kind)) {
-          passage[site.kind].count++;
-          if (!WAY[d]) { passage[site.kind].missed++; }
-        } else {
+        if (!site || (site.kind !== 'exterior-gateway' && site.kind !== 'standalone')) {
           ingress++;
           if (WAY[d]) { ingressOut++; }
+          continue;
+        }
+        // The leaf of a gate inside a city's walls is a way out, and every other leaf locks (#9586).
+        const far = placed[placed[d].to], at = r => cells[r.cell].world;
+        if (site.kind === 'exterior-gateway' && !OPEN.includes(at(placed[d])) && OPEN.includes(at(far))) {
+          inner.count++;
+          if (!WAY[d]) { inner.missed++; }
+        } else {
+          gates.count++;
+          if (WAY[d]) { gates.shut++; }
         }
       }
-      yes('established exterior ingress keeps its locks (' + ingress + ' doors)', ingress > 900 && ingressOut === 0);
-      for (const kind of Object.keys(passage)) {
-        yes('every new passage-only ' + kind + ' leaf stays passable (' + passage[kind].count + ')',
-            passage[kind].count > 0 && passage[kind].missed === 0);
-      }
+      yes('established exterior ingress keeps its locks (' + ingress + ' doors)', ingress > gates.count + inner.count && ingressOut === 0);
+      yes('a gate locks, whoever holds it (' + gates.count + ' leaves)', gates.count > 400 && gates.shut === 0);
+      yes('and its leaf inside a city is a way out (' + inner.count + ')', inner.count >= 10 && inner.missed === 0);
       yes('all six established town-gate leaves keep their exact entry/exit sides',
           Object.entries(townSides).every(([d, side]) => streetDoors.includes(d) && ALL[d] === side[0] &&
             sites[side[0]]?.kind === 'established-gateway' && !!WAY[d] === side[1]));
     }
 
     // A Hearthfire cellar, where a guest is most likely to be when the holder
-    // locks up, and the Winking Skeever's lower cellar, two rooms down.
+    // locks up, and the armory of Nchuand-Zel, two rooms down.
     function cellNamed(n) {
       for (const c in cells) { if (cells[c].name === n) { return c; } }
       return null;
@@ -265,9 +276,9 @@ function liftFn(name) {
     }
     const windstad = upOutOf(cellNamed('Windstad Manor, Cellar'), 'Windstad Manor');
     yes('the door up out of Windstad Manor\'s cellar is a way out', !!windstad && !!WAY[windstad]);
-    const lower = upOutOf(cellNamed('Winking Skeever Lower Cellar'), 'Winking Skeever Cellar');
-    const upper = upOutOf(cellNamed('Winking Skeever Cellar'), 'The Winking Skeever');
-    yes('and both doors up out of the Winking Skeever\'s cellars',
+    const lower = upOutOf(cellNamed('Nchuand-Zel Armory'), 'Nchuand-Zel');
+    const upper = upOutOf(cellNamed('Nchuand-Zel'), 'Nchuand-Zel Excavation Site');
+    yes('and both doors up out of Nchuand-Zel\'s armory',
         !!lower && !!WAY[lower] && !!upper && !!WAY[upper]);
   }
 }

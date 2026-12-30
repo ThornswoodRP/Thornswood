@@ -77,7 +77,7 @@ try {
     $pages = Join-Path $tree 'site\data\site'; $lore = Join-Path $tree 'lore'
     New-Item -ItemType Directory -Force -Path $dep, $vps, $bot, $pages, $lore | Out-Null
     Copy-Item -LiteralPath (Join-Path $Repo 'scripts\deploy\Apply-Discord.ps1') -Destination $dep
-    foreach ($f in 'Apply-Discord.py', 'content.py', 'trust.py', 'staff-channel.txt', 'factions.json') { Copy-Item -LiteralPath (Join-Path $Repo ('bot\' + $f)) -Destination $bot }
+    foreach ($f in 'Apply-Discord.py', 'content.py', 'trust.py', 'staff-channel.txt', 'factions.json', 'server-icon-512.png', 'server-banner-960x540.png', 'invite-splash-1920x1080.jpg', 'thornswood-bot-1024.png') { Copy-Item -LiteralPath (Join-Path $Repo ('bot\' + $f)) -Destination $bot }
     foreach ($f in 'join.md', 'rules.md') { Copy-Item -LiteralPath (Join-Path $Repo ('site\data\site\' + $f)) -Destination $pages }
     Copy-Item -LiteralPath (Join-Path $Repo 'lore\factions.md') -Destination $lore
     $sent = Join-Path $work 'sent.ps1'
@@ -144,6 +144,12 @@ exit `$LASTEXITCODE
     Yes '  and no DISCORD_AUDIT when -Audit is not given' ($s -notmatch 'DISCORD_AUDIT')
     $ra = Run-Setup @('Audit')
     Yes '  -Audit goes through as DISCORD_AUDIT, read only, with nothing else asked (#3317)' ($ra.Code -eq 0 -and $ra.Sent -match "(?m)^\s*\`$env:DISCORD_AUDIT = '1'" -and $ra.Sent -notmatch 'DISCORD_POSTS|DISCORD_PRUNE|DISCORD_ONLY')
+    $shots = 'server-icon-512.png', 'server-banner-960x540.png', 'invite-splash-1920x1080.jpg', 'thornswood-bot-1024.png'
+    Yes '  and no picture goes along when -Pictures is not given (#10483)' ($s -notmatch 'DISCORD_PICTURES' -and $s -notmatch 'server-icon-512')
+    $rp = Run-Setup @('Pictures')
+    Yes '  -Pictures goes through as DISCORD_PICTURES, with the four pictures' ($rp.Code -eq 0 -and $rp.Sent -match "(?m)^\s*\`$env:DISCORD_PICTURES = '1'" -and @($shots | Where-Object { $rp.Sent -notmatch [regex]::Escape("'bot/$_' = '") }).Count -eq 0)
+    $rq = Run-Setup @('Pictures', 'Whole')
+    Yes '  -Pictures with -Whole is refused before anything is sent' ($rq.Code -ne 0 -and $rq.Sent.Length -eq 0 -and $rq.Out -match '-Pictures')
     $r3 = Run-Setup @('Whole', 'Check') @('Gamemasters', 'welcome-travelers')
     Yes '  -Only goes through as DISCORD_ONLY, the names comma separated (#2519)' ($r3.Code -eq 0 -and $r3.Sent -match "(?m)^\s*\`$env:DISCORD_ONLY = 'Gamemasters,welcome-travelers'")
     $r4 = Run-Setup @('Whole', 'Check') @("Gamemasters'; Remove-Item x")

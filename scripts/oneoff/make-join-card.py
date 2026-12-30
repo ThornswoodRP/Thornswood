@@ -16,11 +16,10 @@ drawn on a plain starfield with nothing of Thornswood in it.
 
 Built from invite-splash-1920x1080.jpg rather than server-banner-960x540.png:
 the two are the same picture, and the card is 1000 wide, so the 960 banner
-would have to be scaled up and the 1920 one is scaled down. The wordmark sits
-across the middle of the upper half and the name is drawn across the middle
-of the card, so the crop is the landscape under the wordmark: the traveller
-on the rock sits under the avatar, and the lake and the towns sit under the
-name.
+would have to be scaled up and the 1920 one is scaled down. Both come from
+scripts/dev/Build-Logo.py (#10483). The wordmark sits above the middle and the
+name is drawn across the middle of the card, so the crop is the stone pattern
+under the wordmark.
 
 The art is far brighter and busier than the starfield was, so the area under
 the words is darkened, and the ring round the avatar gets a darker patch to
@@ -49,21 +48,18 @@ AVATAR = (74, 82, 270, 278)            # the circle, left side
 TEXT = (290, 52, W + 60, 300)          # the three lines and the gold rule
 
 # The part of the art that is used: the full height below the wordmark, whose
-# lowest point, the tip of the thorn crest, is at y 457 in the 1920 picture
-# (measured, the last row with its dark outline in it), and the middle of the
+# shadow ends at y 655 in the 1920 picture (measured), and the middle of the
 # width that leaves.
-TOP = 470
-LEFT = 113
+TOP = 665
+LEFT = 380
 
 # How dark each part ends up, as a fraction of the art's own brightness.
 # UNDER_TEXT is about the lightest that keeps every line at least as readable
 # as it was on the starfield, by contrast against the middle of what is behind
-# it. At 0.27 the caps line measured 6.68 and the gold rule 7.70, against the
-# starfield's 6.70 and 7.75; 0.25 was the first at or past it on all four
-# lines, by a hair, and 0.24 leaves a little room. EVERYWHERE takes the edge
-# off the sunset so the card sits in Discord's dark theme.
+# it, which is what bot/tests/test-join-card.py holds it to. EVERYWHERE takes the
+# edge off the stone's colors so the card sits in Discord's dark theme.
 EVERYWHERE = 0.80
-UNDER_TEXT = 0.24
+UNDER_TEXT = 0.19
 UNDER_AVATAR = 0.55
 
 
@@ -87,7 +83,7 @@ def build(source=SOURCE):
     im = Image.composite(black, im, mask)
 
     # A darker patch for the avatar to sit on, so the gold ring reads against
-    # a sunset as well as it did against the night sky.
+    # the stone as well as it did against the night sky.
     x0, y0, x1, y1 = AVATAR
     pad = 22
     mask = Image.new('L', (W, H), 0)

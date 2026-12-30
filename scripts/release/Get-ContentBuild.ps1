@@ -101,6 +101,16 @@
   and the rows whose mark changed, names them all in the run's summary and
   a warning, and writes decided=<paths> to -Output. Committing the build's
   copy puts those decisions in git, where a person can read and change them.
+  With -Newest from a build of other content inputs, differing decision files
+  stay as they are in the checkout and their paths stay out of the laid
+  record (#9974): that build may be older than the checkout's decisions. A
+  build of the checkout's own inputs started from these very decisions,
+  whichever commit it was made of, so its copies are laid with its tables
+  (#10503). A merge release's content checks lay such a build: the one it
+  takes, made of an earlier merge with the same key. The build's own copy of
+  each file left as it is goes under temp\content-decided, which every lay
+  clears first: the build's tables were made from it, and a check that holds
+  one to its sources reads it there (Build-MerchantRoleTables.py --check).
 
   THE LAID RECORD. Every lay (TAKE, KEPT, NEWEST) writes temp\content-laid.json
   in this checkout: the build's server, key and commit, and each file it wrote
@@ -137,8 +147,10 @@
   same build) or one built for the queue (content-queue-<server>-<key>),
   and -Ask asks the agent for the queue's, the Deployment's payload naming
   the merge as "queued": the gate builds it as the box's limited account
-  (Build-ContentOnBox.ps1 -Queued), and the merge release never takes it
-  (merge-release.yml passes over a queued Deployment's status). -Ask writes
+  (Build-ContentOnBox.ps1 -Queued). The merge release never reads the
+  queue's draft (merge-release.yml passes over a queued Deployment's
+  status): it asks for main's, and the box answers with the queue's finished
+  build when the key is the same (#7624, Build-ContentOnBox.ps1). -Ask writes
   asked=<the Deployment's id> to -Output for Wait-Deployment.ps1.
   .github/workflows/queue-content.yml runs these with main's scripts, holds
   what it took as the artifact content-queue-<server>-<commit>, and the
@@ -150,6 +162,29 @@
   instead when the box built nothing: a merge group with no build of its own
   inputs fails, as a red check does. .github/actions/lay-content does both
   with its input queued.
+
+  queue-content.yml and the box make the merge's key with main's scripts,
+  never with the merge's, and -Take -Queued -Keep keeps key-by.txt beside
+  the two files, the commit of those scripts. A merge that changes how the
+  key is made (ContentPaths.ps1) makes another key of itself with its own
+  scripts, so the pick makes it again with that commit's scripts, and lays
+  the build when they make its key and count every input the merge's own
+  count, or when the build was made of the merge itself (#11023: the merge
+  that named scripts/dev and records by what the chain reads was refused
+  in the queue as a build "for dev <main's key>, not dev <its own>").
+
+  A merge that changes no content input has its base's key, so its build is
+  its base's, up already or on its way: the ask for it is answered with the
+  build the box keeps for that key (REUSED), not a second one. So the pick
+  waits for every merge the newest build is not of, not only for those that
+  change an input (#9629): over an older build it would leave out each
+  content check that reads an input changed since that build.
+
+  A build of the checkout's own key can be of a commit the checkout does not
+  hold: the queue makes its groups again when one ahead leaves it, and the
+  first group's build then serves the second. Its inputs are the checkout's
+  to the byte, so the laid record and commit= name the checkout's commit
+  instead, which every reader of it can ask git about.
 
       pwsh scripts/release/Get-ContentBuild.ps1 -Newest -Find -Queued <commit> -Minutes 50
       pwsh scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir <folder> -Queued <commit>
@@ -226,7 +261,7 @@ function Get-DecidedRows([byte[]]$Bytes) {
 # Says which of the committed sources a build writes differ from this
 # checkout's copy, with the rows, before the lay writes over them. Returns
 # the paths that differ.
-function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [string]$Commit) {
+function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [string]$Commit, [switch]$KeepSources) {
     $tables = Join-Path $Repo 'scripts/mods/content-tables.json'
     if (-not (Test-Path -LiteralPath $tables)) { return @() }
     $doc = [IO.File]::ReadAllText($tables) | ConvertFrom-Json -AsHashtable
@@ -264,10 +299,15 @@ function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [stri
     }
     if ($differ.Count) {
         $why = "the build of $Commit decided cut rows git does not hold yet, in " + ($differ -join ', ') + ': commit the build''s copies so they are in git (#6330)'
+        $intro = "The build from $From decided cut rows that git does not hold yet (#6330). Commit the build's copies of these files:"
+        if ($KeepSources) {
+            $why = "the build of $Commit differs in " + ($differ -join ', ') + ". Kept the checkout's decisions. Review the differences before carrying any new rows over (#9974)."
+            $intro = "The build from $From differs. Kept the checkout's decisions. Review these rows before carrying any over:"
+        }
         Write-Host ('::warning title=Cut decisions to commit::' + $why)
         Write-Host ('DECIDED: ' + $why)
         if ($env:GITHUB_STEP_SUMMARY) {
-            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value (@("The build from $From decided cut rows that git does not hold yet (#6330). Commit the build's copies of these files:") + $summary.ToArray())
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value (@($intro) + $summary.ToArray())
         }
     }
     Say-Output ('decided=' + ($differ -join ','))
@@ -278,7 +318,10 @@ function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [stri
 # and every file in content.zip to the sha256 it names, none more and none
 # fewer, each at a repository path; then writes each over this checkout.
 # Writes nothing unless everything held. -Keep keeps the two files it took.
-function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]$Only = $null, [string]$FilesDir = '') {
+# -Mine and -Head are the checkout's own key and commit: a build of that key
+# whose commit the checkout does not hold is laid as the checkout's (A MERGE
+# THE QUEUE HOLDS, above).
+function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]$Only = $null, [string]$FilesDir = '', [string]$Mine = '', [string]$Head = '') {
     if ($Keep -and $FilesDir) { Stop-Take '-Keep keeps a draft''s two files; a build kept on the box is kept there already' }
     $recName = if ($FilesDir) { 'build.json' } else { 'content-build.json' }
     try { $rec = [IO.File]::ReadAllText((Join-Path $Work $recName)) | ConvertFrom-Json -AsHashtable } catch { Stop-Take "$recName in $From does not read: $($_.Exception.Message)" }
@@ -332,9 +375,24 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
         foreach ($n in $left) { $got.Remove($n) }
         if ($left.Count) { Write-Host ("left $($left.Count) file(s) of the build that this checkout's chain does not write: " + (@($left | Select-Object -First 5) -join ', ') + $(if ($left.Count -gt 5) { ', ...' } else { '' })) }
     }
-    # Before the lay writes over them: the cut decisions this build made
-    # that this checkout's copy does not hold (#6330, THE CUT DECISIONS).
-    $null = Show-DecidedSources $got $From ([string]$rec.commit)
+    # A build of other inputs supplies generated tables. Its cut decisions may
+    # predate the checkout's. Compare before excluding changed sources from
+    # both the write and its receipt. A build of this checkout's own key ($mine)
+    # still supplies the rows it decided, whichever commit it was made of.
+    $keepSources = $Newest -and [string]$rec.key -cne $mine
+    $decided = Show-DecidedSources $got $From ([string]$rec.commit) -KeepSources:$keepSources
+    # The build's own copy of each goes beside the laid record, for a check that
+    # holds a table to the sources it was made from (Build-MerchantRoleTables.py).
+    $own = Join-Path $Repo 'temp/content-decided'
+    if (Test-Path -LiteralPath $own) { Remove-Item -LiteralPath $own -Recurse -Force }
+    if ($keepSources) {
+        foreach ($n in $decided) {
+            $to = Join-Path $own $n
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+            [IO.File]::WriteAllBytes($to, $got[$n])
+            $got.Remove($n)
+        }
+    }
     foreach ($n in $got.Keys) {
         $to = Join-Path $Repo $n
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
@@ -344,10 +402,28 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
     # LAID BUILD): a deploy sends these only while each is still its sha256.
     $laid = [ordered]@{}
     foreach ($n in $got.Keys) { $laid[$n] = [string]$want[$n] }
+    $of = [string]$rec.commit
+    if ($Mine -and [string]$rec.key -ceq $Mine -and $of -cne $Head) {
+        $null = & git -C $Repo cat-file -e ($of + '^{commit}') 2>$null
+        $held = $LASTEXITCODE -eq 0
+        if ($held) { $null = & git -C $Repo merge-base --is-ancestor $of $Head 2>$null; $held = $LASTEXITCODE -eq 0 }
+        if (-not $held) {
+            Write-Host "the build was made of $of, which this checkout does not hold, from the same content inputs as its own commit $Head, so it is laid as $Head's"
+            $rec.commit = $Head
+        }
+    }
     Save-ThornswoodLaidBuild -Repo $Repo -Server $Server -Key ([string]$rec.key) -Commit ([string]$rec.commit) -From $From -Files $laid
     if ($Keep) {
         New-Item -ItemType Directory -Force -Path $Keep | Out-Null
         foreach ($n in 'content.zip', 'content-build.json') { Copy-Item -LiteralPath (Join-Path $Work $n) -Destination (Join-Path $Keep $n) -Force }
+        # A queued merge's build is held to the key these scripts made, main's
+        # (queue-content.yml runs main's, and so does the box), so the merge
+        # group's pick makes the key again with the same ones (#11023).
+        if ($Take -and $Queued) {
+            $by = (& git -C (Join-Path $Here '..\..') rev-parse --verify 'HEAD^{commit}' 2>$null) -join ''
+            if ($LASTEXITCODE -ne 0 -or $by -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "the commit of the scripts that made the key $($rec.key) could not be read, so the merge group could not make it again" }
+            [IO.File]::WriteAllText((Join-Path $Keep 'key-by.txt'), $by + "`n")
+        }
     }
     Write-Host "TOOK $($rec.key) FROM $($rec.commit): $($got.Count) files over this checkout"
     if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "The content plugin and tables are the box's build $(([string]$rec.key).Substring(0, 12)) of $($rec.commit) ($($got.Count) files), from $From." }
@@ -481,6 +557,52 @@ function Find-QueuedContentArtifact {
     return $null
 }
 
+# The key a queued merge's build is held to, when the scripts that made it
+# make another key of this checkout than its own do (#11023). queue-content.yml
+# and the box make the key with main's scripts, never with the merge's, and
+# key-by.txt in the artifact names that commit of main. A merge that changes
+# how the key is made (ContentPaths.ps1) has two keys, and the build is of
+# the merge's inputs when the scripts of that commit, run over this
+# checkout, make the build's key and count every input this checkout's own
+# scripts count, or when the build was made of this very commit. $null when
+# this checkout's own key is the build's, or there is no key-by.txt.
+function Get-QueuedKeyBy([string]$Dir) {
+    $byFile = Join-Path $Dir 'key-by.txt'
+    $recFile = Join-Path $Dir 'content-build.json'
+    if (-not (Test-Path -LiteralPath $byFile -PathType Leaf) -or -not (Test-Path -LiteralPath $recFile -PathType Leaf)) { return $null }
+    try { $rec = [IO.File]::ReadAllText($recFile) | ConvertFrom-Json -AsHashtable } catch { return $null }
+    if ([string]$rec.key -ceq $mine) { return $null }
+    $by = ([IO.File]::ReadAllText($byFile)).Trim()
+    if ($by -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "key-by.txt in the folder $Dir names no commit" }
+    $null = & git -C $Repo cat-file -e ($by + '^{commit}') 2>$null
+    if ($LASTEXITCODE -ne 0) { Stop-Take "the build's key $($rec.key) was made by the scripts of $by, which this checkout does not hold, so it cannot be made again here" }
+    $scratch = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('content-key-by-' + [Guid]::NewGuid().ToString('n'))
+    New-Item -ItemType Directory -Path $scratch | Out-Null
+    try {
+        $zip = Join-Path $scratch 'scripts.zip'
+        $null = & git -C $Repo archive --format=zip -o $zip $by scripts 2>$null
+        if ($LASTEXITCODE -ne 0) { Stop-Take "the scripts of $by could not be read out of this checkout" }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $scratch 'at'))
+        $lib = Join-Path $scratch 'at/scripts/mods/ContentPaths.ps1'
+        $said = Join-Path $scratch 'key.json'
+        # Its own pwsh, so main's functions do not take the place of these.
+        $run = Join-Path $scratch 'make-key.ps1'
+        [IO.File]::WriteAllText($run, 'param($Lib, $Repo, $Commit, $Server, $Said)' + "`n" + '$ErrorActionPreference = ''Stop''; . $Lib; $c = Get-ThornswoodContentPaths -Repo $Repo -Tool ''scripts/mods/Add-ContentRecords.py''; $k = Get-ThornswoodContentKey -Repo $Repo -Commit $Commit -Server $Server -Paths $c.Paths; [IO.File]::WriteAllText($Said, (@{ key = $k.Key; paths = @($c.Paths) } | ConvertTo-Json -Compress))' + "`n")
+        $out = @(& pwsh -NoProfile -NonInteractive -File $run -Lib $lib -Repo $Repo -Commit $sha -Server $Server -Said $said 2>&1 | ForEach-Object { "$_" })
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $said -PathType Leaf)) { Stop-Take ("the scripts of $by did not make a key of this checkout: " + ($out -join ' ')) }
+        $made = [IO.File]::ReadAllText($said) | ConvertFrom-Json
+    } finally { Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue }
+    if ([string]$made.key -cne [string]$rec.key) { return $null }
+    $theirs = @($made.paths)
+    $left = @($chain.Paths | Where-Object { $p = $_; -not ($theirs | Where-Object { $p -ceq $_ -or $p.StartsWith($_.TrimEnd('/') + '/') }) })
+    if ($left.Count -and [string]$rec.commit -cne $sha) {
+        Stop-Take ("the build of $($rec.commit) has the key main's scripts ($by) make of this merge, but this merge's own scripts count inputs those do not: " + ($left -join ', ') + ". So it is not held to them, and only a build of this merge itself is")
+    }
+    Write-Host ("KEY BY $by`: this merge changes how the key is made, so its build is held to the key main's scripts make of it, $($made.key)" + $(if ($left.Count) { ", and it is a build of this merge itself" } else { ", which counts every input this merge's own scripts count" }))
+    return [string]$made.key
+}
+
 if ($Find -and $Queued) {
     if (-not $Newest -or $Take -or $Ask -or $Kept -or $ArtifactDir -or $Keep -or $BuildKey) { Stop-Take '-Find goes with -Newest alone: it names the newest kept build for actions/download-artifact and lays nothing' }
     # Waiting for the box: queue-content.yml keeps the artifact once the
@@ -522,6 +644,8 @@ if ($Newest) {
         if (-not $ArtifactDir -or $BuildKey) { Stop-Take '-Newest -Queued lays the queued merge''s build from -ArtifactDir, held to this checkout''s own key, so it goes without -BuildKey' }
         if ($sha -cne $Queued) { Stop-Take "-Queued $Queued is the queued merge, and this checkout is ${sha}: the build is of the merge itself" }
         $BuildKey = $mine
+        $byMain = Get-QueuedKeyBy $ArtifactDir
+        if ($byMain) { $mine = $byMain; $BuildKey = $byMain }
     }
     # What a build of this checkout writes (Build-ContentOnBox.ps1): the
     # plugin, the catalogue built in the order before the chain, and every
@@ -554,7 +678,7 @@ if ($Newest) {
             }
             $from = "artifact $($a.id) of run $($a.workflow_run.id)"
         }
-        $rec = Use-ContentFiles $work $BuildKey $from $writes
+        $rec = Use-ContentFiles $work $BuildKey $from $writes -Mine $mine -Head $sha
         Say-Output "key=$($rec.key)"
         Say-Output "commit=$($rec.commit)"
         if ($rec.key -ceq $mine) { Write-Host "SAME KEY: the build is of this checkout's content inputs"; Say-Output 'same=yes' }

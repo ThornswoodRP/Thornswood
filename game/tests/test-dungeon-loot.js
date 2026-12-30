@@ -38,7 +38,15 @@ const block = (a >= 0 && b >= 0) ? src.slice(a, b) : null;
 yes('the dungeon loot block is in the gamemode', block !== null);
 // What the built gamemode carries for the block (Build-StaffData.js).
 const TIERS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-tiers.json'), 'utf8'));
-const STAFF = { 'dungeon-tiers.json': TIERS };
+const SMALL = fs.readFileSync(path.join(__dirname, '..', 'gamemode', 'small-helpers.ts'), 'utf8');
+// The client's half of a descriptor, which the glow's script carries (#6245).
+const CLIENT_FORMS = ['clientIdOfDesc', 'clientFormOfDesc'].map(function (name) {
+  const at = SMALL.indexOf('function ' + name + '() {');
+  return SMALL.slice(at, SMALL.indexOf('\n}', at) + 2);
+}).join('\n');
+const PEOPLE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-people.json'), 'utf8'));
+const STAFF = { 'dungeon-tiers.json': TIERS, 'dungeon-people.json': PEOPLE,
+  'world-events.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'world-events.json'), 'utf8')) };
 
 function edidRecord(text) {
   const data = [];
@@ -69,7 +77,11 @@ function rig(random, seed, extraKeep, themes, rumours) {
     return ids[desc];
   }
   const blasts = [];
+  const near = [], props = {};
+  let looks = 0;
   const mp = standInEngine({
+    makeProperty: (name, how) => { props[name] = how; },
+    getNeighborsByPosition: () => { looks++; return near.slice(); },
     callPapyrusFunction: (...args) => blasts.push(args),
     getServerSettings:()=>({thornswoodServer:'dev'}),
     getNpcAIState: function (id) {
@@ -93,7 +105,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     return true;
   }
   function addItemsAtomic(actorId,goods) {
-    for(const good of goods) given.push({actorId,desc:good.item,count:good.count});
+    for(const good of goods) given.push(Object.assign({actorId,desc:good.item,count:good.count}, good.cond ? {cond:good.cond} : {}));
     return true;
   }
   function say(actorId, text) { said.push(String(text)); }
@@ -105,6 +117,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     'const ORES_BY_BASE = {"10db60:Skyrim.esm":{name:"Iron Ore"}};\n' +
     'function isVein(base) { return Object.prototype.hasOwnProperty.call(ORES_BY_BASE,base); }\n' +
     'function depositBackMs(name) { return name === "Iron Ore" ? 900000 : 1800000; }\n' +
+    CLIENT_FORMS + '\n' +
     'function isCarcass(desc){ return String(desc).indexOf("wolf")>=0; }\n' +
     'function raceEdidOf(id){ return (globalThis.__races || {})[id] || ""; }\n' +
     block + '\nreturn globalThis.__thornswoodDungeonLoot;');
@@ -149,8 +162,13 @@ function rig(random, seed, extraKeep, themes, rumours) {
   api.box = g;
   api.lists = function (id) { return ((store[id] || {}).thornswoodLootView) || null; };
   api.idOf = idOf;
+  api.near = near;
+  api.props = props;
+  api.looks = () => looks;
   api.clock = function (n) { if (n !== undefined) clock = n; return clock; }
   api.advance = function (ms) { clock += ms; };
+  // The place opens again, after a day of its chests paying nothing.
+  api.reopen = function (cell) { clock += 24 * 60 * 60 * 1000; return api.opened({ [cell.toLowerCase()]: true }); };
   api.putActor = function (id, cell) {
     store[id] = { worldOrCellDesc: cell };
   };
@@ -215,22 +233,25 @@ if (block) {
   }));
   yes('the block hands the places to the door panel', api.TIER_PLACES.length === TIERS.places.length);
   const kilkreath = rig(() => 0);
-  // The Temple keeps the catalogue's tier 3. The Ruins and Catacombs are the
-  // place with a pick of tiers, whose own rooms are its tier 1 (#8100).
-  // Each room has a person of its own, so the tier 1 rooms don't spend one
-  // character's three runs (#8103) before the last check.
-  for (const [cell, chest, tier, who] of [['15255:Skyrim.esm', 0x462ce, 3, 1], ['4624f:Skyrim.esm', 0xc89bb, 1, 2], ['27d1c:Skyrim.esm', 0xc89bd, 1, 3]]) {
+  // The Temple, the Ruins and the Catacombs are the place with a pick of
+  // tiers, whose own rooms are its tier 1 (#8100); the Temple joined them on
+  // Patrick's answer A of 13 Dec 2026 (#8635), where it kept the catalogue's
+  // tier 3 before. Each room has a person of its own, so the tier 1 rooms
+  // don't spend one character's three runs (#8103) before the last check.
+  for (const [cell, chest, tier, who] of [['15255:Skyrim.esm', 0x462ce, 1, 1], ['4624f:Skyrim.esm', 0xc89bb, 1, 2], ['27d1c:Skyrim.esm', 0xc89bd, 1, 3]]) {
     kilkreath.putActor(who, cell);
     kilkreath.putChest(chest, 'TreasDraugrChest');
     const first = kilkreath.onChest(who, chest);
     yes(cell + ' grants standard Tier ' + tier + ' rewards', first && first.tier === tier);
-    yes(cell + ' chest cannot pay again during its rest', kilkreath.onChest(who, chest) === null);
-    kilkreath.advance(60 * 60 * 1000);
-    yes(cell + ' chest pays again once the dungeon has rested', !!kilkreath.onChest(who, chest));
+    kilkreath.advance(24 * 60 * 60 * 1000);
+    yes(cell + ' chest does not pay again while the dungeon stays open, a day on', kilkreath.onChest(who, chest) === null);
+    kilkreath.reopen(cell);
+    yes(cell + ' chest pays again once the dungeon opens again', !!kilkreath.onChest(who, chest));
   }
-  // #8628: Kilkreath's end chest stands on the balcony, out in Tamriel, and
-  // pays as the Temple room it belongs to (the Codex lane's harness, with
-  // the gold the designer's tier 3 end pile now gives).
+  // #8628: Kilkreath's end chest stands out in Tamriel, by the Ruins door,
+  // and pays as the Catacombs, where its boss is (#8635): the place as
+  // Skyrim has it, tier 1, with the designer's tier 1 end pile. Each tier
+  // copy has its own end chest inside (dungeon-tiers.json endChest).
   const balcony = rig(() => 0);
   const balconyChest = 0xf8b48;
   balcony.putActor(1, '3c:Skyrim.esm');
@@ -241,22 +262,30 @@ if (block) {
   yes('an unrelated wilderness chest with the same base earns no loot',
       balcony.onChest(1, 0xf8b49) === null && balcony.given.length === 0);
   const balconyFirst = balcony.onChest(1, balconyChest);
-  yes('the Kilkreath balcony chest earns the Temple\'s Tier 3 end pile',
-      balconyFirst && balconyFirst.tier === 3 && balconyFirst.gold === balcony.PILES[3].end.gold[0] &&
+  yes('the end chest outside is the table\'s, in the Catacombs', balcony.CHEST_ROOMS['f8b48:skyrim.esm'] === '27d1c:skyrim.esm');
+  yes('the Kilkreath end chest outside earns the Catacombs\' tier 1 end pile',
+      balconyFirst && balconyFirst.tier === 1 && balconyFirst.gold === balcony.PILES[1].end.gold[0] &&
       /^You take .* from the end chest of this dungeon\.$/.test(balcony.said[0]));
-  yes('the balcony chest has one shared rest, including for a different character',
+  yes('the balcony chest pays once for everybody, a different character too',
       balcony.onChest(2, balconyChest) === null);
-  balcony.advance(60 * 60 * 1000 - 1);
-  yes('the chest waits for a full Tier 3 hour', balcony.onChest(2, balconyChest) === null);
-  balcony.advance(1);
+  balcony.advance(24 * 60 * 60 * 1000);
+  yes('nor again while Kilkreath stays open, a day on', balcony.onChest(2, balconyChest) === null);
+  balcony.reopen('27d1c:Skyrim.esm');
   const balconyNext = balcony.onChest(2, balconyChest);
-  yes('the balcony chest pays again after just the normal Tier 3 hour',
-      balconyNext && balconyNext.tier === 3);
+  yes('the end chest outside pays again as the Catacombs open again, at tier 1',
+      balconyNext && balconyNext.tier === 1);
   yes('every chest outside its rooms names a room with a tier', Object.keys(balcony.CHEST_ROOMS).every(function (k) {
     return balcony.tierOf(balcony.CHEST_ROOMS[k]) > 0;
   }));
+  // The Bleak Falls tables are the template for every dungeon (Patrick, 13
+  // Dec 2026), and their urns pay: Kilkreath's urns that Skyrim leaves
+  // empty pay the urn pile as every other place's do (#8635).
+  kilkreath.putActor(4, '27d1c:Skyrim.esm');
   kilkreath.putChest(0x47087, 'TreasRuinsUrnLarge02EMPTY');
-  yes('authored empty urns in Kilkreath remain scenery', kilkreath.onChest(1, 0x47087) === null);
+  const kilkreathUrn = kilkreath.onChest(4, 0x47087);
+  yes('an urn Skyrim leaves empty in Kilkreath pays the tier 1 urn pile',
+    !!kilkreathUrn && kilkreathUrn.tier === 1 && kilkreathUrn.gold >= kilkreath.PILES[1].urn.gold[0] &&
+    kilkreathUrn.gold <= kilkreath.PILES[1].urn.gold[1]);
   yes('more than a hundred interiors are on the table', (function () {
     const n = (block.match(/': [1-4],/g) || []).length;
     return n > 100;
@@ -321,20 +350,17 @@ if (block) {
   yes('the ledger remembers the pay', (api.ledger().entries[chest.toString(16) + ':Skyrim.esm'] || {}).at === api.clock());
 
   const before = api.given.length;
-  yes('the same chest does not pay twice inside the rest', api.onChest(actor, chest) === null);
+  yes('the same chest does not pay twice', api.onChest(actor, chest) === null);
   yes('nothing else was handed over', api.given.length === before);
-  yes('a resting chest says it is empty for now and when it fills again (#8606)',
-    api.said[api.said.length - 1] === 'This chest is empty for now. It fills again in 30 minutes.');
-  api.advance(29 * 60 * 1000 + 30 * 1000);
-  api.onChest(actor, chest);
-  yes('with half a minute left it says one minute', api.said[api.said.length - 1] === 'This chest is empty for now. It fills again in 1 minute.');
-  api.advance(-(29 * 60 * 1000 + 30 * 1000));
-
-  api.advance(29 * 60 * 1000);
-  yes('twenty nine minutes is still the same rest', api.onChest(actor, chest) === null);
-  api.advance(2 * 60 * 1000);
+  yes('an emptied chest says so and when it fills again (#8606)',
+    api.said[api.said.length - 1] === 'This chest is empty. It fills again the next time this dungeon opens.');
+  api.advance(7 * 24 * 60 * 60 * 1000);
+  yes('no clock fills it: a week on in the same opening it is still empty', api.onChest(actor, chest) === null);
+  api.opened({ '15255:skyrim.esm': true });
+  yes('another place opening does not fill it', api.onChest(actor, chest) === null);
+  api.reopen('371de:Skyrim.esm');
   const again = api.onChest(actor, chest);
-  yes('thirty minutes later the chest pays again', again && again.gold >= api.PILES[1].chest.gold[0]);
+  yes('and as its own place opens it pays again', again && again.gold >= api.PILES[1].chest.gold[0]);
 
   const mid = api.given.length;
   yes('a barrel in the same place does not pay', api.onChest(actor, barrel) === null);
@@ -365,7 +391,7 @@ if (block) {
   yes('a chest of drawers is still a dresser', api.onChest(actor, 0x1009) === null);
   api.putChest(0x100a, 'SackSmall01');
   yes('a sack still does not pay', api.onChest(actor, 0x100a) === null);
-  yes('the knapsack keeps its rest like any chest', api.onChest(actor, 0x1003) === null);
+  yes('the knapsack pays once like any chest', api.onChest(actor, 0x1003) === null);
 
   // #8854: the boss chest at the end of a place pays its own tier's end
   // pile, the designer's (it paid the tier above since #510). The rest is
@@ -389,9 +415,9 @@ if (block) {
   yes('the boss chest gold goes into the pack', bossRig.given.some(function (g) {
     return g.desc === 'f:Skyrim.esm' && g.count === bossRig.PILES[1].end.gold[0];
   }));
-  bossRig.advance(31 * 60 * 1000);
+  bossRig.reopen('371de:Skyrim.esm');
   const boss1Again = bossRig.onChest(1, 0x2000);
-  yes('the boss chest keeps the rest of the place, thirty minutes at tier 1',
+  yes('the boss chest pays again as its place opens, tier 1 still',
     !!boss1Again && boss1Again.tier === 1);
   yes('the paid tier is what the ledger keeps',
     bossRig.ledger().entries['2000:Skyrim.esm'].tier === 1);
@@ -402,6 +428,19 @@ if (block) {
     !!reloaded.onChest(1, 0x2002));
   yes('the reloaded ledger keeps the boss chest resting',
     reloaded.onChest(1, 0x2000) === null);
+  // An event's chest that is one of its things, and a body of its own, go by a name and not a place in a plugin (#10494).
+  const opens = extra => {
+    const book = bossRig.ledger();
+    Object.assign(book.entries, extra);
+    const r = rig(function () { return 0; }, book);
+    r.putActor(1, '371de:Skyrim.esm'); r.putChest(0x2003, 'TreasureChestLarge');
+    return !!r.onChest(1, 0x2003);
+  };
+  const chestRow = bossRig.ledger().entries['2000:Skyrim.esm'], bodyRow = { kind: 'body', at: 1, taken: false, gold: 0, items: [] };
+  yes('a ledger with an event\'s own chest and body in it loads after a restart',
+    opens({ 'event:falkreath-cleansing/a-chest': chestRow, 'event:falkreath-cleansing/farm#0': bodyRow }));
+  yes('and a name an event never gives turns the rewards off',
+    !opens({ 'event:falkreath-cleansing/farm#0': chestRow }) && !opens({ 'event:falkreath-cleansing/a-chest': bodyRow }) && !opens({ 'somewhere': chestRow }));
 
   // #9580: both end chests use TreasDwarvenChestSmall. The placed
   // reference distinguishes them from another chest of the same make.
@@ -449,14 +488,14 @@ if (block) {
     yes('#8105 the catalogue\'s boss of the room is found by its mark', end.bossesIn(sanctum2.toUpperCase()).join() === overlord);
     yes('#8105 an end chest at tier 2 stays shut while its boss stands', end.onChest(1, 0x2600) === null);
     yes('#8105 and says why', end.said.some(function (l) { return /end chest/.test(l) && /boss/.test(l); }));
-    yes('#8105 nothing is paid and the chest does not start its rest',
+    yes('#8105 nothing is paid and the chest is not spent',
       !end.ledger().entries['2600:Skyrim.esm'] && !end.given.length);
     yes('#8105 an ordinary chest in that room still pays', !!end.onChest(1, 0x2601));
     end.setAi(bossId, { isHuman: false, isDead: true, isDisabled: false });
     const opened = end.onChest(1, 0x2600);
     yes('#8105 once the boss is down the end chest opens and pays its end pile', !!opened && opened.tier === 2 &&
       opened.gold === end.PILES[2].end.gold[0]);
-    end.advance(46 * 60 * 1000);
+    end.reopen(sanctum2);
     end.setAi(bossId, { isHuman: false, isDead: false, isDisabled: false });
     yes('#8105 when the boss has come back, the refilled chest waits for it again', end.onChest(1, 0x2600) === null);
     end.setAi(bossId, null);
@@ -491,9 +530,9 @@ if (block) {
   yes('the tier above is gone: nothing pays another tier\'s pile (#8854)', bossRig.payTierFor === undefined &&
     bossRig.roll === undefined && bossRig.GOLD_SPAN === undefined);
   // #8102: tier 5 is a whole row, the next step of every column.
-  yes('tier 5 has a row in every table', [bossRig.RETURN_MIN, bossRig.PILES, bossRig.TOME_CHANCE,
+  yes('tier 5 has a row in every table', [bossRig.PILES, bossRig.TOME_CHANCE,
     bossRig.EXCL_CHANCE].every(function (t) { return t[5] !== undefined; }));
-  yes('tier 5 rests longest and pays the most gold', bossRig.RETURN_MIN[5] > bossRig.RETURN_MIN[4] &&
+  yes('tier 5 pays the most gold',
     ['urn', 'chest', 'end'].every(function (k) {
       return bossRig.PILES[5][k].gold[0] > bossRig.PILES[4][k].gold[0] && bossRig.PILES[5][k].gold[1] > bossRig.PILES[4][k].gold[1];
     }));
@@ -658,7 +697,7 @@ if (block) {
   const failed = rig();
   failed.refuseWrite();
   failed.checkRunes([at(1, '260000', ice)], failed.clock());
-  yes('#10158 no blast until the clock is saved', !failed.blasts.length && !failed.ledger().entries.runes);
+  yes('#10158 no blast until it is saved as spent', !failed.blasts.length && !failed.ledger().entries.runes);
   const a = at(1, '260000', near), b = at(2, '260000', near), c = at(3, '264000', near);
   r.checkRunes([a, b, c], r.clock());
   yes('#10158 one frost mark per copy, no blast a floor above',
@@ -679,12 +718,12 @@ if (block) {
   again.store(3).thornswoodDungeonRune = { room: 0x260000 };
   again.checkRunes([at(3, '260000', near)], again.clock());
   yes('#10158 reconnect clears a mark spent while away', !again.store(3).thornswoodDungeonRune.room);
-  again.advance(45 * 60000 - 1);
+  again.advance(24 * 60 * 60000);
   again.checkRunes([a, b], again.clock());
-  yes('#10158 the wait survives a restart', !again.blasts.length);
-  again.advance(1);
+  yes('#10158 it stays spent over a restart, and a day on', !again.blasts.length);
+  again.reopen('260000:Thornswood-Content.esp');
   again.checkRunes([a, b], again.clock());
-  yes('#10158 tier 2 returns after 45 minutes and fires once', again.blasts.length === 1);
+  yes('#10158 it is set again as its place opens, and fires once', again.blasts.length === 1);
   const copies = ['2ec002','2f0002','2f4002','2f8002'];
   copies.forEach((room, i) => {
     const p = at(i + 6, room, [-27119, 37156, 420]);
@@ -697,41 +736,38 @@ if (block) {
       r.blasts.length === 2 + i && r.blasts[i + 1][4][0].desc === '73326:Skyrim.esm' && !mark(p.id).room);
   });
   r.checkRunes([Object.assign({}, c, { pos: ice })], r.clock());
-  yes('#10158 all six copies have their own rest', Object.keys(r.ledger().entries.runes).length === 6);
+  yes('#10158 all six copies are spent apart', Object.keys(r.ledger().entries.runes).length === 6);
 }
 
-// A used trap comes back when its room has rested (#8918): the first stage
-// destruction takes a reference to is answered with the room's rest, the
-// chests' and enemies' rest, as the reference's reloot time in seconds.
+// A used trap comes back as its dungeon opens again (#8918, dungeon-rest.ts
+// and the engine's putRoomsBack), so it is given no time of its own there. In
+// any other room it gets one, as the reference's reloot time in seconds.
 if (block) {
   const api = rig();
+  api.box.__thornswoodDungeonRest = { putsBack: cell => /^(371de|142f0):/i.test(cell) };
   function setOff(id, cell, oldStage) {
     api.putActor(id, cell);
     return api.onDestructionStage(id, oldStage);
   }
   const back = id => api.store(id).relootTime;
-  yes('a pool set off in a tier 1 room comes back after 30 minutes',
-    setOff(0x9b0ed, '371de:Skyrim.esm', 0) === true && back(0x9b0ed) === 30 * 60);
-  yes('one in a tier 4 room after 90 minutes',
-    setOff(0x501, '142f0:Dragonborn.esm', 0) === true && back(0x501) === 90 * 60);
-  yes('one in a room with no tier rests as tier 1 does',
+  yes('a pool set off in a dungeon waits for its dungeon to open again, in every tier',
+    setOff(0x9b0ed, '371de:Skyrim.esm', 0) === true && back(0x9b0ed) === undefined &&
+    setOff(0x501, '142f0:Dragonborn.esm', 0) === true && back(0x501) === undefined);
+  yes('one in a room that is no dungeon comes back after 30 minutes',
     setOff(0x502, '165a7:Skyrim.esm', 0) === true && back(0x502) === 30 * 60);
-  yes('the room is read with its case ignored, as the chests read it',
-    setOff(0x503, '142F0:Dragonborn.esm', 0) === true && back(0x503) === 90 * 60);
+  api.box.__thornswoodDungeonRest.putsBack = () => true;
   api.putActor(0x10ea9e, '3e908:Skyrim.esm');
   api.store(0x10ea9e).baseDesc = '10db60:Skyrim.esm';
-  yes('the ore vein in Chillwind Depths rests for its own iron clock, not the room clock',
+  yes('the ore vein in Chillwind Depths rests for its own iron clock, in a dungeon too',
     api.onDestructionStage(0x10ea9e, 0) && back(0x10ea9e) === 15 * 60);
   api.putActor(0x504, '142f0:Dragonborn.esm');
   yes('a later stage is not timed again (the engine asks for the reloot once)',
     api.onDestructionStage(0x504, 2) === false && back(0x504) === undefined);
-  yes('every tier rests as its chests do',
-    [1, 2, 3, 4, 5].every(t => api.RETURN_MIN[t] > 0) && api.trapRestSeconds('') === api.RETURN_MIN[1] * 60);
   const after = src.slice(b);
   yes('the gamemode answers OnDestructionStageChanged through guard() and never refuses it',
     /mp\['onPapyrusEvent:OnDestructionStageChanged'\] = guard\('onPapyrusEvent:OnDestructionStageChanged', function \(refrId, oldStage\) \{[\s\S]*?onDestructionStage\(refrId, oldStage\);\s*return true;\s*\}\);/.test(after));
   const page = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'dungeon-loot.md'), 'utf8').replace(/\s+/g, ' ');
-  yes('the loot page says when a used trap comes back', /## Traps/.test(page) && /comes back when its room has rested/.test(page));
+  yes('the loot page says when a used trap comes back', /## Traps/.test(page) && /is whole again when the dungeon opens again/.test(page));
 }
 
 // The burial set is dungeon only (Patrick, 26 October 2026, #4676): its four
@@ -791,7 +827,7 @@ if (block) {
   const outside = [];
   let themed = 0, paid = 0;
   for (let i = 0; i < 40; i++) {
-    r.advance(31 * 60 * 1000);
+    r.reopen('371de:Skyrim.esm');
     r.release({ actor: function (n) { return n === 9; } });
     const got = r.onChest(9, 0x4000);
     if (got) paid++;
@@ -976,6 +1012,27 @@ if (block) {
   t2.putChest(0x5202, 'TreasureChestLarge');
   t2.onChest(1, 0x5202);
   yes('#8113 a tier 2 chest holds no clue', asked.length === 1);
+  // An end chest leads on, for whoever takes from it first after it opened.
+  const ends = [];
+  const on = rig(function () { return 0; }, null, null, null,
+    { clue: function () { return ''; }, endClue: function (cell, tier, actor) { ends.push([cell, tier, actor]); return 'Under it lies a report.'; } });
+  const deep = bf.copies['3'].cells['371dd:Skyrim.esm'];
+  on.putActor(1, deep);
+  on.putActor(2, deep);
+  on.putChest(0x5203, 'TreasDraugrChestBoss');
+  on.putChest(0x5204, 'TreasureChestLarge');
+  on.onChest(1, 0x5204);
+  yes('#8113 an ordinary chest of tier 3 leads nowhere', ends.length === 0);
+  on.openChest(1, 0x5203);
+  const row = on.lists(1).rows[0];
+  const one = on.take(1, row.id, row.desc).line;
+  yes('#8113 the first take from the end chest gives its report', / Under it lies a report\.$/.test(one) &&
+    JSON.stringify(ends) === JSON.stringify([[deep, 3, 1]]));
+  on.openChest(2, 0x5203);
+  yes('#8113 whoever takes the rest gets none', !/report/.test(on.take(2, 'all', '').line) && ends.length === 1);
+  on.reopen(deep);
+  on.onChest(2, 0x5203);
+  yes('#8113 it holds one again once the place opens again', ends.length === 2 && ends[1][2] === 2);
 }
 
 // #8114: a one-of-a-kind item is made once, by its place's end chest at its
@@ -991,12 +1048,20 @@ if (block) {
   r.putChest(0x5000, 'TreasDraugrChestBoss');
   r.putChest(0x5001, 'TreasDraugrChest');
   yes('#8114 the table names Wuuthrad at its place and tier, and not the Golden Claw, which is a guild quest\'s',
-    r.UNIQUES.length === 1 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
+    r.UNIQUES.length === 5 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
     !r.UNIQUES.some(function (u) { return u.desc === CLAW; }));
   yes('#8114 every place the table names is a place with that tier', r.UNIQUES.every(function (u) {
     const p = TIERS.places.find(function (q) { return q.name === u.place; });
     return !!p && p.tiers.indexOf(u.tier) >= 0;
   }));
+  // Morokei's chamber is a worldspace, tier 5's own (#9540).
+  const MOROKEI = '61c8b:Skyrim.esm', TRIBUNE = '21edb:Skyrim.esm';
+  const m = rig(function () { return 0; });
+  m.putActor(1, TRIBUNE);
+  m.putChest(0x5000, 'TreasDraugrChestBoss');
+  const mask = m.onChest(1, 0x5000);
+  yes('#9540 the Tribune is tier 5, and its end chest makes the mask Morokei once', m.tierOf(TRIBUNE) === 5 && !!mask &&
+    mask.items.some(function (it) { return it.desc === MOROKEI && it.count === 1; }) && got(m, 1, MOROKEI) && !got(m, 1, WUUTHRAD));
   yes('#8114 nobody holds it before the end chest is opened', r.uniqueHolder(WUUTHRAD) === null);
   r.onChest(2, 0x5001);
   yes('#8114 an ordinary chest in the place does not make it', !got(r, 2, WUUTHRAD) && r.uniqueHolder(WUUTHRAD) === null);
@@ -1007,22 +1072,30 @@ if (block) {
     r.uniqueHolder(WUUTHRAD).actor === 1 && r.uniqueHolder(WUUTHRAD).at === r.clock() && r.uniqueHolder(WUUTHRAD).place === '15254:skyrim.esm' &&
     r.ledger().entries['unique:956b5:skyrim.esm'].kind === 'unique' && r.ledger().entries['unique:956b5:skyrim.esm'].actor === 1);
   yes('#8114 and says what it is', r.said.some(function (l) { return /Wuuthrad/.test(l) && /only one Wuuthrad/.test(l); }));
-  r.advance(121 * 60 * 1000);
+  r.reopen(tomb);
   const second = r.onChest(2, 0x5000);
   yes('#8114 a second clear pays the end chest\'s pile and no second Wuuthrad',
     !!second && !second.items.some(function (it) { return it.desc === WUUTHRAD; }) && !got(r, 2, WUUTHRAD));
   const back = rig(function () { return 0; }, r.ledger());
   back.putActor(3, tomb);
   back.putChest(0x5000, 'TreasDraugrChestBoss');
-  back.advance(121 * 60 * 1000);
+  back.reopen(tomb);
   back.onChest(3, 0x5000);
   yes('#8114 after a restart it is still made only once', !got(back, 3, WUUTHRAD) && back.uniqueHolder(WUUTHRAD).actor === 1);
   const out = back.release({ actor: function (n) { return n === 1; } });
-  yes('#8114 a deleted character\'s item is gone with them, and the name goes from the ledger',
-    out.saved && out.counts.uniques === 1 && back.uniqueHolder(WUUTHRAD).actor === 0);
-  back.advance(121 * 60 * 1000);
+  yes('#8114 a deleted character\'s item goes home with the delete, and the name goes from the ledger',
+    out.saved && out.counts.uniques === 1 && back.uniqueHolder(WUUTHRAD) === null && back.ledger().entries['unique:956b5:skyrim.esm'].actor === 0);
   back.onChest(3, 0x5000);
-  yes('#8114 and it is never made again', !got(back, 3, WUUTHRAD));
+  yes('#8114 and lies in its end chest at once, for whoever gets there', got(back, 3, WUUTHRAD) && back.uniqueHolder(WUUTHRAD).actor === 3);
+  // One they had put away is still somewhere in the world, so no second one is made.
+  back.store(3).inventory = { entries: [] };
+  back.wentOut(3);
+  back.release({ actor: function (n) { return n === 3; } });
+  back.reopen(tomb);
+  back.given.length = 0;
+  back.onChest(4, 0x5000);
+  yes('#8114 one a deleted character had put away stays where it is, and no second one is made',
+    back.uniqueHolder(WUUTHRAD).actor === 0 && !got(back, 4, WUUTHRAD));
   // Bleak Falls Barrow: no tier's end chest makes the Golden Claw (Patrick, 10 Dec: a guild quest's).
   const bf = TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; });
   const claws = {};
@@ -1040,6 +1113,135 @@ if (block) {
   broken.putActor(1, tomb);
   broken.putChest(0x5000, 'TreasDraugrChestBoss');
   yes('#8114 a holder record that does not read right turns rewards off instead of making another', broken.onChest(1, 0x5000) === null);
+}
+
+// Patrick, 27 Dec 2026: gear found at tiers 1 to 3 is worn, 30 to 60%, and as new at 4 and 5.
+if (block) {
+  const GEAR = /sword|axe|dagger|mace|bow|armor|helmet|boots|bracers|shield/i;
+  const at = function (tier, roll) {
+    const cell = tier === 1 ? '371dd:Skyrim.esm' : TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; }).copies[tier].cells['371dd:Skyrim.esm'];
+    const w = rig(function () { return roll; });
+    w.box.__thornswoodDurability = { pieceKind: function (id) { return Object.keys(w.names).some(function (d) { return w.names[d] === id && w.isGear(d); }) ? 'weapon' : ''; } };
+    w.names = {}; const seen = w.idOf;
+    w.isGear = function (d) { return w.goods.some(function (g) { return g.desc === d && GEAR.test(g.name) && !/arrow/i.test(g.name); }); };
+    w.goods = w.goodsFor(5).concat(w.exclusiveFor(5));
+    w.goods.forEach(function (g) { w.names[g.desc] = seen(g.desc); });
+    w.putActor(1, cell); w.putChest(0x5000, 'TreasDraugrChestBoss');
+    w.openChest(1, 0x5000);
+    w.rows = w.lists(1).rows; w.take(1, 'all', '');
+    w.gear = w.given.filter(function (g) { return w.isGear(g.desc); });
+    w.rest = w.given.filter(function (g) { return !w.isGear(g.desc); });
+    return w;
+  };
+  const low = at(1, 0), high = at(3, 0.999), top = at(4, 0);
+  yes('worn: gear from a tier 1 end chest is between 30 and 60%, and nothing else has a condition',
+    low.gear.length > 0 && low.gear.every(function (g) { return g.cond === 30; }) && low.rest.length > 0 && low.rest.every(function (g) { return g.cond === undefined; }));
+  yes('worn: the list says so before anybody takes it', low.rows.some(function (r) { return / \(30%\)$/.test(r.name); }));
+  yes('worn: at tier 3 too, never above 60%', high.gear.length > 0 && high.gear.every(function (g) { return g.cond === 60; }));
+  yes('worn: at tier 4 it is as new', top.gear.length > 0 && top.gear.every(function (g) { return g.cond === undefined; }));
+  yes('worn: the piece goes in the pack under its condition, apart from a sound one', (function () {
+    const G = fs.readFileSync(SRC, 'utf8').replace(/\r/g, '');
+    const src = G.slice(G.indexOf('function addItemsAtomic(actorId'));
+    const body = src.slice(0, src.indexOf('\n}\n') + 2);
+    let pack = { entries: [{ baseId: 7, count: 1 }] };
+    const add = new Function('mp', 'idOf', 'mintedEntry', 'globalThis', body + '\nreturn addItemsAtomic;')(
+      { get: function () { return pack; }, set: function (id, key, v) { pack = v; } }, function () { return 7; }, function () { return false; },
+      { __thornswoodDurability: { withCondition: function (e, c) { return Object.assign({}, e, { name: 'Iron Sword (' + c + '%)' }); } } });
+    add(1, [{ item: 'x', count: 1, cond: 45 }, { item: 'x', count: 1 }]);
+    return JSON.stringify(pack.entries) === JSON.stringify([{ baseId: 7, count: 2 }, { baseId: 7, count: 1, name: 'Iron Sword (45%)' }]);
+  })());
+  yes('worn: a one-of-a-kind thing is whole anywhere', (function () {
+    const r = top.aged({ items: [{ desc: 'x', unique: true }] }, 1, function () { return 0; });
+    return r.items[0].cond === undefined;
+  })());
+}
+
+// Patrick, 27 Dec 2026: a one-of-a-kind thing goes home after 60 days away, and a
+// faction's relic brought back to it is worth more than keeping it.
+if (block) {
+  const WUUTHRAD = '956b5:Skyrim.esm', CROWN = 'da750:Skyrim.esm';
+  const tomb = '15254:Skyrim.esm', KEY = 'unique:956b5:skyrim.esm', DAY = 24 * 60 * 60 * 1000;
+  const world = function (over, clearedAt) {
+    const w = rig(function () { return 0; });
+    w.notes = []; w.renown = {};
+    w.box.__thornswoodLegends = Object.assign({
+      placeOfRoom: function (c) { return /^(15254:Skyrim|38c002:Thornswood-Content)/i.test(c) ? 'a Legend' : ''; },
+      clearedAt: function () { return clearedAt === undefined ? 1 : clearedAt; },
+      factionsOf: function (pid) { return pid === 22 ? ['Companions'] : pid === 33 ? ['Thieves Guild'] : []; },
+      theFaction: function (n) { return 'the ' + n; },
+      addRenown: function (id, n) { w.renown[id] = (w.renown[id] || 0) + n; return w.renown[id]; },
+      note: function (row) { w.notes.push(row); return true; }
+    }, over || {});
+    return w;
+  };
+  const holds = function (w, id, has) { w.store(id).inventory = { entries: [{ baseId: 0xf, count: 9 }].concat(has ? [{ baseId: w.idOf(WUUTHRAD), count: 1 }] : []) }; };
+  const taken = function () {
+    const w = world();
+    [1, 2, 3].forEach(function (id) { w.putActor(id, tomb); w.store(id).profileId = id * 11; holds(w, id, id === 1); });
+    w.putChest(0x5000, 'TreasDraugrChestBoss');
+    w.onChest(1, 0x5000);
+    return w;
+  };
+  let w = taken();
+  yes('relic: whoever takes it is told which faction would honour them',
+    w.said.some(function (l) { return /only one Wuuthrad in the world\. The Companions would honour whoever brings it to one of them\./.test(l); }));
+  w.uniquesTick([1], w.clock());
+  w.advance(59 * DAY); w.uniquesTick([2], w.clock());
+  yes('home: 59 days away changes nothing', w.uniqueHolder(WUUTHRAD).actor === 1 && w.store(1).inventory.entries.length === 2);
+  w.advance(DAY); w.uniquesTick([2], w.clock());
+  yes('home: 60 days away takes it out of the pack, and nothing else',
+    w.uniqueHolder(WUUTHRAD) === null && w.store(1).inventory.entries.length === 1 && w.store(1).inventory.entries[0].baseId === 0xf);
+  w.uniquesTick([2], w.clock() + 1000); w.uniquesTick([2], w.clock() + 2000);
+  yes('home: the timeline says so once', w.notes.length === 1 && w.notes[0].what === 'lost' && w.notes[0].item === 'Wuuthrad' && w.notes[0].place === "Ysgramor's Tomb");
+  w.given.length = 0;
+  w.onChest(2, 0x5000);
+  yes('home: it lies in its end chest at once, though that chest has paid', w.given.length === 1 && w.given[0].desc === WUUTHRAD && w.uniqueHolder(WUUTHRAD).actor === 2);
+  w.said.length = 0;
+  w.uniquesTick([1, 2], w.clock() + 3000); w.uniquesTick([1, 2], w.clock() + 4000);
+  yes('home: whoever it was is told when they are back, once, also when somebody else has it by then',
+    w.said.filter(function (l) { return /away for a long time\. Wuuthrad is no longer in your pack/.test(l); }).length === 1 && !w.ledger().entries[KEY].was);
+
+  w = taken();
+  holds(w, 1, false); w.wentOut(1);
+  w.advance(80 * DAY); w.uniquesTick([2], w.clock());
+  yes('home: one that was put away stays where it is', w.uniqueHolder(WUUTHRAD).actor === 1 && !w.notes.length);
+  holds(w, 3, true); w.uniquesTick([2, 3], w.clock() + 2 * 60 * 60 * 1000);
+  yes('home: and belongs to whoever carries it next', w.uniqueHolder(WUUTHRAD).actor === 3);
+
+  w = taken();
+  w.uniquesTick([1], w.clock()); w.advance(61 * DAY); w.uniquesTick([1], w.clock());
+  yes('home: somebody who is here keeps it however long they have had it', w.uniqueHolder(WUUTHRAD).actor === 1 && w.store(1).inventory.entries.length === 2);
+
+  w = taken();
+  w.advance(61 * DAY); w.refuseWrite(); w.uniquesTick([2], w.clock());
+  yes('home: when the ledger cannot be written it stays in the pack', w.uniqueHolder(WUUTHRAD).actor === 1 && w.store(1).inventory.entries.length === 2);
+
+  w = taken();
+  w.traded(1, 3, [w.idOf(WUUTHRAD)]);
+  yes('relic: a trade to somebody of another faction pays nothing', !w.renown[1] && !w.notes.length && w.uniqueHolder(WUUTHRAD).actor === 3);
+  w.traded(3, 2, [0xf]);
+  yes('relic: and other goods change nothing', w.uniqueHolder(WUUTHRAD).actor === 3);
+  w.traded(3, 2, [w.idOf(WUUTHRAD)]);
+  yes('relic: brought back to its faction it gives renown to who brought it, and a line on the timeline',
+    w.renown[3] === w.RELIC_RENOWN && w.notes.length === 1 && w.notes[0].what === 'returned' && w.notes[0].faction === 'Companions' &&
+    w.said.some(function (l) { return l === 'You brought Wuuthrad back to the Companions. Your renown is 2.'; }));
+  w.traded(2, 1, [w.idOf(WUUTHRAD)]); w.traded(1, 2, [w.idOf(WUUTHRAD)]);
+  yes('relic: once each time it is found', w.renown[3] === 2 && !w.renown[1] && w.notes.length === 1);
+
+  // Korvanjund's tier 5 end room, where no actor here is marked as its boss: the crown waits for the clear.
+  const hall = TIERS.places.find((p) => p.name === 'Korvanjund').copies['5'].cells['2954d:Skyrim.esm'], got = function (x, d) { return x.given.some(function (y) { return y.desc === d; }); };
+  let at = 0;
+  w = world({ clearedAt: function () { return at; } });
+  w.putActor(1, hall); w.putChest(0x5000, 'TreasBanditChestBoss');
+  w.onChest(1, 0x5000);
+  yes('Legend: with no marked boss the end chest keeps its one thing back until the place is cleared, and says so',
+    w.given.length > 0 && !got(w, CROWN) && w.said.some(function (l) { return /will not come free while anything here still fights/.test(l); }));
+  at = 5; w.onChest(1, 0x5000);
+  yes('Legend: and gives it once it is cleared, though it has paid', got(w, CROWN) && w.uniqueHolder(CROWN).actor === 1);
+
+  // The file from before the ledger kept when a holder was last here.
+  const old = rig(function () { return 0; }, { version: 1, entries: { [KEY]: { kind: 'unique', actor: 7, at: 5, place: tomb.toLowerCase() } } });
+  yes('home: an older record counts its 60 days from now', old.ledger().entries[KEY].seen === old.clock());
 }
 
 // the four pieces with the set's reason, and the loot page says so. The cut
@@ -1084,7 +1286,7 @@ if (block) {
     view.rows[0].id === 'g' && view.rows[0].desc === 'f:Skyrim.esm' && view.rows[0].count === shown.gold &&
     view.rows.slice(1).every(function (row, i) { return row.id === 'i' + i && row.desc === shown.items[i].desc && row.count === shown.items[i].count; }));
   yes('#8989 and the ledger keeps the whole roll as what is left', kept.left.gold === shown.gold &&
-    JSON.stringify(kept.left.items) === JSON.stringify(shown.items) && kept.takers.length === 0);
+    JSON.stringify(kept.left.items) === JSON.stringify(shown.items));
   yes('#8989 a tier 1 run starts at a take, not at a look', !r.ledger().entries['runs:1']);
   const one = view.rows[1];
   const took = r.take(1, one.id, one.desc);
@@ -1092,7 +1294,7 @@ if (block) {
     r.given.length === 1 && r.given[0].desc === one.desc && r.given[0].count === one.count && /^You take .* from the chest\.$/.test(took.line));
   yes('#8989 what is left is the rest, and the list is sent again without it',
     r.ledger().entries[ref].left.items.length === shown.items.length - 1 && r.lists(1).rows.length === view.rows.length - 1 && took.close === false);
-  yes('#8989 the take starts the run, with this chest on it', r.ledger().entries['runs:1'].runs[0].chests.indexOf(ref) >= 0);
+  yes('#8989 the take starts the run', r.ledger().entries['runs:1'].runs.length === 1 && r.ledger().entries['runs:1'].runs[0].over === false);
   const second = r.openChest(2, chest);
   yes('#8989 the next person to open it sees what is left, not a new roll',
     !!second && second.gold === shown.gold && second.items.length === shown.items.length - 1 && r.ledger().entries[ref].at === kept.at);
@@ -1108,20 +1310,20 @@ if (block) {
   yes('#8989 and anybody else looking is told nothing is left', r.lists(2).open === true && r.lists(2).rows.length === 0 && /Nothing is left/.test(r.lists(2).note));
   r.said.length = 0;
   yes('#8989 an emptied chest shows no list and says when it fills again',
-    r.openChest(1, chest) === null && /empty for now\. It fills again in 30 minutes\./.test(r.said[0] || ''));
-  // What is left goes when the place has rested.
+    r.openChest(1, chest) === null && /is empty\. It fills again the next time this dungeon opens\./.test(r.said[0] || ''));
+  // What is left goes when the place opens again.
   const r2 = rig(function () { return 0; });
   r2.putActor(1, '371de:Skyrim.esm');
   r2.putChest(chest, 'TreasureChestLarge');
   const roll1 = r2.openChest(1, chest);
   r2.take(1, 'i0', roll1.items[0].desc);
-  r2.advance(31 * 60000);
+  r2.reopen('371de:Skyrim.esm');
   const roll2 = r2.openChest(1, chest);
-  yes('#8989 after its rest the chest rolls afresh, and what was left of the old roll goes',
-    !!roll2 && r2.ledger().entries[ref].at === r2.clock() && r2.ledger().entries[ref].left.items.length === roll2.items.length &&
-    r2.ledger().entries[ref].takers.length === 0);
-  // A built dungeon's run (#9179) is made at its door; a take inside it adds
-  // the chest to that run and never starts a second one.
+  yes('#8989 as its place opens the chest rolls afresh, and what was left of the old roll goes',
+    !!roll2 && r2.ledger().entries[ref].at === r2.clock() && r2.ledger().entries[ref].left.items.length === roll2.items.length);
+  yes('#8103 and the tier 1 run there is over, so the next take starts another', r2.ledger().entries['runs:1'].runs[0].over === true);
+  // A built dungeon's run (#9179) is made at its door; a take inside it
+  // never starts a second one.
   const rm = rig(function () { return 0; });
   rm.putActor(1, '371de:Skyrim.esm');
   rm.putChest(chest, 'TreasureChestLarge');
@@ -1132,8 +1334,8 @@ if (block) {
   const mroll = rm.openChest(1, chest);
   rm.take(1, 'all', '');
   const mruns = rm.ledger().entries['runs:1'].runs;
-  yes('#8989 a take inside a built dungeon\'s run adds the chest to that run and starts no other',
-    !!mroll && mruns.length === 1 && mruns[0].managed === 'built-run' && mruns[0].chests.indexOf(ref) >= 0);
+  yes('#8989 a take inside a built dungeon\'s run is part of that run and starts no other',
+    !!mroll && mruns.length === 1 && mruns[0].managed === 'built-run');
   // The command the list's buttons send.
   const lines = [];
   const c = r2.command(['/loot', 'all'], 1, 1, function (p, line) { lines.push(line); });
@@ -1169,7 +1371,8 @@ if (block) {
   u.openChest(1, 0x5000);
   yes('#8114 #8989 the end chest\'s list holds the one-of-a-kind item, and nobody holds it yet',
     u.lists(1).title === 'End chest' && u.lists(1).rows.some(function (row) { return row.desc === WUUTHRAD; }) && u.uniqueHolder(WUUTHRAD).actor === 0);
-  u.advance(121 * 60000);
+  u.reopen(tomb);
+  yes('#8114 left untaken as the place opens again, it is not made yet', u.uniqueHolder(WUUTHRAD) === null);
   u.openChest(1, 0x5000);
   yes('#8114 #8989 left untaken, it is in the next roll, made once',
     u.lists(1).rows.filter(function (row) { return row.desc === WUUTHRAD; }).length === 1);
@@ -1185,13 +1388,14 @@ if (block) {
   yes('#8989 and onActivate refuses that press', /listed = spoils\.activate\(casterRefrId, refrId, baseDesc\);[\s\S]{0,200}if \(listed === false\) \{ return false; \}/.test(sa));
   yes('#8989 /loot reaches the loot block\'s command', /if \(word === '\/loot'\) \{[\s\S]{0,400}dungeonLoot\.command\(parts, actorId, profileId, toProfile\)/.test(tp));
   // The ledger checks what is left as it loads.
-  const bad = rig(function () { return 0; }, { version: 1, entries: { [ref]: { at: 1, actor: 1, tier: 1, gold: 2, items: [], left: { gold: -1, items: [] }, takers: [] } } });
+  const bad = rig(function () { return 0; }, { version: 1, entries: { [ref]: { at: 1, actor: 1, tier: 1, gold: 2, items: [], left: { gold: -1, items: [] }, cell: '371de:skyrim.esm' } } });
   bad.putActor(1, '371de:Skyrim.esm');
   bad.putChest(chest, 'TreasureChestLarge');
   yes('#8989 a saved roll whose left does not read right turns rewards off', bad.openChest(1, chest) === null);
 }
 
 // #8112: a cleared Legend's chests do not fill again. Labyrinthian is tier 5.
+// dungeon-rest.ts leaves its rooms out of what opens (test-9570, test-10367).
 if (block) {
   const r = rig(function () { return 0.5; });
   const LAB_ROOM = '83559:Skyrim.esm';
@@ -1200,17 +1404,208 @@ if (block) {
   const chest = 0x1201;
   r.putActor(1, LAB_ROOM);
   r.putChest(chest, 'TreasureChestLarge');
+  r.putChest(chest + 1, 'TreasureChestLarge');
   yes('#8112 a Legend chest pays before the clear', !!r.onChest(1, chest));
-  r.advance(r.RETURN_MIN[5] * 60000 + 1000);
-  cleared = r.clock() - 500;
+  cleared = r.clock();
   r.advance(1000);
-  yes('#8112 one that last paid before the clear pays once after it', !!r.onChest(1, chest));
-  r.advance(r.RETURN_MIN[5] * 60000 * 3);
+  yes('#8112 one nobody opened before the clear pays once after it', !!r.onChest(1, chest + 1));
+  r.advance(7 * 24 * 60 * 60 * 1000);
   const given = r.given.length;
-  const shut = r.onChest(1, chest);
-  yes('#8112 and then, its rest long past, pays nothing again and says why (' + r.said[r.said.length - 1] + ')',
+  const shut = r.onChest(1, chest + 1) || r.onChest(1, chest);
+  yes('#8112 and then neither pays again, and it says why (' + r.said[r.said.length - 1] + ')',
     shut === null && r.given.length === given &&
     r.said[r.said.length - 1] === 'This chest is empty, and it will not fill again: this Legend was cleared.');
+}
+
+/*
+  BY THE ROADS AND THE CITIES (Patrick, 6 Dec 2026): a listed container that
+  stands outdoors pays every character once, whatever their tier 1 runs.
+*/
+if (block) {
+  const LISTED = Object.keys(TIERS.roadside.containers);
+  yes('the listed containers are forty or more, each a container of Skyrim named once, in lower case',
+    LISTED.length >= 40 && LISTED.every(function (ref) { return /^[1-9a-f][0-9a-f]{0,5}:skyrim\.esm$/.test(ref); }));
+  yes('and none of them is a chest a dungeon pays for', LISTED.every(function (ref) { return !rig().CHEST_ROOMS[ref]; }));
+  const chest = parseInt(LISTED[0], 16), other = parseInt(LISTED[1], 16), TAMRIEL = '3c:Skyrim.esm';
+  let least = Infinity;
+  for (let i = 0; i < 200; i++) {
+    const one = rig();
+    one.putActor(1, TAMRIEL);
+    one.putChest(chest, 'TreasBanditChest');
+    const pile = one.onChest(1, chest);
+    least = Math.min(least, pile ? pile.gold + pile.items.length : 0);
+  }
+  yes('one is never empty the first time (least gold and things over 200 openings: ' + least + ')', least >= 2);
+
+  const r = rig();
+  r.putActor(1, TAMRIEL); r.putActor(2, TAMRIEL);
+  r.putChest(chest, 'TreasBanditChest'); r.putChest(other, 'TreasBanditChest'); r.putChest(0x1300, 'TreasBanditChest');
+  yes('a container that is not listed pays nothing outdoors', r.onChest(1, 0x1300) === null);
+  r.openChest(1, chest);
+  const shown = r.lists(1), gold = shown.rows[0].count;
+  yes('a listed one shows what it holds as a list', shown.open && shown.rows[0].id === 'g' && gold >= 2 && gold <= 5);
+  r.take(1, 'g', shown.rows[0].desc);
+  r.openChest(1, chest);
+  yes('what is left waits for that character, and is not rolled again',
+    r.lists(1).rows.length === shown.rows.length - 1 && r.lists(1).rows.every(function (row) { return row.id !== 'g'; }));
+  r.onChest(1, chest);
+  const paid = r.given.length;
+  r.advance(400 * 24 * 60 * 60 * 1000);
+  yes('once it is all taken it never pays that character again, and says so',
+    r.onChest(1, chest) === null && r.given.length === paid && r.said[r.said.length - 1] === 'You have already taken what was in this.');
+  yes('the next character finds their own', !!r.onChest(2, chest) && r.given.length > paid);
+  yes('and the next container still pays the first', !!r.onChest(1, other));
+  yes('it uses no tier 1 run', r.runsRemaining(1) === r.TIER1_RUNS && r.runsRemaining(2) === r.TIER1_RUNS);
+  const e = r.ledger().entries;
+  yes('the record keeps one line for each character and no emptied pile',
+    Object.keys(e).sort().join() === 'roads:1,roads:2' && e['roads:1'].had.join() === LISTED.slice(0, 2).join());
+
+  const back = rig(undefined, r.ledger());
+  back.putActor(1, TAMRIEL); back.putChest(chest, 'TreasBanditChest');
+  yes('a restart does not fill it again', back.runsRemaining(1) === back.TIER1_RUNS && back.onChest(1, chest) === null);
+  back.openChest(1, parseInt(LISTED[2], 16));
+  const gone = back.release({ actor: function (id) { return id === 1; } });
+  yes('a deleted character\'s finds go with them, and nobody else\'s',
+    gone.saved && gone.counts.roads === 2 && Object.keys(back.ledger().entries).join() === 'roads:2');
+
+  const stuck = rig();
+  stuck.putActor(1, TAMRIEL); stuck.putChest(chest, 'TreasBanditChest');
+  stuck.refuseWrite();
+  yes('a find that cannot be written down is not shown', stuck.onChest(1, chest) === null && stuck.given.length === 0);
+}
+
+// #10368: a chest that would pay you glows, for you alone, and one that would
+// not is dark. Redbelly Mine's tier 1 room and its tier 2 copy.
+if (block) {
+  const red = TIERS.places.find((p) => p.name === 'Redbelly Mine');
+  const ONE = red.cells[0], TWO = red.copies['2'].cells[red.cells[0]];
+  const bossRow = ['40aaaa:Thornswood-Content.esp', '23aab:Skyrim.esm', TWO, [0, 0, 0], 1536, 45, 'animal', 'cave', 2, 12, 'x', 4, 'spider'];
+  const g = rig(() => 0.5, null, [bossRow]);
+  const who = (id, cell, x) => ({ id: id, cell: cell, pos: [x || 0, 0, 0] });
+  const lit = (id) => (g.store(id)[g.GLOW_PROPERTY] || { refs: [] }).refs.join();
+  g.putActor(1, ONE); g.putActor(2, ONE); g.putActor(3, TWO);
+  g.putChest(0x3001, 'TreasureChestLarge');
+  g.putChest(0x3002, 'TreasBanditChestBoss');
+  g.putChest(0x3003, 'BarrelFood01');
+  g.near.push(0x3001, 0x3002, 0x3003, 1, 0xff000abc);
+  const at = () => [who(1, ONE), who(2, ONE), who(3, TWO)];
+  g.setAi(g.idOf(bossRow[0]), { isHuman: false, isDead: false, isDisabled: false });
+  g.showGlow(at());
+  yes('#10368 at tier 1 the chest and the end chest glow, and scenery does not', lit(1) === '3001:Skyrim.esm,3002:Skyrim.esm');
+  yes('#10368 at tier 2 the end chest stays dark while its boss stands', lit(3) === '3001:Skyrim.esm');
+  g.setAi(g.idOf(bossRow[0]), { isHuman: false, isDead: true, isDisabled: false });
+  g.showGlow(at());
+  yes('#10368 and lights when the boss falls', lit(3) === '3001:Skyrim.esm,3002:Skyrim.esm');
+  const looked = g.looks();
+  g.showGlow(at());
+  yes('#10368 a room\'s containers are read once', looked === 2 && g.looks() === looked);
+  g.openChest(1, 0x3001);
+  g.showGlow(at());
+  yes('#10368 a chest that is open with goods left in it still glows, for others too',
+    /^3001:/.test(lit(1)) && /^3001:/.test(lit(2)));
+  g.take(1, 'all', '');
+  g.showGlow(at());
+  yes('#10368 and goes dark for everybody once it is emptied', lit(1) === '3002:Skyrim.esm' && lit(2) === '3002:Skyrim.esm');
+  // Out of a dungeon there is nothing to light, and what was lit is put out.
+  g.showGlow([who(1, '165a7:Skyrim.esm')]);
+  yes('#10368 leaving the dungeon puts the glow out', lit(1) === '');
+  // What the press answers is what the glow said, chest by chest.
+  const same = [0x3001, 0x3002].every((id) => {
+    const says = g.chestsPaying(who(2, ONE)).indexOf(id.toString(16) + ':Skyrim.esm') >= 0;
+    return says === !!g.openChest(2, id);
+  });
+  yes('#10368 a chest glows exactly when a press opens its list', same);
+
+  const how = g.props[g.GLOW_PROPERTY];
+  yes('#10368 only its own person is sent the glow', how.isVisibleByOwner === true && how.isVisibleByNeighbors === false && !how.updateNeighbor);
+  // The owner's half, run the way the front runs it.
+  const played = [], stopped = [], state = {};
+  let loaded = true, clock = 1e12;
+  const sp = {
+    // This game has a plugin in front of the content plugin, so its forms are not the server's numbers.
+    Game: { getFormEx: (id) => ({ id: id }), getModByName: (f) => ({ 'Skyrim.esm': 0, 'Thornswood-Content.esp': 9 })[f] ?? 255 },
+    EffectShader: { from: (f) => f.id === 0x10272e ? { play: (c, t) => played.push(c.id + ' ' + t), stop: (c) => stopped.push(c.id) } : null },
+    ObjectReference: { from: (f) => ({ id: f.id, is3DLoaded: () => loaded }) },
+    printConsole: (t) => { throw new Error(t); }
+  };
+  const tick = (refs) => { clock += 600; new Function('ctx', 'Date', how.updateOwner)({ sp: sp, state: state, value: { refs: refs } }, { now: () => clock }); };
+  const seven = '7:Skyrim.esm', eight = '8:Thornswood-Content.esp', EIGHT = 0x09000008;
+  tick([seven, eight]); tick([seven, eight]);
+  yes('#10368 each chest is lit once, found by its plugin in this game\'s own load order', played.join() === '7 -1,' + EIGHT + ' -1' && !stopped.length);
+  tick([eight]);
+  yes('#10368 one that no longer pays goes dark', stopped.join() === '7');
+  loaded = false; tick([eight]); loaded = true; tick([eight]);
+  yes('#10368 a chest that comes back into sight is lit again', played.join() === '7 -1,' + EIGHT + ' -1,' + EIGHT + ' -1');
+  tick([]);
+  yes('#10368 and nothing is left lit', stopped.join() === '7,' + EIGHT);
+}
+
+{
+  // A PLACE WITH PILES OF ITS OWN (#9578): White River Watch, by the designer's list.
+  const place = TIERS.places.find(p => p.name === 'White River Watch');
+  const own = {}, half = () => 0.5;
+  Object.keys(place.loot).forEach(function (t) { own[t] = t === '1' ? place.cells[0] : place.copies[t].cells[place.cells[0]]; });
+  const g = rig(Math.random);
+  const lists = g.roomLoot;
+  const spans = { 1: [[3, 7], [6, 10], [1, 5], 2], 2: [[6, 10], [11, 20], [4, 9], 4], 3: [[6, 12], [15, 35], [6, 10], 5] };
+  const within = (n, s) => n >= s[0] && n <= s[1];
+  Object.keys(spans).forEach(function (t) {
+    const list = lists(own[t]), want = spans[t];
+    let chests = true, ends = true, bodies = true;
+    for (let i = 0; i < 300; i++) {
+      const chest = g.rollPile(+t, 'chest', Math.random, 'bandit', list), end = g.rollPile(+t, 'end', Math.random, 'bandit', list);
+      const body = g.rollDrop('', +t, Math.random, list);
+      chests = chests && within(chest.gold, want[0]);
+      ends = ends && within(end.gold, want[1]) && !end.items.some(it => it.rank || it.exclusive) &&
+        list.gear.every(l => end.items.some(it => l.some(r => r.desc === it.desc)));
+      bodies = bodies && within(body.gold, want[2]) && body.items.length === want[3] - 1 &&
+        new Set(body.items.map(it => it.desc)).size === body.items.length;
+    }
+    yes('#9578 tier ' + t + ': a chest holds ' + want[0].join(' to ') + ' gold', chests);
+    yes('#9578 tier ' + t + ': the end chest holds ' + want[1].join(' to ') + ' gold, a weapon and a piece of armor, and no rare piece', ends);
+    yes('#9578 tier ' + t + ': a body holds ' + want[3] + ' things, ' + want[2].join(' to ') + ' gold one of them', bodies);
+  });
+  yes('#9578 a wolf there still carries what a beast does', !g.rollDrop('beast', 1, half, lists(own[1])).items.some(it => /studded/.test(it.name)));
+  // Bloated Man's Grotto (#9579): half of what a chest holds is hunting goods,
+  // a rare piece by its chance, and each kind of body its own.
+  const grotto = TIERS.places.find(p => p.name === "Bloated Man's Grotto");
+  const hunt = t => lists(t === 2 ? grotto.cells[0] : grotto.copies[t].cells[grotto.cells[0]]);
+  const all = (n, roll) => Array.from({ length: n }, roll);
+  const share = (rolls, test) => rolls.filter(r => r.items.some(test)).length / rolls.length;
+  const silver = it => /^silver (great)?sword$/.test(it.name);
+  const ends2 = all(4000, () => g.rollPile(2, 'end', Math.random, 'den', hunt(2)));
+  yes('#9579 tier 2: 5 in 100 end chests hold a silver weapon', Math.abs(share(ends2, silver) - 0.05) < 0.02);
+  const ends4 = all(2000, () => g.rollPile(4, 'end', Math.random, 'den', hunt(4)));
+  yes('#9579 tier 4: every end chest holds a silver weapon and 70 to 150 gold', share(ends4, silver) === 1 && ends4.every(r => within(r.gold, [70, 150])));
+  const tomes = share(ends4, it => !!it.rank);
+  yes('#9579 tier 4: a spell tome is a third of the 33 in 100 rare pieces', tomes > 0.07 && tomes < 0.15);
+  const common = new Set(hunt(3).common.map(it => it.desc));
+  yes('#9579 half of what a chest holds or more is hunting goods',
+      share(all(2000, () => ({ items: g.rollPile(3, 'chest', Math.random, 'den', hunt(3)).items })), it => common.has(it.desc)) > 0.85);
+  yes('#9579 an urn holds none of them', !all(500, () => g.rollPile(3, 'urn', Math.random, 'den', hunt(3))).some(r => r.items.some(it => /pelt|leather/.test(it.name))));
+  yes('#9579 a spriggan carries sap, and a werewolf hunting gear',
+      g.rollDrop('spriggan', 3, half, hunt(3)).items[0].name === 'spriggan sap' && hunt(4).bodies.beast.some(it => it.desc === g.rollDrop('beast', 4, half, hunt(4)).items[0].desc));
+  yes('#9579 no person\'s heart or flesh is among its loot (Patrick, 22 Dec 2026, #9760)', !/heart|flesh/i.test(JSON.stringify(grotto.loot)));
+  yes('#9578 a place with no list pays its tier', !lists('371dd:Skyrim.esm') && g.rollPile(1, 'chest', () => 0.999, 'barrow').gold === 5);
+}
+
+// ONE SHOT, 27 Dec 2026, deleted in the next release with dropOldClocks: the
+// record from when a chest filled again after some minutes.
+if (block) {
+  const NOW = rig().clock(), MIN = 60000, chest = { actor: 1, tier: 1, gold: 2, items: [], left: { gold: 1, items: [] } };
+  const old = rig(function () { return 0; }, { version: 1, entries: {
+    '1000:Skyrim.esm': Object.assign({ at: NOW - 40 * 24 * 60 * MIN }, chest),
+    '1001:Skyrim.esm': Object.assign({ at: NOW - MIN, takers: [1], cell: '371de:skyrim.esm' }, chest),
+    'runs:1': { kind: 'runs', actor: 1, runs: [
+      { place: '1382e:skyrim.esm', at: NOW - 90 * MIN, last: NOW - 60 * MIN, chests: [] },
+      { place: '371de:skyrim.esm', at: NOW - 20 * MIN, last: NOW - 10 * MIN, chests: ['1001:Skyrim.esm'] }] } } });
+  const e = old.ledger().entries;
+  yes('a chest that paid before its record said its room is free to pay', !e['1000:Skyrim.esm']);
+  yes('one that says its room stays as it was', e['1001:Skyrim.esm'].left.gold === 1 && e['1001:Skyrim.esm'].takers === undefined);
+  yes('a run that last paid over half an hour ago is over and still counts, and one inside it goes on',
+    e['runs:1'].runs.length === 2 && e['runs:1'].runs[0].over === true && e['runs:1'].runs[1].over === false &&
+    e['runs:1'].runs.every(function (run) { return run.chests === undefined && run.last === undefined; }));
+  yes('and the rewards run', old.runsRemaining(1) === old.TIER1_RUNS - 2);
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

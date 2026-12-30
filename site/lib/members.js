@@ -46,23 +46,34 @@ async function guildMembers() {
      against it. */
   if (membersCache.at && Date.now() - membersCache.at < 60000) return membersCache.byId;
   if (!cfg.discord.botToken || !cfg.discord.guildId) return null;
-  const r = await discordGet('/guilds/' + cfg.discord.guildId + '/members?limit=1000');
-  if (!r.ok || !Array.isArray(r.body)) {
-    // Remembered as a failure for the same sixty seconds. Without this, a
-    // guild with the intent switched off asks for the whole list once per
-    // person and doubles the very thing this is here to stop.
-    membersCache = { at: Date.now(), byId: null };
-    return null;
-  }
+  /* Discord gives at most 1000 members a page, in order of account id, and
+     the next page starts after the highest id of the last one. A page with
+     fewer than 1000 is the last (#10672): one page was taken for the whole
+     Discord, so the credits page and the Jarl check never saw anybody past
+     the first thousand. */
   const byId = Object.create(null);
-  for (const member of r.body) {
-    const id = member?.user?.id;
-    if (typeof id !== 'string' || !id || byId[id]) {
-      // An incomplete page cannot prove that an account left the guild.
+  let after = '0';
+  for (;;) {
+    const r = await discordGet('/guilds/' + cfg.discord.guildId + '/members?limit=1000&after=' + after);
+    if (!r.ok || !Array.isArray(r.body)) {
+      // Remembered as a failure for the same sixty seconds. Without this, a
+      // guild with the intent switched off asks for the whole list once per
+      // person and doubles the very thing this is here to stop. A later page
+      // that fails leaves the list incomplete, which is no list at all.
       membersCache = { at: Date.now(), byId: null };
       return null;
     }
-    byId[id] = member;
+    for (const member of r.body) {
+      const id = member?.user?.id;
+      if (typeof id !== 'string' || !/^[0-9]+$/.test(id) || byId[id]) {
+        // An incomplete page cannot prove that an account left the guild.
+        membersCache = { at: Date.now(), byId: null };
+        return null;
+      }
+      byId[id] = member;
+      if (BigInt(id) > BigInt(after)) after = id;
+    }
+    if (r.body.length < 1000) break;
   }
   membersCache = { at: Date.now(), byId: byId };
   return byId;
@@ -75,13 +86,10 @@ async function memberOf(discordId) {
   if (all) {
     const hit = all[String(discordId)];
     if (hit) return { ok: true, status: 200, body: hit, checkedAt: membersCache.at };
-    /* Absent from a COMPLETE list means not in the server, which is a 404 and
-       is the one answer callers treat as certain. A list of exactly 1000 is
-       the page limit rather than the whole guild, so it proves nothing about
-       who is missing and the single lookup has to be asked. */
-    if (Object.keys(all).length < 1000) {
-      return { ok: false, status: 404, code: 10007, body: null, why: 'not found' };
-    }
+    /* Absent from the list means not in the server, which is a 404 and is
+       the one answer callers treat as certain. The list is every page of it
+       (#10672), so it is the whole guild however many are in it. */
+    return { ok: false, status: 404, code: 10007, body: null, why: 'not found' };
   }
   const one = await discordGet('/guilds/' + cfg.discord.guildId + '/members/' + discordId);
   if (one.ok) one.checkedAt = Date.now();

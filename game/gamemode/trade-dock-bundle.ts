@@ -47,6 +47,12 @@ const module = { exports: {} };
   back your own where you loaded it, is not a charter. With no company rule
   running, nobody charters, and the panel says why.
 
+  FREIGHT (Patrick, 22 Dec 2026, #4627). A load into a hold pays the company's
+  freight from the loader, and a sail pays it from the charterer once for each
+  load aboard; the gold leaves the server. The view says what each costs
+  (freight, and each route's freight); the trade ships block of gamemode.js
+  takes it out of the pack.
+
   TAKING (Patrick, 22 Oct 2026, 12:28 AM, #511: A). Anyone who opens a docked
   hold sees what is aboard and can take from it. The manifest writes it as
   taken, with their character, and staff see it in their panel (takenOf).
@@ -376,6 +382,7 @@ function staffView(cargo, reg, draft, crate, names) {
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
     now       the time
+    freight   the Trading Company's freight on one load, in gold (#4627)
   Everything aboard a docked hold is shown to whoever opened it, because
   anyone there can take it (Patrick's A). Who a line is for, and who loaded it, is shown only to
   whoever it concerns: the one it is for, the one who loaded it, and staff
@@ -386,6 +393,7 @@ function dockView(input) {
   if (!port) { return { open: false }; }
   var me = input.viewer, max = reg.ships.MAX_LINES, now = input.now;
   var nameOf = input.nameOf || function () { return ''; };
+  var freight = Number.isSafeInteger(input.freight) && input.freight > 0 ? input.freight : 0;
   var itemName = input.itemName || function () { return 'Goods'; };
   var holds = [], incoming = [], outbound = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
@@ -427,7 +435,7 @@ function dockView(input) {
       canLoad: input.charter.may && used < max,
       sail: input.charter.may ? reg.routes.routes.filter(function (r) { return r.from === port.key; }).map(function (r) {
         var to = portOf(reg.routes, r.to);
-        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length };
+        return { to: r.to, name: to ? to.name : r.to, minutes: r.minutes, crew:r.crew.length, freight: freight * lines.length };
       }) : []
     });
   });
@@ -436,6 +444,7 @@ function dockView(input) {
     port: { key: port.key, name: port.name },
     holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
+    freight: freight,
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }) : [],
@@ -500,8 +509,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -521,14 +529,55 @@ return module.exports;
   }
 
   function release(who) {
-    var none = { loaders: 0, recipients: 0, receivers: 0 };
+    var none = { loaders: 0, recipients: 0, receivers: 0, loads: 0 };
     if (unreadable || !reg) { return { counts: none, saved: false }; }
+    var loadsGone = letGoLoads(who);
+    if (loadsGone < 0) { return { counts: none, saved: false }; }
     var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
     var c = reg.ships.release(next.state, who);
+    c.loads = loadsGone;
     if (!c.loaders && !c.recipients && !c.receivers) { return { counts: c, saved: true }; }
     return { counts: c, saved: commit(next) };
   }
-  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('cargo', release); }
+  /*
+    A LOAD OF THEIRS STILL WAITING ON ITS PACK SAVE (#10995). The loads book
+    below holds a load onto a ship or cart until the engine says the pack it
+    came out of was saved. A row is only ever settled by its own character,
+    so once that character is deleted nothing could settle it, and the ship
+    or cart it names refused to leave for good. The release settles each row
+    of theirs the way the settle tick does, while the character's record is
+    still there (the part "saves" goes last), so a load whose save landed
+    goes aboard and one whose pack kept it is undone. A row neither can say
+    goes with the pack it came out of, which is deleted with them: it is
+    struck off, and the manifest never had it. Answers how many rows were
+    theirs, or -1 when that cannot be done yet, so the part runs again.
+  */
+  function letGoLoads(who) {
+    if (loads.bad) { return 0; }
+    function theirs(row) {
+      if (!row || !row.human) { return false; }
+      var id = 0;
+      try { id = mp.getIdFromDesc(String(row.human.desc)) >>> 0; } catch (e) { id = 0; }
+      var pid = Number(row.human.profileId) || 0;
+      return (!!id && who.actor(id) === true) || (pid > 0 && who.profile(pid) === true);
+    }
+    var mine = loads.rows.filter(theirs);
+    if (!mine.length) { return 0; }
+    // A row of a kind whose block has not said yet how it lands (the carts
+    // start after the ships) cannot be settled now, so the part runs again
+    // on the list's next turn rather than strike off a load that landed.
+    if (mine.some(function (row) { return !Object.prototype.hasOwnProperty.call(loadLanders, row.kind); })) { return -1; }
+    mine.forEach(function (row) {
+      try { loadPacks.settleRow(row); } catch (e) { slog('settling a released load:', (e && e.message) || e); }
+    });
+    var left = loads.rows.filter(theirs);
+    if (left.length) {
+      var before = loads.rows;
+      loads.rows = before.filter(function (r) { return left.indexOf(r) < 0; });
+      if (!keepLoads()) { loads.rows = before; return -1; }
+    }
+    return mine.length;
+  }
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
@@ -555,13 +604,27 @@ return module.exports;
   function nameOf(p) {
     try { var ap = mp.get(p.actor, 'appearance'); return ap && ap.name ? String(ap.name) : ''; } catch (e) { return ''; }
   }
+  /*
+    The name one person is told for another (#7476): theirs once they are
+    friends, Stranger until then, as social.ts knows it. '' when nothing can
+    say, so nobody is ever told a real name for want of the answer. nameOf
+    above is the real name, for lines that are the person's own, staff's,
+    and records like an address.
+  */
+  function seenBy(viewerActor, p) {
+    var soc = g.__thornswoodSocial;
+    try { return soc && soc.nameSeenBy ? String(soc.nameSeenBy(Number(viewerActor) >>> 0, p.actor) || '') : ''; } catch (e) { return ''; }
+  }
   function itemName(entry) {
     var prop = g.__thornswoodProperty;
     try { if (prop && typeof prop.itemName === 'function') { return String(prop.itemName(entry)); } } catch (e) { }
     return entry && typeof entry.name === 'string' && entry.name ? entry.name : 'Goods';
   }
 
-  /* What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
+  /*
+    What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark).
+    Every stack, however many (#10884): the dock's list is the only way to pick one, so a stack left off it could not be loaded.
+  */
   function packList(actorId) {
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return []; }
@@ -571,7 +634,7 @@ return module.exports;
       if (TRADE_DOCK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
       out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
-    return out.slice(0, 200);
+    return out;
   }
 
   /* The credit: a piece the manifest handed out, onto the stack it matches or as its own. */
@@ -588,15 +651,29 @@ return module.exports;
     mp.set(actorId, 'inventory', { entries: entries });
   }
 
+  /*
+    Who a load can be for: the viewer, then everybody else in the world, each
+    named as the viewer knows them (#7476): a friend by their name, anybody
+    else Stranger, as Near you and the P panel name them.
+  */
   function people(actorId) {
     var me = partyOf(actorId), out = [me], online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
     online.forEach(function (id) {
       if ((Number(id) >>> 0) === me.actor || out.length >= 60) { return; }
-      var p = partyOf(id), nm = nameOf(p);
-      if (nm) { p.name = nm; out.push(p); }
+      var p = partyOf(id);
+      if (nameOf(p)) { p.name = seenBy(me.actor, p) || 'Stranger'; out.push(p); }
     });
     return out;
+  }
+  /*
+    The names a panel shows one person, for the parties on it: as social.ts
+    knows them (seenBy), or the real name for staff, whose tools name
+    everybody.
+  */
+  function namesFor(actorId, staff) {
+    if (staff) { return nameOf; }
+    return function (p) { return seenBy(actorId, p) || 'Stranger'; };
   }
 
   // -- pack first (#4901), begin --
@@ -752,7 +829,7 @@ return module.exports;
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -833,13 +910,37 @@ return module.exports;
   var loadLanders = {};
   var loadPacks = packFirst(mp, function () { return loads.rows; }, keepLoads, loadLanders, tellLoad,
                             'thornswoodCargoDebit', commitLoad, require('crypto').randomUUID, admitLoad);
+  // The cargo part is let go once the loads book is read, since the release
+  // settles a deleted character's waiting loads too (#10995).
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('cargo', release); }
   if (g.__thornswoodCargoPackTimer) { try { clearInterval(g.__thornswoodCargoPackTimer); } catch (e) { slog('the old load timer would not stop:', e); } }
   g.__thornswoodCargoPackTimer = setInterval(function () {
     try { loadPacks.settle(); } catch (e) { slog('settling loads:', (e && e.message) || e); }
   }, 1000);
 
-  /* n of that stack out of a pack list, every other field kept: { entries, taken } or the refusal. */
-  function loadCut(base, mark, n) {
+  /*
+    fee gold out of one stack of a pack list, in place: '' or the refusal.
+    The gold is in no row's taken, so it goes nowhere: freight leaves the
+    server (Patrick, 22 Dec 2026, #4627).
+  */
+  function feeOut(entries, fee) {
+    if (!fee) { return ''; }
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e && TRADE_DOCK.isCoin(e.baseId) && (Number(e.count) || 0) >= fee) {
+        e.count -= fee;
+        if (e.count <= 0) { entries.splice(i, 1); }
+        return '';
+      }
+    }
+    return 'The freight is ' + fee + ' gold, and you do not carry that much. Nothing was taken.';
+  }
+  /*
+    n of that stack out of a pack list, every other field kept, and fee gold
+    of freight with it in the same pack write: { entries, taken } or the
+    refusal. taken is the stack alone.
+  */
+  function loadCut(base, mark, n, fee) {
     return function (entries) {
       var at = stackAt(entries, mark, n);
       if (at < 0) { return stackAt(entries, mark, 1) < 0 ? 'Your pack changed. Nothing was taken.' : 'You do not carry that many.'; }
@@ -848,19 +949,32 @@ return module.exports;
       piece.count = n;
       entries[at].count -= n;
       if (entries[at].count <= 0) { entries.splice(at, 1); }
+      var short = feeOut(entries, fee);
+      if (short) { return short; }
       return { entries: entries, taken: [piece] };
+    };
+  }
+  /* fee gold of freight out of a pack list, and nothing else: { entries, taken } or the refusal. */
+  function freightCut(fee) {
+    return function (entries) {
+      var short = feeOut(entries, fee);
+      return short || { entries: entries, taken: [] };
     };
   }
   /*
     A load out of a pack, for kind ('ship-load' or 'cart-load') onto hold:
     { why } when nothing was taken, or { line }. Coin and quest items are
-    refused before the pack is read.
+    refused before the pack is read. fee is the freight in gold, taken in the
+    same pack write (a ship's load, #4627); a cart's load has none.
   */
-  function loadOut(kind, actorId, hold, base, mark, n, by, forWho) {
+  function loadOut(kind, actorId, hold, base, mark, n, by, forWho, fee) {
     if (questItemBlocked(base)) { return { why: 'Quest items stay with their assigned work.' }; }
     if (TRADE_DOCK.isCoin(base)) { return { why: 'Coin is not cargo.' }; }
     if (!Object.prototype.hasOwnProperty.call(loadLanders, kind)) { return { why: 'Loading is not running on this server. Nothing was taken.' }; }
-    var r = loadPacks.begin(actorId, loadCut(base, mark, n), kind, { hold: hold, by: by, for: forWho });
+    var due = Number.isSafeInteger(fee) && fee > 0 ? fee : 0;
+    var data = { hold: hold, by: by, for: forWho };
+    if (due) { data.freight = due; }
+    var r = loadPacks.begin(actorId, loadCut(base, mark, n, due), kind, data);
     if (r.why) { return r; }
     return { line: r.line || 'It goes aboard once your pack is saved, in a moment.' };
   }
@@ -873,8 +987,10 @@ return module.exports;
   var unavailableLoads = new Set();
   /* What a lander does with a load that landed: put it aboard under its marker's receipt, once. */
   function landAboard(row, landed, receipts, load) {
+    var freight = row.data && Number.isSafeInteger(row.data.freight) && row.data.freight > 0 ? row.data.freight : 0;
     if (!landed) {
-      return 'Your pack was not saved without the goods, so they are still in your pack and did not go aboard.';
+      return freight ? 'Your pack was not saved without the goods and the freight, so both are still in your pack and nothing went aboard.'
+        : 'Your pack was not saved without the goods, so they are still in your pack and did not go aboard.';
     }
     var r = 'pack:' + row.marker;
     if (receipts() && receipts()[r] === true) { return ''; }
@@ -884,8 +1000,9 @@ return module.exports;
       piece = packIds(mp, row.taken, 'in', LOAD_FILE)[0];
       // The inventory decoder can keep a base item while dropping its
       // poison or enchantment. A paid debit must keep the whole stack.
+      // A stolen mark from a forgotten plugin goes and the item stays (#9080).
       if (!piece || PACK_ID_KEYS.some(function (k) {
-        return row.taken[0][k] !== undefined && piece[k] === undefined;
+        return k !== 'owner' && row.taken[0][k] !== undefined && piece[k] === undefined;
       })) {
         throw new Error('the complete item in the debit is unavailable in this load order');
       }
@@ -899,11 +1016,11 @@ return module.exports;
       slog('a load out of a pack is saved and could not go aboard', row.data.hold + ':', (e && e.message) || e);
       return null;
     }
-    return 'Loaded: ' + piece.count + ' ' + itemName(piece) + ' is aboard.';
+    return 'Loaded: ' + piece.count + ' ' + itemName(piece) + ' is aboard.' + (freight ? ' The freight was ' + freight + ' gold.' : '');
   }
 
   g.__thornswoodCargoHands = {
-    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, itemName: itemName,
+    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, seenBy: seenBy, namesFor: namesFor, itemName: itemName,
     list: packList, give: packGive, people: people,
     loadOut: loadOut, loadsWaiting: loadsWaiting, landAboard: landAboard, landers: loadLanders,
     settleLoads: function () { loadPacks.settle(); }
@@ -930,6 +1047,50 @@ return module.exports;
     loadLanders['ship-load'] = function (row, landed) {
       return landAboard(row, landed, function () { return reg.state.receipts; }, act('load'));
     };
+
+    /*
+      A SAIL THAT PAYS FREIGHT (#4627): the charterer pays the freight for
+      each load aboard when the ship sails. The freight comes out of the pack
+      through packFirst like a load, and the ship leaves once the engine says
+      the pack was saved without it; a pack that was not keeps its gold, and
+      the ship stays. While the sail waits nothing is loaded onto that ship
+      and it is not sailed again. A voyage that cannot be made by then (staff
+      took the route away) keeps the paid row, said once, and the ship sails
+      as soon as there is a route again. A ship already at sea on that voyage
+      since the sail was asked is this sail, landed before its row could be
+      crossed off.
+    */
+    var sailsHeld = new Set();
+    loadLanders['ship-sail'] = function (row, landed) {
+      var d = row.data || {};
+      if (!landed) { return 'Your pack was not saved without the freight, so it is still in your pack and the ship did not sail.'; }
+      var h = reg.state.holds[d.hold];
+      if (h && h.sailing && h.sailing.to === d.to && h.sailing.at >= row.at) { return ''; }
+      try {
+        if (!h || h.sailing) { throw new Error('the ship is not docked'); }
+        var t = TRADE_DOCK.voyage(reg.routes, h.port, d.to, Date.now());
+        act('depart')(d.hold, d.to, t.at, t.arriveAt);
+      } catch (e) {
+        if (!sailsHeld.has(row.marker)) {
+          sailsHeld.add(row.marker);
+          slog('a sail whose freight is paid could not leave', d.hold + ':', (e && e.message) || e);
+        }
+        return null;
+      }
+      sailsHeld.delete(row.marker);
+      return 'The ship has sailed. The freight was ' + d.freight + ' gold for ' + d.loads + ' load(s) aboard.';
+    };
+
+    /* The freight on one load in gold, or -1 when the company's terms cannot say (#4627). */
+    function freight() {
+      var c = g.__thornswoodCompany;
+      if (!c || typeof c.freightFor !== 'function') { return -1; }
+      try {
+        var f = c.freightFor();
+        return Number.isSafeInteger(f) && f >= 0 ? f : -1;
+      } catch (e) { return -1; }
+    }
+    var NO_FREIGHT = 'The Trading Company\'s freight could not be read, so nobody can load or sail a ship until staff put its terms right.';
 
     /*
       THE DOCK, THE STAFF PANEL AND THE CLOCK (#2700). game\trade-ship-dock.js
@@ -1024,10 +1185,11 @@ return module.exports;
     }
     function pushDock(actorId, profileId, said) {
       var s = sessions[actorId];
-      var me = partyOf(actorId);
+      var me = partyOf(actorId), staff = hook('__thornswoodIsStaff', profileId);
       var v = TRADE_DOCK.dockView({
-        reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: hook('__thornswoodIsStaff', profileId),
-        pack: packList(actorId), people: people(actorId), nameOf: nameOf, itemName: itemName, now: Date.now()
+        reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: staff,
+        pack: packList(actorId), people: people(actorId), nameOf: namesFor(actorId, staff), itemName: itemName, now: Date.now(),
+        freight: freight()
       });
       v.note = said || '';
       return push(actorId, v);
@@ -1168,11 +1330,22 @@ return module.exports;
       if (!h || h.sailing || h.port !== port) { throw new Error('That ship is not at this dock.'); }
       var c = charter(profileId);
       if (!c.may) { throw new Error(c.why); }
+      if (loadsWaiting('ship-sail', w.hold)) { throw new Error('The ship sails as soon as its freight is paid, in a moment.'); }
+      var fee = freight();
+      if (fee < 0) { throw new Error(NO_FREIGHT); }
       if (w.verb === 'sail') {
         if (loadsWaiting('ship-load', w.hold)) { throw new Error('Something is still being loaded. It sails once that is aboard.'); }
         var t = TRADE_DOCK.voyage(reg.routes, port, w.to, Date.now());
-        act('depart')(w.hold, w.to, t.at, t.arriveAt);
-        return 'The ship has sailed.';
+        // The charterer pays the freight for each load aboard (#4627).
+        var loads = reg.ships.aboard(reg.state, w.hold).length;
+        if (!fee || !loads) {
+          act('depart')(w.hold, w.to, t.at, t.arriveAt);
+          return 'The ship has sailed.';
+        }
+        var paid = loadPacks.begin(actorId, freightCut(fee * loads), 'ship-sail',
+                                   { hold: w.hold, to: w.to, loads: loads, freight: fee * loads });
+        if (paid.why) { throw new Error(paid.why); }
+        return paid.line || 'The ship sails once your pack is saved without the freight, in a moment.';
       }
       // load: coin, a full hold and the recipient are refused before the pack is touched.
       if (TRADE_DOCK.isCoin(w.base)) { throw new Error('Coin is not cargo.'); }
@@ -1181,7 +1354,7 @@ return module.exports;
       people(actorId).forEach(function (p) { if (p.actor === w.forActor) { to = { actor: p.actor, profile: p.profile }; } });
       if (!to) { throw new Error('Who it is for has to be here, in the world.'); }
       if (loadsWaiting('ship-load', w.hold) + reg.ships.used(reg.state, w.hold) >= reg.ships.MAX_LINES) { throw new Error('The hold is full.'); }
-      var took = loadOut('ship-load', actorId, w.hold, w.base, w.mark, w.count, partyOf(actorId), to);
+      var took = loadOut('ship-load', actorId, w.hold, w.base, w.mark, w.count, partyOf(actorId), to, fee);
       if (took.why) { throw new Error(took.why); }
       return took.line;
     }

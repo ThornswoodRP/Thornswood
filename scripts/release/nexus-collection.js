@@ -522,6 +522,7 @@ function applySwaps(collection, swaps) {
     if (sw.replicate === true) { applyReplicate(collection, sw, lines); continue; }
     if (sw.patch === true) { applyPatch(collection, sw, lines); continue; }
     if (sw.rule === true) { applyRule(collection, sw, lines); continue; }
+    if (sw.modRule === true) { applyModRule(collection, sw, lines); continue; }
     if (sw.remove === true) { applyRemove(collection, sw, lines); continue; }
     if (sw.answers === true) { applyAnswers(collection, sw, lines); continue; }
     if (sw.refreshTag === true) { applyTagRefresh(collection, sw.modId, lines); continue; }
@@ -1013,6 +1014,36 @@ function applyPatch(collection, pt, lines) {
   lines.push([String(e.name), 'patch', '', String(pt.path) + ' CRC-32 ' + String(pt.crc)].join('\t'));
 }
 
+// A mod rule "after" (#9569): where the entry of file mr.fileId and the
+// entry of a file in mr.after put the same file, Vortex keeps the first one's
+// copy. Each side names its entry by the archive's md5, which is how the
+// lay-out (NexusLayout.Match) and Vortex find it, and by its logical file
+// name, which Vortex shows; versionMatch "*" lets it hold across versions.
+function applyModRule(collection, mr, lines) {
+  const one = (fid, what) => {
+    if (!/^[1-9][0-9]*$/.test(String(fid))) stop('A mod rule ' + what + ' no file id.');
+    const hits = collection.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.fileId) === String(fid));
+    if (hits.length !== 1) stop('The revision has ' + hits.length + ' entries for Nexus file ' + fid + ', so there is no one entry for a mod rule to name.');
+    if (!/^[0-9a-f]{32}$/.test(String(hits[0].source.md5 || ''))) stop(hits[0].name + ' has no md5 for its archive, so a mod rule cannot name it.');
+    return hits[0];
+  };
+  const e = one(mr.fileId, 'has');
+  const after = Array.isArray(mr.after) ? mr.after : [];
+  if (!after.length) stop(e.name + ' says nothing to deploy after.');
+  if (!Array.isArray(collection.modRules)) collection.modRules = [];
+  const side = (m) => ({ fileMD5: String(m.source.md5), logicalFileName: String(m.source.logicalFilename || m.name), versionMatch: '*' });
+  const orders = (first, then) => collection.modRules.some(r => (r.type === 'after' && r.source && r.reference && r.source.fileMD5 === first.source.md5 && r.reference.fileMD5 === then.source.md5) ||
+    (r.type === 'before' && r.source && r.reference && r.source.fileMD5 === then.source.md5 && r.reference.fileMD5 === first.source.md5));
+  for (const fid of after) {
+    const o = one(fid, 'is to deploy after');
+    if (o === e) stop(e.name + ' is to deploy after itself.');
+    if (orders(e, o)) stop(e.name + ' already deploys after ' + o.name + '.');
+    if (orders(o, e)) stop(o.name + ' has a mod rule to deploy after ' + e.name + ', so the two rules would go round in a circle.');
+    collection.modRules.push({ type: 'after', reference: side(o), source: side(e) });
+    lines.push([String(e.name), 'mod rule', '', 'deploys after ' + o.name].join('\t'));
+  }
+}
+
 function applyRule(collection, ru, lines) {
   if (!ru.name || !/\.es[mpl]$/i.test(String(ru.name))) stop('A rule has no plugin name (.esm, .esp or .esl).');
   const low = String(ru.name).toLowerCase();
@@ -1161,19 +1192,30 @@ function applyPage(collection, swaps) {
 }
 
 // A published revision copied into another collection (#7193): the same
-// archive and every entry as it is, with only the page's text, name and
-// summary for the collection it goes to. Anything else in info that would
-// change stops it.
+// archive and every entry as it is, with only the name and summary of the
+// collection it goes to (collection-page.js channelText). The description
+// and the install steps stay as the revision was published with them, held
+// to its own mods then: today's page describes the next revision, which the
+// one copied may not install. Anything else in info that would change stops
+// it.
 function copyRevision(collection, page, channel) {
   if (!collection || !collection.info || !Array.isArray(collection.mods)) stop('collection.json has no info and mods, so it is not a collection Vortex wrote.');
   if (channel !== 'main' && channel !== 'dev') stop('The channel a copy goes to is main or dev, not ' + channel + '.');
+  for (const k of ['description', 'installInstructions']) {
+    if (typeof collection.info[k] !== 'string') stop('The revision copied has no info.' + k + ' text of its own to keep.');
+  }
   const before = JSON.stringify(Object.assign({}, collection, { info: null }));
   const info = Object.assign({}, collection.info);
-  applyPage(collection, [{ page: page, dev: channel === 'dev' }]);
-  if (JSON.stringify(Object.assign({}, collection, { info: null })) !== before) stop('The copy changed more than the page.');
+  const ids = new Set(collection.mods.map(m => Number(m.source && m.source.modId)));
+  let text;
+  try { text = require('./collection-page.js').channelText(page, channel, ids); }
+  catch (e) { stop(e.message); }
+  if (text.name) collection.info.name = text.name;
+  collection.info.summary = text.summary;
+  if (JSON.stringify(Object.assign({}, collection, { info: null })) !== before) stop('The copy changed more than the name and summary.');
   for (const k of Object.keys(Object.assign({}, info, collection.info))) {
-    if (['name', 'summary', 'description', 'installInstructions'].indexOf(k) >= 0) continue;
-    if (JSON.stringify(info[k]) !== JSON.stringify(collection.info[k])) stop('The copy changed info.' + k + ', which only the page may change.');
+    if (['name', 'summary'].indexOf(k) >= 0) continue;
+    if (JSON.stringify(info[k]) !== JSON.stringify(collection.info[k])) stop('The copy changed info.' + k + ', which a copy keeps as the revision was published.');
   }
   return collection;
 }
@@ -1232,4 +1274,4 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
-module.exports = { payloadOf, copyRevision, applySwaps, applyAdd, applyPatch, applyReplicate, applyRule, applyRemove, applyDropPlugin, applyPage, checkRefreshedTags, checkReplicated, checkRepairFiles, filterInfo, toV3CollectionPayload };
+module.exports = { payloadOf, copyRevision, applySwaps, applyAdd, applyPatch, applyReplicate, applyRule, applyModRule, applyRemove, applyDropPlugin, applyPage, checkRefreshedTags, checkReplicated, checkRepairFiles, filterInfo, toV3CollectionPayload };

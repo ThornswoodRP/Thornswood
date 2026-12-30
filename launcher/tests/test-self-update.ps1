@@ -48,10 +48,9 @@
       process open, and the staged launcher goes in only once it ends. The
       crash line goes to the install's own log, not to a Root Paths.Init(null)
       would make of the folder above the exe's.
-  FetchLauncher itself needs Velopack's download and the release's signed
-  record from GitHub, so what it does in what order is read from its source:
-  the package check, then the Update.exe check, then the mark that it passed,
-  and a refusal deletes the package and replaces nothing.
+  The order of checks is also read from the source. The refused download
+  runs separately in test-10445-refused-package.ps1, with a local archive
+  and a release list supplied by the test.
 
   Writes only under its own temp folder and out\harness (the build). Nothing
   touches the network.
@@ -87,7 +86,7 @@ $applyAt = $velo.IndexOf('public static void ApplyLauncher(LauncherUpdate u)')
 $fetch = if ($fetchAt -ge 0 -and $applyAt -gt $fetchAt) { $velo.Substring($fetchAt, $applyAt - $fetchAt) } else { '' }
 Yes 'FetchLauncher is there, before ApplyLauncher' ($fetch.Length -gt 0)
 $pkgAt = $fetch.IndexOf('VeloPackage.Refusal(pkg, list, setup, ExpectedSigner,')
-$exeAt = $fetch.IndexOf('Signature.Refusal(updateExe, ExpectedSigner, out exeSaid)')
+$exeAt = $fetch.IndexOf('SignatureSaid.Refusal(updateExe, ExpectedSigner, "Update.exe", out exeSaid)')
 $markAt = $fetch.IndexOf('u.Checked = true;')
 $catchAt = $fetch.IndexOf('catch (Exception ex)')
 Yes '  every file in the package is checked, then the Update.exe that applies it, then it is marked as passed' (

@@ -209,6 +209,11 @@ function boot() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 0; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
+    // A Hall of the Dead is its hold's Steward's to claim (#9586), so Hulda is one Steward and Carol the other.
+    __thornswoodOffices: function (pid) {
+      return { jarl: [], court: [], guard: [], steward: pid === HULDA.pid ? ['whiterun'] : pid === CAROL.pid ? ['markarth'] : [] };
+    },
     __thornswoodCharacter: {
       stateOf: function (a) { return { v: 1, prof: a === ADRIAN.a ? 'smith' : 'farmer' }; },
       writeState: function () { }
@@ -258,9 +263,9 @@ if (!W || !W.keyLabel || !W.placeOf || !W.LABEL_NO) { done(); } else {
       W.keyLabel(WHITERUN_HALL) === 'Key to Hall of the Dead, Whiterun' &&
       W.moldLabel(MARKARTH_HALL, 1) === 'Key mold for Hall of the Dead, Markarth (mold 1)' &&
       W.deedLabel(MARKARTH_HALL) === 'Deed to Hall of the Dead, Markarth');
-  yes('U5 and a number where name and hold still clash: "' + W.keyLabel('965b3:Skyrim.esm') + '"',
-      W.keyLabel('90232:WindhelmSSE.esp') === 'Key to Warehouse, Windhelm, no. 1' &&
-      W.keyLabel('965b3:Skyrim.esm') === 'Key to Warehouse, Windhelm, no. 2');
+  yes('U5 and a number where name and hold still clash: "' + W.keyLabel('580a2:Skyrim.esm') + '"',
+      W.keyLabel('36ed6:Skyrim.esm') === 'Key to Guard Barracks, Whiterun, no. 1' &&
+      W.keyLabel('580a2:Skyrim.esm') === 'Key to Guard Barracks, Whiterun, no. 2');
   yes('U5 a building whose name is its own still says its hold: "' + W.deedLabel('165a8:Skyrim.esm') + '"',
       W.deedLabel('165a8:Skyrim.esm') === 'Deed to Breezehome, Whiterun');
   yes('U6 town gate keys and molds keep their issued names when the hold table adds those gates',
@@ -283,6 +288,8 @@ function shutTo(p, door) { return W.lockedNow(door) && !W.mayPass(p.a, p.pid, W.
 yes('B0 a street door into each of two Halls of the Dead: ' + W_DOOR + ', ' + M_DOOR, !!W_DOOR && !!M_DOOR);
 if (!W_DOOR || !M_DOOR) { done(); } else {
 {
+  W.command('/office', ['/office', 'hold', 'steward', 'whiterun'], HULDA.a, HULDA.pid, to);
+  W.command('/office', ['/office', 'hold', 'steward', 'markarth'], CAROL.a, CAROL.pid, to);
   claim(HULDA, W_DOOR);
   claim(CAROL, M_DOOR);
   yes('B1 Hulda holds Whiterun\'s and Carol Markarth\'s', holder(WHITERUN_HALL) === HULDA.pid &&

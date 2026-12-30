@@ -56,12 +56,14 @@ Each staff command answers you in your chat, tells the person it was done to, wr
 
 | Command | Who | What it shows |
 | --- | --- | --- |
-| `/help`, `/commands` | Everyone | Ordinary help, followed by the appropriate command list for a verified Playtester, Staff or Admin in the world |
-| `/testhelp` | Playtesters, staff and admins | Self-only test tools, with syntax and examples, on both Dev and Main |
-| `/staffhelp` | Staff and admins | Existing staff moderation tools and the self-only test tools |
-| `/adminhelp` | Admins | Admin tools and the lower tiers |
+| `/help`, `/commands` | Everyone | Every command you can type, by who it is for. `/help <command>` says how that one is used |
+| `/testhelp` | Playtesters, staff and admins | How each testing command is used, on both Dev and Main |
+| `/staffhelp` | Staff and admins | How each staff and testing command is used |
+| `/adminhelp` | Admins | How every command is used |
 
-Each list requires the proven chat connection, a current launcher pass and your character in the world. New tool entries appear when their implementation is running on the server. [Playtest and admin commands](../systems/playtest-and-admin-commands.md) records the agreed capabilities and permissions.
+The chat box also suggests your commands while you type one: Tab fills one in, Tab again is the next, and after the command it says how it is used. The up arrow goes back through the commands you typed before.
+
+Each of the last three requires the proven chat connection, a current launcher pass and your character in the world. New tool entries appear when their implementation is running on the server. [Playtest and admin commands](../systems/playtest-and-admin-commands.md) records the agreed capabilities and permissions.
 
 ## Repair equipment for testing
 
@@ -95,8 +97,19 @@ Your normal profession and rank still apply.
 The grindstone and armour bench should both refuse tempering. The closed
 pot beside the anvil is scenery.
 
-Farming plots, mining, fishing, housing and the notice board still need
-separate fixtures. Use the ordinary locations for those checks. The command
+Between the benches, a Miner can work the iron seam with a pickaxe.
+A Fisher can cast with a rod at the fishing supplies west of the entrance.
+Bring a shovel for the farm plots. After the first harvest, press the plant
+again to sow what you picked.
+
+| Farmer rank | What grows here |
+| --- | --- |
+| Novice | Cabbage and potatoes beside the seam, carrots and gourds beside the cooking spit, and a leek near the middle |
+| Advanced | Wheat and ash yams either side of the leek, then tomatoes towards the fishing supplies |
+
+Use an orchard for red and green apples. Each tree spans more than the gap
+between the benches. The room still needs a house with a door and bed, a
+notice board and a drop box to test ownership and delivery. The command
 moves only the staff member using it.
 
 | Command | What it does |
@@ -107,7 +120,7 @@ moves only the staff member using it.
 | `/rankup class`, `/rankup profession [school]` | Advance your current class, or the chosen half or school of your profession, by one rank. Admins may add `for <person>`. See [Test progression](#test-progression) |
 | `/setclass <class>`, `/setprofession <profession> <half or school,school>` | Replace your gathering class or your profession at Novice. Admins may add `for <person>` |
 | `/tp` | Lists the towns you can name |
-| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater`. A building puts you in front of its door, on the spot the game puts somebody walking out of it (#8306). `/tp misty grove` and `/tp pelagius' mind` go into the two realms no open door leads to, where the game puts somebody who arrives, and `/tp sovngarde` onto the steps outside the Hall of Valor (#9175). Use `/tp apocrypha`, `/tp forgotten vale` or `/tp solitude arena floor` for the Black Book starting point, the Vale or the fighting floor respectively; `/tp <person> <place>` sends somebody there or back out (#9767) |
+| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater`. A building puts you in front of its street door, on the spot the game puts somebody walking out of it (#8306); a room reached only through another building, like a cellar, in front of that building's street door. Inside only when no street door can be found and you may pass its doors, so a locked house stays locked (#4935). `/tp misty grove` and `/tp pelagius' mind` go into the two realms no open door leads to, where the game puts somebody who arrives, and `/tp sovngarde` onto the steps outside the Hall of Valor (#9175). Use `/tp apocrypha`, `/tp forgotten vale` or `/tp solitude arena floor` for the Black Book starting point, the Vale or the fighting floor respectively; `/tp <person> <place>` sends somebody there or back out (#9767) |
 | `/give <item> [count]` | Puts it in your pack. Any named item in the load order, gold included, or a form id: `/give iron ore 5`, `/give 12eb7:Skyrim.esm`. Up to 100,000 |
 | `/spawn <creature> [count] [keep]` | Puts it a few steps in front of you, several spread round you. Any named actor, or a form id: `/spawn troll`, `/spawn skeleton 3`, `/spawn 23aba`. Up to 40. It is temporary unless the line ends in `keep`: when it dies its body lies the usual time and then it is gone, and a restart takes it too. `/spawn troll keep` stays (#2623) |
 | `/where` | Your cell, position and facing, for a bug report or a new place. Refused to anybody who is not a tester (#1633) |
@@ -136,7 +149,7 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | `/to <person> <place, person or here>` | Sends an online character to a named place, another online character, or your current location |
 | `/tp <person> <place or person>` | Sends them to a place, or to somebody else |
 | `/bring <person>` | Moves them to you |
-| `/testroom`, `/testroom back` | Staff with movement permission on Dev only. Visit the benches and return to where you left. |
+| `/testroom`, `/testroom back` | Staff with movement permission on Dev only. Visit the test room and return to where you left. |
 | `/goto <person>` | Moves you to them |
 
 For example, `/to #123456789 Whiterun` sends that character to Whiterun, `/to #123456789 #234567890` moves the first character to the second, and `/to #234567890` moves you to the second character. Use the displayed number when a name matches more than one character. `/tp`, `/goto` and `/bring` still work as shown above.
@@ -285,7 +298,7 @@ Staff.
 | `/menustaff view`, `save`, `reset` | The XP and Needs tabs of the Esc menu and Council-only Server health: how fast each class and profession ranks, the work each rank needs, study, how fast rest runs down, what work costs in rest and how much each place gives back. Save asks the server to keep what was typed; a page drawn before somebody else's save is refused, and Draw again shows the newer numbers. Each save is in the staff log. Sent by the tab's buttons, never typed |
 | `/staffguild <action>` | What the Merchant's Guild page of the Esc menu (Staff, Economy) sends: the guild traders' purses, wares and prices, and what guild work pays. Use the page. |
 | `/staffquests <action>` | What the Quests page of the Esc menu (Staff, Content) sends: the guild quests, and the editor for the ones staff write. Use the page. |
-| `/staffworld <tab> <action>` | What the pages under Staff, World in the Esc menu send. Time and weather sets how fast the day goes, the time, the season, how cold winter is and the sky over each hold. Spawns sets how many stand in each place and when they are back. Announcements says one thing on Main, on Dev, in Discord and on a banner, now or at a time. Dungeons lists the dungeons people walk into, with how each stands and who is inside; an admin starts a cooldown or opens one now. |
+| `/staffworld <tab> <action>` | What the pages under Staff, World in the Esc menu send. Time and weather sets how fast the day goes, the time, the season, how cold winter is and the sky over each hold. Spawns sets how many stand in each place and when they are back. Announcements says one thing on Main, on Dev, in Discord and on a banner, now or at a time. Dungeons lists the dungeons people walk into, with how each stands and who is inside; staff go to the door of one, and an admin opens or closes one or all of them, or shuts one or all of them down until staff open them. |
 
 ## Keeping order
 
@@ -318,6 +331,8 @@ Admins only, including when renaming yourself. Playtesters and staff without the
 
 Names use 1 to 60 characters: Unicode letters and numbers, spaces, apostrophes, hyphens or periods, with at least one letter or number. Accents are normalized to NFC, outer spaces are trimmed and repeated spaces become one. Controls, invisible direction marks and markup are refused. Existing duplicate names remain allowed; use the character's form id or profile number when a name is ambiguous. The character, account and profile stay the same, the new name survives reconnecting, and the staff record keeps the old and new names.
 
+What the character holds now takes the new name at once: its house and storage claims (the door line), its farm, an office, a seat or Thaneship at court, its place in the College or a group, the events it hosts or joined, its row on the embassy rolls, and its place on the list of who may arrange a room's furniture and on a bedroll it laid on the road. What was written at the time keeps the name it was written under: a signed contract, a notice board post, a letter, the drop box and the staff record. If one of those could not be written, you are told which, and it still says the old name; tell the dev channel.
+
 ## Bans, PKs and notes
 
 Staff, apart from `/unpk`. These are kept on the site, on the staff pages at https://thornswood.net/hub, and a ban ends the session at once. A ban lifted there stops counting in the game once the door has fetched and read a newer ban list.
@@ -328,8 +343,8 @@ Staff, apart from `/unpk`. These are kept on the site, on the staff pages at htt
 | `/unban <person>` | Lifts the ban on this character |
 | `/banaccount <person> <how long> <why>` | Bans the whole Discord account: every character on it, and any new one |
 | `/unbanaccount <person>` | Lifts the ban on the account |
-| `/pk <person> <why>` | The character dies for good. Its owner can play it only in the Soul Cairn, where it is taken at once if it is in the world; the account can make a new one, and nobody but you and its owner is told |
-| `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account, and back from the Soul Cairn to where it was taken from; with no slot free, the site says so and nothing changes. The PK stays on the record with your reason |
+| `/pk <person> <why>` | The character dies for good. Its owner can play it only in the Soul Cairn, where it is taken at once if it is in the world; the account can make a new one, and nobody but you and its owner is told. What it carried stays where it fell, and its home, storage and farm are free for anybody at once |
+| `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account, and back from the Soul Cairn to where it was taken from, with what is still in its knapsack and every claim nobody else has made since; with no slot free, the site says so and nothing changes. The PK stays on the record with your reason |
 | `/banish <person> <realm> <how long> <why>` | Holds this character in the Misty Grove or Pelagius' Mind, on the real clock and with `/ban`'s lengths: `/banish Aela misty grove 3d spamming the market`. Dying and `/stuck` leave them there, the way out does not open for them, and nobody can move them out. Their other characters can still play. When it ends they go back to where they were taken from. The reason goes on their record |
 | `/unbanish <person>` | Ends it now; somebody who has left is taken back when that character next joins |
 | `/note <person> <text>` | Keeps a note against them, for staff to read on the site |
@@ -347,6 +362,7 @@ Staff. For a Gamemaster's scene, or an agreed loss the person said yes to out of
 | `/hurt <person>` | What they have now |
 | `/hurt <person> cut`, `bite`, `break arm`, `break leg` | A wound |
 | `/hurt <person> chill`, `food`, `fouled`, `fever`, `bitesick` | A disease, caught now with no roll |
+| `/hurt <person> plague` | The plague at its first stage, while a world event spreads one |
 | `/hurt <person> agreed hand`, `eye`, `scar <what people are told>` | An agreed loss |
 | `/hurt <person> unagree hand`, `eye`, `scar` | Takes back an agreed loss written down by mistake |
 | `/hurt <person> clear` | Every wound and disease, but not an agreed loss |

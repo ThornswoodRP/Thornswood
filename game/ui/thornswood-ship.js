@@ -77,8 +77,8 @@
 
   // The look is thornswood-kit.js's; these are the few things only this panel has.
   var CSS = K.css(ID, 900) + '\n' + [
-    '#ts-cart-road{position:fixed;right:35px;bottom:195px;width:260px;padding:10px;background:#17120d;color:#f6e9c8;border:1px solid #c6aa6d;z-index:2147482000;font:16px Georgia,serif;pointer-events:none}',
-    '#ts-cart-road i{display:block;height:4px;background:#e9d19b;margin-top:7px}',
+    '#ts-cart-road{position:fixed;right:calc(35*var(--hud));bottom:calc(195*var(--hud));width:calc(260*var(--hud));padding:calc(10*var(--hud));background:var(--win);color:var(--bright);border-radius:calc(var(--round)*var(--one,1));z-index:2147482000;font:calc(16*var(--hud)) var(--font);pointer-events:none}',
+    '#ts-cart-road i{display:block;height:calc(4*var(--hud));background:var(--acc);margin-top:calc(7*var(--hud))}',
     '#' + ID + ' .voy{border:1px solid rgba(143,178,222,.4);background:rgba(143,178,222,.07);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}',
     '#' + ID + ' .voy .meter{width:100%;margin:0}', '#' + ID + ' .sea{color:var(--blue)}',
     '#' + ID + ' .cnt{width:70px}', '#' + ID + ' td .row{gap:6px;flex-wrap:nowrap;justify-content:flex-end}',
@@ -89,7 +89,7 @@
   function build() {
     if (root) { return root; }
     root = K.mount(ID, 'Ship', CSS, away);
-    root.querySelector('#' + ID + '-close').textContent = 'Step back';
+    root.querySelector('#' + ID + '-close').textContent = 'Step Back';
     root.addEventListener('click', onClick);
     root.addEventListener('input', clearValidity);
     root.addEventListener('input', findCargo);
@@ -142,7 +142,7 @@
     }
   }
 
-  function button(words, kind, attrs) { return '<button type="button" class="btn small' + (kind ? ' ' + kind : '') + '" ' + attrs + '>' + esc(words) + '</button>'; }
+  function button(words, kind, attrs) { return '<button type="button" class="btn small' + (kind ? ' ' + kind : '') + '" ' + attrs + '>' + esc(window.thornswoodTheme.title(words)) + '</button>'; }
   function twice(words, sure, key, kind, attrs) { return button(armed === key ? 'Press again to ' + sure : words, kind, attrs + ' data-focus-key="' + esc(key) + '" data-twice="' + esc(key) + '"'); }
   function options(list, valueOf, textOf, selected) {
     return list.map(function (x) { return '<option value="' + esc(valueOf(x)) + '"' +
@@ -196,17 +196,18 @@
       '<select class="in" id="' + ID + '-for" aria-label="Who it is for">' + options(people, function (p) { return p.actor; }, function (p) { return p.name; }) + '</select>' +
       (can.length > 1 ? '<span class="dim">on</span><select class="in" id="' + ID + '-vehicle" aria-label="Which one to load">' + options(can, function (h) { return h.id; }, function (h) { return h.id; }) + '</select>' : '') +
       '<button type="button" class="btn main" data-act="load"' + (can.length > 1 ? '' : ' data-hold="' + esc(can[0].id) + '"') + '>Load</button></div>' +
+      (data.freight ? dim('The Trading Company\'s freight is ' + data.freight + ' gold a load, from your pack. The gold leaves Skyrim.') : '') +
       table(['In your pack', '>Count'], pack.map(function (p) { return ['pack:' + p.base + ':' + p.mark, esc(p.name), '>' + esc(p.count)]; }), '');
   }
 
   function drawDock() {
     var holds = data.holds || [], inc = data.incoming || [];
     var b = said() + (data.outbound || []).map(function (s) { return journey(esc(s.id) + ' at sea to ' + esc(s.to), s.dueMs, s.voyageMs); }).join('');
-    b += tabs([['hold', 'Hold'], ['load', 'Load'], ['sail', 'Sail'], ['bound', 'Bound here']]);
+    b += tabs([['hold', 'Hold'], ['load', 'Load'], ['sail', 'Sail'], ['bound', 'Bound Here']]);
     if (tab === 'hold') {
       if (!holds.length) { return b + section(dim('No ship is at this dock.')); }
       return b + section('<div class="row"><input class="in" id="' + ID + '-find" style="width:220px" aria-label="Find cargo" placeholder="Find cargo"></div>' + holds.map(function (h) {
-        return '<div class="hold"><h3>' + esc(h.id) + ', ' + esc(h.used) + ' of ' + esc(h.max) + ' lines</h3></div>' +
+        return '<div class="hold"><h3>' + esc(h.id) + ', ' + esc(h.used) + ' of ' + esc(h.max) + ' Lines</h3></div>' +
           table(['>Count', 'What', 'For', 'Loaded by', 'Drop box in', '>Take', ''], (h.lines || []).map(function (l) {
             var act = l.canCollect ? 'collect' : l.canReturn ? 'return' : l.canTake ? 'take' : '';
             return ['cargo:' + h.id + ':' + l.line, '>' + esc(l.count), esc(l.item), esc(capital(l.forName)), '<span class="dim">' + esc(capital(l.byName || '')) + '</span>', '<span class="dim">' + countdown(l.expiresMs) + '</span>']
@@ -219,10 +220,11 @@
       if (data.charter && !data.charter.may) { return b + section('<div class="err">' + esc(data.charter.why) + '</div>'); }
       var sails = [];
       holds.forEach(function (h) { (h.sail || []).forEach(function (r) {
-        sails.push(['sail:' + h.id + ':' + r.to, esc(h.id), esc(r.name), '>' + esc(r.minutes), '>' + esc(r.crew),
+        sails.push(['sail:' + h.id + ':' + r.to, esc(h.id), esc(r.name), '>' + esc(r.minutes), '>' + esc(r.crew), '>' + esc(r.freight || 0),
           '>' + twice('Sail', 'sail', 'sail:' + h.id + ':' + r.to, 'main', 'data-act="say" data-line="' + esc('/ship sail ' + h.id + ' ' + r.to) + '"')]);
       }); });
-      return b + section(table(['Ship', 'To', '>Minutes at sea', '>Crew', ''], sails, holds.length ? 'No route from this dock.' : 'No ship is at this dock.'));
+      return b + section((data.freight ? dim('You pay the Trading Company\'s freight of ' + data.freight + ' gold for each load aboard when you sail. The gold leaves Skyrim.') : '') +
+        table(['Ship', 'To', '>Minutes at sea', '>Crew', '>Freight', ''], sails, holds.length ? 'No route from this dock.' : 'No ship is at this dock.'));
     }
     return b + section(table(['Ship', 'From', '>Due in'], inc.map(function (s) { return ['in:' + s.id, esc(s.id), esc(s.from), '>' + countdown(s.dueMs)]; }), 'No ship is bound here.'));
   }
@@ -231,11 +233,11 @@
   function drawStop() {
     var carts = data.carts || [], inc = data.incoming || [], d = data.driving;
     var b = said() + (d ? journey('You drive ' + esc(d.id) + ' to ' + esc(d.to), d.dueMs, d.voyageMs) : '');
-    b += tabs([['here', 'Carts here'], ['load', 'Load'], ['drive', 'Drive'], ['coming', 'On the way here']]);
+    b += tabs([['here', 'Carts Here'], ['load', 'Load'], ['drive', 'Drive'], ['coming', 'On the Way Here']]);
     if (tab === 'here') {
       if (!carts.length) { return b + section(dim('No cart is at this stop.')); }
       return b + section(carts.map(function (c) {
-        return '<div class="hold"><h3>' + esc(c.id) + ', ' + esc(c.used) + ' of ' + esc(c.max) + ' lines</h3>' + (c.others ? '<span class="dim">' + esc(c.others) + ' more for other people</span>' : '') + '</div>' +
+        return '<div class="hold"><h3>' + esc(c.id) + ', ' + esc(c.used) + ' of ' + esc(c.max) + ' Lines</h3>' + (c.others ? '<span class="dim">' + esc(c.others) + ' more for other people</span>' : '') + '</div>' +
           table(['>Count', 'What', 'For', '>Take', ''], (c.lines || []).map(function (l) {
             var act = l.canCollect ? 'collect' : l.canReturn ? 'return' : '';
             return ['cargo:' + c.id + ':' + l.line, '>' + esc(l.count), esc(l.item), esc(capital(l.forName))].concat(act ? moves(act, c.id, l) : ['', '']);
@@ -274,7 +276,7 @@
     var was = shown, mode = data.mode;
     shown = true;
     var place = (mode === 'stop' ? data.stop : data.port) || {};
-    root.querySelector('#' + ID + '-title').textContent = mode === 'raid' ? 'A cart on the road' : place.name || (mode === 'stop' ? 'The cart stop' : 'The dock');
+    root.querySelector('#' + ID + '-title').textContent = mode === 'raid' ? 'A Cart on the Road' : window.thornswoodTheme.title(place.name) || (mode === 'stop' ? 'The Cart Stop' : 'The Dock');
     root.querySelector('#' + ID + '-sub').textContent = mode === 'raid' ? data.driver + "'s cart" : 'Trading Company';
     var html = mode === 'stop' ? drawStop() : mode === 'raid' ? drawRaid() : drawDock();
     // In place, so a count being typed and its focus outlast the update (#4475).

@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -135,6 +136,7 @@ function drop(p, name) {
 
 function boot() {
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -182,6 +184,7 @@ function boot() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 0; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: {
       stateOf: function (a) { return { v: 1, prof: a === ADRIAN.a ? 'smith' : 'farmer' }; },
       writeState: function () { }

@@ -36,9 +36,10 @@ The records of Thornswood-Content.esp are in [content_records](content_records/R
 | [Generated.ps1](Generated.ps1) | Shared helpers for building and checking Thornswood's animation and body files. |
 | [character_colors.py](character_colors.py) | Defines the character creation palettes and verifies compatible race and eye records in the collection (#8008). |
 | [cistern_passage.py](cistern_passage.py) | Verifies the retired Cistern passage roles and dependencies before enabling its ordinary pair and disabling only the old Riften cover and hidden leaves. |
-| [dawnstar_sanctuary.py](dawnstar_sanctuary.py) | Switches on the Dawnstar Sanctuary's black door and switches off the talking door in front of it, so the Sanctuary is open to everyone (#9516). |
-| [kept_switch_offs.py](kept_switch_offs.py) | Keeps switched off a reference a city mod took away and a later mod put back: Windhelm's old fire brazier under Capital Windhelm's dragon statue (#9524). |
-| [dungeon_copies.py](dungeon_copies.py) | Writes each dungeon tier's copy of a place's rooms, with everything that stands in them, into Thornswood-Content.esp for Add-ContentRecords.py, and checks the masters' rooms and ways in against game/data/dungeon-tiers.json (#8100). |
+| [kept_switch_offs.py](kept_switch_offs.py) | Switches off the pine growing through the Solitude road (#9520). |
+| [own_rooms.py](own_rooms.py) | Copies a room of Skyrim's into one of Thornswood's own, and hangs the doors and hatches that lead to it (game/data/own-rooms.json), for dungeon_copies.py (#10494). |
+| [quest_gates.py](quest_gates.py) | Opens the ways on in dungeons that only a stopped Skyrim quest opens, from Geirmund's Hall to Dimhollow Crypt (#9953), and takes out what shuts people in at the end of Kilkreath and Halldir's Cairn (#8628). |
+| [dungeon_copies.py](dungeon_copies.py) | Writes each dungeon tier's copy of a place's rooms, with everything that stands in them, and the enemies and chests game/data/dungeon-added.json gives a place (#10368), into Thornswood-Content.esp for Add-ContentRecords.py, and checks the masters' rooms and ways in against game/data/dungeon-tiers.json (#8100). |
 | [kolbjorn_dig.py](kolbjorn_dig.py) | Switches the markers of Kolbjorn Barrow's dig quest as the finished quest leaves them, so its entrance and every floor are open (#9740, #9928), and tells the cast and the catalogue the same. |
 | [last_recipe.py](last_recipe.py) | Recipe generator for Thornswood-Last.esp from installed plugins (#2791). |
 | [List-GameDataOnBox.ps1](List-GameDataOnBox.ps1) | The deploy gate's List-GameData verb: runs a read-only lister of the game's records against a server's plugins on the box (#5736). |
@@ -46,7 +47,7 @@ The records of Thornswood-Content.esp are in [content_records](content_records/R
 | [LoadOrder.ps1](LoadOrder.ps1) | The load order as the game counts it, and how to put a plugin list into the server's order. |
 | [Make-LastPlugin.py](Make-LastPlugin.py) | Makes Thornswood-Last.esp from its recipe on the box or client (#2791). |
 | [New-CollectionPluginRecord.ps1](New-CollectionPluginRecord.ps1) | Writes records\collection-plugins.json with size and sha256 for collection plugins (#2019). |
-| [New-ScriptPack.py](New-ScriptPack.py) | Packs Papyrus scripts from game and archives into papyrus-scripts.zip for the box (#3105). |
+| [New-ScriptPack.py](New-ScriptPack.py) | Packs Papyrus scripts for the box in two parts: the game's own pinned archives (--base) and a collection revision's mods (--collection), #3105, #9908. |
 | [OnBox.ps1](OnBox.ps1) | Helper scripts sent to the box by Run-OnBox.ps1 (#2899). |
 | [PluginRuleLoops.ps1](PluginRuleLoops.ps1) | The plugin rules of a collection that LOOT can never keep because of game load order constraints. |
 | [Read-PexCalls.js](Read-PexCalls.js) | Lists the native functions each compiled script of a collection layout calls, for Install-NexusRevision -Scripts (#7000). |

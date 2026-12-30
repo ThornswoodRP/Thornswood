@@ -20,6 +20,17 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
+    <!-- The .NET runtime compiled into the exe, and the Native AOT compiler,
+         by one exact version (#10626). Without it the build takes whatever
+         version the SDK of the day names, so a new SDK on a runner changed
+         what ships while THIRD-PARTY.md and installer/licences named the old
+         one. Moving it is this line, THIRD-PARTY.md and the .NET texts in
+         installer/licences in one pull request, which
+         tests\test-third-party.js holds. tests\test-3683-launcher-advisories.js
+         turns the night red when this version has a published security hole.
+         A framework-dependent build of the launcher runs on the machine's own
+         .NET, so it is left alone. -->
+    <RuntimeFrameworkVersion Condition="'$(SelfContained)' == 'true'">10.0.16</RuntimeFrameworkVersion>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>false</InvariantGlobalization>
     <AssemblyName>Thornswood</AssemblyName>
@@ -37,8 +48,8 @@
     <Copyright>Thornswood</Copyright>
     <AssemblyTitle>Thornswood</AssemblyTitle>
     <Description>Thornswood launcher</Description>
-    <!-- The number comes from the build (LauncherVersion.ps1, #5227):
-         Build-Launcher.ps1 passes -p:Version. A bare build is 0.0.0. -->
+    <!-- The release supplies the package version to Build-Launcher.ps1,
+         which passes -p:Version. An unnumbered build is 0.0.0. -->
     <Version Condition="'$(Version)' == ''">0.0.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Turns on the trim and native-code analyzers in every build, so code
@@ -58,9 +69,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <!-- Used only when someone opens an MP4 or WebM from Gallery. -->
     <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <!-- Avalonia brings Avalonia.BuildServices, whose only part is a build
@@ -72,7 +83,7 @@
          names. -->
     <PackageReference Include="Avalonia.BuildServices" Version="12.0.0" ExcludeAssets="all" PrivateAssets="all" />
     <!-- The menu theme's MP3 decoder (MenuMusic.cs), MIT, THIRD-PARTY.md. -->
-    <PackageReference Include="NLayer" Version="3.0.1" />
+    <PackageReference Include="NLayer" Version="3.1.1" />
     <!-- DPAPI for the keys the launcher keeps on this PC (Secrets.cs); on
          .NET Framework ProtectedData was part of the framework. -->
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
@@ -103,6 +114,7 @@
     <EmbeddedResource Include="..\Thornswood.ini"><LogicalName>Thornswood.ini</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\hrtf-composite.wav"><LogicalName>hrtf-composite.wav</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\..\records\client-build.json"><LogicalName>client-build.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\..\records\words-build.json"><LogicalName>words-build.json</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\..\records\skyrim-files.json"><LogicalName>skyrim-files.json</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\..\records\ui-gone.json"><LogicalName>ui-gone.json</LogicalName></EmbeddedResource>
   </ItemGroup>

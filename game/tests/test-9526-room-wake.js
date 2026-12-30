@@ -48,8 +48,16 @@ const DATA = {
   destinations: { whiterun: slot('whiterun-temple'), riften: slot('riften-temple') },
   ownWorlds: {}
 };
-const resolveArrival = new Function('DATA', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION',
-  src + '\nreturn resolveArrival;')(DATA, new Set([TAMRIEL]), 'temple', 'whiterun');
+// One square of ground in each hold, and a Dawnguard room with a hold of its
+// own (#10246): the rest of the ground is the wild.
+const HOLDS = ['RiftHoldLocation', 'WhiterunHoldLocation'];
+const PLACES = {
+  names: ['Riften', 'Rorikstead', 'Dayspring Cave'], holds: HOLDS,
+  grounds: { [TAMRIEL]: { name: '', at: null, squares: { '41,-23': [0, 0], '-20,6': [1, 1] } } },
+  rooms: { '5678:Dawnguard.esm': [2, 0] }
+};
+const resolveArrival = new Function('DATA', 'PLACES', 'WORLDSPACES', 'PREFER_SLOT', 'FALLBACK_DESTINATION',
+  src + '\nreturn resolveArrival;')(DATA, PLACES, new Set([TAMRIEL]), 'temple', 'whiterun');
 
 // A cave of Dawnguard.esm off Riften's road: a room no table maps, at its own numbers.
 const CAVE = '1234:Dawnguard.esm';
@@ -60,16 +68,21 @@ yes('a death in a room no table maps, come into from the Rift, wakes at Riften\'
     w1.destination === 'riften' && w1.hold === 'RiftHoldLocation' && w1.via === 'last-hold');
 
 const w2 = resolveArrival({ desc: CAVE, pos: [512, -1024, 0], cameIn: null });
-yes('with no hold written down, it is the nearest capital to where they fell, as it was (' + w2.via + ')',
-    w2.via === 'unmapped-interior' && w2.destination === 'whiterun');
+yes('with no hold written down it is the fallback temple, and no hold is made up from the room\'s numbers (' +
+    w2.via + ', ' + w2.reason + ', ' + w2.hold + ')',
+    w2.via === 'unmapped-interior' && w2.destination === 'whiterun' && w2.reason === 'fallback' && w2.hold === null);
+
+const w5 = resolveArrival({ desc: '5678:Dawnguard.esm', pos: [512, -1024, 0], cameIn: { lastHold: 'WhiterunHoldLocation' } });
+yes('a room of another plugin is in the hold its own location names, whatever was last written (' + w5.hold + ', ' + w5.via + ')',
+    w5.hold === 'RiftHoldLocation' && w5.via === 'cell' && w5.destination === 'riften');
 
 const w3 = resolveArrival({ desc: '165a7:Skyrim.esm', pos: [1056, 254, 63], cameIn: inRift });
 yes('a room the table maps is still its own hold, whatever was last written (' + w3.hold + ', ' + w3.via + ')',
     w3.hold === 'WhiterunHoldLocation' && w3.via === 'cell');
 
 const w4 = resolveArrival({ desc: TAMRIEL, pos: [172000, -94000, 0], cameIn: { lastHold: 'WhiterunHoldLocation' } });
-yes('out of doors it is still the nearest capital to where they fell, not the hold last written (' +
-    w4.hold + ', ' + w4.via + ')', w4.hold === 'RiftHoldLocation' && w4.via === 'nearest-capital');
+yes('out of doors it is the hold whose ground they fell on, not the hold last written (' +
+    w4.hold + ', ' + w4.via + ')', w4.hold === 'RiftHoldLocation' && w4.via === 'location');
 
 yes('the death log line names the door record for a room woken by the last hold',
     /\^\(came-in-by\|own-world-no-\|last-hold\)/.test(gm));

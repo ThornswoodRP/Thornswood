@@ -38,6 +38,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
+const writeWhole = require('../../tests/fixtures/write-whole');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const makePage = require('../../tests/fixtures/panel-page');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
@@ -91,6 +92,7 @@ function box(priv, opts) {
   KEEP.forEach(row => { actors[parseInt(row[0], 16)] = { cell: row[2], dead: false }; });
   const props = {}, said = [], logs = [];
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: path.join(priv, 'data') }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -226,15 +228,19 @@ const DOORS = { 'd1:Skyrim.esm': OPEN_ROOM, 'd2:Skyrim.esm': WAIT_ROOM, 'd3:Skyr
 const ME = 0x14;
 function doorWorld() {
   const actors = { [ME]: { profileId: 100, cell: WORLD, pos: [0, 0, 0] } };
+  // Four more, on the road until a check sends them in.
+  [0x21, 0x22, 0x23, 0x24].forEach((id, i) => { actors[id] = { profileId: 200 + i, cell: WORLD }; });
   const sets = [], calls = [];
   const byId = { 0xd1: 'd1:Skyrim.esm', 0xd2: 'd2:Skyrim.esm', 0xd3: 'd3:Skyrim.esm' };
   const mp = standInEngine({
+    writeFileWhole: writeWhole,
     makeProperty() { },
     set(id, name, v) { sets.push({ id, name, v }); },
     getIdFromDesc(d) { return parseInt(String(d).split(':')[0], 16); },
     getDescFromId(id) { return byId[id] || (Number(id).toString(16) + ':Skyrim.esm'); },
     get(id, what) {
-      if (id === 0 && what === 'onlinePlayers') return [ME];
+      if (id === 0 && what === 'onlinePlayers') return Object.keys(actors).map(Number);
+      if (what === 'isDead') return false;
       if (actors[id]) { if (what === 'profileId') return actors[id].profileId; if (what === 'worldOrCellDesc') return actors[id].cell; if (what === 'pos') return [0, 0, 0]; }
       if (byId[id]) { if (what === 'worldOrCellDesc') return WORLD; if (what === 'pos') return [10, 0, 0]; }
       throw new Error('no ' + what);
@@ -249,9 +255,10 @@ function doorWorld() {
     BUILDING_NAME: { [OPEN_ROOM]: 'Forelhost', [WAIT_ROOM]: 'Volskygge', [DONE_ROOM]: 'Labyrinthian' }
   };
   box.globalThis = box;
+  box.__thornswoodDungeonClaims = require('../../tests/no-claim-rules');
   box.__thornswoodDungeonLoot = {
     tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [WAIT_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
-    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 }
+    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }
   };
   box.__thornswoodLegends = {
     placeOfRoom: r => (Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase()) ? stand[Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase())][0] : ''),
@@ -259,7 +266,7 @@ function doorWorld() {
   };
   vm.createContext(box);
   vm.runInContext(ENTRY, box);
-  return { api: box.__thornswoodDungeonEntry, sets, calls,
+  return { api: box.__thornswoodDungeonEntry, sets, calls, actors,
     view: () => { const v = sets.filter(s => s.name === 'thornswoodDungeonView'); return v.length ? v[v.length - 1].v : {}; } };
 }
 let sealedView = null;
@@ -286,8 +293,15 @@ let sealedView = null;
   const o = W.view();
   yes('B: an open Legend is as before', !o.status && o.canEnter !== false &&
     !('enemies' in o));
+  yes('B: and says it needs four of a party', o.group === 'It needs 4 or more people from your party going in together. You are on your own here now.');
+  yes('B: which a cleared or a waiting one does not', c.group === '' && v.group === '');
+  said.length = 0;
+  W.api.command(['/dungeon', 'enter'], ME, 100, (p, line) => said.push(line));
+  yes('B: somebody on their own is refused', W.calls.length === 1 && /^Tier 5 needs 4 or more people from your party going in together, and you are on your own\./.test(said[0] || ''));
+  [0x21, 0x22, 0x23, 0x24].forEach(id => { W.actors[id].cell = OPEN_ROOM; });
+  W.api.pressed(ME, 0xd1, 'd1:Skyrim.esm');
   W.api.command(['/dungeon', 'enter'], ME, 100, () => { });
-  yes('B: and its Enter goes in', W.calls.length === 2 && W.calls[1].self.desc === 'd1:Skyrim.esm');
+  yes('B: and with four fighting in there its Enter goes in', W.calls.length === 2 && W.calls[1].self.desc === 'd1:Skyrim.esm');
 }
 {
   const p = makePage();
@@ -315,10 +329,10 @@ let sealedView = null;
     return copy ? Object.keys(copy.cells).map(k => copy.cells[k]) : [];
   };
   const line = tiers.places.filter(p => legendRooms(p).length).map(p => p.name);
-  yes('the real line: thirteen Legends, the ten picked open first, three waiting (page card q-8112-legend-line)',
+  yes('the real line: sixteen Legends, the ten picked open first, three waiting (page card q-8112-legend-line), then the three the hold lists add (#9584, #9585)',
     JSON.stringify(line) === JSON.stringify(['Labyrinthian', "Ysgramor's Tomb", 'Snow Veil Sanctum', 'Raldbthar', 'Mzinchaleft',
       "Dead Men's Respite", 'Dimhollow Crypt', 'Nightcaller Temple', 'Volkihar Ruins', "Dustman's Cairn",
-      'Morvunskar', "Hob's Fall Cave", 'Korvanjund']));
+      'Morvunskar', "Hob's Fall Cave", 'Korvanjund', 'Shrine of Mehrunes Dagon', 'Dawnstar Sanctuary', 'Ancestor Glade']));
   yes('the real line: a Legend is its tier 5 rooms alone, tier 5 is its last tier, and no room is two places\' or two tiers\'',
     tiers.places.filter(p => legendRooms(p).length).every(p => p.tiers[p.tiers.length - 1] === 5 &&
       ((p.tiers.length === 1 && !Object.keys(p.copies || {}).length) || legendRooms(p).every(c => p.cells.indexOf(c) < 0))) &&
@@ -339,11 +353,11 @@ const held = respawn ? respawn.indexOf('legendsHold.holdsDown(actorId)') : -1;
 yes('C: the respawn asks the legends block, after a temporary spawn is taken away and before anything stands up',
   held > respawn.indexOf('if (temporary) {') && held < respawn.indexOf("mp.get(actorId, 'spawnPoint')") &&
   /holdsDown\(actorId\)\) \{\s*log\([^)]*\);\s*return false;/.test(respawn));
-const LOOT = slice(read('game/gamemode/dungeon-loot.ts'), 'function onChest(actorId, refrId) {', '\n  }\n');
-const leg = LOOT ? LOOT.indexOf('legends.clearedAt(cell)') : -1;
+const LOOT = read('game/gamemode/dungeon-loot.ts');
+const leg = LOOT.indexOf('legends.clearedAt(cell)');
 // What the chest does is driven in test-dungeon-loot.js (#8112 checks); here, where it is asked.
-yes('C: a chest in a cleared Legend that rolled after the clear rests for ever, asked with its rest',
-  leg > 0 && leg < LOOT.indexOf('var wait = RETURN_MIN[tier]') && /\(now - last\) < wait \|\| spentForGood/.test(LOOT));
+yes('C: an emptied chest in a cleared Legend says it will not fill again',
+  leg > 0 && /it will not fill again: this Legend was cleared/.test(LOOT.slice(leg)));
 
 // ===================================================================== D. the words
 // The engine's own property name onlinePlayers is not a word anybody reads.

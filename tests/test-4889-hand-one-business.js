@@ -51,7 +51,7 @@ function make(dir, clock) {
   const box = {
     globalThis: null,
     env: {
-      fs: fs, path: path, privDir: dir,
+      fs: fs, path: path, privDir: dir, saveWhole: require('./fixtures/write-whole'),
       now: function () { return clock.t; },
       roles: roles,
       silenced: function () { return false; },

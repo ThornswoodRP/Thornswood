@@ -314,8 +314,14 @@ function settle(linked, d, srv, how) {
   here) is added. An id on the other server's list is that world's
   character and never this one's. Anything else is not theirs. Returns null,
   or why not.
+
+  slots is the account's allowance (roster.js slotsFor). The spare is a new
+  character, so it is refused once the live characters fill every slot:
+  the menu hides New character then, and a pick sent past it must not add
+  one (#10656). Characters already over a lowered allowance stay, for
+  tidySlots; a character dead for good holds no slot.
 */
-function choose(linked, d, srv, pid, now) {
+function choose(linked, d, srv, pid, now, slots) {
   const row = rowOf(linked, d);
   const list = listOf(row, srv);
   const other = listOf(row, serverKey(srv) === 'dev' ? 'main' : 'dev');
@@ -332,6 +338,9 @@ function choose(linked, d, srv, pid, now) {
   if (id !== list.spare && (serverKey(srv) === 'dev' || row.profiles.map(num).indexOf(id) < 0 ||
       Object.keys(linked).some((d) => retiredIds(linked[d], srv).includes(id)))) {
     return 'that character is not this account\'s';
+  }
+  if (id === list.spare && slots > 0 && list.chars.filter((c) => c.slot > 0).length >= slots) {
+    return 'every character slot is taken';
   }
   list.chars.push({ id, slot: nextSlot(list.chars), played: now, seconds: 0 });
   if (id === list.spare) list.spare = 0;

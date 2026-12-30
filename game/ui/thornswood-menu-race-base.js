@@ -3,7 +3,7 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Staff, Rules, Player base: the health, magicka and the rest a character has
+  Staff, Rules, Base stats: the health, magicka and the rest a character has
   before anything is added, for every race or for one.
 */
 (function () {
@@ -45,8 +45,8 @@
     function kept(key) { return K.own(stored, key) ? stored[key] : null; }
     function set(key, value) { draft.set(idOf(key), value, kept(key)); }
     function today(key) {
-      if (!one) return K.own(p.global, key) ? K.fmt(p.global[key]) : 'the race\'s own';
-      return one.value[key] === null ? 'the game\'s own' : K.fmt(one.value[key]);
+      if (!one) return K.own(p.global, key) ? K.fmt(p.global[key]) : 'The race\'s own';
+      return one.value[key] === null ? 'The game\'s own' : K.fmt(one.value[key]);
     }
     var missing = [['carryWeight', 'Carry weight'], ['speedMult', 'Move speed']].filter(function (r) { return !p.fields.some(function (f) { return f.key === r[0]; }); });
     K.show(
@@ -61,10 +61,10 @@
           box.setAttribute('aria-label', f.label);
           box.oninput = function () { set(f.key, box.validity && box.validity.badInput ? NaN : box.value === '' ? null : Number(box.value)); };
           return [f.label, el('span', 'dim', today(f.key)), box];
-        }).concat(missing.map(function (r) { return [r[1], el('span', 'dim', 'the game\'s own'), el('span', 'faint', 'needs a newer server')]; })))
+        }).concat(missing.map(function (r) { return [r[1], el('span', 'dim', 'The game\'s own'), el('span', 'faint', 'Needs a newer server')]; })))
       ], [one ? [
         K.heading(one.name + ', as the game has it'),
-        K.table(['Value', {end: true, words: 'The race\'s own'}], p.fields.map(function (f) { return [f.label, one.original[f.key] === null ? el('span', 'dim', 'the game\'s own') : K.fmt(one.original[f.key])]; }))
+        K.table(['Value', {end: true, words: 'The race\'s own'}], p.fields.map(function (f) { return [f.label, one.original[f.key] === null ? el('span', 'dim', 'The game\'s own') : K.fmt(one.original[f.key])]; }))
       ] : [], onTop()]));
   }
 

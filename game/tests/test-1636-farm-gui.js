@@ -334,7 +334,8 @@ function give(a, desc, n) { box.addItem(a, desc, n); }
     BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {}, BENCH_BY_BASE: {},
     idOf: idOf, notify: function () { }, say: function () { }, guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { }, log: function () { },
-    addItem: box.addItem, takeItem: box.takeItem
+    addItem: box.addItem, takeItem: box.takeItem,
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules')
   };
   pbox.globalThis = pbox;
   const was = process.cwd();

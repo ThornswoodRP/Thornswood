@@ -67,13 +67,26 @@
   a move by whoever confirmed it, and clears it. dropWorldStageProposal(by) clears it without a move. A direct
   setWorldStage clears it too, because it no longer says where the world
   goes from here. pendingWorldStage() reads it. Staff propose, confirm and
-  drop on the Office tab of the Esc menu: THE STAFF CARD, below. Nothing proposes by
-  itself yet.
+  drop on the Office tab of the Esc menu: THE STAFF CARD, below.
+
+  THE SERVER'S OWN PROPOSAL (#9737). Patrick, 27 Dec 2026: "The server only
+  suggests the next stage, and staff confirm it." suggestAfter(beat) is
+  called when people end a story beat, and puts the stage after the one the
+  world is at, in the list's order, on the staff card as a proposal by the
+  server. It goes through proposeWorldStage like a staff member's, so it is
+  checked the same way, and it moves nothing: staff confirm or drop it on
+  the card as they do any other. The staff log has the line, saying what
+  ended, and every staff member's card is drawn again. It proposes nothing
+  when a proposal is already waiting, because staff's own word is never
+  replaced by the server's; when the world is at the last stage in the
+  list; and when war.json cannot be read. Today a story beat is a world
+  event people cleared: world-events.ts calls this when the last member of
+  an event's run falls (#9721). A beat is what people did, never a time, so
+  nothing here waits or counts.
 
   proclaim(holds, office, title, body) puts one notice on the board of each
   hold named, in the name of an office (the Crown, the Jarl of Haafingar),
-  never a person. It is a notice like any other on the wall and under Boards
-  on J, kept in the property register with the rest, so it survives a
+  never a person. It is a notice like any other on the wall, kept in the property register with the rest, so it survives a
   restart. There is no fee, no gold moves, and nothing is held on any
   ledger: it is the office's word, not somebody's purchase. The property
   block's officePost does the writing, with the same 60 and 600 limits as a
@@ -265,10 +278,9 @@
       if (old) rows[rows.indexOf(old)] = row;
       else rows.push(row);
     }
-    var fs = require('fs'), file = cataloguePath();
+    var file = cataloguePath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
-      fs.renameSync(file + '.tmp', file);
+      mp.writeFileWhole(file, JSON.stringify({ version: 1, revision: catalogueRevision + 1, stages: rows }));
     } catch (e) {
       wlog('could not save stage catalogue:', e && e.message);
       return { ok: false, why: 'The stage list could not be saved.' };
@@ -304,11 +316,10 @@
         fs.renameSync(file, file + '.unreadable-' + Date.now());
       }
       var c = next.history.length ? next.history[next.history.length - 1] : null;
-      fs.writeFileSync(file + '.tmp', JSON.stringify({
+      mp.writeFileWhole(file, JSON.stringify({
         id: c ? c.id : startId(), since: c ? c.at : 0,
         history: next.history, pending: next.pending
       }));
-      fs.renameSync(file + '.tmp', file);
     } catch (e) {
       wlog('could not write', file + ':', (e && e.message) || e, '; the world stays at', currentId());
       return false;
@@ -387,6 +398,39 @@
     proposedBy = '';
     wlog(who, 'dropped', (byWas || 'an earlier') + '\'s proposal to move the world to', p.id);
     return { ok: true, proposedBy: byWas };
+  }
+
+  var SERVER = 'the server';
+
+  /** The server's own proposal after a story beat (#9737): see THE SERVER'S OWN PROPOSAL above. */
+  function suggestAfter(beat) {
+    var what = cleanWho(beat).slice(0, 120);
+    if (!what) { return { ok: false, why: 'Say what ended.' }; }
+    if (state.unreadable || state.lost) {
+      return { ok: false, why: 'The world stage cannot be read, so the server proposes nothing.' };
+    }
+    if (state.pending) { return { ok: false, why: 'A proposal is already waiting, so the server proposes nothing.' }; }
+    var list = stageList(), from = currentId(), at = -1;
+    for (var i = 0; i < list.length; i++) { if (list[i] && list[i].id === from) { at = i; } }
+    var next = at >= 0 ? list[at + 1] : null;
+    if (!next) {
+      return { ok: false, why: 'No stage comes after ' + String((stageOf(from) && stageOf(from).name) || from) + ', so the server proposes nothing.' };
+    }
+    var r = proposeWorldStage(next.id, SERVER);
+    if (!r.ok) { return r; }
+    var force = typeof next.force === 'string' ? next.force : '';
+    var log = g['__thornswoodStaff'];
+    if (log && typeof log.record === 'function') {
+      try {
+        log.record('worldpropose', 0, SERVER, 0, String(next.name || next.id),
+                   'from ' + from + ' to ' + next.id + ' after ' + what + (force ? ', force: ' + force : ''),
+                   0, { stage: next.id, from: from, force: force, after: what });
+      } catch (e) { wlog('the staff log would not take the server\'s proposal:', (e && e.message) || e); }
+    } else {
+      wlog('the staff log is not loaded, so the server\'s proposal to move to', next.id, 'is only on the card');
+    }
+    redrawStaff();
+    return r;
   }
 
   /*
@@ -558,7 +602,6 @@
       r = catalogueChange(action, revision, id, values);
       if (!r.ok) { toProfile(profileId, r.why); redrawStaff(); return true; }
       log.record('worldcatalogue', pid, name, 0, id, action + ' stage ' + id, 0, { action: action, stage: id, revision: catalogueRevision });
-      toProfile(profileId, 'Stage catalogue saved.');
       redrawStaff();
       return true;
     }
@@ -574,8 +617,6 @@
                  'from ' + from + ' to ' + want + (force ? ', force: ' + force : '') +
                  (replaced ? ', in place of the proposal to ' + replaced : ''),
                  0, { stage: want, from: from, force: force });
-      toProfile(profileId, 'You propose moving the world to ' + (row.name || want) + '. It moves only when staff ' +
-                'confirm it on this page. It is in the staff log.');
       redrawStaff();
       return true;
     }
@@ -596,8 +637,6 @@
         if (!r.ok) { toProfile(profileId, r.why); return true; }
         log.record('worlddrop', pid, name, 0, tname, proposer(r) + '; the world stays at ' + from,
                    0, { stage: p.id, from: from, proposedBy: r.proposedBy });
-        toProfile(profileId, 'You drop the proposal to move the world to ' + tname +
-                  '. The world stays where it is. It is in the staff log.');
         redrawStaff();
         return true;
       }
@@ -613,10 +652,7 @@
                  (put ? (put.ok ? '; its notice is up in ' + put.holds.join(', ') : '; its notice was refused: ' + put.why) : ''),
                  0, { stage: p.id, from: from, force: tforce, proposedBy: r.proposedBy,
                       notice: put ? (put.ok ? put.holds.slice() : false) : null });
-      toProfile(profileId, 'The world moves to ' + tname + '. It is in the staff log.' +
-                (put ? (put.ok ? ' Its notice is up on the board in ' + put.holds.length +
-                                 (put.holds.length === 1 ? ' hold.' : ' holds.')
-                               : ' Its notice did not go up: ' + put.why) : ''));
+      if (put && !put.ok) { toProfile(profileId, 'The notice of ' + tname + ' did not go up: ' + put.why); }
       redrawStaff();
       return true;
     }
@@ -633,6 +669,7 @@
     confirmWorldStage: confirmWorldStage,
     dropWorldStageProposal: dropWorldStageProposal,
     pendingWorldStage: pendingWorldStage,
+    suggestAfter: suggestAfter,
     proclaim: proclaim,
     // The staff card on the Office tab of the Esc menu: what it draws, and its lines.
     staffView: staffView,

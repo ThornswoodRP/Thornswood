@@ -208,12 +208,15 @@ try {
       grup("KYWD", [rec("KYWD", K_ANIMAL, [sub("EDID", z("ActorTypeAnimal"))]), rec("KYWD", K_NPC, [sub("EDID", z("ActorTypeNPC"))])]),
       grup("SPEL", spells),
       grup("RACE", [race(R_WOLF, "WolfRace", "Wolf", [K_ANIMAL]), race(R_SPIRIT, "C06WolfSpiritRace", "Wolf", [K_ANIMAL]),
-        race(R_NORD, "NordRace", "Nord", [K_NPC]), race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL])]
+        race(R_NORD, "NordRace", "Nord", [K_NPC]), race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL]),
+        // the race WORKED_RACES names (#5038), which a run stops without
+        race(0x220, "WerewolfBeastRace", "Werewolf", [])]
         // the races BODY_EXTRAS names (#9760), which a run stops without
         .concat(EXTRA_RACES.map(function (r, i) { return race(0x210 + i, r, r, [K_ANIMAL]); }))),
       grup("INGR", [ingr(I_PELT, "WolfPelt", "Wolf Pelt", 10), ingr(I_ECTO, "Ectoplasm", "Ectoplasm", 25),
         ingr(I_TUSK, "MammothTusk", "Mammoth Tusk", 150), ingr(0x310, "HawkFeathers", "Hawk Feathers", 15)]),
-      grup("MISC", [rec("MISC", 0x311, [sub("EDID", z("BoneTrollSkull01")), sub("FULL", z("Troll Skull")), sub("DATA", Buffer.alloc(8))])]),
+      grup("MISC", [rec("MISC", 0x311, [sub("EDID", z("BoneTrollSkull01")), sub("FULL", z("Troll Skull")), sub("DATA", Buffer.alloc(8))]),
+        rec("MISC", 0xfe6a9, [sub("EDID", z("TestWerewolfPelt")), sub("FULL", z("Werewolf Pelt")), sub("DATA", Buffer.alloc(8))])]),
       grup("LVLI", [lvl("LVLI", D_WOLF, "DeathItemWolf", [I_PELT]), lvl("LVLI", D_GHOST, "DeathItemGhost", [I_ECTO]),
         lvl("LVLI", D_MAMMOTH, "DeathItemMammoth", [I_TUSK])]),
       grup("LVLN", [lvl("LVLN", 0x700, "TestLvlSummoned", [0x501, 0x501]), lvl("LVLN", 0x701, "TestLvlMixed", [0x501, 0x500])]),

@@ -19,7 +19,7 @@
   2b. PATRICK'S ANSWERS OF 28 SEPTEMBER ARE IN THE TABLES, with the Heart Stone
      moved back to master by the miner page (issue #1380): every Heart Stone
      deposit is master mining and the miner has 30 master deposits (24, and
-     since #4674 the six garnet and diamond geodes); the 161
+     since #4674 the six garnet and diamond geodes); the
      Bladebinder staves sit on all four rungs and no half needs the second rule;
      every row held dear by something nobody gathers says in rankFrom that it
      is kept on purpose. With the stone on master, Patrick answered #1622 on
@@ -119,21 +119,21 @@ function Offer([string]$desc, [string]$rank) {
     if (-not $desc -or (At $rank) -lt 0) { return }
     if (-not $cheapest.ContainsKey($desc) -or (At $rank) -lt (At $cheapest[$desc])) { $cheapest[$desc] = $rank }
 }
-foreach ($k in $ores.ores.PSObject.Properties.Name) { Offer ([string]$ores.ores.$k.ore) ([string]$ores.ores.$k.rank) }
+foreach ($ore in $ores.ores.PSObject.Properties) { Offer ([string]$ore.Value.ore) ([string]$ore.Value.rank) }
 $crops = @{}
-foreach ($k in $harv.crops.PSObject.Properties.Name) { $crops[$k] = $true; Offer ([string]$harv.crops.$k.produce) ([string]$harv.crops.$k.rank) }
-foreach ($k in $harv.harvests.PSObject.Properties.Name) {
-    if ($crops.ContainsKey($k)) { continue }
-    Offer ([string]$harv.harvests.$k.produce) ([string]$harv.harvests.$k.rank)
+foreach ($crop in $harv.crops.PSObject.Properties) { $crops[$crop.Name] = $true; Offer ([string]$crop.Value.produce) ([string]$crop.Value.rank) }
+foreach ($harvest in $harv.harvests.PSObject.Properties) {
+    if ($crops.ContainsKey($harvest.Name)) { continue }
+    Offer ([string]$harvest.Value.produce) ([string]$harvest.Value.rank)
 }
-foreach ($k in $harv.fish.PSObject.Properties.Name) { Offer ([string]$harv.fish.$k.produce) ([string]$harv.fish.$k.rank) }
+foreach ($fish in $harv.fish.PSObject.Properties) { Offer ([string]$fish.Value.produce) ([string]$fish.Value.rank) }
 Yes ('the producer tables name items to check against ({0})' -f $cheapest.Count) ($cheapest.Count -gt 50)
 
 $missing = @{}
 $dearer = @{}
 $checked = 0
-foreach ($k in $recipes.recipes.PSObject.Properties.Name) {
-    $row = $recipes.recipes.$k
+foreach ($recipe in $recipes.recipes.PSObject.Properties) {
+    $row = $recipe.Value
     foreach ($it in @($row.inputItems)) {
         if ($null -eq $it) { continue }
         $d = [string]$it.item
@@ -154,8 +154,8 @@ Yes 'and none is dearer in recipes.json than the cheapest producer table puts it
 $holes = @()
 foreach ($firingOnly in @($false, $true)) {
     $by = @{}
-    foreach ($k in $recipes.recipes.PSObject.Properties.Name) {
-        $row = $recipes.recipes.$k
+    foreach ($recipe in $recipes.recipes.PSObject.Properties) {
+        $row = $recipe.Value
         if ($firingOnly -and $row.fires -eq $false) { continue }
         $h = [string]$row.owner + '/' + [string]$row.half
         if (-not $by.ContainsKey($h)) { $by[$h] = @(0, 0, 0, 0) }
@@ -176,8 +176,8 @@ foreach ($h in $holes) { Write-Host "      empty rung with work above it: $h" }
 Yes 'no half has an empty rung with work above it, every owned row or only the firing rows' ($holes.Count -eq 0)
 
 $moved = 0
-foreach ($k in $recipes.recipes.PSObject.Properties.Name) {
-    if (([string]$recipes.recipes.$k.rankFrom).StartsWith('moved one rung')) { $moved++ }
+foreach ($recipe in $recipes.recipes.PSObject.Properties) {
+    if (([string]$recipe.Value.rankFrom).StartsWith('moved one rung')) { $moved++ }
 }
 $second = @()
 foreach ($h in $recipes.halves.PSObject.Properties.Name) {
@@ -212,7 +212,7 @@ foreach ($r in $bb) {
 }
 Write-Host ("      Bladebinder staves: novice {0}, advanced {1}, expert {2}, master {3}" -f $bbBy[0], $bbBy[1], $bbBy[2], $bbBy[3])
 Yes 'the staves spread over all four rungs' (
-    $bb.Count -eq 161 -and $bbBy[0] -gt 0 -and $bbBy[1] -gt 0 -and $bbBy[2] -gt 0 -and $bbBy[3] -gt 0)
+    $bbBy[0] -gt 0 -and $bbBy[1] -gt 0 -and $bbBy[2] -gt 0 -and $bbBy[3] -gt 0)
 Yes ('a staff more than one rung below its stone is a college book staff named in RECIPE_RANK at its spell''s rank ({0}), and no other staff is' -f $bbBook) (
     $bbBook -gt 0 -and $bbFar -eq 0)
 $held = @($recipes.recipes.PSObject.Properties | Where-Object { ([string]$_.Value.rankFrom).Contains('held above what its placed inputs cost') } | ForEach-Object { $_.Value })

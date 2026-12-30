@@ -506,16 +506,6 @@ foreach ($c in $cases2b) {
 }
 Yes 'none of these asked the stand-in anything, or made the cache' ((Count) -eq $n0 -and -not (Test-Path -LiteralPath (P $T 'cache')))
 
-$shallow = "$(& git -C $repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
-if ($shallow) { Skip "sections 3 to 9, -Scripts and the key across every run, which download from the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
-
-# #7159. Every Run starts a new pwsh but asks the same local stand-in
-# from this same checkout. Like test-2914, read the actual launcher version
-# once, not two git processes per child. The header check below sees it.
-. (P $repo 'scripts\release\LauncherVersion.ps1')
-$versionForLayout = Get-LauncherVersion -RepoDir $repo
-$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = $versionForLayout
-
 # ---- 3: a download that is not the revision's -----------------------------------------------
 $cache = P $T 'cache'
 # An archive an older revision listed, under a file id this one does not
@@ -698,7 +688,8 @@ $colNoRule = P $T 'col-norule'
 Write-Col $colNoRule (Collection @($alphaE, $gammaE) @())
 $r = Run (@('-CollectionArchive', $colNoRule, '-Revision', '5', '-Cache', $cache) + (To 'game3'))
 YesR 'two mods that share a file with no rule between them stop the run, and -Game (or -Record) is untouched' ($r.Code -eq 1 -and $r.Out -match 'No mod rule says which' -and $r.Out -match 'Alpha and Gamma \(1 files\)' -and -not (Test-Path -LiteralPath (P $T 'game3'))) $r
-YesR '  and it says what to do: a mod rule for each pair, in Vortex on One (#4215)' ($r.Out -match 'Give each pair a mod rule in Vortex on One') $r
+YesR '  and it names each shared file and whether its copies are the same (#9569)' ($r.Out -match 'Alpha and Gamma \(1 files\):\s+Data\\textures\\shared\.dds \(differs\)') $r
+YesR '  and it says what to do: a deployAfter in the record for each pair (#4215, #9569)' ($r.Out -match 'Give the mod whose copies Vortex should keep a deployAfter') $r
 
 # #4215: mod rules that go round in a circle, and plugins no mod has, each
 # stop with the next step, not only what is wrong.
@@ -959,6 +950,46 @@ $wjRec2 = P $T 'wj-record-2'
 $r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', $wjRec2, '-Modlist', '-Mo2Record', $moRec)
 YesR 'the same record writes the same modlist, byte for byte' ($r.Code -eq 0 -and (Sha (P $wjRec2 'thornswood.wabbajack')) -eq $wjSha1 -and $r.Out -match ('sha256 ' + $wjSha1)) $r
 
+# ---- -KeepScripts (#9908) --------------------------------------------------------
+# The script pack's collection part, made beside the record from the modlist
+# the same run writes: Delta's loose script (a dinput mod's Data\Scripts), and
+# Rho's loose script and the one of its two archives that holds a script.
+# The packing itself is tests\test-4155-script-pack-split.js's; this is that
+# the layout keeps the right files at their modlist paths and hands them over.
+$py = ''
+foreach ($n in $(if ($win) { @('python', 'python3') } else { @('python3', 'python') })) { $g = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($g) { $py = $g.Source; break } }
+$r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'ks-nomodlist'), '-KeepScripts')
+YesR '-KeepScripts with no -Modlist is refused, since the part is held to the modlist' ($r.Code -eq 1 -and $r.Out -match '-KeepScripts makes the script pack''s collection part from the modlist the run writes' -and -not (Test-Path -LiteralPath (P $T 'ks-nomodlist'))) $r
+if (-not $py) { Skip '-KeepScripts end to end: python is not on this machine' }
+else {
+    $rhoSrc = P $T 'src\Rho'
+    New-Item -ItemType Directory -Force -Path $rhoSrc | Out-Null
+    & $py (P $repo 'tests\fixtures\bsa105.py') (P $rhoSrc 'Rho.bsa') 'scripts/rho_quest.pex=rho quest' 'meshes/rho.nif=rho mesh'
+    & $py (P $repo 'tests\fixtures\bsa105.py') (P $rhoSrc 'RhoTextures.bsa') 'textures/rho.dds=rho texture'
+    $arc['rho'] = Zip 'Rho' @{ 'Scripts\rho.pex' = 'rho script'; 'Rho.esp' = 'rho plugin' }
+    $ids['rho'] = 900013
+    $serve['900013'] = @{ path = $arc['rho']; name = 'Rho.zip' }
+    Control @{ serve = $serve }
+    $colKs = P $T 'col-keep-scripts'
+    Write-Col $colKs (Collection @($alphaE, $betaE, $gammaE, $deltaE, $epsE, $kappaE, $lambdaE, (Entry 'rho' 'Rho' @{})) @($rule))
+    New-Item -ItemType Directory -Force -Path (P $colKs 'patches\Epsilon') | Out-Null
+    [IO.File]::WriteAllBytes((P $colKs 'patches\Epsilon\Eps.esp.diff'), $patch)
+    $ksRec = P $T 'ks-record'
+    $r = Run @('-CollectionArchive', $colKs, '-Revision', '5', '-Cache', $cache, '-Record', $ksRec, '-Modlist', '-Mo2Record', $moRec, '-KeepScripts')
+    YesR 'the record with -KeepScripts runs to the end and says where the collection part is' ($r.Code -eq 0 -and $r.Out -match '3 files that hold scripts, from 2 mods; 1 archives hold none' -and $r.Out -match 'and the script pack''s collection part, in ') $r
+    $ksZip = P $ksRec 'scripts\papyrus-scripts-collection.zip'
+    $ksGot = @()
+    if (Test-Path -LiteralPath $ksZip) { $za = [IO.Compression.ZipFile]::OpenRead($ksZip); try { $ksGot = @($za.Entries | ForEach-Object { $_.FullName } | Sort-Object) } finally { $za.Dispose() } }
+    Yes ('the part holds the loose scripts and the script of the archive that holds one, and nothing of the other: ' + ($ksGot -join ' ')) (($ksGot -join ' ') -eq 'archives/Rho.bsa/scripts/rho_quest.pex loose/delta.pex loose/rho.pex')
+    $ksJson = P $ksRec 'scripts\papyrus-scripts-collection.json'
+    $ksDoc = if (Test-Path -LiteralPath $ksJson) { Get-Content -Raw -LiteralPath $ksJson | ConvertFrom-Json } else { $null }
+    Yes 'its record names the collection part, the revision, and the sha256 of the modlist written beside it' ($null -ne $ksDoc -and $ksDoc.part -eq 'collection' -and $ksDoc.revision -eq 5 -and $ksDoc.modlist -eq (Sha (P $ksRec 'thornswood.wabbajack')) -and $ksDoc.sha256 -eq (Sha $ksZip) -and $ksDoc.scripts -eq 3 -and $ksDoc.loose -eq 2)
+    Yes 'the record folder holds the records, the modlist and the scripts folder, and nothing kept on the way' ((@(Get-ChildItem -LiteralPath $ksRec -Force | ForEach-Object { $_.Name } | Sort-Object) -join ' ') -eq 'files.txt layout.json loadorder.txt plugins.txt scripts slidersets.json thornswood.wabbajack' -and (@(Get-ChildItem -LiteralPath (P $ksRec 'scripts') -Force | ForEach-Object { $_.Name } | Sort-Object) -join ' ') -eq 'papyrus-scripts-collection.json papyrus-scripts-collection.zip')
+    $ksRec2 = P $T 'ks-record-2'
+    $r = Run @('-CollectionArchive', $colKs, '-Revision', '5', '-Cache', $cache, '-Record', $ksRec2, '-Modlist', '-Mo2Record', $moRec, '-KeepScripts')
+    YesR 'the same revision makes the same collection part, byte for byte' ($r.Code -eq 0 -and (Test-Path -LiteralPath $ksZip) -and (Sha (P $ksRec2 'scripts\papyrus-scripts-collection.zip')) -eq (Sha $ksZip)) $r
+}
+
 # ---- -Scripts (#7000) ------------------------------------------------------------
 # What each placed compiled script calls, read while its mod is unpacked. The
 # reading itself is tests\test-7000-pex-calls.js's; this is that the layout
@@ -1046,8 +1077,8 @@ Control @{ github = @{} }
 Yes ('no run printed the key, in ' + $script:outs.Count + ' runs') (@($script:outs | Where-Object { $_.Contains($KEY) }).Count -eq 0)
 $requests = State
 $api = @($requests.requests | Where-Object { $_.path -like '*/download-link' })
-Yes 'every download link request carries this checkout''s launcher version' (
-    $api.Count -gt 0 -and @($api | Where-Object { $_.appVersion -cne $versionForLayout }).Count -eq 0)
+Yes 'every download link request carries the unnumbered script version' (
+    $api.Count -gt 0 -and @($api | Where-Object { $_.appVersion -cne '0.0.0' }).Count -eq 0)
 $v = @($requests.violations)
 Yes 'the stand-in saw no request without the key, and no key sent to the CDN' ($v.Count -eq 0)
 foreach ($x in $v) { Write-Host ('      ' + $x) }

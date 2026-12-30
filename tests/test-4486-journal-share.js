@@ -33,15 +33,15 @@ function yes(what, ok) {
   const p = require('./fixtures/journal-editor')({ view: () => ({ journals: [{ id: 'b1', title: 'Road', shared: { 7: 'read' }, pages: [
     { id: 'p1', title: 'Day', text: '', shared: { 7: 'edit' } }] }], shared: [], friends: [{ name: 'Sera', p: 7 }] }) });
   const last = () => p.sent[p.sent.length - 1];
-  p.press('Share'); p.press('Take away');
+  p.press('Share'); p.press('Take Away');
   yes('A  taking the journal away from somebody names the journal and them', last() === '/journal unshare b1 - 7');
-  p.press('This page'); p.press('Take away');
+  p.press('This Page'); p.press('Take Away');
   yes('A  and a page shared on its own is taken away on its own', last() === '/journal unshare b1 p1 7');
 }
-const tp = read('game/gamemode/teleport.ts');
+const tp = read('game/gamemode/teleport.ts'), so = read('game/gamemode/social.ts');
+// game/tests/test-11155-journal-refused-save.js runs it.
 yes('A  the journal\'s stop clears its whole share for everybody, and a page\'s stop clears that page for everybody',
-  /if \(pid2 === '-'\) \{ book\.shared = \{\}; \}/.test(tp) && /if \(book\.pages\[p\]\.id === pid2\) \{ book\.pages\[p\]\.shared = \{\}; \}/.test(tp));
-const so = read('game/gamemode/social.ts');
+  /soc\.takeShare\(actorId, jid2, pid2 === '-' \? '' : pid2, ''\)/.test(tp) && /if\(!who\)held\.shared=\{\};/.test(so));
 yes('A  a whole share is a flag on the journal, a page share a flag on the page',
   /if \(!pageId\) \{\s*j\.shared\[pid\] = access;/.test(so) && /found\.shared\[pid\] = access;/.test(so));
 yes('A  what is shared is read off the owner each time, every page of a shared journal, so later pages are in it',

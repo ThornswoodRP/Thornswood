@@ -205,10 +205,17 @@ def build():
             planned.append((g.channels[-1], s))
             if s.get('post') and s.get('key') not in B.C.DRAFTS:
                 doc_in_order(g.channels[-1], s['key'], g.me.id)
+            if s.get('index'):
+                g.channels[-1].threads = [forum_post(s['index'], g.me.id, True)]
     # Each topic as the build sets it, once every channel it names is there.
     for ch, s in planned:
         ch.topic = B.topic_text(g, s)
     return g, named
+
+
+def forum_post(name, owner, pinned):
+    return types.SimpleNamespace(id=next(PLACES), name=name, owner_id=owner,
+                                 flags=types.SimpleNamespace(pinned=pinned))
 
 
 def doc_in_order(ch, key, me_id):
@@ -246,6 +253,18 @@ n, out = run(g)
 yes('a doc channel with no Changelog thread is a difference (#3336)',
     n == 1 and 'DIFFERS  #rules, it has no Changelog thread; -Posts makes it' in out)
 yes('who holds a staff rank is said', 'Lead Gamemaster: Djinn' in out)
+
+# ------------------------------------- the laws forum's pin (#7535) --
+g, named = build()
+laws = [c for c in g.channels if c.name == 'lawspeakers-saga'][0]
+laws.threads[0].flags.pinned = False
+laws.threads.append(forum_post('A law', 77, True))
+n, out = run(g)
+yes('an index post that is not pinned, and the post that is, are two differences',
+    n == 2 and 'DIFFERS  #lawspeakers-saga, its index post is not pinned' in out
+    and 'DIFFERS  #lawspeakers-saga, "A law" is pinned' in out)
+g, named = build()
+n, out = run(g)
 # Patrick, 12 Nov 2026: some people hold Member who should not. Nothing gives
 # Member but a hand yet (#5841), so the audit names who holds the two gate
 # roles; only somebody holding the bot's token, or the session Box-Run.ps1
@@ -482,6 +501,24 @@ yes('the audit prints each post of a read forum in full, with author and edit ti
 yes('and leaves the forums the plan does not mark read alone',
     not [w for w in got if 'tales' in w] and any(w.endswith('Old laws"  12  https://discord.com/channels/1/12') for w in got))
 yes('the plan marks #lawspeakers-saga read', 'lawspeakers-saga' in B.read_forums())
+
+
+class Deep(object):
+    # A forum with 150 archived posts, newest first, which discord.py stops
+    # at 100 of unless it is asked for more (#10867).
+    name, position, threads = 'lawspeakers-log', 3, []
+
+    def archived_threads(self, limit=100, **kw):
+        posts = [Post('Post %d' % i, 100 + i, [Said(300 + i, 'Patrick', 'Text %d.' % i)]) for i in range(150)]
+        return Hist(posts if limit is None else posts[:limit])
+
+
+deep = types.SimpleNamespace(forums=[Deep()], text_channels=[])
+got = asyncio.run(B.picture_places(deep))
+yes('the audit lists all 150 archived posts of a forum with pictures and links, not the newest 100 (got %d)' % len(got),
+    len(got) == 150 and got[-1].startswith('#lawspeakers-log > "Post 149"  249'))
+got = [w for w in asyncio.run(B.post_texts(deep, {'lawspeakers-log'})) if w.startswith('#lawspeakers-log > ')]
+yes('and prints all 150 of a read forum in full (got %d)' % len(got), len(got) == 150)
 
 yes('nothing in any run asked Discord for anything', WRITES == [])
 

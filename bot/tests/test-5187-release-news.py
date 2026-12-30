@@ -28,8 +28,8 @@ It holds:
     rule, through pwsh's Add-Type, so "release note:" in any case counts as
     the check reads it, and nothing in bot/ reads the line itself (#6004);
     the bot is sent NoteRules.cs with its code;
-  - a post that fails is tried again next pass and the releases after it in
-    that channel wait; the other channel goes on;
+  - a post that fails and those behind it survive a newer deployment and
+    a bot restart, in order; the other channel goes on (#11070);
   - the record is saved after each one and keeps the newest 200 a channel;
   - the loop is started with the others, and the channel ids are by id;
   - a Release whose notes are edited after its news went out has its post
@@ -47,11 +47,13 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
 import asyncio
+import datetime
 import json
 import re
 import shutil
 import tempfile
 import time
+import zoneinfo
 
 os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
 os.environ.pop('GITHUB_TOKEN', None)
@@ -60,6 +62,7 @@ os.environ['GITHUB_TOKEN_FILE'] = ''
 import harness_bot  # noqa: E402
 
 bot = harness_bot.whole()
+ZONES = 'America/Denver' in zoneinfo.available_timezones()   # Windows has none
 FAIL = []
 NOW = 1_800_000_000
 
@@ -89,6 +92,7 @@ class World:
     def __init__(self):
         self.posts, self.saves = [], 0
         self.down = set()
+        self.saved = '{}'
 
     async def send(self, channel, parts):
         if channel in self.down:
@@ -98,6 +102,10 @@ class World:
 
     def save(self, state):
         self.saves += 1
+        self.saved = json.dumps(state, sort_keys=True)
+
+    def restart(self):
+        return json.loads(self.saved)
 
 
 def run(state, w, docs, now=NOW):
@@ -126,7 +134,8 @@ done = run(state, w, [doc('dev', 'build-1', at=NOW - 30), doc('site', 'build-1',
                       doc('discord', 'build-1', at=NOW - 10)])
 yes('a release that reached dev, the site and the bot is one post, in #staff-news',
     done == [('dev', 'build-1', 'post')] and len(w.posts) == 1 and w.posts[0][0] == 'dev')
-yes('it is written down with its message', state['said']['dev']['build-1']['message'] == 501 and w.saves == 1)
+yes('the receipt is saved before sending and then replaced by its message',
+    w.saves == 2 and w.restart()['said']['dev']['build-1']['message'] == 501 and not w.restart().get('pending'))
 run(state, w, [doc('dev', 'build-1')])
 yes('and never posted again', len(w.posts) == 1)
 done = run(state, w, [doc('main', 'build-1')])
@@ -185,57 +194,97 @@ wide = bot.news_post_parts('dev', doc('dev', 'build-6', body='Head\n' + '\n'.joi
 yes('  counted as Discord counts them', len(wide['description'].encode('utf-16-le')) // 2 <= 4096 and 'full_notes' in wide)
 short = bot.news_post_parts('dev', doc('dev', 'build-6', body='Head\n- A line.'))
 yes('notes that fit carry no file', short['description'] == '- A line.' and 'full_notes' not in short)
-p = bot.main_server_parts(('A site change', ['- line %d of the notes' % i for i in range(400)]), ['site'])
+p = bot.day_parts('A site change\n' + long, ['site'], NOW)
 yes('a long Main Server change carries its whole note too', '- line 399 of the notes' in p['full_notes']
     and len(p['description']) <= 4004 and p['file_name'] == 'main-server-notes.txt')
 
-# A Main promotion can skip several releases issued to Dev.
+# ---- a Main update (#10489) -------------------------------------------------
+# Main takes many builds at once, and its post is made from the one note of
+# the update, main-news-1.3.<n>, never from the newest build's.
 promoted = doc('main', 'build-1.3.171', body='Current work\n- The latest change.')
-history = {'previous': 'build-1.3.150', 'kind': 'forward', 'releases': [
-    {'tag_name': 'build-1.3.160', 'body': 'Earlier work\n- An earlier change.'},
-    {'tag_name': 'build-1.3.171', 'body': promoted['body']},
-]}
+NOTE = {'tag_name': 'main-news-1.3.171', 'name': 'Main build-1.3.171 after build-1.3.150', 'body': '\n'.join(
+    ['Dungeons, launcher and magic', '### Dungeons'] + ['- Dungeon change %d.' % n for n in range(4)]
+    + ['### Magic', '- A magic change.', '### Launcher', '- Launcher change one.', '- Launcher change two.',
+       '- ![The panel](https://thornswood.net/news-panel.png)',
+       '### Staff only', '- Staff can move a chest.'])}
 
 
-async def have_history(_channel, _doc):
-    return history
+async def have_note(_channel, _doc):
+    return NOTE
 
 
-async def missing_history(_channel, _doc):
+async def missing(_channel, _doc):
     return None
 
 
 state, w = {}, World()
-done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, ranges=missing_history))
-yes('Main waits for verified release notes before recording a news receipt', not done and not w.posts and w.saves == 0)
-done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, ranges=have_history))
-all_notes = w.posts[0][1]['description'] + w.posts[0][1].get('full_notes', '')
-yes('one Main post covers all builds since the previous Main promotion',
-    len(w.posts) == 1 and done == [('main', promoted['tag'], 'post')]
-    and '1.3.150' in all_notes and 'An earlier change.' in all_notes and 'The latest change.' in all_notes)
+done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, ranges=missing))
+yes('Main waits for its update\'s note without marking the post sent',
+    not done and not w.posts and w.saves == 1 and not w.restart().get('said', {}).get('main'))
+done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, ranges=have_note))
+p = w.posts[-1][1]
+yes('Main\'s post is titled by its areas and counts each one, pictures left out of the count',
+    done == [('main', promoted['tag'], 'post')] and p['title'] == 'Dungeons, launcher and magic'
+    and p['description'] == ('7 changes since the last Main update. Open the attached file for all of them.\n\n'
+                             '**Dungeons** 4\n**Magic** 1\n**Launcher** 2'))
+yes('  and the file has every one of them, under the same headings',
+    p['full_notes'] == ('Dungeons, launcher and magic\n7 changes since the last Main update.\n\nDungeons\n'
+                        + '\n'.join('- Dungeon change %d.' % n for n in range(4))
+                        + '\n\nMagic\n- A magic change.\n\nLauncher\n- Launcher change one.\n- Launcher change two.\n'
+                          'Screenshot, The panel: https://thornswood.net/news-panel.png')
+    and p['file_name'] == 'main-1.3.171-notes.txt' and [i['alt'] for i in p['images']] == ['The panel'])
+yes('what only staff have goes to #staff-news as a post of its own, and nowhere else',
+    [c for c, _p in w.posts] == ['dev', 'main'] and w.posts[0][1]['title'] == 'Staff changes now on Main'
+    and w.posts[0][1]['description'] == '- Staff can move a chest.' and w.posts[0][1]['footer'] == 'Main Server \u00b7 build 1.3.171'
+    and 'chest' not in p['description'] + p['full_notes'])
+yes('  the record says which note the post shows', state['said']['main']['build-1.3.171']['source'] == 'main-news-1.3.171'
+    and state['said']['main']['build-1.3.171']['notes'] == bot.notes_said(NOTE['name'], NOTE['body']))
+state, w = {}, World()
+w.down.add('main')
+asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, ranges=have_note))
+w.down.clear()
+done = asyncio.run(bot.news_once(w.restart(), [], w.send, w.save, now=NOW, ranges=have_note))
+yes('  a restart without the Main receipt sends only the waiting public post',
+    done == [('main', promoted['tag'], 'post')] and [c for c, _p in w.posts] == ['dev', 'main']
+    and w.restart()['said']['main-staff'][promoted['tag']]['message'] == 501)
+few = bot.main_news_parts(promoted, {'body': 'Magic and trade\n### Magic\n- One.\n- Two.\n### Trade\n- Three.'})
+yes('a Main update of a few changes says them in the post', 'full_notes' not in few
+    and few['description'] == '**Magic**\n- One.\n- Two.\n\n**Trade**\n- Three.')
+one = bot.main_news_parts(promoted, {'body': 'Doors open\n### Dungeons\n- Every door.'})
+yes('  and one change keeps its headline and needs no heading', one['title'] == 'Doors open' and one['description'] == '- Every door.')
+quiet_main = bot.main_news_parts(promoted, {'body': bot.NEWS_QUIET + '\n### Staff only\n- Staff can move a chest.'})
+yes('  one that only staff would notice is the quiet post', quiet_main['title'] == bot.NEWS_QUIET and quiet_main['description'] == '')
 
-
-large = {'previous': history['previous'], 'kind': 'forward', 'releases': [
-    {'tag_name': 'build-1.3.160', 'body': 'Earlier work\n' + '\n'.join(
+large = {'previous': 'build-1.3.150', 'kind': 'forward', 'releases': [
+    {'tag_name': 'build-1.3.160', 'body': 'Earlier work\n### Dungeons\n' + '\n'.join(
         '- Earlier change %d with a full description.' % n for n in range(150))},
-    {'tag_name': 'build-1.3.171', 'body': promoted['body']},
+    {'tag_name': 'build-1.3.171', 'body': 'Current work\n### Launcher\n- The latest change.'},
 ]}
-parts = bot.range_news_parts('main', promoted, large)
-yes('a long promotion has one short embed and complete notes in an attachment',
-    len(parts['description']) < 4096 and 'attached file' in parts['description']
-    and 'Earlier change 149' in parts['full_notes'] and 'The latest change.' in parts['full_notes'])
 
 # Dev is held to the same: 263 was refused, so 264's post carries both.
 dev_builds = {'previous': 'build-1.3.262', 'kind': 'forward', 'releases': [
-    {'tag_name': 'build-1.3.263', 'body': 'Pick a tier at the dungeon door\n- Ten dungeons offer it.'},
-    {'tag_name': 'build-1.3.264', 'body': 'Doors open\n- Every door.'}]}
+    {'tag_name': 'build-1.3.263', 'body': 'Pick a tier at the dungeon door\n### Dungeons\n- Ten dungeons offer it.\n### Dev only\n- The test door shuts.'},
+    {'tag_name': 'build-1.3.264', 'body': 'Doors open\n### World\n- Every door.\n### Dungeons\n- ten dungeons offer it.'}]}
+JOINED = shutil.which('pwsh') is not None
+
+
+def joined(history):
+    """A range as dev_history gives it, by the real rules where there is a pwsh to ask them."""
+    bodies = [r['body'] for r in history['releases']]
+    return dict(history, note=bot.join_builds(bodies) if JOINED else
+                '\n'.join(['Changes'] + [line for b in bodies for line in b.split('\n')[1:] if line.startswith('- ')]))
+
+
+def dev_parts(d, history):
+    return bot.news_post_parts('dev', dict(d, name='', body=history['note']), None, history['previous'])
+
 newest = doc('dev', 'build-1.3.264', body='Doors open\n- Every door.')
 asked_ranges = []
 
 
 async def dev_range(channel, d):
     asked_ranges.append((channel, d['tag']))
-    return dev_builds
+    return joined(dev_builds)
 
 
 async def dev_about(tag):
@@ -244,22 +293,32 @@ async def dev_about(tag):
 
 
 state, w = {}, World()
-done = asyncio.run(bot.news_once(state, [newest], w.send, w.save, now=NOW, ranges=missing_history))
-yes('dev waits for its verified builds too', not done and not w.posts and w.saves == 0)
-done = asyncio.run(bot.news_once(state, [newest], w.send, w.save, now=NOW, about=dev_about, ranges=dev_range))
-p = w.posts[0][1]
-yes('a dev post covers the build dev refused before it', asked_ranges == [('dev', 'build-1.3.264')]
-    and p['title'] == 'Dev update 1.3.264' and p['description'].startswith('Changes since Dev 1.3.262')
-    and 'Ten dungeons offer it.' in p['description'] and 'Every door.' in p['description'])
-yes('  and names what every one of them touched', p['footer'] == 'Dev server \u00b7 game server, launcher \u00b7 build 1.3.264')
-quiet = {'previous': 'build-1.3.262', 'kind': 'forward', 'releases': [
-    {'tag_name': 'build-1.3.263', 'body': 'Various bug fixes and improvements'}, dev_builds['releases'][1]]}
-p = bot.range_news_parts('dev', newest, quiet)
-yes('a dev build that is the only one with notes keeps its headline as the title',
-    p['title'] == 'Doors open' and p['description'] == '- Every door.')
-p = bot.range_news_parts('dev', newest, dict(large, releases=large['releases'][:1] + dev_builds['releases'][1:]))
-yes('a long dev range has its whole notes in a file, as main\'s does', 'attached file' in p['description']
-    and 'Earlier change 149' in p['full_notes'] and p['file_name'] == 'dev-1.3.264-notes.txt')
+done = asyncio.run(bot.news_once(state, [newest], w.send, w.save, now=NOW, ranges=missing))
+yes('dev waits for its verified builds too',
+    not done and not w.posts and w.saves == 1 and not w.restart().get('said', {}).get('dev'))
+if JOINED:
+    done = asyncio.run(bot.news_once(state, [newest], w.send, w.save, now=NOW, about=dev_about, ranges=dev_range))
+    p = w.posts[0][1]
+    yes('a dev post covers the build dev refused before it, each change once under its heading, Dev\'s own repairs too',
+        asked_ranges == [('dev', 'build-1.3.264')] and p['title'] == 'Dungeons and world'
+        and p['description'] == '**Dungeons**\n- Ten dungeons offer it.\n\n**World**\n- Every door.\n\n**Dev only**\n- The test door shuts.')
+    yes('  and names what every one of them touched, and since when',
+        p['footer'] == 'Dev server \u00b7 game server, launcher \u00b7 build 1.3.264, everything since 1.3.262')
+    quiet = joined({'previous': 'build-1.3.262', 'kind': 'forward', 'releases': [
+        {'tag_name': 'build-1.3.263', 'body': bot.NEWS_QUIET},
+        {'tag_name': 'build-1.3.264', 'body': 'Doors open\n### World\n- Every door.'}]})
+    p = dev_parts(newest, quiet)
+    yes('a dev build that is the only one with notes keeps its headline as the title',
+        p['title'] == 'Doors open' and p['description'] == '- Every door.')
+    p = dev_parts(newest, joined({'previous': 'build-1.3.262', 'kind': 'forward', 'releases': [
+        {'tag_name': 'build-1.3.263', 'body': bot.NEWS_QUIET}, {'tag_name': 'build-1.3.264', 'body': bot.NEWS_QUIET}]}))
+    yes('  and builds that were all quiet are the quiet post', p['title'] == bot.NEWS_QUIET and p['description'] == '')
+    p = dev_parts(newest, joined(large))
+    yes('a long dev range has its whole notes in a file', 'attached file' in p['description']
+        and 'Dungeons\n- Earlier change 0 ' in p['full_notes'] and 'Earlier change 149' in p['full_notes']
+        and 'The latest change.' in p['full_notes'] and p['file_name'] == 'dev-1.3.264-notes.txt')
+else:
+    print('SKIP  no pwsh here to join the builds\' notes with NoteRules.cs')
 
 
 # ---- what a Release carries, from GitHub (release_about) --------------------
@@ -303,8 +362,9 @@ yes('release_about reads the merges since the published build before it, not a d
 yes('  the build changes touched the game server, the launcher, voice and Discord',
     info['areas'] == ['game server', 'launcher', 'voice', 'Discord'])
 yes('  the change that touched only the bot, the site, docs and tests is a Main Server change, with its note',
-    info['live'] == [(5934, ('React to the rules to get in', ['- Reacting gives Member.']), ['site', 'Discord'],
-                      ['discord', 'site'])])
+    [one[:1] + one[2:] for one in info['live']] == [(5934, ['site', 'Discord'], ['discord', 'site'])]
+    and 'Release note: React to the rules' in info['live'][0][1]['body']
+    and 'bot/bot_rules_gate.py' in info['live'][0][1]['files'])
 if shutil.which('pwsh'):
     notes = bot.pr_release_notes([
         'release note: Lower case counts\n- As the check reads it.',
@@ -313,6 +373,24 @@ if shutil.which('pwsh'):
         'No line here.'])
     yes('the note is PrNote.Read\'s: any case, outside comments, none and no line are nothing (#6004)',
         notes == [('Lower case counts', ['- As the check reads it.']), ('Bold counts', []), None, None])
+
+    # #11069. Build 1.3.331 joined the following line from 1.3.328. Give
+    # the real child process a legacy output encoding even on UTF-8 runners.
+    # Check both similar strings exactly, plus text Latin-1 cannot represent.
+    heading = 'The website\u2019s page titles \U0001f4dc'
+    detail = '- Each page\'s title reads "Rules \u00b7 Thornswood", not "Rules \u00c2\u00b7 Thornswood".'
+    release = heading + '\n### Website\n' + detail
+    change = {'body': 'Release note: ' + heading + '\n' + detail, 'files': ['site/index.html']}
+    original_rules = bot._ASK_RULES
+    try:
+        bot._ASK_RULES = '[Console]::OutputEncoding = [Text.Encoding]::GetEncoding(28591)\n' + original_rules
+        yes('Dev keeps the exact text of a non-ASCII release when joining several builds',
+            bot.join_builds([release, bot.NEWS_QUIET]) == release)
+        yes('the pull request headline and detail survive the same output encoding',
+            bot.pr_release_notes([change['body']]) == [(heading, [detail])])
+        yes('the daily website post keeps every character', bot.join_day([change], False) == release)
+    finally:
+        bot._ASK_RULES = original_rules
 else:
     print('SKIP  no pwsh here to compile tools/ReleaseNotes/NoteRules.cs with')
 yes('  and with no bodies the rules are not asked', bot.pr_release_notes([]) == [])
@@ -340,10 +418,6 @@ ms = json.loads(_text(os.path.join(os.path.dirname(HERE), 'scripts', 'release', 
 yes('  the same paths Collect-ReleaseNotes.ps1 reads',
     sorted(ms['live']) == sorted(p for p, a in bot.AREAS if a in bot.LIVE_AREAS)
     and tuple(ms['neutral']) == bot.NEUTRAL)
-p = bot.main_server_parts(info['live'][0][1], info['live'][0][2], NOW)
-yes('a Main Server post is gold, titled by its headline, and labelled Main Server',
-    p['title'] == 'React to the rules to get in' and p['description'] == '- Reacting gives Member.'
-    and p['footer'] == 'Main Server \u00b7 site, Discord' and p['color'] == 13214795)
 
 
 def about_of(table):
@@ -352,44 +426,79 @@ def about_of(table):
     return about
 
 
-state, w = {}, World()
-# #5934 rides the site and the bot, so it is said once both have put it in.
+# ---- the day's post of website and Discord changes (#10489) -----------------
+# 15 Jan 2027, 1:00 AM in the mountains (NOW), and the evening after it.
+yes('Mountain time is what the time zone tables say, summer and winter, to the hour it changes',
+    bot.mountain_time(NOW).isoformat() == '2027-01-15T01:00:00' and all(
+        bot.mountain_time(t) == datetime.datetime.fromtimestamp(t, zoneinfo.ZoneInfo('America/Denver')).replace(tzinfo=None)
+        for t in range(1_798_761_600, 1_798_761_600 + 3 * 366 * 86400, 3600)) if ZONES else True)
+EVENING = NOW + 17 * 3600 + 60
+yes('the day\'s post goes from 6 PM, once a day', bot.day_due({}, EVENING - 120) is None
+    and bot.day_due({}, EVENING) == '2027-01-15' and bot.day_due({'live-day': {'2027-01-15': {}}}, EVENING + 3600) is None
+    and bot.day_due({'live-day': {'2027-01-15': {}}}, EVENING + 86400) == '2027-01-16')
+MANY = {'areas': ['game server'], 'live': [
+    (5934, {'body': BODY % ('React to the rules to get in', '- Reacting gives Member.'), 'files': ['bot/bot_rules_gate.py']},
+     ['Discord'], ['discord']),
+    (5935, {'body': BODY % ('The map shows every hold', '- Every hold has its name.\n- [Staff only] Staff see who claims it.'), 'files': ['site/public/map.js']},
+     ['site'], ['site'])]}
+asked_days = []
+
+
+async def day(changes, staff):
+    asked_days.append(staff)
+    if JOINED:
+        return bot.join_day(changes, staff)
+    return 'Staff\n- Staff see who claims it.' if staff else 'Website and discord\n- Reacting gives Member.\n- Every hold has its name.'
+
+
+def at_evening(state, w, docs, info, now=EVENING):
+    return asyncio.run(bot.news_once(state, docs, w.send, w.save, now=now, about=about_of({'build-1.3.50': info}), day=day))
+
+
 BOTH = [doc('discord', 'build-1.3.50', at=NOW - 30), doc('site', 'build-1.3.50', at=NOW - 20)]
-done = asyncio.run(bot.news_once(state, [doc('dev', 'build-1.3.50', body='Voice\n- A line.', at=NOW - 30)] + BOTH,
-                                 w.send, w.save, now=NOW, about=about_of({'build-1.3.50': info})))
-yes('a pass posts the dev release with its areas, and its Main Server change in #news',
-    [c for c, _p in w.posts] == ['dev', 'main'] and 'game server' in w.posts[0][1]['footer']
-    and w.posts[1][1]['footer'].startswith('Main Server') and ('main-server', '#5934', 'post') in done)
-asyncio.run(bot.news_once(state, [doc('site', 'build-1.3.50', at=NOW - 20)], w.send, w.save, now=NOW,
-                          about=about_of({'build-1.3.50': info})))
-yes('  and posts neither again', len(w.posts) == 2)
 state, w = {}, World()
-asyncio.run(bot.news_once(state, [doc('site', 'build-1.3.50', at=NOW - 20)], w.send, w.save, now=NOW,
-                          about=about_of({'build-1.3.50': info})))
-yes('a change of the site and the bot is not said while only the site has it', w.posts == [])
-asyncio.run(bot.news_once(state, BOTH, w.send, w.save, now=NOW, about=about_of({'build-1.3.50': info})))
-yes('  and is once the bot has it too, though dev never took the release', [c for c, _p in w.posts] == ['main'])
-state, w = {}, World()
+at_evening(state, w, [doc('dev', 'build-1.3.50', body='Voice\n- A line.', at=NOW - 30)] + BOTH, MANY, now=NOW)
+yes('the dev release is posted at once with its areas, and the website and Discord changes wait for the evening',
+    [c for c, _p in w.posts] == ['dev'] and 'game server' in w.posts[0][1]['footer'] and asked_days == []
+    and 'build-1.3.50' in state['said']['live-wait'])
+w.posts.clear()
 w.down.add('main')
-ALL = [doc('dev', 'build-1.3.50', at=NOW - 30)] + BOTH
-asyncio.run(bot.news_once(state, ALL, w.send, w.save, now=NOW,
-                          about=about_of({'build-1.3.50': info})))
-yes('a Main Server post that fails is tried again next pass',
-    'build-1.3.50' not in state['said'].get('live', {}))
+at_evening(state, w, BOTH, MANY)
+yes('a day\'s post that fails is tried again next pass, without telling staff twice',
+    [c for c, _p in w.posts] == ['dev'] and 'build-1.3.50' not in state['said'].get('live', {}))
 w.down.clear()
-asyncio.run(bot.news_once(state, ALL, w.send, w.save, now=NOW,
-                          about=about_of({'build-1.3.50': info})))
-yes('  and goes when it can', [c for c, _p in w.posts] == ['dev', 'main'] and 'build-1.3.50' in state['said']['live'])
+done = at_evening(state, w, BOTH, MANY)
+yes('in the evening they are one post in #updates, labelled Main Server',
+    [c for c, _p in w.posts] == ['dev', 'main'] and done == [('main-server', '#5934', 'post'), ('main-server', '#5935', 'post')]
+    and w.posts[1][1]['footer'] == 'Main Server \u00b7 site, Discord' and w.posts[1][1]['color'] == 13214795
+    and 'build-1.3.50' in state['said']['live'] and 'build-1.3.50' not in state['said']['live-wait'])
+if JOINED:
+    yes('  titled by its areas, each change under its heading, and what only staff see only in #staff-news',
+        w.posts[1][1]['title'] == 'Website and Discord'
+        and w.posts[1][1]['description'] == '**Website**\n- Every hold has its name.\n\n**Discord**\n- Reacting gives Member.'
+        and w.posts[0][1]['title'] == 'The map shows every hold' and w.posts[0][1]['description'] == '**Staff only**\n- Staff see who claims it.')
+at_evening(state, w, BOTH, MANY, now=EVENING + 600)
+yes('  and none of it is said again', len(w.posts) == 2)
+LATE = {'areas': [], 'live': [(5936, {'body': BODY % ('A later change', '- Late.'), 'files': ['bot/x.py']}, ['Discord'], ['discord'])]}
+late = [doc('discord', 'build-1.3.51', at=EVENING + 60)]
+for when in (EVENING + 120, EVENING + 80000, EVENING + 86400):
+    asyncio.run(bot.news_once(state, late, w.send, w.save, now=when, about=about_of({'build-1.3.51': LATE}), day=day))
+    if when == EVENING + 80000:
+        yes('a change that goes live after the day\'s post waits for the next evening', len(w.posts) == 2)
+yes('  and is told then', len(w.posts) == 3 and '5936' in state['said']['live-pr'])
+asyncio.run(bot.news_once(state, late, w.send, w.save, now=EVENING + 2 * 86400, about=about_of({}), day=day))
+yes('a day with none has no post', len(w.posts) == 3)
 state, w = {}, World()
-asyncio.run(bot.news_once(state, [doc('dev', 'build-1.3.50', at=NOW - 30)], w.send, w.save, now=NOW,
-                          about=about_of({})))
+at_evening(state, w, [doc('site', 'build-1.3.50', at=EVENING - 20)], {'areas': [], 'live': [(5937, MANY['live'][0][1], ['site', 'Discord'], ['discord', 'site'])]})
+yes('a change of the site and the bot is not said while only the site has it', w.posts == [])
+state, w = {}, World()
+at_evening(state, w, [doc('dev', 'build-1.3.50', at=NOW - 30)], None, now=NOW)
 yes('when GitHub cannot say, the dev post goes with no areas and the Main Server changes wait',
     [c for c, _p in w.posts] == ['dev'] and w.posts[0][1]['footer'] == 'Dev server \u00b7 build 1.3.50'
     and 'build-1.3.50' not in state['said'].get('live', {}))
 state, w = {}, World()
-asyncio.run(bot.news_once(state, [doc('dev', 'build-1.3.50', at=NOW - 25 * 3600)], w.send, w.save, now=NOW,
-                          about=about_of({'build-1.3.50': info})))
-yes('a day-old release posts no Main Server change', not w.posts
+at_evening(state, w, [doc('dev', 'build-1.3.50', at=NOW - 25 * 3600)], MANY)
+yes('a day-old release first seen now posts no Main Server change', not w.posts
     and state['said']['live']['build-1.3.50']['how'] == 'old')
 
 # ---- a post that fails -----------------------------------------------------
@@ -400,8 +509,124 @@ done = run(state, w, [doc('dev', 'build-7', at=NOW - 30), doc('dev', 'build-8', 
 yes('a failed post waits with the ones after it, and the other channel goes on',
     done == [('main', 'build-6', 'post')] and 'build-7' not in state['said'].get('dev', {}))
 w.down.clear()
-done = run(state, w, [doc('dev', 'build-7', at=NOW - 30), doc('dev', 'build-8', at=NOW - 20)])
-yes('next pass they go, in order', done == [('dev', 'build-7', 'post'), ('dev', 'build-8', 'post')])
+done = run(w.restart(), w, [doc('dev', 'build-9', at=NOW - 10)])
+yes('after a restart and a replacement they go in order, without repeating Main',
+    done == [('dev', 'build-7', 'post'), ('dev', 'build-8', 'post'), ('dev', 'build-9', 'post')]
+    and [c for c, _p in w.posts] == ['main', 'dev', 'dev', 'dev'])
+
+# ---- the agent leaves just the latest receipt per environment (#11070) -----
+w = World()
+earlier = dict(doc('dev', 'build-1.3.331', at=NOW - 120), commit='a' * 40, extra='not for the record')
+later = doc('dev', 'build-1.3.334')
+for current in (earlier, later, later):
+    asyncio.run(bot.news_once(w.restart(), [current, doc('site', 'site-only'), doc('discord', 'bot-only')],
+                              w.send, w.save, now=NOW, ranges=missing))
+yes('a blocked range keeps both server receipts and a repeated pass writes nothing',
+    not w.posts and w.saves == 2 and all(s not in w.saved for s in ('site-only', 'bot-only', 'not for the record')))
+retried = []
+
+
+async def recovered(channel, receipt):
+    retried.append((channel, receipt['tag'], receipt['commit'], receipt['deployedUtc']))
+    return {'note': None}
+
+
+done = asyncio.run(bot.news_once(w.restart(), [later], w.send, w.save, now=NOW, ranges=recovered))
+yes('the missing range is prepared with its own deployment before the next range, each once',
+    retried == [('dev', d['tag'], d['commit'], d['deployedUtc']) for d in (earlier, later)]
+    and done == [('dev', d['tag'], 'post') for d in (earlier, later)] and not w.restart().get('pending')
+    and not run(w.restart(), w, [earlier, later]) and len(w.posts) == 2)
+
+
+async def interrupted(_channel, _receipt):
+    raise RuntimeError('preparing a range was interrupted')
+
+
+w = World()
+try:
+    asyncio.run(bot.news_once({}, [earlier, later], w.send, w.save, now=NOW, ranges=interrupted))
+except RuntimeError:
+    pass
+yes('the entire batch survives a stop while preparing the first release',
+    not w.posts and run(w.restart(), w, []) == [('dev', d['tag'], 'post') for d in (earlier, later)])
+
+
+# The same release can supply a Dev update and a change for the day's
+# website and Discord post. Restart after committing the Dev post too.
+w = World()
+try:
+    asyncio.run(bot.news_once({}, [earlier], w.send, w.save, now=NOW, ranges=interrupted))
+except RuntimeError:
+    pass
+
+
+def stop_after_dev(state):
+    w.save(state)
+    if earlier['tag'] in state.get('said', {}).get('dev', {}):
+        raise RuntimeError('the Dev post was saved')
+
+
+lookup = about_of({earlier['tag']: MANY, later['tag']: {'areas': [], 'live': []}})
+try:
+    asyncio.run(bot.news_once(w.restart(), [later], w.send, stop_after_dev, now=NOW, about=lookup, day=day))
+except RuntimeError as ex:
+    if str(ex) != 'the Dev post was saved':
+        raise
+yes('saving the recovered Dev post also keeps its pending website and Discord lookup',
+    earlier['tag'] in w.restart()['said'].get('live-wait', {}) and len(w.posts) == 1)
+asyncio.run(bot.news_once(w.restart(), [later], w.send, w.save, now=EVENING, about=lookup, day=day))
+yes('a recovered Dev post alone never proves an app is live',
+    not w.restart()['said'].get('live-pr') and [c for c, _ in w.posts] == ['dev', 'dev'])
+apps = [doc(env, later['tag'], at=EVENING - 10) for env in ('site', 'discord')]
+for _ in range(2):
+    asyncio.run(bot.news_once(w.restart(), apps, w.send, w.save, now=EVENING, about=lookup, day=day))
+yes('after both apps deploy, the earlier changes go out once with one staff copy',
+    set(w.restart()['said']['live-pr']) == {'5934', '5935'}
+    and [c for c, _ in w.posts] == ['dev', 'dev', 'dev', 'main'])
+
+
+def cannot_save(_state):
+    raise OSError('record not writable')
+
+
+state, w = {'said': {'dev': {earlier['tag']: {'at': NOW, 'how': 'before'}}}}, World()
+try:
+    asyncio.run(bot.news_once(state, [earlier, later], w.send, cannot_save, now=NOW))
+except OSError:
+    pass
+yes('a failed first save sends nothing and an older record without a revision is still honoured',
+    not w.posts and not state.get('pending') and run(state, w, [earlier, later]) == [('dev', later['tag'], 'post')]
+    and w.saves == 2 and w.restart()['said']['dev'][earlier['tag']]['how'] == 'before')
+
+w = World()
+w.down.add('dev')
+run({}, w, [doc('dev', 'expired', at=NOW - 61), doc('dev', 'boundary', at=NOW - 60)])
+w.down.clear()
+done = run(w.restart(), w, [], now=NOW + bot.NEWS_MAX_AGE - 60)
+yes('a restart keeps the age of each original deployment, including the exact day boundary',
+    done == [('dev', 'expired', 'old'), ('dev', 'boundary', 'post')] and len(w.posts) == 1)
+
+w = World()
+w.down.add('dev')
+full = [doc('dev', 'waiting-%d' % i, at=NOW - bot.NEWS_KEEP + i) for i in range(bot.NEWS_KEEP)]
+run({}, w, full)
+run(w.restart(), w, [doc('dev', 'newer', at=NOW), doc('main', 'unrelated')])
+yes('a full queue keeps the oldest failed release and its followers, without blocking Main',
+    [d['tag'] for d in w.restart().get('pending', [])] == [d['tag'] for d in full]
+    and [c for c, _p in w.posts] == ['main'])
+
+for broken in ({'pending': None}, {'pending': {}}, {'pending': [None]}, {'pending': [doc('site', 'other')]},
+               {'pending': [dict(earlier, deployedUtc='bad')]}, {'said': {'main-staff': []}},
+               {'said': {'main-staff': {earlier['tag']: {}}}},
+               {'said': {'live-wait': {earlier['tag']: {'at': NOW, 'told': None}}}}):
+    w = World()
+    before = json.dumps(broken)
+    try:
+        run(broken, w, [later])
+    except ValueError:
+        pass
+    yes('an unreadable news record is never overwritten or used to post',
+        not w.posts and not w.saves and json.dumps(broken) == before)
 
 # ---- the record keeps the newest -------------------------------------------
 state, w = {'said': {'dev': dict(('old-%d' % i, {'at': i}) for i in range(bot.NEWS_KEEP))}}, World()
@@ -428,7 +653,7 @@ for index, case in enumerate(picture_cases):
 line = picture_cases[0]['line']
 parts = bot.news_post_parts('dev', {'tag': 'build-1.3.99', 'body': 'A clearer character panel\n- Keep the text\n- ' + line})
 yes('release post extracts the screenshot without losing text', parts['images'] == [picture_cases[0]['image']] and parts['description'] == '- Keep the text')
-parts = bot.main_server_parts(('A clearer character panel', ['- Keep the text', '- ' + line]), ['Discord'])
+parts = bot.day_parts('A clearer character panel\n- Keep the text\n- ' + line, ['Discord'], NOW)
 yes('live change post also extracts its screenshot', parts['images'] == [picture_cases[0]['image']] and parts['description'] == '- Keep the text')
 parts = bot.news_post_parts('dev', {'tag': 'build-1.3.99', 'body': 'A clearer character panel\n' + line})
 yes('a bare image line stays literal without becoming a screenshot', parts['images'] == [] and parts['description'].startswith('`!['))
@@ -465,11 +690,17 @@ try:
     covered = {'previous': 'build-1.3.262', 'kind': 'forward', 'releases': [
         {'tag_name': 'build-1.3.263', 'body': '\n'.join(['Offices and courts', '- Pages of their own.'] + said[2:])},
         {'tag_name': 'build-1.3.264', 'body': '\n'.join(['Doors open', '- Every door.'] + said[:2] + ['- A second note'] + said[:1])}]}
-    many = bot.range_news_parts('dev', newest, covered)
-    yes('a post over several builds has all their pictures, the newest build first, each once', many['images'] == ten)
+    # The builds' notes as one, as NoteRules.cs joins them: each line once.
+    def over(history):
+        lines = list(dict.fromkeys(l for r in history['releases'] for l in r['body'].split('\n')[1:]))
+        return bot.news_post_parts('dev', dict(newest, name='', body='\n'.join(['Many changes'] + lines)), None, history['previous'])
+    many = over(covered)
+    ten = many_shots[2:] + many_shots[:1]
+    last = many_shots[1]
+    yes('a post over several builds has all their pictures, each once', many['images'] == ten)
     yes('  one past the ten Discord takes is a line with its caption and address',
-        many['description'].count('Screenshot, ') == 1 and many['description'].endswith('Screenshot, `Shot 10`: ' + last['url']))
-    long_many = bot.range_news_parts('dev', newest, dict(covered, releases=[
+        many['description'].count('Screenshot, ') == 1 and many['description'].endswith('Screenshot, `Shot 1`: ' + last['url']))
+    long_many = over(dict(covered, releases=[
         dict(covered['releases'][0], body=covered['releases'][0]['body'] + '\n' + long), covered['releases'][1]]))
     yes('  and the notes file names every one', all('Screenshot, %s: %s' % (i['alt'], i['url']) in long_many['full_notes'] for i in many_shots)
         and long_many['images'] == ten)
@@ -481,7 +712,7 @@ try:
         [e['image']['url'] for e in sent] == [i['url'] for i in ten] and len(sent) == 10
         and [blocks.count(u) for u in dict.fromkeys(blocks)] == [4, 4, 2]
         and not any('title' in e or 'description' in e for e in sent[1:]))
-    yes('  and the first says what each one shows', [f['value'].split('\n')[0] for f in sent[0]['fields']] == ['`Shot %d`' % i for i in range(10)])
+    yes('  and the first says what each one shows', [f['value'].split('\n')[0] for f in sent[0]['fields']] == ['`%s`' % i['alt'] for i in ten])
     widest = [{'url': 'https://thornswood.net/news-' + 'a' * 119 + str(i) + '.webp', 'alt': 'w' * 160} for i in range(10)]
     for count in (4, 10):
         full = dict(many, title='t' * 250, description='d' * bot._news_room(widest[:count]), images=widest[:count])
@@ -489,7 +720,7 @@ try:
     wide = ['- [%s](%s)' % (i['alt'], i['url']) for i in widest]
     for body in (['Doors open', '- Every door.'] + wide + ['- ' + 'n' * 100] * 25, ['Doors open', '- Every door.'] + wide):
         for made in (bot.news_post_parts('dev', dict(newest, body='\n'.join(body))),
-                     bot.range_news_parts('dev', newest, dict(covered, releases=[covered['releases'][0], dict(covered['releases'][1], body='\n'.join(body))]))):
+                     over(dict(covered, releases=[covered['releases'][0], dict(covered['releases'][1], body='\n'.join(body))]))):
             yes('  and so are real notes with ten long captions', sum(len(e) for e in bot._news_embeds(made)) <= 6000 and len(made['images']) == 10)
     ch.sent = None
     async def only_first(image):
@@ -500,7 +731,7 @@ try:
         return False
     bot._news_picture_ready = picture_missing
     yes('Discord waits rather than posting a missing screenshot', asyncio.run(bot._news_send('dev', parts, set())) is None and ch.sent is None)
-    large_parts = bot.range_news_parts('main', promoted, large)
+    large_parts = bot.main_news_parts(promoted, large['releases'][0])
     asyncio.run(bot._news_send('main', large_parts, set()))
     yes('Discord sends the long notes in the same message as the Main embed',
         ch.attachment == large_parts['full_notes']
@@ -629,8 +860,9 @@ yes('a post records the hash of the notes it shows',
     rec.get('notes') == bot.notes_said('build-1.3.132', 'The character screen responds sooner\n- Two seconds sooner.'))
 state['said']['dev']['build-1.3.100'] = {'at': NOW - 8 * 86400, 'how': 'post', 'message': 9}
 state['said']['dev']['build-1.3.101'] = {'at': NOW - 3600, 'how': 'old'}
-state['said'].setdefault('main', {})['build-1.3.130'] = {'at': NOW - 2 * 86400, 'how': 'post', 'message': 7}
-yes('the posts checked are those with a message from the last seven days, newest first',
+state['said'].setdefault('main', {})['build-1.3.130'] = {'at': NOW - 2 * 86400, 'how': 'post', 'message': 7, 'source': 'main-news-1.3.130'}
+state['said']['main']['build-1.3.129'] = {'at': NOW - 3600, 'how': 'post', 'message': 8, 'commit': '0' * 40}
+yes('the posts checked are those with a message from the last seven days, newest first, and no Main post from before its note',
     [(c, t) for c, t, _r in bot.news_to_check(state, NOW)] == [('dev', 'build-1.3.132'), ('main', 'build-1.3.130')])
 
 asked = []
@@ -687,7 +919,7 @@ yes('  one that was is written down with the notes it shows now, and saved',
 b = Bring('edited')
 yes('  and not asked again', edits(state, fixed, b) == ([], []) and b.seen == [])
 b = Bring('shown')
-done, _ = edits(state, {'build-1.3.130': {'name': '', 'body': 'x'}}, b)
+done, _ = edits(state, {'main-news-1.3.130': {'name': '', 'body': 'x'}}, b)
 yes('a post with no record of its notes is compared once, and written down',
     len(b.seen) == 1 and done == [('main', 'build-1.3.130', 'shown')] and state['said']['main']['build-1.3.130']['notes'])
 # The post of 23 December 2026 was made while its picture lines were read as links.
@@ -696,16 +928,16 @@ LINKED = 'See the new menus\r\n- Four pages.\r\n- [The notice board](https://tho
 raw = hashlib.sha256(('build-1.3.130\u0000' + LINKED).encode('utf-8')).hexdigest()[:32]
 state['said']['main']['build-1.3.130']['notes'] = raw
 b = Bring('edited')
-done, _ = edits(state, {'build-1.3.130': {'name': 'build-1.3.130', 'body': LINKED}}, b)
+done, _ = edits(state, {'main-news-1.3.130': {'name': 'build-1.3.130', 'body': LINKED}}, b)
 yes('a post made while a picture was read as a link is brought to show it, once',
     done == [('main', 'build-1.3.130', 'edited')] and [i['url'] for i in b.seen[0][2]['images']] == ['https://thornswood.net/news-board.webp']
-    and 'news-board' not in b.seen[0][2]['description'] and edits(state, {'build-1.3.130': {'name': 'build-1.3.130', 'body': LINKED}}, b)[0] == [])
+    and 'news-board' not in b.seen[0][2]['description'] and edits(state, {'main-news-1.3.130': {'name': 'build-1.3.130', 'body': LINKED}}, b)[0] == [])
 # build-1.3.284's post, of the same day, drew four of its five pictures.
 FIVE = 'See the new menus\n- Five pages.\n' + '\n'.join('- [Page %d](https://thornswood.net/news-page-%d.webp)' % (n, n) for n in range(5))
 full = FIVE.replace('- [Page', '- ![Page')
 state['said']['main']['build-1.3.130']['notes'] = hashlib.sha256(('build-1.3.130\u0000' + full).encode('utf-8')).hexdigest()[:32]
 b = Bring('edited')
-five_now = {'build-1.3.130': {'name': 'build-1.3.130', 'body': FIVE}}
+five_now = {'main-news-1.3.130': {'name': 'build-1.3.130', 'body': FIVE}}
 done, _ = edits(state, five_now, b)
 yes('a post made while only four pictures were drawn is brought to show its fifth, once',
     done == [('main', 'build-1.3.130', 'edited')] and len(b.seen[0][2]['images']) == 5 and edits(state, five_now, b)[0] == [])
@@ -718,22 +950,22 @@ yes('a Release GitHub did not list is left alone', edits(state, {}, b) == ([], [
 # A post made over several builds is made over them again.
 state, w = {}, World()
 asyncio.run(bot.news_once(state, [newest], w.send, w.save, now=NOW, ranges=dev_range))
-corrected = {'build-1.3.264': {'name': 'build-1.3.264', 'body': 'Doors open again\n- Every door.'}}
+corrected = {'build-1.3.264': {'name': 'build-1.3.264', 'body': 'Doors open again\n- Every door, and the gates.'}}
 b = Bring('edited')
-done = asyncio.run(bot.news_edits(state, corrected, b, lambda s: None, now=NOW, ranges=missing_history))
+done = asyncio.run(bot.news_edits(state, corrected, b, lambda s: None, now=NOW, ranges=missing))
 yes('an edit waits for its builds as the post did', done == [] and b.seen == [])
 seen_docs = []
 
 
 async def corrected_range(channel, d):
     seen_docs.append((channel, d['environment'], d['commit'], d['deployedUtc']))
-    return dict(dev_builds, releases=[dev_builds['releases'][0], {'tag_name': 'build-1.3.264', 'body': d['body']}])
+    return joined(dict(dev_builds, releases=[dev_builds['releases'][0], {'tag_name': 'build-1.3.264', 'body': d['body']}]))
 
 
 done = asyncio.run(bot.news_edits(state, corrected, b, lambda s: None, now=NOW, ranges=corrected_range))
 yes('an edited post still covers every build it was made over', done == [('dev', 'build-1.3.264', 'edited')]
     and seen_docs == [('dev', 'dev', newest['commit'], newest['deployedUtc'])]
-    and 'Ten dungeons offer it.' in b.seen[0][2]['description'] and 'Doors open again' in b.seen[0][2]['description'])
+    and 'Ten dungeons offer it.' in b.seen[0][2]['description'] and 'and the gates' in b.seen[0][2]['description'])
 
 # The Discord side: compare, then edit in place, footer and time kept.
 class Found:

@@ -67,27 +67,24 @@
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'select:' + what); } catch (e) { }
   }
 
-  /* The page is laid out for a 1920x1080 screen and scaled up from there. */
-  function scale() {
-    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-    if (!isFinite(s) || s < 1) s = 1;
-    return Math.min(s, 2.4);
-  }
-
   /*
-    Kept plain on purpose. No cursor rules, no transitions, no hover styles:
-    the first three cuts of this page died the moment the mouse moved over
-    them, with the browser still up according to the plugin, and hover is
-    the one thing a mouse move asks of a page. The lit slot is lit by a
-    click or a key and nothing else.
+    Kept plain on purpose: no transitions. The lit slot is lit by a click or a
+    key and nothing else. What the arrow is on lights up as in every menu
+    (thornswood-theme.js, TOUCH). The first three cuts of this page died as the
+    mouse moved over them, and hover styles were blamed without a measurement;
+    the notice board, the wheel and the chat have had them since. If it ever
+    happens again, "alive" below stops and the plugin says so in its log.
   */
+  // Change character reuses the page. Keep the choice above the last
+  // character's invitations, action bar and map date, but below the load
+  // screen. The gone rule releases it when play begins (#4615).
+  var G = window.thornswoodTheme.GREEN; // the colours, D'ren's
   var css = [
-    '#ts-select{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;',
-    'background:#0b0907;font:13px/1.5 "Segoe UI",Tahoma,sans-serif;color:#d9cfb4;user-select:none;pointer-events:auto}',
+    '#ts-select{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;',
+    'background:#0b0907;font:13px/1.5 ' + G.font + ';color:#d9cfb4;user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
     '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',
     '#ts-select.preview-live .bg,#ts-select.preview-live .shade{display:none}',
-    '#ts-select.preview-live .panel{width:min(860px,calc(49vw / var(--s,1)));transform-origin:right center}',
     '#ts-select *{box-sizing:border-box}',
     // the painting behind everything: the loop when it plays, the still under it.
     // Djinn, 1 October: shown at its own size and centred, no zoom or drift,
@@ -96,17 +93,28 @@
     '#ts-select .bg{position:absolute;inset:0;z-index:0;background:#0b0907 center/cover no-repeat}',
     '#ts-select .bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
     '#ts-select .shade{position:absolute;inset:0;z-index:0;',
-    'background:radial-gradient(ellipse at center,rgba(0,0,0,.40) 0%,rgba(0,0,0,.76) 100%)}',
-    // As it is drawn (18 Dec): one box, 860 wide, its parts 16 apart. --s is
-    // what fit() scales it by, so its height is always the window's.
-    '#ts-select .panel{position:relative;z-index:1;width:860px;max-height:calc(92vh / var(--s,1));display:flex;flex-direction:column;gap:16px;',
-    'transform-origin:center center;padding:26px 30px;',
-    'background:rgba(9,8,6,.96);border:2px solid rgba(198,170,109,.55);outline:1px solid rgba(198,170,109,.22);outline-offset:6px}',
-    '#ts-select .head{display:flex;align-items:flex-end;gap:12px}',
-    '#ts-select .eyebrow{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:#e9d19b}',
-    '#ts-select .title{font-family:Georgia,"Palatino Linotype",serif;font-size:38px;color:#f6e9c8;line-height:1.05}',
-    '#ts-select .count{margin-left:auto;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
-    '#ts-select .list{overflow:auto;display:flex;flex-direction:column;gap:10px}',
+    'background:radial-gradient(ellipse at center,rgba(0,0,0,0) 0%,rgba(0,0,0,.15) 100%)}',
+    // D'ren's picture, measured (25 Dec, #10377): every size here is a pixel
+    // of that picture on a screen 1080 high, where the box takes nine tenths of
+    // the height, and thornswood-scale.js takes it to any other screen. Its
+    // text is in the game's own two fonts, and its background is our painting.
+    // On a smaller window the whole box is scaled down, so nothing is laid out anew.
+    // The box ends in the middle of the vine (thornswood-thorns.js); the thin
+    // cream line runs on both sides of it, seven pixels out and in.
+    '#ts-select .panel{position:relative;z-index:1;width:1423px;max-height:988px;--over:46px;display:flex;flex-direction:column;',
+    'transform-origin:center center;padding:36px 36px 17px;font-size:22px;color:' + G.text + ';text-shadow:0 2px 4px rgba(0,0,0,.75),0 0 2px rgba(0,0,0,.6)}',
+    '#ts-select .panel::before,#ts-select .panel::after{content:"";position:absolute;pointer-events:none;border:1.5px solid ' + G.edge + ';box-shadow:0 0 0 1.5px rgba(8,14,9,.85),inset 0 0 0 1.5px rgba(8,14,9,.85)}',
+    '#ts-select .panel::before{inset:-7px;z-index:-1;border-radius:46px;background:linear-gradient(180deg,' + G.glass1 + ',' + G.glass2 + ')}',
+    '#ts-select .panel::after{inset:7px;border-radius:36px}',
+    // With the live character standing on the left, a narrower box in the right half.
+    '#ts-select.preview-live .panel{--room:.49;width:1100px;transform-origin:right center}',
+    '#ts-select .head{display:flex;align-items:flex-end;gap:20px;margin-bottom:18px}',
+    // Over the brightest of the painting's sky, so the words keep 4.5 to 1.
+    '#ts-select .head,#ts-select .line{text-shadow:0 2px 4px rgba(0,0,0,.8),0 0 9px rgba(0,0,0,.75),0 0 20px rgba(0,0,0,.6)}',
+    '#ts-select .eyebrow{font-size:22px;font-weight:600;line-height:22px;letter-spacing:.125em;text-transform:uppercase;color:' + G.dim + '}',
+    '#ts-select .title{font-family:' + G.head + ';font-size:64.5px;line-height:80px;-webkit-text-stroke:.8px ' + G.bright + ';color:' + G.bright + '}',
+    '#ts-select .count{margin-left:auto;padding-bottom:8px;font-size:22px;font-weight:600;letter-spacing:.17em;text-transform:uppercase;color:' + G.dim + '}',
+    '#ts-select .list{overflow:auto;display:flex;flex-direction:column;gap:18px}',
     /*
       Scrollbars, for this page and for the window it sits in. The browser's
       own is a white strip against a dark page, which reads as a fault rather
@@ -121,76 +129,76 @@
     '::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
     '::-webkit-scrollbar-corner{background:transparent}',
     // a slot
-    '#ts-select .slot{position:relative;flex:none;border:1px solid rgba(198,170,109,.25);background:rgba(0,0,0,.35);padding:16px 18px;',
-    'display:flex;flex-direction:column;gap:8px}',
-    '#ts-select .slot.at{border-color:#e9d19b;background:rgba(201,162,75,.1)}',
-    '#ts-select .slot.empty{border-style:dashed;align-items:center;justify-content:center;min-height:90px}',
-    '#ts-select .slotno{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
-    '#ts-select .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:rgba(198,170,109,.1);color:#d9cfb4;margin-left:6px;letter-spacing:normal;text-transform:none}',
-    '#ts-select .tag.blue{background:rgba(143,178,222,.14);color:#8fb2de}',
-    '#ts-select .tag.bad{background:rgba(233,162,122,.14);color:#e9a27a}',
-    '#ts-select .tag.ok{background:rgba(159,207,146,.14);color:#9fcf92}',
-    '#ts-select .name{font-family:Georgia,"Palatino Linotype",serif;font-size:28px;color:#f6e9c8;line-height:1.1;padding-right:230px}',
-    '#ts-select .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}',
-    '#ts-select .stat .k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
-    '#ts-select .stat .v{color:#d9cfb4}',
-    '#ts-select .stat .v.dim{color:rgba(217,207,180,.6)}',
-    '#ts-select .make{font-family:Georgia,"Palatino Linotype",serif;font-size:20px;color:#e9d19b}',
+    '#ts-select .slot{position:relative;flex:none;border:2.5px solid ' + G.line + ';border-radius:' + G.round + 'px;background:linear-gradient(180deg,' + G.panel + ',' + G.panel2 + ');padding:27px 29px 20px;',
+    'display:flex;flex-direction:column}',
+    '#ts-select .slot.at{background:linear-gradient(180deg,' + G.lit1 + ',' + G.lit2 + ')}',
+    '#ts-select .slot.empty{border-style:dashed;align-items:center;justify-content:center;min-height:160px;gap:12px}',
+    '#ts-select .slotno{display:flex;align-items:center;height:34px;font-size:22px;font-weight:600;letter-spacing:.115em;text-transform:uppercase;color:' + G.dim + '}',
+    '#ts-select .tag{display:inline-block;font-size:19.5px;font-weight:600;line-height:30px;padding:0 13px;border-radius:999px;border:2px solid ' + G.tagline + ';background:' + G.tag + ';color:' + G['tag-ink'] + ';margin-left:12px;letter-spacing:normal;text-transform:none;text-shadow:0 1px 2px rgba(0,0,0,.6)}',
+    '#ts-select .tag.blue{border-color:#54708f;background:#263e58;color:#d3e4f8}',
+    '#ts-select .tag.bad{border-color:#a5654c;background:#5c2a1c;color:#ffdccb}',
+    '#ts-select .tag.ok{border-color:#5f8f58;background:#234a26;color:#d6f2cc}',
+    '#ts-select .name{font-family:' + G.head + ';font-size:47.5px;line-height:60px;margin-top:10px;-webkit-text-stroke:.7px ' + G.bright + ';color:' + G.bright + ';padding-right:380px}',
+    '#ts-select .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:8px 0 3px}',
+    '#ts-select .stat .k{font-size:22px;line-height:31px;letter-spacing:.035em;text-transform:uppercase;color:' + G.dim + '}',
+    '#ts-select .stat .v{font-size:22.5px;font-weight:600;line-height:32.5px;letter-spacing:-.035em;color:' + G.bright + '}',
+    '#ts-select .stat .v.dim{color:' + G.dim + '}',
+    '#ts-select .make{font-family:' + G.head + ';font-size:33px;color:' + G.acc + '}',
     // the buttons on a slot, and the box that asks for the name
-    '#ts-select .acts{position:absolute;right:14px;top:14px;display:flex;gap:6px}',
-    '#ts-select .bin{width:34px;height:30px;display:grid;place-items:center;border:1px solid rgba(198,170,109,.25);border-radius:5px;color:rgba(217,207,180,.75)}',
-    '#ts-select .bin svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
+    '#ts-select .acts{position:absolute;right:22px;top:23px;display:flex;gap:11px}',
+    '#ts-select .bin{width:58px;height:54px;display:grid;place-items:center;border:2px solid ' + G.binline + ';border-radius:10px;background:' + G.bin + ';color:#fbf6e6}',
+    '#ts-select .bin svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}',
     '#ts-select .modal{display:none;position:fixed;inset:0;z-index:4;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}',
     '#ts-select .modal.on{display:flex}',
-    '#ts-select .sheet{width:min(520px,94vw);background:#15120d;border:1px solid rgba(198,170,109,.55);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}',
-    '#ts-select .q{font-family:Georgia,"Palatino Linotype",serif;font-size:19px;color:#f6e9c8}',
-    '#ts-select .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px}',
-    '#ts-select .kv span:nth-child(odd){color:rgba(217,207,180,.6)}',
-    '#ts-select .lbl{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
-    '#ts-select .forgetname{height:30px;border:1px solid rgba(198,170,109,.22);border-radius:5px;background:rgba(0,0,0,.35);color:#f6e9c8;padding:0 9px;font:inherit}',
+    '#ts-select .sheet{flex:none;width:860px;background:' + G.sheet + ';border:2.5px solid ' + G.line + ';border-radius:12px;padding:30px 33px;display:flex;flex-direction:column;gap:16px;font-size:21px}',
+    '#ts-select .q{font-family:' + G.head + ';font-size:32px;color:' + G.bright + '}',
+    '#ts-select .kv{display:grid;grid-template-columns:200px 1fr;gap:10px 20px}',
+    '#ts-select .kv span:nth-child(odd){color:#d8d2b8}',
+    '#ts-select .lbl{font-size:20px;letter-spacing:.07em;text-transform:uppercase;color:' + G.dim + '}',
+    '#ts-select .forgetname{height:52px;border:2px solid ' + G.binline + ';border-radius:9px;background:rgba(0,0,0,.4);color:' + G.bright + ';padding:0 15px;font:inherit}',
     '#ts-select .forgetname:focus,#ts-select .btn2:focus{outline:2px solid #e9d19b;outline-offset:1px}',
-    '#ts-select .err{min-height:18px;color:#e9a27a}',
-    '#ts-select .row{display:flex;gap:8px;justify-content:flex-end}',
-    '#ts-select .btn2{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 13px;border-radius:5px;border:1px solid rgba(198,170,109,.55);',
-    'background:rgba(198,170,109,.08);color:#f6e9c8;font:inherit;white-space:nowrap}',
-    '#ts-select .btn2.main{background:linear-gradient(180deg,#e9d19b,#b8944f);color:#1b1408;border-color:#b8944f;font-weight:600}',
-    '#ts-select .btn2.danger{color:#e9a27a;border-color:rgba(233,162,122,.5);background:transparent}',
+    '#ts-select .err{min-height:30px;color:#ffc09a}',
+    '#ts-select .row{display:flex;gap:13px;justify-content:flex-end}',
+    '#ts-select .btn2{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 21px;border-radius:' + G.round2 + 'px;border:2px solid ' + G.line + ';',
+    'background:' + G.btn + ';color:' + G['btn-ink'] + ';font:inherit;font-size:22.5px;font-weight:600;letter-spacing:-.012em;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.5)}',
+    '#ts-select .btn2.main{background:linear-gradient(180deg,' + G.main1 + ',' + G.main + ' 34%,' + G.main2 + ');color:' + G['main-ink'] + ';border-color:' + G.mainline + ';text-shadow:none}',
+    '#ts-select .btn2.danger{color:#ffc09a;border-color:#e9a27a}',
     '#ts-select .btn2[aria-disabled="true"]{opacity:.45}',
     // the foot
-    '#ts-select .foot{display:flex;align-items:center;gap:10px;border-top:1px solid rgba(198,170,109,.22);padding-top:12px}',
-    '#ts-select .status{flex:1;color:rgba(217,207,180,.6);min-height:1.5em}',
-    '#ts-select .status.good{color:#9fcf92}',
-    '#ts-select .status.bad{color:#e9a27a}',
+    '#ts-select .foot{display:flex;align-items:center;gap:16px;border-top:2px solid ' + G.line2 + ';padding-top:20px;margin-top:30px}',
+    '#ts-select .status{flex:1;color:#f3ebd0;min-height:1.5em}',
+    '#ts-select .status.good{color:#c4ecb8}',
+    '#ts-select .status.bad{color:#ffc09a}',
     // The world is full, over the slots, before anybody picks.
-    '#ts-select .capacity{display:none;align-items:center;gap:10px;border:1px solid rgba(233,162,122,.45);background:rgba(233,162,122,.08);padding:8px 12px;color:#e9a27a}',
-    '#ts-select .capacity .full{font-family:Georgia,"Palatino Linotype",serif;font-size:17px}',
-    '#ts-select .capacity .staffed{margin-left:auto;color:rgba(217,207,180,.6)}',
+    '#ts-select .capacity{display:none;align-items:center;gap:16px;border:2.5px solid #e9a27a;border-radius:' + G.round + 'px;background:rgba(62,30,16,.82);padding:11px 20px;margin-bottom:18px;color:#ffd0b2}',
+    '#ts-select .capacity .full{font-family:' + G.head + ';font-size:28px}',
+    '#ts-select .capacity .staffed{margin-left:auto;color:#f3ebd0}',
     // The line at the menu while the world is full (#481): the place, big, in
     // place of the slots, which cannot be played until it is their turn.
-    '#ts-select .line{display:none;text-align:center;padding:20px 10px;flex-direction:column;gap:12px;align-items:center}',
+    '#ts-select .line{display:none;text-align:center;padding:33px 16px;flex-direction:column;gap:20px;align-items:center}',
     '#ts-select.waiting .line{display:flex}',
     '#ts-select .line>:empty{display:none}',
     '#ts-select.waiting .list,#ts-select.waiting .capacity{display:none!important}',
-    '#ts-select .line .place{font-family:Georgia,"Palatino Linotype",serif;font-size:38px;color:#f6e9c8;line-height:1.15}',
-    '#ts-select .line .eta{font-size:17px;color:#e9d19b}',
-    '#ts-select .line .why,#ts-select .line .online{font-size:15px;color:rgba(217,207,180,.75)}',
-    '#ts-select .line .away{font-size:15px;color:#e9d19b}',
-    '#ts-select .line .bar{width:min(420px,100%);height:8px;background:rgba(127,127,127,.2);border-radius:9px;overflow:hidden}',
-    '#ts-select .line .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8944f,#e9d19b)}',
+    '#ts-select .line .place{font-family:' + G.head + ';font-size:62px;color:' + G.bright + ';line-height:1.15}',
+    '#ts-select .line .eta{font-size:28px;color:' + G.acc + '}',
+    '#ts-select .line .why,#ts-select .line .online{font-size:24px;color:' + G.dim + '}',
+    '#ts-select .line .away{font-size:24px;color:' + G.acc + '}',
+    '#ts-select .line .bar{width:min(690px,100%);height:13px;background:rgba(0,0,0,.45);border-radius:9px;overflow:hidden}',
+    '#ts-select .line .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e4bd6c,#fdf0bf)}',
     // Join now shows only when it is their turn (Patrick, 29 Sep: nothing to do while waiting,
     // only at their turn, and a minute to do it).
-    '#ts-select .line .btns{display:flex;gap:8px;justify-content:center}',
-    '#ts-select .line .turn{display:none;min-height:40px;font-size:16px;padding:0 28px}',
+    '#ts-select .line .btns{display:flex;gap:13px;justify-content:center}',
+    '#ts-select .line .turn{display:none;min-height:66px;font-size:26px;padding:0 46px}',
     '#ts-select.turn .line .turn{display:inline-flex}',
     '#ts-select.turn .panel{animation:tsTurn 1s ease-in-out 3}',
-    '@keyframes tsTurn{50%{box-shadow:0 0 0 3px #e9d19b}}',
+    '@keyframes tsTurn{50%{box-shadow:0 0 0 5px #e9d19b}}',
     // The server ended the last session (#1157): its sentence, over the slots, until a pick.
-    '#ts-select .ended{display:none;font-size:15px;color:#e9d19b}',
+    '#ts-select .ended{display:none;font-size:24px;margin-bottom:18px;color:' + G.acc + '}',
     // Show the sealed scroll next time: an inked tick box, quieter than Close the game.
     '#ts-select .backrow{display:flex}',
-    '#ts-select .backbox{display:inline-flex;align-items:center;gap:9px;color:rgba(217,207,180,.75)}',
-    '#ts-select .backbox input{-webkit-appearance:none;appearance:none;flex:none;width:15px;height:15px;margin:0;',
-    'border:1.5px solid rgba(198,170,109,.55);border-radius:1px 3px 1px 3px;background:rgba(0,0,0,.45)}',
+    '#ts-select .backbox{display:inline-flex;align-items:center;gap:14px;font-size:22.5px;font-weight:600;letter-spacing:-.032em;color:' + G.bright + '}',
+    '#ts-select .backbox input{-webkit-appearance:none;appearance:none;flex:none;width:28px;height:28px;margin:0;',
+    'border:2.5px solid ' + G.line + ';border-radius:5px;background:rgba(0,0,0,.45)}',
     '#ts-select .backbox input:checked{background:rgba(0,0,0,.45) url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 20 20\'><path d=\'M3.5 10.5 C5.5 11.5 7 13.5 8.2 16 C10.5 10.5 13.5 6 17.5 2.5\' fill=\'none\' stroke=\'%23e9d19b\' stroke-width=\'2.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/></svg>") center/140% no-repeat}',
     /*
       The scroll in front of the choice, Djinn, 24 September. The painting
@@ -199,8 +207,8 @@
       clicking Continue brings up the slots. Guarded keys do the same, see introKey.
       The stage below is 16:9 and covers the window the way the loop does
       (object-fit:cover), so the scroll sits on the same spot of the ledge at
-      any size. Same rules as the rest of this page: no hover, no cursor
-      rules, no transitions; the only motion is the glow below and the
+      any size. Same rule as the rest of this page: no
+      transitions; the only motion is the glow below and the
       keyframes the click starts.
     */
     '#ts-select .intro{position:absolute;inset:0;z-index:1;overflow:hidden}',
@@ -210,8 +218,8 @@
       The glow behind the sealed scroll, Djinn, 25 September: it has to look
       clickable. A soft candle-gold halo centred on the seal breathes brighter
       and dimmer every 2.6 seconds and fades the moment the scroll is opened.
-      The one motion here not started by a click, and still no hover, cursor
-      or transition rules: it is an opacity keyframe on a gradient, which the
+      The one motion here not started by a click, and still no
+      transitions: it is an opacity keyframe on a gradient, which the
       compositor runs without repainting the page.
     */
     '#ts-select .intro .halo{position:absolute;left:29.9%;top:79.8%;width:24%;height:22%;transform:translate(-50%,-50%);border-radius:50%;',
@@ -236,7 +244,7 @@
       as ink on the parchment, not as a page's form. The tick box is a small
       square ruled in the same brown ink with a quill stroke for the tick, and
       Continue is lettered between two ink flourishes instead of sitting in a
-      dark button. Still no hover, cursor or transition rules, as above.
+      dark button. Still no transitions, as above.
     */
     '#ts-select .intro .skip{margin-top:1.05vw;font-size:.88vw;font-style:italic;color:#3a2714;display:flex;align-items:center;gap:.6vw;',
     'text-shadow:0 1px 0 rgba(255,236,190,.35)}',
@@ -244,7 +252,7 @@
     'border:.13vw solid rgba(44,30,16,.78);border-radius:.12vw .22vw .1vw .25vw;background:rgba(255,238,196,.18);',
     'box-shadow:inset 0 0 .25vw rgba(90,60,25,.35),0 1px 0 rgba(255,236,190,.35)}',
     '#ts-select .intro .skip input:checked{background:rgba(255,238,196,.18) url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 20 20\'><path d=\'M3.5 10.5 C5.5 11.5 7 13.5 8.2 16 C10.5 10.5 13.5 6 17.5 2.5\' fill=\'none\' stroke=\'%232c1e10\' stroke-width=\'2.4\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/></svg>") center/135% no-repeat}',
-    '#ts-select .intro .go{margin-top:1.05vw;padding:.3vw 0;border:0;border-radius:0;min-height:0;background:none;display:flex;align-items:center;gap:.9vw;',
+    '#ts-select .intro .go{margin-top:1.05vw;padding:.3vw 0;border:0;border-radius:0;min-height:0;background:none;box-shadow:none;font-weight:400;display:flex;align-items:center;gap:.9vw;',
     'font-size:1vw;letter-spacing:.32em;text-transform:uppercase;color:#2c1e10;text-shadow:0 1px 0 rgba(255,236,190,.4)}',
     '#ts-select .intro .go::before,#ts-select .intro .go::after{content:"";width:2.6vw;height:.12vw;',
     'background:linear-gradient(90deg,transparent,rgba(44,30,16,.8))}',
@@ -285,8 +293,8 @@
       '<div class="list"></div>' +
       '<div class="line"><div class="ltag"></div><div class="away" style="display:none"></div><div class="place"></div><div class="eta"></div>' +
         '<div class="why"></div><div class="online"></div><div class="bar"><i></i></div>' +
-        '<div class="btns"><button class="btn2 main turn" type="button">Join now</button>' +
-        '<button class="btn2 other" type="button">Choose another character</button></div></div>' +
+        '<div class="btns"><button class="btn2 main turn" type="button">Join Now</button>' +
+        '<button class="btn2 other" type="button">Choose Another Character</button></div></div>' +
       /*
         A way out of this page that is not Task Manager.
 
@@ -296,17 +304,18 @@
         accident is a loading screen and a walk back to where you were.
       */
       '<div class="foot"><div class="status"></div>' +
-      '<div class="quitrow"><button class="btn2 danger quit" type="button">Close the game</button></div></div>' +
+      '<div class="quitrow"><button class="btn2 quit" type="button">Close the Game</button></div></div>' +
     '</div>' +
     '<div class="modal forgetbox"><div class="sheet"><div class="q"></div>' +
-      '<div class="kv"><span>This list</span><span>Removed</span><span>The server</span><span>Deleted</span></div>' +
+      '<div class="kv"><span>This List</span><span>Removed</span><span>The Server</span><span>Deleted</span></div>' +
       '<div class="lbl">Type the name</div><input class="forgetname" type="text" autocomplete="off" aria-label="Type the name">' +
       '<div class="err"></div>' +
       '<div class="row"><button class="btn2 keep" type="button">Keep</button><button class="btn2 danger forgetyes" type="button">Forget</button></div></div></div>' +
     '<div class="modal quitbox"><div class="sheet"><div class="q">Close the game?</div><div class="err"></div>' +
-      '<div class="row"><button class="btn2 stay" type="button">Back</button><button class="btn2 danger quityes" type="button">Close the game</button></div></div></div>';
+      '<div class="row"><button class="btn2 stay" type="button">Back</button><button class="btn2 danger quityes" type="button">Close the Game</button></div></div></div>';
   document.body.appendChild(root);
   var elPanel = root.querySelector('.panel');
+  if (window.thornswoodThorns) window.thornswoodThorns.put(elPanel);
   var elBg = root.querySelector('.bg');
   var elList = root.querySelector('.list');
 
@@ -343,25 +352,34 @@
   }
 
   /*
-    STILL LOADING UNTIL THE FRONT IS IN (#5140). The engine shows this page
-    as the game starts, about 25 seconds before the plugins run, and it does
-    not hand the page the mouse until the front plugin focuses it: a pick
-    goes to the front first (the seat check below), so nothing on the page
-    can act before then. On 31 Oct the page was focused from the start with
-    no cursor and looked frozen, and a click at the middle picked the
-    character drawn there. So until the front has said anything to this
-    page, the line under the slots says it is still loading, and the cursor
-    comes with the front. LIST.front is set when the front itself wrote the
-    list (a page it reloads or brings back), which it only does once it is in.
+    STILL LOADING UNTIL THE FRONT IS IN (#5140, #10410). The engine shows this
+    page as the game starts, with a cursor and clicks of its own, and the
+    plugins run 7 seconds and more after that. A pick goes to the front first
+    (the seat check below), so one made before the front is in is kept here
+    and goes the moment the front has said anything to this page. The line
+    under the slots says so, another slot can be picked instead until then,
+    and asking to forget somebody or to close the game takes the pick back.
+    LIST.front is set when the front itself wrote the list (a page it reloads
+    or brings back), which it only does once it is in.
   */
   var LOADING_WORDS = 'The game is still loading.';
   var frontIn = LIST.front === true;
+  var early = 0;         // the character picked before the front was in, or 0
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
-    previewSelection();
     if (!sent && elStatus.textContent === LOADING_WORDS) status('');
     tell('the front is in, so the slots can be picked');
+    var id = early;
+    early = 0;
+    var i = id ? slots().findIndex(function (e) { return e.id === id; }) : -1;
+    if (i < 0) { previewSelection(); return; }
+    at = i;
+    play();
+  }
+  function earlyWords() {
+    var name = nameOf(early);
+    return (name ? 'Joining as ' + name : 'Making a new character') + ' once the game has loaded.';
   }
 
   /*
@@ -504,6 +522,7 @@
   var elQuitBox = root.querySelector('.quitbox');
   function askQuit(on) {
     quitting = !!on;
+    if (on && early) { early = 0; draw(); }
     elQuitBox.className = 'modal quitbox' + (on ? ' on' : '');
     if (!on) { elQuit.blur(); return; }
     elQuitBox.querySelector('.err').textContent = waiting ? 'Your place in line goes.' : '';
@@ -524,9 +543,13 @@
 
   function fit() {
     try {
-      var s = scale().toFixed(3);
-      root.style.setProperty('--s', s);
-      elPanel.style.transform = 'scale(' + s + ')';
+      // One size for every box in the game, the text size with it (#4474).
+      var all = window.thornswoodScale;
+      if (!all) return;
+      all.fit(elPanel);
+      // The two questions over it: by the screen like the menu, and never wider than the window.
+      var w = window.innerWidth;
+      var s = Math.min(Math.min(w / 1920, window.innerHeight / 1080, 2.4) * all.text(), (w - 48) / 860).toFixed(3);
       elForget.querySelector('.sheet').style.transform = elQuitBox.querySelector('.sheet').style.transform = 'scale(' + s + ')';
     } catch (e) { tell('the page could not be sized: ' + e); }
   }
@@ -638,36 +661,21 @@
   var BIN = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
   /*
-    What the click meant is decided by where the mouse went DOWN, not by what
-    the click landed on.
+    ONLY THE BUTTON PLAYS (Patrick, 27 Dec 2026). The whole card used to be
+    the click that picks its character, so a press aimed at the bin that
+    missed it played the character instead. Now the card picks nobody: its
+    first button does, and a click beside a button does nothing.
 
-    Stopping the click at the bin is not enough, and Patrick found that the
-    hard way on 20 September: the delete icon stopped working and a press on
-    it played the character instead. A browser fires click on the nearest
-    common ancestor of what the mouse went down on and what it came up on, so
-    a press that starts on the bin's icon and ends one pixel outside it fires
-    the click on the slot, the bin's own handler never runs, and the slot
-    plays. The icon is 36 pixels of a card the size of the panel, the cursor
-    in the main menu is drawn by the game rather than by the page, and the
-    browser only hears about the pointer when it moves, so a press that drifts
-    is the normal case there rather than the odd one.
-
-    So every press through the page records where it started, and the slot
-    asks that question before it plays. Nothing here restyles on a mouse move,
-    which is the rule this page keeps: it listens, it does not paint.
+    A press that starts on the bin and comes up just off it still asks (20
+    September). The browser gives that click to the nearest thing that holds
+    both ends of the press, the card, and the bin never hears it. The cursor
+    in the main menu is drawn by the game, and the browser only hears about
+    the pointer when it moves, so such a press is common there. So the bin
+    says a press started on it, and the card's click reads only that.
   */
-  var downOn = '';       // 'bin' or ''
-  var downSlot = -1;     // which slot the press started in
+  var binDown = -1;      // the slot whose bin the press started on, or -1
   // Every press starts clean: what the last one began on says nothing about it.
-  window.addEventListener('mousedown', function () { downOn = ''; downSlot = -1; }, true);
-
-  function partOf(node, cls) {
-    while (node && node !== root) {
-      if (node.className && (' ' + node.className + ' ').indexOf(' ' + cls + ' ') >= 0) return true;
-      node = node.parentNode;
-    }
-    return false;
-  }
+  window.addEventListener('mousedown', function () { binDown = -1; }, true);
 
   function previewClose() {
     previewProfile = 0;
@@ -687,7 +695,15 @@
     root.classList.toggle('preview-live',state === 'ready');
   }
 
+  /* The button that picks slot i, the only thing on a card a click picks it with. */
+  function pickButton(i, words, main) {
+    var b = el('div', 'btn2' + (main ? ' main' : ''), words);
+    b.onclick = function () { at = i; asking = 0; draw(); play(); };
+    return b;
+  }
+
   function draw() {
+    if (asking) early = 0;
     var into = document.createElement('div');
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
@@ -703,7 +719,7 @@
       if (LIST.tier && e.n > 2) no.appendChild(el('span', 'tag', 'Patreon'));
       if (c && c.pk) { no.appendChild(el('span', 'tag blue', 'Died for good')); no.appendChild(el('span', 'tag', 'Soul Cairn')); }
       else if (c && c.banned) no.appendChild(el('span', 'tag bad', 'Banned by staff'));
-      else if (c && c.gone) no.appendChild(el('span', 'tag bad', 'Not on the server'));
+      else if (c && c.gone) no.appendChild(el('span', 'tag', 'Not on the server'));
       card.appendChild(no);
       if (c) {
         card.appendChild(el('div', 'name', c.name || 'Unnamed character'));
@@ -724,31 +740,26 @@
           });
           card.appendChild(stats);
         }
-        // The first button is the slot's own click, said in words.
         var acts = el('div', 'acts');
-        acts.appendChild(el('div', 'btn2' + (c.banned ? '' : ' main'),
-          c.pk ? 'Play in the Soul Cairn' : c.banned ? 'Why?' : c.gone ? 'Make new in this slot' : 'Play'));
+        acts.appendChild(pickButton(i, c.pk ? 'Play in the Soul Cairn' : c.banned ? 'Why?' : c.gone ? 'Make New in This Slot' : 'Play', !c.banned));
         var bin = el('div', 'bin');
         bin.title = 'Forget this character';
         bin.innerHTML = BIN;
-        bin.onmousedown = function (ev) { downOn = 'bin'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-        bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); ask(i, e.id, 'the bin'); };
+        bin.onmousedown = function () { binDown = i; };
+        bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); binDown = -1; ask(i, e.id, 'the bin'); };
         acts.appendChild(bin);
         card.appendChild(acts);
+      } else if (e.id) {
+        card.appendChild(pickButton(i, 'Make a New Character', true));
       } else {
-        card.appendChild(el('div', 'make', 'Make a new character'));
-        if (!e.id) card.appendChild(el('div', 'v', 'Press Play in the launcher again.'));
+        card.appendChild(el('div', 'make', 'Make a New Character'));
+        card.appendChild(el('div', 'v', 'Press Play in the launcher again.'));
       }
-      /*
-        The click is the choice, unless the press started on the bin. It can
-        land here even then: see the note on downOn at the top of the file.
-      */
-      card.onmousedown = function () { if (downOn === '') downSlot = i; };
+      // Never the choice: only a press that started on the bin (binDown above).
       card.onclick = function () {
-        var was = downOn, wasSlot = downSlot;
-        downOn = ''; downSlot = -1;
-        if (was === 'bin') { ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card'); return; }
-        at = i; asking = 0; draw(); play();
+        var was = binDown;
+        binDown = -1;
+        if (was >= 0) ask(was, null, 'the bin, the click landing on the card');
       };
       card.setAttribute('data-row-key', 'slot-' + e.n + '-' + e.id);
       into.appendChild(card);
@@ -759,7 +770,7 @@
       elList.textContent = '';
       while (into.firstChild) elList.appendChild(into.firstChild);
     }
-    if (!sent) status(frontIn ? '' : LOADING_WORDS);
+    if (!sent) { if (early) status(earlyWords(), 'good'); else status(frontIn ? '' : LOADING_WORDS); }
     drawForget();
     previewSelection();
   }
@@ -1069,15 +1080,21 @@
   }
   function play() {
     if (sent) return;
-    // Nothing picks before the front is in (#5140): the line says still loading.
-    if (!frontIn) { tell('a pick before the front was in was not taken'); return; }
     var list = slots();
     var e = list[at];
     if (!e || !e.id) return;
     // Never a character staff banned by itself (#1010). One killed for good
     // goes to the Soul Cairn (#7475).
     if (e.c && e.c.banned) {
+      early = 0;
       status('Banned by staff. Ask staff in the Discord.', 'bad');
+      return;
+    }
+    // Before the front is in the pick is kept, and frontHere sends it (#10410).
+    if (!frontIn) {
+      early = e.id;
+      status(earlyWords(), 'good');
+      tell('picked before the front was in, kept until it is');
       return;
     }
     sent = true;
@@ -1316,7 +1333,7 @@
       var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       out.push('top=' + (top ? (top.tagName.toLowerCase() + (top.id ? '#' + top.id : '') + (top.className && typeof top.className === 'string' ? '.' + top.className.replace(/\s+/g, '.') : '')) : 'nothing'));
     } catch (e) { out.push('err=' + e); }
-    out.push('size=' + window.innerWidth + 'x' + window.innerHeight + ' scale=' + scale().toFixed(2));
+    out.push('size=' + window.innerWidth + 'x' + window.innerHeight + ' scale=' + (elPanel.getBoundingClientRect().width / (elPanel.offsetWidth || 1)).toFixed(2));
     return out.join(' ');
   }
   var moved = false;

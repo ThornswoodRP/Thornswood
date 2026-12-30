@@ -14,6 +14,9 @@
 //      a refused or withdrawn offer, and one still waiting, is never signed;
 //      the writer must stand with the other person; terms have a length;
 //      one writer has at most OFFERS_EACH waiting;
+//      a contract with a stranger shows each of them Stranger, in the
+//        lines and on K, and keeps the real names for staff and the log
+//        (#10653);
 //      K is drawn again for both people when an offer is written;
 //      a restart reads the ledger back, and a file that does not read is
 //        set aside, never written over (#4529).
@@ -31,6 +34,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('./stand-in-engine');
+const writeWhole = require('./fixtures/write-whole');
 
 const REPO = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -54,15 +58,19 @@ yes('C0 the contracts block is in the gamemode, between its markers', BLOCK.leng
 if (!BLOCK) { done(); return; }
 
 // ------------------------------------------------------------ the world --
-// Ana (A) and Bjorn (B) stand together in Whiterun; Cyra (C) is across the
-// room; Sten (S) is staff and somewhere else.
+// Ana (A) and Bjorn (B) stand together in Whiterun and are friends; Cyra (C)
+// is across the room; Sten (S) is staff and somewhere else; Dagny (D) stands
+// with Ana and is a stranger to her and to Bjorn (#10653).
 const PEOPLE = {
   0xff000a01: { pid: 101, name: 'Ana', cell: 'whiterun', pos: [0, 0, 0] },
   0xff000a02: { pid: 102, name: 'Bjorn', cell: 'whiterun', pos: [300, 0, 0] },
   0xff000a03: { pid: 103, name: 'Cyra', cell: 'whiterun', pos: [5000, 0, 0] },
-  0xff000a04: { pid: 104, name: 'Sten', cell: 'riften', pos: [0, 0, 0] }
+  0xff000a04: { pid: 104, name: 'Sten', cell: 'riften', pos: [0, 0, 0] },
+  0xff000a05: { pid: 105, name: 'Dagny', cell: 'whiterun', pos: [0, 200, 0] }
 };
-const A = 0xff000a01, B = 0xff000a02, C = 0xff000a03, S = 0xff000a04;
+const A = 0xff000a01, B = 0xff000a02, C = 0xff000a03, S = 0xff000a04, D = 0xff000a05;
+// Who knows whose name, by profile: friends, as the social block keeps them.
+const FRIENDS = { 101: { 102: true }, 102: { 101: true } };
 const STAFF = { 104: true };
 const NONE = { waiting: [], sent: [], signed: [] };
 
@@ -82,6 +90,7 @@ function boot(dir) {
     require: function (m) { return m === 'fs' ? shimFs : require(m); },
     Date: Date, JSON: JSON, Math: Math, Number: Number, String: String, Array: Array, Object: Object,
     mp: standInEngine({
+      writeFileWhole: writeWhole,
       get: function (id, key) {
         const p = PEOPLE[id];
         if (!p) { throw new Error('no such actor'); }
@@ -98,7 +107,15 @@ function boot(dir) {
         return PEOPLE[id] ? { actorId: id } : { why: 'Nobody here by that name.' };
       },
       profileOf: function (id) { return PEOPLE[id] ? PEOPLE[id].pid : 0; },
-      nameOfPerson: function (id) { return PEOPLE[id] ? PEOPLE[id].name : 'somebody'; }
+      nameOfPerson: function (id) { return PEOPLE[id] ? PEOPLE[id].name : 'somebody'; },
+      actorForProfile: function (pid) {
+        for (const id in PEOPLE) { if (PEOPLE[id].pid === Number(pid)) { return Number(id); } }
+        return 0;
+      },
+      knowsProfile: function (actor, pid) {
+        const me = PEOPLE[actor] ? PEOPLE[actor].pid : 0;
+        return !!me && (me === Number(pid) || !!(FRIENDS[me] && FRIENDS[me][pid]));
+      }
     },
     __thornswoodCharacter: {
       stateOf: function (id) { return { who: id }; },
@@ -223,6 +240,38 @@ try {
   yes('C12 the log names who and which, never the words',
       w.logged.some(function (l) { return /\[contracts\] Ana \(profile 101\) wrote contract 1 with Bjorn/.test(l); }) &&
       !w.logged.some(function (l) { return /After the bad file/.test(l); }));
+
+  // C13: a contract with a stranger names nobody to either of them (#10653).
+  const dir13 = path.join(TMP, 'strangers');
+  w = boot(dir13);
+  r = w.say(A, '/contract offer ' + D + ' :: Ana sells Dagny a horse.');
+  yes('C13 Ana writes Dagny, a stranger, a contract and is not told her name (' + r + ')',
+      /gave it to a stranger\./.test(r) && !/Dagny/.test(r));
+  yes('C13 Dagny is told a stranger wrote her one, not who',
+      w.told.some(function (t) { return t.pid === 105 && /^A stranger has written you a contract/.test(t.m); }) &&
+      !w.told.some(function (t) { return /Ana|Dagny/.test(t.m); }));
+  yes('C13 on K each of them sees the other as Stranger, and their own name',
+      w.view(A).sent[0].from === 'Ana' && w.view(A).sent[0].to === 'Stranger' &&
+      w.view(D).waiting[0].from === 'Stranger' && w.view(D).waiting[0].to === 'Dagny');
+  const n13 = w.view(D).waiting[0].n;
+  r = w.say(D, '/contract sign ' + n13);
+  yes('C13 signing it names nobody either (' + r + ')', /You signed the contract with a stranger\./.test(r) &&
+      w.told.some(function (t) { return t.pid === 101 && /^A stranger signed your contract/.test(t.m); }) &&
+      w.view(A).signed[0].to === 'Stranger' && w.view(D).signed[0].from === 'Stranger');
+  yes('C13 the contract keeps both real names, and staff read them',
+      w.file().signed[0].fromName === 'Ana' && w.file().signed[0].toName === 'Dagny' &&
+      w.view(S).all[0].from === 'Ana' && w.view(S).all[0].to === 'Dagny' &&
+      w.api.staffRows()[0].from === 'Ana' && w.api.staffRows()[0].to === 'Dagny');
+  yes('C13 and so does the log', w.logged.some(function (l) { return /\[contracts\] Dagny signed contract \d+ from Ana/.test(l); }));
+  w.say(D, '/contract offer ' + A + ' :: Dagny pays Ana back.');
+  const n14 = w.view(A).waiting[0].n;
+  r = w.say(D, '/contract withdraw ' + n14);
+  yes('C13 taking one back names nobody (' + r + ')', /^You took the contract back\. A stranger never signed it/.test(r) &&
+      w.told.some(function (t) { return t.pid === 101 && /^A stranger took back the contract/.test(t.m); }));
+  w.say(D, '/contract offer ' + A + ' :: Dagny pays Ana back.');
+  r = w.say(A, '/contract refuse ' + w.view(A).waiting[0].n);
+  yes('C13 and nor does refusing one (' + r + ')', /You refused the contract from a stranger\./.test(r) &&
+      w.told.some(function (t) { return t.pid === 105 && /^A stranger refused the contract/.test(t.m); }));
 } finally {
   fs.rmSync(TMP, { recursive: true, force: true });
 }
@@ -249,20 +298,20 @@ try {
   const m = require('./fixtures/esc-pages')(), TAB = 'skill-contracts';
   const sent = function () { return m.lines.splice(0).join(' | '); };
   m.show(TAB); sent();
-  yes('K1 You has a Contracts page, with nothing to write on while nobody is in front of you', /^All, 3To sign, 1Sent, 1Signed, 1/.test(m.text()) && m.all('textarea').length === 0);
+  yes('K1 You has a Contracts page, with nothing to write on while nobody is in front of you', /^All, 3To Sign, 1Sent, 1Signed, 1/.test(m.text()) && m.all('textarea').length === 0);
   m.press('Sign');
   yes('K3 Sign asks first', m.box().indexOf('Sign no. 4 with Torvald Grey-Mane?') === 0 && sent() === '');
   m.answer();
   yes('K3 and sends its line', sent() === '/contract sign 9');
   m.press('Refuse'); m.answer();
   yes('K3 so does Refuse', sent() === '/contract refuse 9');
-  m.press(/^Sent/); m.press('Take it back'); m.answer();
+  m.press(/^Sent/); m.press('Take It Back'); m.answer();
   yes('K3 and Take it back', sent() === '/contract withdraw 8');
   m.menu.inFront({ id: 'ff000050', name: 'Imani' }, TAB);
   const terms = m.all('textarea')[0];
-  yes('K2 with somebody in front there are terms to write, and no empty ones go', !!terms && m.button('Sign and give to Imani').disabled);
+  yes('K2 with somebody in front there are terms to write, and no empty ones go', !!terms && m.button('Sign and Give to Imani').disabled);
   terms.value = 'Two Snowberries a day.\nTen gold a week.'; terms.oninput(); sent();
-  m.press('Sign and give to Imani');
+  m.press('Sign and Give to Imani');
   yes('K2 Sign and give sends /contract offer to that person, the terms on one line',
       sent() === '/contract offer ff000050 :: Two Snowberries a day.\\nTen gold a week.');
   yes('K6 the look prompt offers Write a contract on a key of its own, or Read their contract with ct',

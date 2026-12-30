@@ -18,7 +18,10 @@ const { DOCS } = require('./pages');
 const { writeWhole } = require('./whole');
 
 const jsonFile = (p, fallback) => {
-  try { return JSON.parse(fs.readFileSync(p, 'utf8')); }
+  // A byte order mark is read past (#10671), as putJson's guard and every
+  // other reader here read it: a file saved as "UTF-8 with BOM" holds every
+  // row, and read as the empty fallback it was written back as that plus one.
+  try { return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '')); }
   catch (e) {
     // A missing file is the normal empty case. A file that exists but will
     // not parse usually means a crash mid-write left truncated JSON; shout
@@ -128,8 +131,8 @@ function writeDoc(n, text) {
 }
 
 // The hub's boards, their file and their save (#2188) went in #4359: the
-// known issues and the roadmap are written from the issue board (#3140), and
-// nothing on the hub edits a board.
+// known issues are written from the issue board (#3140), and nothing on the
+// hub edits a board.
 // The bot's lists (#3140), or null when there is no file yet or it will not
 // read (jsonFile says which).
 const readLists = () => jsonFile(LISTS, null);

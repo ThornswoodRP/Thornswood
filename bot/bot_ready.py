@@ -23,7 +23,7 @@ from bot_ticket_panels import ensure_panel, watch_lines
 from bot_offices import ensure_office_roles
 from bot_panels_down import take_down_role_panels
 from bot_github import KNOWN_REPO, github_token_kind
-from bot_roadmap import watch_known_issues
+from bot_known import watch_direct_tasks, watch_known_issues
 from bot_notices import watch_staff_notices
 from bot_public_notices import watch_public_notices
 from bot_news import watch_release_news
@@ -32,7 +32,6 @@ from bot_game_announcements import watch_game_announcements
 from bot_watchdog import watch_services
 from bot_problems import ensure_problem_panel, watch_problems
 from bot_inbox import watch_inbox
-from bot_inbox_backlog import sort_old_inbox
 from bot_marks import sweep_all_marks
 from bot_posts import watch_posts
 from bot_moderation import watch_moderation
@@ -190,10 +189,10 @@ async def on_ready():
         asyncio.create_task(watch_prayers())
         asyncio.create_task(watch_problems())
         asyncio.create_task(watch_inbox())
-        asyncio.create_task(sort_old_inbox())
         asyncio.create_task(watch_posts())      # #suggestions, #test-findings (#8125)
         asyncio.create_task(watch_moderation())
         asyncio.create_task(watch_known_issues())
+        asyncio.create_task(watch_direct_tasks())   # notes on tasks people post themselves (#8829)
         asyncio.create_task(watch_staff_notices())
         asyncio.create_task(watch_public_notices())
         asyncio.create_task(watch_release_news())

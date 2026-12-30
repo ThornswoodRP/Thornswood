@@ -18,8 +18,12 @@
 // ("queued"). The gate builds that commit as the box's limited account
 // (Build-Content -Queued, OnBox.ps1's THE LIMITED RUN), keeps it apart from
 // main's, and the agent puts it on a draft of its own, content-queue-<server>-
-// <key>, which no release ever takes: the merge group's content checks run
-// over it, and a red one drops the pull request from the queue.
+// <key>: the merge group's content checks run over it, and a red one drops
+// the pull request from the queue. No release reads that draft. Once the
+// merge is on main its release asks for main's build, and for dev the gate
+// answers with the queue's finished build of the same key, kept again as
+// main's (#7624, Build-ContentOnBox.ps1), so this reads main's folder and puts
+// up main's draft as for any build.
 //
 // A HOTFIX (#9810). hotfix.yml asks for the build of a commit of its own, the
 // live build plus a fix main has, its payload saying so ("hotfix": true). The
@@ -91,6 +95,14 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
     {
         try { var a = Payload(payload); return a.Queued != "" || a.Hotfix != ""; }
         catch (Exception e) when (e is InvalidDataException or JsonException) { return false; }
+    }
+
+    /// <summary>The queued merge's commit a Deployment to Content asks for,
+    /// or "" for any other ask and for a payload that does not read.</summary>
+    public static string QueuedCommit(JsonElement payload)
+    {
+        try { return Payload(payload).Queued; }
+        catch (Exception e) when (e is InvalidDataException or JsonException) { return ""; }
     }
 
     /// <summary>The key and the server a Deployment to Content asks for, and
@@ -168,21 +180,33 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
             Zip(dir, files, zip);
             var record = Path.Combine(dir, "build.json");
             var drafts = await writer.Drafts($"content-{own}{server}-", ct);
+            // #10693. The gate checked the group before the build. The group
+            // must still be live before we change any drafts, even a partial one.
+            Outcome Released() => new("inactive", $"the merge queue let go of {Short(queued)} after the build started. Kept {key[..12]} on the box");
+            if (queued != "" && !await writer.HoldsQueuedMerge(queued, ct)) return Released();
             var there = drafts.FirstOrDefault(r => r.TagName == tag);
             if (there != null && there.Asset(ZipName) != null && there.Asset(RecordName) != null)
                 logf($"the draft {tag} is up already");
             else
             {
                 // One cut short (an upload that failed) is made again whole.
-                if (there != null) { await writer.DeleteRelease(there.Id, ct); drafts.Remove(there); logf($"the draft {tag} was not whole and was taken down"); }
+                if (there != null)
+                {
+                    await writer.DeleteRelease(there.Id, ct);
+                    drafts.Remove(there);
+                    logf($"the draft {tag} was not whole and was taken down");
+                    if (queued != "" && !await writer.HoldsQueuedMerge(queued, ct)) return Released();
+                }
                 var rel = hotfix != ""
                     ? await writer.CreateDraft(tag, commit, $"Hotfix content build {key[..12]} ({server})",
                         $"The content build of {commit}, a hotfix on the build Main runs, built on the box against the {server} server's plugins (#9810). Never published: hotfix.yml takes it.", ct)
                     : queued == "" ? await writer.CreateDraft(tag, commit, $"Content build {key[..12]} ({server})",
-                        $"The content plugin and every table read out of the load order, built on the box from {commit} against the {server} server's plugins, kept by their inputs (#5191). Never published: the merge release takes it.", ct)
-                    : await writer.CreateDraft(tag, commit, $"Queued content build {key[..12]} ({server})",
-                        $"The content build of {commit}, a merge the queue held, built on the box as its limited account against the {server} server's plugins (#6879). Never published and never released: the merge group's content checks read it.", ct);
+                        $"The content plugin and every table read out of the load order, built on the box from the inputs of {commit} against the {server} server's plugins, kept by their inputs (#5191). {RecordName} says when, and names the queued merge when the merge queue's build of the same inputs was taken (#7624). Never published: the merge release takes it.", ct)
+                    : await CreateQueuedDraft(tag, queued, commit, server, key, logf, ct);
+                if (rel == null) return Released();
+                logf($"uploading {ZipName} ({new FileInfo(zip).Length} bytes) to draft {rel.Id}");
                 await writer.Upload(rel, ZipName, zip, ct);
+                logf($"uploading {RecordName} ({new FileInfo(record).Length} bytes) to draft {rel.Id}");
                 await writer.Upload(rel, RecordName, record, ct);
                 rel.CreatedAt = DateTimeOffset.UtcNow;
                 drafts.Add(rel);
@@ -197,15 +221,43 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
         catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException or IOException)
         {
             if (ct.IsCancellationRequested) throw;
+            logf($"draft {tag}: {e.Message}");
             return new Outcome("error", $"built {key[..12]}, not put up: " + e.Message);
         }
         // What was put up stands whatever becomes of the work folder; a
         // folder left behind is said in the log.
         finally { try { Directory.Delete(work, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { logf($"the work folder {work} was not removed: {e.Message}"); } }
-        if (queued != "") return new Outcome("success", $"built the queued merge {Short(commit)}'s {key[..12]} as the limited account");
+        if (queued != "") return new Outcome("success", $"built the queued merge {Short(queued)}'s {key[..12]} as the limited account");
         if (hotfix != "") return new Outcome("success", $"built the hotfix {Short(commit)}'s {key[..12]}");
         var moved = key == asked ? "" : $"; main had moved on, so its inputs are not the {asked[..12]} asked for";
         return new Outcome("success", $"built {key[..12]} from {Short(commit)}" + moved);
+    }
+
+    // A reused build can come from an earlier merge of the same inputs. Keep
+    // that evidence in its record, but target the draft at the live merge.
+    async Task<Release?> CreateQueuedDraft(string tag, string queued, string commit, string server, string key,
+        Action<string> logf, CancellationToken ct)
+    {
+        try
+        {
+            return await writer.CreateDraft(tag, queued, $"Queued content build {key[..12]} ({server})",
+                $"Built from {commit} for the queued merge {queued} by the box's limited account against the {server} server's plugins (#6879). Only the merge group's content checks read this draft. Once the merge is on main, its Dev release may carry the same build from its own draft (#7624).", ct);
+        }
+        catch (GitHubException refused) when (refused.RefusedDraft(writer.Repo))
+        {
+            // The group can leave between the check and POST /releases. A
+            // failed lookup proves nothing. Preserve the original refusal.
+            logf(refused.Message);
+            try
+            {
+                if (!await writer.HoldsQueuedMerge(queued, ct)) return null;
+            }
+            catch (Exception check) when (!ct.IsCancellationRequested)
+            {
+                logf("Could not recheck the merge queue: " + check.Message);
+            }
+            throw;
+        }
     }
 
     /// <summary>A kept build's files, each held to the sha256 its build.json

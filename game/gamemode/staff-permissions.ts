@@ -68,9 +68,16 @@
     var roles=g.__thornswoodCommandRoles;
     return !!(roles&&typeof roles[tier]==='function'&&roles[tier](pid));
   }
+  // A saved choice on the Roles page is the field at its own tier, the same
+  // thing its default is (#11010): allowed opens the field where its tier
+  // asks, never the admin-only parts a caller asks of it above that, which
+  // still go by the role's tier. Not allowed closes every part of it.
   function roleAllows(role,key,tier) {
     if(role.council)return true;
-    if(own(doc.overrides,role.name)&&own(doc.overrides[role.name],key))return doc.overrides[role.name][key];
+    if(own(doc.overrides,role.name)&&own(doc.overrides[role.name],key)) {
+      if(!doc.overrides[role.name][key])return false;
+      if(tiers[tier]<=tiers[known[key][2]])return true;
+    }
     return tiers[role.tier]>=tiers[tier];
   }
   function allows(pid,key,tier) {
@@ -90,6 +97,15 @@
       // edited, unavailable membership cannot grant a revoked permission.
       return !roles.length && doc.revision===0 && legacy(pid,tier);
     }catch(e){log('permission lookup failed',String(e));return false;}
+  }
+  // Everything allows(pid, ...) answers from, as one string: the same string
+  // is the same rights (#10369).
+  function mark(pid) {
+    var facts=fresh(pid), roles=catalog(), legacyTiers=['playtester','staff','admin'];
+    var trusted=typeof g.__thornswoodPassTrusts!=='function'||!!g.__thornswoodPassTrusts(pid);
+    return JSON.stringify([trusted,error,doc.revision,roles.length>0,
+      facts&&roles.filter(r=>facts.roles.indexOf(r.name)!==-1).map(r=>[r.name,r.tier,!!r.council]),
+      legacyTiers.map(t=>[emergency(pid,t),legacy(pid,t)])]);
   }
   function canStaff(pid) {
     return fields.some(f=>allows(pid,f[0],'staff'))||council(pid);
@@ -194,7 +210,7 @@
     var rank=g.__thornswoodAccountRank&&g.__thornswoodAccountRank(account);
     return tiers[rank]>=tiers[tier||known[key][2]];
   }
-  g.__thornswoodStaffPermissions={allows,canStaff,council,accountCouncil,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
+  g.__thornswoodStaffPermissions={allows,mark,canStaff,council,accountCouncil,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
 })();
 // ==== end thornswood staff permissions ====
 

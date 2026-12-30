@@ -55,12 +55,17 @@ const BREWED = 0xff000123;
 function rig() {
   const store = {};
   const online = [];
-  const clock = { now: 1000000000000 };
+  // Noon UTC: the night is the server's clock (#8318), and these are days.
+  const clock = { now: Date.UTC(2001, 8, 9, 12, 0, 0) };
   const said = [];
   const g = {};
   const types = {};
   types[ALE] = 'ALCH'; types[BREAD] = 'ALCH'; types[ROOT] = 'INGR';
   const Fake = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock, as
+    // an engine whose staff never set the hour runs it on UTC (#10645);
+    // the stand-in's own reads the machine's clock, night after 8 PM UTC.
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     lookupEspmRecordById: function (id) {

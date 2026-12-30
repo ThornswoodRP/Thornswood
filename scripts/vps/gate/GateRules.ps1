@@ -22,7 +22,7 @@
 #>
 
 # The line, in words. Throws a sentence when it is not one the gate reads.
-function Split-ThornswoodGateLine([string]$Line, [System.Collections.Generic.HashSet[int]]$Quoted = $null) {
+function Split-ThornswoodGateLine([string]$Line) {
     if ($null -eq $Line) { $Line = '' }
     if ($Line.Length -gt 600) { throw 'the line is over 600 characters. Nothing was run.' }
     if ($Line -match '[^\x20-\x7E]') { throw 'the line holds a character outside plain printable ASCII. Nothing was run.' }
@@ -37,7 +37,6 @@ function Split-ThornswoodGateLine([string]$Line, [System.Collections.Generic.Has
             if ($end -lt 0) { throw 'a value opens a double quote and never closes it. Nothing was run.' }
             $after = $end + 1
             if ($after -lt $Line.Length -and $Line[$after] -ne ' ') { throw 'a closing double quote is followed by more than a space. Nothing was run.' }
-            if ($null -ne $Quoted) { [void]$Quoted.Add($words.Count) }
             $words.Add($Line.Substring($i + 1, $end - $i - 1))
             $i = $after
             continue
@@ -84,8 +83,7 @@ function Read-ThornswoodGateVerbs([string]$Path = '') {
 function Test-ThornswoodGateRequest {
     param([string]$Line, $Verbs)
     $r = [pscustomobject]@{ Ok = $false; Why = ''; Verb = ''; Script = ''; Args = @(); Out = ''; Minutes = 0; Build = ''; Commit = ''; Lane = 'change' }
-    $quoted = New-Object 'System.Collections.Generic.HashSet[int]'
-    try { $words = Split-ThornswoodGateLine $Line $quoted }
+    try { $words = Split-ThornswoodGateLine $Line }
     catch { $r.Why = $_.Exception.Message; return $r }
     if ($words.Count -eq 0) { $r.Why = 'the line is empty: it names no verb. Nothing was run.'; return $r }
     $name = $words[0]
@@ -146,11 +144,6 @@ function Test-ThornswoodGateRequest {
             $r.Why = ('the value given for -' + $p + ' is not one ' + $name + ' takes through the gate (' + $pattern + '). Nothing was run.')
             return $r
         }
-        # #9648. Only this parser still knows whether the operator quoted
-        # a comma. Keep the verb's existing pattern and argument checks.
-        if ($name -ceq 'Get-Logs' -and $p -ceq 'Match' -and $quoted.Contains($i + 1) -and $val.Contains(',')) {
-            $given.Add('-LiteralMatch')
-        }
         $given.Add('-' + $p); $given.Add($val)
         $i += 2
     }
@@ -178,8 +171,8 @@ function Get-ThornswoodGateNamedCommit($Request) {
 }
 
 # What a Build-Content line is to the others in the gate's line (#10053):
-#   trial    -Stations, a measurement somebody asks for by hand, which no
-#            release waits for
+#   trial    -Stations, or -Limited alone (#7624), a measurement somebody
+#            asks for by hand, which no release waits for
 #   queued   -Queued, the build a merge group's checks wait for (#9130)
 #   release  any other, main's build or a hotfix's, which a release waits for
 # and '' for a line that is no Build-Content, or is no line at all. It only
@@ -189,6 +182,7 @@ function Get-ThornswoodGateContentPart([string]$Line) {
     if (-not $words.Count -or $words[0] -cne 'Build-Content') { return '' }
     if ($words -ccontains '-Stations') { return 'trial' }
     if ($words -ccontains '-Queued') { return 'queued' }
+    if ($words -ccontains '-Limited') { return 'trial' }
     return 'release'
 }
 
@@ -198,6 +192,49 @@ function Get-ThornswoodGateQueuedCommit([string]$Line) {
     $at = [Array]::IndexOf([string[]]$words, '-Queued')
     if ($at -lt 0 -or $at + 1 -ge $words.Count -or $words[$at + 1] -cnotmatch '^[0-9a-f]{40}$') { return '' }
     return $words[$at + 1]
+}
+
+# Whether a Build-Content line in the gate's line goes before a trial that
+# has yet to let what waits go first (#10053, #9130): a release's build, or
+# the build of a merge the queue holds now, $Heads. A queued merge's build
+# whose group has left the queue is refused unbuilt, so it holds nothing up.
+function Test-ThornswoodGateGoesBeforeTrial([string]$Line, [string[]]$Heads = @()) {
+    $part = Get-ThornswoodGateContentPart $Line
+    if ($part -ceq 'release') { return $true }
+    return ($part -ceq 'queued' -and $Heads -ccontains (Get-ThornswoodGateQueuedCommit $Line))
+}
+
+# Which build a content Deployment asks for or a Build-Content line runs, as
+# one word, so an ask the deploy agent has taken can be found among the
+# callers in line (#10833): q:<commit> for a queued merge's, h:<commit> for a
+# hotfix's, m:<server> for main's (the deploy agent's line for main's build
+# names no commit: it builds main as it is). '' for anything else.
+function Get-ThornswoodGateBuildKey($Ask) {
+    $p = $Ask.payload
+    if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { return '' } }
+    if (-not $p) { return '' }
+    if ($p.queued) { return ('q:' + [string]$p.queued) }
+    if ($p.hotfix -is [bool] -and $p.hotfix) { return ('h:' + [string]$p.commit) }
+    return ('m:' + [string]$p.server)
+}
+function Get-ThornswoodGateLineKey([string]$Line) {
+    try { $words = Split-ThornswoodGateLine $Line } catch { return '' }
+    if (-not $words.Count -or $words[0] -cne 'Build-Content') { return '' }
+    $q = Get-ThornswoodGateQueuedCommit $Line
+    if ($q) { return ('q:' + $q) }
+    $at = [Array]::IndexOf([string[]]$words, '-Hotfix')
+    if ($at -ge 0 -and $at + 1 -lt $words.Count) { return ('h:' + $words[$at + 1]) }
+    $at = [Array]::IndexOf([string[]]$words, '-Server')
+    $server = if ($at -ge 0 -and $at + 1 -lt $words.Count) { $words[$at + 1] } else { 'dev' }
+    return ('m:' + $server)
+}
+
+# Whether GitHub's newest status of a Deployment, out of its statuses as
+# GitHub lists them (newest first), says the ask has ended: success, failure,
+# error or inactive. No status, or queued, pending or in_progress, has not.
+function Test-ThornswoodGateAskEnded($Statuses) {
+    $newest = @($Statuses | Where-Object { $_ -and $_.state }) | Select-Object -First 1
+    return ($null -ne $newest -and [string]$newest.state -cin 'success', 'failure', 'error', 'inactive')
 }
 
 # The heads of the merge queue's branches, out of GitHub's list of the refs

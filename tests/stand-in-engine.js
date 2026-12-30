@@ -68,7 +68,8 @@ const ENGINE = {
   getLoadedFormCount: none,
   getLocalizedString: asGiven,
   getPrometheusMetrics: noText,
-  getRealmClock: function () { return { realMs: Date.now(), gameMs: Date.now(), rate: 1 }; },
+  // one reading of the clock for both, as the engine takes it
+  getRealmClock: function () { const now = Date.now(); return { realMs: now, gameMs: now, rate: 1 }; },
   getServerSettings: function () { return {}; },
   getUnreadableChangeForms: empty,
   on: nothing,
@@ -94,7 +95,9 @@ const ENGINE = {
   kick: nothing,
   sendCustomPacket: nothing,
   setKnownNames: nothing,
+  setMemberRobes: nothing,
   setNamesKnownOnly: nothing,
+  setOwnRobes: nothing,
 
   // what is sent, kept to be read
   clearPacketHistory: nothing,
@@ -117,9 +120,11 @@ const ENGINE = {
   getEspmLoadOrder: empty,
   getIdFromDesc: none,
   getNeighborsByPosition: empty,
+  hasForm: no,
   lookupEspmRecordById: function () { return {}; },
   place: none,
   placeDisabledFurniture: none,
+  putRoomsBack: none,
 
   // characters
   createActor: none,
@@ -154,19 +159,33 @@ const ENGINE = {
   getNavmeshObstacles: empty,
   getNavmeshRecords: empty,
   getNpcAIState: noObject,
+  // ThornswoodRP/skymp (Thornswood #10552): the blows an NPC has besides its swing.
+  getServerNpcMoves: function () { return { power: false, bash: false, shield: false }; },
   loadNpcBatch: function () { return { nextCursor: 0, total: 0, actorIds: [] }; },
   playNpcIdle: nothing,
   prepareNpcLoad: none,
   serverNpcAttack: no,
+  // An enemy's spells, and a mage's short freeze (#10536).
+  getServerNpcSpells: empty,
+  serverNpcCast: none,
+  freezeActor: no,
+  // ThornswoodRP/skymp (Thornswood #10192): 0, no shot.
+  serverNpcShoot: function () { return 0; },
+  serverNpcSwapWeapon: no,
   // ThornswoodRP/skymp#443 (Thornswood #8986): the attack timing table.
   setAttackTimings: nothing,
+  // ThornswoodRP/skymp (Thornswood #10552): no shield to raise.
+  setNpcBlocking: no,
   setNpcCombatStats: nothing,
+  setRisen: nothing,
   setNpcDifficultyTier: nothing,
   setNpcPlacementExclusions: nothing,
   setNpcServerControlled: nothing,
   setServerMadeNpcPlacements: nothing,
   sheatheNpcWeapon: nothing,
   staggerNpc: no,
+  damageActor: no,
+  standStill: nothing,
   stopNpcMovement: nothing,
   updateNpcMovement: nothing,
 

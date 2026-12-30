@@ -384,9 +384,12 @@ choice:
   secret, `THORNSWOOD_PIN_WAKE`: a fine-grained token scoped to this
   repository that may start its workflows and nothing else), and
   `engine-pin-aside.yml` starts it when another pull request that moves
-  `engine/skymp` closes without merging, and `engine-pin-cured.yml` starts it
+  `engine/skymp` closes without merging or the merge queue lets the pin go
+  (#8796), and `engine-pin-cured.yml` starts it
   when a merge to main can have cured the pin's red build check: one whose
-  merge queue build ran a harness the pin is red on (#10179). Nothing starts
+  merge queue build ran a harness the pin is red on (#10179). It also starts
+  it when the pin's Release note is red only on temporary marks that main no
+  longer has (#11127). Nothing starts
   it on a clock: the
   ten-minute tick went once the fork's wake had run for real (1 November
   2026). Closing `engine-pin/next`'s own pull request starts no look, since

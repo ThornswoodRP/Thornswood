@@ -13,6 +13,10 @@
 */
 (function () {
   var HOUR = 60 * 60 * 1000;
+  // The field of a quest record that says a dragon claw was taken, one for each
+  // of DRAGON_CLAWS (scripted-activators.ts).
+  var CLAWS_KEPT = ['folgunthurIvoryClaw', 'ironClaw', 'ebonyClaw', 'rubyClaw', 'emeraldClaw', 'glassClaw', 'coralClaw',
+    'sapphireClaw'];
   var GEMS = ['Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond'];
   var RARE = {
     'Ebony Ore': 'ebony',
@@ -164,18 +168,18 @@
       place, the tier and the room whose end chest the character must open
       while holding the work (dungeon-quests.ts). The end chest from tier 2 up
       waits for the room's boss (#8105), so opening it is beating the place.
-      after names the work that must be finished first: its tier's door
-      refuses until it is, and the work is not offered before it.
+      after names the work that must be finished first: the work is not
+      offered before it, and at tier 4 the door refuses until it is.
     */
     {id:'q-bleak-falls-carving', kind:'lesson', name:'The carving in the sanctum',
       gate:{open:true}, who:'Open to anyone',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 3', gold:60,
       check:'Belethor has heard of a carving above the end chest in the sanctum of Bleak Falls Barrow. Go in at tier 3, beat what guards the sanctum and open its end chest to copy the carving. Return to Belethor in Whiterun.',
-      delve:{place:'Bleak Falls Barrow', tier:3, room:'371dd:Skyrim.esm'}},
+      delve:{place:'Bleak Falls Barrow', tier:3, room:'371dd:Skyrim.esm', from:'the Enchanter in Whiterun'}},
     {id:'q-bleak-falls-deep', kind:'lesson', name:'The deep barrow',
       gate:{open:true}, who:'Open to anyone who has finished The carving in the sanctum',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 4', gold:150,
-      check:'The carving shows the way into the deep barrow, where the dead are stronger. Go into Bleak Falls Barrow at tier 4 with your party, beat the Draugr Overlord and open the end chest in the sanctum. Return to Belethor in Whiterun.',
+      check:'The carving shows the way into the deep barrow, where the dead are stronger. Go into Bleak Falls Barrow at tier 4 with your party, beat the bandit leader who has taken the sanctum and open the end chest there. Return to Belethor in Whiterun.',
       delve:{place:'Bleak Falls Barrow', tier:4, room:'371dd:Skyrim.esm', after:'q-bleak-falls-carving'}},
     /*
       THE GOLDEN CLAW (#8108, #8492). The claw door before the sanctum of
@@ -198,8 +202,123 @@
       gate:{profession:'warrior',rank:'novice'}, who:'Novice Warrior',
       role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'Bleak Falls Barrow, any tier', gold:20,
       check:'Adrianne holds a golden claw, the key to the sanctum door of Bleak Falls Barrow, left with her by a thief who never came back for it. She gives it to a warrior who shows they can face what waits there: go into Bleak Falls Barrow at any tier and defeat three of the things that stand in its halls above the sanctum. Return to Adrianne at Warmaiden’s in Whiterun.',
-      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}}
+      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}},
+    /*
+      THE STOLEN DEAD OF WHITERUN HOLD. Patrick's design, 6 Dec 2026: a few
+      special tier 3 dungeons for lone wolves, short and led by a quest. Three
+      small places, each for one person at a time at tier 3 (solo in
+      dungeon-tiers.json, dungeon-entry.ts), and one story told in three
+      jobs, each offered once the one before it is finished. The door asks
+      for none of them.
+    */
+    {id:'q-stolen-dead-cave', kind:'lesson', name:'The light in Broken Fang Cave',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Broken Fang Cave, tier 3, alone', gold:60,
+      check:'Three graves by the road stand open, and a hunter at the Bannered Mare saw a light in Broken Fang Cave. Whoever is in there watches the road and hides from a crowd, but one person can slip in. Go in alone at tier 3, beat the necromancer and open the end chest to see what was taken. Return to Hulda in Whiterun.',
+      delve:{place:'Broken Fang Cave', tier:3, room:'152b1:Skyrim.esm'}},
+    {id:'q-stolen-dead-pass', kind:'lesson', name:'The teacher in Brittleshin Pass',
+      gate:{open:true}, who:'Open to anyone who has finished The light in Broken Fang Cave',
+      role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Brittleshin Pass, tier 3, alone', gold:60,
+      check:'The chest in the cave held letters and no bodies. The necromancer was a pupil, and sent the dead on to a teacher in Brittleshin Pass. The teacher knows the pupil is gone and has set a watch, so go alone again. Go in at tier 3, beat the teacher and open the end chest to learn who wanted the dead. Return to Hulda in Whiterun.',
+      delve:{place:'Brittleshin Pass', tier:3, room:'81dec:Skyrim.esm', after:'q-stolen-dead-cave'}},
+    {id:'q-stolen-dead-bluff', kind:'lesson', name:'The bargain at Serpent’s Bluff',
+      gate:{open:true}, who:'Open to anyone who has finished The teacher in Brittleshin Pass',
+      role:'Cook', merchantRef:'1a66e:Skyrim.esm', place:'Serpent’s Bluff Redoubt, tier 3, alone', gold:90,
+      check:'The teacher sold the dead to a hagraven at Serpent’s Bluff Redoubt, for spells no school teaches. Their ghosts walk her halls now. She counts the footsteps at her door and flees from more than one. Go in alone at tier 3, beat the hagraven and open the end chest so the dead can rest. Return to Hulda in Whiterun.',
+      delve:{place:'Serpent\'s Bluff Redoubt', tier:3, room:'151fa:Skyrim.esm', after:'q-stolen-dead-pass'}},
+    /*
+      THE BROKEN OATH (#9578). The designer's tier 3 quest for White River
+      Watch, given by the Skyrim Army's lieutenant on the road below it
+      (game/data/quest-givers.json), who is no guild trader: Patrick's answer B,
+      27 Dec 2026, an exception for this quest alone. It pays 40 to 70 gold,
+      one steel or orcish weapon and one mid-tier piece of armor, each drawn
+      when the work is turned in (goldTo, draws), and more for the ledger the
+      deserters' lieutenant carries (bonus), which is handed over with it.
+      gives says what comes with the gold.
+    */
+    {id:'q-white-river-oath', kind:'lesson', name:'The broken oath',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Army', merchantRef:'9b6a02:Thornswood-Content.esp', place:'White River Watch, tier 3', gold:40, goldTo:70,
+      gives:'up to 30 more, a steel or orcish weapon and a piece of armor',
+      check:'“They once swore an oath to defend Skyrim. Now they prey upon the very people they were sworn to protect. White River Watch has become their refuge. Put an end to their betrayal.” Go into White River Watch at tier 3, defeat the deserter lieutenant and the sergeant in the upper chamber and open the end chest there. The lieutenant carries the ledger they stole from the Army: bring it too and the Army pays 25 gold more. Return to the Army lieutenant on the road below White River Watch.',
+      draws:[
+        [['13989:Skyrim.esm','Steel Sword'],['13983:Skyrim.esm','Steel War Axe'],['13986:Skyrim.esm','Steel Dagger'],['13988:Skyrim.esm','Steel Mace'],['13987:Skyrim.esm','Steel Greatsword'],['13984:Skyrim.esm','Steel Battleaxe'],['1398a:Skyrim.esm','Steel Warhammer'],
+          ['13991:Skyrim.esm','Orcish Sword'],['1398b:Skyrim.esm','Orcish War Axe'],['13990:Skyrim.esm','Orcish Mace'],['1398e:Skyrim.esm','Orcish Dagger']],
+        [['13952:Skyrim.esm','Steel Armor'],['13954:Skyrim.esm','Steel Helmet'],['13955:Skyrim.esm','Steel Shield'],['1b3a3:Skyrim.esm','Scaled Armor'],['1b39f:Skyrim.esm','Scaled Boots'],['1b3a0:Skyrim.esm','Scaled Bracers'],['1b3a1:Skyrim.esm','Scaled Helmet'],
+          ['1cd97:Dragonborn.esm','Nordic Carved Armor'],['1cd96:Dragonborn.esm','Nordic Carved Boots'],['1cd98:Dragonborn.esm','Nordic Carved Gauntlets']]],
+      bonus:{item:'c1aacf:Thornswood-Content.esp', gold:25},
+      delve:{place:'White River Watch', tier:3, room:'151f9:Skyrim.esm'}}
   ];
+  /*
+    GUILD WORK FOR EVERY OTHER TIER 3 AND 4 DUNGEON (#10510). Each row of
+    game/data/dungeon-work.json is one work: its place and tier in
+    dungeon-tiers.json, or in dungeon-camps.json for an outdoor camp (#9587),
+    the trader who gives it (role, in the place's own hold
+    unless hold says another), and what they say of it (story). The rest is
+    built here from the tier table, so it cannot disagree with the place: what
+    to do there, what guards the end chest, the pay of its tier and the town
+    to return to. The work is the end chest, plus:
+      kills  that many of anything in that tier's rooms, and the end chest too
+             only when chest says so;
+      fetch  a guild token that lies in the end chest (quest-content.json),
+             put in the pack as it opens and handed over at the turn-in;
+      after  the work that has to be finished first, whose tier door is shut
+             until it is (dungeon-quests.ts).
+    A dungeon that gets a tier 3 or 4 needs a row there and nothing here.
+  */
+  const FETCH = {satchel:['17000','Guild Satchel'],ledger:['17001','Guild Ledger'],signet:['17002','Guild Signet'],locket:['17003','Guild Locket'],
+    'case':['17004','Sealed Guild Case'],dispatch:['17005','Sealed Guild Dispatch'],seal:['17006','Guild Seal']};
+  function dungeonWork() {
+    var tables=null;
+    try {
+      const fs=require('fs'), path=require('path');
+      tables={
+        work: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-work.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-work.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-work.json'), 'utf8').replace(/^\uFEFF/, '')),
+        tiers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, '')),
+        camps: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-camps.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-camps.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-camps.json'), 'utf8').replace(/^\uFEFF/, '')),
+        traders: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['merchant-traders.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['merchant-traders.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'merchant-traders.json'), 'utf8').replace(/^\uFEFF/, ''))
+      };
+    } catch (e) {
+      console.log('[quests] the dungeon work could not be read, so none of it is offered: ' + e);
+      return [];
+    }
+    const names={};
+    lessons.concat(tables.work.work).forEach(function(row){names[row.id]=row.name;});
+    return tables.work.work.map(function(row){
+      const camp=tables.camps.camps.find(function(c){return c.name===row.place;});
+      const place=camp || tables.tiers.places.find(function(p){return p.name===row.place;});
+      const hold=row.hold || place && place.hold;
+      const ref=Object.keys(tables.traders.byRef).find(function(r){const t=tables.traders.byRef[r];return t.hold===hold && t.role===row.role;});
+      if(!place || !ref || row.fetch && !FETCH[row.fetch] || camp && row.after) {
+        console.log('[quests] no such place, trader or token for ' + row.id + ', or a camp with work before it; it is not offered');
+        return null;
+      }
+      const town=tables.traders.byRef[ref].locationName, guard=camp && (camp.wants[row.tier] || {}).boss;
+      const boss=camp ? guard && {word:tables.camps.kinds[guard].boss} : (place.bosses || {})[row.tier];
+      const giver='the '+row.role+(/College$/.test(town) ? ' at ' : ' in ')+town;
+      const open=boss ? 'defeat what guards its end chest, '+boss.word+', and open the chest' : 'open its end chest';
+      const task=(row.kills ? (row.chest ? ', defeat ' : ' and defeat ')+row.kills+' of the enemies there'+(row.chest ? ', then '+open : '') :
+        (boss ? ', ' : ' and ')+open)+'.'+
+        (row.fetch ? ' The '+FETCH[row.fetch][1]+' is in it: bring it back.' : '');
+      const delve={place:row.place, tier:row.tier, from:giver};
+      ['kills','chest','after','room'].forEach(function(key){if(row[key])delve[key]=row[key];});
+      if(row.fetch)delve.fetch=FETCH[row.fetch][0]+':Thornswood-Content.esp';
+      return {id:row.id, kind:'lesson', name:row.name, gate:{open:true},
+        who:row.after ? 'Open to anyone who has finished '+names[row.after] : 'Open to anyone',
+        role:row.role, merchantRef:ref, place:row.place+', tier '+row.tier, gold:row.gold || tables.work.pay[row.tier],
+        check:row.story+(camp ? ' Go to ' : ' Go into ')+(/^(Shrine|Wreck|Temple) /.test(row.place) ? 'the ' : '')+row.place+' at tier '+row.tier+(row.tier>3 ? ' with your party' : '')+task+' Return to '+giver+'.',
+        delve:delve};
+    }).filter(Boolean);
+  }
+  lessons.push.apply(lessons,dungeonWork());
   SCENE=SCENE.concat(lessons);
   var byId = {};
   SCARCE.concat(SCENE).forEach(function (row) { byId[row.id] = row; });
@@ -472,10 +591,9 @@
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
-      if (own(raw, 'folgunthurIvoryClaw')) {
-        out.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-        out.before.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
-      }
+      CLAWS_KEPT.forEach(function (key) {
+        if (own(raw, key)) { out[key] = out.before[key] = raw[key]; }
+      });
       return out;
     }
     /*
@@ -517,6 +635,11 @@
     }
 
     // Whether the work a dungeon lesson follows (#8108) is finished on this account.
+    /* A dungeon that is away until its turn comes (dungeon-rest.ts, #10367): its work has no last day, so it may be taken and waits. */
+    function awayWords(place) {return ' '+place+' is quiet now, with nothing to fight there. This work waits until it is dangerous again.';}
+    /* One staff shut down: nobody is sent there, and work already held waits. */
+    function shutWords(place) {return ' '+place+' is closed for now, and nobody is sent there.';}
+    function delveShut(row) {return !!row.delve && typeof deps.roomShut==='function' && deps.roomShut(row);}
     function delveOpen(row,held,others) {
       var after=row.delve && row.delve.after;
       if(!after)return true;
@@ -549,10 +672,33 @@
     function clawRefusal(actor,row) {
       return row.claw && deps.countGoods(actor,row.claw)>0 ? 'claw-had' : '';
     }
-    // Whether the lesson's own task is done: a kill delve counts on the held work itself.
+    // The token a fetch delve put in the pack (#10510), taken back at the turn-in and on leaving.
+    function tokenBack(actor,row,open) {
+      return row.delve && row.delve.fetch && open && open.drawn>0 && deps.countGoods(actor,row.delve.fetch)>0 ?
+        [{item:row.delve.fetch,count:-1}] : [];
+    }
+    /*
+      The end chest of a fetch delve was opened (#10510, dungeon-quests.ts
+      endChest): the token goes into the pack in the same save that marks it
+      found. True when it was given now.
+    */
+    function tokenFound(actor,id) {
+      const row=byId[id], b=questsOf(actor), open=b && b.open[id];
+      if(!open || !row.delve || !row.delve.fetch || open.drawn>0)return false;
+      open.drawn=1;open.itemDesc=row.delve.fetch;
+      return keep(actor,b,[{item:row.delve.fetch,count:1}]);
+    }
+    // For the dungeon: whether work this character holds is ready to turn in.
+    function lessonReady(actor,id) {
+      const b=questsOf(actor);
+      return !!(b && own(b.open,id) && lessonFinished(actor,byId[id],b));
+    }
+    // Whether the lesson's own task is done: kills and a found token are on the held work itself.
     function lessonFinished(actor,row,held) {
-      if(row.delve && row.delve.kills){const open=held.open[row.id];return !!open && open.kills>=row.delve.kills;}
-      return deps.lessonDone(actor,row);
+      const open=held.open[row.id], delve=row.delve;
+      if(delve && delve.kills && !(open && open.kills>=delve.kills))return false;
+      if(delve && delve.fetch)return !!open && open.drawn>0;
+      return !!(delve && delve.kills && !delve.chest) || deps.lessonDone(actor,row);
     }
     // When this job opens again for the person: the latest wait on any of their characters.
     function waitOf(b, others, id) {
@@ -579,7 +725,7 @@
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons,leftUntil:b.leftUntil};
-        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw','log'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','log'].concat(CLAWS_KEPT).forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -676,6 +822,7 @@
         if(had)return {ok:false,why:had};
         // Dungeon work that follows other work (#8108) waits for it.
         if(!delveOpen(row,b,others))return {ok:false,why:'delve-before'};
+        if(delveShut(row))return {ok:false,why:'unavailable'};
       }
       var left=waitOf(b,row.perCharacter?null:others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
@@ -979,9 +1126,11 @@
         return keep(actor,b,[]) ? {ok:true,left:true} : {ok:false,why:'unwritten'};
       }
       if(byId[id].kind==='lesson') {
+        // A token the dungeon gave for this work (#10510) goes back with it.
+        const back=tokenBack(actor,byId[id],open);
         delete b.open[id];
         leaveWait(b,id);
-        return keep(actor,b,[]) ? {ok:true,left:true} : {ok:false,why:'unwritten'};
+        return keep(actor,b,back) ? {ok:true,left:true} : {ok:false,why:'unwritten'};
       }
       var hours=byId[id] && byId[id].hours, now=deps.now(), until=now+hours*3600000;
       // Use only this work's existing normal duration. A partial collection
@@ -1050,22 +1199,28 @@
         const gate=qualify(actor,row,b);
         if(!gate.ok)return gate;
         if(!lessonFinished(actor,row,b))
-          return {ok:false,why:row.delve?(row.delve.kills?'delve-kills':'delve-progress'):'lesson-progress'};
+          return {ok:false,why:!row.delve?'lesson-progress':row.delve.kills && b.open[id].kills<row.delve.kills?'delve-kills':'delve-progress'};
         const had=clawRefusal(actor,row);
         if(had)return {ok:false,why:had};
-        // A kill delve's count is on this record, checked above; the rest are asked again at the commit.
-        const counted=!!(row.delve && row.delve.kills);
+        // What is counted on this record was checked above; the dungeon's own answer is asked again at the commit.
+        const counted=!!(row.delve && (row.delve.fetch || row.delve.kills && !row.delve.chest));
         const eligible=function(){
-          return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || lessonFinished(actor,row,b)) &&
+          return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || deps.lessonDone(actor,row)) &&
             qualify(actor,row,b,true).ok && (!row.claw || deps.countGoods(actor,row.claw)===0);
         };
-        const changes=[{item:GOLD_DESC,count:row.gold}];
+        const rand=deps.random || Math.random;
+        const brought=!!row.bonus && deps.countGoods(actor,row.bonus.item)>0;
+        const pay=row.gold+(row.goldTo ? Math.floor(rand()*(row.goldTo-row.gold+1)) : 0)+(brought ? row.bonus.gold : 0);
+        const drawn=(row.draws||[]).map(function(list){return list[Math.floor(rand()*list.length)];});
+        const changes=[{item:GOLD_DESC,count:pay}].concat(drawn.map(function(got){return {item:got[0],count:1};}));
         if(row.claw)changes.push({item:row.claw,count:1});
+        if(brought)changes.push({item:row.bonus.item,count:-1});
+        changes.push.apply(changes,tokenBack(actor,row,b.open[id]));
         delete b.open[id];
         b.lessons[id]=true;
-        handedIn(b,id,row.gold);
+        handedIn(b,id,pay);
         return keep(actor,b,changes,eligible) ?
-          {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
+          {ok:true,gold:pay,items:drawn.map(function(got){return got[1];})} : {ok:false,why:'unwritten'};
       }
       if (!row.scarce && row.kind !== 'retrieval' && row.kind !== 'kill') return { ok: false, why: 'unknown' };
       var changes = [], reward=row.gold;
@@ -1140,8 +1295,10 @@
       if(!credited.ok && !slain)return credited;
       if(!keep(killer,b,[]))return {ok:false,why:'unwritten'};
       var tell=deps.say || (typeof say==='function' ? say : null);
-      if(slain && slain.length && tell)slain.forEach(function(name){
-        tell(killer,'You have done what '+name+' asks. Return to the trader who gave you the work.');
+      if(slain && slain.length && tell)slain.forEach(function(row){
+        tell(killer,row.delve.chest && !lessonFinished(killer,row,b) ?
+          'You have defeated enough for '+row.name+'. Its end chest is still to be opened.' :
+          'You have done what '+row.name+' asks. Return to the trader who gave you the work.');
       });
       return {ok:true};
     }
@@ -1149,7 +1306,7 @@
       A kill delve (#8108, the Golden Claw) held open counts a kill in its
       room. The victim's room is asked of the dungeon only when this character
       holds such work, so other deaths cost nothing more. Answers null when
-      none was counted, or the names of the work this kill finished.
+      none was counted, or the work whose count this kill finished.
     */
     function delveKill(b,victim) {
       var counted=null,rooms=null;
@@ -1160,7 +1317,7 @@
         if(rooms.indexOf(row.id)<0)continue;
         open.kills+=1;
         counted=counted || [];
-        if(open.kills>=row.delve.kills)counted.push(row.name);
+        if(open.kills>=row.delve.kills)counted.push(row);
       }
       return counted;
     }
@@ -1224,7 +1381,7 @@
       if(row.kind==='lesson')return typeof deps.lessonReady==='function' && deps.lessonReady(row);
       return (row.scarce || row.kind==='retrieval') && bound(row) || row.kind==='kill' && !!kills;
     }
-    function markerFor(actor,row,open,source,retrieval) {
+    function markerFor(actor,row,open,source,retrieval,held) {
       if(!open)return null;
       var known={longfin:deps.longfinSources,pearl:deps.fishingSources,crimson:deps.harvestSources,
         geode:deps.geodeSources,orchard:deps.orchardSources,mammoth:deps.mammothSources};
@@ -1236,6 +1393,8 @@
       if(!targets.length && place && (row.gems||['ebony','stalhrim','heartstone'].includes(row.id)) && deps.entrancesOf) {
         targets=deps.entrancesOf(row.gems?place.cells&&place.cells[open.gem]:place.cell);
       }
+      // Dungeon work marks the dungeon's doors until it is done, then its trader (#10510).
+      if(row.delve && deps.delveDoors && !lessonFinished(actor,row,held))targets=deps.delveDoors(row);
       if(!targets.length && (row.kind==='lesson'||row.kind==='bakery') && deps.locationOf) {
         var target=deps.locationOf(row.kind==='bakery'?row.oven:row.merchantRef);
         if(target)targets=[target];
@@ -1265,6 +1424,9 @@
     }
     function activeView(actor){
       var written=deps.written?deps.written().activeView(actor):[];
+      // The work of a world event, whose story keeps it (event-story.ts).
+      var story=typeof globalThis!=='undefined'&&globalThis.__thornswoodEventStory;
+      if(story)written=written.concat(story.journal(actor));
       var held=questsOf(actor),others=othersOf(actor);
       if(!held||!others)return written;
       var ids=Object.keys(held.open).concat(Object.keys(held.leftUntil||{}));
@@ -1276,10 +1438,11 @@
         var token=row.expanded?sceneActionToken(row,held):row.kind==='bakery'?bakeryToken(open):null;
         var mine=mineNames[id], retrieval=retrievalByQuest[id];
         var place=source&&source.place||(typeof mine==='string'?mine:mine&&open&&mine[open.gem])||retrievalPlaces[id]||row.place||(row.kind==='bakery'?'The Bannered Mare in Whiterun':'');
-        var marker=markerFor(actor,row,open,source,retrieval);
+        var marker=markerFor(actor,row,open,source,retrieval,held);
         var drawn=open?Number(open.drawn)||0:0;
         return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,from:held.log&&held.log[id]&&held.log[id].from||'',check:row.check||'',
-          progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
+          progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'||row.delve&&row.delve.fetch?drawn+' / 1':
+            row.delve&&row.delve.kills?(Number(open&&open.kills)||0)+' / '+row.delve.kills:'',
           gold:row.kind==='kill'?payFor(row,open):Number(row.gold)||0,location:place,
           waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
           position:marker&&marker.position,cell:marker&&marker.cell,map:marker&&marker.map,
@@ -1349,10 +1512,11 @@
         const account=(mine || others.account) && held.lessons;
         const complete=account && (held.lessons[id] || !mine && others.lessons[id]);
         const had=!complete && !open && clawRefusal(actor,row);
-        const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had?'unavailable':
+        const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had || delveShut(row)?'unavailable':
           until>deps.now()?'cooldown':gate.ok && delveOpen(row,held,others)?'available':'locked';
-        offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,check:row.check,gold:row.gold,locations:row.place,
-          once:mine?'character':'account',gives:row.claw ? 'the Golden Claw' : '',
+        offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,
+          check:row.check+(!row.delve || open && lessonFinished(actor,row,held) ? '' : delveShut(row) ? shutWords(row.delve.place) : typeof deps.roomAway==='function' && deps.roomAway(row) ? awayWords(row.delve.place) : ''),gold:row.gold,locations:row.place,
+          once:mine?'character':'account',gives:row.gives || (row.claw ? 'the Golden Claw' : ''),
           count:row.delve && row.delve.kills || 0,kills:open && row.delve && row.delve.kills ? open.kills : 0,
           state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,mine?0:others.leftUntil[id]||0)===until,
           canTake:ready && state==='available',canAbandon:ready && state==='open',
@@ -1370,7 +1534,8 @@
         var gate=qualify(actor,row,held),available=kills.available(row.id),done=hasOpen && kills.ready(held,row.id) && !recovered;
         var count=open && Number.isSafeInteger(open.kills)?open.kills:0;
         offers.push({id:row.id,name:row.name,kind:'kill',
-          check:row.check+(row.expanded && effectiveOpen && !canLeave ? ' Ask staff to recover the saved work before changing it.' : ''),
+          check:row.check+(row.expanded && effectiveOpen && !canLeave ? ' Ask staff to recover the saved work before changing it.' : '')+
+            (kills.shut(row.id) ? shutWords(source.place) : kills.away(row.id) ? awayWords(source.place) : ''),
           gold:payFor(row,open),count:row.count,foe:row.match||'',exactMerchant:!!row.expanded,token:row.expanded ? sceneActionToken(row,held) : null,
           who:row.who,hours:row.hours,locations:source.place,kills:count,state:effectiveOpen?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':!gate.ok?'locked':available&&funds?'available':'unavailable',
           waitUntil:until,left:Math.max(held.leftUntil[row.id]||0,others.leftUntil[row.id]||0)===until,waitMinutes:until?Math.max(0,Math.ceil((until-deps.now())/60000)):0,
@@ -1408,22 +1573,30 @@
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function takeIvoryClaw(actor, stillInReach) {
+    /*
+      A dragon claw taken where it lies (#8742, #8492): one of each for a
+      character, for good, since a claw is quest-bound and cannot be sold,
+      dropped or stored (quest-items.js). row is DRAGON_CLAWS' (gamemode.js:
+      const DRAGON_CLAWS): kept is the field that says it was taken. Answers
+      {held, given, line}: whether the character has the claw now, whether
+      this press gave it, and what to say.
+    */
+    function takeClaw(actor, row, stillInReach) {
       var held = questsOf(actor);
-      var claw = 'ab7bb:Skyrim.esm';
-      if (!held) { return 'You cannot take the claw right now. Try again in a moment.'; }
-      if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
-        return 'You have already recovered the Ivory Dragon Claw.';
+      var busy = {held: false, given: false, line: 'You cannot take the claw right now. Try again in a moment.'};
+      if (!held || CLAWS_KEPT.indexOf(row.kept) < 0) { return busy; }
+      if (own(held, row.kept) || deps.countGoods(actor, row.claw) > 0) {
+        return {held: true, given: false, line: 'You have already recovered the ' + row.name + '.'};
       }
       if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
-        return 'You are too far away to take the claw.';
+        return {held: false, given: false, line: 'You are too far away to take the claw.'};
       }
-      held.folgunthurIvoryClaw = true;
+      held[row.kept] = true;
       held.admission = stillInReach;
-      if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
-        return 'You cannot take the claw right now. Try again in a moment.';
+      if (!keep(actor, held, [{ item: row.claw, count: 1 }], function () { return deps.countGoods(actor, row.claw) === 0; })) {
+        return busy;
       }
-      return 'You recover the Ivory Dragon Claw.';
+      return {held: true, given: true, line: 'You recover the ' + row.name + '.'};
     }
 
     function onActivate(actor, refrId, baseDesc, allowStorage) {
@@ -1444,8 +1617,8 @@
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf,
-      holdsOpen: holdsOpen, lessonComplete: lessonComplete,
+      onActivate: onActivate, takeClaw: takeClaw, speak: speak, describe: describe, act: act, capture: questsOf,
+      holdsOpen: holdsOpen, lessonComplete: lessonComplete, tokenFound: tokenFound, lessonReady: lessonReady,
       delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
@@ -1616,6 +1789,12 @@
         }
         return candidates;
       }
+      // A delve that names no room goes by the first room it is done in, as dungeon-quests.ts bound it.
+      const delveRest=function(row,ask){
+        const rest=globalThis.__thornswoodDungeonRest, dq=globalThis.__thornswoodDungeonQuests;
+        const bound=rest && dq && dq.rows()[row.id];
+        return !!bound && ask(rest,bound.room);
+      };
       globalThis.__thornswoodQuests = createCustomQuests({
         // The quests staff write (written-quests.ts): offered, held and marked beside these.
         written:function(){return globalThis.__thornswoodWrittenQuests || NONE_WRITTEN;},
@@ -1641,6 +1820,13 @@
         delveRooms:function(victim){
           const dq=globalThis.__thornswoodDungeonQuests;
           return dq && typeof dq.slainIn==='function' ? dq.slainIn(victim) : [];
+        },
+        // The dungeon's own front doors (#10510), for the map mark.
+        delveDoors:function(row){
+          const dq=globalThis.__thornswoodDungeonQuests, way=dq && dq.rows()[row.id];
+          if(!way)return [];
+          const doors=way.doors.map(locationOf).filter(Boolean);
+          return doors.length ? doors : way.cells.flatMap(entrancesOf);
         },
         lessonDone:function(actor,row){
           try {
@@ -1706,7 +1892,11 @@
         commit: questTransactions.commit,
         identity: questTransactions.identity,
         killContracts: MERCHANT_TRADING.createKillContracts({mp:mp,population:NPC_POPULATION_DATA,expandedRows:expandedRows,
-          raceOf:raceEdidOf,identity:questTransactions.identity}),
+          raceOf:raceEdidOf,identity:questTransactions.identity,
+          away:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isAway(id);},
+          shut:function(id){const rest=globalThis.__thornswoodDungeonRest;return !!rest && rest.isShutFor(id);}}),
+        roomAway:function(row){return delveRest(row,function(rest,room){return !rest.isActive(room);});},
+        roomShut:function(row){return delveRest(row,function(rest,room){return rest.isShut(room);});},
         available: questTransactions.available,
         ready: function (actor) {
           var merchants = globalThis.__thornswoodMerchantTrade;
@@ -1774,7 +1964,7 @@
           staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
           return true;
         },help:[{word:'/questsettings',role:'staff',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
-          text:'Set the guild work abandon wait, or the reward for a kill job.'}]
+          text:'Set the wait after leaving guild work, or what a kill job pays.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});
       if(geodeSources)globalThis.__thornswoodQuests.bindPlace('geode',{cell:'1ee62:Skyrim.esm'});

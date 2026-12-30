@@ -10,7 +10,7 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { fillCreditsCommits, fillCreditsSupporters, fillLoreLine, fillPage,
-  listText, listTime, noComments, pageHtml, pageMarkdown, readLines, roadmapBoard, supporterRoles };
+  listText, listTime, noComments, pageHtml, pageMarkdown, readLines, supporterRoles };
 
 const fs     = require('fs');
 const path   = require('path');
@@ -28,13 +28,12 @@ const DOCS = {
 /* The hub's boards (Active Issues, Suggestions, Archive and Patrick's to do)
    went in #4359, with their editor and their save.
 
-   KNOWN ISSUES AND THE ROADMAP ARE NOT BOARDS ANY MORE (#3140). Both were
-   typed here, and both went stale: the known board kept NPC behaviour #504
-   had fixed, and the roadmap called the emote wheel unstarted while it
-   shipped. Patrick: build them from the board's labels. The bot, which reads
-   the issue board for #known-issues, writes both into data/from-bot/lists.json
-   and the site draws them from there (THE KNOWN ISSUES PAGE AND THE ROADMAP,
-   below). */
+   KNOWN ISSUES IS NOT A BOARD ANY MORE (#3140). It was typed here and went
+   stale: it kept NPC behaviour #504 had fixed. The bot, which reads the issue
+   board for #known-issues, writes it into data/from-bot/lists.json and the
+   site draws it from there (THE KNOWN ISSUES PAGE, below). The roadmap is a
+   written page of the team's own list, not the issue board's (Patrick,
+   23 Dec 2026, #10150; site/lib/roadmap.js). */
 
 /* Who may see what. 'member' is the password, 'admin' is Discord (the
    access.admin pair), 'staff' is every access.dev role. The server decides
@@ -46,7 +45,7 @@ const DOCS = {
    instead, so a playtester never needs this page at all and the gate can be
    one role check rather than two tiers. */
 /* Hub trimmed (#433): Gallery (uploads), Sessions, Linked Accounts, Inbox.
-   Issue boards, tests, help, roadmap, news, link, archive, todo left the hub.
+   Issue boards, tests, help, news, link, archive, todo left the hub.
    Public /known /help /roadmap /news stay as PUBLIC_PAGES. */
 /* The Gallery page is 'staff' rather than 'admin' (#742). Every gallery door
    it calls asks for w.dev, so a Gamemaster, Moderator or Loremaster could
@@ -63,7 +62,7 @@ const DOCS = {
    is sent to admins only, as on the Play sessions page. */
 const LEVEL = {
   uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin',
-  ledger: 'admin', live: 'staff'
+  ledger: 'admin', live: 'staff', roadmap: 'admin'
 };
 
 /* The public front lives at / and needs no password. The working area moved
@@ -120,7 +119,7 @@ const BLURB = {
   '/known':     ['Known issues', 'What is broken right now that the team already knows about, each one on the board to be fixed. Read this before reporting anything.'],
   '/help':      ['Help', 'Installing, the collection, LOAD ORDER ERROR, and where the logs are.'],
   '/downloads': ['Download', 'What you need, the installer, and the collection in Vortex.'],
-  '/roadmap':   ['Roadmap', 'What is being worked on and roughly in what order.'],
+  '/roadmap':   ['Roadmap', 'What the team is working on now and what comes later, in order.'],
   '/news':      ['Every release', 'What changed, newest first. The same list the launcher shows.'],
   '/report':    ['Report a problem', 'Something broken, or an idea, with no account needed. Or somebody behaving badly, signed in.'],
   '/gallery':   ['From the world', 'Pictures taken by people playing.'],
@@ -243,7 +242,7 @@ function fillPage(html, body) {
 /* The addresses that are a markdown page. The same list as PAGES in
    home.html, and site/tests/test-site-render.js checks that the two agree. */
 const MD_PAGES = ['/world', '/rules', '/join', '/credits', '/classes',
-                  '/known', '/help', '/privacy', '/terms', '/cookies'];
+                  '/known', '/help', '/roadmap', '/privacy', '/terms', '/cookies'];
 const MARKED = 'marked-12.0.2.min.js';
 let renderMd = null;
 try { renderMd = makePageRenderer(require(path.join(PUBLIC, MARKED))); }
@@ -263,28 +262,24 @@ function pageHtml(md) {
   return '<pre class="pre-wrap">' + escAttr(md) + '</pre>';
 }
 /*
-  THE KNOWN ISSUES PAGE AND THE ROADMAP, FROM THE ISSUE BOARD (#3140).
+  THE KNOWN ISSUES PAGE, FROM THE ISSUE BOARD (#3140).
 
-  Both used to be boards typed into the hub, and both went stale. Now the
-  bot builds them from the board each time it reads it for #known-issues
-  (bot.py, "the site's known issues and roadmap") and writes them into
-  data/from-bot/lists.json:
+  It used to be a board typed into the hub, and it went stale. Now the bot
+  builds it from the board each time it reads it for #known-issues
+  (bot_known.py) and writes it into data/from-bot/lists.json:
 
     { at: when the bot read the board,
-      known: [{ title, text, where: ['Main', 'Dev'] }],
-      roadmap: { lanes: [{ name, rows: [{ title, text }] }] } }
+      known: [{ title, text, where: ['Main', 'Dev'] }] }
 
   known is the #known-issues forum's list, word for word: an open issue
   labelled Main Findings or Dev Findings whose fix has not landed, in the
-  words of its last "Known issue:" comment. roadmap is every open issue
-  labelled roadmap: now, next or later, in that lane, in the words of its
-  last "Roadmap:" comment; there is no Done lane (Patrick, 26 Oct).
+  words of its last "Known issue:" comment.
 
-  These two turn the file into what /known (and /api/page/known) and /roadmap
-  (and /api/roadmap) serve. A part the file does not hold, or a file that is
-  not there or will not read, is said on the page as not read, never drawn as
-  an empty list: an empty list says nothing is broken. The time of the read is
-  on both pages, so a bot that stopped writing shows as an old date.
+  This turns the file into what /known (and /api/page/known) serves. A list
+  the file does not hold, or a file that is not there or will not read, is
+  said on the page as not read, never drawn as an empty list: an empty list
+  says nothing is broken. The time of the read is on the page, so a bot that
+  stopped writing shows as an old date.
 */
 // ==== thornswood lists ====
 const KNOWN_INTRO = 'What is broken right now that the team already knows about. Each one is\n' +
@@ -329,27 +324,6 @@ function knownMarkdown(lists) {
   }
   out.push('*Read from the issue board ' + at + '.*');
   return out.join('\n') + '\n';
-}
-// The roadmap as /api/roadmap hands it to the front page and /roadmap draws
-// it: a section per lane (columns What and Where it stands, so a
-// lane reads like the board it replaced), when it was read, and unread when
-// the file held no roadmap.
-function roadmapBoard(lists) {
-  const at = listTime(lists && lists.at);
-  const rm = lists && lists.roadmap && Array.isArray(lists.roadmap.lanes) ? lists.roadmap : null;
-  const board = { sections: [], at: at || '', unread: !rm || !at };
-  if (board.unread) return board;
-  rm.lanes.forEach((lane, i) => {
-    if (!lane || !listText(lane.name)) return;
-    board.sections.push({
-      id: 'lane' + i, name: listText(lane.name), note: '',
-      columns: [{ id: 'what', name: 'What' }, { id: 'where', name: 'Where it stands' }],
-      rows: (Array.isArray(lane.rows) ? lane.rows : []).filter((r) => r && listText(r.title)).map((r, j) => ({
-        id: 'lane' + i + 'r' + j, done: false,
-        cells: { what: listText(r.title), where: listText(r.text) } }))
-    });
-  });
-  return board;
 }
 // ==== end thornswood lists ====
 
@@ -416,6 +390,10 @@ function readLore() {
 function pageMarkdown(name) {
   if (name === 'known') {
     try { return forMode(knownMarkdown(readLists()), cfg.open); } catch (e) { return null; }
+  }
+  if (name === 'roadmap') {
+    const list = roadmapNow();
+    return list && roadmapMarkdown(list);
   }
   const dir = PUBLIC_DOCS.indexOf(name) >= 0 ? DATA : SITE;
   const file = path.join(dir, name + '.md');
@@ -501,15 +479,11 @@ function readLines() {
 // box, not of the repo, so a hand edit went stale with every deploy (the
 // source-offer test caught 720a5f7c that way). Deploy-Server.ps1 and
 // Publish-Server.ps1 write data/deployed-build.json after a server deploy on
-// either channel (scripts/deploy/DeployedBuild.ps1), and the feeds this site
-// serves carry the client commit. fillCreditsCommits puts both into the page
-// at serve time. The markdown keeps its hand text, which names no commit for
-// either server or either feed, and is what goes out when the record or a
-// feed cannot be read.
+// either channel (scripts/deploy/DeployedBuild.ps1). Each installer has its
+// own client build, which may be older. Fill only the records we know.
 // ==== thornswood credits fill ====
-function fillCreditsCommits(md, deployed, feeds) {
+function fillCreditsCommits(md, deployed, clients) {
   const FULL = /^[0-9a-f]{40}$/;
-  const SOME = /^[0-9a-f]{7,40}$/;
   const tree = 'https://github.com/ThornswoodRP/skymp/tree/';
   const link = function (c) { return '[`' + c.slice(0, 8) + '`](' + tree + c + ')'; };
   const pick = function (ch) {
@@ -546,12 +520,11 @@ function fillCreditsCommits(md, deployed, feeds) {
     out = out.replace(/(then to the main server\.\s+)(?:(?!\n\s*\n)[\s\S])+?(?=\n\s*\n|$)/,
                       function (m, lead) { return lead + said; });
   }
-  // A channel row's last cell is hand text that names no commit (#421: a
-  // hash typed there went stale with every Ship), and the feed's commit takes
-  // its place, whatever it says.
-  for (const row of [['Public', 'feed/version.json', 'public'], ['Dev', 'feed-dev/version.json', 'dev']]) {
-    const c = feeds && typeof feeds === 'object' ? String(feeds[row[2]] || '') : '';
-    if (!SOME.test(c)) continue;
+  // The source page contains no client hashes. Fill each installer row
+  // independently so missing data cannot put one channel's pin on the other.
+  for (const row of [['Public', 'Thornswood-Setup.exe', 'public'], ['Dev', 'Thornswood-Dev-Setup.exe', 'dev']]) {
+    const c = clients && clients[row[2]];
+    if (typeof c !== 'string' || !FULL.test(c)) continue;
     const re = new RegExp('(^|\\n)(\\|\\s*' + row[0] + '\\s*\\|\\s*`' + row[1].replace(/[./]/g, '\\$&') +
                           '`\\s*\\|[ \\t]*)[^|\\n]*?([ \\t]*\\|[ \\t\\r]*(?=\\n|$))');
     out = out.replace(re, function (m, a, b, end) { return a + b + link(c) + end; });
@@ -617,3 +590,4 @@ Object.assign(module.exports, { AGE_PAGES, BLURB, DOCS, escAttr, LEVEL,
 // From modules loaded after this one, taken once this one is whole, so a
 // module that needs this one back finds all of it.
 const { readLists } = require('./store');
+const { roadmapMarkdown, roadmapNow } = require('./roadmap');

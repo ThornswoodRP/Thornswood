@@ -34,6 +34,9 @@ Lasts until cured.
 **Bite sickness.** 25% if the bite is closed inside 10 minutes. 60% if
 it stays open. Lasts until cured. Ordinary disease.
 
+**The plague.** Only while a world event spreads one
+([World events](world-events.md)). It has its own section below.
+
 ## How sick
 
 **Caught.** No penalty for 10 minutes. A cure in that window and it
@@ -47,6 +50,35 @@ rest for a fever.
 minutes untreated. The bad penalties, and crafting is refused while it
 lasts. A chill and a mild food sickness do not reach this step. Waiting
 does not clear a bad one.
+
+## The plague
+
+It builds up instead of running on a clock. Everybody it reaches carries a
+measure of it, from 0 to 100.
+
+| Measure | Stage | What it does |
+| --- | --- | --- |
+| Under 10 | Not felt | Fades 10 minutes after the last of it |
+| 10 | Ill | Health, stamina and magicka come back a quarter slower |
+| 40 | Worse | They come back half as fast, with 15 less health and 20 less stamina and magicka |
+| 75 | Bad | They come back a quarter as fast, with 30 less health and 45 less stamina and magicka. Slower on foot, no crafting, and a fist hits harder |
+
+Once it shows it climbs by itself: an hour to the second stage, and another
+hour and ten minutes to the last. It never kills.
+
+It is caught three ways:
+
+- A blow that lands from one of the event's sick gives 5.
+- The event's ground gives 6 a minute to anybody without the right party. For
+  Falkreath that is three people or more with a Vigilant of Stendarr or one of
+  the Dawnguard among them. Riding through shows nothing.
+- Somebody at the last stage gives it to anybody who stays within 7 metres of
+  them for a minute.
+
+A potion of cure disease, a physicker's remedy or a temple clears it, like any
+disease. A temple also keeps it off for 30 minutes. Toughness takes its part
+off each measure, and Purified Blood stops it. When the event is over it is
+gone from everybody.
 
 ## Cures
 

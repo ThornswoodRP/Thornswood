@@ -10,10 +10,12 @@ import traceback
 
 from bot_core import DATA_DIR, TROUBLE_FILE, _int_env, _state_write, as_typed, client, log
 from bot_offices import office_text
-from bot_reports import (copy_key, copy_state, forget_copies,
-    copy_notice, reconcile_copies, report_say, send_copy, source_key)
+from bot_reports import (copy_key, copy_state, copies_looked, forget_copies, forget_old_copies,
+    copy_notice, look_for_old_copies, old_copy_key, reconcile_copies, report_say, send_copy, source_key)
 
 MODERATION_POSTS = os.path.join(DATA_DIR, 'moderation-posts.json')
+# Which logs have had their copies from before #6803 looked for (#4308).
+MODERATION_LOOKED = os.path.join(DATA_DIR, 'moderation-copies-looked.json')
 
 
 # What a moderator did in the game (#412): /kick, /freeze, /silence, /warn and
@@ -77,7 +79,10 @@ _MOD_DID = {
     'quest': 'changed a staff quest',
     'dungeonpopulation': 'changed a dungeon population',
     'dungeonrest': 'opened a dungeon or started its cooldown',
+    'dungeonomen': 'changed a dungeon\'s omen',
     'patrolrules': 'changed the patrol settings',
+    # A world event switched on or off (#9721); the event and on or off are in why.
+    'worldevent': 'switched a world event',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
     # The creature is named in why, not in the character fields.
@@ -142,6 +147,9 @@ _MOD_DID = {
     'rename claim': 'renamed a claim of %s',
     'assign claim': 'gave a claim to %s',
     'extend claim': 'gave more days to a claim of %s',
+    # What somebody had in a city that fell, given back (#10494).
+    'give lost things': 'gave back what a fallen city took from %s',
+    'give lost claim': 'gave back a place a fallen city took from %s',
     'change locks': 'changed the locks on a claim of %s',
     'forgive rent': 'forgave rent owed by %s',
     'ripen plot': 'ripened a farm plot of %s',
@@ -151,6 +159,10 @@ _MOD_DID = {
     'board post': 'posted on the notice boards',
     'board takedown': 'took a notice down from a board',
     'event': 'managed a roleplay event',
+    # A party's request for a faction of its own, or for a new name for it, and
+    # what staff answered (#10471): the why says which faction, and why not.
+    'factionask': 'asked staff for a faction',
+    'factionanswer': 'answered the request of %s',
     'resetprogression': 'reset progression settings for %s',
     'shiproutes': 'confirmed changes to the ship routes',
     'cartroads': 'confirmed changes to the cart roads',
@@ -162,6 +174,10 @@ _MOD_DID = {
     'downhold': 'held the downed clock of %s',
     'downrun': 'let the downed clock of %s run again',
     'downminutes': 'changed the downed clock',
+    # Not staff's doing (#9823): somebody's game went in the middle of a fight
+    # with a person, closed or crashed, and the why says where and how long
+    # after the last blow.
+    'leftfight': 'left in the middle of a fight with %s',
     # Staff saving the XP or Rest tab of the Esc menu (the Server Mechanics
     # package, 14 Dec 2026): names nobody, and the why lists each change.
     'settings': 'changed the game settings',
@@ -237,6 +253,12 @@ def moderation_text(where, row):
         return ('**Idle on the %s server:** %s was taken back to the character choice and put in line: %s'
                 % (where, person(row.get('whoName'), row.get('who')), why))[:1900]
 
+    # A party asks staff for a faction of its own, or for a new name for it
+    # (#10471). Whoever asks is not staff, so it reads as what waits for them.
+    if row['did'] == 'factionask':
+        return ('**Faction request on the %s server:** %s asks %s. Answer it in the game: Esc, Staff, Businesses and Factions.'
+                % (where, person(row.get('byName'), row.get('by')), clean(row.get('why'), 300)))[:1900]
+
     # A big move of gold (#6270): the gamemode writes the whole sentence, who
     # handed how much to whom and where, with the accounts.
     if row['did'] == 'gold':
@@ -303,6 +325,56 @@ def moderation_text(where, row):
                (': ' + why) if why else '.'))[:1900]
 
 
+
+# The headings moderation_text has written for one log since it was first
+# written (read from the history of bot.py and bot_moderation.py with git log
+# -L), for the look at the copies made before #6803 (#4308, bot_reports.py).
+# Office posts, summaries and the bot's notices begin otherwise.
+def old_action_head(where):
+    if where == 'site':
+        heads = ('**Staff on the site:** ',)
+    else:
+        heads = ('**Staff on the %s server, from the site:** ' % where,) + tuple(
+            '**%s on the %s server:** ' % (head, where)
+            for head in ('Staff', '/stuck', 'Idle', 'Gold flagged'))
+    return lambda content: content.startswith(heads)
+
+
+def _old_action_matches(content, where, row):
+    """
+    True when a staff-action copy the bot made before #6803 is a copy of this
+    line. The wording around it has changed since the first copies, so the
+    line's own words are looked for: its why, and the names in it, each as
+    typed or as escaped.
+    """
+    if content == (moderation_text(where, row) or ''):
+        return True
+    why = str(row.get('why') or '').strip()
+    marks = {why[:300], why[:600], as_typed(why, 300), as_typed(why, 600)} - {''}
+    names = set()
+    for field in ('byName', 'whoName'):
+        name = str(row.get(field) or '').strip()
+        names |= {name[:40], as_typed(name, 40)}
+    names -= {''}
+    return (any(mark in content for mark in marks)
+            and (not names or any(name in content for name in names)))
+
+
+def old_action_key(where, lines):
+    """The copy_key of the line a staff-action copy is of, or None (#4308)."""
+    rows = []
+    for line in dict.fromkeys(lines):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append((copy_key(line), row))
+
+    return old_copy_key(rows, lambda row: moderation_text(where, row),
+                        lambda text, row: _old_action_matches(text, where, row))
+
+
 def _moderation_lines(path):
     """
     (lines, why, complete). lines is every whole line in one moderation.log, [] when
@@ -362,12 +434,14 @@ async def watch_moderation():
     await client.wait_until_ready()
     loop = asyncio.get_running_loop()
     unread = {}
+    looked = set()  # Logs whose old copies were looked for since this start.
     log('moderation: reading %s every %ds'
         % (', '.join(p for _, p in MODERATION_LOGS), MODERATION_EVERY))
 
     while not client.is_closed():
         try:
             state = copy_state(MODERATION_POSTS)
+            look = []
             for where, path in MODERATION_LOGS:
                 lines, why, complete = await loop.run_in_executor(None, _moderation_lines, path)
                 _moderation_unreadable(unread, where, path, why)
@@ -377,9 +451,16 @@ async def watch_moderation():
                 if state is not None:
                     if await reconcile_copies(state, source, client):
                         _state_write(MODERATION_POSTS, state)
-                    if complete and await forget_copies(state, source,
-                                                       {copy_key(line) for line in lines}, client):
-                        _state_write(MODERATION_POSTS, state)
+                    if complete:
+                        present = {copy_key(line) for line in lines}
+                        changed = await forget_copies(state, source, present, client)
+                        if await forget_old_copies(state, source, present, client):
+                            changed = True
+                        if changed:
+                            _state_write(MODERATION_POSTS, state)
+                        if source not in looked:
+                            looked.add(source)
+                            look.append((source, old_action_head(where), old_action_key(where, lines)))
                 if where not in MODERATION_SAID:
                     continue
                 posts = state.get(source, {}) if state is not None else {}
@@ -412,6 +493,16 @@ async def watch_moderation():
                             if not await send_copy(MODERATION_POSTS, state, source,
                                                    [copy_key(line)], text, client):
                                 break
+            if look:
+                done = copies_looked(MODERATION_LOOKED)
+                look = [w for w in look if w[0] not in done]
+                if look and not (await look_for_old_copies(MODERATION_POSTS, state, look, client,
+                                                           what='staff action'))[2]:
+                    try:
+                        _state_write(MODERATION_LOOKED, sorted(done | {w[0] for w in look}))
+                    except Exception as e:
+                        log('moderation: could not write %s, so the look for old copies '
+                            'runs again (%s)' % (MODERATION_LOOKED, type(e).__name__))
         except Exception:
             log('moderation: the check itself failed, carrying on:\n'
                 + traceback.format_exc())

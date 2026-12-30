@@ -167,7 +167,7 @@ const pieces = {
   // #3151: the quality a weapon or an armour piece comes out at.
   quality: [slice(gm, 'const CRAFT_QUALITY = {', '\n};'), lineOf(/^const QUALITY_WEAPON_FAMILIES = .*$/m),
             lineOf(/^const QUALITY_RANKS = .*$/m)].join('\n'),
-  fns: ['function idOf(descriptor)', 'function mintedEntry(entry)', 'function takeItem(actorId, itemDesc, count)', 'function addItem(actorId, itemDesc, count)',
+  fns: ['function idOf(descriptor)', 'function mintedEntry(entry)', 'function takeFromStacks(entries, baseId, count)', 'function takeItem(actorId, itemDesc, count)', 'function addItem(actorId, itemDesc, count)',
         'function recipeMetadataRefusal(desc)', 'function craftRow(recipeDesc)', 'function packCount(actorId, itemDesc)',
         'function holdsPerk(actorId, key)', 'function wovenMark(actorId)',
         'function wovenOutput(actorId, row)', 'function cookedOutput(actorId, row)',
@@ -456,6 +456,9 @@ function needsRig(states, spots) {
   let next = 0x10;
   function idOf(d) { if (!ids[d]) { ids[d] = next++; } return ids[d]; }
   const mp = standInEngine({
+    // The realm clock the sky is painted from runs on the rig's clock below,
+    // as an engine whose staff never set the hour runs it on UTC (#10645).
+    getRealmClock: function () { return { realMs: clock.now, gameMs: clock.now, rate: 1 }; },
     makeProperty: function () { },
     getDescFromId: function (id) { for (const d in ids) { if (ids[d] === id) { return d; } } return ''; },
     get: function (id, key) {
@@ -472,17 +475,24 @@ function needsRig(states, spots) {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function (id) { return states[id] || null; } }
   };
+  /*
+    The clock: 14 Nov 2023, 10:13 PM UTC, night on the hour the sky follows,
+    which the server reads off its own clock (#8318). day() moves it to the
+    next noon.
+  */
+  const clock = { now: 1700000000000 };
   const api = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
     'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES',
     require('../../tests/fixtures/form-desc-helpers') + needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
-    g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
+    g, mp, { now: function () { return clock.now; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; }, function () { }, function () { },
     Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS,
     // The load order's worldspaces (#7805): cell:X.esm, where the fires
     // are, is a room, and OPEN is the open air.
     new Set([OPEN]));
+  api.day = function () { clock.now = Date.UTC(2023, 10, 15, 12, 0, 0); };
   api.at = function (id, cell, xyz) { cells[id] = cell; pos[id] = xyz; if (!store[id]) { store[id] = {}; } };
   api.wear = function (id, entries) {
     worn[id] = entries.map(function (e) { return Object.assign({ baseId: idOf(e.desc), worn: true }, e.name ? { name: e.name } : {}, e.ench ? { enchantmentId: 7 } : {}); });
@@ -576,6 +586,7 @@ if (needsSrc && P) {
     yes('at night up a mountain, 20 colder becomes 16', N.view(A).exposure === -16);
     const sunny = Object.keys(WEATHER.items).filter(function (d) { return WEATHER.items[d].k === 1 && WEATHER.items[d].w <= WEATHER.mid; })[0];
     N.at(A, OPEN, [0, 0, 0]);
+    N.day();
     N.place(A, 'outdoors', N.idOf(sunny).toString(16), '0', '0', '0', '-');
     yes('a clear day is still 4 warmer, not 8', N.view(A).exposure === 4);
     N.at(A, 'cell:X.esm', [0, 0, 0]);

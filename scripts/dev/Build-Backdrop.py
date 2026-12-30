@@ -39,8 +39,8 @@ the same file byte for byte on any machine. THIRD-PARTY.md records it.
 The picture is scaled evenly to cover 77:52 and cropped centred, then fitted
 to 4096 x 3005. Anything narrower than 4450 x 3005 is enlarged on the way;
 the artist's deliverable is 4466 x 3016, and what is in the repo today is
-1535 x 1024, so this is a soft build of the right picture until that
-arrives.
+2233 x 1508, enlarged from the artist's 1500 x 500 banner by Build-Logo.py
+(#10483), so this is a soft build of the right picture until that arrives.
 
 The plate, game\\menu\\logo.nif. The menu draws the backdrop on the one shape
 in Data\\meshes\\interface\\logo\\logo.nif. Until 16 Oct that file was a
@@ -79,7 +79,7 @@ Usage:
   python Build-Backdrop.py --logo [<out.nif>]
   python Build-Backdrop.py --blank-logo [<out.nif>]
 
-Defaults: launcher\\art\\thornswood-mainmenu-1535.png in, game\\menu\\
+Defaults: launcher\\art\\mainmenu.png in, game\\menu\\
 Mainmenuwallpaper.dds out; --logo writes game\\menu\\logo.nif; --blank-logo
 reads game\\menu\\logo.nif and writes game\\menu\\logo01ae.nif, so after
 --logo run --blank-logo too.
@@ -104,7 +104,7 @@ FORMAT = "BC7_UNORM"             # DXGI_FORMAT 98
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 MENU = REPO / "game" / "menu"
-DEFAULT_SRC = REPO / "launcher" / "art" / "thornswood-mainmenu-1535.png"
+DEFAULT_SRC = REPO / "launcher" / "art" / "mainmenu.png"
 DEFAULT_OUT = MENU / "Mainmenuwallpaper.dds"
 
 # DirectXTex may2026, texconv 2026.5.8.1, MIT, signed by Microsoft. A newer

@@ -65,8 +65,9 @@
 // exactly that table, and writes nothing. --print lists each worldspace's
 // frame and places. Exit code 1 if a plugin that is switched on is not in the
 // Data folder or will not parse, if Tamriel or its walled cities are not
-// found in its coordinates (the reader is wrong), or, with --check, if the
-// table differs.
+// found in its coordinates (the reader is wrong), if data.json says a hold has
+// nowhere to wake and the load order has a hall of the dead or a temple in it
+// (missedHolds), or, with --check, if the table differs.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -263,7 +264,25 @@ function buildTable(t, worlds, destinations, cellToHold) {
     if (!a.world && leadsTo[a.cell] && leadsTo[a.cell].size === 1) { return; }
     doors[d] = b.world;
   });
-  return { table: table, frame: frame, doors: doors };
+  return { table: table, frame: frame, doors: doors, kindOf: kindOf };
+}
+
+// The mainland's holds data.json says have nowhere of their own to wake
+// (holdToDestination null) while the load order has a hall of the dead or a
+// temple in one: a room data.json puts in that hold, whose front door stands
+// in Tamriel's coordinates. Falkreath's Hall of the Dead was left out this way
+// until 27 Dec 2026, so every death in Falkreath Hold woke in Whiterun
+// (#10246). A person writes data.json, so this is where a miss is found.
+function missedHolds(t, frame, kindOf, holdToDestination, cellToHold) {
+  const missed = {};
+  for (const d in t.doors) {
+    const a = t.doors[d];
+    const b = a.deleted || !frame.has(a.world) ? null : t.doors[a.to];
+    if (!b || b.deleted || b.world || !kindOf[b.cell] || kindOf[b.cell] === 'inn') { continue; }
+    const hold = (cellToHold || {})[b.cell];
+    if (hold && !(holdToDestination || {})[hold]) { missed[b.cell] = hold + ' has ' + ((t.cells[b.cell] || {}).edid || b.cell) + ' (' + b.cell + ')'; }
+  }
+  return Object.keys(missed).sort().map(function (c) { return missed[c]; });
 }
 
 function readLoadOrder(dataDir, pluginsTxt) {
@@ -324,6 +343,8 @@ function main(args) {
   const built = buildTable(got.tables, ws.worlds, data.destinations, data.cellToHold);
   const lost = CITIES.filter(function (c) { return !built.frame.has(c); });
   if (lost.length) { console.error('FAIL  ' + lost.join(', ') + ' not measured in Tamriel\'s coordinates, so the doors are not being read; nothing written'); return 1; }
+  const missed = missedHolds(got.tables, built.frame, built.kindOf, data.holdToDestination, data.cellToHold);
+  if (missed.length) { console.error('FAIL  data.json says these holds have nowhere to wake: ' + missed.join('; ') + '. Add each to destinations and holdToDestination; nothing written'); return 1; }
   const own = Object.keys(built.table);
   const places = own.reduce(function (n, w) { return n + built.table[w].length; }, 0);
   console.log(got.order.length + ' plugins read, ' + Object.keys(ws.worlds).length + ' worldspaces, ' +
@@ -352,6 +373,7 @@ function main(args) {
 }
 
 module.exports = { readPlugin: readPlugin, tamrielFrame: tamrielFrame, buildTable: buildTable,
+                   missedHolds: missedHolds,
                    readLoadOrder: readLoadOrder, install: install, main: main };
 
 if (require.main === module) { process.exitCode = main(process.argv.slice(2)); }

@@ -4,7 +4,8 @@ test-2758-deletion-requests.py
 A deletion request is taken out of the bot's own records as it starts
 (#2758). scripts\\vps\\Delete-Person.ps1 stops nothing: it writes
 deletion-requests.json into the bot's data folder, and bot.py takes it out
-of joins.json and open-tickets.json before it connects (Patrick, 18 Oct
+of joins.json, open-tickets.json and rules-carried.json (#10998) before it
+connects (Patrick, 18 Oct
 2026: "it should just fully apply the rest upon a server restart").
 
 This runs the real apply_deletion_requests on a scratch data folder:
@@ -47,6 +48,8 @@ d = tempfile.mkdtemp(prefix='thornswood-2758-bot-')
 bot.JOINS = os.path.join(d, 'joins.json')
 bot.OPEN_TICKETS = os.path.join(d, 'open-tickets.json')
 bot.DELETION_REQUESTS = os.path.join(d, 'deletion-requests.json')
+bot.LEGACY_WELCOME_DELETIONS = os.path.join(d, 'legacy-welcome-deletions.json')
+bot.CARRIED = os.path.join(d, 'rules-carried.json')
 
 
 def put(p, v):
@@ -62,6 +65,7 @@ def read(p):
 def fresh():
     put(bot.JOINS, {'900': {'last': 40, 'members': {ME: 39, YOU: 40}}})
     put(bot.OPEN_TICKETS, {'900:' + ME: 123, '900:' + YOU: 456})
+    put(bot.CARRIED, {'900': [ME, YOU], '901': [YOU]})
     put(bot.DELETION_REQUESTS, {'people': [{'discordId': ME, 'profiles': [5001]}]})
 
 
@@ -74,9 +78,19 @@ tickets = json.loads(read(bot.OPEN_TICKETS))
 yes('their join number goes, the last number given out stays, the other stays',
     ME not in joins['900']['members'] and joins['900']['members'][YOU] == 40 and joins['900']['last'] == 40)
 yes('their open ticket goes, the other stays', ('900:' + ME) not in tickets and tickets['900:' + YOU] == 456)
+carried = json.loads(read(bot.CARRIED))
+yes('their reaction to the rules carried over goes, the others stay (#10998)',
+    carried == {'900': [YOU], '901': [YOU]} and int(ME) not in bot.carried(900) and int(YOU) in bot.carried(900))
 yes('the request is deleted', not os.path.exists(bot.DELETION_REQUESTS))
 yes('the log line says counts and no id',
-    line == 'deletion requests: 1 person(s): join numbers 1, open tickets 1; done, and the request is gone')
+    line == 'deletion requests: 1 person(s): join numbers 1, open tickets 1, carried reactions 1; done, and the request is gone')
+
+fresh()
+put(bot.CARRIED, '{"900": [')
+before = read(bot.JOINS)
+line = bot.apply_deletion_requests()
+yes('a carried list that will not read leaves the request waiting and changes nothing (#10998)',
+    os.path.exists(bot.DELETION_REQUESTS) and read(bot.JOINS) == before and 'waits for the next start' in line)
 
 fresh()
 put(bot.OPEN_TICKETS, '{"900:')

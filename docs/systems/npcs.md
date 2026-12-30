@@ -69,6 +69,9 @@ LCTN annotations in `records/npc-habitats.json`. Each annotation names a real
 record and explains its habitat. An optional shared location must be that
 room's actual location or one of its parents. The catalogue builder refuses
 missing records, duplicate annotations, invalid types and unrelated groups.
+A giant camp the dungeon designer's hold lists call abandoned has the habitat
+`abandoned` there: Bleakwind Basin and Secunda's Kiss hold no giants (#9582).
+Their animals stay.
 This input travels with the content build through its existing `records`
 input directory.
 
@@ -109,12 +112,12 @@ the hours: a trader buys and sells whenever you reach it. A trader whose
 stall the navigation cannot reach from where it stands goes on walking its
 range, and the server log names it once.
 
-That is the first piece of work the server gives them. The engine moves a
-server's NPC by its position, facing and pace only. It cannot yet show one
-sitting, sleeping, eating or working a forge, nor take one through a door
-into another place, so a day with those in it waits on the engine. No AI
-package of the game runs for a kept NPC, except the one that seats a coach
-driver.
+When someone is near, a trader looks over its wares on every third pause
+at the stall during shop hours (#9034). The server starts the same gesture
+for everyone watching and ends it before the trader moves or fights. The
+trader uses its usual standing spot. It can still buy and sell during the
+pause. No game AI package runs for a kept NPC except the one that seats a
+coach driver.
 
 A visitor is not a trespasser. In Skyrim a shop or a house is opened to
 visitors by its keeper's day, and with no such day here the game took
@@ -175,6 +178,12 @@ Bandit camps share one bandit-camp baseline. Giant camps share one
 giant-camp baseline. A giant camp can be harder than a bandit camp, but
 neither kind has a ladder of tiers between its camps. Road ambushes have
 small limits and a shared wait before another can pay out.
+
+A place in the dungeon tier table is a dungeon whatever its location says,
+in every room and worldspace the table names. Dawnstar Sanctuary's location
+is a town, Ustengrav's a bandit camp and Ancestor Glade is open ground, and
+each holds as many enemies as its tier does anywhere else. The limit is the
+place's own, also where two places stand at one location (#10368).
 
 The caps count living actors and bodies waiting to return. They do not
 grow with each connection or create a second wave for each person. A
@@ -258,6 +267,13 @@ judged by its quest: `Thornswood-Last.esp` stops the vanilla ones. The server
 runs some scripts too, and has none of the game's functions that add, report
 or pay off a crime (#8866). Escaping jail has no flag; the game adds
 it only to somebody it jailed, and with no NPC guard it jails nobody.
+The flags do not cover every crime: the game never asks them about trespass
+(breaking a lock in front of somebody is one) or murder (#10415). So the
+bounty itself is off in the engine: the fork's `NoBounty.cpp` makes the game
+skip the charge for everybody, as it always did for an NPC, and store no
+bounty for a script or the console. How the people around react to a crime is
+not changed by that. The bounties guards post on a notice board are people's
+own and have nothing to do with it.
 See [Shared NPC activity](../NPC-SERVER-ACTIVITY.md) for verification.
 The [population catalogue](../NPC-POPULATION.md) lists authored counts, locations,
 caps and return times. Its coordinate files and the server policy come from the

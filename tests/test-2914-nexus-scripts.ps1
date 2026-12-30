@@ -94,15 +94,8 @@
   The last two upload the runtime's 1.0.1 and 1.0.2 first, and light makes
   and publishes revision 3, with the scripts themselves.
 
-  THE LAUNCHER'S NUMBER is worked out once in each part (#9873). It comes from the whole
-  history of this checkout, two git calls for each run of a script, and the
-  runs all stand at one commit: 112 runs asked the same question, 224 of the
-  742 programs this harness started (counted 23 Dec 2026), and on a slow
-  Windows machine it was stopped at the gate's 300 s with only the last cases
-  left. The files part's first runs still work it out themselves, one in this
-  process and two in a pwsh of their own, and are held to what
-  LauncherVersion.ps1 says; every other run, and every run of the other two
-  parts, is given it through the stand-in's own setting (Nexus.ps1).
+  The script client sends Application-Version 0.0.0, independently of the
+  launcher's source identifier. These runs do not need git history to set it.
 
   Needs node. The collection part needs 7-Zip and says SKIP without it.
   Everything it writes
@@ -127,8 +120,20 @@ function Skip([string]$what) { Write-Host "SKIP  $what" }
 $script:standin = $null
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-2914-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
 $script:plugRec = $null   # the light flags' plugin record, set where they are tested (#4279)
+# Kill requests termination. Wait for the child before releasing the handle
+# or removing the folder it serves, on both success and failure (#10697).
+function Stop-NexusStandIn($child) {
+    try {
+        if (-not $child.HasExited) { $child.Kill() }
+        $child.WaitForExit()
+    } finally { $child.Dispose() }
+}
 function Done {
-    if ($script:standin -and -not $script:standin.HasExited) { $script:standin.Kill() }
+    if ($script:standin) {
+        $server = $script:standin
+        $script:standin = $null
+        Stop-NexusStandIn $server
+    }
     if (Test-Path -LiteralPath $T) { Remove-Item -LiteralPath $T -Recurse -Force }
     Write-Host ''
     Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)
@@ -159,6 +164,9 @@ if ($null -eq $node) { Done }
 trap { $script:fail++; Write-Host ('FAIL  the harness itself stopped: ' + $_.Exception.Message) -ForegroundColor Red; Done }
 
 $js = Join-Path $rel 'nexus-collection.js'
+# Share the harness's console for node and pwsh (#10697). CreateNoWindow
+# gives each child its own hidden conhost on Windows. That host can still
+# be in the gate's job after even a WaitForExit on the child.
 # & decodes a program's output in [Console]::OutputEncoding, which is code page
 # 437 on an English Windows console, so a mod name with a letter outside ASCII
 # came back as other letters and its check failed there (#4169). This reads
@@ -168,7 +176,7 @@ function NodeSaid {
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $node.Source
     $psi.Arguments = (@($args | ForEach-Object { Q ([string]$_) }) -join ' ')
-    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
     $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
     $p = [Diagnostics.Process]::Start($psi)
@@ -246,14 +254,29 @@ if (-not $sz) { foreach ($n in '7z', '7zz', '7za') { $g = Get-Command $n -ErrorA
 
 New-Item -ItemType Directory -Force -Path $T, (Join-Path $T 'save'), (Join-Path $T 'scratch'), (Join-Path $T 'appdata') | Out-Null
 
+# A real node can exit before even the next statement. Model a child whose
+# termination is still pending when Kill returns so this check cannot race.
+if ($Part -eq 'files') {
+    $slow = [pscustomobject]@{ HasExited = $false; Stopping = $false; ExitedAtDispose = $false }
+    $slow | Add-Member ScriptMethod Kill { $this.Stopping = $true }
+    $slow | Add-Member ScriptMethod WaitForExit { $this.HasExited = $this.Stopping }
+    $slow | Add-Member ScriptMethod Dispose { $this.ExitedAtDispose = $this.HasExited }
+    Stop-NexusStandIn $slow
+    Yes 'the harness waits for the stand-in to exit before releasing its handle' $slow.ExitedAtDispose
+}
+
 # ---- the stand-in ---------------------------------------------------------------
 $KEY = 'standin-' + [Guid]::NewGuid().ToString('N')
 $psi = New-Object Diagnostics.ProcessStartInfo
 $psi.FileName = $node.Source; $psi.Arguments = Q (Join-Path $repo 'tests\fixtures\nexus-standin.js')
-$psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+$psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
 $psi.EnvironmentVariables['NEXUS_STANDIN_KEY'] = $KEY
 $psi.EnvironmentVariables['NEXUS_STANDIN_SAVE'] = (Join-Path $T 'save')
 $script:standin = [Diagnostics.Process]::Start($psi)
+if ($OnWindows) {
+    Yes 'the stand-in inherits the harness console without starting its own host' (
+        -not $script:standin.StartInfo.UseShellExecute -and -not $script:standin.StartInfo.CreateNoWindow)
+}
 $errRead = $script:standin.StandardError.ReadToEndAsync()
 $first = $script:standin.StandardOutput.ReadLineAsync()
 $heard = if ($first.Wait(15000)) { [string]$first.Result } else { '' }
@@ -274,7 +297,6 @@ $env:THORNSWOOD_NEXUS_STANDIN = $base
 $env:THORNSWOOD_NEXUS_STANDIN_KEY = $KEY
 $env:THORNSWOOD_NEXUS_API_KEY = $null
 $env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX = $null
-$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = $null
 $env:THORNSWOOD_SCRATCH_ROOT = (Join-Path $T 'scratch')
 $realAppData = $env:LOCALAPPDATA
 $script:nexusCache = Join-Path $T 'nexus-cache'
@@ -297,7 +319,7 @@ function RunProcess([string]$name, [string[]]$arguments) {
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $pwsh
     $psi.Arguments = ((@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Q (Join-Path $rel $name))) + @(Get-RunArguments $name $arguments | ForEach-Object { Q $_ })) -join ' ')
-    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($psi)
     $e = $p.StandardError.ReadToEndAsync()
     $o = $p.StandardOutput.ReadToEnd()
@@ -424,15 +446,15 @@ Yes 'a stand-in address that is not loopback is refused' ($refused -match 'loopb
 $env:THORNSWOOD_NEXUS_STANDIN = $base
 
 $env:THORNSWOOD_NEXUS_STANDIN = $null; $env:LOCALAPPDATA = (Join-Path $T 'appdata')
+$keyFile = Get-NexusKeyFile
+Yes 'the key stays outside the launcher tree (#8334)' ($keyFile -eq (Join-Path $env:LOCALAPPDATA 'Thornswood-Release\Nexus\api-key.txt'))
 $n0 = Count
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.1')
 $env:THORNSWOOD_NEXUS_STANDIN = $base; $env:LOCALAPPDATA = $realAppData
 # A cloud session holds no key since #2841: the stop names Nexus-Run.ps1, which runs it with the key, and One's file.
-YesR 'with no key on the machine a file upload stops, naming Nexus-Run.ps1 and the file' ($r.Code -eq 1 -and $r.Out -match 'Nexus-Run\.ps1' -and $r.Out.Contains([IO.Path]::Combine('Thornswood', 'Nexus', 'api-key.txt')) -and $r.Out -match 'Nothing was changed on Nexus') $r
+YesR 'with no key on the machine a file upload stops, naming Nexus-Run.ps1 and the file' ($r.Code -eq 1 -and $r.Out -match 'Nexus-Run\.ps1' -and $r.Out.Contains([IO.Path]::Combine('Thornswood-Release', 'Nexus', 'api-key.txt')) -and $r.Out -match 'Nothing was changed on Nexus') $r
 Yes 'and asks nothing first' ((Count) -eq $n0)
 
-$shallow = "$(& git -C $Repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
-if ($shallow) { Skip "Set-NexusKey.ps1 -Check and sections 3 to 5, which ask the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
 $r = Run 'Set-NexusKey.ps1' @('-Check')
 YesR 'Set-NexusKey.ps1 -Check says where the key is and that its account owns both mods' ($r.Code -eq 0 -and $r.Out -match 'owns 192001, Thornswood Content' -and $r.Out -match 'owns 192762, Thornswood Client Runtime' -and $r.Out -match 'THORNSWOOD_NEXUS_STANDIN_KEY') $r
 $r = Run 'Set-NexusKey.ps1' @()
@@ -444,9 +466,8 @@ $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Versio
 $got = @(Since $n0)
 YesR '-WhatIf reads the mod and says the upload and the version it would make' ($r.Code -eq 0 -and $r.Out -match ('POST /v3/uploads\s+\{"size_bytes":300000,"filename":"Thornswood Client Runtime-1\.0\.1\.7z","md5":"' + $md5 + '"\}') -and $r.Out -match 'POST /v3/mod-files/file-runtime/versions' -and $r.Out -match '"archive_existing_file":true' -and $r.Out -match 'which archives 1\.0\.0 \(file id 809366\)') $r
 Yes '-WhatIf sends only reads' ($got.Count -ge 3 -and @(Writes $got).Count -eq 0)
-. (Join-Path $rel 'LauncherVersion.ps1')
-$appVersion = Get-LauncherVersion -RepoDir $repo
-Yes 'every API request carries the key and both Application headers, the version being the launcher''s number' ($appVersion -match '^\d+\.\d+\.\d+$' -and @($got | Where-Object { $_.key -ne 'right' -or -not $_.appName -or $_.appVersion -cne $appVersion }).Count -eq 0)
+Yes 'every API request carries the fixture key and both Application headers with the unnumbered script version' (
+    @($got | Where-Object { $_.key -ne 'right' -or $_.appName -cne 'Thornswood' -or $_.appVersion -cne '0.0.0' }).Count -eq 0)
 $p = RunProcess 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.1', '-WhatIf')
 YesR 'the same -WhatIf as a pwsh of its own prints the same and ends 0 the same (#7654)' (SameRun $r $p) $p
 
@@ -456,14 +477,6 @@ YesR 'a version Nexus refuses stops before anything is asked' ($r.Code -eq 1 -an
 $p = RunProcess 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', 'one point one!')
 YesR '  and as a pwsh of its own it stops with the same lines and the same code (#7654)' (SameRun $r $p) $p
 
-# From here every run is given the number (THE LAUNCHER'S NUMBER), once it is
-# seen that nothing but a run against the stand-in takes it.
-$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = '1.2.3'
-Yes 'against the stand-in a run takes the launcher''s number from the harness (#9873)' ((Get-NexusAppVersion) -ceq '1.2.3')
-$env:THORNSWOOD_NEXUS_STANDIN = $null
-Yes '  and without the stand-in it works the number out itself' ((Get-NexusAppVersion) -ceq $appVersion)
-$env:THORNSWOOD_NEXUS_STANDIN = $base
-$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = $appVersion
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.0')
 YesR 'a version already on the file stops before any write' ($r.Code -eq 1 -and $r.Out -match 'already on that file, as file id 809366' -and @(Writes @(Since $n0)).Count -eq 0) $r
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192001', '-File', 'nothing of ours', '-Archive', $archive, '-Version', '1.3', '-WhatIf')
@@ -855,10 +868,7 @@ foreach ($case in @(
 
 } else {
 # ---- what the revisions and light parts both start from ------------------------------
-if ("$(& git -C $repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true') { Skip "the collection revision runs, which ask the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
-# The launcher's number, once for every run below (THE LAUNCHER'S NUMBER).
-. (Join-Path $rel 'LauncherVersion.ps1')
-$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = Get-LauncherVersion -RepoDir $repo
+
 if (-not $sz) { Skip 'the collection revision runs: 7-Zip is not on this machine'; Done }
 $baseArchive = Join-Path $T 'vortex\collection_7essxf_2_2026-10-03T17-33-45Z.7z'
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $baseArchive) | Out-Null
@@ -1286,6 +1296,12 @@ $r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', '
 YesR '  -Plugins with no -Records is refused' ($r.Code -eq 1 -and $r.Out -match '-Records names no editor id pattern') $r
 $r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', '../Eyes.esp', '-Records', 'Eyes*')
 YesR '  a plugin path that leaves the archive is refused' ($r.Code -eq 1 -and $r.Out -match 'is not a plugin of the archive') $r
+# -Places (#10801): what each plugin of -Plugins places and changes in the
+# world, read with List-PluginPlaces.py, with or without -Records.
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', 'core/Eyes.esp', '-Places')
+YesR '#10801 -Places reads what a plugin of the archive places with List-PluginPlaces.py, with no -Records' ($r.Code -eq 0 -and $r.Out -match 'places and changes in the world' -and $r.Out -match '"plugin": "Eyes\.esp"' -and $r.Out -notmatch 'Records, by editor id' -and $r.Out -notmatch 'nexus-file-1932') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Places')
+YesR '#10801   and -Places with no -Plugins is refused' ($r.Code -eq 1 -and $r.Out -match '-Places is given and -Plugins names no plugin') $r
 # -Movie, -Functions and -Made (#9531): what a menu movie's functions do, read
 # with List-MovieActions.py from the archive, and the movie never kept.
 $mm = Join-Path $T 'moviemod'

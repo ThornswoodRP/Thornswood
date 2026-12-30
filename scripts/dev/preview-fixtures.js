@@ -41,22 +41,12 @@ function fill(root, fixture, now) {
       { title: 'Voice drops after a cell change', text: 'Going through a door can cut your voice for a few seconds. It comes back by itself.', where: ['Main', 'Dev'] },
       { title: 'Notice board paper does not scroll', text: 'A long paper on a board shows only its first page.', where: ['Dev'] },
       { title: 'Bedroll rest rate shows the bed rate', text: 'The rate shown is the bed\'s. What you rest is right.', where: ['Main'] }
-    ],
-    roadmap: { lanes: [
-      { name: 'Being worked on', rows: [{ title: 'Notice boards by role', text: 'Boards for guards, courts and traders.' }, { title: 'Journals', text: 'Share one, or give it to somebody to read.' }] },
-      { name: 'Next', rows: [{ title: 'Skill tree: more branches', text: 'More to choose in every class.' }, { title: 'Riding and lock picking as skill points', text: '' }] },
-      { name: 'Later', rows: [{ title: 'Horses for hire', text: 'At the stables of each hold.' }, { title: 'Ships between the ports', text: '' }] }
-    ] }
-  });
-  // The collection's address comes from the main feed, and the News page from
-  // the notes of the releases below (github).
-  write(path.join(root, 'feed', 'version', '00000001.json'), {
-    collectionUrl: 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf', collectionRevision: 9
+    ]
   });
   // The page as the site last wrote it, which it writes again from those notes
   // a minute after it starts.
   write(path.join(data, 'news.json'), {
-    launcher: '1.3.250', collection: 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf/revisions/9',
+    launcher: '1.3.250',
     news: NOTES.map((n) => {
       const said = n[2].split('\n'), at = new Date(n[1]);
       return { date: at.toLocaleDateString('en-US', { timeZone: 'America/Denver' }).replace(/\//g, '-') + ' ' +
@@ -68,12 +58,12 @@ function fill(root, fixture, now) {
 
   const uploads = path.join(root, 'uploads');
   fs.mkdirSync(uploads, { recursive: true });
-  const shots = [['whiterun-dawn.webp', 'Sigrun', 'Whiterun at dawn', 'banner-1200.webp'],
-                 ['riften-forge.webp', 'Torvar', 'The forge in Riften', 'banner-800.webp'],
+  const shots = [['whiterun-dawn.webp', 'Sigrun', 'Whiterun at dawn', 'banner-trees-1500.webp'],
+                 ['riften-forge.webp', 'Torvar', 'The forge in Riften', 'banner-you-1500.webp'],
                  ['falkreath-woods.jpg', 'Ilse of Falkreath', 'Falkreath woods', 'banner.jpg'],
-                 ['bannered-mare.webp', 'Hulda', 'The Bannered Mare', 'banner-1600.webp']];
-  const waiting = [['winterhold-road.webp', 'Edda', 'Snow on the Winterhold road', '', 'banner-800.webp'],
-                   ['markarth-lights.webp', 'Brenna Iron-Hand', '', 'first one', 'banner-1200.webp']];
+                 ['bannered-mare.webp', 'Hulda', 'The Bannered Mare', 'banner-portraits-1500.webp']];
+  const waiting = [['winterhold-road.webp', 'Edda', 'Snow on the Winterhold road', '', 'banner-you-1500.webp'],
+                   ['markarth-lights.webp', 'Brenna Iron-Hand', '', 'first one', 'banner-trees-1500.webp']];
   shots.forEach((s) => fs.copyFileSync(path.join(root, 'public', s[3]), path.join(uploads, s[0])));
   waiting.forEach((s) => fs.copyFileSync(path.join(root, 'public', s[4]), path.join(uploads, s[0])));
   write(path.join(data, 'gallery.json'), shots.map((s, i) => ({ name: s[0], url: '/shot/' + s[0], by: s[1], alt: s[2], at: now - (i + 1) * DAY })));
@@ -214,7 +204,23 @@ function github(p) {
     assets: [file(1, 'Thornswood-Setup.exe', 88080384)] }].concat(NOTES.map((n) => ({ id: n[0], tag_name: 'build-1.3.' + n[0], name: 'Release build-1.3.' + n[0],
     draft: false, published_at: n[1], body: n[2], assets: n[0] === 250 ? [file(2, 'manifest.json', 100)] : [] })));
   if (/\/releases\/assets\/2$/.test(p)) return { moved: MANIFEST };
-  if (p === new URL(MANIFEST).pathname) return { tag: 'build-1.3.250', collectionRevision: 9 };
+  const commit = 'a'.repeat(40);
+  if (p === new URL(MANIFEST).pathname) return { schema: 1, repo: 'ThornswoodRP/Thornswood',
+    tag: 'build-1.3.250', commit, collectionRevision: 9 };
+  const client = 'records/client-build.json';
+  const fork = 'https://github.com/ThornswoodRP/skymp';
+  if (p.endsWith('/contents/' + client + '?ref=' + commit)) return {
+    type: 'file', path: client, encoding: 'base64',
+    content: Buffer.from(JSON.stringify({ fork, forkCommit: 'b'.repeat(8) })).toString('base64')
+  };
+  if (p.endsWith('/contents/engine/skymp?ref=' + commit)) return {
+    type: 'submodule', path: 'engine/skymp', sha: 'b'.repeat(40), submodule_git_url: fork + '.git'
+  };
+  const record = 'records/collection-plugins.json';
+  if (p.endsWith('/contents/' + record + '?ref=' + commit)) return {
+    type: 'file', path: record, encoding: 'base64',
+    content: Buffer.from(JSON.stringify({ version: 1, collection: '7essxf', revision: 9 })).toString('base64')
+  };
   return null;
 }
 

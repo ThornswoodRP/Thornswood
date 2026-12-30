@@ -138,6 +138,22 @@ yes('text, and a four byte value with another master\'s index, are not', uses.re
 yes('so exactly the two', uses.refs.length === 2);
 yes('it declares no Creation Club master', uses.masters.length === 0);
 
+// Dawnguard.esm places a door on a Creation Club base, and Thornswood-Last.esp
+// carries that door switched off (#10478). The same base on any other door is not the game's.
+const dawnguard = plugin(['Skyrim.esm', 'Update.esm'], [
+  group('REFR', [record('REFR', 0x0201534f, [sub('NAME', u32(0x01003057))])])
+]);
+const onTop = plugin(['Skyrim.esm', 'Update.esm', 'Dawnguard.esm'], [
+  group('REFR', [record('REFR', 0x0201534f, [sub('NAME', u32(0x01003057))]),
+                 record('REFR', 0x02015350, [sub('NAME', u32(0x01003057))]),
+                 record('REFR', 0x0301534f, [sub('NAME', u32(0x01003057))])])
+]);
+const dawnguardBase = C.baseReferences(dawnguard, cc, 'Dawnguard.esm');
+yes('what Dawnguard.esm itself points at is the base game\'s part too', dawnguardBase.has('1534f:dawnguard.esm|3057:update.esm'));
+yes('...so a door of its carried on is not found, and any other door on that base is',
+    C.pluginUses(onTop, cc, dawnguardBase, 'Mine.esp').refs.map(function (r) { return r.formId; }).join() === '2015350,301534f');
+yes('...and each of the game\'s own plugins that can name one is read', C.BASE_GAME.join() === 'Update.esm,Dawnguard.esm,HearthFires.esm,Dragonborn.esm');
+
 const paid = plugin(['Skyrim.esm', 'Update.esm', 'ccASVSSE001-ALMSIVI.esm'], []);
 yes('a plugin declaring a paid Creation Club master is found', JSON.stringify(C.pluginUses(paid, cc, base, 'Paid.esp').masters) === '["ccASVSSE001-ALMSIVI.esm"]');
 const free = plugin(['Skyrim.esm', 'Update.esm', 'ccBGSSSE001-Fish.esm', 'ccQDRSSE001-SurvivalMode.esl'], []);
@@ -313,6 +329,25 @@ yes('the mentions left are all in tables that only describe a record or list it 
   yes('...allows the same record in WARMTH, which only describes it', got.some(function (h) { return h.allowed && h.table === 'WARMTH'; }));
   yes('...refuses a paid Creation Club file wherever it is', got.some(function (h) { return !h.allowed && h.why === 'a paid Creation Club file' && /ALMSIVI/.test(h.key); }));
   yes('...and lets a free one\'s form key through, even in a harvest row', !got.some(function (h) { return /Fish/.test(h.key); }));
+  // GROUND lists every room with water in it, Update.esm's own among them
+  // (30e6, #8318). It may, while the needs block alone reads it, to measure the
+  // cell somebody already stands in.
+  const inTable = function (name) {
+    return C.gamemodeUses(records, [{ name: path.join('game', 'gamemode-tables', name + '.json'),
+      text: '{ "placed": { "30e6:Update.esm": [] } }' }], true);
+  };
+  yes('GROUND may name a room of Update.esm\'s, and a table that sends people may not',
+      inTable('GROUND').length === 1 && inTable('GROUND')[0].allowed && inTable('PLACES').length === 1 && !inTable('PLACES')[0].allowed);
+  const paid = C.gamemodeUses(records, [{ name: path.join('game', 'gamemode-tables', 'GROUND.json'),
+    text: '{ "placed": { "801:ccBGSSSE014-SpellPack01.esl": [] } }' }], true);
+  yes('...and a paid Creation Club file is refused in GROUND too',
+      paid.length === 1 && !paid[0].allowed && paid[0].why === 'a paid Creation Club file');
+  const readsGround = fs.readdirSync(path.join(REPO, 'game', 'gamemode')).filter(function (f) {
+    if (!/\.ts$/.test(f)) { return false; }
+    const code = read('game/gamemode/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'[^'\n]*'/g, "''");
+    return /\bGROUND\b/.test(code);
+  }).sort();
+  yes('...and only the needs block reads GROUND (' + readsGround.join(', ') + ')', readsGround.join() === 'header.ts,needs.ts');
   const json = { name: 'harvests.json', text: [
     '{',
     '  "harvests": {',
@@ -351,7 +386,8 @@ yes('the mentions left are all in tables that only describe a record or list it 
   const last = { name: 'last-plugin.json', text: JSON.stringify({
     quests: { stopped: [{ quest: '306a:Update.esm', edid: 'ccSomething' }],
               kept: [{ quest: '306b:Update.esm', edid: 'ccOther' }] },
-    arrivalTalk: [{ quest: '306c:Update.esm' }]
+    arrivalTalk: [{ quest: '306c:Update.esm' }],
+    unusedDoors: { disabled: ['2f98:Update.esm', '2:ccEEJSSE001-Hstead.esm'], rooms: ['2f99:Update.esm'], open: ['3057:Update.esm'] }
   }) };
   const inLast = C.gamemodeUses(records, [last], true);
   yes('in last-plugin.json a stopped quest may name one',
@@ -359,6 +395,11 @@ yes('the mentions left are all in tables that only describe a record or list it 
   yes('...a kept quest may not, nor the arrival talk',
       inLast.some(function (h) { return !h.allowed && /306b/.test(h.key); }) &&
       inLast.some(function (h) { return !h.allowed && /306c/.test(h.key); }));
+  yes('...a door it switches off and the room behind one may (#10478)',
+      ['2f98', '2f99'].every(function (id) { return inLast.some(function (h) { return h.allowed && h.key.indexOf(id) === 0; }); }));
+  yes('...and nothing else of that list may, nor a paid Creation Club file in it',
+      inLast.some(function (h) { return !h.allowed && /3057/.test(h.key); }) &&
+      inLast.some(function (h) { return !h.allowed && h.why === 'a paid Creation Club file'; }));
   // last-plugin-policy.json keeps the frozen historicPropertySites list (#7463).
   const policy = { name: 'last-plugin-policy.json', text: JSON.stringify({
     authoredDoorDefaults: {

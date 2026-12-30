@@ -10,7 +10,7 @@ traps stayed.
 
 ## The cast and the catch
 
-Once the line is in, a fish bites in 3 to 8 seconds. Then hold the
+A fish bites 6 to 11 seconds after you press E, including the cast. Then hold the
 left mouse button or Space to raise the zone, and let go to lower it.
 Keep the fish inside the zone until the bar is full and it is yours.
 Let the bar run empty and it escapes. A cast has a minute.
@@ -186,13 +186,6 @@ trap that comes up empty is no piece of work.
 
 One catch, one trap set and one trap emptied are each one piece of
 work, whatever the yield. 100, then 250, then 600.
-
-## The catch laid out in Windhelm
-
-Fish laid out and hung up in Windhelm (three records in
-WindhelmSSE.esp) are the fisher's. They are taken by hand, so no pole
-is asked. They are novice, wait the novice water's 10 minutes, and give
-the novice catch, one of whatever fish the record's own list holds.
 
 ## What you are handed
 

@@ -200,8 +200,8 @@ yes('B3 and ours are the repository\'s, Thornswood-Last.esp the one its manifest
   decision 1, B) are the chat block's staff test as a table, and the staff
   block's proof and log as a stand-in that keeps every row it is handed.
 */
-const LIFT = ['holdOfBuilding', 'seatTitle', 'notStewardHere', 'nameOf', 'shippedName', 'evict', 'rentCmd',
-              'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord'];
+const LIFT = ['cleared', 'holdOfBuilding', 'seatTitle', 'notStewardHere', 'nameOf', 'shippedName', 'evict', 'rentCmd',
+              'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord', 'ownRent', 'officeAccountOf'];
 const lifted = LIFT.map((n) => fnSrc(prop, n));
 const holdTown = slice(gm, '  var HOLD_TOWN = {', '};');
 const officeAtDoor = /\n  var OFFICE_AT_DOOR = '[^\n]*';/.exec(gm);
@@ -225,6 +225,7 @@ function steward(keeps, staff) {
   const logged = [];
   const plogged = [];
   const g = {
+    __thornswoodDungeonClaims: require('./no-claim-rules'),
     __thornswoodIsStaff: function (pid) { return staff.indexOf(pid) !== -1; },
     __thornswoodStaff: {
       unproven: function (cmd) { return cmd && cmd.proven === true ? '' : UNPROVEN_SAID; },
@@ -237,7 +238,8 @@ function steward(keeps, staff) {
     'keepOwed',
     // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
     'claimEnded',
-    'var givenNames = {};\n' + holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict, rentCmd: rentCmd };');
+    // Whoever lost the place is told (#9586): game/tests/test-9586-steward-gives.js holds that.
+    'function tellLost() { }\n' + require('./no-hold-places')(gm) + 'var givenNames = {};\n' + holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict, rentCmd: rentCmd };');
   const f = make(inBlock, NAME, claims, function () { return at; },
     function (pid) { return pid === STEW && keeps.length > 0; },
     function (pid, hold) { return pid === STEW && keeps.indexOf(hold) !== -1; },
@@ -399,10 +401,10 @@ if (lifted.every((s) => !!s) && holdTown && officeAtDoor && inBlock && NAME) {
   const keepRecord = null;
   const f2 = new Function('BUILDING_HOLD', 'BUILDING_NAME', 'claims', 'here', 'isSteward', 'isStewardOf',
     'holderOf', 'save', 'pushAll', 'plog', 'redrawPanel', 'rentDue', 'globalThis', 'g', 'personName',
-    'var givenNames = {};\n' + holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict };')(
+    require('./no-hold-places')(gm) + 'var givenNames = {};\n' + holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict };')(
     inBlock, NAME, nolog.claims, function () { return breezehome; }, function () { return false; }, function () { return false; },
     function (b) { return nolog.claims[b] || null; }, function () { }, function () { }, function () { }, function () { },
-    function () { }, {}, { __thornswoodIsStaff: function () { return true; }, __thornswoodStaff: { unproven: function () { return ''; }, record: keepRecord } },
+    function () { }, {}, { __thornswoodDungeonClaims: require('./no-claim-rules'), __thornswoodIsStaff: function () { return true; }, __thornswoodStaff: { unproven: function () { return ''; }, record: keepRecord } },
     function () { return 'Hadvar'; });
   const toldNolog = [];
   f2.evict(1, STAFF, function (p, m) { toldNolog.push(m); }, PROVEN);

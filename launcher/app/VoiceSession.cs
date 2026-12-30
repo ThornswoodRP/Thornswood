@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -56,6 +57,13 @@ namespace Thornswood
             public TimeProvider Time = TimeProvider.System;
             public Func<double> Jitter = Random.Shared.NextDouble;
             public Func<Uri, IReadOnlyList<string>, CancellationToken, Task<WebSocket>> Dial = DialSocket;
+            /// <summary>
+            /// Opens the engine that turns this person's voice into words
+            /// (VoiceWords.cs), saying through its argument what it did, or
+            /// null when there is none. Voice.cs hands in the real one
+            /// (VoiceWordsEngine.Open); a harness hands in a stand-in.
+            /// </summary>
+            public Func<Action<string>, IWordsEngine> Words;
         }
 
         /// <summary>The real socket: a ClientWebSocket offering the protocols, connected.</summary>
@@ -82,15 +90,14 @@ namespace Thornswood
         readonly World world;
         readonly VoiceLoop loop;
         readonly VoiceMix mix = new VoiceMix();
+        readonly VoiceWords words;
         readonly IOpusEncoder encoder;
         readonly byte[] packet = new byte[1275];
         VoiceAudio audio;
-        VoiceCaptions captions;
-        volatile VoiceCaptions captionInput;
         bool captionAllowed;
-        long captionTailUntil;
-        int captionEpoch;
-        long audioSince;
+        // How long words of a press that has ended may still go: its number and
+        // when that runs out (#7844).
+        readonly Dictionary<int, long> captionTails = new Dictionary<int, long>();
         int closing;
         bool Closing => Volatile.Read(ref closing) != 0;
 
@@ -110,7 +117,9 @@ namespace Thornswood
             encoder.UseInbandFEC = true;
             encoder.PacketLossPercent = 5;
             loop = world.Loop();
-            audioSince = Now();
+            // The words of a phrase come from the engine's thread and go out
+            // from the loop, in order with everything else the socket says.
+            words = new VoiceWords(world.Words, (heard, press, text) => Post(() => Caption(heard, press, text)), line => Post(() => Say(line)));
             pinger = world.Time.CreateTimer(delegate { Post(Ping); }, null,
                                             TimeSpan.FromMilliseconds(PING_EVERY), TimeSpan.FromMilliseconds(PING_EVERY));
             Post(delegate { Host("status", "waiting for config"); });
@@ -209,6 +218,10 @@ namespace Thornswood
 
         // Read by the microphone's thread: whether to send, and to whom.
         volatile bool micLive;
+        // Which press of the talk key the microphone is open for, 0 while it is
+        // closed. pressed counts them.
+        volatile int micPress;
+        int pressed;
         volatile VoicePeer[] live = new VoicePeer[0];
         long frames;
         // With forward (#7887): the roster of this connection said so, and no
@@ -233,45 +246,62 @@ namespace Thornswood
         {
             bool now = MicLive();
             bool permitted = !Closing && !mix.Silent && myPeer > 0 && captionAllowed && !hushed.Contains(myProfile);
-            if (!permitted) ResetCaptions();
-            else
+            // Off drops whatever was heard and not yet sent (#9257).
+            if (!permitted) captionTails.Clear();
+            else if (!now && micLive)
             {
-                if (captions == null && now)
-                {
-                    int epoch = captionEpoch;
-                    captions = new VoiceCaptions(text => Post(() => Caption(epoch, text)),
-                        why => Post(() => { if (epoch == captionEpoch) Quiet(why); }));
-                }
-                if (captions != null)
-                {
-                    if (now) captionInput = captions;
-                    else
-                    {
-                        captionInput = null;
-                        if (micLive) captionTailUntil = Now() + 2000;
-                    }
-                    captions.Talking(now);
-                }
+                foreach (int old in captionTails.Where(t => Now() > t.Value).Select(t => t.Key).ToList()) captionTails.Remove(old);
+                captionTails[micPress] = Now() + CAPTION_TAIL;
             }
+            Words(permitted);
             if (now && !micLive) foreach (VoicePeer p in live) p.NewSpurt();
+            if (now != micLive) micPress = now ? ++pressed : 0;
             micLive = now;
             Host("talking", now ? "1" : "0");
         }
 
+        /// <summary>A new connection, character or silence: no words until the service says so again.</summary>
         void ResetCaptions()
         {
-            captionInput = null;
-            captionTailUntil = 0;
-            if (captions == null) return;
-            captionEpoch++;
-            captions.Dispose();
-            captions = null;
+            captionTails.Clear();
+            Words(false);
         }
 
-        void Caption(int epoch, string text)
+        /*
+          Sharing on or off, said once in launcher.log each time it changes.
+          The line says nothing of what was said.
+        */
+        void Words(bool on)
         {
-            if (Closing || mix.Silent || !captionAllowed || myPeer <= 0 || captionEpoch != epoch ||
-                hushed.Contains(myProfile) || (!talking && Now() > captionTailUntil)) return;
+            if (on == words.Wanted) return;
+            words.Want(on);
+            if (world.Words == null && on)
+            {
+                Say("the voice service asked for this voice as words, and this launcher has no words engine, so nothing is sent");
+                return;
+            }
+            Say(on ? "voice as words: on, so each phrase said while the talk key is held goes to the voice service as words"
+                   : "voice as words: off");
+        }
+
+        // How long after the key comes up the voice service still takes words
+        // (THORNSWOOD_CAPTION_TAIL_MS in voice-server.js).
+        const long CAPTION_TAIL = 2000;
+
+        /// <summary>
+        /// The words of one phrase to the voice service (#7844), and nowhere
+        /// else: not to launcher.log, not to a file. The service decides who
+        /// sees them (voice-server.js, relayCaption). heard is the turn of
+        /// sharing the phrase was said in: one said before a silence, a new
+        /// character or sharing going off is never sent after it. press is
+        /// the press of the talk key it was said in, and the two seconds are
+        /// counted from that press's own end: a later press does not send
+        /// what was made too late for an earlier one.
+        /// </summary>
+        void Caption(int heard, int press, string text)
+        {
+            if (Closing || mix.Silent || !words.Wanted || heard != words.Turn || string.IsNullOrEmpty(text) ||
+                (press != micPress && !(captionTails.TryGetValue(press, out long until) && Now() <= until))) return;
             Send(w => { w.WriteString("t", "caption"); w.WriteString("text", text); });
         }
 
@@ -380,10 +410,13 @@ namespace Thornswood
         void Frame(float[] pcm)
         {
             if (Closing || mix.Silent) return;
-            mix.Meter.Capture(pcm, micLive);
+            bool on = micLive;
+            mix.Meter.Capture(pcm, on);
             long n = Interlocked.Increment(ref frames);
-            if (!micLive) return;
-            captionInput?.Frame(pcm);
+            // Before anything else that can return: a phrase ends when the
+            // key comes up, so the words see that frame too.
+            words.Frame(pcm, micPress);
+            if (!on) return;
             // Before the peers: somebody alone is told their microphone is
             // silent too, before anybody is near enough to not hear them.
             int silence = micSilence.Held(pcm);
@@ -424,7 +457,7 @@ namespace Thornswood
             // before any packet, and only the newest packets (VoiceOutbox).
             public readonly VoiceOutbox Out = new VoiceOutbox();
             public bool Open;
-            public long StartedAt, ReceivedAt, WrittenAt;
+            public long StartedAt, OpenedAt, ReceivedAt, WrittenAt;
             public int Peer, PingQueued, PongRx, RxMessages, RxReceives, Queued, Written;
             public int AudioQueued, AudioWritten, AudioIn;
             public Task Sending;
@@ -536,26 +569,23 @@ namespace Thornswood
 
         void Ping()
         {
-            if (audio != null)
-            {
-                long now = Now();
-                string summary = mix.AudioSummary(now - audioSince);
-                audioSince = now;
-                Quiet("audio levels " + summary);
-            }
-            if (ws == null || !ws.Open || myPeer == 0) return;
-            long quiet = Now() - heard;
+            if (ws == null || !ws.Open) return;
+            // A WebSocket can still answer control pings when the service
+            // never received our join. Count from open until welcome (#6494).
+            long quiet = Now() - (myPeer == 0 ? ws.OpenedAt : heard);
             if (quiet > SILENT_AFTER)
             {
-                Say("nothing from the voice server for " + Math.Round(quiet / 1000.0).ToString(CultureInfo.InvariantCulture) +
+                Say((myPeer == 0 ? "no welcome from the voice server for " : "nothing from the voice server for ") +
+                    Math.Round(quiet / 1000.0).ToString(CultureInfo.InvariantCulture) +
                     " s, so looking for it again");
                 Sock dead = ws;
                 ws = null;
-                Close(dead, "silent");
+                Close(dead, myPeer == 0 ? "no_welcome" : "silent");
                 Lost();
                 return;
             }
-            Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "ping"); }, true);
+            if (myPeer != 0)
+                Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "ping"); }, true);
         }
 
         /* The socket is gone, however it went. */
@@ -828,7 +858,7 @@ namespace Thornswood
         void Opened(Sock s)
         {
             s.Open = true;
-            heard = Now();
+            s.OpenedAt = heard = Now();
             // profileId and name are our word; the service takes who this is
             // from the token and only writes down a profileId that disagrees.
             Send(delegate (Utf8JsonWriter w)
@@ -838,7 +868,6 @@ namespace Thornswood
                 w.WriteString("name", cfg.Name);
                 w.WriteString("mode", mode);
             });
-            Host("status", "connected");
         }
 
         static string Str(JsonElement o, string name)
@@ -889,10 +918,21 @@ namespace Thornswood
                 // In, so the next loss starts again from two seconds.
                 if (t == "welcome")
                 {
-                    myPeer = (int)Num(m, "peer");
+                    if (!m.TryGetProperty("peer", out var peerValue) ||
+                        peerValue.ValueKind != JsonValueKind.Number ||
+                        !peerValue.TryGetInt32(out int peerId) || peerId <= 0) return;
+                    // A fresh welcome replaces the peer and its sharing choices
+                    // even if the socket stays open. Announce the join only once.
+                    bool firstWelcome = myPeer == 0;
+                    myPeer = peerId;
                     if (ws != null) ws.Peer = myPeer;
+                    if (firstWelcome) Host("status", "connected");
                     myProfile = cfg.ProfileId;
                     tries = 0;
+                    // The service says this person's choices again straight
+                    // after this (#7843); nothing is words until it has.
+                    captionAllowed = false;
+                    ResetCaptions();
                     Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "talk"); w.WriteBoolean("on", talking); });
                     return;
                 }
@@ -1487,7 +1527,7 @@ namespace Thornswood
             });
         }
 
-        public void Silence() { mix.Silence(); captionInput = null; }
+        public void Silence() { mix.Silence(); words.Want(false); }
 
         public void Dispose()
         {
@@ -1499,8 +1539,8 @@ namespace Thornswood
             // the outstanding workers and their encoder until they return.
             loop.Finish(delegate
             {
-                ResetCaptions();
                 audio?.Dispose();
+                words.Dispose();
                 try
                 {
                     if (retry != null) { retry.Dispose(); retry = null; }

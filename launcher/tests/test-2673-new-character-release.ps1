@@ -224,7 +224,7 @@ try {
     else {
         $parts = @()
         $m = [regex]::Match([IO.File]::ReadAllText($Gm), "var PARTS = \[([^\]]*)\];")
-        if ($m.Success) { $parts = @([regex]::Matches($m.Groups[1].Value, "'([a-z]+)'") | ForEach-Object { $_.Groups[1].Value }) }
+        if ($m.Success) { $parts = @([regex]::Matches($m.Groups[1].Value, "'([a-z ]+)'") | ForEach-Object { $_.Groups[1].Value }) }
         $js = Join-Path $T 'read.js'
         [IO.File]::WriteAllText($js, @'
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -235,7 +235,7 @@ const logged = [];
 const box = { require: require, console: { log: (s) => logged.push(s) }, log: (s) => logged.push(s) };
 // The world the release asks whether a listed id is held now: the thrown-away
 // characters are gone, said in the engine's own words (WorldState::GetFormAt, #5036).
-box.mp = { get: (id) => { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } };
+box.mp = { hasForm: () => false, get: (id) => { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } };
 box.globalThis = box;
 vm.createContext(box);
 const was = process.cwd(); process.chdir(dir);

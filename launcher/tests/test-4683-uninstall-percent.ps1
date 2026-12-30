@@ -71,7 +71,7 @@ function Lift([string]$text, [string]$signature) {
     return $null
 }
 
-$scriptSrc = Lift $src 'public static string Script(string[] targets, int waitFor, string note, string updateExe = null, string rootRecord = null)'
+$scriptSrc = Lift $src 'public static string Script(string[] targets, int waitFor, string note, string updateExe = null, string rootRecord = null, string appFolder = null)'
 Yes 'Uninstall.cs has Script' ($null -ne $scriptSrc)
 if ($null -eq $scriptSrc) { Done }
 # Read from the code, so it holds with no compiler too: every value Script
@@ -109,15 +109,14 @@ $U = $asm.GetType('Thornswood.Uninstall')
 # null, as it does from the launcher.
 function Build([string]$root, [string[]]$targets, [int]$pid_, $note, $update, $record) {
     $PathsT.GetField('Root').SetValue($null, $root)
-    return [string]$U.GetMethod('Script').Invoke($null, [object[]]@([string[]]$targets, $pid_, $note, $update, $record))
+    return [string]$U.GetMethod('Script').Invoke($null, [object[]]@([string[]]$targets, $pid_, $note, $update, $record, $null))
 }
 
 # ---- 1. the text --------------------------------------------------------------
-# A backslash, as the launcher's paths have on Windows: Script fences its
-# targets to Root plus a backslash, so off Windows a target joined with /
-# fell outside the fence, was left out of the script, and the Game folder
-# failed to read back as itself here.
-$sep = '\'
+# The platform's own separator, which Script fences its targets with since
+# #8392: off Windows a target joined with a backslash falls outside Root, is
+# left out of the script, and the Game folder fails to read back as itself.
+$sep = [string][IO.Path]::DirectorySeparatorChar
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-4683-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 try {

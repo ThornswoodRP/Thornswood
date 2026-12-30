@@ -74,6 +74,25 @@ w=world();{
 }
 assert.throws(()=>createKillContracts({mp:w.mp,population:{keep:[]},identity:()=>null}),/source/i);
 {
+  // #10367: its dungeon away until its turn, the work is taken all the same and waits; a kill counts once it is back.
+  w=world();const off=new Set(),id=w.ids.get('86a88:Skyrim.esm'),state=w.states.get(id);
+  const svc=createKillContracts({mp:w.mp,population:compact,raceOf:n=>w.states.get(n).race,identity:n=>n===1?'human-session':null,away:n=>off.has(n)});
+  state.isDisabled=true;
+  assert.equal(svc.available('wolf'),false,'one that is off for good offers no work');
+  assert.equal(svc.take(held(),'wolf').why,'unavailable');
+  off.add(id);
+  assert.equal(svc.available('wolf'),true);assert.equal(svc.away('wolf'),true);assert.equal(svc.away('giant'),false);
+  for(const fallen of [false,true]) {
+    // Beaten before its dungeon went, it comes back in its next life, and only that one counts.
+    state.isDisabled=true;state.isDead=fallen;off.add(id);
+    const b=held();assert.ok(svc.take(b,'wolf').ok);
+    state.isDead=true;assert.equal(svc.credit(b,1,id).ok,false,'nothing is beaten while it is away');
+    state.isDisabled=false;state.isDead=false;off.delete(id);if(fallen)state.lifeGeneration++;
+    assert.equal(svc.away('wolf'),false);
+    state.isDead=true;assert.ok(svc.credit(b,1,id).ok);assert.equal(svc.ready(b,'wolf'),true);
+  }
+}
+{
   w=world();const b=held();w.svc.take(b,'camp');const id=w.ids.get('50533:Skyrim.esm');
   w.states.get(id).isDead=true;w.svc.credit(b,1,id);
   delete b.killHistory;b.expected.killHistory={};
@@ -107,32 +126,33 @@ for(const id of ['constructor','toString','__proto__']) {
   const id=w.ids.get('86a88:Skyrim.esm');w.states.get(id).isDead=true;
   assert.ok(w.svc.credit(b,1,id).ok,'an uncredited living body can count after valid zero-progress abandonment');
 }
-{
+// Where a job's enemies moved: a kill at the old place still counts for work somebody saved there.
+for (const [job,retired,current] of [['barrow','380b8:Skyrim.esm','380b7:Skyrim.esm'],
+  ['giant','33f9f:Skyrim.esm','664f4:Skyrim.esm'],['giant','33fa3:Skyrim.esm','bb986:Skyrim.esm']]) {
   w=world();
-  const retired='380b8:Skyrim.esm', current='380b7:Skyrim.esm';
   const [savedLife, currentLife]=[2,3];
-  assert.ok(!w.svc.rows.find(row=>row.id==='barrow').refs.includes(retired));
-  assert.ok(w.svc.rows.find(row=>row.id==='barrow').refs.includes(current));
-  const saved={v:1,open:{barrow:{kills:1,credited:[{ref:retired,life:savedLife}]}},
+  assert.ok(!w.svc.rows.find(row=>row.id===job).refs.includes(retired));
+  assert.ok(w.svc.rows.find(row=>row.id===job).refs.includes(current));
+  const saved={v:1,open:{[job]:{kills:1,credited:[{ref:retired,life:savedLife}]}},
     cool:{},killHistory:{[retired]:savedLife}};
   const book={open:clone(saved.open),expected:saved};
-  assert.ok(w.svc.verified(book,'barrow'),'a saved Temple credit remains valid');
-  assert.ok(w.svc.ready(book,'barrow'),'completed Temple work remains redeemable');
-  assert.equal(w.svc.ready({open:{wolf:clone(saved.open.barrow)},expected:saved},'wolf'),false,
-    'the retired Temple reference cannot complete another contract');
+  assert.ok(w.svc.verified(book,job),'a saved credit at the old place remains valid');
+  assert.ok(w.svc.ready(book,job),'completed work remains redeemable');
+  assert.equal(w.svc.ready({open:{wolf:clone(saved.open[job])},expected:saved},'wolf'),false,
+    'the retired reference cannot complete another contract');
   const malformed=clone(book);
-  malformed.open.barrow.credited[0].ref=[retired];
-  assert.equal(w.svc.ready(malformed,'barrow'),false,'saved source identifiers must still be exact strings');
-  const unfinished={open:{barrow:{kills:0,credited:[]}},expected:saved};
+  malformed.open[job].credited[0].ref=[retired];
+  assert.equal(w.svc.ready(malformed,job),false,'saved source identifiers must still be exact strings');
+  const unfinished={open:{[job]:{kills:0,credited:[]}},expected:saved};
   const retiredId=50000;
   w.states.set(retiredId,{...w.states.get(w.ids.get(current)),ref:retired,isDead:true,lifeGeneration:currentLife});
   assert.equal(w.svc.credit(unfinished,1,retiredId).ok,false,'the retired actor cannot earn a new credit');
   const currentId=w.ids.get(current);
   Object.assign(w.states.get(currentId),{isDead:true,lifeGeneration:currentLife});
-  assert.ok(w.svc.credit(unfinished,1,currentId).ok,'a current Temple draugr completes work already accepted');
+  assert.ok(w.svc.credit(unfinished,1,currentId).ok,'a current enemy completes work already accepted');
   assert.equal(unfinished.killHistory[retired],savedLife,'the old replay floor remains in the save');
-  assert.ok(w.svc.take({open:{},expected:saved},'barrow').ok,'old history also permits taking new work');
-  assert.equal(w.svc.take({open:{},expected:{killHistory:{[retired]:-1}}},'barrow').ok,false,
+  assert.ok(w.svc.take({open:{},expected:saved},job).ok,'old history also permits taking new work');
+  assert.equal(w.svc.take({open:{},expected:{killHistory:{[retired]:-1}}},job).ok,false,
     'even retired history still needs a valid life counter');
 }
 console.log('PASS six authored kill contracts, exact sources, lifecycle credit, replay protection and legacy recovery');
