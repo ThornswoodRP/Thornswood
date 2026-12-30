@@ -119,6 +119,12 @@ function siteSaid(dir) {
   try { return fs.readFileSync(path.join(dir, 'site.log'), 'utf8'); } catch (e) { return ''; }
 }
 
+// A failed read only means absent for ENOENT. Other errors must fail the test.
+function absent(file) {
+  try { fs.readFileSync(file); return false; }
+  catch (e) { if (e.code === 'ENOENT') return true; throw e; }
+}
+
 (async function main() {
   const dir = scratch();
   const DATA = path.join(dir, 'data');
@@ -150,8 +156,8 @@ function siteSaid(dir) {
     r = await passFor(BJORN_D, 2002);
     yes('and the join pass gives Bjorn a pass', r.status === 200 && !!r.j.pass);
     r = await upload();
-    yes('no session file yet means no such session', !fs.existsSync(SESSIONS) &&
-        r.status === 404 && r.j?.why === 'no such session' && !fs.existsSync(saved));
+    yes('no session file yet means no such session', absent(SESSIONS) &&
+        r.status === 404 && r.j?.why === 'no such session' && absent(saved));
 
     // --------------------------------------------------- 2. pk.json broken --
     console.log('\npk.json cut short:');
@@ -209,16 +215,16 @@ function siteSaid(dir) {
     // #11076. The launcher retires its saved report on a definite 404.
     // Only a successful read can establish that a session is unknown.
     r = await upload();
-    yes('a non-list session file leaves the report pending', r.status === 503 && r.j?.ok === false && !fs.existsSync(saved));
+    yes('a non-list session file leaves the report pending', r.status === 503 && r.j?.ok === false && absent(saved));
     const partial = '[{"session":"harness-session-1","who":';
     fs.writeFileSync(SESSIONS, partial);
     r = await upload();
     yes('a truncated session file leaves the report pending and the file intact',
-        r.status === 503 && r.j?.ok === false && !fs.existsSync(saved) && fs.readFileSync(SESSIONS, 'utf8') === partial);
+        r.status === 503 && r.j?.ok === false && absent(saved) && fs.readFileSync(SESSIONS, 'utf8') === partial);
     fs.unlinkSync(SESSIONS);
     fs.mkdirSync(SESSIONS); // deterministic read error, including as root
     r = await upload();
-    yes('a read error also leaves the report pending', r.status === 503 && r.j?.ok === false && !fs.existsSync(saved));
+    yes('a read error also leaves the report pending', r.status === 503 && r.j?.ok === false && absent(saved));
     fs.rmdirSync(SESSIONS);
 
     // ----------------------------------------------------- 5. repaired --
@@ -234,13 +240,13 @@ function siteSaid(dir) {
     r = await join(BJORN_D, 2002);
     yes('the check in records again', r.status === 200 && r.j.ok === true);
     r = await upload();
-    yes('a readable empty list confirms no such session', r.status === 404 && r.j?.why === 'no such session' && !fs.existsSync(saved));
+    yes('a readable empty list confirms no such session', r.status === 404 && r.j?.why === 'no such session' && absent(saved));
     r = await request(port, 'POST', '/api/play/start', {}, { ticket: ticketFor(BJORN_D), session: 'harness-session-1', profileId: 2002, channel: 'main' });
     const rows = JSON.parse(fs.readFileSync(SESSIONS, 'utf8'));
     yes('and a session is written again', r.status === 200 && Array.isArray(rows) && rows.length === 1 && rows[0].profile === 2002);
     r = await upload();
     yes('the original report can be saved once the session is available again',
-        r.status === 200 && r.j?.stored === true && fs.existsSync(saved) &&
+        r.status === 200 && r.j?.stored === true &&
         JSON.parse(fs.readFileSync(saved, 'utf8')).logs['launcher.log'] === 'first game');
   } finally {
     await stop(run, dir);
