@@ -40,7 +40,7 @@ yes('setLock is in the gamemode', setAt >= 0);
 // Patrick, 28 Dec 2026: the door shows it is locked or unlocked, so the chat
 // does not say it. game/tests/test-2256-locked-for-everyone.js drives it.
 yes('setLock says nothing in the chat once the lock has turned',
-    /buildingLocked\(building\) === !!on/.test(setBody) &&
+    /buildingLocked\(building, at\) === !!on/.test(setBody) &&
     !/toProfile/.test(setBody.slice(setBody.indexOf("on ? 'locked' : 'unlocked', 'by'"))));
 
 console.log('');

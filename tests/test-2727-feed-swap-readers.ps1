@@ -29,8 +29,8 @@
        the other store files still use is FileRenameInfoEx with POSIX
        semantics, and every read in the box's script shares delete.
        site\server.js reads the feed only through feedFile, the newest
-       generation, in the feed route, the watch, the join pass, the credits
-       and the most-online fallback.
+       generation, in the feed route, the watch and the join pass. Credits
+       and the most-online fallback must work without the feed.
     2. In this shell, PowerShell 7, which the VPS runs the store's script
        with since #5356: a reader holding a file open with share-delete does
        not stop the POSIX rename and keeps the old bytes; a holder without
@@ -101,8 +101,10 @@ $server = (Get-SiteSource (Join-Path $Repo 'site')) -replace "`r`n", "`n"
 Yes 'site\server.js: the feed route, the watch and the join pass read the newest generation (feedFile)' (
     $server -match "const file = feedFile\(feedVer\[1\]\);" -and $server -match 'const file = feedFile\(channel\);' -and
     $server -match 'const file = feedFile\(dir\);')
-Yes '...and so do the credits and the most-online fallback' (
-    $server -match 'const f = feedFile\(pair\[1\]\);' -and $server -match "\[MOST_ONLINE_RECORD, feedFile\('feed'\)\]")
+Yes 'credits and the seat count have their own records, without a feed' (
+    $server.Contains("public: clientCommit('main'), dev: clientCommit('dev')") -and
+    $server.Contains("path.join(ROOT, 'data', 'site', 'most-online.json')") -and
+    $server -notmatch 'const f = feedFile\(pair\[1\]\);|MOST_ONLINE_RECORDS?, feedFile')
 Yes '...and nothing in it opens a feed''s version.json by that name any more' (
     $server -notmatch "path\.join\([^)]*'version\.json'\)")
 

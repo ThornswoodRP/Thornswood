@@ -509,8 +509,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -530,14 +529,55 @@ return module.exports;
   }
 
   function release(who) {
-    var none = { loaders: 0, recipients: 0, receivers: 0 };
+    var none = { loaders: 0, recipients: 0, receivers: 0, loads: 0 };
     if (unreadable || !reg) { return { counts: none, saved: false }; }
+    var loadsGone = letGoLoads(who);
+    if (loadsGone < 0) { return { counts: none, saved: false }; }
     var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
     var c = reg.ships.release(next.state, who);
+    c.loads = loadsGone;
     if (!c.loaders && !c.recipients && !c.receivers) { return { counts: c, saved: true }; }
     return { counts: c, saved: commit(next) };
   }
-  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('cargo', release); }
+  /*
+    A LOAD OF THEIRS STILL WAITING ON ITS PACK SAVE (#10995). The loads book
+    below holds a load onto a ship or cart until the engine says the pack it
+    came out of was saved. A row is only ever settled by its own character,
+    so once that character is deleted nothing could settle it, and the ship
+    or cart it names refused to leave for good. The release settles each row
+    of theirs the way the settle tick does, while the character's record is
+    still there (the part "saves" goes last), so a load whose save landed
+    goes aboard and one whose pack kept it is undone. A row neither can say
+    goes with the pack it came out of, which is deleted with them: it is
+    struck off, and the manifest never had it. Answers how many rows were
+    theirs, or -1 when that cannot be done yet, so the part runs again.
+  */
+  function letGoLoads(who) {
+    if (loads.bad) { return 0; }
+    function theirs(row) {
+      if (!row || !row.human) { return false; }
+      var id = 0;
+      try { id = mp.getIdFromDesc(String(row.human.desc)) >>> 0; } catch (e) { id = 0; }
+      var pid = Number(row.human.profileId) || 0;
+      return (!!id && who.actor(id) === true) || (pid > 0 && who.profile(pid) === true);
+    }
+    var mine = loads.rows.filter(theirs);
+    if (!mine.length) { return 0; }
+    // A row of a kind whose block has not said yet how it lands (the carts
+    // start after the ships) cannot be settled now, so the part runs again
+    // on the list's next turn rather than strike off a load that landed.
+    if (mine.some(function (row) { return !Object.prototype.hasOwnProperty.call(loadLanders, row.kind); })) { return -1; }
+    mine.forEach(function (row) {
+      try { loadPacks.settleRow(row); } catch (e) { slog('settling a released load:', (e && e.message) || e); }
+    });
+    var left = loads.rows.filter(theirs);
+    if (left.length) {
+      var before = loads.rows;
+      loads.rows = before.filter(function (r) { return left.indexOf(r) < 0; });
+      if (!keepLoads()) { loads.rows = before; return -1; }
+    }
+    return mine.length;
+  }
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
@@ -564,13 +604,27 @@ return module.exports;
   function nameOf(p) {
     try { var ap = mp.get(p.actor, 'appearance'); return ap && ap.name ? String(ap.name) : ''; } catch (e) { return ''; }
   }
+  /*
+    The name one person is told for another (#7476): theirs once they are
+    friends, Stranger until then, as social.ts knows it. '' when nothing can
+    say, so nobody is ever told a real name for want of the answer. nameOf
+    above is the real name, for lines that are the person's own, staff's,
+    and records like an address.
+  */
+  function seenBy(viewerActor, p) {
+    var soc = g.__thornswoodSocial;
+    try { return soc && soc.nameSeenBy ? String(soc.nameSeenBy(Number(viewerActor) >>> 0, p.actor) || '') : ''; } catch (e) { return ''; }
+  }
   function itemName(entry) {
     var prop = g.__thornswoodProperty;
     try { if (prop && typeof prop.itemName === 'function') { return String(prop.itemName(entry)); } } catch (e) { }
     return entry && typeof entry.name === 'string' && entry.name ? entry.name : 'Goods';
   }
 
-  /* What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
+  /*
+    What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark).
+    Every stack, however many (#10884): the dock's list is the only way to pick one, so a stack left off it could not be loaded.
+  */
   function packList(actorId) {
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return []; }
@@ -580,7 +634,7 @@ return module.exports;
       if (TRADE_DOCK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
       out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
-    return out.slice(0, 200);
+    return out;
   }
 
   /* The credit: a piece the manifest handed out, onto the stack it matches or as its own. */
@@ -597,15 +651,29 @@ return module.exports;
     mp.set(actorId, 'inventory', { entries: entries });
   }
 
+  /*
+    Who a load can be for: the viewer, then everybody else in the world, each
+    named as the viewer knows them (#7476): a friend by their name, anybody
+    else Stranger, as Near you and the P panel name them.
+  */
   function people(actorId) {
     var me = partyOf(actorId), out = [me], online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
     online.forEach(function (id) {
       if ((Number(id) >>> 0) === me.actor || out.length >= 60) { return; }
-      var p = partyOf(id), nm = nameOf(p);
-      if (nm) { p.name = nm; out.push(p); }
+      var p = partyOf(id);
+      if (nameOf(p)) { p.name = seenBy(me.actor, p) || 'Stranger'; out.push(p); }
     });
     return out;
+  }
+  /*
+    The names a panel shows one person, for the parties on it: as social.ts
+    knows them (seenBy), or the real name for staff, whose tools name
+    everybody.
+  */
+  function namesFor(actorId, staff) {
+    if (staff) { return nameOf; }
+    return function (p) { return seenBy(actorId, p) || 'Stranger'; };
   }
 
   // -- pack first (#4901), begin --
@@ -761,7 +829,7 @@ return module.exports;
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -842,6 +910,9 @@ return module.exports;
   var loadLanders = {};
   var loadPacks = packFirst(mp, function () { return loads.rows; }, keepLoads, loadLanders, tellLoad,
                             'thornswoodCargoDebit', commitLoad, require('crypto').randomUUID, admitLoad);
+  // The cargo part is let go once the loads book is read, since the release
+  // settles a deleted character's waiting loads too (#10995).
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('cargo', release); }
   if (g.__thornswoodCargoPackTimer) { try { clearInterval(g.__thornswoodCargoPackTimer); } catch (e) { slog('the old load timer would not stop:', e); } }
   g.__thornswoodCargoPackTimer = setInterval(function () {
     try { loadPacks.settle(); } catch (e) { slog('settling loads:', (e && e.message) || e); }
@@ -949,7 +1020,7 @@ return module.exports;
   }
 
   g.__thornswoodCargoHands = {
-    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, itemName: itemName,
+    profileOf: profileOf, partyOf: partyOf, nameOf: nameOf, seenBy: seenBy, namesFor: namesFor, itemName: itemName,
     list: packList, give: packGive, people: people,
     loadOut: loadOut, loadsWaiting: loadsWaiting, landAboard: landAboard, landers: loadLanders,
     settleLoads: function () { loadPacks.settle(); }
@@ -1114,10 +1185,10 @@ return module.exports;
     }
     function pushDock(actorId, profileId, said) {
       var s = sessions[actorId];
-      var me = partyOf(actorId);
+      var me = partyOf(actorId), staff = hook('__thornswoodIsStaff', profileId);
       var v = TRADE_DOCK.dockView({
-        reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: hook('__thornswoodIsStaff', profileId),
-        pack: packList(actorId), people: people(actorId), nameOf: nameOf, itemName: itemName, now: Date.now(),
+        reg: reg, port: s.port, viewer: me, charter: charter(profileId), staff: staff,
+        pack: packList(actorId), people: people(actorId), nameOf: namesFor(actorId, staff), itemName: itemName, now: Date.now(),
         freight: freight()
       });
       v.note = said || '';

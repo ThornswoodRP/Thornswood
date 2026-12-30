@@ -7,7 +7,7 @@
   the court it is an office of, beside the court's own (-court.js), and never a
   page of its own beside it (Patrick, 28 Dec); one tab for each hold.
 
-    Door, Notice board  for a hold's Steward and its Jarl (-doors.js, -boards.js)
+    Places, Notice Board for a hold's Steward and its Jarl (-doors.js, -boards.js)
     Jails               for its Guards and its Jarl (-jail.js)
     Drop box            here, for anybody of its court: what is in it, taken at the board only
     Your office         here, while an office this account has is held by another of its
@@ -49,11 +49,11 @@
         out.push({key: i ? view + '-' + hold : view, view: view, label: label, sub: sub, hold: hold, court: (towns[hold] || K.cap(hold)) + ' Court'});
       });
     }
-    add('office', 'Your office', 'yours', list(o.toHold).concat(list(o.clash)));
-    add('office-door', 'Door', 'door', stewards);
-    add('office-board', 'Notice board', 'notice-board', o.steward ? list(o.boards) : []);
+    add('office', 'Your Office', 'yours', list(o.toHold).concat(list(o.clash)));
+    add('office-door', 'Places', 'door', stewards);
+    add('office-board', 'Notice Board', 'notice-board', o.steward ? list(o.boards) : []);
     add('office-jail', 'Jails', 'jails', list(o.jails));
-    add('office-box', 'Drop box', 'drop-box', list(o.courtBoxes));
+    add('office-box', 'Drop Box', 'drop-box', list(o.courtBoxes));
     return out;
   }
   function officeOf(t, what) { return list((K.officePage() || {})[what]).filter(function (x) { return x.hold === t.hold; }); }

@@ -188,5 +188,39 @@ class Description(unittest.TestCase):
         self.assertEqual(self.tool.description_of(['RACE ThornswoodRace'])[1], ['RACE ThornswoodRace'])
 
 
+class ReadingOrder(unittest.TestCase):
+    """The game reads the plugin from its start to its end, so a record a room
+    places comes before the rooms (#11121: the game crashed as it loaded on six
+    people whose own records came after)."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tool = load('scripts/mods/Add-ContentRecords.py')
+
+    def tree(self, order):
+        t = self.tool
+        person = t.Rec(b'NPC_', 0, 0x05000801, t.FORM_TAIL, t.pack_subrecords([(b'EDID', b'ThornswoodSomebody\0')]))
+        room = t.Rec(b'CELL', 0, 0x05000802, t.FORM_TAIL, t.pack_subrecords([(b'EDID', b'ThornswoodRoom\0')]))
+        stands = t.Rec(b'ACHR', 0x400, 0x05000803, t.FORM_TAIL, t.pack_subrecords([(b'NAME', struct.pack('<I', person.fid))]))
+        theirs = t.Rec(b'ACHR', 0x400, 0x05000804, t.FORM_TAIL, t.pack_subrecords([(b'NAME', struct.pack('<I', 0x00013BBF))]))
+        groups = {tag: t.Grup(tag + b'\0' * 8 + t.GROUP_STAMP, []) for tag in (b'NPC_', b'CELL')}
+        groups[b'NPC_'].kids.append(person)
+        tree = [groups[tag] for tag in order if tag in groups]
+        ctx = ((2, struct.pack('<i', 0)), (3, struct.pack('<i', 5)), False)
+        t.put_cell(tree, room, ctx, None, t.GROUP_STAMP)
+        for r in (stands, theirs):
+            t.put_placement(tree, r, room.fid, t.GROUP_STAMP, persistent=True)
+        return tree
+
+    def test_a_placed_person_is_read_after_their_own_record(self):
+        self.assertEqual(self.tool.read_before_their_base(self.tree(self.tool.GROUP_ORDER), 5), [])
+
+    def test_a_person_read_too_late_is_named(self):
+        self.assertEqual(self.tool.read_before_their_base(self.tree((b'CELL', b'NPC_')), 5),
+                         ['ACHR 0x5000803 is read before 0x5000801, the record it places'])
+
+    def test_the_rooms_and_worlds_are_the_last_groups(self):
+        self.assertEqual(self.tool.GROUP_ORDER[-3:], (b'NAVI', b'CELL', b'WRLD'))
+
+
 if __name__ == '__main__':
     unittest.main()

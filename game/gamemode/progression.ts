@@ -141,7 +141,7 @@
       conjuration: { name: 'Conjuration',  perk: 'binder',    school: 'conjuration' },
       illusion:    { name: 'Illusion',     perk: 'quietcasting', school: 'illusion' } } },
     thieving: { name: 'Thieving', branch: 'Stealth', skills: {
-      sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
+      sneak:       { name: 'Sneak',        perk: 'lightstep' },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', unlock: 'locks' },
       pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', unlock: 'rob' },
       backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
@@ -551,9 +551,10 @@
       WHAT A SPELL DOES TO WHOEVER IT HOLDS (#10534; Patrick's answers of 27
       Dec 2026), in seconds, read by spell-holds.ts: how long a person is held
       still, how long nobody can hold them again, how long an enemy's spell
-      holds a person, and how long any spell holds a boss.
+      holds a person, and how long any spell holds a boss. enemyFreezeEvery is
+      how often one enemy's frost may hold somebody (#10536, npc-casting.ts).
     */
-    magic: { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1 },
+    magic: { freezePerson: 3, freezeSafe: 30, freezeByEnemy: 2, freezeBoss: 1, enemyFreezeEvery: 20 },
 
     /*
       THE XP MULTIPLIERS, BY CLASS AND PROFESSION (the Server Mechanics

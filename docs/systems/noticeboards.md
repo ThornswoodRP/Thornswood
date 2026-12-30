@@ -110,7 +110,7 @@ Who sees and takes what:
 - Records are the Jarl's and the Steward's: every deposit and every take,
   by character name, what, how much, and when, newest first, with the
   fares under one line a driver that opens. Rent a steward was handed in
-  person and marked paid on the Door page is in the same record (#3895).
+  person and marked paid on the Places page is in the same record (#3895).
 
 Paying rent through the box never moves the rent clock, and neither does
 taking the gold back (#3891): the next rent falls due when it would have.
@@ -173,6 +173,10 @@ Somebody with a business can post for it: a job, a haul or its price list,
 each in the business's name. There is one price list a business, and
 pinning it again puts up the new one. Every price on it can be changed as
 it is pinned.
+
+One paper is nobody's: "Trouble in the hold" names the hold's active dungeons
+and their tiers ([Loot in dungeons](dungeon-loot.md)). It keeps itself up to
+date and costs nothing.
 
 A haul is a job with a pay and a destination, and a posting fee of its own.
 The pay is extra. See

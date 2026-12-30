@@ -59,6 +59,7 @@ load order.
 | `thornswoodClawGateOpened` | dragon-claws.ts | no form id (true on a claw's pedestal once its gate was opened) | state |
 | `thornswoodChestGlow` | dungeon-loot.ts | descriptors of the chests around the person that glow, since #10368 | view |
 | `thornswoodDungeonRune` | dungeon-loot.ts | local ids of a room and a static in Thornswood-Content.esp, read through Game.getFormFromFile (#10158) | view |
+| `thornswoodDungeonDark` | dungeon-omens.ts | descriptors (the rooms whose lights are out) | order |
 | `thornswoodLegend` | legends.ts | no form id (titles by place name, and renown), since #8111 | state |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
 | `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |
@@ -119,6 +120,7 @@ load order.
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
 | `thornswoodWorldEvent` | npc-population-policy.ts | no form id | state |
 | `thornswoodWorldEventGone` | world-events.ts | no form id | state |
+| `thornswoodNpcCamp` | npc-population-policy.ts | no form id (the camp, and the key of the enemy's spot), since #9587 | state |
 | `thornswoodNpcPet` | npc-population-policy.ts | server-made id (the owner's character); gone at a restart with the pet | state |
 | `thornswoodPet` | pets.ts | no form id (the kind of pet, its dungeon, when) | state |
 | `thornswoodPetView` | pets.ts | no form id | view |

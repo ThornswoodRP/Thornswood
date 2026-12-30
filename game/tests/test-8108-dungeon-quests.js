@@ -59,6 +59,7 @@ function jobsOf(src) {
   return a < 0 || b < 0 ? [] : new Function('return [' + src.slice(a, b) + '];')();
 }
 const ALL = jobsOf(SOURCE);
+const LONE = ALL.filter(j => /^q-stolen-dead-/.test(j.id));
 const JOBS = ALL.filter(j => !j.claw && j.delve.place === 'Bleak Falls Barrow');
 const WATCH = ALL.filter(j => j.delve.place === 'White River Watch');
 const CLAWS = ALL.filter(j => !!j.claw);
@@ -89,6 +90,16 @@ function box(jobs) {
   return { g, props, said, logs, open, finished, Q: g.__thornswoodDungeonQuests };
 }
 
+{
+  const Q = box(LONE).Q, rows = Q.rows();
+  const place = j => TIERS.places.find(p => p.name === j.delve.place);
+  yes('the three jobs for one person are each bound to the end chest\'s room of a tier 3 made for one person, one after the other',
+    LONE.length === 3 && LONE.every((j, i) => j.delve.tier === 3 && place(j).solo.join() === '3' && Q.bound(j.id) &&
+      rows[j.id].room === place(j).copies[3].cells[place(j).cells[0]].toLowerCase() && (j.delve.after || '') === (i ? LONE[i - 1].id : '')));
+  yes('and their doors ask for no earlier work: that is tier 4\'s', LONE.every(j => Q.doorRefusal(B, j.delve.place, 3) === ''));
+  const cook = JSON.parse(read('game/data/merchant-roster.json')).merchants.find(m => m.reference === '1a66e:Skyrim.esm');
+  yes('they are the Whiterun Cook\'s', cook.role === 'Cook' && cook.hold === 'Whiterun' && LONE.every(j => j.merchantRef === cook.reference && j.role === 'Cook'));
+}
 {
   // #9578: the designer's rewards for White River Watch at tier 3.
   const j = WATCH[0], place = TIERS.places.find(p => p.name === 'White River Watch');
@@ -150,7 +161,7 @@ function box(jobs) {
   const ENTRY = read('game/gamemode/dungeon-entry.ts');
   const ask = ENTRY.indexOf('quests.doorRefusal(id, way.place.name, pickedTier)');
   yes('B: Enter asks the door of each person before the party count and before going in',
-    ask > 0 && ask < ENTRY.indexOf('var need = GROUP_MIN[pickedTier] || 0;') && ask < ENTRY.indexOf('var done = enter(id);'));
+    ask > 0 && ask < ENTRY.indexOf('var need = ask && !shutOut ? needOf(') && ask < ENTRY.indexOf('done = enter(id);'));
   yes('B: the block loads after the custom quests block it reads',
     gm.indexOf('// ==== thornswood dungeon quests ====') > gm.indexOf('// ==== end thornswood custom quests ===='));
 }
@@ -163,7 +174,7 @@ function box(jobs) {
     !!trader && trader.role === 'Enchanter' && trader.hold === 'Whiterun' &&
     JOBS.every(j => j.merchantRef === trader.reference && j.role === trader.role));
   yes('C: the merchant panel words what the server answers', /'delve-progress':/.test(read('game/merchant-trading.js')) &&
-    /'delve-before':/.test(read('game/merchant-trading.js')) && /if \(quest\.delve && !quest\.canReturn\) \{ return quest\.count \? Math\.min\(quest\.kills \|\| 0, quest\.count\) \+ ' of ' \+ quest\.count : 'On the way'; \}/.test(read('game/ui/thornswood-merchant.js')));
+    /'delve-before':/.test(read('game/merchant-trading.js')) && /if \(quest\.delve && !quest\.canReturn\) \{ return quest\.count > \(quest\.kills \|\| 0\) \? \(quest\.kills \|\| 0\) \+ ' of ' \+ quest\.count : 'On the way'; \}/.test(read('game/ui/thornswood-merchant.js')));
 }
 
 // ===================================================================== D

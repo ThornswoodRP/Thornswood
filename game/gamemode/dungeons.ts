@@ -962,9 +962,12 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return run;
     }
     try { this.save(run); } catch (e) { run.error = String(e && e.message || e); if (run.revision === 0) { run.status = 'faulted'; } throw e; }
-    // The place opens: what its chests paid before is behind them (dungeon-loot.ts).
-    var loot = g.__thornswoodDungeonLoot, rooms = {};
-    if (loot && loot.opened) { d.segments.forEach(function (s) { rooms[lower(s.cell)] = true; }); loot.opened(rooms); }
+    // The place opens: what its chests paid before is behind them (dungeon-loot.ts),
+    // and its puzzles and traps are as Skyrim places them (dungeon-rest.ts).
+    var loot = g.__thornswoodDungeonLoot, rest = g.__thornswoodDungeonRest, rooms = {};
+    d.segments.forEach(function (s) { rooms[lower(s.cell)] = true; });
+    if (loot && loot.opened) { loot.opened(rooms); }
+    if (rest && rest.roomsBack) { rest.roomsBack(Object.keys(rooms)); }
     return run;
   };
   Engine.prototype.retireFaultedRun = function (id) {
@@ -2196,6 +2199,13 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     pushZones(players, now);
     var loot = g.__thornswoodDungeonLoot;
     if (loot && loot.checkRunes) runeWatch = loot.checkRunes(players, now) || [];
+    if (loot && loot.uniquesTick) {
+      try { loot.uniquesTick(players.map(function (p) { return p.id; }), now); }
+      catch (e) { dlog('could not look after the one-of-a-kind things:', String(e && e.message || e)); }
+    }
+    // Who is at an outdoor camp (dungeon-camps.ts), before what glows for them.
+    var camps = g.__thornswoodDungeonCamps;
+    if (camps) camps.look(players);
     if (loot && loot.showGlow) loot.showGlow(players);
     if(now>=nextPanelRefresh){
       nextPanelRefresh=now+2000;

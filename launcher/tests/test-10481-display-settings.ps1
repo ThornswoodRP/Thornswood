@@ -137,7 +137,7 @@ static class SettingsDriver
 
 $dll = $null
 try {
-    $dll = Build-LauncherCode -Exe -Source $driver -File @((Join-Path $App 'Display.cs'), (Join-Path $App 'Failure.cs'), (Join-Path $App 'IniFile.cs'))
+    $dll = Build-LauncherCode -Exe -Source $driver -File @((Join-Path $App 'Display.cs'), (Join-Path $App 'Failure.cs'), (Join-Path $App 'IniFile.cs'), (Join-Path $App 'WholeFile.cs'))
     Yes 'the shipped Display.cs builds with a driver' $true
 } catch { Yes 'the shipped Display.cs builds with a driver' $false $_.Exception.Message }
 if (-not $dll) { Done }

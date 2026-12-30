@@ -1431,10 +1431,16 @@ namespace Thornswood
         ///    after a pack deletes them, and so are the four Futura PT and
         ///    DIN Pro faces under UI that records\ui-gone.json now lists.
         ///    See Foreign, issue #1317.
+        /// 19: keep the collection's two Crash Logger symbol files. Earlier
+        ///    rules recorded their deployment but left them out as logs (#8723).
         ///
         /// Every number from 14 on also gets a line in RuleTouches below.
         /// </summary>
-        const int Rules = 18;
+        const int Rules = 19;
+
+        static readonly string[] CrashLoggerSymbols = {
+            @"Data\SKSE\Plugins\SkyrimSE.pdb", @"Data\SKSE\Plugins\CrashLogger.pdb"
+        };
 
         /// <summary>
         /// What each rule from 14 on can decide differently, as the start of
@@ -1458,6 +1464,7 @@ namespace Thornswood
             { 16, new string[] { "Data\\Platform\\UI\\" } },
             { 17, new string[] { "Data\\Platform\\Images\\", "Data\\Platform\\Fonts\\" } },
             { 18, new string[] { "Data\\Platform\\Fonts\\", "Data\\Platform\\UI\\" } },
+            { 19, CrashLoggerSymbols },
         };
 
         /// <summary>
@@ -1953,11 +1960,12 @@ namespace Thornswood
                 : FirstBuildWrong(cfg, game) ? Downloads(Downgrade.Downloaded(cfg)) : null;
             int byHand = 0;
             List<Found> all = WithPayload(Gather(src, left, pinned, ours, ref byHand));
+            Record initialRec = Staged(src);
 
             long copyBytes = 0, totalBytes = 0;
             foreach (Found f in all)
             {
-                if (SkipOf(f) != null) continue;
+                if (SkipOf(f, initialRec) != null) continue;
                 totalBytes += f.Size;
                 if (CopyOf(f, deployed)) copyBytes += f.Size;
             }
@@ -1975,7 +1983,7 @@ namespace Thornswood
             foreach (Found f in all)
             {
                 PlayProgress.Files(Phase, looked++, all.Count);
-                string skip = SkipOf(f);
+                string skip = SkipOf(f, initialRec);
                 if (skip != null) { left.Add(f.Rel + "  (" + skip + ")"); continue; }
 
                 bool copy = CopyOf(f, deployed);
@@ -2027,7 +2035,6 @@ namespace Thornswood
             Directory.Move(temp, Folder);
             // Vortex's record as the folder took it in, so the first refresh
             // after a Vortex deploy opens only what moved (VortexMoved).
-            Record initialRec = Staged(src);
             WriteVortexSeen(src, initialRec, failed, null, null);
             WriteModsSeen(src, initialRec);
             WriteMade(src, SumCopied(lines), 1, skyrimFrom);
@@ -2227,7 +2234,7 @@ namespace Thornswood
             foreach (Found f in all)
             {
                 PlayProgress.Files(Phase, looked++, all.Count);
-                string skip = Skip(f.Rel);
+                string skip = SkipOf(f, currentRec);
                 if (skip != null) { left.Add(f.Rel + "  (" + skip + ")"); continue; }
                 seen.Add(f.Rel);
 
@@ -4344,15 +4351,27 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// Skip for a file Make brings in. Thornswood's own from Payload come
+        /// Skip for a file Make or Refresh brings in. Thornswood's own from Payload come
         /// from the build, so the client runtime among them is taken (it is
         /// left out only when it would come from the Steam copy), and the
         /// rest of Skip still applies: a session note or a log is not the
         /// folder's either way.
         /// </summary>
-        static string SkipOf(Found f)
+        static string SkipOf(Found f, Record mods)
         {
             if (f.Ours && ClientFile(f.Rel)) return null;
+            // A path on the list alone is not enough. When the mods folder
+            // is separate and a staged file is missing, Gather can still
+            // have a loose Steam file at that path. Check the source too.
+            if (!f.Ours && !f.Pinned && f.Rel.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (string rel in CrashLoggerSymbols)
+                {
+                    string staged;
+                    if (f.Rel.Equals(rel, StringComparison.OrdinalIgnoreCase) && mods.From.TryGetValue(rel, out staged) &&
+                        (f.From.Equals(staged, StringComparison.OrdinalIgnoreCase) || SameFile(f.From, staged))) return null;
+                }
+            }
             return Skip(f.Rel);
         }
 

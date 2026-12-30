@@ -114,8 +114,9 @@
   }
 
   // --------------------------------------------------------- the trade log --
-  // The site keeps it, and answers one search a second.
-  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
+  // The site keeps it, and answers one search a second. The kinds are the
+  // site's LEDGER_KINDS, which tests\test-10901-ledger-kinds.js holds them to.
+  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff', 'theft'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
   function askTrades(sub) {
     var st = g.__thornswoodStaff, p = sub.pick, key = JSON.stringify(p);
     if (sub.asking || Date.now() - (sub.asked || 0) < (sub.askedFor === key ? TRADES_MS : SITE_EACH_MS)) { return; }
@@ -360,7 +361,12 @@
       if (a.kind === 'storage') { return W().storageAssign(text(a.id, 100), to); }
       if (!them) { return { ok: false, said: 'Pick somebody in the world.' }; }
       r = F().assign(was, to, nameOf(them));
-      if (r.ok) { tellPid(was, 'Staff gave your farm to ' + nameOf(them) + '.'); tellPid(to, 'Staff gave you ' + r.name + '\'s farm.'); }
+      // Each is named to the other only if they know each other (#7476, #10846).
+      if (r.ok) {
+        var soc = g.__thornswoodSocial, from = actorOf(was), known = !!(from && soc && soc.knowsName && soc.knowsName(from, them));
+        tellPid(was, 'Staff gave your farm to ' + (known ? nameOf(them) : 'a stranger') + '.');
+        tellPid(to, 'Staff gave you ' + (from && soc && soc.knowsName && soc.knowsName(them, from) ? r.name + '\'s farm.' : 'a farm.'));
+      }
       return { ok: r.ok, said: r.said, who: to, whoName: nameOf(them), note: 'the farm of ' + r.name };
     } },
     days: { needs: 'claims', did: 'extend claim', run: function (a) { return W().addDays(text(a.id, 100), Number(a.n)); } },

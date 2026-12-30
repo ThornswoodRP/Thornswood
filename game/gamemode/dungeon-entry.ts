@@ -54,6 +54,8 @@
 // many of the party stand at the door (within GROUP_REACH, same cell). The
 // leader's Enter (below) takes the ready party in, and at a tier with a
 // minimum it refuses, with the count, when fewer than that go in together.
+// While that many are fighting in the tier already, anybody may join them,
+// alone or in a smaller party (Patrick, 27 Dec 2026, A on q-9587-tier4-join).
 // A member who follows a leader already inside is not counted again. Every
 // door into a tier 4 place asks this. Tier 3 has no hard minimum: it recommends 2 to 4
 // and lets anybody in (Patrick's answer, 7 Dec 2026).
@@ -75,6 +77,13 @@
 // The rule is read again on every press, so a panel left open from before a
 // change of leader goes only as the party now stands.
 //
+// FOR ONE PERSON. Patrick's design, 6 Dec 2026: a few special tier 3
+// dungeons for lone wolves, with a short line of work. A place's solo names
+// the tiers (dungeon-tiers.json). One person goes in there at a time: the
+// leader of a party goes in without it, and the door is shut to everybody
+// else until whoever is inside is out. Somebody who lost their connection in
+// there keeps the place for ALONE_MS, as a dungeon waits for them.
+//
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
 // does, and its buttons send the /dungeon lines listed above command below.
@@ -84,6 +93,12 @@
 // (Patrick, 20 Dec 2026), and Enter goes in as above: the door for the
 // lowest, the copy for the rest. Anywhere else its one run is the tier, and
 // Enter takes the door.
+//
+// AN OUTDOOR CAMP (#9587, dungeon-camps.ts) has no door: coming near it is the
+// press (approach), its end chest stands for the door, and being near is being
+// at it. Everything else is as at a door that offers a pick of tiers, except
+// that Enter moves nobody: the picked tier's enemies come to the camp, and
+// going up to it is going in. Its panel stays while the person does.
 // ---------------------------------------------------------------------------
 // ==== thornswood dungeon entry ====
 (function () {
@@ -92,11 +107,18 @@
 
   var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
   // The fewest people of a party going in together, by tier (#8107).
-  var GROUP_MIN = { 4: 3 };
+  // A Legend's 4 is Patrick's answer A on q-dun-legend-party, 27 Dec 2026.
+  var GROUP_MIN = { 4: 3, 5: 4 };
   var GROUP_WORDS = {
     3: 'It is best with 2 to 4 people.',
-    4: 'It needs 3 or more people from your party going in together.'
+    4: 'It needs 3 or more people from your party going in together.',
+    5: 'It needs 4 or more people from your party going in together.'
   };
+  var SOLO_WORDS = 'It is made for one person. You go in alone, and nobody else goes in until you are out.';
+  var SOLO_TAKEN = 'Somebody is in there on their own. One person goes in at a time.';
+  var SOLO_LEADER = 'Your party\'s leader is in there alone. Only one person goes in at a time.';
+  var ALONE_MS = 5 * 60000;
+  var CAMP_WORDS = 'Its tier {tier} enemies are there now. A higher tier brings more of them, and makes all of them tougher.';
   // A few steps from the door: where a party gathers before going in.
   var GROUP_REACH = 800;
   var TOP_TIER = 5;
@@ -120,6 +142,9 @@
   function prop() { return g.__thornswoodProperty || null; }
 
   function lower(s) { return String(s || '').toLowerCase(); }
+  function camps() { return g.__thornswoodDungeonCamps || null; }
+  /* Whether an ask still stands: a door's for a while, a camp's until they leave it. */
+  function fresh(ask) { return !!ask && (ask.camp === true || Date.now() - ask.at < ASK_MS); }
 
   function tierOfCell(cell) {
     var l = loot();
@@ -184,6 +209,8 @@
     try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
   }
   function cellOfActor(actorId) {
+    var c = camps(), fighting = c ? c.roomIn(actorId) : '';
+    if (fighting) return fighting;
     try { return lower(mp.get(actorId, 'worldOrCellDesc')); } catch (e) { return ''; }
   }
 
@@ -193,6 +220,8 @@
   */
   var waysIn = null;
   function wayInOf(doorDesc) {
+    var c = camps(), camp = c && c.placeOf(doorDesc);
+    if (camp) return { place: camp, way: { room: lower(doorDesc) } };
     if (!waysIn) {
       waysIn = {};
       var l = loot();
@@ -242,10 +271,12 @@
     rooms is every room of it. Of several ways in, one in Skyrim or on
     Solstheim comes first, then one in another open world, then one in the
     building before it, and in each of those a door that asks for a tier.
-    null when no door of it can be stood at.
+    null when no door of it can be stood at. An outdoor camp has no door: its
+    spot is on the way to it, just before the panel opens.
   */
   function frontOf(rooms) {
-    var look = g.__thornswoodLookups, p = prop(), best = null;
+    var look = g.__thornswoodLookups, p = prop(), best = null, camp = camps() && camps().frontOf(rooms);
+    if (camp) return camp;
     if (!look || !look.doorAt) return null;
     Object.keys(rooms).sort().forEach(function (room) {
       doorsIntoCell(room).forEach(function (door) {
@@ -263,6 +294,7 @@
   /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
   function roomsOfTier(place, tier) {
     var out = {};
+    if (place.camp) { if (camps().tier(place.cells[0]) === Number(tier)) out[place.cells[0]] = true; return out; }
     if (Number(tier) === Number(place.tiers[0])) {
       for (var i = 0; i < place.cells.length; i++) out[lower(place.cells[i])] = true;
       return out;
@@ -272,7 +304,34 @@
     for (var c in cells) {
       if (Object.prototype.hasOwnProperty.call(cells, c)) out[lower(cells[c])] = true;
     }
+    // A worldspace only that tier gets into: Morokei's chamber (#9540).
+    Object.keys((copy && copy.shared) || {}).forEach(function (w) { out[lower(w)] = true; });
     return out;
+  }
+
+  /*
+    A tier for one person: whether this one is, and whether somebody else has
+    it now, or had it when their connection went (cutOff: actor to when).
+  */
+  if (!state.cutOff) state.cutOff = {};
+  function solo(place, tier) { return !!place && (place.solo || []).indexOf(Number(tier)) >= 0; }
+  function soloTaken(place, tier, actorId) {
+    if (!solo(place, tier)) return false;
+    var rooms = roomsOfTier(place, tier), online = [], now = Date.now();
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    var gone = Object.keys(state.cutOff).map(Number).filter(function (id) {
+      if (now - state.cutOff[id] < ALONE_MS && online.indexOf(id) < 0) return true;
+      delete state.cutOff[id];
+      return false;
+    });
+    return online.concat(gone).some(function (id) { return id !== actorId && !!rooms[cellOfActor(id)]; });
+  }
+  /* Somebody left the game (character-creation.ts, the offline pass). Kept only for one who was in a place for one person. */
+  function wentOut(actorId) {
+    var cell = cellOfActor(actorId), l = loot();
+    ((l && l.TIER_PLACES) || []).forEach(function (place) {
+      (place.solo || []).forEach(function (t) { if (roomsOfTier(place, t)[cell]) state.cutOff[actorId] = Date.now(); });
+    });
   }
 
   /*
@@ -305,9 +364,17 @@
     if (words.length < 2) return words.join('');
     return words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
   }
+  // A place made for stealth (npc-population-policy.ts, roundOf).
+  var QUIET_LINE = ' Most of them walk a round here, so you can slip past: crouch, and keep behind them.';
+  /* What an omen does to a tier (dungeon-omens.ts), read in any room of it. */
+  function omenLine(room) {
+    var omens = g.__thornswoodDungeonOmens, o = omens && room ? omens.over(room) : null;
+    return o ? ' There is an omen over it: ' + o.line + '.' : '';
+  }
   function foesLine(place, tier) {
     var l = loot();
     var table = l && l.TIER_ENEMIES;
+    if (place && place.camp) return 'Possible enemies: ' + listed(place.words[tier]) + '.';
     if (!table || !place) return '';
     var kinds = (place.enemies || {})[tier] || [];
     var words = [];
@@ -315,7 +382,7 @@
       var base = table.bases && table.bases[kinds[i]];
       if (base && base.word && words.indexOf(base.word) < 0) words.push(base.word);
     }
-    return words.length ? 'Possible enemies: ' + listed(words) + '.' : '';
+    return words.length ? 'Possible enemies: ' + listed(words) + '.' + (place.quiet ? QUIET_LINE : '') : '';
   }
 
   /* A tier of a place with copies whose run is cooling down: its button is shut until the run ends. */
@@ -359,7 +426,7 @@
     var out = { leader: false, party: party, leaderActor: leaderActor || 0 };
     if (!leaderActor || !ask) return out;
     var leaderAsk = state.asked[leaderActor];
-    if (leaderAsk && leaderAsk.door === ask.door && Date.now() - leaderAsk.at < ASK_MS) out.leaderAsk = leaderAsk;
+    if (leaderAsk && leaderAsk.door === ask.door && fresh(leaderAsk)) out.leaderAsk = leaderAsk;
     var where = cellOfActor(leaderActor);
     var found = wayInOf(ask.desc || '');
     if (where && found && !engineState(lower(ask.building))) {
@@ -375,13 +442,36 @@
   }
 
   var WAITING = 'Your party\'s leader picks the tier and takes the party in. Press Ready and wait for them at the door.';
+  var WAITING_CAMP = 'Your party\'s leader picks the tier for the party. Press Ready and wait for them here.';
   function followLine(tier) {
     return 'Your party chose ' + TIER_WORD[tier] + '. Press Enter to join.';
   }
 
+  /*
+    WHO WAS TURNED AWAY, for staff (Patrick's design, 6 Dec 2026): who, at
+    which dungeon and tier, and the words they were told. The newest
+    REFUSED_KEPT since the server came up, for Staff, Content, Dungeons; the
+    server's log has every one. The same person told the same thing again
+    within REFUSED_SAME_MS is one row with a count. A member who waits for
+    their leader was not turned away.
+  */
+  var REFUSED_KEPT = 100, REFUSED_SAME_MS = 5 * 60000;
+  if (!state.refused) state.refused = [];
+  function turnedAway(actorId, ask, tier, why) {
+    var now = Date.now(), who = '', pid = profileOf(actorId);
+    var soc = g.__thornswoodSocial, way = wayInOf(ask.desc || '');
+    try { who = soc && soc.nameOfPerson ? soc.nameOfPerson(actorId) : ''; } catch (e) { who = ''; }
+    var place = way ? String(way.place.name) : nameOf(ask.building);
+    dlog(Number(actorId).toString(16), 'turned away from', place, 'tier', tier + ':', why);
+    var was = state.refused.filter(function (r) { return r.pid === pid && r.place === place && r.tier === tier && r.why === why && now - r.at < REFUSED_SAME_MS; })[0];
+    if (was) state.refused.splice(state.refused.indexOf(was), 1);
+    state.refused.unshift({ at: now, pid: pid, who: who, place: place, tier: tier, why: why, times: was ? was.times + 1 : 1 });
+    state.refused.length = Math.min(state.refused.length, REFUSED_KEPT);
+  }
+
   function isReady(actorId, ask) {
     var value = state.asked[actorId];
-    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS && near(actorId, ask.door));
+    return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && fresh(value) && near(actorId, ask.door));
   }
 
   function refreshParty(actorId, ask) {
@@ -491,12 +581,24 @@
       ', and only its people, or somebody with its key or deed, go in.';
   }
 
+  /* Why the Legend behind this door lets this person in at no size of party, or ''. */
+  function legendShut(ask, actorId) {
+    var name = sealedName(ask), legend = legendOf(name, actorId);
+    // One that waits in the line is sealed (#8112), and only a faction's
+    // people go into its Legend until it is cleared (#8110).
+    if (legend.state === 'waiting') return SEALED;
+    if (legend.state === 'resting') return restingLine(legend);
+    if (legend.state === 'open' && legend.factions && legend.factions.length && !legend.member) return factionOnly(legend.factions);
+    return baseShut(name, actorId) ? baseShutLine(name) : '';
+  }
+
   /*
     The tiers this door offers, the lowest first: a built dungeon's own
     (#9179, its run picks the tier), else a table place's, each a copy
     (#8101), else the one tier of its cell.
   */
   function offeredAt(cell, found) {
+    if (found && found.place.camp) return { engine: null, tiers: camps().offered(cell) };
     var engine = engineState(cell);
     if (engine) return { engine: engine, tiers: engine.offered || [engine.tier] };
     if (found) return { engine: null, tiers: found.place.tiers.map(Number) };
@@ -521,8 +623,8 @@
     var shown = member && rule.follow ? rule.follow : member && rule.leaderAsk ? rule.leaderAsk.tier : tier;
     if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
     if (member && choices.indexOf(shown) >= 0) tier = shown;
-    if (member) note = note || (rule.follow ? followLine(rule.follow) : WAITING);
     var place = found && (!engine || engine.copies) ? found.place : null;
+    if (member) note = note || (!rule.follow ? (ask.camp ? WAITING_CAMP : WAITING) : solo(place, rule.follow) ? SOLO_LEADER : followLine(rule.follow));
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
     var members = partyAtDoor(actorId, ask);
@@ -537,6 +639,7 @@
       if (t === 1 && engine && l && l.canEnterManaged && !l.canEnterManaged(actorId, cell, engine.runId)) {
         return 'No tier 1 runs left.';
       }
+      if (soloTaken(place, t, actorId)) return 'Somebody is in there.';
       return '';
     }
     var selectedReason = refusal(tier);
@@ -546,13 +649,17 @@
         var reason = t === tier ? selectedReason : refusal(t);
         return { tier: t, gold: l && l.GOLD_SPAN && l.GOLD_SPAN[t], locked: !!reason, reason: reason };
       }), tierWord: TIER_WORD[tier], of: TOP_TIER,
-      enemyKinds: foesLine(place, tier),
+      enemyKinds: (foesLine(place, tier) + omenLine(found ? Object.keys(roomsOfTier(found.place, tier))[0] : cell)).trim(),
       runsLeft: limit, note: note || selectedReason || '',
-      group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
-      partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
-      canPick: !member, canReady: member && !rule.follow,
+      group: solo(place, tier) ? SOLO_WORDS : groupLine(tier, ask ? partyHere(actorId, ask.door) : 1, needOf(tier, cell, found, actorId), function () { return fightingIn(cell, found, tier); }),
+      partyCount: rule && !solo(place, tier) ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
+      canPick: !member, canReady: member && !rule.follow && !solo(place, tier),
       canEnter: !selectedReason && (!member || !!rule.follow)
     };
+    if (found && found.place.camp) {
+      out.status = 'This camp is active';
+      out.access = CAMP_WORDS.replace('{tier}', camps().tier(cell));
+    }
     if (tier === TOP_TIER && !engine) {
       var legendHere = found ? String(found.place.name) : legendName(cell);
       standingOn(out, legendOf(legendHere, actorId));
@@ -562,6 +669,10 @@
         out.status = 'This base is locked';
       }
     }
+    // Whether it may be claimed, and how, for a place the designer gives a rule (#9586).
+    var claimLine = g.__thornswoodDungeonClaims.doorLine(building);
+    if (claimLine && !out.access) out.access = claimLine;
+    else if (claimLine && found && found.place.camp) out.access += ' ' + claimLine;
     return out;
   }
 
@@ -629,14 +740,39 @@
     if (!dungeonState && resting && resting.isActive && !resting.isActive(cell)) { return ''; }
     var lowest = offeredAt(cell, wayInOf(doorDesc)).tiers[0];
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
-    show(actorId, view(building, actorId, '', doorDesc));
+    var shown = view(building, actorId, '', doorDesc);
+    show(actorId, shown);
+    // A door that offers no Enter turned them away already; a member waits for the leader's.
+    if (!shown.canEnter && shown.canPick) turnedAway(actorId, state.asked[actorId], shown.tier, shown.access || shown.note);
     if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
     dlog(Number(actorId).toString(16), 'asked at the door into', nameOf(building), '(tier ' + tierOfCell(cell) + ')');
     return 'asked';
   }
 
+  /* Somebody has come near an outdoor camp that is active (dungeon-camps.ts): the panel comes up as at a door. */
+  function approach(actorId, room, chestId) {
+    state.asked[actorId] = { door: chestId, desc: room, building: room, at: Date.now(), tier: camps().offered(room)[0], camp: true };
+    show(actorId, view(room, actorId, '', room));
+    if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
+    dlog(Number(actorId).toString(16), 'came near', camps().placeOf(room).name);
+  }
+  /* What the camp offers changed while the panel is up. */
+  function campChanged(actorId, room) {
+    var ask = state.asked[actorId];
+    if (ask && ask.camp && ask.building === room) show(actorId, view(room, actorId, ''));
+  }
+  /* They walked off, or into the camp without picking: the panel goes. */
+  function leftCamp(actorId, room) {
+    var ask = state.asked[actorId];
+    if (!ask || !ask.camp || ask.building !== room) return;
+    delete state.asked[actorId];
+    show(actorId, { open: false });
+  }
+
   function near(actorId, refrId, reach) {
-    var r = reach || REACH;
+    var r = reach || REACH, c = camps(), camp = c ? c.roomOfChest(mp.getDescFromId(refrId)) : '';
+    // At a camp is near it: there is no door to stand at.
+    if (camp) return c.roomAt(actorId) === camp;
     try {
       if (lower(mp.get(actorId, 'worldOrCellDesc')) !== lower(mp.get(refrId, 'worldOrCellDesc'))) return false;
       var a = mp.get(actorId, 'pos'), b = mp.get(refrId, 'pos');
@@ -666,9 +802,31 @@
     return count;
   }
 
-  function groupLine(tier, here) {
+  /* How many living people are fighting in this tier of the place now, or how many of one party's. */
+  function fightingIn(cell, found, tier, party) {
+    var rooms = found ? roomsOfTier(found.place, tier) : placeOf(cell);
+    return (mp.get(0, 'onlinePlayers') || []).filter(function (id) {
+      return rooms[cellOfActor(id)] && mp.get(id, 'isDead') !== true && (!party || party.members.indexOf(profileOf(id)) >= 0);
+    }).length;
+  }
+  /*
+    The fewest going in together at this tier of the place. A Legend that is
+    cleared has nothing left to fight, so anybody walks in alone. One that
+    waits, and a faction's to somebody else, lets nobody in however many.
+  */
+  function needOf(tier, cell, found, actorId) {
+    if (tier === TOP_TIER) {
+      var legend = legendOf(found ? String(found.place.name) : legendName(cell), actorId);
+      if (legend.state === 'cleared' || legend.state === 'waiting' || (legend.factions || []).length && !legend.member) return 0;
+    }
+    return GROUP_MIN[tier] || 0;
+  }
+  function groupLine(tier, here, need, fightingNow) {
     var words = GROUP_WORDS[tier] || '';
     if (!GROUP_MIN[tier] || !words) return words;
+    if (!need) return '';
+    var fighting = fightingNow();
+    if (fighting >= need) return 'It needs ' + need + ' or more people, and ' + fighting + ' are fighting there now, so you can join them.';
     return words + ' ' + (here === 1 ? 'You are on your own here now.' : here + ' of you are here now.');
   }
 
@@ -712,21 +870,13 @@
     var ask = state.asked[actorId];
     delete state.asked[actorId];
     if (!ask) return { line: 'Press the door again to go in.', close: true };
-    if (Date.now() - ask.at > ASK_MS || !near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    if (!fresh(ask) || !near(actorId, ask.door)) return { line: ask.camp ? 'You are no longer at the camp.' : 'You are no longer at the door. Press it again to go in.', close: true, left: true };
     var found = wayInOf(ask.desc);
     var at = offeredAt(lower(ask.building), found);
     var tier = at.tiers.indexOf(ask.tier) >= 0 ? ask.tier : at.tiers[0];
-    // A Legend that waits in the line is sealed (#8112), and only a faction's
-    // people go into its Legend until it is cleared (#8110).
-    if (tier === TOP_TIER && !at.engine) {
-      var legend = legendOf(sealedName(ask), actorId);
-      if (legend.state === 'waiting') return { line: SEALED, close: true };
-      if (legend.state === 'resting') return { line: restingLine(legend), close: true };
-      if (legend.state === 'open' && legend.factions && legend.factions.length && !legend.member) {
-        return { line: factionOnly(legend.factions), close: true };
-      }
-      if (baseShut(sealedName(ask), actorId)) return { line: baseShutLine(sealedName(ask)), close: true };
-    }
+    if (ask.camp) return { line: camps().enter(actorId, ask.building, tier), close: true };
+    var shut = tier === TOP_TIER && !at.engine ? legendShut(ask, actorId) : '';
+    if (shut) return { line: shut, close: true };
     if (found && (!at.engine || at.engine.copies) && tier !== Number(found.place.tiers[0])) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
@@ -765,7 +915,9 @@
       var value = state.asked[them];
       if (!value || value.door !== leadAsk.door) return;
       if (near(them, leadAsk.door)) { show(them, view(value.building, them, '')); return; }
-      toProfile(Number(pid), 'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[leadAsk.tier] + '. Press its door to join them.');
+      if (leadAsk.camp) return;
+      toProfile(Number(pid), leadAsk.alone ? 'Your party\'s leader went into ' + name + ', ' + TIER_WORD[leadAsk.tier] + ', alone.' :
+        'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[leadAsk.tier] + '. Press its door to join them.');
     });
   }
 
@@ -780,7 +932,7 @@
       if (ask) show(actorId, view(ask.building, actorId, ''));
       return true;
     }
-    if(what==='tier' && ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
+    if(what==='tier' && ask && fresh(ask) && near(actorId,ask.door)) {
       var choice=Number(parts[2]);
       if(offeredAt(lower(ask.building), wayInOf(ask.desc)).tiers.indexOf(choice)>=0){
         ask.tier=choice;ask.ready=false;
@@ -789,23 +941,28 @@
       return true;
     }
     if (what === 'ready' && !member) return true;
-    if (what === 'ready' && ask && Date.now() - ask.at < ASK_MS && near(actorId, ask.door)) {
+    if (what === 'ready' && ask && fresh(ask) && near(actorId, ask.door)) {
       ask.ready = !ask.ready;
       refreshParty(actorId, ask);
       return true;
     }
-    if (what === 'refresh' && ask && near(actorId, ask.door) && Date.now() - ask.at < ASK_MS) {
+    if (what === 'refresh' && ask && near(actorId, ask.door) && fresh(ask)) {
       show(actorId, view(ask.building, actorId, ''));
       return true;
     }
     if (what === 'enter') {
       // Somebody in a party goes in only behind its leader (#8998).
       if (member && !rule.follow) {
-        toProfile(profileId, WAITING);
+        toProfile(profileId, ask && ask.camp ? WAITING_CAMP : WAITING);
         if (ask) show(actorId, view(ask.building, actorId, ''));
         return true;
       }
       if (member && ask) ask.tier = rule.follow;
+      // Somebody else took the camp on since this panel was drawn: it shows what is left to pick.
+      if (ask && ask.camp && camps().offered(ask.building).indexOf(ask.tier) < 0) {
+        show(actorId, view(ask.building, actorId, 'Somebody took this camp on before you, so it runs at their tier now.'));
+        return true;
+      }
       // The leader takes in every member at the door who is ready for the leader's tier.
       var group = [actorId];
       if (rule && rule.leader && ask) {
@@ -828,7 +985,7 @@
         group = group.filter(function (id) {
           var shut = quests.doorRefusal(id, way.place.name, pickedTier);
           if (!shut) return true;
-          dlog(Number(id).toString(16), 'refused tier', pickedTier, 'at', ask.desc + ': the work before it is not finished');
+          turnedAway(id, ask, pickedTier, shut);
           if (id === actorId) mineShut = shut; else toProfile(profileOf(id), shut);
           return false;
         });
@@ -838,32 +995,60 @@
           return true;
         }
       }
-      var need = GROUP_MIN[pickedTier] || 0;
-      if (need && !member && group.length < need) {
+      // A tier for one person takes the one who pressed Enter, and nobody while somebody is inside.
+      var lone = !!(way && solo(way.place, pickedTier));
+      if (lone) {
+        if (soloTaken(way.place, pickedTier, actorId)) {
+          turnedAway(actorId, ask, pickedTier, SOLO_TAKEN);
+          toProfile(profileId, SOLO_TAKEN);
+          show(actorId, view(ask.building, actorId, SOLO_TAKEN));
+          return true;
+        }
+        group = [actorId];
+      }
+      /*
+        Enough go in together, or enough are fighting in there already, whose
+        party they are in or not (Patrick, 27 Dec 2026). A leader who fell
+        and comes back is one more with those of the party still inside. At a
+        faction's Legend only its people count, since nobody else is let in.
+      */
+      // A Legend that is shut to them says so at the door itself (enter), whatever their number.
+      var shutOut = ask && picked && pickedTier === TOP_TIER && !picked.engine && legendShut(ask, actorId);
+      var need = ask && !shutOut ? needOf(pickedTier, lower(ask.building), way, actorId) : 0;
+      var going = need && pickedTier === TOP_TIER ? group.filter(function (id) {
+        var legend = legendOf(sealedName(ask), id);
+        return legend.member || !(legend.factions || []).length;
+      }).length : group.length;
+      if (need && !member && going + (rule ? fightingIn(lower(ask.building), way, pickedTier, rule.party) : 0) < need &&
+          fightingIn(lower(ask.building), way, pickedTier) < need) {
         var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +
-          (group.length === 1 ? 'you are on your own' : 'only ' + group.length + ' of you are') + '. Gather your party at the door, each ready.';
-        dlog(Number(actorId).toString(16), 'refused tier', pickedTier, 'at', ask.desc + ':', group.length, 'of', need, 'going in');
+          (going === 1 ? 'you are on your own' : 'only ' + going + ' of you are') + '. Gather your party ' + (ask.camp ? 'here' : 'at the door') + ', each ready.';
+        turnedAway(actorId, ask, pickedTier, refused);
         toProfile(profileId, refused);
         show(actorId, view(ask.building, actorId, refused));
         return true;
       }
-      if(ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
+      if(ask && !ask.camp && fresh(ask) && near(actorId,ask.door)) {
         var cell=lower(ask.building), director=g.__thornswoodDungeons, current=engineState(cell), l=loot();
         if(current && director && director.selectEntryTier) {
           var tier=ask.tier||current.tier;
-          if(tier===1 && l && l.canEnterManaged && group.some(id=>!l.canEnterManaged(id,cell,current.runId))){
+          var spent=tier===1 && l && l.canEnterManaged ? group.filter(id=>!l.canEnterManaged(id,cell,current.runId)) : [];
+          if(spent.length){
+            spent.forEach(id=>turnedAway(id,ask,tier,'No tier 1 runs left.'));
             show(actorId,view(ask.building,actorId,'Tier 1 is locked for a member of the party.'));return true;
           }
           var run=director.selectEntryTier(cell,tier);
           if(!run || tier===1 && l && l.reserveManaged && !l.reserveManaged(group,cell,run.id)){
+            turnedAway(actorId,ask,tier,'The selected run could not be reserved.');
             show(actorId,view(ask.building,actorId,'The selected run could not be reserved. Choose again.'));return true;
           }
         }
       }
-      var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier } : null;
+      var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier, alone: lone, camp: ask.camp } : null;
       group.forEach(function (id) {
-        var done = enter(id);
+        var at = state.asked[id], done = enter(id);
         if (done.line) toProfile(profileOf(id), done.line);
+        if (done.line && at && !done.left) turnedAway(id, at, pickedTier, done.line);
         show(id, { open: false });
       });
       if (leadAsk) tellParty(rule.party, group, leadAsk, toProfile);
@@ -879,9 +1064,10 @@
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, show: show, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
+    pressed: pressed, show: show, approach: approach, campChanged: campChanged, leftCamp: leftCamp, command: command, view: view, placeOf: placeOf, nameOf: nameOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf, frontOf: frontOf,
     PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
-    GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
+    refused: function () { return state.refused.slice(); },
+    wentOut: wentOut, GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
 })();
 // ==== end thornswood dungeon entry ====

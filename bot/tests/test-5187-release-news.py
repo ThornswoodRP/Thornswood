@@ -28,8 +28,8 @@ It holds:
     rule, through pwsh's Add-Type, so "release note:" in any case counts as
     the check reads it, and nothing in bot/ reads the line itself (#6004);
     the bot is sent NoteRules.cs with its code;
-  - a post that fails is tried again next pass and the releases after it in
-    that channel wait; the other channel goes on;
+  - a post that fails and those behind it survive a newer deployment and
+    a bot restart, in order; the other channel goes on (#11070);
   - the record is saved after each one and keeps the newest 200 a channel;
   - the loop is started with the others, and the channel ids are by id;
   - a Release whose notes are edited after its news went out has its post
@@ -92,6 +92,7 @@ class World:
     def __init__(self):
         self.posts, self.saves = [], 0
         self.down = set()
+        self.saved = '{}'
 
     async def send(self, channel, parts):
         if channel in self.down:
@@ -101,6 +102,10 @@ class World:
 
     def save(self, state):
         self.saves += 1
+        self.saved = json.dumps(state, sort_keys=True)
+
+    def restart(self):
+        return json.loads(self.saved)
 
 
 def run(state, w, docs, now=NOW):
@@ -129,7 +134,8 @@ done = run(state, w, [doc('dev', 'build-1', at=NOW - 30), doc('site', 'build-1',
                       doc('discord', 'build-1', at=NOW - 10)])
 yes('a release that reached dev, the site and the bot is one post, in #staff-news',
     done == [('dev', 'build-1', 'post')] and len(w.posts) == 1 and w.posts[0][0] == 'dev')
-yes('it is written down with its message', state['said']['dev']['build-1']['message'] == 501 and w.saves == 1)
+yes('the receipt is saved before sending and then replaced by its message',
+    w.saves == 2 and w.restart()['said']['dev']['build-1']['message'] == 501 and not w.restart().get('pending'))
 run(state, w, [doc('dev', 'build-1')])
 yes('and never posted again', len(w.posts) == 1)
 done = run(state, w, [doc('main', 'build-1')])
@@ -213,7 +219,8 @@ async def missing(_channel, _doc):
 
 state, w = {}, World()
 done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, ranges=missing))
-yes('Main waits for its update\'s note before recording a news receipt', not done and not w.posts and w.saves == 0)
+yes('Main waits for its update\'s note without marking the post sent',
+    not done and not w.posts and w.saves == 1 and not w.restart().get('said', {}).get('main'))
 done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, ranges=have_note))
 p = w.posts[-1][1]
 yes('Main\'s post is titled by its areas and counts each one, pictures left out of the count',
@@ -236,8 +243,10 @@ state, w = {}, World()
 w.down.add('main')
 asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, ranges=have_note))
 w.down.clear()
-asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, ranges=have_note))
-yes('  and staff are told once when the post in #updates has to wait', [c for c, _p in w.posts] == ['dev', 'main'])
+done = asyncio.run(bot.news_once(w.restart(), [], w.send, w.save, now=NOW, ranges=have_note))
+yes('  a restart without the Main receipt sends only the waiting public post',
+    done == [('main', promoted['tag'], 'post')] and [c for c, _p in w.posts] == ['dev', 'main']
+    and w.restart()['said']['main-staff'][promoted['tag']]['message'] == 501)
 few = bot.main_news_parts(promoted, {'body': 'Magic and trade\n### Magic\n- One.\n- Two.\n### Trade\n- Three.'})
 yes('a Main update of a few changes says them in the post', 'full_notes' not in few
     and few['description'] == '**Magic**\n- One.\n- Two.\n\n**Trade**\n- Three.')
@@ -285,7 +294,8 @@ async def dev_about(tag):
 
 state, w = {}, World()
 done = asyncio.run(bot.news_once(state, [newest], w.send, w.save, now=NOW, ranges=missing))
-yes('dev waits for its verified builds too', not done and not w.posts and w.saves == 0)
+yes('dev waits for its verified builds too',
+    not done and not w.posts and w.saves == 1 and not w.restart().get('said', {}).get('dev'))
 if JOINED:
     done = asyncio.run(bot.news_once(state, [newest], w.send, w.save, now=NOW, about=dev_about, ranges=dev_range))
     p = w.posts[0][1]
@@ -363,6 +373,24 @@ if shutil.which('pwsh'):
         'No line here.'])
     yes('the note is PrNote.Read\'s: any case, outside comments, none and no line are nothing (#6004)',
         notes == [('Lower case counts', ['- As the check reads it.']), ('Bold counts', []), None, None])
+
+    # #11069. Build 1.3.331 joined the following line from 1.3.328. Give
+    # the real child process a legacy output encoding even on UTF-8 runners.
+    # Check both similar strings exactly, plus text Latin-1 cannot represent.
+    heading = 'The website\u2019s page titles \U0001f4dc'
+    detail = '- Each page\'s title reads "Rules \u00b7 Thornswood", not "Rules \u00c2\u00b7 Thornswood".'
+    release = heading + '\n### Website\n' + detail
+    change = {'body': 'Release note: ' + heading + '\n' + detail, 'files': ['site/index.html']}
+    original_rules = bot._ASK_RULES
+    try:
+        bot._ASK_RULES = '[Console]::OutputEncoding = [Text.Encoding]::GetEncoding(28591)\n' + original_rules
+        yes('Dev keeps the exact text of a non-ASCII release when joining several builds',
+            bot.join_builds([release, bot.NEWS_QUIET]) == release)
+        yes('the pull request headline and detail survive the same output encoding',
+            bot.pr_release_notes([change['body']]) == [(heading, [detail])])
+        yes('the daily website post keeps every character', bot.join_day([change], False) == release)
+    finally:
+        bot._ASK_RULES = original_rules
 else:
     print('SKIP  no pwsh here to compile tools/ReleaseNotes/NoteRules.cs with')
 yes('  and with no bodies the rules are not asked', bot.pr_release_notes([]) == [])
@@ -481,8 +509,124 @@ done = run(state, w, [doc('dev', 'build-7', at=NOW - 30), doc('dev', 'build-8', 
 yes('a failed post waits with the ones after it, and the other channel goes on',
     done == [('main', 'build-6', 'post')] and 'build-7' not in state['said'].get('dev', {}))
 w.down.clear()
-done = run(state, w, [doc('dev', 'build-7', at=NOW - 30), doc('dev', 'build-8', at=NOW - 20)])
-yes('next pass they go, in order', done == [('dev', 'build-7', 'post'), ('dev', 'build-8', 'post')])
+done = run(w.restart(), w, [doc('dev', 'build-9', at=NOW - 10)])
+yes('after a restart and a replacement they go in order, without repeating Main',
+    done == [('dev', 'build-7', 'post'), ('dev', 'build-8', 'post'), ('dev', 'build-9', 'post')]
+    and [c for c, _p in w.posts] == ['main', 'dev', 'dev', 'dev'])
+
+# ---- the agent leaves just the latest receipt per environment (#11070) -----
+w = World()
+earlier = dict(doc('dev', 'build-1.3.331', at=NOW - 120), commit='a' * 40, extra='not for the record')
+later = doc('dev', 'build-1.3.334')
+for current in (earlier, later, later):
+    asyncio.run(bot.news_once(w.restart(), [current, doc('site', 'site-only'), doc('discord', 'bot-only')],
+                              w.send, w.save, now=NOW, ranges=missing))
+yes('a blocked range keeps both server receipts and a repeated pass writes nothing',
+    not w.posts and w.saves == 2 and all(s not in w.saved for s in ('site-only', 'bot-only', 'not for the record')))
+retried = []
+
+
+async def recovered(channel, receipt):
+    retried.append((channel, receipt['tag'], receipt['commit'], receipt['deployedUtc']))
+    return {'note': None}
+
+
+done = asyncio.run(bot.news_once(w.restart(), [later], w.send, w.save, now=NOW, ranges=recovered))
+yes('the missing range is prepared with its own deployment before the next range, each once',
+    retried == [('dev', d['tag'], d['commit'], d['deployedUtc']) for d in (earlier, later)]
+    and done == [('dev', d['tag'], 'post') for d in (earlier, later)] and not w.restart().get('pending')
+    and not run(w.restart(), w, [earlier, later]) and len(w.posts) == 2)
+
+
+async def interrupted(_channel, _receipt):
+    raise RuntimeError('preparing a range was interrupted')
+
+
+w = World()
+try:
+    asyncio.run(bot.news_once({}, [earlier, later], w.send, w.save, now=NOW, ranges=interrupted))
+except RuntimeError:
+    pass
+yes('the entire batch survives a stop while preparing the first release',
+    not w.posts and run(w.restart(), w, []) == [('dev', d['tag'], 'post') for d in (earlier, later)])
+
+
+# The same release can supply a Dev update and a change for the day's
+# website and Discord post. Restart after committing the Dev post too.
+w = World()
+try:
+    asyncio.run(bot.news_once({}, [earlier], w.send, w.save, now=NOW, ranges=interrupted))
+except RuntimeError:
+    pass
+
+
+def stop_after_dev(state):
+    w.save(state)
+    if earlier['tag'] in state.get('said', {}).get('dev', {}):
+        raise RuntimeError('the Dev post was saved')
+
+
+lookup = about_of({earlier['tag']: MANY, later['tag']: {'areas': [], 'live': []}})
+try:
+    asyncio.run(bot.news_once(w.restart(), [later], w.send, stop_after_dev, now=NOW, about=lookup, day=day))
+except RuntimeError as ex:
+    if str(ex) != 'the Dev post was saved':
+        raise
+yes('saving the recovered Dev post also keeps its pending website and Discord lookup',
+    earlier['tag'] in w.restart()['said'].get('live-wait', {}) and len(w.posts) == 1)
+asyncio.run(bot.news_once(w.restart(), [later], w.send, w.save, now=EVENING, about=lookup, day=day))
+yes('a recovered Dev post alone never proves an app is live',
+    not w.restart()['said'].get('live-pr') and [c for c, _ in w.posts] == ['dev', 'dev'])
+apps = [doc(env, later['tag'], at=EVENING - 10) for env in ('site', 'discord')]
+for _ in range(2):
+    asyncio.run(bot.news_once(w.restart(), apps, w.send, w.save, now=EVENING, about=lookup, day=day))
+yes('after both apps deploy, the earlier changes go out once with one staff copy',
+    set(w.restart()['said']['live-pr']) == {'5934', '5935'}
+    and [c for c, _ in w.posts] == ['dev', 'dev', 'dev', 'main'])
+
+
+def cannot_save(_state):
+    raise OSError('record not writable')
+
+
+state, w = {'said': {'dev': {earlier['tag']: {'at': NOW, 'how': 'before'}}}}, World()
+try:
+    asyncio.run(bot.news_once(state, [earlier, later], w.send, cannot_save, now=NOW))
+except OSError:
+    pass
+yes('a failed first save sends nothing and an older record without a revision is still honoured',
+    not w.posts and not state.get('pending') and run(state, w, [earlier, later]) == [('dev', later['tag'], 'post')]
+    and w.saves == 2 and w.restart()['said']['dev'][earlier['tag']]['how'] == 'before')
+
+w = World()
+w.down.add('dev')
+run({}, w, [doc('dev', 'expired', at=NOW - 61), doc('dev', 'boundary', at=NOW - 60)])
+w.down.clear()
+done = run(w.restart(), w, [], now=NOW + bot.NEWS_MAX_AGE - 60)
+yes('a restart keeps the age of each original deployment, including the exact day boundary',
+    done == [('dev', 'expired', 'old'), ('dev', 'boundary', 'post')] and len(w.posts) == 1)
+
+w = World()
+w.down.add('dev')
+full = [doc('dev', 'waiting-%d' % i, at=NOW - bot.NEWS_KEEP + i) for i in range(bot.NEWS_KEEP)]
+run({}, w, full)
+run(w.restart(), w, [doc('dev', 'newer', at=NOW), doc('main', 'unrelated')])
+yes('a full queue keeps the oldest failed release and its followers, without blocking Main',
+    [d['tag'] for d in w.restart().get('pending', [])] == [d['tag'] for d in full]
+    and [c for c, _p in w.posts] == ['main'])
+
+for broken in ({'pending': None}, {'pending': {}}, {'pending': [None]}, {'pending': [doc('site', 'other')]},
+               {'pending': [dict(earlier, deployedUtc='bad')]}, {'said': {'main-staff': []}},
+               {'said': {'main-staff': {earlier['tag']: {}}}},
+               {'said': {'live-wait': {earlier['tag']: {'at': NOW, 'told': None}}}}):
+    w = World()
+    before = json.dumps(broken)
+    try:
+        run(broken, w, [later])
+    except ValueError:
+        pass
+    yes('an unreadable news record is never overwritten or used to post',
+        not w.posts and not w.saves and json.dumps(broken) == before)
 
 # ---- the record keeps the newest -------------------------------------------
 state, w = {'said': {'dev': dict(('old-%d' % i, {'at': i}) for i in range(bot.NEWS_KEEP))}}, World()

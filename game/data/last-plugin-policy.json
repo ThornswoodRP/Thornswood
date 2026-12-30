@@ -198,7 +198,8 @@
    {"record": "19f61:Playable Rieklings.esp", "name": "Riekling Fur Gauntlets", "rating": 9},
    {"record": "9b8a4:Playable Rieklings.esp", "name": "Riekling Bone Club", "damage": 9},
    {"record": "19f71:Playable Rieklings.esp", "name": "Riekling Chief Fur Iron Armour", "rating": 46},
-   {"record": "19f6a:Playable Rieklings.esp", "name": "Riekling Chief Helmet", "rating": 16.5}
+   {"record": "19f6a:Playable Rieklings.esp", "name": "Riekling Chief Helmet", "rating": 16.5},
+   {"record": "da750:Skyrim.esm", "name": "The Jagged Crown", "rating": 22, "why": "A one-of-a-kind thing found in a dungeon is no stronger than what the best smiths here make (Patrick, 27 Dec 2026, on the three things added to the Legends, #8114). The crown protects as 23 and a smith's best helmet, Stalhrim, as 22, both read in the masters on 28 Dec 2026."}
   ]
  },
  "foodEffects": {
@@ -1177,9 +1178,9 @@
  },
  "cisternPassage": {"enabled": true},
  "kolbjornDig": {"enabled": true},
- "dawnstarSanctuary": {"enabled": true},
  "keptSwitchOffs": {"enabled": true},
  "questGates": {"enabled": true},
+ "unusedDoors": {"enabled": true},
  "riftwealdUnlocked": {
   "why": "The obsolete vanilla TG07 key lock and its three secured bolts no longer restrict Riftweald Manor. Only the exact reviewed placed records are changed; the unlocked way out, teleport, Thornswood claims and staff or quest locks elsewhere stay intact. A changed winning record stops the build for review.",
   "door": "27eed:Skyrim.esm",

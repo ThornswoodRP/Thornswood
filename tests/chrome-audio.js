@@ -45,12 +45,25 @@ function version(exe) {
   const r = os.platform() === 'win32'
     ? cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command',
       '$v = (Get-Item -LiteralPath $env:TS_CHROME_EXE).VersionInfo; $v.ProductName + \' \' + $v.ProductVersion'],
-    { encoding: 'utf8', env: Object.assign({}, process.env, { TS_CHROME_EXE: exe }) })
-    : cp.spawnSync(exe, ['--version'], { encoding: 'utf8' });
+    { encoding: 'utf8', windowsHide: true, env: Object.assign({}, process.env, { TS_CHROME_EXE: exe }) })
+    : cp.spawnSync(exe, ['--version'], { encoding: 'utf8', windowsHide: true });
   return ((r.stdout || '') + (r.stderr || '')).trim();
 }
 
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// Startup and shutdown are outside the page's request loop. Give grouped
+// runs a bound there too, including a browser that accepted Browser.close
+// but never exited. Other harnesses keep their existing lifetime.
+async function within(work, ms, what) {
+  if (ms === undefined) return work;
+  let timer;
+  const expired = new Promise((_, bad) => {
+    timer = setTimeout(() => bad(new Error('Chrome timed out ' + what)), Math.max(0, ms));
+  });
+  try { return await Promise.race([work, expired]); }
+  finally { clearTimeout(timer); }
+}
 
 /* Runs expression in a blank page and gives back its value (returnByValue).
 
@@ -67,20 +80,43 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
    core busy, Chrome took more than the 20 s its start once had of its own
    (gate run 41503513653), and a start that is only slow is no failure.
 
+   --disable-updater-scheduler: 19 s after it starts, Chrome on Windows wakes
+   its installed updater (updater.exe --wake-all), which runs on after Chrome
+   has closed, so a harness longer than that left processes running (#5438).
+   With the switch Chrome never schedules it
+   (chrome/browser/chrome_browser_main.cc, PreCreateMainMessageLoop).
+
    seen, when a harness gives it, is { width, height }: the window's size, and
    what the page's window.shownAt(points) needs. That hands an expression the
    colour [r, g, b] the screen shows at each [x, y], off a screenshot, which is
    the only way to know that nothing is painted over a place. */
-async function evaluate(exe, expression, ms, seen) {
+function evaluate(exe, expression, ms, seen) {
+  return evaluatePage(exe, expression, ms, seen);
+}
+
+// #11080. Keep one page and evaluate a finite list, in order. Only a
+// completed group buys time for the next one. The overall clock includes
+// startup and cannot be extended by progress, messages or diagnostics.
+async function evaluateGroups(exe, groups, perGroupMs, totalMs) {
+  if (!Array.isArray(groups) || !groups.length || !groups.every(s => typeof s === 'string') ||
+      !Number.isSafeInteger(perGroupMs) || perGroupMs <= 0 || !Number.isSafeInteger(totalMs) || totalMs <= 0) {
+    throw new Error('Chrome needs expressions and positive group and total time limits');
+  }
+  return evaluatePage(exe, null, perGroupMs, null, { groups, totalMs });
+}
+
+async function evaluatePage(exe, expression, ms, seen, series) {
   const limit = ms || 60000;
-  const by = Date.now() + limit;
+  const start = Date.now();
+  const end = start + (series ? series.totalMs : limit);
+  let by = Math.min(start + limit, end);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-chrome-'));
   const blank = path.join(dir, 'page.html');
   fs.writeFileSync(blank, '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>');
   const chrome = cp.spawn(exe, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
     '--no-default-browser-check', '--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0',
-    '--user-data-dir=' + dir, '--no-startup-window'],
-  { stdio: ['ignore', 'pipe', 'pipe'] });
+    '--disable-updater-scheduler', '--user-data-dir=' + dir, '--no-startup-window'],
+  { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let said = '';
   let browserWs = '';
   // Port zero publishes the actual endpoint. Chrome's documented stdout
@@ -110,9 +146,25 @@ async function evaluate(exe, expression, ms, seen) {
     }
     // Chrome says it listens before it has opened the page it was started
     // with, so this asks for one of its own and runs in that.
-    const page = await (await fetch('http://' + new URL(browserWs).host + '/json/new?about:blank', { method: 'PUT' })).json();
+    const remaining = () => series ? by - Date.now() : undefined;
+    const request = series ? new AbortController() : null;
+    let page;
+    try {
+      const open = fetch('http://' + new URL(browserWs).host + '/json/new?about:blank',
+        { method: 'PUT', signal: request?.signal }).then(r => r.json());
+      page = await within(open, remaining(), 'creating its page');
+    } catch (error) {
+      request?.abort();
+      throw error;
+    }
     const ws = new WebSocket(page.webSocketDebuggerUrl);
-    await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = () => bad(new Error('no DevTools socket')); });
+    try {
+      const connected = new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = () => bad(new Error('no DevTools socket')); });
+      await within(connected, remaining(), 'opening its DevTools socket');
+    } catch (error) {
+      ws.close();
+      throw error;
+    }
     // One thing waited for at a time: the answer to a call, by its id, or
     // the load of the navigation that call started, by its loader id. A load
     // that comes before the navigation's own answer is kept until asked.
@@ -122,6 +174,8 @@ async function evaluate(exe, expression, ms, seen) {
     function settle(w, error, result) { waiting = null; if (error) { w.bad(error); } else { w.ok(result); } }
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
+      // A busy event loop can deliver a reply before an overdue timer.
+      if (series && waiting && Date.now() >= by) { expire(); return; }
       if (m.method === 'Page.lifecycleEvent' && m.params.name === 'load') {
         loads.add(m.params.loaderId);
         if (waiting && waiting.loader === m.params.loaderId) { settle(waiting, null, m.params); }
@@ -131,13 +185,17 @@ async function evaluate(exe, expression, ms, seen) {
         settle(waiting, m.error ? new Error(JSON.stringify(m.error)) : null, m.result);
       }
     };
-    const late = setTimeout(async () => {
+    let group = 0;
+    async function expire() {
       const w = waiting;
       if (!w) { return; }
       waiting = null; // an answer from here on is too late
+      const which = group ? ' group ' + group + ' of ' + series.groups.length : '';
+      const budget = series && by === end ? Math.round(series.totalMs / 1000) + ' s overall' : Math.round(limit / 1000) + ' s';
       const state = await stillRuns(page.webSocketDebuggerUrl);
-      w.bad(new Error('Chrome gave no answer to ' + w.what + ' in ' + Math.round(limit / 1000) + ' s. ' + state + ' It said:\n' + said));
-    }, Math.max(0, by - Date.now()));
+      w.bad(new Error('Chrome gave no answer to ' + w.what + which + ' in ' + budget + '. ' + state + ' It said:\n' + said));
+    }
+    let late = setTimeout(expire, Math.max(0, by - Date.now()));
     const call = (method, params) => new Promise((ok, bad) => {
       waiting = { id: ++last, what: method, ok: ok, bad: bad };
       ws.send(JSON.stringify({ id: last, method: method, params: params || {} }));
@@ -156,7 +214,20 @@ async function evaluate(exe, expression, ms, seen) {
         if (r.exceptionDetails) { throw new Error('the page threw: ' + JSON.stringify(r.exceptionDetails)); }
         return r.result.value;
       };
-      if (seen) {
+      if (series) {
+        value = [];
+        for (const text of series.groups) {
+          ++group;
+          if (group > 1) {
+            clearTimeout(late);
+            const now = Date.now();
+            if (now >= end) throw new Error('Chrome ran out of time before group ' + group + ' of ' + series.groups.length);
+            by = Math.min(now + limit, end);
+            late = setTimeout(expire, by - now);
+          }
+          value.push(await run(text));
+        }
+      } else if (seen) {
         await call('Emulation.setDeviceMetricsOverride', { width: seen.width, height: seen.height, deviceScaleFactor: 1, mobile: false });
         // One thing is waited for at a time, so the expression stops where it
         // asks for a picture and goes on once it is handed one.
@@ -174,11 +245,11 @@ async function evaluate(exe, expression, ms, seen) {
       }
     } finally {
       clearTimeout(late);
+      ws.close();
     }
-    ws.close();
     return value;
   } finally {
-    await close(chrome, exited, browserWs, dir);
+    await close(chrome, exited, browserWs, dir, !!series);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -216,17 +287,21 @@ async function stillRuns(pageWs) {
    Windows the folder waits until no process that names it is left. Named by
    its own name, ts-chrome- and six letters, the same in a short path and a
    long one. */
-async function close(chrome, exited, browserWs, dir) {
+async function close(chrome, exited, browserWs, dir, grouped) {
+  const by = Date.now() + 5000;
   let asked = false;
   if (browserWs && chrome.exitCode === null) {
+    let ws;
     try {
-      const ws = new WebSocket(browserWs);
-      await new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = () => bad(new Error('no browser socket')); });
+      ws = new WebSocket(browserWs);
+      const connected = new Promise((ok, bad) => { ws.onopen = ok; ws.onerror = () => bad(new Error('no browser socket')); });
+      await within(connected, grouped ? by - Date.now() : undefined, 'opening its shutdown socket');
       ws.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
       asked = true;
-    } catch (e) { asked = false; }
+      if (grouped) await within(exited, by - Date.now(), 'closing');
+    } catch (e) { if (ws) ws.close(); asked = false; }
   }
-  if (!asked) { chrome.kill(); }
+  if (!asked) { if (grouped) chrome.kill('SIGKILL'); else chrome.kill(); }
   await exited;
   if (os.platform() !== 'win32') { return; }
   const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command',
@@ -234,7 +309,7 @@ async function close(chrome, exited, browserWs, dir) {
     'if ($ids.Count) { Wait-Process -Id $ids -Timeout 60 -ErrorAction SilentlyContinue }; ' +
     '$left = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($d) }); ' +
     'if ($left.Count) { \'still running on the profile: \' + (($left | ForEach-Object { $_.Name + \' \' + $_.ProcessId }) -join \', \'); exit 1 }'],
-  { encoding: 'utf8', env: Object.assign({}, process.env, { TS_CHROME_DIR: path.basename(dir) }) });
+  { encoding: 'utf8', windowsHide: true, env: Object.assign({}, process.env, { TS_CHROME_DIR: path.basename(dir) }) });
   if (r.status !== 0) { throw new Error('Chrome left processes on its profile after it closed: ' + ((r.stdout || '') + (r.stderr || '')).trim()); }
 }
 
@@ -265,4 +340,4 @@ const readText = 'function readText(address) {' +
   ' if (x.status !== 0 && x.status !== 200 || !x.responseText) { throw new Error("the page could not read " + address); }' +
   ' return x.responseText.split(String.fromCharCode(13)).join(""); }';
 
-module.exports = { find: find, version: version, evaluate: evaluate, fileUrl: fileUrl, readText: readText };
+module.exports = { find: find, version: version, evaluate: evaluate, evaluateGroups, fileUrl: fileUrl, readText: readText };

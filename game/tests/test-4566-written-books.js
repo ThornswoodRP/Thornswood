@@ -110,7 +110,8 @@ function run() {
   yes('a rejected name change is reported and leaves the old title in the book and the panel',
       w.heardSince(author, heard).some(line => /journal name could not be saved/i.test(line)) &&
       w.prop(author,'thornswoodSocial').journals[0].title === 'Sky & sea' &&
-      journal(author).journals[0].title === 'Sky & sea');
+      journal(author).journals[0].title === 'Sky & sea' &&
+      journal(author).refused?.what === 'title' && !journal(author).unconfirmedJournals.includes(j.id));
   command(author, 'title '+j.id+' New   name');
   const renamed = command(author, 'bind '+j.id+' renamed '+named.token);
   yes('a confirmed new title needs its own review even when the pages are unchanged',
@@ -119,11 +120,23 @@ function run() {
   command(author, 'title '+j.id+' Sky & sea');
   // An applied-then-throw exposes the new words through readback before
   // persistence is confirmed. Even a fresh preview must refuse those words.
-  w.mp().set = function (actor, key, value) {
+  function applyThenThrow(actor, key, value) {
     const result = originalSet.call(this, actor, key, value);
     if (actor === author && key === 'thornswoodSocial') throw Error('write applied before save failed');
     return result;
-  };
+  }
+  w.mp().set = applyThenThrow;
+  try { command(author, 'title '+j.id+' Not yet saved'); }
+  finally { w.mp().set = originalSet; }
+  const blockedName = action(author, 'bind', j.id);
+  yes('even a fresh desk cannot bind a name applied before the save failed',
+      journal(author).journals[0].title === 'Not yet saved' && journal(author).refused?.what === 'title' &&
+      !blockedName.result.ok && /unconfirmed/.test(blockedName.result.message) &&
+      JSON.stringify(rows(author)) === before && !fs.existsSync(dir));
+  command(author, 'title '+j.id+' Sky & sea');
+  yes('a different confirmed title releases the desk',
+      journal(author).journals[0].title === 'Sky & sea' && !journal(author).unconfirmedJournals.includes(j.id));
+  w.mp().set = applyThenThrow;
   try {
     const message = social().writePageExact(author, j.id, first.id, 'First', 'Unconfirmed ink');
     yes('the applied page is visible but unconfirmed',

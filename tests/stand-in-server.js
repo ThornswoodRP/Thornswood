@@ -67,6 +67,8 @@
               GetNthSpell, excluding inherited entries. getActorLearnedSpells
               returns the full change form list used by atomic knowledge CAS.
     death     MpActor: onDying, then onDeath, then onRespawn after the delay.
+    quests    PapyrusQuest IsStageDone and SetStage: which stages are done,
+              until putRoomsBack puts the quest back.
     animate   ActionListener: an animation the client sends for its own
               character is kept as lastAnimEvent (OnUpdateAnimation); a
               movement that is not Standing clears it (OnUpdateMovement), and
@@ -267,12 +269,18 @@ function slots(order) {
   });
 }
 
+// The clock a world starts at when it names none: a Monday.
+const STARTS_AT = Date.UTC(2026, 9, 26, 12, 0, 0);
+
 /*
   A world. opts:
     name      what the harness is, for the temp folder
     start     the clock at the start, ms since 1970 (default 26 Oct 2026, noon)
     settings  more server-settings.json
     files     { 'private/property.json': object or text } written before boot
+    omens     true: the holds draw their omens of the week by chance, as the
+              server does. Otherwise they have drawn for the week the world
+              starts in, and none is there (drawnOmens below)
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
     before    code run in front of the gamemode, in its scope: what a harness
@@ -313,7 +321,7 @@ function world(opts) {
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
   const files = Object.assign({ 'private/door.json': Object.assign({ passKey: PASS_KEY }, opts.site ? { site: 'https://site.invalid', key: 'door-key' } : {}) },
-    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
+    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.omens ? {} : drawnOmens(opts.start || STARTS_AT), opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
     fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -323,16 +331,19 @@ function world(opts) {
     The gamemode's tables (#5191, #5427): the server reads them from
     <root>\gamemode-tables as it loads, the folder Swap.ps1 moves in beside
     gamemode.js, so the stand-in's root has the same folder, copied from the
-    one beside the gamemode it runs.
+    one beside the gamemode it runs. The files themselves, also when that
+    folder is a junction to the repository's own: copied as a link, a harness's
+    tables below would be written into the repository, and Windows refuses the
+    link to an ordinary account (EPERM).
   */
-  fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true, dereference: true });
   for (const t in (opts.tables || {})) {
     require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
   }
   process.chdir(dir);
 
   const SLOTS = slots(LOAD_ORDER);
-  let clock = opts.start || Date.UTC(2026, 9, 26, 12, 0, 0);
+  let clock = opts.start || STARTS_AT;
   class FakeDate extends Date {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
     static now() { return clock; }
@@ -946,7 +957,12 @@ function world(opts) {
           row.hitMods = out;
           return;
         }
-        case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
+        // IsOpenBinding::Set -> MpObjectReference::SetOpen.
+        case 'isOpen':
+          if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+          row.isOpen = v;
+          return;
+        case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
           throw new Error('Property \'' + k + '\' is read-only');
         case 'percentages': {
           // PercentagesBinding::Set -> MpActor::NetSetPercentages: a write that
@@ -1302,6 +1318,14 @@ function world(opts) {
       }
       return out;
     },
+    // WorldState::PutRoomsBack refuses while somebody is near. It keeps the rooms asked for: no script runs here.
+    putRoomsBack: function (rooms, quests) {
+      const near = online.find(function (a) { const r = store.get(a); return r && rooms.indexOf(String(r.worldOrCellDesc).toLowerCase()) >= 0; });
+      if (near) { throw new Error('Somebody is near ' + near.toString(16) + ', so its room is not put back'); }
+      saw(0, 'putRoomsBack', '', rooms.slice());
+      (quests || []).forEach(function (q) { saw(0, 'questPutBack', '', q); delete stagesDone[w.idOf(q)]; });
+      return rooms.length;
+    },
     setRaceMenuOpen: function (a, open) { saw(a >>> 0, 'raceMenu', '', !!open); },
     sendCustomPacket: function (u, text) { saw(impl.getUserActor(u), 'packet', '', String(text)); },
     // The package's natives over a load order with no records: empty catalogs, and sets that keep nothing.
@@ -1345,13 +1369,18 @@ function world(opts) {
     getLocalizedString: function (s) { return String(s); }
   };
 
+  const stagesDone = {};   // a quest's stages that are done, by its id: { stage: true }
   function selfId(self) { return self && self.desc !== undefined ? w.idOf(self.desc) : 0; }
   function papyrus(kind, cls, fn, self, args) {
     const key = kind + ' ' + cls + '.' + fn;
     if (key === 'global Debug.Notification') { w.notified.push(String(args[0])); return undefined; }
     const id = selfId(self);
     const row = store.get(id);
+    // A quest's stages, which putRoomsBack takes back with it (PapyrusQuest.cpp).
+    if (key === 'method Quest.IsStageDone') { return !!(stagesDone[id] || {})[args[0]]; }
+    if (key === 'method Quest.SetStage') { (stagesDone[id] = stagesDone[id] || {})[args[0]] = true; return true; }
     if (kind === 'method' && cls === 'ObjectReference' && row) {
+      // The press alone, which nothing here answers: no script runs.
       switch (fn) {
         case 'SetAngle': row.angle = [Number(args[0]), Number(args[1]), Number(args[2])]; return undefined;
         case 'SetPosition': row.pos = [Number(args[0]), Number(args[1]), Number(args[2])]; return undefined;
@@ -1371,7 +1400,7 @@ function world(opts) {
         case 'Enable': row.isDisabled = false; return undefined;
         case 'Delete': store.delete(id); return undefined;
         // PapyrusObjectReference::Activate presses it for that actor, through onActivate again.
-        case 'Activate': w.activate(id, selfId(args[0])); return undefined;
+        case 'Activate': saw(id, 'pressedByScript', '', selfId(args[0])); w.activate(id, selfId(args[0])); return undefined;
         case 'GetPositionX': return row.pos[0];
         case 'GetPositionY': return row.pos[1];
         case 'GetPositionZ': return row.pos[2];
@@ -1579,7 +1608,11 @@ function world(opts) {
       queue.push(t);
       return t;
     }
-    function clear(t) { timers.delete(t); }
+    function clear(t) {
+      // Like Node, drop the callback now. The queue can keep its slot for
+      // hours of simulated time, long past the reload that cancelled it.
+      if (timers.delete(t)) t.fn = null;
+    }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
     // Give the gamemode its own ordinary global object. Over the two
     // days of #7738 the same timers read globals millions of times. Going
@@ -2256,6 +2289,20 @@ function alphaLedgerFiles() {
       require('../game/data/merchant-roster.json'), require('../game/data/npc-population.json'));
   }
   return { 'private/merchant-ledger.json': ledgerCache, 'private/merchant-ledger.initialized': '1' };
+}
+/*
+  The omens' file once every hold has drawn for the week of this moment
+  (dungeon-omens.ts). Which dungeon gets an omen, and which one, is chance: a
+  second of every enemy, or of the boss, keeps a dungeon from being cleared
+  until they fall too, so a harness that clears one passed or failed by the
+  draw (#11103). test-dungeon-omens.js draws, and holds what each omen does.
+*/
+function drawnOmens(start) {
+  const week = Math.floor((start - Date.UTC(1970, 0, 4, 7)) / (7 * 24 * 3600000)), drawn = {};
+  require('../game/data/dungeon-tiers.json').places.forEach(function (p) {
+    drawn[p.hold.replace(/^the /, 'The ')] = { week: week, key: '' };
+  });
+  return { 'private/dungeon-omens.json': { version: 1, omens: {}, drawn: drawn } };
 }
 let catalogueCache = null;
 function npcCatalogue() {

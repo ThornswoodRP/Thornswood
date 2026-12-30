@@ -386,6 +386,24 @@ yes('a staff member leaving frees a staff seat, not one of the 25: the line wait
 r.leave(401); r.tick();
 yes('one of the 25 leaving lets the first in line in', r.lastLine(426).go === true);
 
+// Every staff seat taken: a staff role in the line waits its turn for a public
+// seat, and never takes one ahead of somebody who asked first (#10964).
+r = rig(SEATS); r.tick();
+r.fill(600, 25);
+for (let k = 0; k < 5; k++) { r.staff[680 + k] = true; r.pass(680 + k); r.join(680 + k); }
+r.tick();
+r.want(626); r.tick(1000);
+r.staff[690] = true; r.pass(690); r.want(690); r.tick();
+yes('with every staff seat taken, a staff role who asks waits in line behind who asked first',
+    r.lastLine(690).go !== true && r.lastLine(690).place === 2 && r.lastLine(626).place === 1 &&
+    !/a seat is held for profile 690, a staff role, ahead of the line/.test(r.log()));
+r.leave(600); r.tick();
+yes('one of the 25 leaving goes to the first in line, not to the staff role behind them',
+    r.lastLine(626).go === true && r.lastLine(690).go !== true && r.lastLine(690).place === 1);
+r.leave(680); r.tick();
+yes('a staff seat freeing then lets the staff role in ahead of the line',
+    r.lastLine(690).go === true && /a seat is held for profile 690, a staff role, ahead of the line/.test(r.log()));
+
 // The written admin and dev lists open nothing.
 r = rig(Object.assign({ thornswoodAdmins: [599], thornswoodDevs: [598] }, SEATS)); r.tick();
 r.fill(500, 25);
@@ -572,36 +590,51 @@ yes('/api/public carries max from the server, or else from the record, and the l
 yes('/api/play/join says how many are in the world, not the seats, when it says there may be a wait',
     /message: wait \? worldFull\(gameStatus\.online\) : '',/.test(site));
 
-// The fallback number: records\most-online.json, then the main feed's maxOnline.
-// The main feed is the newest of feed\version\<8 digits>.json (#2727), found by
-// the generations block lifted with it.
+// Use the same paths and reader as the site, with and without a checkout (#7877).
 (function () {
   const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'seats-'));
   try {
     const siteDir = path.join(tmp, 'site');
+    const packed = path.join(siteDir, 'data', 'site', 'most-online.json');
+    const checkout = path.join(tmp, 'records', 'most-online.json');
+    const start = site.indexOf('const MOST_ONLINE_RECORDS =');
+    const end = site.indexOf('Object.assign(module.exports, { gameStatus });', start);
+    yes('the site has the fallback and its paths', start >= 0 && end > start);
+    if (start < 0 || end <= start) return;
+    const make = () => new Function('fs', 'path', 'ROOT',
+      site.slice(start, end) + '\nreturn mostOnlineFallback;')(fs, path, siteDir);
+    const fallback = make();
+    yes('no record means no number', fallback() === 0);
     fs.mkdirSync(path.join(siteDir, 'feed', 'version'), { recursive: true });
-    const genAt = site.indexOf('const feedNewest = {};');
-    const genFn = site.indexOf('\nfunction feedFile(', genAt);
-    const generations = genAt < 0 || genFn < 0 ? '' : site.slice(genAt, genFn + 1) + grabFn('feedFile');
-    yes('server.js has the feed generations block (feedFile)', !!generations && /function feedFile\(/.test(generations));
-    const make = function () {
-      return new Function('fs', 'path', 'ROOT',
-        generations + '\n' +
-        'const MOST_ONLINE_RECORD = path.join(ROOT, "..", "records", "most-online.json");\n' +
-        'let mostOnlineSeen = { file: "", mtime: -1, size: -1, v: 0 };\n' +
-        grabFn('mostOnlineFallback') + '\nreturn mostOnlineFallback;')(fs, path, siteDir);
-    };
-    yes('no record and no feed: no number', make()() === 0);
     fs.writeFileSync(path.join(siteDir, 'feed', 'version', '00000001.json'), JSON.stringify({ launcherVersion: '1', maxOnline: 25 }));
-    yes('on the VPS (no records folder) it is the feed maxOnline: 25, which is what live serves today', make()() === 25);
-    fs.mkdirSync(path.join(tmp, 'records'));
-    fs.writeFileSync(path.join(tmp, 'records', 'most-online.json'), '﻿' + JSON.stringify({ people: 30, staffSeats: 5 }));
-    yes('run from the repository it is records\\most-online.json itself, its seats: people and staff seats', make()() === 35);
-    fs.writeFileSync(path.join(tmp, 'records', 'most-online.json'),
-      JSON.stringify({ dev: { people: 5, staffSeats: 0, voice: 5 }, people: 25, staffSeats: 5, voice: 60 }));
-    yes('the site is the live server, so it is main\'s 30 and never dev\'s 5', make()() === 30);
-    fs.writeFileSync(path.join(tmp, 'records', 'most-online.json'), JSON.stringify({ people: 25 }));
-    yes('with no staff seats it is the people', make()() === 25);
+    yes('a retired feed cannot supply a stale count', fallback() === 0);
+    fs.mkdirSync(path.dirname(packed), { recursive: true });
+    fs.writeFileSync(packed, '\uFEFF' + JSON.stringify({ dev: { people: 5 }, people: 25, staffSeats: 5, voice: 60 }));
+    yes('the packaged site counts Main seats, including staff, ignoring Dev and voice', fallback() === 30);
+    fs.writeFileSync(packed, '{');
+    yes('a broken replacement cannot return the previous number', fallback() === 0);
+    fs.writeFileSync(packed, JSON.stringify({ version: 1, people: 21 }));
+    yes('repair restores the count and missing staff seats mean zero', fallback() === 21);
+    fs.mkdirSync(path.dirname(checkout));
+    fs.writeFileSync(checkout, JSON.stringify({ people: 30, staffSeats: 5 }));
+    yes('the checkout record takes priority when present', fallback() === 35);
+    fs.writeFileSync(checkout, JSON.stringify({ people: 31, staffSeats: 5 }));
+    yes('a same-length replacement takes effect on the next request', fallback() === 36);
+    fs.unlinkSync(checkout);
+    fs.mkdirSync(checkout);
+    yes('a present but unreadable checkout cannot fall through to the package', fallback() === 0);
+    fs.rmdirSync(checkout);
+    yes('only a missing checkout falls back to the package', fallback() === 21);
+    for (const bad of [null, {}, { dev: { people: 5 } }, { version: 2, people: 5 },
+      { people: '25' }, { people: false }, { people: 0, staffSeats: 3 }, { people: 2.5, staffSeats: 0.5 },
+      { people: 2, staffSeats: -1 }, { people: 2, staffSeats: null }, { people: 2, staffSeats: '3' },
+      { people: 999, staffSeats: 2 }]) {
+      fs.writeFileSync(checkout, JSON.stringify(bad));
+      yes('invalid seats cannot fall through to the package or feed: ' + JSON.stringify(bad), make()() === 0);
+    }
+    fs.unlinkSync(packed);
+    fs.writeFileSync(checkout, JSON.stringify({ people: 999, staffSeats: 1 }));
+    yes('the checkout alone can count up to the engine limit', fallback() === 1000);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 })();
 

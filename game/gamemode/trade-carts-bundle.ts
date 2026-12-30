@@ -344,8 +344,7 @@ return module.exports;
 
   function writeRegister(text) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE + '.tmp', text);
-    fs.renameSync(FILE + '.tmp', FILE);
+    mp.writeFileWhole(FILE, text);
   }
 
   function commit(next) {
@@ -516,16 +515,17 @@ return module.exports;
       return c && Date.now() - c.at <= CRATE_MS ? c : null;
     }
     function pushStop(actorId, profileId, said) {
+      var staff = hook('__thornswoodIsStaff', profileId);
       var v = TRADE_CARTS.stopView({
-        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId), company:hook('__thornswoodIsCompany',profileId),
-        pack: H.list(actorId), people: H.people(actorId), nameOf: H.nameOf, itemName: H.itemName, now: Date.now()
+        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: staff, company:hook('__thornswoodIsCompany',profileId),
+        pack: H.list(actorId), people: H.people(actorId), nameOf: H.namesFor(actorId, staff), itemName: H.itemName, now: Date.now()
       });
       v.note = said || '';
       return push(actorId, v);
     }
     function pushRaid(actorId, said) {
       var s = sessions[actorId];
-      var v = TRADE_CARTS.raidView({ reg: reg, cart: s.cart, driverName: H.nameOf(H.partyOf(s.driver)), itemName: H.itemName });
+      var v = TRADE_CARTS.raidView({ reg: reg, cart: s.cart, driverName: H.seenBy(actorId, H.partyOf(s.driver)), itemName: H.itemName });
       if (v.open) { v.note = said || ''; v.taken = (s.taken || []).slice(); return push(actorId, v); }
       sessions[actorId] = null;
       if (said) { tell(actorId, said); }
@@ -550,7 +550,7 @@ return module.exports;
         act('undo')(cart, out.out);
         throw new Error('It could not be put in your pack, so it stays on the cart.');
       }
-      try { act('finish')(cart, out.out, receipt('credit')); } catch (eFinish) {
+      try { act('finish')(cart, out.out, receipt(how === 'taken' ? 'credit:take' : 'credit')); } catch (eFinish) {
         clog('handed', JSON.stringify(out.entry), 'from', cart, 'to', String((Number(actorId) >>> 0).toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the carts\' book could not be written. Tell staff with /helpme.');
@@ -618,6 +618,24 @@ return module.exports;
       return cart;
     }
 
+    /*
+      WHICH NOTICE THIS IS, for the relay, which says nothing at or below a
+      number it was already told in a stream (#8797). The register's own count
+      cannot number it: a wipe starts it again at 0, and an older register put
+      back uses the same numbers a second time (#11120). A take's receipt can.
+      It names the server run that made it, and a register is only ever
+      changed for another between runs, and its n only goes up within a run,
+      through a gamemode reload too (receipt above). It stays with the take,
+      so asking again after a restart, or from a copy put back, is the same
+      notice. A take from before #11120 has a receipt with no "take" in it,
+      and keeps the name and number the relay may already know it by.
+    */
+    function noticeOf(cart, seq) {
+      var out = reg.state.holds[cart].outs.filter(function (o) { return o.seq === seq; })[0];
+      var made = /^cart-credit:take:(.+):([0-9]+)$/.exec(out.receipt);
+      return made ? { stream: 'cart-raid:' + cart + ':' + made[1], seq: Number(made[2]) } : { stream: 'cart-raid:' + cart, seq: seq };
+    }
+
     // The relay remembers accepted notices by stream and sequence (#8797).
     // Send oldest first, one take per notice, so a new raid cannot change the
     // key of a notice whose reply was lost. Never step over a pending take.
@@ -636,7 +654,7 @@ return module.exports;
             : live && live.seq === take.seq
               ? 'Somebody takes ' + take.count + ' ' + H.itemName(take.entry) + ' from your cart.'
               : TRADE_CARTS.awayLine(reg, cart, [take], H.itemName);
-          var result = await sayTargeted(driverId, text, { stream: 'cart-raid:' + cart, seq: take.seq });
+          var result = await sayTargeted(driverId, text, noticeOf(cart, take.seq));
           if (result !== 'accepted') { break; }
           // The same take and recipient still identify the notice if the
           // cart docked while the relay was writing.
@@ -781,14 +799,15 @@ return module.exports;
         The carts left on the road near this character, for Carts left on the
         road on P (#4677): each journey whose driver is not in the world and
         whose character stands within a raid's reach. [{ id, name, to }], id
-        the driver's actor in hex, the word Raid cart sends.
+        the driver's actor in hex, the word Raid cart sends, name the driver
+        as this character knows them: Stranger until they are friends.
       */
       leftNear: function (actorId) {
         var me = Number(actorId) >>> 0;
         return TRADE_CARTS.journeys(reg).filter(function (j) {
           return j.driver.actor !== me && !online(j.driver.actor) && within(me, j.driver.actor, RAID_REACH);
         }).map(function (j) {
-          return { id: (j.driver.actor >>> 0).toString(16), name: H.nameOf(j.driver) || 'somebody', to: j.to };
+          return { id: (j.driver.actor >>> 0).toString(16), name: H.seenBy(me, j.driver) || 'somebody', to: j.to };
         });
       },
       /*

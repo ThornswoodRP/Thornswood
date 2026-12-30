@@ -12,6 +12,7 @@ court's, and the server does not pick a side.
 
 - [A claim](#a-claim)
 - [What nobody may hold](#what-nobody-may-hold)
+- [Dungeons and camps that may be claimed](#dungeons-and-camps-that-may-be-claimed)
 - [City entrances, palaces and jails](#city-entrances-palaces-and-jails)
 - [A jail's guards](#a-jails-guards)
 - [A faction's base](#a-factions-base)
@@ -88,7 +89,7 @@ plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
 
-The storage inside a building, and on its porch, is its holder's with it
+The storage inside a building, and in its yard, is its holder's with it
 (see [Storage in a house](#storage-in-a-house)).
 
 ## What nobody may hold
@@ -96,8 +97,12 @@ The storage inside a building, and on its porch, is its holder's with it
 Nobody claims the cellar where new characters are made, or a chest in it
 (Patrick, 23 December 2026). Nobody claims a dungeon open to visitors
 either, a gate standing in one, or storage in either (Patrick, 23 December
-2026). Those doors offer no Claim, a claim sent anyway is refused, and a
-steward or staff cannot grant them.
+2026). Nor a tomb, a sewer or holy ground (the ancestral tombs on Solstheim,
+Nightingale Hall, the Twilight Sepulcher), a graveyard, or a gate standing in
+the wild that is no building's and no hold's (Patrick, 27 December 2026,
+[#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586)). Those doors
+offer no Claim, a claim sent anyway is refused, and a steward or staff cannot
+grant them.
 
 A place is a dungeon when the game marks its location as a dungeon, a sewer
 or an animal's or a dragon's lair, whether the loot table gives it a tier or
@@ -110,7 +115,106 @@ too. These are not dungeons, and are claimed like any building:
 - a room people live or trade in, such as the miner's house at Soljund's
   Sinkhole;
 - Pinewatch, whose claim is the cabin, and a faction's Legend once it is
-  cleared (see [A faction's base](#a-factions-base)).
+  cleared (see [A faction's base](#a-factions-base));
+- a dungeon or camp with a claim rule of its own (the next section).
+
+A cellar, or any room you reach only from inside one building, is part of
+that building. While somebody holds the building nobody claims the room by
+itself, no steward grants it, and whoever tries is told whose it is
+([#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586)). One
+claimed by itself before that rule stays its holder's until the claim lapses
+or is ended.
+
+## Dungeons and camps that may be claimed
+
+The designer's hold lists (17 December 2026) let some dungeons, forts and
+camps be claimed, most of them only once they were cleared. Each has a row
+with its rule in `game/data/dungeon-claims.json`; a dungeon with no row is
+claimed by nobody. The panel at its door says the rule and how far the place
+is, and a claim that is refused says what is missing.
+
+| Place | Who claims it | After what |
+|---|---|---|
+| Bleakwind Basin | anybody, at a chest there | nothing |
+| Rockwallow Mine | an Expert Miner | nothing |
+| Dark Brotherhood Sanctuary | a party of 5 of the Dark Brotherhood | nothing |
+| Fort Neugrad | a party of 5 of the Skyrim Army | nothing |
+| Fort Snowhawk | a Leader of the Skyrim Army | nothing |
+| Embershard Mine | an Expert Miner | one clear |
+| Robber's Gorge | anybody | one clear |
+| Talking Stone Camp | anybody, at a chest there | one clear |
+| Kjenstag Ruins, Blizzard Rest | anybody, a chest there and not the place | one clear |
+| Riverside Bandit Camp | one of the Bandits | one clear |
+| Halted Stream Camp | a party of 3 of one bandit gang | one clear |
+| Silent Moons Camp | a party of 4 with an Expert Blacksmith | one clear |
+| Fort Fellhammer | a party of 5 | one clear |
+| Wreck of the Brinehammer | a party of 2 | five clears |
+| Falkreath Watchtower | a party of 2 | one clear at tier 3 |
+| Hela's Folly | anybody | one clear at tier 4 |
+| Bloodlet Throne | anybody | five clears at tier 4, then 24 hours |
+| Cracked Tusk Keep | anybody | three clears at tier 4, then 24 hours |
+| Ilinalta's Deep | a party of 2 | three clears at tier 4, then 24 hours |
+| Knifepoint Ridge | a party of 3 | three clears at tier 4, then 24 hours |
+| Redoran's Retreat | a party of 5 of one bandit gang | ten clears at tier 4, then 24 hours |
+| Fort Dunstad | a party of 5 of one faction | one clear at tier 4, then 24 hours |
+| Fellglow Keep | a party of 5 of one faction with an Expert Mage | one clear at tier 4, then 24 hours |
+| Nightcaller Temple | a party of 5 of one Daedric cult | five clears at tier 4, then 24 hours |
+| Shrine of Mehrunes Dagon | a party of 5 of one Daedric cult | one clear at tier 5, then 24 hours |
+| Dawnstar Sanctuary | a party of 5 of the Dark Brotherhood | three clears at tier 5, then 24 hours |
+
+Fort Greymoor is the Skyrim Army's, so nobody claims it.
+
+- **A clear** is everything that fights there killed since the last one, with
+  none of it up again: at the lowest tier the place's own rooms and its yard,
+  at a higher tier that tier's rooms. An outdoor camp with tiers
+  (docs/systems/dungeon-loot.md) is cleared by the enemies of the tier it runs
+  at. One bandit who comes back and falls again is not a second clear, and one
+  who runs from the fight for good counts as beaten. A clear at a higher tier
+  counts too.
+- **A party's place** is claimed by the party's leader, with that many of the
+  party within a few steps. What a party of a faction or its Leader claims is
+  held for the faction, as its base is. Any other is the one property its
+  holder claims of their own.
+- **It is one claim**, whatever number of rooms and doors it has, and the
+  storage in its rooms and on its ground goes with it.
+- **While it is held** nothing fights there and its doors open like a house's.
+  When the claim ends it waits for its turn among the active dungeons
+  (docs/systems/dungeon-loot.md), its enemies come back with that, and it has
+  to be cleared again before the next claim. The giants of Bleakwind Basin,
+  which has no tier, come back at once.
+- **Whoever clears a place and claims it** keeps its loot until they leave it,
+  as after any clear.
+- **A camp outdoors** has no door, so it has no deed and no lock. Opening a
+  chest there is what keeps it.
+- **Where only the chest is claimed** the camp goes on around it. The chest is
+  claimed once its loot is out of it, and pays nobody while it is somebody's.
+
+### A faction a party founded
+
+A [bandit gang, a Daedric cult or another faction a party
+founded](factions.md#founding-one-from-a-party) claims by the same table.
+Everybody counted is of the same one (Patrick, 27 Dec 2026, #10471).
+
+- **A bandit camp nobody holds**, which is Halted Stream Camp or Redoran's
+  Retreat, is the gang's as soon as they cleared it and claim it.
+- **Riverside Bandit Camp** is claimed by one of the gang alone. It is that
+  person's own property and not the gang's, so nobody takes it from them.
+- **Any other place** goes to staff: Fort Dunstad, Fellglow Keep, Nightcaller
+  Temple and the Shrine of Mehrunes Dagon. They clear it and claim it, and it
+  is theirs once a Gamemaster, a Loremaster or the Council approves it.
+- **A place somebody holds** can be taken, a camp too. As many of the gang as
+  the table asks for stand in it with none of its holders, and the party's
+  leader presses Claim. The holders are told at once. The gang has to keep it
+  for 30 minutes, and then the request goes to staff. It stays the holders'
+  until staff approve it.
+  - With fewer of them in it, alive, than the table asks for it is over, and
+    they start again.
+  - While a holder is in it, alive, the 30 minutes stand still.
+  - A restart of the server ends it.
+- **A refusal** says why, and ends the request.
+
+A faction with a Leader role in Discord claims these places as before, with no
+request, once nobody holds them.
 
 ## City entrances, palaces and jails
 
@@ -128,8 +232,9 @@ their own claim, and it is handed over by its deed. The palace is the seat
 the game marks for each hold's court (Dragonsreach, the Blue Palace,
 Mistveil Keep, the Palace of the Kings, Understone Keep, the Jarl's
 Longhouses of Falkreath and Winterhold, Highmoon Hall and the White Hall),
-every room in it and every room you reach only from inside it. Raven Rock
-has none in the game's data.
+every room in it and every room you reach only from inside it, the hold's
+jail aside: Windhelm Barracks opens off the Palace of the Kings and is a
+jail. Raven Rock has none in the game's data.
 
 A hold's jail is the third (Patrick, 23 December 2026): the Dragonsreach
 Dungeon, the Castle Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna
@@ -138,6 +243,26 @@ Jail. Only the steward of its hold claims it, it does not count against
 their own claim, and its cells stay the hold's guards' to lock. Somebody who
 held a jail before the rule keeps it until the claim lapses or a steward
 evicts.
+
+The rest of what is a hold's own is its steward's to claim too, and then to
+give to whoever they like (Patrick, 27 December 2026,
+[#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586)):
+
+- the hold's gates: a town's own gate, and one in its walls and streets that
+  is nobody's yard;
+- temples and Halls of the Dead;
+- the rooms in a hold's walls;
+- guard and army buildings, such as Falkreath Barracks and Fort Amol;
+- the hold's working buildings, such as Castle Dour, the Treasury House and
+  the Solitude Lighthouse;
+- the home of a guild or an order, such as Jorrvaskr, the Bards College and
+  the College of Winterhold. The steward claims it and gives it to its leader.
+
+None of them counts against anybody's one property. A building's own gate, in
+its fence or its yard, is no claim of its own: whoever holds the building holds
+the gate. Which gate is whose is measured from the plugins
+(`scripts/dev/Build-HoldPlaces.py`), and the buildings are listed in
+`records/hold-places.json`.
 
 ## A jail's guards
 
@@ -155,8 +280,8 @@ the Kings or the Palace Underworks.
 The rooms of a Legend that only certain factions fight for are claimed by
 the faction that clears it, not by a person (see
 [A faction's Legend](dungeon-loot.md#a-factions-legend)). Every other
-dungeon on the tier table stays open to visitors and is never claimed; a
-faction's Legend is the one kind that becomes somebody's. Its claim is
+dungeon on the tier table stays open to visitors unless it has a claim
+rule of its own. A Legend's claim is
 held by the character of the account with the faction's Leader role, and
 moves to the next Leader's character when they open its door. Everybody
 in the faction locks and unlocks it with the lock key, as its holder does,
@@ -165,8 +290,12 @@ property claim. Nobody claims a room of such a Legend for themselves;
 once it is cleared and held by nobody, a Leader of one of its factions
 claims it at the door, for the faction.
 
-The four halls of the College are ordinary claims with one rule more: a
-member of the College opens and locks each one the Archmage holds. See
+A dungeon a faction claimed by its rule is held the same way (see
+[Dungeons and camps that may be claimed](#dungeons-and-camps-that-may-be-claimed)).
+
+The four halls of the College are a guild's home, which Winterhold's
+steward gives to the Archmage. They have one rule more: a member of the
+College opens and locks each one the Archmage holds. See
 [The Archmage](magic.md#the-archmage).
 
 ## Giving a claim up
@@ -202,7 +331,7 @@ the ground its event holds ([World events](world-events.md#what-people-had-there
 however it was got: claimed, granted by a Steward, or a faction's.
 
 - The claims end at once, so each of you is free to claim somewhere else.
-- What was in the chests of a building, its cellar's and its porch's with
+- What was in the chests of a building, its cellar's and its yard's with
   them, and in claimed storage is taken and written down, item by item. A
   group's coffer stays the group's, behind its own lock. Furniture you set
   down stays in the building.
@@ -261,7 +390,7 @@ property. Storage in a palace or a jail is claimed only by the steward of
 its hold, as many as they like, and none of it counts as their one
 (Patrick, 23 December 2026). These are never storage:
 
-- a chest in or on the porch of a building somebody holds, which is the
+- a chest in a building somebody holds, or in its yard, which is the
   holder's already (see [Storage in a house](#storage-in-a-house));
 - a chest in any room of a dungeon, a cave or a sewer, which is open to
   whoever comes next ([Dungeon loot](dungeon-loot.md)). That is every
@@ -282,8 +411,10 @@ else. That is every container the world has
 - in a room you reach only from inside it, a cellar or an upstairs, unless
   somebody holds that room by itself. A jail behind a barracks is the
   steward's all the same;
-- on its porch: outdoors, within about seven metres of one of its street
-  doors, on the same level, with no other building's door nearer.
+- in its yard: outdoors, within about 35 metres of one of its street doors, or
+  14 inside a walled city, on about the same level, with no other building's
+  door nearer (Patrick, 27 December 2026). A market stall's goods, a
+  dungeon's ground and what the server sets down are nobody's yard.
 
 If somebody had claimed one of those chests before the building was claimed,
 their claim ends then. What was in the chest goes back to them, into their
@@ -323,7 +454,7 @@ A deed changing hands keeps the rent and the debt (Patrick, 27 Oct,
 #3893). The building keeps the rent its steward set, at the same amount
 and on the same clock, so the next rent falls due on the day it would
 have. The new holder starts at nothing owed. What the old holder owed
-stays theirs: the steward sees it on the Door page, the
+stays theirs: the steward sees it on the Places page, the
 old holder sees it on their property page of the Esc menu and at the door with
 the rent, and it is paid the same ways as any rent (see Stewards and
 rent). So handing the deed to another of your characters, or to a
@@ -349,6 +480,13 @@ it won't unlock it, just locked only from the outside". So anybody inside
 a locked building walks out through its doors as if they were open, and
 the lock stays shut behind them: only the holder, a key, the master key or
 the deed unlocks it. A cell door has no such latch.
+
+A gate has a lock of its own (Patrick, 27 December 2026: "They should all be
+lockable"). A house stays open while its yard is shut, and each gate of a city
+is locked by itself. A city entrance locks from the outside, and whoever is
+inside still leaves. A gate that swings in the open has no inside: one standing
+open is swung shut as it is locked, and it is shut from both sides. When the
+claim ends the building and all its gates are unlocked.
 
 A key comes off a key mold. A smith forges a blank mold at a forge out
 of one iron ingot. Look at the door with a blank in your pack and a line
@@ -415,7 +553,7 @@ next number, never used twice.
 
 A steward is whoever holds a hold's "Steward of <Hold>" Discord role,
 which that hold's Jarl gives, and the Jarl of a hold keeps it as its
-steward too (#2551, [Offices](offices.md)). Only a steward can evict: Door, under
+steward too (#2551, [Offices](offices.md)). Only a steward can evict: Places, under
 Office in the Esc menu, lists every building and stall of the hold, the one whose
 door they opened last on top, and Evict on its card asks before it is sent. A steward evicts and sets rent only in their own
 hold (Patrick, 16 Oct, #2551): Riften's steward settles Riften's
@@ -437,15 +575,27 @@ staff channel: who pressed, whose claim, the building and its hold, the
 rent set, and when. Staff who are the Steward or Jarl of a building's
 hold settle it as its steward, like anybody who keeps it.
 
-A steward grants a building at its door, in their own hold, and staff
-grant at any door (#6894). On the card of a building nobody holds, the
-Door page lists who is in the world, with Give beside each name
-but the steward's own. Pressing it, and then Give it, gives the building to that
-person as their own claim would: a new deed number, the deed and the
-master key in their pack, the ground outside the door, and the same 14
-day lapse. Both are told. A building somebody holds offers no Give; end
-that claim first. A staff grant is a line in the staff log, like an
-eviction.
+A steward gives any place of their hold to somebody, whether somebody holds it
+or not, and staff grant at any door (#6894, and Patrick, 27 December 2026,
+[#9586](https://github.com/ThornswoodRP/Thornswood/issues/9586)). The card of
+the place picked on the Places page has
+
+- **Give**: it lists the people near the steward, those their Near You list
+  would have, and nobody else, so whoever is given a place is there for it. The
+  person gets it as their own claim would give it: a new deed number, the deed
+  and the master key in their pack, the ground outside the door, and the same
+  14 day lapse. The rent set on it goes on, with nothing owed yet. Whoever held
+  it before loses it, and their old deed and master key stop working.
+- **Take Back**, when somebody holds it: the steward holds it, with a new deed.
+- **Claim**, on a place only the steward may claim that nobody holds. It waits
+  until they stand at one of its doors, and says so until then.
+- **Evict**: nobody holds it.
+
+Take Back and Evict work from anywhere, and whoever holds the place need not be
+in the world. They are told at once, or by a runner when they are next in the
+world. What a steward gives or takes is never the one property its holder
+claims of their own. A place only its steward claims is the steward's alone to
+give. A staff grant is a line in the staff log, like an eviction.
 
 Eviction ends the claim. It does not empty the house. It does not
 take a key back, so a tenant who kept one can still walk in. That is a
@@ -456,13 +606,14 @@ A claim ending never ends a debt (Patrick, 27 Oct, #3893 and #3950).
 When the deed goes to somebody else, a steward evicts, or the claim
 lapses, whatever its holder owed, counted up to that moment, stays
 owed by them. Rent is never counted past the day a claim lapses. The
-steward sees it on that building's card on the Door page, the person sees it on
+steward sees it on that building's card on the Places page, the person sees it on
 their property page of the Esc menu, and it is paid like any rent, below. A
 steward who forgives it marks it paid.
 
-Rent is optional. A steward picks the building on the Door page,
+Rent is optional. A steward picks the building on the Places page,
 sets 50 and the place owes 50 gold every 7 real days, or presses No
-rent and it owes nothing. Setting a new amount on a place that already
+rent and nothing more falls due. What was owed up to then stays owed
+by the holder, the same way an eviction leaves it (#10986). Setting a new amount on a place that already
 pays rent changes what the coming weeks cost: what is owed stays owed,
 and the clock goes on. The page shows the steward who owes what there:
 the holder, and anybody who held it before and still owes from then.
@@ -480,7 +631,7 @@ place they no longer hold before the rest. Taking it back out makes
 that rent owed again, by them.
 
 Rent handed to a steward in person is counted with Rent paid (Patrick,
-27 Oct, #3895). On the Door page, for each person who owes on
+27 Oct, #3895). On the Places page, for each person who owes on
 that building, the steward presses Rent paid and says how much they were
 handed, which starts at all of it. What that person owes goes
 down by it, never below nothing. It is one line in the hold's drop box
@@ -577,6 +728,8 @@ playtest 13). A guard's way through a jail's doors does not open its
 chests. A chest somebody had claimed as their own storage goes with the building
 (see [Storage in a house](#storage-in-a-house)). What the holder takes from
 any of them is their own, and whoever else takes from one steals it (#9080).
+Where a faction holds the place, everybody in it may take from its chests, and
+whoever else does steals from the faction.
 The server already owns containers. When a claim ends, the containers stay as
 they are for the next holder.
 
@@ -768,7 +921,7 @@ is `private/property.json`, with the rent still owed by somebody who no longer h
 under `arrears` (#3893), and the furniture's is `private/furniture.json`, which
 keeps building furniture, receipt-backed changes, claim-scoped editor grants
 and layouts (the furniture block in `game/gamemode.js`). Eviction and the rent are
-Door, under Office in the Esc menu, for a steward (the Steward or the Jarl
+Places, under Office in the Esc menu, for a steward (the Steward or the Jarl
 of a hold, by the Discord role); see
 [Offices](offices.md). The rent owed is on that page for the steward at the
 door, and on the property page of the Esc menu for the holder.
@@ -799,26 +952,22 @@ thornswood.log, and `for-bot\moderation.log` with `did` evict, rent,
 norent or rentpaid, `by`, `byName`, `who`, `whoName`, `why` (the building and its
 hold, and the rent set or paid), `building`, `buildingName`, `hold` and `at`.
 A press is refused when that log cannot be reached.
-`tests\test-2551-building-holds.js` drives it at all 850 buildings.
+`tests\test-2551-building-holds.js` checks every building in the table.
 
-Skyrim and the collection's mods put 17 more buildings on Tamriel's
-ground in no hold. Patrick, 17 Oct, decision 2 = B on #2551, gave them
-one, and `Thornswood-Last.esp` carries it (the policy's `placeHolds` in
-`game\data\last-plugin-policy.json`, built by
-`scripts\mods\Build-LastPlugin.py`): Castle Volkihar's location and
-Jakob's and Frederik's houses' are put in Haafingar, Nightingale Hall's
-and Dayspring Canyon's (Fort Dawnguard's valley) in the Rift, with Dead
-Drop Falls' put in the valley, Ironbind Barrow's in Winterhold and
-Darkfall Cave's in the Reach. Three rooms have no location at all and
-are given one: Oar's Rest's utility room takes Oar's Rest's, which the
-mod puts in Falkreath Hold, Mossy Glen Cave the valley's, and the Lost
-Hut the Reach's own. Each is a copy of the record that wins the load
-order with only its parent or its location changed, so the game, the
-server and this table all read the same hold. The roster's place name,
-the main menu's Last location and the launcher's "last seen in", reads
-the same parents and names the hold: "Volkihar Keep, Haafingar". Outdoors
-it names the ground by the square of the map (#10246): "Rorikstead,
-Whiterun Hold", and in the wild the hold alone.
+For buildings with no hold on the map, `Thornswood-Last.esp` supplies
+the missing links (Patrick, 17 Oct, decision 2 = B on #2551).
+`scripts\mods\Build-LastPlugin.py` reads the `placeHolds` entries in
+`game\data\last-plugin-policy.json`. Castle Volkihar belongs to Haafingar,
+Nightingale Hall and Dayspring Canyon (Fort Dawnguard's valley) to the
+Rift, Ironbind Barrow to Winterhold and Darkfall Cave to the Reach.
+Dead Drop Falls, Dead Drop Mine and Mossy Glen Cave take the valley's hold.
+
+The plugin copies the last record in the load order and changes only
+its parent or location. The game, the server and the table then agree
+on the hold. The roster, Last location in the main menu and "last seen
+in" in the launcher all show the same name, such as "Volkihar Keep,
+Haafingar". Outdoors the name comes from the map square (#10246),
+such as "Rorikstead, Whiterun Hold". In the wild you see the hold alone.
 
 Claiming, locking, unlocking and cutting a key are the lock key, with
 nothing typed (#1637). The server writes the door's word, Claim, Lock or
@@ -915,6 +1064,10 @@ claims on a building's storage when it is claimed or granted, and
 `storageBack` gives a chest back: the register owes what was in it
 (`owing`) and marks the chest under `emptied`, the chest gets the same mark
 as it is emptied, and `emptiedAtStart` empties one the engine never kept
-empty. `game/tests/test-10371-claim-rules.js` drives these. A farm given up is
+empty. `game/tests/test-10371-claim-rules.js` drives these. The rules of the
+dungeons and camps that may be claimed are `game/gamemode/dungeon-claims.ts`:
+`whyNot` and `mayClaim` answer for a rule, `wholeOf` makes every room and door
+of a place the one building the register keys, `onDeath` counts the clears in
+`private/dungeon-claims.json`, and `test-9586-dungeon-claims.js` drives it. A farm given up is
 `giveUp` in the farming block. `tests/test-7471-storage-claims.js` drives
 it.

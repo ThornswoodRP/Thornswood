@@ -391,10 +391,7 @@ try { (function () {
     let people = [];
     try { people = mp.get(0, 'onlinePlayers') || []; } catch (e) { people = []; }
     const on = people.length;
-    if (!on) {
-      netWas = {};
-      if (++quiet < IDLE_EVERY) { return; }
-    }
+    if (!on && ++quiet < IDLE_EVERY) { return; }
     quiet = 0;
     const now = Date.now();
     const secs = Math.max(1, (now - wasAt) / 1000);
@@ -446,7 +443,7 @@ try { (function () {
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {
-    try { beat(); } catch (e) { }
+    try { beat(); } catch (e) { log('server: this line was not written: ' + e); }
   }, EVERY_MS), loop: loop, beat: beat };
 })(); } catch (e) { log('the minute line is off: ' + e); }
 

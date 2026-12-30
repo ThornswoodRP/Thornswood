@@ -18,6 +18,10 @@
 
   It reads the real functions out of site\server.js rather than a copy, so
   it cannot pass against a version of them that is no longer what ships.
+
+  Issue #10672: the list is read page by page, 1000 at a time, until a page
+  comes back short, so a Discord past a thousand members is read whole, and
+  a page that fails leaves no list rather than part of one.
 */
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in site\tests\, the repository is two folders up
 const fs = require('fs');
@@ -49,12 +53,22 @@ Date.now = () => now;
 let calls = [];          // every path asked of Discord, in order
 let guild = null;        // what the bulk call returns, or null to refuse it
 let bulkStatus = 403;    // what a refused bulk call answers with
+let pages = 0;           // member pages answered since the last reset
+let failPage = 0;        // refuse the page asked after this many, or 0 for none
 
 async function discordGet(p) {
   calls.push(p);
   if (p.indexOf('/members?limit=') >= 0) {
     if (guild === null) return { ok: false, status: bulkStatus, body: null, why: 'refused' };
-    return { ok: true, status: 200, body: guild };
+    // Discord's own paging: up to limit members, in order of id, after the
+    // id given (#10672). A page asked for once failPage is set is refused.
+    const q = new URLSearchParams(p.slice(p.indexOf('?') + 1));
+    const limit = Number(q.get('limit')), after = BigInt(q.get('after') || '0');
+    if (failPage && pages >= failPage) return { ok: false, status: 500, body: null, why: 'server error' };
+    pages++;
+    const page = guild.filter((m) => BigInt(m.user.id) > after)
+      .sort((a, b) => (BigInt(a.user.id) < BigInt(b.user.id) ? -1 : 1)).slice(0, limit);
+    return { ok: true, status: 200, body: page };
   }
   const id = p.slice(p.lastIndexOf('/') + 1);
   const hit = (guild || []).filter((m) => m.user.id === id)[0];
@@ -71,14 +85,14 @@ const yes = (w, c) => {
   if (c) { pass++; console.log('PASS  ' + w); }
   else { fail++; console.log('FAIL  ' + w); }
 };
-const reset = (g) => { calls = []; guild = g; membersCache = { at: 0, byId: null }; };
+const reset = (g) => { calls = []; guild = g; pages = 0; failPage = 0; membersCache = { at: 0, byId: null }; };
 
 (async () => {
   // ---- the fault this exists for -----------------------------------------
   reset([member(1), member(2), member(3)]);
   await memberOf('1'); await memberOf('2'); await memberOf('3');
   yes('three people cost ONE request, not three', calls.length === 1);
-  yes('and that request is the bulk one', calls[0].indexOf('/members?limit=1000') >= 0);
+  yes('and that request is the bulk one', calls[0].indexOf('/members?limit=1000&after=0') >= 0);
 
   // Forty people is the real shape of it, twice for the two doors.
   reset(Array.from({ length: 40 }, (_, i) => member(i + 1)));
@@ -104,12 +118,29 @@ const reset = (g) => { calls = []; guild = g; membersCache = { at: 0, byId: null
   const there = await memberOf('2');
   yes('somebody present comes back ok with their own record', there.ok && there.body.user.id === '2');
 
-  // A full page is the page limit, not the whole guild, so a miss proves
-  // nothing and has to be asked about directly.
+  // ---- more than one page (#10672) ---------------------------------------
+  // A full page is the page limit, not the whole guild, so the next page is
+  // asked for, after the highest id of this one, until a page comes back
+  // short.
   reset(Array.from({ length: 1000 }, (_, i) => member(i + 1)));
   await memberOf('4000');
-  yes('with exactly 1000 back, a miss still asks Discord directly', calls.length === 2);
-  yes('and that second request is the single lookup', calls[1].indexOf('/members/4000') >= 0);
+  yes('with exactly 1000, the list asks for a second page and gets none back',
+      calls.length === 2 && calls[1].indexOf('after=1000') >= 0);
+  yes('and a miss from that whole list is a 404 with no single lookup',
+      calls.filter((p) => p.indexOf('/members/') >= 0).length === 0 && (await memberOf('4000')).status === 404);
+
+  reset(Array.from({ length: 2345 }, (_, i) => member(i + 1)));
+  const last = await memberOf('2345');
+  yes('2345 members are read in three pages', calls.length === 3 && pages === 3);
+  yes('and somebody on the third page is found in the list, with no single lookup',
+      last.ok && last.body.user.id === '2345' && calls.every((p) => p.indexOf('limit=') >= 0));
+  yes('and every one of them is in it', Object.keys(membersCache.byId).length === 2345);
+
+  reset(Array.from({ length: 1500 }, (_, i) => member(i + 1)));
+  failPage = 1;
+  await memberOf('1200');
+  yes('a second page that fails leaves no list, and the single lookup is asked',
+      membersCache.byId === null && calls[calls.length - 1].indexOf('/members/1200') >= 0);
 
   // ---- when the intent is switched off ------------------------------------
   reset(null);

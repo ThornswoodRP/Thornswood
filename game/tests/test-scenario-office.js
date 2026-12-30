@@ -52,7 +52,7 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const HALL = '115c21:WindhelmSSE.esp', START = Date.UTC(2026, 9, 26);
+const HALL = '16780:Skyrim.esm', START = Date.UTC(2026, 9, 26);
 const w = standIn.world({ name: 'office', settings: { thornswoodDevs: [1009] }, files: { 'private/allowed.json': {
   profiles: [1000, 1001, 1002, 1003, 1009],
   accounts: { 1000: 'acct-ysolda', 1001: 'acct-kodlak', 1002: 'acct-vilkas', 1003: 'acct-aela', 1009: 'acct-sam' },

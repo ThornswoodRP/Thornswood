@@ -46,6 +46,11 @@ words takes it away.
 Delete takes the journal and all its pages, after a question that
 names it.
 
+If a new journal, a new name, a share or a Delete could not be saved,
+the chat says so and the page shows the journals as they are kept. A
+friend is told of a share only once it is saved
+([#11155](https://github.com/ThornswoodRP/Thornswood/issues/11155)).
+
 ## Making a book
 
 Stand by a writing desk, open one of your own journals in **J** and
@@ -60,7 +65,10 @@ missing after ten seconds, the desk names the page. Open it, check
 what you wrote and press **Retry Save** to send that page again.
 The journal never retries on its own. If the server couldn’t confirm
 a save, the words may still be visible. Review them and save the page
-again before you bind it. You can still copy a book from your pack.
+again before you bind it. If a new name was refused, the journal
+shows its saved name. At the desk, check the name and choose **Use
+saved name** to bind under it, or return to the journal to rename it.
+You can still copy a book from your pack.
 
 **Bind Journal** puts a book in your pack under the journal's title.
 Check every saved page first, including pages added by friends. The

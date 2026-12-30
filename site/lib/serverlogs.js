@@ -51,13 +51,22 @@ const SERVER_LOGS = {
   The live log, for the live page (#9079): the game server's log after a
   place in it, for a page that asks every few seconds. from is the next
   that the last answer gave, or -1 when the page has just opened: then the
-  last TAIL_FIRST bytes. A file shorter than from was rolled since
+  last TAIL_FIRST bytes, starting at the first whole line in them, and the
+  last TAIL_LINES lines of those. A file shorter than from was rolled since
   (server-log.js rolls it at midnight and at 4 MB), so the page starts on
   the new one. Only whole lines go out, so a line still being written comes
   with the next answer. At most TAIL_MOST bytes an answer and TAIL_LINES
   lines, each cut at LINE_MOST characters. Returns { ok, lines, next, why }.
   Admins only, like the session logs that read the same file: it names
   addresses (#9079).
+
+  EVERY LINE AFTER from GOES OUT, IN ORDER (#10953). next is the byte after
+  the last line this answer sent, so a busy few seconds with more than
+  TAIL_LINES lines sends the first of them and the rest come with the next
+  answer; keeping the last TAIL_LINES and moving past them all left the
+  first ones out for good. And a line longer than one read has no line end
+  in it, which sent the page back to the same place on every ask, so the
+  log stopped there: it goes out cut, and next is the byte after its end.
 */
 const TAIL_FIRST = 64 * 1024;
 const TAIL_MOST = 256 * 1024;
@@ -72,26 +81,53 @@ function serverLogTail(channel, from) {
     fd = fs.openSync(file, 'r');
     const size = fs.fstatSync(fd).size;
     const asked = Number.isSafeInteger(from) && from >= 0 && from <= size;
-    const start = asked ? from : Math.max(0, size - TAIL_FIRST);
+    let start = asked ? from : Math.max(0, size - TAIL_FIRST);
+    // A tail that starts in the middle of a line starts at the next one. With
+    // no line end after it yet, the page asks from the end again.
+    if (!asked && start > 0) {
+      start = lineAfter(fd, start - 1, size);
+      if (start < 0) return { ok: true, lines: [], next: -1, why: '' };
+    }
     const want = Math.min(size - start, TAIL_MOST);
     if (want <= 0) return { ok: true, lines: [], next: start, why: '' };
     const buf = Buffer.alloc(want);
     const data = buf.subarray(0, fs.readSync(fd, buf, 0, want, start));
-    const len = data.length;
-    // A tail that starts in the middle of a line starts at the next one.
-    let skip = 0;
-    if (!asked && start > 0) { const nl = data.indexOf(10); skip = nl < 0 ? len : nl + 1; }
-    const end = data.lastIndexOf(10);
-    if (end < skip) return { ok: true, lines: [], next: start + skip, why: '' };
-    const lines = data.subarray(skip, end + 1).toString('utf8').split(/\r?\n/)
-      .filter((l) => l.length).slice(-TAIL_LINES).map((l) => l.length > LINE_MOST ? l.slice(0, LINE_MOST) + '...' : l);
-    return { ok: true, lines, next: start + end + 1, why: '' };
+    const cut = (l) => l.length > LINE_MOST ? l.slice(0, LINE_MOST) + '...' : l;
+    let lines = [];
+    let at = 0;
+    while (asked ? lines.length < TAIL_LINES : true) {
+      const nl = data.indexOf(10, at);
+      if (nl < 0) break;
+      const l = data.subarray(at, nl).toString('utf8').replace(/\r$/, '');
+      if (l.length) lines.push(cut(l));
+      at = nl + 1;
+    }
+    if (!asked) lines = lines.slice(-TAIL_LINES);
+    if (at === 0 && data.length === TAIL_MOST) {
+      const end = lineAfter(fd, start + data.length, size);
+      if (end < 0) return { ok: true, lines: [], next: start, why: '' };
+      return { ok: true, lines: [cut(data.toString('utf8').replace(/\r$/, ''))], next: end, why: '' };
+    }
+    return { ok: true, lines, next: start + at, why: '' };
   } catch (e) {
     if (e && e.code === 'ENOENT') return { ok: false, lines: [], next: -1, why: 'no server log on this box' };
     return { ok: false, lines: [], next: -1, why: String((e && e.message) || e) };
   } finally {
     if (fd !== null) { try { fs.closeSync(fd); } catch (e) { /* closed with the read that failed */ } }
   }
+}
+// The byte after the first line end at or after pos, or -1 when the file has
+// none after it yet.
+function lineAfter(fd, pos, size) {
+  const buf = Buffer.alloc(64 * 1024);
+  for (let p = pos; p < size;) {
+    const got = fs.readSync(fd, buf, 0, Math.min(buf.length, size - p), p);
+    if (got <= 0) return -1;
+    const nl = buf.subarray(0, got).indexOf(10);
+    if (nl >= 0) return p + nl + 1;
+    p += got;
+  }
+  return -1;
 }
 
 // ==== thornswood deploy records ====

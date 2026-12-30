@@ -667,10 +667,20 @@
     Array.prototype.forEach.call(arguments, function (part) { d.appendChild(Array.isArray(part) ? K.box('col', part) : part); });
     return d;
   }
+  /* A change the server could not save (#11155). A new journal that is not coming is waited for no more. */
+  var refusedAt = 0;
+  function changeRefused() {
+    var no = facts().refused;
+    if (!no || no.at === refusedAt) return false;
+    refusedAt = no.at;
+    if (no.what === 'new' && wanted && !wanted.book) wanted = null;
+    return true;
+  }
   function view() {
     var j = facts();
     if (!j) { if (desk) shutPopup(); K.show(K.none('Waiting for the server.')); return; }
     answered();
+    var undone = changeRefused();
     var all = books();
     if (wanted) {
       var from = wanted.list === list ? all : books(wanted.list);
@@ -707,7 +717,9 @@
 
     var side = K.box('side', all.map(function (b) {
       var on = !kept && !!book && b.key === book.key;
-      if (on && b.mine && !reading) return nameRow('', names.get(b.id) || b.title, 'Journal name', function (box) {
+      // The field reflects what the server kept, including a refused rename.
+      // The desk still needs the author's consent to print the previous name.
+      if (on && b.mine && !reading) return nameRow('', b.title, 'Journal name', function (box) {
         box.onchange = function () {
           var name = box.value.trim().replace(/\s+/g, ' ').slice(0, 60);
           if (!name || name === b.title) { names.delete(b.id); box.value = b.title; return; }
@@ -742,7 +754,7 @@
     foot();
     if (shareShown) {
       var again = JSON.stringify([book.key, ((shareOf === 'book' || !page ? book.shared : page.shared) || {}), j.offices, window.thornswoodJournal.friends().map(function (f) { return f.p; })]);
-      if (again !== shareShown) drawShare();
+      if (undone || again !== shareShown) drawShare();
     }
   }
 
@@ -777,7 +789,7 @@
     drawnFrom: function (t) {
       if (t.source !== 'journal') return null;
       var j = facts();
-      return {data: j && [j.journals, j.shared, j.offices, j.limits, j.journalSave, j.unconfirmedJournals, 'writingDesk' in j, j.writingDesk, window.thornswoodJournal.friends()]};
+      return {data: j && [j.journals, j.shared, j.offices, j.limits, j.journalSave, j.refused, j.unconfirmedJournals, 'writingDesk' in j, j.writingDesk, window.thornswoodJournal.friends()]};
     },
     chosen: function (t) { if (t.source === 'journal') net('/party refresh'); return false; },
     opened: function (t) { if (t && t.source === 'journal') net('/party refresh'); return false; },
@@ -795,7 +807,7 @@
           now.identity.profile !== before.identity.profile) {
         shut(); paper = titleBox = null; paperOf = ''; bookId = pageId = ''; list = 'mine'; sent = null; wanted = null;
         drafts.forEach(function (draft) { clearTimeout(draft.timer); });
-        drafts.clear(); names.clear(); lastSeq = null;
+        drafts.clear(); names.clear(); lastSeq = null; refusedAt = 0;
       }
     },
     api: {

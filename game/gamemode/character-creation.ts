@@ -1436,6 +1436,20 @@ function chargenTick() {
       } catch (e) {
         log('logout', id.toString(16), 'could not clear what the cuffs knew of them:', e);
       }
+      // A dungeon made for one person waits for them a while (dungeon-entry.ts, wentOut).
+      try {
+        const doorOf = globalThis.__thornswoodDungeonEntry;
+        if (doorOf && doorOf.wentOut) { doorOf.wentOut(id); }
+      } catch (e) {
+        log('logout', id.toString(16), 'could not say so to the dungeon door:', e);
+      }
+      // Who left with a one-of-a-kind thing (dungeon-loot.ts, wentOut).
+      try {
+        const lootOf = globalThis.__thornswoodDungeonLoot;
+        if (lootOf && lootOf.wentOut) { lootOf.wentOut(id); }
+      } catch (e) {
+        log('logout', id.toString(16), 'could not say so to the dungeon chests:', e);
+      }
     }
   }
 

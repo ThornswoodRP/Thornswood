@@ -47,6 +47,7 @@ function missing(what) {
     process.exitCode = 1;
   } else {
     console.log('SKIP  ' + what + '; the merge release and the nightly run this with both');
+    console.log('\n0 passed, 0 failed, 1 skipped');
   }
 }
 

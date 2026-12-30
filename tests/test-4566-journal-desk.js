@@ -425,6 +425,18 @@ function rename(p, name) {
 }
 {
   const p = menu();
+  rename(p, 'Declined name');
+  p.data.refused = {at: 272, what: 'title'};
+  p.feed();
+  yes('a refused rename shows the saved title in the journal',
+      p.all('input').find(el => el.getAttribute('aria-label') === 'Journal name').value === 'Field notes');
+  p.receive(p.openDesk(), {books});
+  yes('the refused name stays visible at the desk until the writer chooses the saved one',
+      !p.press('Bind Journal') && p.popupText().includes('Declined name') &&
+      p.press('Use Saved Name') && p.press('Bind Journal'));
+}
+{
+  const p = menu();
   const net = p.win.thornswoodNet;
   p.win.thornswoodNet = null;
   rename(p, 'Unsent');

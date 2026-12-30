@@ -7,6 +7,20 @@ merging it drafts the revision on Nexus, holds the draft to the record and
 publishes it (#5189). Nobody works out a `New-NexusRevision.ps1` line by hand
 any more.
 
+## Contents
+
+- [What the record holds](#what-the-record-holds)
+- [Adding a mod](#adding-a-mod)
+- [A mod with an installer](#a-mod-with-an-installer)
+- [Taking a mod out](#taking-a-mod-out)
+- [Moving a mod to a new file](#moving-a-mod-to-a-new-file)
+- [Changing the order or a rule](#changing-the-order-or-a-rule)
+- [Two mods that put the same file](#two-mods-that-put-the-same-file)
+- [What the check holds](#what-the-check-holds)
+- [What the merge does](#what-the-merge-does)
+- [After the publish](#after-the-publish)
+- [Not done by the record yet](#not-done-by-the-record-yet)
+
 ## What the record holds
 
 - `mods`: one line per Nexus file the collection installs, in modId then
@@ -18,6 +32,10 @@ any more.
   below). `dropPatch` is only for a
   file that moves and leaves patches of its old file behind
   (`New-NexusRevision.ps1 -DropPatch`).
+  `deployAfter` is only for a file that puts a file another mod of the
+  collection puts too: the fileIds of those mods, in order, whose copies
+  this file's copies replace, as a mod rule "after" in Vortex says. See
+  "Two mods that put the same file" below.
 - `plugins`: every plugin of the collection in its load order: `name`,
   `master` and `light` (what the game reads it as), `masters` (what its
   header names), `after` (the collection's load-after rule for it), and
@@ -192,6 +210,21 @@ Change the plugin's `after`, or move its line. The check refuses an order a
 rule breaks, a rule that goes round with the order the game sets, and a full
 plugin the servers load that moves to another place. Changing those indices
 requires a migration that preserves existing characters and saved data.
+
+## Two mods that put the same file
+
+Where two mods put the same file, Vortex keeps the copy of the one that
+deploys last, and a mod rule says which that is. Without one, which copy is
+kept depends on Vortex's own state, so the lay-out of the draft stops and
+names each pair, with each file they share and whether its copies are the
+same in each mod or differ. Give the mod whose copies should be kept a `deployAfter`
+with the other's fileId. A mod meant to patch another deploys after it, as
+its page says; for a pair where either copy would do something different,
+the choice is Patrick's. The publish adds the rule to the revision
+(`New-NexusRevision.ps1 -ModRule`), and the draft is held to it. The record
+also names every rule the published revision has, and a publish does not
+take a rule out: one the record leaves out stops it before anything is
+drafted.
 
 ## What the check holds
 
