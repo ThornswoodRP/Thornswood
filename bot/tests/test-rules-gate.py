@@ -50,6 +50,7 @@ import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #227
 import asyncio
 import importlib.util
 import itertools
+import json
 import types
 
 os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
@@ -453,6 +454,22 @@ del SAID[:]
 run(G.ensure_rules_gate(gu))
 yes('M an unreadable rules-carried.json leaves Member as it is, and says so',
     has(gu.hand, gu) and has(gu.staff_p, gu) and any('left as it is' in x for x in SAID))
+
+for what, bad in (('an object', {str(gu.nobody.id): True}),
+                  ('a mixed list', [str(gu.nobody.id), None]),
+                  ('a noncanonical id', ['0' + str(gu.nobody.id)])):
+    data = json.dumps({str(gu.id): bad, str(gm.id): [str(gm.hand.id)]})
+    with open(G.CARRIED, 'w') as f:
+        f.write(data)
+    before = [list(p.roles) for p in gu.members]
+    del PUSHED[:]
+    del SAID[:]
+    run(G.ensure_rules_gate(gu))
+    with open(G.CARRIED) as f:
+        yes('M ' + what + ' cannot grant Member, remove roles or record a reaction (#10998)',
+            G.carried(gu.id) is None and not PUSHED and not has(gu.nobody, gu)
+            and [list(p.roles) for p in gu.members] == before and f.read() == data
+            and any('left as it is' in x for x in SAID))
 
 print('')
 print('%d passed, %d failed' % (len(PASS), len(FAIL)))
