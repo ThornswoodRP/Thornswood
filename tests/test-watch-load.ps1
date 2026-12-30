@@ -432,6 +432,58 @@ Yes 'the note says three hours is not yet a week' ($printed -match 'asks for a w
 Yes 'the note calls people people, by the house words' ($printed -notmatch '(?i)player')
 Yes 'the note carries no em dash' ($printed.IndexOf([char]0x2014) -lt 0)
 
+# #9718. An average across restarts cannot say how one Dev process grew.
+# Main is busy throughout. The last two readings cross the clock change.
+$idleCsv = Join-Path $scratch 'dev-memory.csv'
+$idleHeader = 'time,cores,idle_s,online,devonline,devgame_pid,devgame_cpu_s,devgame_mem_mb,devgame_io_bytes'
+$before = '2026-11-01T01:50:00-06:00,5,1000,3,0,70,5.5,2300,300'
+$first  = '2026-11-01T01:55:00-06:00,5,2000,3,0,81,6.5,1600,400'
+$last   = '2026-11-01T01:00:01-07:00,5,3000,3,0,81,7.5,1441,500'
+Set-Content -LiteralPath $idleCsv -Value @($idleHeader, $before, $first, $last) -Encoding ASCII
+$sample = & $reader -Path $idleCsv -PassThru
+$window = $sample.DevIdle
+Yes 'only the last Dev process counts even when its counters started higher' (
+    $window.Pid -eq 81 -and $window.Samples -eq 2 -and $window.FirstMB -eq 1600 -and
+    $window.LastMB -eq 1441 -and $window.ChangeMB -eq -159)
+Yes 'the idle readings retain their UTC instants across a clock change' (
+    $window -and $window.From.Offset -eq [TimeSpan]::Zero -and $window.To.Offset -eq [TimeSpan]::Zero -and
+    $window.From.UtcDateTime.Hour -eq 7 -and ($window.To - $window.From).TotalSeconds -eq 301)
+Yes 'Dev lifetime totals still include the earlier process' (
+    $sample.Services[0].MemPeak -eq 2300 -and $sample.Services[0].Restarts -eq 1)
+$note = & $reader -Path $idleCsv -NoPause 6>&1 | Out-String
+Yes 'the note gives the Dev PID, sample count, UTC times, both readings and the drop' (
+    $note -match 'Dev.*PID 81.*2 samples' -and $note -match '2026-11-01 07:55:00 UTC.*1,600 MB' -and
+    $note -match '2026-11-01 08:00:01 UTC.*1,441 MB' -and $note -match '-159 MB')
+Yes 'a shorter requested gap limit still applies to Dev' (
+    $null -eq (& $reader -Path $idleCsv -PassThru -GapSeconds 300).DevIdle)
+
+# Every case follows two good idle samples. A bad latest line must not
+# silently return an older window. A single reading after a break is not a pair.
+$next = '2026-11-01T01:05:00-07:00,5,4000,3,0,81,8.5,1550,600'
+$breaks = [ordered]@{
+    'someone on Dev'      = $next.Replace(',3,0,', ',3,1,')
+    'missing count'       = $next.Replace(',3,0,', ',3,,')
+    'missing memory'      = $next.Replace(',1550,', ',,')
+    'invalid memory'      = $next.Replace(',1550,', ',NaN,')
+    'no process'          = $next.Replace(',81,', ',,')
+    'two listeners'       = $next.Replace(',81,', ',81 83,')
+    'new process'         = $next.Replace(',81,', ',83,')
+    'process reset'       = $next.Replace(',8.5,', ',0.1,')
+    'box reboot'          = $next.Replace(',4000,', ',200,')
+    'skipped sample'      = $next.Replace('01:05:00', '01:10:00')
+    'repeated time'       = $last
+    'unreadable time'     = $next.Replace('01:05:00', '99:00:00')
+}
+foreach ($reason in $breaks.Keys) {
+    Set-Content -LiteralPath $idleCsv -Value @($idleHeader, $first, $last, $breaks[$reason]) -Encoding ASCII
+    Yes ("no stale Dev reading after " + $reason) ($null -eq (& $reader -Path $idleCsv -PassThru).DevIdle)
+}
+$after = '2026-11-01T01:10:00-07:00,5,5000,3,0,81,9.5,1600,700'
+$busyDev = $last.Replace(',3,0,', ',3,1,')
+Set-Content -LiteralPath $idleCsv -Value @($idleHeader, $first, $busyDev, $next, $after) -Encoding ASCII
+$tail = (& $reader -Path $idleCsv -PassThru).DevIdle
+Yes 'after activity only the new idle readings count' ($tail.Samples -eq 2 -and $tail.ChangeMB -eq 50)
+
 # ======================================= the reader, a header that changed ===
 Write-Host ''
 Write-Host '--- the reader, on an older record and a newer one with a service added' -ForegroundColor Cyan
