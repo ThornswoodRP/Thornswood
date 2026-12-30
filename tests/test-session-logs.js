@@ -70,6 +70,7 @@ let ROWS = [];
 function sessionRows() { return ROWS; }
 
 eval([
+  grab('isObjectLike'), grab('readSlogSet'),
   grab('writeWhole'), grab('slogFile'), grab('writeSlogSet'), grab('slogTrim'), grab('putSessionLogs'),
   grab('retentionSay'), grab('pruneSessionLogs'), grab('serverLogGenerations'), grab('serverLogSlice')
 ].join('\n'));
@@ -781,9 +782,10 @@ yes('a second note for the same session is not added twice', again.length === 1)
     // A file where the folder should be: the set cannot be written.
     const notAFolder = path.join(TMP, 'not-a-folder');
     fs.writeFileSync(notAFolder, 'a file where the session-logs folder should be');
-    const putInto = new Function('fs', 'path', 'crypto', 'SLOGS', 'SLOG_ONE', 'SLOG_ALL', 'SLOG_NAMES',
-      grab('writeWhole') + '\n' + grab('slogFile') + '\n' + grab('writeSlogSet') + '\n' + grab('slogTrim') + '\n' + grab('putSessionLogs') + '\nreturn putSessionLogs;')(
-      fs, path, crypto, notAFolder, SLOG_ONE, SLOG_ALL, SLOG_NAMES);
+    const makeWriter = new Function('fs', 'path', 'crypto', 'SLOGS', 'SLOG_ONE', 'SLOG_ALL', 'SLOG_NAMES',
+      ['writeWhole', 'slogFile', 'writeSlogSet', 'slogTrim', 'isObjectLike', 'readSlogSet', 'putSessionLogs']
+        .map(grab).join('\n') + '\nreturn putSessionLogs;');
+    const putInto = makeWriter(fs, path, crypto, notAFolder, SLOG_ONE, SLOG_ALL, SLOG_NAMES);
     const got = putInto('fail2736fail2736', '111', { 'launcher.log': 'a crash worth keeping\n' });
     yes('a set the folder will not take answers failed, not nothing', got === 'failed');
     const line = said.filter((l) => l.indexOf('session-logs ') >= 0 && l.indexOf('"write-failed"') >= 0)[0] || '';
@@ -797,11 +799,42 @@ yes('a second note for the same session is not added twice', again.length === 1)
     const BADK = 'bad27362736bad2';
     fs.writeFileSync(slogFile(BADK), '{"logs": {"launcher.log": "truncat');
     const before = fs.readFileSync(slogFile(BADK), 'utf8');
-    yes('a replay of a set that will not read is still refused', putSessionLogs(BADK, '111', { 'launcher.log': 'clean\n' }) === 'already');
+    yes('a set that will not read cannot confirm an earlier upload', putSessionLogs(BADK, '111', { 'launcher.log': 'clean\n' }) === 'failed');
     yes('and the set that will not read is not written over', fs.readFileSync(slogFile(BADK), 'utf8') === before);
     yes('and it is said as session-logs set-unreadable with its key',
         said.some((l) => l.indexOf('session-logs ') >= 0 && l.indexOf('"set-unreadable"') >= 0 && l.indexOf(BADK) >= 0));
     yes('and nothing it held is in the line', !said.some((l) => l.indexOf('truncat') >= 0));
+
+    // #11076. Only a readable, matching first upload warrants a final 409.
+    // This log name was accepted on old builds and has since been retired.
+    const previous = { session: BADK, who: '111', at: Date.now(), bytes: 3, logs: { 'thornswood-dress.log': 'old' } };
+    const held = { ...previous, chatOnly: true, chat: { lines: [] }, bytes: 0, logs: {}, sha256: {} };
+    for (const [kind, bad] of [
+      ['null', null], ['scalar', 3], ['array', []], ['empty object', {}],
+      ['missing logs', { ...previous, logs: undefined }], ['empty logs', { ...previous, logs: {} }],
+      ['invalid log', { ...previous, logs: { 'launcher.log': 1 } }],
+      ['other session', { ...previous, session: K }], ['other account', { ...previous, who: '222' }],
+      ['no held chat', { ...held, chat: null }], ['invalid lines', { ...held, chat: { lines: 'none' } }],
+      ['wrong chat owner', { ...held, who: '222' }], ['chat with logs', { ...held, logs: previous.logs }],
+      ['inconsistent chat marker', { ...held, chatOnly: 'true' }], ['chat with recorded log bytes', { ...held, bytes: 5 }]
+    ]) {
+      const raw = JSON.stringify(bad);
+      fs.writeFileSync(slogFile(BADK), raw);
+      yes(kind + ' is left untouched and the launcher keeps its copy',
+          putSessionLogs(BADK, '111', { 'launcher.log': 'new' }) === 'failed' && fs.readFileSync(slogFile(BADK), 'utf8') === raw);
+    }
+    fs.writeFileSync(slogFile(BADK), JSON.stringify(previous));
+    const denied = makeWriter({
+      ...fs,
+      existsSync: (file) => file !== slogFile(BADK) && fs.existsSync(file),
+      readFileSync() { throw Object.assign(new Error('access denied'), { code: 'EACCES' }); }
+    }, path, crypto, SLOGS, SLOG_ONE, SLOG_ALL, SLOG_NAMES);
+    yes('a permission error is not a missing set', denied(BADK, '111', { 'launcher.log': 'later' }) === 'failed' &&
+        fs.readFileSync(slogFile(BADK), 'utf8') === JSON.stringify(previous));
+    fs.writeFileSync(slogFile(BADK), JSON.stringify(previous));
+    yes('the original readable historical report still confirms an upload',
+        putSessionLogs(BADK, '111', { 'launcher.log': 'later' }) === 'already' &&
+        JSON.parse(fs.readFileSync(slogFile(BADK), 'utf8')).logs['thornswood-dress.log'] === 'old');
 
     // The bot's crash note: true when written, false and said when not.
     said.length = 0;
