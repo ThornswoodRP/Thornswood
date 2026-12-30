@@ -3,6 +3,8 @@ $repo=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $repo 'tests/Launcher-Csc.ps1')
 $driver=Join-Path $PSScriptRoot 'turn-permission-refresh/TurnPermissionCases.cs'
 $dll=Build-LauncherCode -Launcher -File $driver -Exe -Main 'Thornswood.TurnPermissionCases'
+# MEASUREMENT for #11146, not to be merged.
+Invoke-LauncherExe $dll -Arguments 'measure-read'
 Invoke-LauncherExe $dll
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

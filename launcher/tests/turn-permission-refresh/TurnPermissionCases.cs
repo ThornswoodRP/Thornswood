@@ -150,7 +150,108 @@ static class TurnPermissionCases {
         Check(label + "all requests use fixture authentication", relay.BadAuthentication == 0 && relay.Failure == null);
     }
 
+    // MEASUREMENT for #11146, not to be merged. One lane is a socket read the
+    // way Relay reads and a sender that aims each numbered datagram at the
+    // moment the read's timeout fires. A lost one that is in the buffer of a
+    // read that said TimedOut was taken off the socket by that read.
+    sealed class Lane {
+        readonly object gate = new object();
+        readonly Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        readonly Socket sender = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        readonly int timeout, seed;
+        readonly long until;
+        readonly HashSet<long> received = new HashSet<long>(), inTimedOutBuffer = new HashSet<long>();
+        readonly List<(long from, long to)> timedOut = new List<(long, long)>();
+        readonly Dictionary<long, (long before, long after)> sent = new Dictionary<long, (long, long)>();
+        long began; double mean; volatile bool closed;
+        public int Sent, Received, Lost, LostInBuffer, SendErrors, TimedOut; public double Mean; public string Other;
+        public readonly List<string> Notes = new List<string>();
+        static long Now => System.Diagnostics.Stopwatch.GetTimestamp();
+        static double Ms(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        static long Ticks(double ms) => (long)(ms * System.Diagnostics.Stopwatch.Frequency / 1000);
+        public Lane(int timeout, int seconds, IPAddress local, int seed) {
+            this.timeout = timeout; this.seed = seed; until = Now + Ticks(seconds * 1000.0);
+            socket.Bind(new IPEndPoint(local, 0)); sender.Bind(new IPEndPoint(local, 0));
+            if (timeout > 0) socket.ReceiveTimeout = timeout;
+        }
+        void Read() {
+            var bytes = new byte[4096];
+            while (!closed) {
+                Array.Clear(bytes, 0, 8);
+                EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+                long start = Now; Interlocked.Exchange(ref began, start);
+                try {
+                    socket.ReceiveFrom(bytes, ref from);
+                    lock (gate) received.Add(BitConverter.ToInt64(bytes, 0));
+                } catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TimedOut) {
+                    long end = Now, there = BitConverter.ToInt64(bytes, 0);
+                    lock (gate) {
+                        timedOut.Add((start, end));
+                        mean = mean == 0 ? Ms(end - start) : mean * 0.9 + Ms(end - start) * 0.1;
+                        if (there != 0) inTimedOutBuffer.Add(there);
+                    }
+                } catch (Exception ex) { if (!closed) Other = ex.GetType().Name; return; }
+            }
+        }
+        public void Run() {
+            var reader = new Thread(Read) { IsBackground = true }; reader.Start();
+            var random = new Random(seed);
+            var to = socket.LocalEndPoint;
+            for (long number = 1; Now < until; number++) {
+                double aim; lock (gate) aim = mean;
+                if (timeout > 0 && aim == 0) { Thread.Sleep(5); number--; continue; }
+                long target = timeout > 0 ? Interlocked.Read(ref began) + Ticks(aim + random.NextDouble() * 6 - 4) : Now + Ticks(20 + random.NextDouble() * 6);
+                if (target < Now) { Thread.Sleep(1); number--; continue; }
+                while (Ms(target - Now) > 18) Thread.Sleep(1);
+                while (Now < target) Thread.SpinWait(20);
+                long before = Now;
+                try { if (sender.SendTo(BitConverter.GetBytes(number), to) != 8) SendErrors++; }
+                catch (SocketException) { SendErrors++; }
+                lock (gate) sent[number] = (before, Now);
+                long give = Now + Ticks(1000);
+                while (Now < give) { lock (gate) if (received.Contains(number) || inTimedOutBuffer.Contains(number)) break; Thread.Sleep(1); }
+            }
+            Thread.Sleep(1500);
+            closed = true; socket.Dispose(); sender.Dispose(); reader.Join(2000);
+            lock (gate) {
+                Sent = sent.Count; TimedOut = timedOut.Count; Mean = mean;
+                foreach (var one in sent) {
+                    if (received.Contains(one.Key)) { Received++; continue; }
+                    Lost++;
+                    bool there = inTimedOutBuffer.Contains(one.Key); if (there) LostInBuffer++;
+                    var call = timedOut.Find(c => c.from <= one.Value.after && c.to >= one.Value.before);
+                    Notes.Add("lost: sent +" + Ms(one.Value.before - call.from).ToString("0.000") + " to +" + Ms(one.Value.after - call.from).ToString("0.000") +
+                        " ms into a read that said TimedOut at +" + Ms(call.to - call.from).ToString("0.000") + " ms; " + (there ? "in that read's buffer" : "in no read's buffer"));
+                }
+            }
+        }
+    }
+    static void Measure(int timeout, int seconds) {
+        var local = (IPAddress)typeof(VoiceIce).GetMethod("DefaultLocal", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        var udp = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties();
+        var was = udp.GetUdpIPv4Statistics();
+        var lanes = new List<Lane>(); var threads = new List<Thread>();
+        for (int i = 0; i < 8; i++) {
+            var lane = new Lane(timeout, seconds, local, 11146 + i); lanes.Add(lane);
+            var thread = new Thread(lane.Run) { IsBackground = true }; threads.Add(thread); thread.Start();
+        }
+        foreach (var t in threads) t.Join();
+        var now = udp.GetUdpIPv4Statistics();
+        int sent = 0, received = 0, lost = 0, buffer = 0, errors = 0, timeouts = 0, notes = 0; double mean = 0; string other = "none";
+        foreach (var l in lanes) { sent += l.Sent; received += l.Received; lost += l.Lost; buffer += l.LostInBuffer; errors += l.SendErrors; timeouts += l.TimedOut; mean += l.Mean / lanes.Count; other = l.Other ?? other; }
+        Console.WriteLine("MEASURE " + (timeout > 0 ? "timeout " + timeout + " ms" : "no timeout") + ": sent " + sent + ", received " + received + ", LOST " + lost +
+            " (" + buffer + " of them in the buffer of a read that said TimedOut), send errors " + errors + ", reads timed out " + timeouts + " after " + mean.ToString("0.0") +
+            " ms on average, other read errors " + other + "; UDP on this machine: discarded +" + (now.IncomingDatagramsDiscarded - was.IncomingDatagramsDiscarded) +
+            ", with errors +" + (now.IncomingDatagramsWithErrors - was.IncomingDatagramsWithErrors));
+        foreach (var l in lanes) foreach (string n in l.Notes) if (notes++ < 12) Console.WriteLine("MEASURE   " + n);
+    }
+
     static int Main(string[] args) {
+        if (args.Length == 1 && args[0] == "measure-read") {
+            Console.WriteLine("MEASURE on " + System.Runtime.InteropServices.RuntimeInformation.OSDescription);
+            Measure(200, 45); Measure(20, 30); Measure(0, 30);
+            return 0;
+        }
         try {
             if (args.Length == 1 && args[0] == "refuse-allocation") {
                 Run(600, 600, 240000, 240000, refuseAllocation: true);
