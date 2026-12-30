@@ -946,10 +946,11 @@ try {
                 $migrated -and [IO.File]::Exists($cached) -and -not [IO.File]::Exists($active) -and
                 -not [IO.File]::Exists((Join-Path $mods 'ModOrganizer.ini')))
 
-            $scratch = Join-Path $T 'release-held'
+            # Keep recovery, a late list change and a locked old file
+            # independent. Each update must start from an intact revision.
+            $scratch = Join-Path $T 'release-missing'
             $rootField.SetValue($null, [string]$scratch)
             $mods = Join-Path $scratch 'Mods'
-            $oldOnly = Join-Path $mods 'mods/B/A.esp'
             $active = Join-Path $mods 'collection-modlist.wabbajack'
             [void](Install-Revision $before (New-Steps $noPages $null))
             [IO.File]::Delete($active)
@@ -959,6 +960,13 @@ try {
             $why = Stop-Of { Install-Revision $before (New-Steps $noPages $null) }
             Yes 'M22 a missing list returns when its signed release agrees with the active deployment' (
                 $why -eq '' -and $ours.Invoke($null, @()) -and (Get-FileHash -LiteralPath $active).Hash -eq $oldList) $why
+
+            $scratch = Join-Path $T 'release-late-change'
+            $rootField.SetValue($null, [string]$scratch)
+            $mods = Join-Path $scratch 'Mods'
+            $oldOnly = Join-Path $mods 'mods/B/A.esp'
+            $active = Join-Path $mods 'collection-modlist.wabbajack'
+            [void](Install-Revision $before (New-Steps $noPages $null))
             $replacePending = New-Steps $hand $null
             $StepsT.GetField('Say').SetValue($replacePending.psobject.BaseObject, [Action[string]] { param($line)
                 if ($line -eq 'Putting in Mod Organizer 2 and the mods') {
@@ -971,6 +979,12 @@ try {
                 $why.Contains('changed') -and $ours.Invoke($null, @()) -and (Get-FileHash -LiteralPath $active).Hash -eq $oldList -and
                 ((Record-Of $mods) -join '|') -ceq $oldRecord -and [IO.File]::Exists($oldOnly) -and
                 -not [IO.File]::Exists((Join-Path $mods 'mods/B/B.esp')) -and [IO.Directory]::GetFiles($mods, '*.pending').Length -eq 0) $why
+
+            $scratch = Join-Path $T 'release-held'
+            $rootField.SetValue($null, [string]$scratch)
+            $mods = Join-Path $scratch 'Mods'
+            $oldOnly = Join-Path $mods 'mods/B/A.esp'
+            [void](Install-Revision $before (New-Steps $noPages $null))
             $locked = [IO.File]::Open($oldOnly, 'Open', 'Read', 'None')
             try { $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) } }
             finally { $locked.Dispose() }
