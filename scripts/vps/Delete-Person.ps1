@@ -1085,9 +1085,17 @@ for (const person of people) {
   // again (bot_rules_gate.py): a list of Discord ids for each server (#10998).
   const carried = json(path.join(bd, 'rules-carried.json'), 'bot');
   if (want(carried, 'object')) {
+    // Match bot_rules_gate.read_carried. Never guess at a rounded JSON number
+    // or skip a server whose record is not a list.
+    const validId = x => typeof x === 'string' && /^[1-9][0-9]{0,19}$/.test(x);
     for (const [gk, gv] of Object.entries(carried.value)) {
-      if (!Array.isArray(gv) || !gv.map(String).includes(id)) continue;
-      carried.value[gk] = gv.filter((x) => String(x) !== id); dirty(carried); removed('bot: reaction to the rules carried over', 1);
+      if (!validId(gk) || !Array.isArray(gv) || !gv.every(validId)) {
+        stop(carried.p + ' is not a list of carried reactions by server, so nothing was changed');
+      }
+      if (!gv.includes(id)) continue;
+      carried.value[gk] = gv.filter(x => x !== id);
+      dirty(carried);
+      removed('bot: reaction to the rules carried over', gv.length - carried.value[gk].length);
     }
   }
 

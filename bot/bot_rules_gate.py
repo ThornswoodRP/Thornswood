@@ -49,6 +49,7 @@ ask for, and their yes is already on the site's record.
 Only Member is ever given or taken here.
 """
 import os
+import re
 import traceback
 
 import discord
@@ -93,17 +94,32 @@ GATE_IDS = {}
 CARRIED = os.path.join(DATA_DIR, 'rules-carried.json')
 
 
-def carried(guild_id):
-    """The ids carried over in a server, or None when the file is there but
-       cannot be read: then nobody's Member is changed on a guess."""
+def read_carried():
+    """Read the same record for Member and deletion. An object in place of
+       a list would give Member to its keys while deletion skipped them.
+       Keep ids as written by _carry: JSON numbers can lose digits in Node."""
     got = _state_read(CARRIED)
     if got is None:
         return None
-    return set(int(i) for i in got.get(str(guild_id), []) if str(i).isdigit())
+    for guild, people in got.items():
+        if (not re.fullmatch(r'[1-9][0-9]{0,19}', guild) or not isinstance(people, list)
+                or any(not isinstance(i, str) or not re.fullmatch(r'[1-9][0-9]{0,19}', i)
+                       for i in people)):
+            return None
+    return got
+
+
+def carried(guild_id):
+    """The ids carried over in a server, or None when the file is there but
+       cannot be read: then nobody's Member is changed on a guess."""
+    got = read_carried()
+    if got is None:
+        return None
+    return set(map(int, got.get(str(guild_id), [])))
 
 
 def _carry(guild_id, ids):
-    got = _state_read(CARRIED)
+    got = read_carried()
     if got is None:
         raise RuntimeError('%s could not be read' % CARRIED)
     if ids:

@@ -8,9 +8,9 @@ import os
 import re
 
 from bot_base import DATA_DIR
-from bot_core import _state_read, _state_write, log
+from bot_core import _state_write, log
 from bot_joins import _joins_read, _joins_write, queue_legacy_welcomes
-from bot_rules_gate import CARRIED
+from bot_rules_gate import CARRIED, read_carried
 from bot_tickets import _open_tickets, _open_tickets_write
 
 
@@ -58,7 +58,7 @@ def apply_deletion_requests():
     try:
         joins = _joins_read()
         tickets = _open_tickets()
-        carried = _state_read(CARRIED)
+        carried = read_carried()
         if carried is None:
             raise ValueError('rules-carried.json will not read')
     except (OSError, ValueError) as e:
@@ -82,10 +82,8 @@ def apply_deletion_requests():
     for k in gone:
         del tickets[k]
     reactions = 0
-    for guild, kept in list(carried.items()):
-        if not isinstance(kept, list):
-            continue
-        left = [i for i in kept if str(i) not in ids]
+    for guild, kept in carried.items():
+        left = [i for i in kept if i not in ids]
         reactions += len(kept) - len(left)
         carried[guild] = left
     try:
