@@ -417,6 +417,15 @@ if (social && trade) {
     yes('and it is kept', !!w.soc.stateOf(A).namesOff[102]);
     yes('hiding every name turns on', w.soc.toggleNamesAll(A) === true);
     yes('and again puts them back', w.soc.toggleNamesAll(A) === false);
+    // A typed name finds only somebody whose name you know: a stranger's name,
+    // or its first letters, is answered as for a name nobody has, or a few
+    // letters at a time would spell it out (#11045). Their form id still works.
+    const unknown = w.soc.resolveKnown(A, 'Se'), noName = w.soc.resolveKnown(A, 'Zed');
+    yes('a stranger by a prefix of their name is answered as for nobody',
+        unknown.pid === 0 && unknown.why === noName.why && noName.why === 'Nobody here by that name.');
+    yes('and by their whole name too', w.soc.resolveKnown(A, 'Sera').pid === 0);
+    yes('a stranger is still found by the form id the look prompt sends', w.soc.resolveKnown(A, 'ff000002').pid === 102);
+    w.soc.befriend(A, 0xff000002);
     const known = w.soc.resolveKnown(A, 'Sera');
     yes('a known name resolves to the profile', known.pid === 102 && known.why === '');
     // A share looks up friends only: a stranger online is answered as nobody,
