@@ -1164,7 +1164,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function passable(a,n) {
     let known=nodeGates.get(n);
     if(!known || known.bank!==a.bank) {
-      known={bank:a.bank,gates:gatesOf(a.bank,a.pos).filter(g=>covers(g,n.points))};
+      const gates=gatesOf(a.bank,a.pos);
+      // The mesh keeps each visited triangle alive. One empty list for the bank is enough.
+      if(!gates.length) return true;
+      known={bank:a.bank,gates:gates.filter(g=>covers(g,n.points))};
       nodeGates.set(n,known);
     }
     return !known.gates.some(gateShut);
