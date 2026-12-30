@@ -83579,6 +83579,14 @@ return module.exports;
     return false;
   }
 
+  // Only the nearby list passes a map (#11220). Offers, answers and work
+  // always read the current record, even just after the list was drawn.
+  function apprenticeshipState(actorId, records) {
+    if (!records) { return readState(actorId); }
+    if (!records.has(actorId)) { records.set(actorId, readState(actorId)); }
+    return records.get(actorId);
+  }
+
   /*
     The Master to hand the rules when work in a half is counted, or null.
 
@@ -83587,10 +83595,10 @@ return module.exports;
     at the threshold again. Ranks already earned are in the person's own
     record and are not touched.
   */
-  function masterFor(actorId, s, key) {
+  function masterFor(actorId, s, key, records) {
     var rec = (s && s.masters && P.has(s.masters, key)) ? s.masters[key] : null;
     if (!rec || !rec.id || rec.id === actorId) { return null; }
-    var ms = readState(rec.id);
+    var ms = apprenticeshipState(rec.id, records);
     if (!ms || P.rankOf(ms, key) !== 'master' || !lists(ms, actorId, key)) { return null; }
     return ms;
   }
@@ -83649,7 +83657,7 @@ return module.exports;
     A record of a Master that no longer stands (ended on their side, or the
     character gone) is not in the way of a new one.
   */
-  function arrange(learnerId, ls, ms, half, who) {
+  function arrange(learnerId, ls, ms, half, who, records) {
     if (isClass(half)) {
       var c = P.teachClass(ls, ms, half, who);
       c.kind = 'class';
@@ -83660,7 +83668,7 @@ return module.exports;
     var r;
     if (own || (sister && sister === half)) {
       var s = ls;
-      if (s && s.masters && P.has(s.masters, half) && !masterFor(learnerId, s, half)) {
+      if (s && s.masters && P.has(s.masters, half) && !masterFor(learnerId, s, half, records)) {
         s = P.clone(s);
         delete s.masters[half];
       }
@@ -83684,17 +83692,17 @@ return module.exports;
     list decides only what is drawn: offerIt asks all of it again when the
     line arrives.
   */
-  function masterRecord(actorId) {
-    var ms = readState(actorId);
+  function masterRecord(actorId, records) {
+    var ms = apprenticeshipState(actorId, records);
     return (ms && mastered(ms).length) ? ms : null;
   }
-  function takeOnMark(ms, learnerId) {
-    var ls = readState(learnerId);
+  function takeOnMark(ms, learnerId, records) {
+    var ls = apprenticeshipState(learnerId, records);
     if (!ms || !ls || !(ls.prof || ls.cls)) { return null; }
     var mine = mastered(ms);
     var out = [];
     for (var i = 0; i < mine.length; i++) {
-      var r = arrange(learnerId, ls, ms, mine[i], null);
+      var r = arrange(learnerId, ls, ms, mine[i], null, records);
       if (r.ok) { out.push({ h: mine[i], k: r.kind }); }
     }
     return out.length ? out : null;
@@ -114742,8 +114750,10 @@ module.exports = {
     var props = g.__thornswoodProperty;
     var letters = (props && props.lettersCarried) ? props.lettersCarried() : null;
     // And whether it offers a Master "Take on as apprentice" (#1634). See
-    // takeOnMark in the character block.
+    // takeOnMark in the character block. Share only the records this pass
+    // needs, whether someone is a Master, a learner or both (#11220).
     var ch = g.__thornswoodCharacter;
+    var apprenticeships = new Map();
     // And the spells they could teach them, for Teach a spell in the Esc
     // menu (#10541). See teachMark in magic-for-others.ts.
     var forOthers = g.__thornswoodMagicForOthers;
@@ -114797,8 +114807,8 @@ module.exports = {
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
         // a: the halves this Master could take them on in (#1634).
-        if (teacher === null) { teacher = (ch && ch.masterRecord && ch.masterRecord(me.id)) || false; }
-        var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
+        if (teacher === null) { teacher = (ch && ch.masterRecord && ch.masterRecord(me.id, apprenticeships)) || false; }
+        var canTake = teacher ? ch.takeOnMark(teacher, them.id, apprenticeships) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
         // ts: the spells you could teach them (#10541).
         if (forOthers) {
