@@ -549,6 +549,39 @@ async function main() {
       lists === 2 && got.url === where(mainRel.assets[0].id) &&
       t.calls.filter((p) => p === '/releases/assets/' + mainRel.assets[0].id).length === 2);
 
+  // #7877. The same move program can be published with two different
+  // asset IDs. Only the server's selected files can skip the pending list.
+  const split = list5b.map((item) => ({ ...item, assets: [...item.assets] }));
+  const [dev22, main21, main22] = split.slice(1);
+  dev22.assets.push(setupAsset(dev22.tag_name, 'Thornswood-Dev-Move.exe', C, 6));
+  main21.assets.push(setupAsset(main21.tag_name, 'Thornswood-Move.exe', C, 6));
+  const manifest = setupAsset(dev22.tag_name, 'manifest.json', B, 3);
+  dev22.assets.push(manifest);
+  t = load((p) => p.startsWith('/releases?') ? releases(split)
+    : /^\/releases\/assets\/\d+$/.test(p) ? { status: 302, location: where(p.split('/').pop()) }
+    : { status: 404 }, {});
+  t.env.deploys = deploysOf({ Dev: [[903, 'build-1.3.22', 'success']],
+    Main: [[812, 'build-1.3.22', 'in_progress'], [811, 'build-1.3.21', 'success']] });
+  t.api.newestSetup('main');
+  await tick();
+  const serve = t.env.answer;
+  let finish;
+  const waiting = new Promise((resolve) => { finish = resolve; });
+  t.env.answer = (p) => p.startsWith('/releases?') ? waiting : serve(p);
+  const loading = t.api.releaseNotes();
+  const selected = [main21, dev22].flatMap((r) => r.assets.slice(0, 2).map((a) => [r.tag_name, a]));
+  const requests = [...selected, [main22.tag_name, main22.assets[0]], [dev22.tag_name, manifest]];
+  const fetching = Promise.all(requests.map(([tag, file]) => t.api.releaseAsset(tag, file.name)));
+  await tick();
+  yes('while News waits, only the live setup and move IDs are fetched for each channel',
+      t.calls.filter((p) => p.startsWith('/releases/assets/')).join('|') ===
+        selected.map(([, a]) => '/releases/assets/' + a.id).join('|'));
+  finish(releases(split));
+  await loading;
+  const results = await fetching;
+  yes('the pending Main build and manifest still get their own published IDs after the list arrives',
+      results.every((r, i) => r.url === where(requests[i][1].id)));
+
   // The site's routes for the two (serve.js).
   const listRoute = server.indexOf("route === '/api/launcher/releases'");
   const relRoute = server.indexOf('const relFile = p.match(');
