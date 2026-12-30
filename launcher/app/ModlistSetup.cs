@@ -76,6 +76,14 @@ namespace Thornswood
         {
             Action<string> say = s.Say ?? (_ => { });
             ModlistStop.Check(s.Stop);
+            void VerifyList()
+            {
+                if ((File.GetAttributes(modlist) & FileAttributes.ReparsePoint) != 0)
+                    throw new ModlistStop("The modlist was replaced by a link.");
+                using var input = File.OpenRead(modlist);
+                if (!string.Equals(signed, VeloRecord.Sha256(input), StringComparison.OrdinalIgnoreCase))
+                    throw new ModlistStop("The modlist changed after it was verified.");
+            }
             CollectionModlist m;
             string digest;
             using (var input = File.OpenRead(modlist))
@@ -93,7 +101,10 @@ namespace Thornswood
             if (receipt != null)
             {
                 if (!ModlistUninstall.Valid(m)) throw new ModlistStop("This is not a Thornswood modlist.");
-                receipt.Begin(mods, first ? null : publishTo, digest);
+                // A surviving deployment may recover only its exact signed
+                // list. Check the complete deployment before touching it.
+                bool restoring = !first && !File.Exists(publishTo);
+                receipt.Begin(mods, first ? null : restoring ? modlist : publishTo, digest, restoring);
                 m.Receipt = receipt;
                 foreach (var archive in m.Archives)
                     archive.Acquired = a => receipt.Wrote(Path.Combine("downloads", a.Name), a.Size, a.Hash);
@@ -102,6 +113,7 @@ namespace Thornswood
             {
                 // Never expose a first list without its empty receipt. A
                 // stopped download may already have found a borrowed cache.
+                VerifyList();
                 File.Move(modlist, publishTo);
                 publishTo = null;
                 ModlistStop.Check(s.Stop);
@@ -167,6 +179,7 @@ namespace Thornswood
             {
                 if (started) return;
                 ModlistStop.Check(s.Stop);
+                if (publishTo != null) VerifyList();
                 bool setAside = !same && File.Exists(recordFile);
                 if (setAside) File.Move(recordFile, lastFile, true);
                 try

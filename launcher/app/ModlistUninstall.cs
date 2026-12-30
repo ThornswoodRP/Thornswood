@@ -44,6 +44,15 @@ namespace Thornswood
             m.Files.All(f => InstallFile(f, m)) && m.Files.Any(f => f.Kind == "InlineFile" &&
                 Names.Equals(f.To, @"profiles\" + ModlistSetup.Profile + @"\modlist.txt"));
 
+        static (long Size, ulong Hash) Expected(CollectionModlist m, ModlistFile f, string mods)
+        {
+            if (f.Kind != "RemappedInlineFile") return (f.Size, f.Hash);
+            string remapped = ModlistInstall.Remap(Encoding.UTF8.GetString(m.Data(f.DataId)),
+                Paths.SteamCopy, mods, Path.Combine(mods, "downloads"));
+            byte[] bytes = Encoding.UTF8.GetBytes(remapped);
+            return (bytes.LongLength, XxHash64.OfBytes(bytes));
+        }
+
         // A list describes a release, not which files reached disk. Keep one
         // entry per name actually put there, including across a stopped update.
         // Protect it for this Windows user and install. A list dropped into
@@ -84,7 +93,7 @@ namespace Thornswood
             }
 
             string previous;
-            internal void Begin(string mods, string list, string digest)
+            internal void Begin(string mods, string list, string digest, bool restoring)
             {
                 if (list == null)
                 {
@@ -106,7 +115,7 @@ namespace Thornswood
                     throw new InvalidDataException("The installed modlist does not match its receipt.");
                 // Only an intact deployment can carry forward an older
                 // launcher's mod files. Its downloads have no such proof.
-                if (File.Exists(active) && (old != digest || List != old))
+                if (restoring || (File.Exists(active) && (old != digest || List != old)))
                 {
                     var prior = CollectionModlist.Read(list);
                     if (!Valid(prior) || (File.GetAttributes(active) & FileAttributes.ReparsePoint) != 0 ||
@@ -116,11 +125,12 @@ namespace Thornswood
                     previous = VeloRecord.Sha256(record);
                     if (List == null)
                     {
-                        foreach (var f in prior.Files)
-                            if (f.Kind != "RemappedInlineFile") Files.Add(f.To, (f.Size, f.Hash));
-                        // Merely checking an older install need not write anything.
+                        foreach (var f in prior.Files) Files.Add(f.To, Expected(prior, f, mods));
+                        // Record the migration once, even if the new list
+                        // needed no writes. Its cache remains unproven.
                         List = old;
                         LastRecord = "";
+                        changed = true;
                     }
                 }
                 // An interrupted rename can leave the new signed list in
@@ -146,11 +156,29 @@ namespace Thornswood
             // or removed the file. Uninstall cannot claim a later copy.
             internal bool Retire(string rel, string path, byte[] buffer)
             {
-                if (!Files.Remove(rel, out var item)) return false;
-                changed = true;
+                if (!Files.TryGetValue(rel, out var item)) return false;
+                bool removed = false, replaced = false;
                 using var folders = new Folders();
-                return folders.Hold(Path.GetDirectoryName(path)) &&
-                    OwnGame.DeleteIfMatching(path, s => s.Length == item.Size && XxHash64.OfStream(s, buffer) == item.Hash);
+                try
+                {
+                    if (folders.Hold(Path.GetDirectoryName(path)))
+                    {
+                        var attrs = File.GetAttributes(path);
+                        if ((attrs & (FileAttributes.ReparsePoint | FileAttributes.Directory)) == 0)
+                            removed = OwnGame.DeleteIfMatching(path, s =>
+                            {
+                                replaced = s.Length != item.Size || XxHash64.OfStream(s, buffer) != item.Hash;
+                                return !replaced;
+                            });
+                    }
+                }
+                catch (FileNotFoundException) { replaced = true; } // Already gone.
+                catch (DirectoryNotFoundException) { replaced = true; }
+                if (!removed && !replaced)
+                    throw new ModlistStop("Could not remove " + rel + ". Close anything using it and press Install again.");
+                Files.Remove(rel);
+                changed = true;
+                return removed;
             }
 
             public void Dispose() => Save();
@@ -205,7 +233,7 @@ namespace Thornswood
                 foreach (var dir in chain)
                 {
                     if (!dir.Exists && create) dir.Create();
-                    if (!dir.Exists || (dir.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+                    if ((File.GetAttributes(dir.FullName) & FileAttributes.ReparsePoint) != 0) return false;
                     if (readOnly) continue;
                     var handle = OwnGame.HoldPlainFolder(dir.FullName);
                     if (handle == null) return false;
@@ -292,14 +320,11 @@ namespace Thornswood
                 // An older launcher left only its current list.
                 foreach (var f in m.Files)
                 {
-                    if (f.Kind != "RemappedInlineFile") Listed(f.To, f.Size, f.Hash);
-                    else if (string.IsNullOrEmpty(Paths.SteamCopy)) Add(f.To, _ => false);
+                    if (f.Kind == "RemappedInlineFile" && string.IsNullOrEmpty(Paths.SteamCopy)) Add(f.To, _ => false);
                     else
                     {
-                        string remapped = ModlistInstall.Remap(Encoding.UTF8.GetString(m.Data(f.DataId)),
-                            Paths.SteamCopy, mods, Path.Combine(mods, "downloads"));
-                        byte[] bytes = Encoding.UTF8.GetBytes(remapped);
-                        Listed(f.To, bytes.LongLength, XxHash64.OfBytes(bytes));
+                        var expected = Expected(m, f, mods);
+                        Listed(f.To, expected.Size, expected.Hash);
                     }
                 }
                 foreach (var a in m.Archives) Listed(Path.Combine("downloads", a.Name), a.Size, a.Hash);
