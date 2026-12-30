@@ -93,6 +93,22 @@ GATE_IDS = {}
 # by server: they count as having reacted (THE MESSAGE SITS UNDER THE RULES).
 CARRIED = os.path.join(DATA_DIR, 'rules-carried.json')
 
+# Only for this run, including reconnects. A failed write can leave the old
+# list readable, and even a successful deletion cannot change the reactions
+# still on Discord's old message. Neither is fresh consent (#10998).
+_deleted = {}
+
+
+def reset_rules_reactions(ids):
+    """Before login, remember which old reactions to ignore. None means the
+       request could not be read, so leave reconciliation to the next start."""
+    global _deleted
+    _deleted = None if ids is None else {int(i): set() for i in ids}
+
+
+def _ignore_previous(guild_id, user_id):
+    return _deleted is None or (user_id in _deleted and guild_id not in _deleted[user_id])
+
 
 def read_carried():
     """Read the same record for Member and deletion. An object in place of
@@ -224,6 +240,8 @@ async def reacted(payload):
     who = getattr(payload, 'member', None) or (guild and guild.get_member(payload.user_id))
     if guild is None or who is None or getattr(who, 'bot', False):
         return
+    if _deleted is not None and who.id in _deleted:
+        _deleted[who.id].add(guild.id)
     _uncarry(guild.id, who.id)
     if await set_member(guild, who, True, 'Reacted to the rules in #rules'):
         log('gave Member to %s, who reacted to the rules' % who.id)
@@ -237,6 +255,8 @@ async def unreacted(payload):
     who = guild and guild.get_member(payload.user_id)
     if guild is None or who is None or getattr(who, 'bot', False):
         return
+    if _deleted is not None and who.id in _deleted:
+        _deleted[who.id].discard(guild.id)
     _uncarry(guild.id, who.id)
     # Staff and Playtesters too: only Member comes off (Patrick, 12 Nov).
     if await set_member(guild, who, False, 'Took their reaction to the rules off'):
@@ -298,7 +318,8 @@ async def _move_under(ch, guild, msg):
     was = carried(guild.id)
     if was is None:
         raise RuntimeError('%s could not be read' % CARRIED)
-    _carry(guild.id, was | await _reactors(msg))
+    reactors = was | await _reactors(msg)
+    _carry(guild.id, {i for i in reactors if not _ignore_previous(guild.id, i)})
     new = await ch.send(GATE_TEXT)
     await new.add_reaction(MARK)
     try:
@@ -330,7 +351,7 @@ async def match_members(guild, reactors):
         return 0, 0
     given = taken = 0
     for who in guild.members:
-        if getattr(who, 'bot', False):
+        if getattr(who, 'bot', False) or _ignore_previous(guild.id, who.id):
             continue
         if who.id in reactors:
             if await set_member(guild, who, True, 'Reacted to the rules in #rules'):
@@ -358,7 +379,7 @@ async def ensure_rules_gate(guild):
         if msg is None:
             msg = await ch.send(GATE_TEXT)
             log('the Member reaction message is posted in #%s' % ch.name)
-        elif await _under_the_words(ch, msg):
+        elif _deleted is not None and await _under_the_words(ch, msg):
             msg = await _move_under(ch, guild, msg)
         elif msg.content != GATE_TEXT:
             await msg.edit(content=GATE_TEXT)
@@ -368,6 +389,11 @@ async def ensure_rules_gate(guild):
                    for r in getattr(msg, 'reactions', None) or [])
         if not mine:
             await msg.add_reaction(MARK)
+        if _deleted is None:
+            # A new click still counts. Do not move or replay old reactions
+            # when we cannot tell whose to omit.
+            log('The deletion request could not be read, so Member was left as it is.')
+            return
         reactors = await _reactors(msg)
         kept = carried(guild.id)
         if kept is None:

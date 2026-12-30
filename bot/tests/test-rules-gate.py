@@ -52,6 +52,7 @@ import importlib.util
 import itertools
 import json
 import types
+from unittest.mock import patch
 
 os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
 for _k in ('RULES_CHANNEL', 'MEMBER_ROLE', 'STAFF_ROLES'):
@@ -470,6 +471,88 @@ for what, bad in (('an object', {str(gu.nobody.id): True}),
             G.carried(gu.id) is None and not PUSHED and not has(gu.nobody, gu)
             and [list(p.roles) for p in gu.members] == before and f.read() == data
             and any('left as it is' in x for x in SAID))
+
+# A carried list can still be readable when its replacement failed. The
+# real startup connects even then, and on_ready can run again (#10998).
+with tempfile.TemporaryDirectory() as data:
+    gd = server()
+    SERVERS[gd.id] = gd
+    gd.nobody.id = 111111111111111111
+    gd.reacted.id = 222222222222222222
+    old = Message(ME, G.GATE_TEXT, gd.rules)
+    gd.rules.messages.append(old)
+    bot.JOINS = os.path.join(data, 'joins.json')
+    bot.OPEN_TICKETS = os.path.join(data, 'open-tickets.json')
+    bot.DELETION_REQUESTS = os.path.join(data, 'deletion-requests.json')
+    bot.LEGACY_WELCOME_DELETIONS = os.path.join(data, 'legacy-welcome-deletions.json')
+    bot.CARRIED = os.path.join(data, 'rules-carried.json')
+    with open(bot.CARRIED, 'w') as f:
+        json.dump({str(gd.id): [str(gd.nobody.id), str(gd.reacted.id)]}, f)
+    with open(bot.DELETION_REQUESTS, 'w') as f:
+        json.dump({'people': [{'discordId': str(gd.nobody.id)}]}, f)
+    with patch.object(sys.modules['bot_deletion'], '_state_write', side_effect=OSError('write failed')):
+        result = bot.apply_deletion_requests()
+    yes('D a failed carried write leaves the request and the old file for retry',
+        'waits for the next start' in result and os.path.exists(bot.DELETION_REQUESTS)
+        and G.carried(gd.id) == {gd.nobody.id, gd.reacted.id})
+    del PUSHED[:]
+    run(G.ensure_rules_gate(gd))
+    run(G.ensure_rules_gate(gd))
+    yes('D a pending deletion cannot restore Member or acceptance on startup or reconnect',
+        not has(gd.nobody, gd) and not pushed_for(gd.nobody))
+    yes('D another person still gets Member from their own reaction exactly once',
+        has(gd.reacted, gd) and [p[5]['yes'] for p in pushed_for(gd.reacted)] == [True])
+
+    result = bot.apply_deletion_requests()
+    yes('D the next start clears only the requested reaction',
+        'carried reactions 1; done' in result and not os.path.exists(bot.DELETION_REQUESTS)
+        and G.carried(gd.id) == {gd.reacted.id})
+    # The previous message can still contain reactions from before deletion.
+    old.react(gd.nobody)
+    old.react(gd.hand)
+    gd.rules.messages.append(Message(ME, '# Rules', gd.rules))
+    del PUSHED[:]
+    run(G.ensure_rules_gate(gd))
+    gd.gate = gd.rules.messages[-1]
+    run(G.ensure_rules_gate(gd))
+    yes('D moving an old message does not bring back a deleted reaction',
+        gd.gate is not old and old not in gd.rules.messages
+        and G.carried(gd.id) == {gd.reacted.id, gd.hand.id}
+        and not has(gd.nobody, gd) and not pushed_for(gd.nobody))
+    gd.gate.react(gd.nobody)
+    run(G.on_raw_reaction_add(payload(gd, gd.nobody)))
+    run(G.ensure_rules_gate(gd))
+    yes('D a fresh reaction on the new message grants Member and records one yes',
+        has(gd.nobody, gd) and [p[5]['yes'] for p in pushed_for(gd.nobody)] == [True])
+    other = server()
+    other.nobody.id = gd.nobody.id
+    old_elsewhere = Message(ME, G.GATE_TEXT, other.rules)
+    old_elsewhere.react(other.nobody)
+    other.rules.messages.append(old_elsewhere)
+    del PUSHED[:]
+    run(G.ensure_rules_gate(other))
+    yes('D a fresh reaction applies only to that server',
+        not has(other.nobody, other) and not pushed_for(other.nobody))
+    gd.rules.messages.append(Message(ME, '# Rules again', gd.rules))
+    run(G.ensure_rules_gate(gd))
+    yes('D the next move keeps that new reaction', gd.nobody.id in G.carried(gd.id))
+
+    for what, broken in (('unreadable', '{"people":'), ('malformed', '{"people":[{}]}')):
+        with open(bot.DELETION_REQUESTS, 'w') as f:
+            f.write(broken)
+        bot.apply_deletion_requests()
+        gd.nobody.roles = []
+        del PUSHED[:]
+        run(G.ensure_rules_gate(gd))
+        yes('D a past reaction is not restored when the request is ' + what,
+            os.path.exists(bot.DELETION_REQUESTS) and not has(gd.nobody, gd) and not pushed_for(gd.nobody))
+    fresh = server()
+    SERVERS[fresh.id] = fresh
+    run(G.ensure_rules_gate(fresh))
+    fresh.gate = fresh.rules.messages[-1]
+    run(G.on_raw_reaction_add(payload(fresh, fresh.nobody)))
+    yes('D a malformed request does not prevent a new reaction on a new gate',
+        has(fresh.nobody, fresh) and [p[5]['yes'] for p in pushed_for(fresh.nobody)] == [True])
 
 print('')
 print('%d passed, %d failed' % (len(PASS), len(FAIL)))

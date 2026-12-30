@@ -10,7 +10,7 @@ import re
 from bot_base import DATA_DIR
 from bot_core import _state_write, log
 from bot_joins import _joins_read, _joins_write, queue_legacy_welcomes
-from bot_rules_gate import CARRIED, read_carried
+from bot_rules_gate import CARRIED, read_carried, reset_rules_reactions
 from bot_tickets import _open_tickets, _open_tickets_write
 
 
@@ -44,17 +44,22 @@ def apply_deletion_requests():
         line = 'deletion requests: ' + m
         log(line)
         return line
-    if not os.path.exists(DELETION_REQUESTS):
-        return None
     try:
         with open(DELETION_REQUESTS, encoding='utf-8-sig') as f:
             req = json.load(f)
         people = req.get('people') if isinstance(req, dict) else None
         ids = [str(p.get('discordId')) for p in people] if isinstance(people, list) and all(isinstance(p, dict) for p in people) else None
+    except FileNotFoundError:
+        reset_rules_reactions(())
+        return None
     except (OSError, ValueError) as e:
+        reset_rules_reactions(None)
         return said('the request could not be read (%s), so nothing was removed and it is left as it is' % type(e).__name__)
-    if not ids or not all(re.match(r'^\d{17,20}$', i) for i in ids):
+    if not ids or not all(re.fullmatch(r'[1-9][0-9]{16,19}', i) for i in ids):
+        reset_rules_reactions(None)
         return said('the request is not a list of deletion requests, so nothing was removed and it is left as it is')
+    # on_ready still runs if any of the reads or writes below fails.
+    reset_rules_reactions(ids)
     try:
         joins = _joins_read()
         tickets = _open_tickets()
