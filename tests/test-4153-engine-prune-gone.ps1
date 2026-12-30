@@ -41,32 +41,26 @@ Yes ("{0}.yml is gone from .github/workflows" -f $name) (-not (Test-Path -Litera
 # never started the prune. That line is history, not a pointer to the file.
 $history = "# $name.yml, which waits on this workflow's workflow_run, never ran"
 
-$skipDirs = @('.git', 'node_modules', 'engine', 'out', 'local')
+# The files git tracks, and not a walk of the checkout (#11163): a walk went
+# into temp, where harnesses running beside this one make and remove scratch,
+# and a file that went between the walk and the read stopped a Dev release.
+$tracked = @(& git -C $Repo ls-files)
+if ($LASTEXITCODE -ne 0) { throw "git ls-files in $Repo said $LASTEXITCODE, so the files to read are not known" }
 $text = @('.ps1', '.psm1', '.psd1', '.js', '.mjs', '.cjs', '.ts', '.cs', '.py', '.md', '.yml', '.yaml', '.json', '.txt', '.csv', '.html', '.css', '.toml', '.xml')
 $self = [IO.Path]::GetFullPath($MyInvocation.MyCommand.Path)
 $found = New-Object System.Collections.Generic.List[string]
 $read = 0
-$stack = New-Object System.Collections.Generic.Stack[string]
-$stack.Push($Repo)
-while ($stack.Count) {
-    $dir = $stack.Pop()
-    foreach ($d in [IO.Directory]::GetDirectories($dir)) {
-        if ($dir -eq $Repo -and $skipDirs -contains [IO.Path]::GetFileName($d)) { continue }
-        if ([IO.Path]::GetFileName($d) -eq 'node_modules') { continue }
-        $stack.Push($d)
-    }
-    foreach ($f in [IO.Directory]::GetFiles($dir)) {
-        if ($text -notcontains [IO.Path]::GetExtension($f).ToLowerInvariant()) { continue }
-        if ([IO.Path]::GetFullPath($f) -eq $self) { continue }
-        $read++
-        $rel = [IO.Path]::GetRelativePath($Repo, $f) -replace '\\', '/'
-        $n = 0
-        foreach ($line in [IO.File]::ReadLines($f)) {
-            $n++
-            if ($line.IndexOf($name, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
-            if ($rel -eq '.github/workflows/engine.yml' -and $line.Trim() -eq $history) { continue }
-            $found.Add(("{0}:{1}: {2}" -f $rel, $n, $line.Trim()))
-        }
+foreach ($rel in $tracked) {
+    if ($text -notcontains [IO.Path]::GetExtension($rel).ToLowerInvariant()) { continue }
+    $f = [IO.Path]::GetFullPath((Join-Path $Repo $rel))
+    if ($f -eq $self) { continue }
+    $read++
+    $n = 0
+    foreach ($line in [IO.File]::ReadLines($f)) {
+        $n++
+        if ($line.IndexOf($name, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
+        if ($rel -eq '.github/workflows/engine.yml' -and $line.Trim() -eq $history) { continue }
+        $found.Add(("{0}:{1}: {2}" -f $rel, $n, $line.Trim()))
     }
 }
 Yes ("it read the repository's text files ({0})" -f $read) ($read -gt 500)

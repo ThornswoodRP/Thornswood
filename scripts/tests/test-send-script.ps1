@@ -434,9 +434,12 @@ if ($oa -and $ob) {
 Yes 'the old copy, run the same way, collides: one run did not run its own script (so the check above can fail)' $collided
 
 # ---- 7. the scripts -----------------------------------------------------------------
-$skip = '(?i)[\\/](tests|engine|node_modules|\.git|local|out)[\\/]'
-$files = @(Get-ChildItem -LiteralPath $repo -Recurse -File -Filter *.ps1 -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName.Substring($repo.Length) -notmatch $skip })
+# The ones git tracks: a walk went into temp, where other harnesses make and
+# remove scratch (#11163).
+$tracked = @(& git -C $repo ls-files -- '*.ps1')
+if ($LASTEXITCODE -ne 0) { throw "git ls-files in $repo said $LASTEXITCODE, so the scripts to read are not known" }
+$files = @($tracked | Where-Object { ('/' + $_) -notmatch '(?i)/(tests|engine)/' } |
+    ForEach-Object { Get-Item -LiteralPath (Join-Path $repo $_) })
 Yes ('scripts found to read: ' + $files.Count) ($files.Count -gt 100)
 
 # A whole file name in the VPS temp folder written as one literal is a name

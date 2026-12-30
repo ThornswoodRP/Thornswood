@@ -23,6 +23,7 @@
 */
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 let pass = 0;
@@ -34,15 +35,12 @@ function yes(what, ok) {
 // A polling wait, as it would be written on a line someone runs.
 const POLL = /\bgh\s+run\s+watch\b|\bgh\s+pr\s+checks\b[^\n]*--watch\b/;
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'workflows', 'engine', 'dist', 'bin', 'obj', '.venv']);
+// The files git tracks: a walk went into temp, where other harnesses make and
+// remove scratch (#11163).
+const SKIP = /(^|\/)(workflows|engine|dist|bin|obj)\//;
 const READ = /\.(md|ps1|psm1|js|py|txt|cmd|bat|sh)$/i;
-function walk(dir, out) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) walk(path.join(dir, e.name), out); }
-    else if (READ.test(e.name)) out.push(path.join(dir, e.name));
-  }
-  return out;
-}
+const tracked = execFileSync('git', ['-C', ROOT, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  .split('\0').filter((f) => READ.test(f) && !SKIP.test(f));
 function polls(text) {
   return text.split(/\r?\n/).map((l, i) => ({ l, n: i + 1 })).filter((x) => POLL.test(x.l));
 }
@@ -54,11 +52,10 @@ yes('  and leaves a single gh pr checks and gh event listen alone',
   polls('gh pr checks 9\ngh event listen --resource https://github.com/o/r/pull/9 --event com.github.pull_request.check_suite.status.changed.v1').length === 0);
 
 // 2. Nothing in the tree tells anybody to poll.
-const self = path.join(ROOT, 'tests', 'test-7682-no-polling-waits.js');
 const found = [];
-for (const f of walk(ROOT, [])) {
-  if (f === self) continue;
-  for (const x of polls(fs.readFileSync(f, 'utf8'))) found.push(path.relative(ROOT, f).split(path.sep).join('/') + ':' + x.n + ': ' + x.l.trim());
+for (const f of tracked) {
+  if (f === 'tests/test-7682-no-polling-waits.js') continue;
+  for (const x of polls(fs.readFileSync(path.join(ROOT, f), 'utf8'))) found.push(f + ':' + x.n + ': ' + x.l.trim());
 }
 yes('no doc, guide or script tells anybody to wait with gh run watch or gh pr checks --watch (' + found.length + ')' +
   (found.length ? ': ' + found.slice(0, 5).join(' | ') : ''), found.length === 0);

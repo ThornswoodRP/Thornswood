@@ -158,9 +158,11 @@ if ($null -ne $fn) {
 # thrown error after a FAIL line prints the rest of it indented, so its
 # annotation carries why.
 $flush = '''FAIL  [^'']*'' \+ \(\w+ && \w+\.stack'
-$left = @(Get-ChildItem -LiteralPath $repo -Recurse -File -Filter '*.js' -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -notmatch '[\\/](node_modules|\.git)[\\/]' -and $_.FullName.Substring($repo.Length) -match '[\\/]tests[\\/]' -and (Select-String -LiteralPath $_.FullName -Pattern $flush -Quiet) } |
-    ForEach-Object { $_.FullName.Substring($repo.Length + 1) })
+# The ones git tracks: a walk went into temp, where other harnesses make and
+# remove scratch (#11163).
+$tracked = @(& git -C $repo ls-files -- '*.js')
+if ($LASTEXITCODE -ne 0) { throw "git ls-files in $repo said $LASTEXITCODE, so the harnesses to read are not known" }
+$left = @($tracked | Where-Object { ('/' + $_) -match '/tests/' -and (Select-String -LiteralPath (Join-Path $repo $_) -Pattern $flush -Quiet) })
 Yes ('    and no harness prints one flush left (' + ($left -join ', ') + ')') (-not $left.Count)
 
 # ---- 14. both runners use it (#5712) ---------------------------------------------------
