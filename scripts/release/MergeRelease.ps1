@@ -602,8 +602,8 @@ function Test-MainPackageReachable {
   it to this repository and name the build and its commit. Written and read
   through the registry's own HTTP API with the run's token (packages: write
   to push, read to pull), so no tool is installed. A version already there is
-  left as it is when it holds the same files and refused when it holds other
-  ones: a build's package is never replaced. Every file read back is held to
+  left as it is only for the same files and commit. A build's package is
+  never replaced. Every file read back is held to
   the layer's sha256 here, and to the build's signed record by the caller
   (Get-MainPackageProblem).
 
@@ -641,7 +641,12 @@ function Invoke-MainPackageHttp {
     $sent = ''
     if ($InFile) { $sent = ', sending ' + (Split-Path -Leaf $InFile) + ' (' + (Get-Item -LiteralPath $InFile).Length + ' bytes)' }
     elseif ($null -ne $Body) { $sent = ', sending ' + $Body.Length + ' bytes' }
-    throw ('{0} {1}{2}{3} got no answer after {4:0.0} s: {5}' -f $Method, $u.Host, $u.AbsolutePath, $sent, $clock.Elapsed.TotalSeconds, (Get-ExceptionChain $_.Exception))
+    $why = ('{0} {1}{2}{3} got no answer after {4:0.0} s: {5}' -f $Method, $u.Host, $u.AbsolutePath, $sent, $clock.Elapsed.TotalSeconds, (Get-ExceptionChain $_.Exception))
+    if ($_.Exception -is [Net.Http.HttpRequestException] -or $_.Exception -is [TimeoutException] -or
+        $_.Exception -is [Threading.Tasks.TaskCanceledException]) {
+      throw [Net.Http.HttpRequestException]::new($why, $_.Exception)
+    }
+    throw $why
   }
   $loc = ''
   if ($r.Headers -and $r.Headers['Location']) { $loc = [string]@($r.Headers['Location'])[0] }
@@ -677,7 +682,9 @@ function Get-MainPackageManifest {
   $r = & $Http 'GET' "$($Auth.Base)/manifests/$Tag" $h '' '' $null ''
   if ($r.Status -eq 404) { return $null }
   if ($r.Status -ne 200) { throw "the registry answered $($r.Status) for $($Auth.Name):$Tag" }
-  return ($r.Text | ConvertFrom-Json)
+  $manifest = $r.Text | ConvertFrom-Json
+  if ($null -eq $manifest) { throw "the registry returned an empty manifest for $($Auth.Name):$Tag" }
+  return $manifest
 }
 
 # name -> sha256 of every layer of a manifest, each a plain file name with a
@@ -698,6 +705,27 @@ function Get-MainPackageLayers {
   return $have
 }
 
+# The held package has to belong to this exact release, even when a PUT
+# reached the registry and its answer did not.
+function Assert-MainPackageCommit($Manifest, $Ref, $Commit, $Tag) {
+  $ann = $Manifest.PSObject.Properties['annotations']
+  $rev = $(if ($ann -and $ann.Value) { $ann.Value.PSObject.Properties['org.opencontainers.image.revision'] } else { $null })
+  if (-not $rev -or [string]$rev.Value -ne $Commit) { throw "$Ref names another commit than $Commit, the one that built $Tag" }
+}
+
+function Test-MainPackageStored($Auth, $Ref, $Commit, $Tag, $Want, $Http) {
+  $old = Get-MainPackageManifest -Auth $Auth -Tag $Tag -Http $Http
+  if ($null -eq $old) { return $false }
+  Assert-MainPackageCommit $old $Ref $Commit $Tag
+  $was = Get-MainPackageLayers -Manifest $old -Ref $Ref
+  $same = $was.Count -eq $Want.Count
+  foreach ($k in $Want.Keys) {
+    if (-not $was.Contains($k) -or $was[$k].Sha256 -ne $Want[$k].Sha256 -or $was[$k].Size -ne $Want[$k].Size) { $same = $false }
+  }
+  if (-not $same) { throw "$Ref holds other files already; a build's package is never replaced" }
+  return $true
+}
+
 # Keeps every file of $Folder as main's package of $Tag, built at $Commit.
 # Returns 'pushed' or 'already'; throws when the version holds other files.
 function Push-MainPackage {
@@ -714,32 +742,22 @@ function Push-MainPackage {
     if ($want.Contains($f.Name)) { throw "$Folder holds two files named $($f.Name)" }
     $want[$f.Name] = [pscustomobject]@{ Sha256 = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant(); Size = [long]$f.Length; Path = $f.FullName }
   }
-  $auth = Get-MainPackageAuth -Repo $Repo -Token $Token -Scope 'pull,push' -Registry $Registry -Scheme $Scheme -Http $Http
-  $old = Get-MainPackageManifest -Auth $auth -Tag $Tag -Http $Http
-  if ($null -ne $old) {
-    $was = Get-MainPackageLayers -Manifest $old -Ref $ref
-    $same = ($was.Count -eq $want.Count)
-    foreach ($k in $want.Keys) { if (-not $was.Contains($k) -or $was[$k].Sha256 -ne $want[$k].Sha256) { $same = $false } }
-    if ($same) { return 'already' }
-    throw "$ref holds other files already; a build's package is never replaced"
-  }
   $send = {
     param([string]$Sha, [string]$Path, [byte[]]$Bytes)
     $digest = "sha256:$Sha"
-    $have = & $Http 'HEAD' "$($auth.Base)/blobs/$digest" $auth.Headers '' '' $null ''
+    $have = & $request 'HEAD' "$($auth.Base)/blobs/$digest" $auth.Headers '' '' $null ''
     if ($have.Status -eq 200) { return }
-    $start = & $Http 'POST' "$($auth.Base)/blobs/uploads/" $auth.Headers '' '' $null ''
+    if ($have.Status -ne 404) { throw "the registry did not confirm whether it has $digest (HTTP $($have.Status))" }
+    $start = & $request 'POST' "$($auth.Base)/blobs/uploads/" $auth.Headers '' '' $null ''
     if ($start.Status -ne 202 -or -not $start.Location) { throw "the registry refused an upload of $digest (HTTP $($start.Status))" }
     $loc = $start.Location
     if ($loc -notmatch '^https?://') { $loc = "${Scheme}://$Registry$loc" }
     $sep = $(if ($loc.Contains('?')) { '&' } else { '?' })
-    $put = & $Http 'PUT' ($loc + $sep + 'digest=' + [uri]::EscapeDataString($digest)) $auth.Headers $Path '' $Bytes 'application/octet-stream'
+    $put = & $request 'PUT' ($loc + $sep + 'digest=' + [uri]::EscapeDataString($digest)) $auth.Headers $Path '' $Bytes 'application/octet-stream'
     if ($put.Status -ne 201) { throw "the registry did not take $digest (HTTP $($put.Status))" }
   }
-  & $send $script:OciEmpty '' ([Text.Encoding]::UTF8.GetBytes('{}'))
   $layers = @()
   foreach ($k in $want.Keys) {
-    & $send $want[$k].Sha256 $want[$k].Path $null
     $layers += [ordered]@{ mediaType = 'application/octet-stream'; digest = 'sha256:' + $want[$k].Sha256; size = $want[$k].Size
                            annotations = [ordered]@{ 'org.opencontainers.image.title' = $k } }
   }
@@ -757,9 +775,39 @@ function Push-MainPackage {
     }
   }
   $body = [Text.Encoding]::UTF8.GetBytes(($manifest | ConvertTo-Json -Depth 8 -Compress))
-  $put = & $Http 'PUT' "$($auth.Base)/manifests/$Tag" $auth.Headers '' '' $body 'application/vnd.oci.image.manifest.v1+json'
-  if ($put.Status -ne 201) { throw "the registry did not take the manifest of $ref (HTTP $($put.Status))" }
-  return 'pushed'
+  # #11193: GHCR returned 503 when opening a blob upload for 1.3.362.
+  # Only transient service and transport failures can restart a push. Begin
+  # with a new token, check the tag and each digest, and never reuse an
+  # upload URL. A PUT may have succeeded before its response was lost.
+  $transport = $Http
+  $request = {
+    $reply = & $transport @args
+    if ($reply.Status -in 408, 500, 502, 503, 504) {
+      throw [Net.Http.HttpRequestException]::new("the registry answered HTTP $($reply.Status) for $($args[0]) $(([uri]$args[1]).AbsolutePath)")
+    }
+    return $reply
+  }
+  for ($attempt = 1; $attempt -le 3; $attempt++) {
+    $publishing = $false
+    try {
+      $auth = Get-MainPackageAuth -Repo $Repo -Token $Token -Scope 'pull,push' -Registry $Registry -Scheme $Scheme -Http $request
+      if (Test-MainPackageStored $auth $ref $Commit $Tag $want $request) { return 'already' }
+      & $send $script:OciEmpty '' ([Text.Encoding]::UTF8.GetBytes('{}'))
+      foreach ($k in $want.Keys) { & $send $want[$k].Sha256 $want[$k].Path $null }
+      $publishing = $true
+      $put = & $request 'PUT' "$($auth.Base)/manifests/$Tag" $auth.Headers '' '' $body 'application/vnd.oci.image.manifest.v1+json'
+      if ($put.Status -ne 201) { throw "the registry did not take the manifest of $ref (HTTP $($put.Status))" }
+      return 'pushed'
+    } catch [Net.Http.HttpRequestException], [TimeoutException], [Threading.Tasks.TaskCanceledException] {
+      if ($attempt -eq 3) {
+        if ($publishing -and (Test-MainPackageStored $auth $ref $Commit $Tag $want $request)) { return 'already' }
+        throw
+      }
+      $delay = 2 * $attempt
+      Write-Warning "The registry did not confirm $ref on attempt $attempt of 3. Checking what it kept in $delay seconds."
+      Start-Sleep -Seconds $delay
+    }
+  }
 }
 
 # Main's package of $Tag, built at $Commit: with -Look, name -> sha256 of its
@@ -774,9 +822,7 @@ function Save-MainPackage {
   $auth = Get-MainPackageAuth -Repo $Repo -Token $Token -Scope 'pull' -Registry $Registry -Scheme $Scheme -Http $Http
   $m = Get-MainPackageManifest -Auth $auth -Tag $Tag -Http $Http
   if ($null -eq $m) { throw "there is no package ${ref}: main's packages are kept there since 8 Nov 2026 (before, as an artifact), so promote a newer build" }
-  $ann = $m.PSObject.Properties['annotations']
-  $rev = $(if ($ann -and $ann.Value) { $ann.Value.PSObject.Properties['org.opencontainers.image.revision'] } else { $null })
-  if (-not $rev -or [string]$rev.Value -ne $Commit) { throw "$ref names another commit than $Commit, the one that built $Tag" }
+  Assert-MainPackageCommit $m $ref $Commit $Tag
   $layers = Get-MainPackageLayers -Manifest $m -Ref $ref
   $map = @{}
   foreach ($k in $layers.Keys) { $map[$k] = $layers[$k].Sha256 }
