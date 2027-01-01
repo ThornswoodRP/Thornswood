@@ -424,7 +424,10 @@ function Get-ThornswoodTask {
 function Get-ThornswoodOwnerLaunchSource {
     return @'
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 
 static class ThornswoodOwner
@@ -486,6 +489,49 @@ static class ThornswoodOwner
         return sp < 0 ? "" : t.Substring(sp);
     }
 
+    // Points everything this process starts at the task's own folder,
+    // places\<SID> beside this program, instead of the profile every LOCAL
+    // SERVICE task shares (#4309). New-ThornswoodServicePlaces makes that
+    // folder. Returns why it may not be used, or null once the paths are set.
+    static string UseOwnPlaces(string sid)
+    {
+        try
+        {
+            StringBuilder me = new StringBuilder(32768);
+            GetModuleFileNameW(IntPtr.Zero, me, me.Capacity);
+            string own = Path.Combine(Path.Combine(Path.GetDirectoryName(me.ToString()), "places"), sid);
+            if (!Directory.Exists(own)) return "the task's own folder " + own + " is not there";
+            if ((File.GetAttributes(own) & FileAttributes.ReparsePoint) != 0) return own + " is a link, not a folder";
+            DirectorySecurity acl = new DirectorySecurity(own, AccessControlSections.Access);
+            if (!acl.AreAccessRulesProtected) return own + " takes rules from the folder above it";
+            foreach (FileSystemAccessRule r in acl.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                string who = r.IdentityReference.Value;
+                if (r.AccessControlType == AccessControlType.Allow && who != sid && who != "S-1-5-18" && who != "S-1-5-32-544")
+                    return own + " is open to " + who;
+            }
+            string temp = Path.Combine(own, "temp"), home = Path.Combine(own, "profile");
+            string roaming = Path.Combine(home, "AppData\\Roaming"), local = Path.Combine(home, "AppData\\Local");
+            Directory.CreateDirectory(temp);
+            Directory.CreateDirectory(roaming);
+            Directory.CreateDirectory(local);
+            string drive = Path.GetPathRoot(home).TrimEnd('\\');
+            Environment.SetEnvironmentVariable("TEMP", temp);
+            Environment.SetEnvironmentVariable("TMP", temp);
+            Environment.SetEnvironmentVariable("USERPROFILE", home);
+            Environment.SetEnvironmentVariable("HOMEDRIVE", drive);
+            Environment.SetEnvironmentVariable("HOMEPATH", home.Substring(drive.Length));
+            Environment.SetEnvironmentVariable("APPDATA", roaming);
+            Environment.SetEnvironmentVariable("LOCALAPPDATA", local);
+            // Modules only from the folders administrators alone may write.
+            Environment.SetEnvironmentVariable("PSModulePath",
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PowerShell\\Modules") + ";" +
+                Path.Combine(Environment.SystemDirectory, "WindowsPowerShell\\v1.0\\Modules"));
+            return null;
+        }
+        catch (Exception e) { return "the task's own folder could not be used (" + e.Message + ")"; }
+    }
+
     static int Main()
     {
         string rest = Rest(Marshal.PtrToStringUni(GetCommandLineW())).TrimStart();
@@ -513,6 +559,8 @@ static class ThornswoodOwner
         CloseHandle(token);
         LocalFree(want);
         if (!same) return Refuse("the owner did not read back as " + sid);
+        string notOwn = UseOwnPlaces(sid);
+        if (notOwn != null) return Refuse(notOwn);
 
         StartupInfo si = new StartupInfo();
         si.cb = Marshal.SizeOf(typeof(StartupInfo));
@@ -570,6 +618,21 @@ function Install-ThornswoodOwnerLaunch {
         }
     }
     return $exe
+}
+function New-ThornswoodServicePlaces {
+    param([string]$Launcher, [string]$Sid)
+    if (-not $Launcher -or -not $Sid) { throw 'it takes the launcher and the task''s SID' }
+    $places = Join-Path (Split-Path -Parent $Launcher) 'places'
+    $own = Join-Path $places $Sid
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($r in @(@('S-1-5-18', 'FullControl'), @('S-1-5-32-544', 'FullControl'), @($Sid, 'Modify'))) {
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier($r[0])), $r[1],
+            'ContainerInherit, ObjectInherit', 'None', 'Allow')))
+    }
+    [void][IO.Directory]::CreateDirectory($places)
+    if (Test-Path -LiteralPath $own) { Set-ThornswoodServiceAcl $own $acl }
+    else { [IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($own), $acl) }
 }
 function New-ThornswoodOwnedAction {
     param([string]$Launcher, [string]$Sid, [string]$Execute, [string]$Argument = '', [string]$WorkingDirectory = '')
@@ -675,6 +738,7 @@ function Set-ThornswoodTaskOwner {
     $said = @()
     foreach ($r in @($Roots | Where-Object { $_ })) { $said += @(Repair-ThornswoodServiceOwner -Root $r -Sid $Sid) }
     if (-not $Launcher) { $Launcher = Install-ThornswoodOwnerLaunch }
+    New-ThornswoodServicePlaces -Launcher $Launcher -Sid $Sid
     $t = Get-ThornswoodTask $TaskName
     if (-not $t) { throw ('there is no task called ' + $TaskName) }
     if (-not $Action) { $Action = @($t.Actions)[0] }

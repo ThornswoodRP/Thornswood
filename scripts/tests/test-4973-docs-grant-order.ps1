@@ -172,6 +172,7 @@ $standIns = @'
 $ErrorActionPreference = 'Continue'
 $script:log = @()
 function Install-ThornswoodOwnerLaunch { return $cmdExe }
+function New-ThornswoodServicePlaces { }
 function icacls { $script:log += ('icacls ' + ($args -join ' ')); & $icaclsExe @args }
 '@
 $nodeLine = '$node = (Get-Command node -EA SilentlyContinue).Source'

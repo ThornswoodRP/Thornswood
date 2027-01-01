@@ -2,6 +2,14 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference='Stop'
+# Before any command is looked up (#4309): PowerShell 7 adds a module folder in
+# the profile every LOCAL SERVICE task shares. Only PowerShell's own folder and
+# the machine's, which administrators alone may write, are left.
+$env:PSModulePath=(@(
+ [IO.Path]::Combine($PSHOME,'Modules'),
+ [IO.Path]::Combine($env:ProgramFiles,'PowerShell','Modules'),
+ [IO.Path]::Combine($env:SystemRoot,'System32','WindowsPowerShell','v1.0','Modules')
+) -join [IO.Path]::PathSeparator)
 $root=Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'PionHost.ps1')
 . (Join-Path $PSScriptRoot 'PionPolicy.ps1')

@@ -121,8 +121,8 @@ $ok = $true
 try { $null = [scriptblock]::Create($sent) } catch { $ok = $false }
 Yes 'the functions sent to the box parse' $ok
 # Six from #2578, nine more for who owns what a service makes (#4077), and
-# the task read by its key (#7849).
-Yes 'and carry all sixteen' (([regex]::Matches($sent, '(?m)^function ')).Count -eq 16)
+# the task read by its key (#7849), and each task's own folder (#4309).
+Yes 'and carry all seventeen' (([regex]::Matches($sent, '(?m)^function ')).Count -eq 17)
 
 # ---- never reach ---------------------------------------------------------------
 if ($OnWindows) {
