@@ -492,10 +492,40 @@ if (social && trade && commands) {
     yes('P6 Turn on beside your own sends /captions share on', press('Turn On', 'on') === '/captions share on');
     yes('P6 Turn off beside other people\'s sends /captions see off', press('Turn Off', 'off') === '/captions see off');
 
+    // #11048. An away party member must not light up with the voice feed.
+    const seen = Date.now();
+    P.setData({me: 101, party: [{p: 102, name: 'Kept', on: false, seen}],
+      friends: [{p: 102, name: 'Kept', on: false, seen}], together: 0, near: [], hidden: []});
+    yes('both lists show the time for an away friend without an invitation or talking mark',
+        (body.innerHTML.match(/Away[^<]*today/g) || []).length === 2 &&
+        !/data-speaking="102"|Ask to Party/.test(body.innerHTML));
+
     const words = html.replace(/<[^>]*>/g, ' ');
     yes('P5 the panel tells nobody to type the six', namesAny(words).length === 0);
     yes('P5 and never says player', !/\bplayers?\b/i.test(words + ' ' + panelSrc.replace(/\/\*[\s\S]*?\*\//g, '')));
   }
+}
+
+// The Esc pages get the same rows. A delayed marker update must not put
+// someone's health or position back beside an away name.
+{
+  const menu = require('../../tests/fixtures/esc-pages')();
+  const now = new Date(2026, 11, 15, 12).getTime();
+  menu.at(now);
+  const friend = {p: 102, name: 'Kept', on: false, seen: now - 86400000, muted: true};
+  const party = {me: 101, online: [], friends: [friend], party: [friend, {p: 103, name: 'Stranger', on: false}],
+    hidden: [friend], near: [], together: 0, bonus: 15, partyMost: 6};
+  const rows = {party, members: {102: {w: 'Solitude', h: 73}}};
+  const friends = menu.show('friends', rows);
+  yes('Esc friends shows the saved name and date with no Invite',
+      /Kept.*Away.*yesterday/.test(friends) && !menu.button('Invite'));
+  const members = menu.show('party', rows);
+  yes('Esc party shows a date only beside the friend and ignores stale health and location',
+      /Kept.*Away.*yesterday.*Stranger.*Away/.test(members) && !/Solitude|73/.test(members) &&
+      (members.match(/yesterday/g) || []).length === 1);
+  menu.show('online', rows);
+  yes('an away muted friend cannot light up the talking mark',
+      menu.press('Muted') && /Kept/.test(menu.text()) && !menu.all('[data-talk]').length);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
