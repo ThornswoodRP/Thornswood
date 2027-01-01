@@ -383,6 +383,45 @@ try {
     yes('  and one whose file the measured tree does not hold has no verdict', A.heldPlatforms(p, new Map(), was).platforms.linux === 0);
     const product = { commit: 'c'.repeat(40), harnesses: { 'game/tests/test-x.js': { linux: true } } };
     yes('  a harness in a product\'s tests folder is found by its own path', A.heldPlatforms(product, new Map([['game/tests/test-x.js', '100644 1']]), new Map([['game/tests/test-x.js', '100644 1']])).platforms.linux === 1);
+    // #11156: a harness's own case files, in a folder no other test code
+    // names, are held as its own file is. #11147 changed TurnPermissionCases.cs
+    // for a loss on Windows, and its harness ran on Linux only.
+    const texts = {
+      'launcher/tests/test-turn.ps1': ". (Join-Path $PSScriptRoot '../../tests/Launcher-Csc.ps1')\n$driver=Join-Path $PSScriptRoot 'turn/TurnCases.cs'\n",
+      'launcher/tests/test-other.ps1': "<#\n  Not launcher\\tests\\turn\\TurnCases.cs.\n#>\n# nor 'turn/TurnCases.cs'\n. (Join-Path $PSScriptRoot '../../tests/Launcher-Csc.ps1')\n$p = Join-Path 'window' 'W.csproj'\n",
+      'launcher/tests/test-window.ps1': "$p = Join-Path $PSScriptRoot (Join-Path 'window' 'W.csproj')\n",
+      'tests/test-made.js': "/*\n  Reads 'voice/A.cs' no more.\n*/\n// 'voice/A.cs'\nconst F = path.join(__dirname, 'fixtures', '2791');\n",
+      'tests/test-voice.js': "const VL = require('./voice');\nconst L = 'fixtures/loose.json';\n",
+      'tests/voice.js': "const own = path.join(__dirname, 'voice');\n",
+      'tests/Launcher-Csc.ps1': "$csc = 'x'\n",
+    };
+    const cp = { harnesses: {} };
+    for (const f of Object.keys(texts)) { if (/\/test-/.test(f)) { cp.harnesses[f.replace(/^tests\//, '')] = { linux: true, skips: [] }; } }
+    const caseTree = new Map(Object.keys(texts).concat('launcher/tests/turn/TurnCases.cs', 'launcher/tests/window/W.csproj', 'tests/fixtures/2791/deep/made.py', 'tests/fixtures/loose.json', 'tests/voice/A.cs', 'docs/turn/a.md').map(f => [f, '100644 1']));
+    const textOf = f => texts[f] || '';
+    const caseHeld = (change) => A.heldPlatforms(cp, caseTree, new Map([...caseTree, ...change]), textOf);
+    const turn = caseHeld([['launcher/tests/turn/TurnCases.cs', '100644 9']]);
+    yes('  a change to a case file only one harness names sends that one to Windows, and no other (#11156)', turn.changed.join(' ') === 'launcher/tests/test-turn.ps1' && turn.platforms.linux === 4);
+    yes('    and says which file: ' + turn.platforms.harnesses['launcher/tests/test-turn.ps1'].why, /its case file launcher\/tests\/turn\/TurnCases\.cs is not the one its Linux run was measured on/.test(turn.platforms.harnesses['launcher/tests/test-turn.ps1'].why));
+    yes('    so does one added there, and one removed', caseHeld([['launcher/tests/turn/More.cs', '100644 9']]).changed.length === 1 &&
+        A.heldPlatforms(cp, caseTree, new Map([...caseTree].filter(x => x[0] !== 'launcher/tests/turn/TurnCases.cs')), textOf).changed.join(' ') === 'launcher/tests/test-turn.ps1');
+    yes('    a folder named in parts, and one under it, count the same', caseHeld([['tests/fixtures/2791/deep/made.py', '100644 9']]).changed.join(' ') === 'test-made.js');
+    yes('  a change to tests/Launcher-Csc.ps1 sends none of the harnesses that share it', caseHeld([['tests/Launcher-Csc.ps1', '100644 9']]).changed.length === 0);
+    yes('  nor does one in a folder two harnesses name, or a helper does', caseHeld([['launcher/tests/window/W.csproj', '100644 9'], ['tests/voice/A.cs', '100644 9']]).changed.length === 0);
+    yes('  nor one two name the folder of, one nothing names, or one outside the tests folders', caseHeld([['tests/fixtures/loose.json', '100644 9'], ['tests/nobody/a.cs', '100644 9'], ['docs/turn/a.md', '100644 9']]).changed.length === 0);
+    // The same over this checkout: the real folder, and the real helper.
+    const real = 'launcher/tests/test-turn-permission-refresh.ps1', csc = [], here = new Map();
+    for (const d of ['tests', 'launcher/tests', 'game/tests', 'scripts/tests', 'site/tests', 'voice/tests']) {
+      for (const f of fs.readdirSync(path.join(REPO, d))) { if (/\.(ps1|js|py)$/.test(f)) { here.set(d + '/' + f, '100644 1'); } }
+    }
+    for (const f of here.keys()) { if (/\/test-.*\.ps1$/.test(f) && /Launcher-Csc\.ps1/.test(fs.readFileSync(path.join(REPO, f), 'utf8'))) { csc.push(f.replace(/^tests\//, '')); } }
+    const caseFile = real.replace(/test-([^/]+)\.ps1$/, '$1/TurnPermissionCases.cs');
+    here.set(caseFile, '100644 1');
+    const rp = { harnesses: {} };
+    for (const n of csc) { rp.harnesses[n] = { linux: true, skips: [] }; }
+    const realHeld = f => A.heldPlatforms(rp, here, new Map([...here, [f, '100644 9']])).changed;
+    yes('  here, TurnPermissionCases.cs sends its harness to Windows', realHeld(caseFile).join(' ') === real);
+    yes('  here, tests/Launcher-Csc.ps1 sends none of the ' + csc.length + ' that load it', csc.length > 50 && csc.indexOf(real) >= 0 && realHeld('tests/Launcher-Csc.ps1').length === 0);
     // #10734: a changed helper. The harnesses that can load it stay on Linux
     // and are held to the SKIP lines their verdict was measured with.
     yes('  a verdict keeps the SKIP lines it was measured with', JSON.stringify(h['test-c.ps1'].skips) === '["SKIP  no box here"]' && JSON.stringify(h['test-a.js'].skips) === '[]');

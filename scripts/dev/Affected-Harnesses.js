@@ -968,6 +968,39 @@ function platforms(windowsStarts, linuxStarts, commit) {
   return { format: 1, commit: commit || '', linux: all.filter(h => h.linux).length, windows: all.filter(h => !h.linux).length, harnesses: harnesses };
 }
 /*
+  WHOSE CASE FILES CHANGED (#11156): each harness that is the only test code
+  to name the folder of a changed file, with that file. The folder lies under
+  a tests folder (launcher/tests/voice-page, tests/fixtures/8986), so a
+  helper beside the harnesses, such as tests/Launcher-Csc.ps1, is in none. A
+  file deeper than the folder that is named belongs to that folder. One that
+  two harnesses name, or a helper does, is shared and is nobody's own.
+
+  The code says it and not the map: the map cannot clear every harness, and
+  a check that reads the whole tree is in it as a reader of every folder.
+  Naming is the folder's name as a part of a quoted path, on a line that is
+  no comment.
+*/
+function caseOwners(base, head, textOf) {
+  const out = new Map(), folder = /^(?:[^/]+\/)?tests\/(.+)\/[^/]+$/;
+  const cases = changesBetween(base, head).map(c => c.path).filter(p => folder.test(p));
+  if (!cases.length) { return out; }
+  const code = [...head.keys()].filter(p => CODE.test(p) && /^([^/]+\/)?tests\//.test(p)).map(p => {
+    const text = textOf(p);
+    return [p, /\.(c|m)?js$/i.test(p) ? text.replace(/^[ \t]*\/\*[\s\S]*?\*\/|^[ \t]*\/\/.*$/gm, '') : text.replace(/<#[\s\S]*?#>|^[ \t]*#.*$/gm, '')];
+  });
+  for (const file of cases) {
+    const root = file.slice(0, file.length - folder.exec(file)[1].length - path.posix.basename(file).length - 1);
+    for (let dir = path.posix.dirname(file); dir.length > root.length; dir = path.posix.dirname(dir)) {
+      const name = new RegExp('[\'"/\\\\]' + path.posix.basename(dir).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"/\\\\]', 'i');
+      const by = code.filter(c => !c[0].startsWith(dir + '/') && name.test(c[1])).map(c => c[0]);
+      if (!by.length) { continue; }
+      if (by.length === 1 && /^test-/.test(path.posix.basename(by[0])) && !out.has(by[0])) { out.set(by[0], file); }
+      break;
+    }
+  }
+  return out;
+}
+/*
   A VERDICT IS ABOUT ONE FILE (#10718). It says what the harness's own file
   did on Linux the night it was measured. A change to that file can add a
   check only Windows can run, which says SKIP on a Linux share, and the
@@ -979,18 +1012,24 @@ function platforms(windowsStarts, linuxStarts, commit) {
   hold the verdicts to that, so one that is kept is always about the file in
   its map's own tree.
 
-  Only the harness's own file counts here, not the code it loads: a changed
-  helper is held another way (measuredSkips below).
+  Its own case files count as its own file (#11156): #11147 changed only
+  launcher/tests/turn-permission-refresh/TurnPermissionCases.cs, for a loss
+  on Windows, and the harness that compiles it ran on Linux alone and passed.
+  Which files are its own, caseOwners says. Other code it loads does not
+  count here: a changed helper is held another way (measuredSkips below).
 
-  base: the tree of the file's commit; head: the tree to hold it to.
+  base: the tree of the file's commit; head: the tree to hold it to, which
+  is the checkout's; textOf: a file of it as text, for a harness to stand in.
 */
-function heldPlatforms(plat, base, head) {
+function heldPlatforms(plat, base, head, textOf) {
   const harnesses = {}, changed = [];
+  const cases = caseOwners(base, head, textOf || (f => { try { return fs.readFileSync(path.join(REPO, f), 'utf8'); } catch (e) { if (e.code === 'ENOENT') { return ''; } throw e; } }));
   for (const [name, h] of Object.entries(plat.harnesses)) {
     const file = name.indexOf('/') >= 0 ? name : 'tests/' + name;
     const was = base.get(file);
-    if (!h.linux || (was !== undefined && was === head.get(file))) { harnesses[name] = h; continue; }
-    harnesses[name] = { linux: false, why: 'its file is not the one its Linux run was measured on' };
+    const same = was !== undefined && was === head.get(file);
+    if (!h.linux || (same && !cases.has(file))) { harnesses[name] = h; continue; }
+    harnesses[name] = { linux: false, why: (same ? 'its case file ' + cases.get(file) : 'its file') + ' is not the one its Linux run was measured on' };
     changed.push(name);
   }
   const all = Object.values(harnesses);
