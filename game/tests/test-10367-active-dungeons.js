@@ -41,6 +41,7 @@
       node game\tests\test-10367-active-dungeons.js
 */
 const standIn = require('../../tests/stand-in-server.js');
+const backRooms = require('../../tests/dungeon-back-rooms.js');
 const table = require('../data/dungeon-tiers.json');
 const t = standIn.checks();
 const yes = t.yes;
@@ -69,6 +70,7 @@ GATED.forEach(function (c) {
 const BOB = w.person(0xff001600, { profileId: 1100, name: 'Bob', cell: OUTSIDE, pos: [5040, 5000, 0], inventory: { entries: [] } });
 const ADA = w.person(0xff001601, { profileId: 1101, name: 'Ada', cell: OUTSIDE, pos: [5040, 5200, 0], inventory: { entries: [] } });
 
+backRooms.stand(w);
 yes('0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
 w.arrive(BOB); w.arrive(ADA);

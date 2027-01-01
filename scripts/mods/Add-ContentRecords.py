@@ -3240,9 +3240,10 @@ def read_before_their_base(tree, own_index):
 def misplaced(tree, rooms, due):
     """What the plugin's placements get wrong against due, each form id there
     must be: (the record, its cell). The rooms are the dungeon tiers' own,
-    whose placements are held record by record. A line for each placement
-    that is missing, is one too many, or is not its record in its cell."""
-    there = {r.fid: (r, cell) for r, _, cell in placements_in(tree) if cell not in rooms}
+    whose placements are held record by record, but for one due there (a
+    station in a room). A line for each placement that is missing, is one too
+    many, or is not its record in its cell."""
+    there = {r.fid: (r, cell) for r, _, cell in placements_in(tree) if cell not in rooms or r.fid in due}
     lines = []
     for f in sorted(set(there) | set(due)):
         if f not in due:
@@ -4143,14 +4144,11 @@ def main():
     if tier_navi:
         tier_records.append(Rec(b'NAVI', tier_navi[1], tier_navi[0], FORM_TAIL, tier_navi[2]))
     # A room of a place as Skyrim has it that its lowest tier writes over
-    # (dungeon_copies.originals) is written whole by put_tier_copies, so no
-    # station may stand in one too.
-    shared = {c for (c, _, _), _ in tier_cells if (c >> 24) < own_index} & set(want_cell.values())
-    if shared:
-        print('')
-        print('STOP. a station stands in 0x%07X, a dungeon room its lowest tier writes over. Nothing was written.'
-              % min(shared))
-        return 1
+    # (dungeon_copies.originals) is written whole by put_tier_copies. A station
+    # that stands in one (Druadach Redoubt's altar, #10508) goes in among its
+    # things, and the room is not copied in a second time for it.
+    for c in {c for (c, _, _), _ in tier_cells if (c >> 24) < own_index} & set(want_cell.values()):
+        del copies[(b'CELL', c)]
     clash = {r.fid for r in tier_records} & ({r.fid for r in records} | ferry_cell_ids | set(want))
     if clash:
         print('')
@@ -4246,9 +4244,9 @@ def main():
         obj = cell.fid & 0xffffff
         ctx = ((2, struct.pack('<i', obj % 10)), (3, struct.pack('<i', (obj // 10) % 10)), False)
         put_cell(tree, cell, ctx, None, GROUP_STAMP)
+    put_tier_copies(tree, tier_cells, tier_navi, GROUP_STAMP)
     for f in sorted(want):
         put_placement(tree, want[f], want_cell[f], GROUP_STAMP)
-    put_tier_copies(tree, tier_cells, tier_navi, GROUP_STAMP)
     for (tag, fid), (flags, data, src, ctx) in sorted(outside_cells.items(), key=lambda x: (x[0][0] != b'WRLD', x[0][1])):
         rec = Rec(tag, flags, fid, FORM_TAIL, data)
         if tag == b'WRLD':

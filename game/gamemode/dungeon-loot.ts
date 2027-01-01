@@ -388,6 +388,14 @@
     2026); the end pile took that over.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
+  /*
+    ONE TIER FOR A WHOLE PLACE (#10508). A place that is not on the tier
+    table has the tier this list gives each of its rooms. The back rooms of
+    five places had no row: Benkongerike, Bloodskal Barrow, Forsaken Cave,
+    Shimmermist Cave and Japhet's Folly. In all but Bloodskal Barrow the end
+    chest stands there, and it paid nothing. Every room of a place has its
+    row.
+  */
   var CELLS = {
     '10a8b:dawnguard.esm': 2,
     '1382e:skyrim.esm': 1,
@@ -472,6 +480,7 @@
     '16ea1:skyrim.esm': 1,
     '184f0:dragonborn.esm': 3,
     '19cd7:dragonborn.esm': 4,
+    '1a7a8:dragonborn.esm': 1,
     '1ab5f:skyrim.esm': 1,
     '1ab60:skyrim.esm': 1,
     '1aec3:skyrim.esm': 1,
@@ -479,10 +488,13 @@
     '1be37:dragonborn.esm': 3,
     '1c080:dragonborn.esm': 2,
     '1db9:dawnguard.esm': 1,
+    '1e8cc:dragonborn.esm': 4,
     '1ede2:dragonborn.esm': 3,
+    '1fc66:skyrim.esm': 2,
     '21594:skyrim.esm': 1,
     '216bb:skyrim.esm': 1,
     '22f53:skyrim.esm': 3,
+    '24cad:dragonborn.esm': 4,
     '25e24:skyrim.esm': 1,
     '26e93:dragonborn.esm': 1,
     '27d1c:skyrim.esm': 3,
@@ -495,6 +507,7 @@
     '2d524:skyrim.esm': 1,
     '2d525:skyrim.esm': 1,
     '2f83e:skyrim.esm': 3,
+    '2fd85:skyrim.esm': 1,
     '3109d:dragonborn.esm': 3,
     '336fb:skyrim.esm': 3,
     '3377b:dragonborn.esm': 1,
@@ -515,6 +528,7 @@
     '3c7f5:dragonborn.esm': 4,
     '3e908:skyrim.esm': 2,
     '3ff10:skyrim.esm': 1,
+    '414dd:skyrim.esm': 1,
     '41777:skyrim.esm': 1,
     '4346:dawnguard.esm': 2,
     '4401b:skyrim.esm': 2,

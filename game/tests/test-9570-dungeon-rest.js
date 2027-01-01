@@ -54,6 +54,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const standIn = require('../../tests/stand-in-server.js');
+const backRooms = require('../../tests/dungeon-back-rooms.js');
 const t = standIn.checks();
 const yes = t.yes;
 
@@ -76,12 +77,13 @@ function cont(desc, edid) {
 const CHEST = cont('20671:Skyrim.esm', 'TreasDraugrChest');
 const BOSS = cont('3ac15:Skyrim.esm', 'TreasDraugrBossChest');
 
-const ROOM = '142ef:Dragonborn.esm';      // tier 4, twenty draugr kept
+const ROOM = '142ef:Dragonborn.esm';      // Vahlok's Tomb, tiers 1 and 2
 const DOOR = '173b0:Dragonborn.esm';      // a door into it from outside, by the door table
 const OUTSIDE = '3c:Skyrim.esm';
 const C1 = w.ref(w.idOf('3a100:Skyrim.esm'), { base: CHEST, cell: ROOM, pos: [0, 0, 0] });
 const END = w.ref(w.idOf('3a101:Skyrim.esm'), { base: BOSS, cell: ROOM, pos: [0, 60, 0] });
 const DOOR_REF = w.ref(w.idOf(DOOR), { base: '31897:Skyrim.esm', cell: OUTSIDE, pos: [5000, 5000, 0] });
+backRooms.stand(w);
 
 // The two pedestals whose gates a claw opens (dragon-claws.ts): their rooms are put back here too.
 for (const [desc, cell] of [['18328:Skyrim.esm', '1529d:Skyrim.esm'], ['93cde:Skyrim.esm', '22f52:Skyrim.esm']]) {
@@ -133,6 +135,10 @@ const S = R() && R().SETTINGS;
 yes('A1 the rest block loaded with the staff settings: 60, 30 and 5 minutes',
     !!S && S.activeMs === 60 * MIN && S.restMs === 30 * MIN && S.leftMs === 5 * MIN);
 yes('A2 the room is a place of its own here, named by its room', !!R().placeFor(ROOM) && R().placeFor(ROOM).key === ROOM.toLowerCase());
+Object.keys(backRooms.ROOMS).forEach(function (name) {
+  const front = R().placeFor(backRooms.ROOMS[name][0]);
+  yes('A2 ' + name + ' and its back room open and rest as one', !!front && front === R().placeFor(backRooms.ROOMS[name][1]));
+});
 yes('A3 it starts active, with no more than its 60 minutes on the clock (' + JSON.stringify(state()) + ')',
     state().active === true && state().left > 0 && state().left <= 60 * MIN);
 yes('A4 the catalogue keeps enemies there (' + enemies.length + ')', enemies.length >= 10);
@@ -326,7 +332,7 @@ yes('S1 the page has twenty of the places found, and how many there are (' + (pa
 const nameless = all.filter(function (x) { return !x.name; });
 yes('S2 every place has a tier and a name (' + all.length + ' places, without a name: ' + (nameless.map(function (x) { return x.key; }).join(', ') || 'none') + ')',
     all.length > 100 && all.every(function (x) { return x.tiers.length > 0; }) && nameless.length === 0);
-yes('S3 this one is open with one person inside', !!mine() && mine().active === true && mine().inside === 1 && mine().tiers.join() === '4');
+yes('S3 this one is open with one person inside', !!mine() && mine().active === true && mine().inside === 1 && mine().tiers.join() === '1,2');
 ask(ADA, '/staffworld dungeons query ' + wire(['', 20]));
 yes('S4 the next page starts at 21', page().offset === 20);
 w.box().__thornswoodDungeonEntry.refused = function () { return [{ at: w.now(), pid: 1102, who: 'Bob', place: 'Kilkreath Ruins', tier: 4, why: 'Too few.', times: 1 }]; };

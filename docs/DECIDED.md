@@ -425,6 +425,12 @@ link, and the old line goes.
 - **A few tier 3 dungeons are for one person, short and led by a quest.** 6 Dec
   2026, [#8100](https://github.com/ThornswoodRP/Thornswood/issues/8100),
   [#8108](https://github.com/ThornswoodRP/Thornswood/issues/8108).
+- **The dungeons of the Reach, the Rift, Haafingar, Eastmarch, Winterhold and
+  Solstheim offer the tiers of our own list, 61 places, until the designer's
+  lists for them come.** With them the layout stands at 100 dungeons with tiers
+  1 and 2, 50 of those with tier 3 too, and 51 hard ones. A place on a list of
+  the designer's then takes the row of ours. 27 Dec 2026,
+  [#10508](https://github.com/ThornswoodRP/Thornswood/issues/10508).
 - **A character gets three tier 1 runs in a dungeon.** It counts for the
   character, not the person. After that its chests pay that character nothing
   at tier 1. 6 and 13 Dec 2026,
