@@ -649,6 +649,35 @@ $lj = Get-Content -Raw -LiteralPath (P $recDir 'layout.json') | ConvertFrom-Json
 Yes 'layout.json says the revision, and each mod''s file id, md5 and installer' ($lj.collection.revision -eq 5 -and $lj.collection.slug -eq '7essxf' -and $lj.files -eq 13 -and (@($lj.mods | ForEach-Object { [string]$_.fileId + ':' + $_.installer }) -join ' ') -eq '900001:basic 900002:list 900003:fomod 900004:script-extender 900005:basic 900006:basic 900007:fomod' -and @($lj.mods | Where-Object { $_.fileId -eq 900003 })[0].md5 -eq (Md5 $arc.gamma))
 Yes 'and files.txt carries the file id each file came from' (@($lines | Where-Object { $_.EndsWith("`tData\textures\shared.dds") -and $_.Split("`t")[2] -eq '900003' }).Count -eq 1)
 Yes 'the scratch folder is gone after' (-not (Test-Path -LiteralPath (P $T 'scratch\revision-layout-7essxf-5')))
+
+# 7-Zip preserves a Windows hidden attribute. Off Windows a leading dot
+# serves the same purpose. The installer already chose this file, so the
+# record must contain its bytes even when the shell hides its name.
+$hiddenSrc = P $T 'src\hidden'
+$member = if ($win) { 'sample.dds' } else { '.sample.dds' }
+$texture = P $hiddenSrc ('Data\textures\' + $member)
+Put $texture 'hidden sample'
+if ($win) { [IO.File]::SetAttributes($texture, [IO.FileAttributes]::Hidden) }
+$arc['hidden'] = P $T 'archives\Hidden.7z'
+Push-Location $hiddenSrc
+try { & $sz a -t7z -y $arc.hidden 'Data' | Out-Null } finally { Pop-Location }
+$ids['hidden'] = 900099
+$serve['900099'] = @{ path = $arc.hidden; name = 'Hidden.7z' }
+Control @{ serve = $serve }
+$colHidden = P $T 'col-hidden'
+$hiddenRec = P $T 'record-hidden'
+$hiddenCollection = Collection @($alphaE, (Entry 'hidden' 'Hidden' @{})) @()
+$hiddenCollection.plugins = @(@{ name = 'Alpha.esp'; enabled = $true })
+$hiddenCollection.pluginRules.plugins = @()
+Write-Col $colHidden $hiddenCollection
+$r = Run @('-CollectionArchive', $colHidden, '-Revision', '5', '-Cache', (P $T 'cache-hidden'), '-Record', $hiddenRec)
+$expectedHidden = (ShaText 'hidden sample') + "`t13`t900099`tData\textures\" + $member
+YesR 'the layout records the size, sha256 and source of a hidden archive member' ($r.Code -eq 0 -and [IO.File]::ReadAllLines((P $hiddenRec 'files.txt')) -contains $expectedHidden) $r
+if ($win) {
+    $r = Run @('-CollectionArchive', $colHidden, '-Revision', '5', '-Cache', (P $T 'cache-hidden'), '-Game', (P $T 'game-hidden'), '-WhatIf')
+    YesR 'a preview also hashes the hidden file without a saved record' ($r.Code -eq 0 -and -not (Test-Path -LiteralPath (P $T 'game-hidden'))) $r
+}
+
 if (-not $win) {
     $colMu = P $T 'col-mu'
     Write-Col $colMu (Collection @($muE) @())
@@ -875,6 +904,7 @@ Yes 'xxHash64 names "abc" as Wabbajack does (mQl3rfUsvEQ=)' ([Thornswood.XxHash6
 $moSrc = P $T 'src\mo2'
 Put (P $moSrc 'ModOrganizer.exe') 'organizer'
 Put (P $moSrc 'plugins\installer_fomod.dll') 'fomod plugin'
+if ($win) { [IO.File]::SetAttributes((P $moSrc 'plugins\installer_fomod.dll'), [IO.FileAttributes]::Hidden) }
 $moName = 'Mod.Organizer-9.9.9.7z'
 New-Item -ItemType Directory -Force -Path (P $cache 'mo2') | Out-Null
 $moFile = P $cache ('mo2\' + $moName)

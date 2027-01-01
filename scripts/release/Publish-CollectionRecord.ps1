@@ -60,9 +60,9 @@
   records' n + offset, and the layout is named for it
   (Install-NexusRevision.ps1 -RecordSlug -RecordRevision).
 
-  WHAT THE LOG SHOWS. The steps, the change, and a STOP line from any script
-  that stopped. The scripts' own output is not printed, as Nexus-Run.ps1
-  keeps it out of the public log (#2841).
+  WHAT THE LOG SHOWS. The steps, the change and a revision refusal. A failed
+  layout reports its phase and script line when known. For an exception
+  it includes the type and error number. The installer's output stays private.
 
   -RefreshTag repairs the selected mod identities when the published files
   already match the record. The draft must change only those tags and their
@@ -85,6 +85,7 @@
   stopped. THORNSWOOD_NEXUS_API_KEY comes from the job (the desk environment's
   NEXUS_API_KEY), or THORNSWOOD_NEXUS_STANDIN points at the harness's stand-in.
 #>
+#Requires -Version 7
 [CmdletBinding()]
 param(
     [string]$Out = '',
@@ -133,8 +134,8 @@ $shell = (Get-Process -Id $PID).Path
 
 # One of the Nexus scripts of this checkout in a pwsh of its own, given its
 # parameters as a hashtable, never through a command line. What it prints
-# goes to a file of the run's own and is not shown, except its STOP message,
-# whole, made fit for a public log (Select-NexusStopText in Nexus.ps1).
+# goes to a private file. Forward the sanitized revision refusal, or the
+# layout diagnosis and any mod rules required to finish the layout.
 # Returns its exit code.
 $script:Step = 0
 function Invoke-RecordStep([string]$Name, $Params) {
@@ -142,7 +143,27 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $log = Join-Path $Work ('step-' + $script:Step + '-' + $Name + '.txt')
     $b64 = [Convert]::ToBase64String($utf8.GetBytes(($Params | ConvertTo-Json -Depth 6 -Compress)))
     $path = (Join-Path $Here ($Name + '.ps1')).Replace("'", "''")
-    $cmd = "`$p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$b64')) | ConvertFrom-Json -AsHashtable; & '$path' @p; exit `$LASTEXITCODE"
+    $run = {
+        param($scriptPath, $arguments64)
+        $p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($arguments64)) | ConvertFrom-Json -AsHashtable
+        # The installer can read this variable in its caller's scope.
+        # Keep it out of the environment inherited by archive tools.
+        $ThornswoodLayoutStep = $env:THORNSWOOD_LAYOUT_STEP
+        $env:THORNSWOOD_LAYOUT_STEP = $null
+        try { & $scriptPath @p; exit $LASTEXITCODE }
+        catch {
+            # Preserve the original error in the private log. The parent reads
+            # only the line, type and error number, never the path or message.
+            if ([IO.Path]::GetFileName($scriptPath) -ne 'Install-NexusRevision.ps1') { throw }
+            $cause = $_.Exception.GetBaseException()
+            $line = if ($_.InvocationInfo.ScriptName -eq $scriptPath) { $_.InvocationInfo.ScriptLineNumber }
+                    elseif ($_.ScriptStackTrace -match ([regex]::Escape($scriptPath) + ': line (\d+)')) { [int]$Matches[1] }
+                    else { 0 }
+            [Console]::Error.WriteLine(('{0} {1} {2} 0x{3:X8}' -f $ThornswoodLayoutStep, $line, $cause.GetType().Name, $cause.HResult))
+            throw
+        }
+    }
+    $cmd = "& { $run } '$path' '$b64'"
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $shell
     foreach ($a in @('-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd)))) { $psi.ArgumentList.Add($a) }
@@ -150,13 +171,46 @@ function Invoke-RecordStep([string]$Name, $Params) {
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
     $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $psi.EnvironmentVariables['NO_COLOR'] = '1'
+    if ($Name -eq 'Install-NexusRevision') {
+        # Distinguish a diagnostic for this step from text printed by a tool or archive.
+        $marker = [Guid]::NewGuid().ToString('N')
+        $psi.EnvironmentVariables['THORNSWOOD_LAYOUT_STEP'] = $marker
+    }
     $proc = [Diagnostics.Process]::Start($psi)
     $proc.StandardInput.Close()
     $so = $proc.StandardOutput.ReadToEndAsync()
     $se = $proc.StandardError.ReadToEndAsync()
     $proc.WaitForExit()
     [IO.File]::WriteAllText($log, $so.Result + "`n" + $se.Result, $utf8)
-    foreach ($text in @($so.Result, $se.Result)) {
+    $public = @($so.Result, $se.Result)
+    if ($Name -eq 'Install-NexusRevision') {
+        $public = @()
+        if ($proc.ExitCode -ne 0) {
+            # These are Head captions from the installer. Die also prints the
+            # paths and messages it was given, so do not forward its STOP text.
+            $phase = 'Reading the collection'
+            $known = @('The archives', 'Installing, as Vortex would', 'Deploying, as Vortex would',
+                       'The scripts', 'The modlist', 'The scripts the modlist places')
+            foreach ($l in ($so.Result -split "`r?`n")) {
+                if ($known -ccontains $l) { $phase = $l }
+            }
+            $detail = ''
+            if ($se.Result -cmatch ('(?m)^' + $marker + ' ([0-9]{1,8})(?: ([A-Za-z0-9]{0,80}Exception) (0x[A-F0-9]{8}))?\r?$')) {
+                if ($Matches[1] -ne '0') { $detail += ', line ' + $Matches[1] }
+                if ($Matches[2]) { $detail += ', ' + $Matches[2] + ' (' + $Matches[3] + ')' }
+            }
+            Say ('  ' + $Name + ': STOP. ' + $phase + $detail) 'Red'
+            # Only Die's mod-rule list is public, including the relative
+            # files and the instruction for setting deployAfter. The rest
+            # of either stream can contain a key, a URL or a local path.
+            $prefix = $marker + ' rule '
+            $rules = foreach ($line in ($se.Result -split "`r?`n")) {
+                if ($line.StartsWith($prefix, [StringComparison]::Ordinal)) { $line.Substring($prefix.Length) }
+            }
+            $public = @($rules -join "`n")
+        }
+    }
+    foreach ($text in $public) {
         $stop = @(Select-NexusStopText $text)
         if ($stop.Count) { Say ('  ' + $Name + ': ' + $stop[0].Trim()) 'Red'; foreach ($l in @($stop | Select-Object -Skip 1)) { Say ('    ' + $l) 'Red' } }
     }
