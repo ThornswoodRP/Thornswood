@@ -229,7 +229,7 @@ function boot() {
   };
   box.globalThis = box;
   inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
-  return { W: box.__thornswoodProperty, refs: refs, online: online, logged: logged };
+  return { W: box.__thornswoodProperty, mp: mp, refs: refs, online: online, logged: logged };
 }
 
 let S = boot();
@@ -326,7 +326,9 @@ word(GUARD_W, '/lock', [hex(CELL)]);
 
 // A pick opens it for everybody (the engine's), and /stuck sees that.
 doors[idOf(CELL)].isLocked = false;
-yes('L9 a cell picked open frees /stuck again', W.lockedJailHere(PRISONER.a, PRISONER.pid) === null && W.cellLocked(CELL) === false);
+reportPick(CELL);
+yes('L9 a cell picked open frees /stuck and clears its record, even without a grate',
+    W.lockedJailHere(PRISONER.a, PRISONER.pid) === null && !W.cellLocked(CELL) && savedOpen(CELL));
 open(GUARD_W, CELL);
 word(GUARD_W, '/lock', [hex(CELL)]);
 
@@ -405,13 +407,38 @@ yes('G3 both are Apprentice locks, set before they were locked (#10364)', [GATE,
 yes('G4 the Office lists the cell once, by its gate, with who is in it, somebody at the grate too',
     row(GATE).locked && row(GATE).in.join() === PRISONER.name && !row(GRATE));
 yes('G5 /stuck stays put in it', W.lockedJailHere(PRISONER.a, PRISONER.pid) === JAIL_NAME.whiterun);
-doors[idOf(GRATE)].isLocked = false;   // picked, from inside
-yes('G6 the grate picked open, the cell is not locked any more', !row(GATE).locked && lockedHere(GATE) &&
+// OpenLock turns the picked lock before it reports success (#11279).
+function reportPick(d) {
+  inDir(function () { S.mp.onLockOpened(idOf(d), PRISONER.a, 'lockpick'); });
+}
+function savedOpen(d) {
+  const record = JSON.parse(fs.readFileSync(path.join(dir, 'private', 'law.json'), 'utf8'));
+  return record.cells[d] === false && !record.cellBy[d] && !record.cellIn[d];
+}
+doors[idOf(GRATE)].isLocked = false;
+reportPick(GRATE);
+yes('G6 picking the grate frees both ways out and clears the guard and prisoner', both(false) &&
+    savedOpen(GATE) && !row(GATE).locked && row(GATE).in.length === 0 && !row(GATE).by &&
     W.lockedJailHere(PRISONER.a, PRISONER.pid) === null);
+yes('the guard still at the gate can lock it again without looking away', lineOf(GUARD_W).x === 'lock');
 open(GUARD_W, GRATE);
 yes('G7 at the open grate the lock key says Lock', lineOf(GUARD_W).x === 'lock' && lineOf(GUARD_W).n === 'the cell');
 word(GUARD_W, '/lock', [hex(GRATE)]);
 yes('G8 and locks the whole cell again, kept by its gate', both(true) && row(GATE).locked && row(GATE).in.join() === PRISONER.name);
+reportPick(GRATE);
+yes('a stale report cannot undo a guard locking the cell again', both(true) && row(GATE).locked);
+doors[idOf(GATE)].isLocked = false;
+reportPick(GATE);
+yes('picking the gate releases the grate and updates the guard there too',
+    both(false) && savedOpen(GATE) && lineOf(GUARD_W).x === 'lock');
+S = boot();
+W = S.W;
+S.refs[GUARD_W.a].pos = [340, -512, -200];
+S.refs[PRISONER.a].pos = [760, -516, -240];
+yes('both exits stay unlocked after a restart', both(false) && !row(GATE).locked && !row(GATE).by);
+open(GUARD_W, GRATE);
+word(GUARD_W, '/lock', [hex(GRATE)]);
+yes('a guard can lock both exits again after the restart', both(true) && row(GATE).locked);
 word(GUARD_W, '/unlock', [hex(GRATE)]);
 yes('G9 unlocking at the grate unlocks the gate too', both(false) && !row(GATE).locked);
 word(GUARD_W, '/jailoffice', ['lock', hex(GATE)]);
