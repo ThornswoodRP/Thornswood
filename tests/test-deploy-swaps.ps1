@@ -33,7 +33,7 @@
   they are, and a game server that holds its two ports), and run by this
   PowerShell with ssh and scp replaced by functions, the way
   test-remote-big-script.ps1 replaces them. The ssh stand-in runs what it is
-  sent under PowerShell 7, which is what runs it on the box, with only the
+  sent in a fresh PowerShell 7 session per call, with only the
   scheduled task and firewall cmdlets replaced: a task is a file here, and
   starting it starts its real action. The scp stand-in copies into the scratch
   folder, and can be told to fail or to corrupt a file. The stops, the
@@ -114,6 +114,7 @@ $node = Get-Command node -CommandType Application -EA SilentlyContinue | Select-
 $python = Get-Command python -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $PSScriptRoot 'ScratchTask.ps1')
+. (Join-Path $PSScriptRoot 'SwapHost.ps1')
 . (Join-Path $scripts 'mods/ContentPaths.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: the swaps find a server by its port with Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
@@ -358,7 +359,14 @@ function Stop-ScheduledTask {
   # has ended its number may be another harness's process (#8130).
   if ($t -and $t.Mark) { Stop-MarkedProcess $t.Mark }
 }
-function Get-ScheduledTaskInfo { [CmdletBinding()] param([Parameter(ValueFromPipeline = $true)]$InputObject) process { [pscustomobject]@{ LastTaskResult = 0 } } }
+function Get-ScheduledTaskInfo {
+  [CmdletBinding()] param([string]$TaskName, [Parameter(ValueFromPipeline = $true)]$InputObject)
+  process {
+    # Deploy-Docs asks by name while diagnosing a failed start (#7849).
+    $name = if ($TaskName) { $TaskName } else { $InputObject.TaskName }
+    if ($name -and (TsRead $name)) { [pscustomobject]@{ LastTaskResult = 0 } }
+  }
+}
 function Get-NetFirewallRule { }
 function New-NetFirewallRule { }
 function Remove-NetFirewallRule { }
@@ -377,7 +385,7 @@ function Get-Service {
 function Stop-Service { [CmdletBinding()] param([string]$Name, [switch]$Force) if (-not (TsRead $Name)) { throw ('no service ' + $Name) }; Stop-ScheduledTask -TaskName $Name }
 function Start-Service { [CmdletBinding()] param([string]$Name) if (-not (TsRead $Name)) { throw ('no service ' + $Name) }; Start-ScheduledTask -TaskName $Name }
 foreach ($n in 'Get-ScheduledTask', 'Register-ScheduledTask', 'Start-ScheduledTask', 'Stop-ScheduledTask',
-               'Unregister-ScheduledTask', 'Set-ScheduledTask', 'Export-ScheduledTask', 'New-NetFirewallRule',
+               'Unregister-ScheduledTask', 'Set-ScheduledTask', 'Export-ScheduledTask', 'Get-ScheduledTaskInfo', 'New-NetFirewallRule',
                'New-ScheduledTaskAction', 'New-ScheduledTaskTrigger', 'New-ScheduledTaskSettingsSet', 'New-ScheduledTaskPrincipal',
                'Get-Service', 'Stop-Service', 'Start-Service') {
   $c = Get-Command $n
@@ -390,18 +398,16 @@ $prelude = $prelude.Replace('@@OWN@@', (Join-Path $PSScriptRoot 'OwnProcesses.ps
 # Everything the stand-ins below read is in $global:TsBox, not in a variable
 # of this script: they run inside the script under test, and PowerShell
 # finds that script's own variables first (its Remote has a $far of its own).
-$global:TsBox = [pscustomobject]@{ Far = $far; Prelude = $prelude; Work = $work; BoxPs = $boxPs; Box = $box; FarTemp = $farTemp }
+$global:TsBox = [pscustomobject]@{ Far = $far; Prelude = $prelude; Work = $work; Box = $box; FarTemp = $farTemp }
 function RunWrapped([string]$body) {
     $f = Join-Path $global:TsBox.Far ('far-' + [Guid]::NewGuid().ToString('N') + '.ps1')
     [IO.File]::WriteAllText($f, ($global:TsBox.Prelude + $body), (New-Object Text.UTF8Encoding($true)))
-    $eap = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    Push-Location -LiteralPath $global:TsBox.Work
-    try { $out = @(& $global:TsBox.BoxPs -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $f 2>&1 | ForEach-Object { "$_".TrimEnd() }) }
-    finally { Pop-Location; $ErrorActionPreference = $eap }
-    $global:TsLastCode = $LASTEXITCODE
-    if (-not (NoRealTask)) { throw 'a real scheduled task was registered, and has been removed' }
-    return $out
+    try { $result = Invoke-SwapHost -File $f -Work $global:TsBox.Work }
+    finally {
+        if (-not (NoRealTask)) { throw 'a real scheduled task was registered, and has been removed' }
+    }
+    $global:TsLastCode = $result.Code
+    return $result.Lines
 }
 
 # ssh: the shapes the Remote helpers send. A script inline as
@@ -793,6 +799,7 @@ if ($Part -eq 'Site') {
     $failed = $script:fail
     Yes 'Deploy-Docs: a site that does not start is SWAP ROLLED BACK, and the deploy fails' ((-not $r.Ok) -and $r.Said -match 'SWAP ROLLED BACK')
     Yes '  and says why' ($r.Said -match 'this site will not start')
+    Yes '  and reports the scratch task result before rollback' ($r.Said -match 'task last result: 0')
     Yes '  and the old files are back and the old version answers again' (((Live $docsRoot) -eq $live) -and (WaitFor { (Http $docsPort '/') -eq 'docs v2' }))
     if ($script:fail -gt $failed) { Show }
 

@@ -18,7 +18,7 @@
   payload with a plugin missing from the load order leaves the old root byte
   for byte as it was, and the old server still answers.
 
-  HOW. The installer is run by PowerShell 7, which is what runs it on the VPS
+  HOW. The installer runs in a fresh PowerShell 7 session for each call
   (#5356), against a root in a scratch folder, with -AllowGamingPc so it runs on
   a machine with the game on it. The payloads are real zips. The server in
   them is a node stub that holds its game port on UDP and its resources port on
@@ -172,11 +172,11 @@ Yes 'the stop waits for each of the server''s processes to exit, not for its por
 $node = Get-Command node -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $PSScriptRoot 'ScratchTask.ps1')
+. (Join-Path $PSScriptRoot 'SwapHost.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs need Get-NetUDPEndpoint, Windows ACLs and cmd.exe, which only Windows has, and this is not Windows'
     Done
 }
-$boxPs = Get-BoxPowerShell
 if (-not $node -or -not (Get-Command Get-NetUDPEndpoint -EA SilentlyContinue)) {
     Write-Host 'SKIP  the runs need node and Get-NetUDPEndpoint as well, and this machine lacks one'
     Done
@@ -528,27 +528,48 @@ $prelude = $prelude.Replace('@@OWN@@', (Join-Path $PSScriptRoot 'OwnProcesses.ps
 # Everything the stand-ins below read is in $global:TsBox, not in a variable
 # of this script: they run inside the script under test, and PowerShell
 # finds that script's own variables first (its Remote has a $far of its own).
-$global:TsBox = [pscustomobject]@{ Far = $far; Prelude = $prelude; Work = $work; BoxPs = $boxPs; Box = $box }
-function RunWrapped([string]$body) {
+$global:TsBox = [pscustomobject]@{ Far = $far; Prelude = $prelude; Work = $work; Box = $box }
+
+# The installer excludes its own PID from the processes holding a file.
+# Only the held-root case needs a process distinct from this harness (#11255).
+function Invoke-HeldRootInstall([string]$file) {
+    $info = [Diagnostics.ProcessStartInfo]::new((Get-BoxPowerShell))
+    $info.WorkingDirectory = $global:TsBox.Work
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    foreach ($arg in '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $file) { $info.ArgumentList.Add($arg) }
+    $child = [Diagnostics.Process]::Start($info)
+    try {
+        $stdout = $child.StandardOutput.ReadToEndAsync()
+        $stderr = $child.StandardError.ReadToEndAsync()
+        $child.WaitForExit()
+        $lines = ($stdout.Result + "`n" + $stderr.Result) -split '\r?\n'
+        return [pscustomobject]@{ Code = $child.ExitCode; Lines = @($lines | ForEach-Object { $_.TrimEnd() }) }
+    } finally { $child.Dispose() }
+}
+function RunWrapped([string]$body, [switch]$HeldRoot) {
     $f = Join-Path $global:TsBox.Far ('far-' + [Guid]::NewGuid().ToString('N') + '.ps1')
     [IO.File]::WriteAllText($f, ($global:TsBox.Prelude + $body), (New-Object Text.UTF8Encoding($true)))
-    $eap = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    Push-Location -LiteralPath $global:TsBox.Work
-    try { $out = @(& $global:TsBox.BoxPs -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $f 2>&1 | ForEach-Object { "$_".TrimEnd() }) }
-    finally { Pop-Location; $ErrorActionPreference = $eap }
-    $script:lastCode = $LASTEXITCODE
-    $global:TsLastCode = $LASTEXITCODE
-    $script:lastOut = $out
-    if (-not (NoRealTask)) { Yes 'no real scheduled task was touched' $false; throw 'a real scheduled task was registered, and has been removed' }
-    return $out
+    try {
+        if ($HeldRoot) { $result = Invoke-HeldRootInstall $f }
+        else { $result = Invoke-SwapHost -File $f -Work $global:TsBox.Work }
+    } finally {
+        if (-not (NoRealTask)) { Yes 'no real scheduled task was touched' $false; throw 'a real scheduled task was registered, and has been removed' }
+    }
+    $script:lastCode = $result.Code
+    $global:TsLastCode = $result.Code
+    $script:lastOut = $result.Lines
+    return $result.Lines
 }
 function Show { foreach ($l in $script:lastOut) { Write-Host ('        ' + $l) } }
 
 # The installer, the way Publish-Server has the box run it.
-function Install([string]$zip, [string[]]$more) {
+function Install([string]$zip, [string[]]$more, [switch]$HeldRoot) {
     $a = "-Zip '" + $zip.Replace("'", "''") + "' -Root '" + $root.Replace("'", "''") + "' -TaskName '$TaskPrefix Server' -StartNow -AllowGamingPc -Wait 8 " + ($more -join ' ')
-    return (RunWrapped ("& '" + $installer.Replace("'", "''") + "' " + $a + "`r`nexit `$LASTEXITCODE`r`n"))
+    return (RunWrapped ("& '" + $installer.Replace("'", "''") + "' " + $a + "`r`nexit `$LASTEXITCODE`r`n") -HeldRoot:$HeldRoot)
 }
 
 # The server in a payload: skymp5-server.js as the task starts it, from the
@@ -1003,7 +1024,7 @@ try {
     $before = Tree $root
     $running = Owner $P
     $held = [IO.File]::Open((Join-Path $root 'world\w.txt'), 'Open', 'Read', 'None')
-    try { $out = Install (Payload) @() } finally { $held.Close() }
+    try { $out = Install (Payload) @() -HeldRoot } finally { $held.Close() }
     $failed = $script:fail
     Yes 'a root that cannot be moved aside is INSTALL REFUSED' (($out -contains 'INSTALL REFUSED') -and $script:lastCode -ne 0)
     # Tried once, saying the Windows error and what holds it (#2928): this
