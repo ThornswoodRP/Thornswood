@@ -295,7 +295,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     /// Deployment to Dev a minute later plays the same pass again only when
     /// something in the copy is another (#10109).</summary>
     public async Task<Outcome> Run(IReadOnlyDictionary<string, string> files, IReadOnlyCollection<string> bot, Action<string> log, Quote quote, CancellationToken ct, string? serverZip = null, string name = "",
-        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null, string? scripts = null, string passedAt = "")
+        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null, string? scripts = null, string passedAt = "", bool devSettings = false)
     {
         if (!bot.Contains(Runs)) return new Outcome("failure", $"not applied: the Release's bot part has no {Runs}, and dev's deploys wait on the bot pass");
         foreach (var n in bot.Concat(Server.ReloadFiles))
@@ -304,7 +304,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         using (var turn = TakeTurn(log, out why))
         {
             if (turn == null) return new Outcome("failure", "not applied: " + why);
-            try { why = Prepare(files, bot, log, serverZip, name, staged, order, scripts); }
+            try { why = Prepare(files, bot, log, serverZip, name, staged, order, scripts, devSettings); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { why = e.Message; }
         }
         if (why != "") return new Outcome("failure", "not applied: the bot pass copy could not be made: " + why);
@@ -421,7 +421,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     /// order, when given, is the load order the Deployment writes (#6209),
     /// read in place of dev's.</summary>
     public string Prepare(IReadOnlyDictionary<string, string> files, IReadOnlyCollection<string> bot, Action<string> log, string? serverZip = null, string passName = "",
-        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null, string? scripts = null)
+        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null, string? scripts = null, bool devSettings = false)
     {
         if (!Directory.Exists(RunDir)) return $"{RunDir} is not there; Install-DeployAgent.ps1 makes it with the task";
         // The folder stays, with the rights the installer gave the task on it;
@@ -529,6 +529,9 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
             else settings.Remove(ServerScripts.Setting);
             // Where a new character starts is a form id of that order.
             if (put?["startPoints"] is JsonArray starts) settings["startPoints"] = starts.DeepClone();
+            // Exercise the same Dev flags and capacity as the swap. The
+            // private ports and join rules below still belong to this copy.
+            if (devSettings && put is JsonObject source) DevSettings.CopyFields(source, settings);
         }
         if (settings["archives"] is JsonArray ar)
         {

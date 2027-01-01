@@ -109,7 +109,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     ///  - when either does not happen the old files go back the same way and
     ///    the old blob has to load again. Only if that fails too is the server
     ///    left for a restart, which this slice does not make, and it says so.</summary>
-    public async Task<Outcome> ApplyGamemode(IReadOnlyDictionary<string, string> files, string tag, string who, Action<string> log, Quote quote, CancellationToken ct)
+    public async Task<Outcome> ApplyGamemode(IReadOnlyDictionary<string, string> files, string tag, string who, Action<string> log, Quote quote, CancellationToken ct, string? settingsSha = null)
     {
         foreach (var n in ReloadFiles)
             if (!files.ContainsKey(n)) return new Outcome("failure", "the Release's gamemode part has no " + n);
@@ -119,6 +119,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { turn = Turn.Take(env.Turn, who, TimeSpan.FromSeconds(env.TurnSeconds), log); }
         catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { return new Outcome("failure", "not applied: " + e.Message); }
         using var _ = turn;
+        if (!DevSettings.Unchanged(Root, settingsSha)) return new Outcome("failure", DevSettings.Changed);
 
         var stamp = Swap.FreeStamp(Root, Now());
         var prevName = ".prev-" + stamp;
@@ -488,7 +489,8 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// game's scripts folder laid out for the server (ServerScripts, #8189),
     /// swapped whole for &lt;data&gt;\game-scripts the way the tables folder is.</summary>
     public async Task<Outcome> ApplyServerBuild(string? zip, byte[] record, IReadOnlyDictionary<string, string> files, string tag, string who, Action<string> log, Quote quote, CancellationToken ct, string about = "an update",
-        IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null, Func<Action<string>, CancellationToken, Task<string>>? beforeStart = null)
+        IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null, Func<Action<string>, CancellationToken, Task<string>>? beforeStart = null,
+        string? settingsSha = null)
     {
         plugins ??= new Dictionary<string, string>();
         foreach (var n in ReloadFiles)
@@ -573,17 +575,31 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { turn = Turn.Take(env.Turn, who, TimeSpan.FromSeconds(env.TurnSeconds), log); }
         catch (Exception e) when (e is TimeoutException or IOException or UnauthorizedAccessException) { TryDelete(stage); return new Outcome("failure", "not applied: " + e.Message); }
         using var _ = turn;
+        if (!DevSettings.Unchanged(Root, settingsSha))
+        {
+            TryDelete(stage);
+            return new Outcome("failure", DevSettings.Changed);
+        }
 
         // Said before it happens (#5784): in Discord through the bot and in
         // the game by a notice countdown, then the wait, then the stop. On 11
         // Nov the live server was swapped at 11:12 AM with neither.
         var noticeId = $"{Which}-{stamp}";
         var downAt = Now().ToUniversalTime() + TimeSpan.FromSeconds(env.AnnounceSeconds);
-        var unsaid = await Announce(noticeId, downAt, about, log, ct);
+        var request = Path.Combine(DataDir(), "restart.json");
+        var unsaid = await Announce(request, noticeId, downAt, about, log, ct);
         if (unsaid != "")
         {
             TryDelete(stage);
             return new Outcome("failure", "not applied: the restart could not be announced: " + Trim(unsaid));
+        }
+        // An edit during the wait can even move dataDir. Call off the
+        // countdown where we announced it and leave the edited file alone.
+        if (!DevSettings.Unchanged(Root, settingsSha))
+        {
+            TryDelete(stage);
+            CancelAnnouncement(request, noticeId, downAt, about, log);
+            return new Outcome("failure", DevSettings.Changed);
         }
         // Once the server is stopped, a stop of the agent waits for this
         // (#10700): it ends on the new build, or on the old one put back.
@@ -820,7 +836,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
         File.Delete(requestPath);
         var noticeId = "staff-" + id;
         string unsaid;
-        try { unsaid = await Announce(noticeId, downAt, why, log, ct); }
+        try { unsaid = await Announce(Path.Combine(DataDir(), "restart.json"), noticeId, downAt, why, log, ct); }
         catch (OperationCanceledException) { Receipt("refused", "The box cancelled the countdown."); throw; }
         if (unsaid != "") { Receipt("refused", unsaid); return; }
         Receipt("restarting", "Restart in progress.", downAt);
@@ -850,13 +866,12 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// mode notice: nobody is put out, the world freezes for a few seconds),
     /// then waits until downAt. "" when both were said and the wait ran out;
     /// otherwise why not, with nothing stopped and the notice called off.</summary>
-    async Task<string> Announce(string id, DateTime downAt, string why, Action<string> log, CancellationToken ct)
+    async Task<string> Announce(string rq, string id, DateTime downAt, string why, Action<string> log, CancellationToken ct)
     {
         var ahead = downAt - Now().ToUniversalTime();
         if (ahead < TimeSpan.Zero) ahead = TimeSpan.Zero;
         var no = RestartNotice.Write(env.Store, Which, id, RestartNotice.Coming, downAt, why, log);
         if (no != "") return "Discord was not told: " + no;
-        var rq = Path.Combine(DataDir(), "restart.json");
         try
         {
             var body = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
@@ -876,11 +891,17 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { await Wait(ahead, ct); }
         catch (OperationCanceledException)
         {
-            try { Files.WriteWhole(rq, Encoding.UTF8.GetBytes("{\"cancel\":true}")); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            RestartNotice.Write(env.Store, Which, id, RestartNotice.Off, downAt, why, log);
+            CancelAnnouncement(rq, id, downAt, why, log);
             throw;
         }
         return "";
+    }
+
+    void CancelAnnouncement(string rq, string id, DateTime downAt, string why, Action<string> log)
+    {
+        try { Files.WriteWhole(rq, Encoding.UTF8.GetBytes("{\"cancel\":true}")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"could not call off the restart notice in the game: {e.Message}"); }
+        RestartNotice.Write(env.Store, Which, id, RestartNotice.Off, downAt, why, log);
     }
 
     /// <summary>Stops whatever holds this server's UDP port and waits for it

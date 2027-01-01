@@ -8,7 +8,8 @@
 # be put back by its tag:
 #   gamemode  game/gamemode.js and its stamp, thornswood-build.json, and
 #             gamemode-tables.zip, the tables the gamemode reads (#5191),
-#             zipped by App-Part.ps1 so the same tables give the same bytes
+#             zipped by App-Part.ps1 so the same tables give the same bytes.
+#             A regular build also carries deploy/dev-settings.json when present.
 #   bot       the bot pass a dev Deployment waits on (#5196)
 #   server    the server build the commit records (records/server-build.json),
 #             CI's build of the pin as ServerArtifact.ps1 zips it (#5219)
@@ -145,6 +146,7 @@ on:
       - '!launcher/config.example.json'
       - 'records/**'
       - 'deploy/after/*.json'
+      - 'deploy/dev-settings.json'
       - 'scripts/bot/Bot-Pass.js'
       - 'scripts/bot/bot.js'
       - 'scripts/bot/character.js'
