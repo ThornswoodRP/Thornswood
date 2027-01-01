@@ -146,6 +146,7 @@ class Forum(object):
 class Guild(object):
     def __init__(self, forums):
         self.forums = forums
+        self.channels = forums
 
     def _all(self):
         return [t for f in self.forums for t in list(f.threads) + list(f._archived)]
@@ -187,7 +188,7 @@ def get(url):
         return board[int(m.group(1))]
     q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
     if path.startswith('/repos/%s/issues?' % REPO) and 'labels' in q:
-        return [dict(i) for i in board.values() if q['labels'][0] in [l['name'] for l in i['labels']]]
+        return [dict(i) for i in board.values() if i and q['labels'][0] in [l['name'] for l in i['labels']]]
     if path.startswith('/repos/%s/issues?' % REPO):
         return [dict(board[n]) for n in sorted(changed_now)]
     raise AssertionError('no stand-in for ' + url)
@@ -220,7 +221,7 @@ said = bot.Said()
 
 def run_pass(guild, rec, now):
     async def go():
-        forums = [(f, 'Suggestion' if f.name == 'suggestions' else 'Tester report') for f in guild.forums]
+        forums = bot.posts_forums(guild)
         await bot.file_posts(forums, rec, ME, file=file, get=get, save=save, said=said, now=now)
         await bot.answer_posts(guild, rec, get=get, save=save, said=said, now=now)
     asyncio.run(go())
@@ -436,6 +437,52 @@ asked = len(gets)
 answer_only(gone_rec, '2026-12-08T01:10:00Z')
 yes('and nothing is asked again of a post that is done',
     not [u for u in gets[asked:] if re.search(r'/issues/88\d\d$', u)] and len(told_one.sent) == 1)
+
+print('Dev findings, including the two posts already filed by hand (#11278)')
+for issue in (6721, 11279, 11280, 11282):
+    board[issue] = {'number': issue, 'state': 'open', 'labels': [], 'body': ''}
+old_mark = bot.post_mark
+bot.post_mark = lambda tid: {501: '0f148447199c16d6', 502: '42ba17e89955055a'}.get(tid, old_mark(tid))
+playtest = Thread(501, 'Renamed after filing', 121, 'private')
+cursor = Thread(502, 'Mouse cursor at character select', 122, 'private')
+fresh = Thread(503, cursor.name, 123, 'PrivateName https://example.com/log Crash.log',
+               tags=('Launcher', 'PrivateName'), files=1)
+dev = Forum('dev-test-findings', [cursor, Thread(510, 'panel', ME)], archived=[playtest, fresh])
+dev_guild = Guild([dev, Forum('dev-test-tasks', [Thread(540, 'Task', 123, 'ignore')])])
+before = len(filed_asks)
+run_pass(dev_guild, {'posts': {}}, '2027-01-01T22:10:00Z')
+yes('each original Dev post gets its two issues even after a title change',
+    len(playtest.sent) == len(cursor.sent) == 1
+    and all(n in playtest.sent[0] for n in ('#6721', '#11279'))
+    and all(n in cursor.sent[0] for n in ('#11280', '#11282')))
+yes('a new Dev report with an old title gets its own issue and reply, even from the archive',
+    len(filed_asks) == before + 1 and len(fresh.sent) == 1)
+subject, description, labels = filed_asks[-1]
+yes('the public issue carries its area, Dev label, subject and opaque receipt only',
+    set(labels) == {'Tester report', 'triage', 'Dev Findings', 'area: Launcher'}
+    and 'character select' in subject.lower() and bot.post_mark(503) in description
+    and all(t not in subject + description for t in (cursor.name, 'PrivateName', 'example.com',
+                                                       'Crash.log', 'shot 0.png', 'Kaltec')))
+run_pass(dev_guild, read(), '2027-01-01T22:15:00Z')
+yes('a restart repeats neither an issue nor its answer',
+    len(filed_asks) == before + 1 and len(fresh.sent) == len(cursor.sent) == len(playtest.sent) == 1)
+bot.post_mark = old_mark
+lost = Thread(504, 'PrivateName posted a report', 124, 'private', tags=('PrivateName',))
+dev.threads.append(lost)
+make_then_fail[0] = True
+run_pass(dev_guild, read(), '2027-01-01T22:20:00Z')
+yes('the private report is pending when the GitHub reply gets lost',
+    not lost.sent and read()['posts']['504'].get('filing') and 'PrivateName' not in str(filed_asks[-1]))
+run_pass(dev_guild, read(), '2027-01-01T22:25:00Z')
+yes('the receipt recovers the Dev report without a second issue',
+    len(filed_asks) == before + 2 and len(lost.sent) == 1)
+old_name = bot.DEV_FINDINGS_NAME
+bot.DEV_FINDINGS_NAME = 'test-findings'
+yes('overlapping settings still visit the forum once, with the private rules',
+    bot.posts_forums(Guild([findings])) == [(findings, 'Tester report')]
+    and 'PrivateName' not in str(sys.modules['bot_posts'].post_issue(
+        'test-findings', 'PrivateName', [], 'PrivateName', 0, bot.post_mark(509))))
+bot.DEV_FINDINGS_NAME = old_name
 
 print('Pieces')
 yes('area_labels matches a tag to an area by name, case and spaces aside',
