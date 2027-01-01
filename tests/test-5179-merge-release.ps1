@@ -156,6 +156,28 @@ try {
     # The files beside Game against those of the package dev is on (#6298).
     function SF([string[]]$pairs) { [pscustomobject]@{ schema = 1; commit = 'c'; channel = 'dev'; files = @($pairs | ForEach-Object { $a = $_ -split '=', 2; [pscustomobject]@{ path = $a[0]; size = 1; sha256 = $a[1] } }) } }
     $sfBefore = SF @('config.json=c1', 'profile/plugins.txt=p7', 'profile/loadorder.txt=l7')
+    # #10135. These bytes, including a list's BOM and comments, go into the
+    # signed bot part even on a release that reuses its launcher.
+    foreach ($ch in 'dev', 'main') {
+        $dir = Join-Path $tmp "setup-$ch"
+        $profileDir = Join-Path $dir 'files/profile'
+        New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
+        $list = Join-Path $profileDir 'plugins.txt'
+        [IO.File]::WriteAllText($list, "# shipped`r`n*Example.esp`r`n", [Text.UTF8Encoding]::new($true))
+        $sum = (Get-FileHash -LiteralPath $list -Algorithm SHA256).Hash.ToLowerInvariant()
+        $setupPath = Join-Path $dir "setup-files.$ch.json"
+        [IO.File]::WriteAllText($setupPath, ((SF @('config.json=c1', "profile/plugins.txt=$sum")) | ConvertTo-Json -Depth 4))
+    }
+    $actual = Get-MergeReleaseTrialPlugins -Root $tmp
+    Yes 'the bot carries the original packaged file for both channels' ($actual -eq (Join-Path $tmp 'setup-dev/files/profile/plugins.txt') -and (Get-FileHash -LiteralPath $actual).Hash -eq $sum)
+    [IO.File]::AppendAllText($list, "*Another.esp`n")
+    $caught = ''
+    try { Get-MergeReleaseTrialPlugins -Root $tmp } catch { $caught = $_.Exception.Message }
+    Yes 'a changed Main file stops the trial being signed for both channels' ($caught -like '*different plugins.txt*')
+    [IO.File]::WriteAllText($setupPath, ((SF @('config.json=c1')) | ConvertTo-Json -Depth 4))
+    $caught = ''
+    try { Get-MergeReleaseTrialPlugins -Root $tmp } catch { $caught = $_.Exception.Message }
+    Yes 'a setup list without the bundled profile stops the build' ($caught -like '*main setup list*')
     Yes 'a new reference load order alone is a new package' (Test-MergeReleaseSetupChanged -SetupFiles (SF @('config.json=c1', 'profile/plugins.txt=p8', 'profile/loadorder.txt=l8')) -Before $sfBefore)
     Yes '  and the same files in another order with the hex in capitals are not' (-not (Test-MergeReleaseSetupChanged -SetupFiles (SF @('profile/loadorder.txt=L7', 'config.json=c1', 'profile/plugins.txt=P7')) -Before $sfBefore))
     Yes '  a file added is, and a package that lists none is' ((Test-MergeReleaseSetupChanged -SetupFiles (SF @('config.json=c1', 'profile/plugins.txt=p7', 'profile/loadorder.txt=l7', 'applied.txt=a1')) -Before $sfBefore) -and
@@ -222,6 +244,7 @@ try {
     Yes '  a date numbered one reads as its number, which is not below 1.3.0, so the first 1.3.x makes no delta' ([version](Get-VelopackFullOf -Release $date -Channel dev).Version -ge [version]'1.3.0')
     Yes '  and a Release with none has none' ($null -eq (Get-VelopackFullOf -Release ([pscustomobject]@{ tag_name = 'x'; assets = @() }) -Channel dev))
     $wf = Get-MergeReleaseText
+    Yes 'both the change comparison and the signed release include the packaged list' ([regex]::Matches($wf, '(?m)\$bot \+= Get-MergeReleaseTrialPlugins -Root \$env:RUNNER_TEMP').Count -eq 2)
     Yes 'merge-release.yml takes the delta''s base from dev''s newest Release by its time, only when numbered below this one, and never by vpk download' (
         $wf -notmatch 'vpk download github' -and $wf -match 'Get-VelopackFullOf -Release \$on -Channel dev' -and $wf.Contains('$on = Get-MergeReleaseDevPackage -Releases $rels') -and
         $wf -match '\[version\]\$was\.Version -lt \[version\]\$env:VERSION' -and

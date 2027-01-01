@@ -132,6 +132,8 @@ const WHITERUN = [20000, -5000, -2000];
 
 // A server folder: settings, a gamemode, an empty world, a run folder of its
 // own (the server copy in server, the voice copy beside it in voice).
+const masters = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'];
+const fish = 'ccBGSSSE001-Fish.esm';
 async function folder(name, settings) {
   const root = path.join(TMP, name, 'server');
   fs.mkdirSync(path.join(root, 'world', 'changeForms'), { recursive: true });
@@ -150,7 +152,16 @@ async function folder(name, settings) {
   fs.mkdirSync(path.join(root, 'private'), { recursive: true });
   fs.writeFileSync(path.join(root, 'private', 'merchant-ledger.json'), '{"version":1}');
   fs.writeFileSync(path.join(root, 'private', 'merchant-ledger.initialized'), '1');
+  const bot = path.join(TMP, name, 'bot');
+  fs.mkdirSync(bot);
+  fs.writeFileSync(path.join(bot, 'plugins.txt'), '*' + fish + '\n*Test.esp\n');
+  const loadOrder = [fish, 'Test.esp'].map(n => {
+    const file = path.join(TMP, name, n);
+    fs.writeFileSync(file, 'TES4' + '\0'.repeat(8));
+    return file;
+  });
   fs.writeFileSync(path.join(root, 'server-settings.json'), JSON.stringify(Object.assign({
+    loadOrder,
     port: 7801, password: 'pw-' + name, thornswoodRequirePass: false, databaseName: 'world',
     // 0: the voice service binds a free port and says it, and the pass
     // writes it here before the server starts (#6050). A port taken from
@@ -420,6 +431,11 @@ function standIn(root, break_, shipsLocked) {
         child.stdout.emit('data', '[thornswood] the NPCs did not start, so the server is closed to everybody until a load starts them: ' +
           'Saved merchant ledger manifest cannot be verified\n');
       }
+      const api = path.join(root, 'data', 'api', 'servers', 'thornswood');
+      fs.mkdirSync(api, { recursive: true });
+      fs.writeFileSync(path.join(api, 'manifest.json'), JSON.stringify({
+        mods: [...masters, fish, 'Test.esp'].map(filename => ({ filename })), light: [{ filename: '_ResourcePack.esl' }]
+      }));
       const said = break_ === 'other gamemode' ? 'f'.repeat(40) : blob;
       child.stdout.emit('data', 'gamemode.js is git blob ' + said + ', 40 bytes\r\n[thornswood] gamemode client scripts ab');
       child.stdout.emit('data', 'cd (3), the first load in this process\n');
@@ -708,6 +724,7 @@ fs.mkdirSync(NO_VOICE);
 
 async function run(name, break_, settings) {
   const root = await folder(name, settings);
+  if (break_ === 'no Fish') { fs.writeFileSync(path.join(TMP, name, 'bot', 'plugins.txt'), '*Test.esp\n'); }
   const s = standIn(root, break_);
   const said = [];
   watched = s;
@@ -739,8 +756,8 @@ function failedAt(r, step) {
   // have lost the cell lock turned just before, and kept would fail.
   yes('  and both of its server runs were asked to stop by stop.json, as the box asks, not ended (' + (good.s.state.stopsAsked || 0) + ')',
     good.s.state.stopsAsked === 2);
-  yes('every step is a line: loads, login, relay, new, face, home, needs, claim, keys, stations, merchants, jail, saved, restart, loads back, kept, towns',
-    good.r.lines.map((l) => l.step).join(',') === 'loads,login,relay,new,face,home,needs,claim,keys,stations,merchants,jail,saved,restart,loads back,kept,towns');
+  yes('every step is a line: loads, plugins, login, relay, new, face, home, needs, claim, keys, stations, merchants, jail, saved, restart, loads back, kept, towns',
+    good.r.lines.map((l) => l.step).join(',') === 'loads,plugins,login,relay,new,face,home,needs,claim,keys,stations,merchants,jail,saved,restart,loads back,kept,towns');
   yes('  and the merchants line says what the trader said', /Trading with Cook in Falkreath\. Purse 250\./.test((good.r.lines.find((l) => l.step === 'merchants') || {}).detail || ''));
   if (!good.r.ok) { console.log(JSON.stringify(good.r.lines, null, 1)); }
   yes('the relay carried the join pass, the home pick, /needs, /claim, /lock, the trade, the office asked for twice, the look at the cell and its three turns, ' +
@@ -786,7 +803,7 @@ function failedAt(r, step) {
   // ------------------------------------- where a pass that runs on got to
   // The pass says each step as it starts, before it waits on it, so the
   // last line of bot-pass.log names the wait a pass that never ends is in.
-  const order = ['loading the engine', 'the server started; it has 2 s', 'PASS  loads', 'a bot connects to port 7801',
+  const order = ['loading the engine', 'the server started; it has 2 s', 'PASS  loads', 'PASS  plugins', 'a bot connects to port 7801',
     'PASS  login', 'the bot sends a face', 'PASS  face', 'the bot presses E on the stables\' outside door', 'the bot presses Claim',
     'PASS  claim', 'the bot presses E on the stables\' inside door', 'the bot presses Lock', 'PASS  keys', 'the bot presses E on the forge, d6987, with no trade',
     'the bot picks Smith, Platewright', 'the bot presses E on the forge again', 'PASS  stations',
@@ -841,6 +858,10 @@ function failedAt(r, step) {
   yes('/needs is not answered with the needs: FAIL on needs, with what came back',
     failedAt(noneeds.r, 'needs') && /That is not running on this server/.test(noneeds.r.lines.find((l) => !l.ok).detail));
   yes('a failed pass stops its voice service too', !(await voiceUp(noneeds.root)) && !(await voiceUp(nopass.root)));
+  const missing = await run('missing-fish', 'no Fish');
+  yes('the release without Fish stops before login with the first differing position and both names',
+    failedAt(missing.r, 'plugins') && /full position 5.*Test\.esp.*Fish\.esm/.test(missing.r.lines[1].detail) &&
+    !missing.said.some(line => line.includes('a bot connects')) && !missing.s.state.up && !(await voiceUp(missing.root)));
   const other = await run('other', 'other gamemode');
   yes('another gamemode loads: FAIL on loads, naming both blobs',
     failedAt(other.r, 'loads') && /a different gamemode loaded, git blob f{40}, not [0-9a-f]{40}/.test(other.r.lines[0].detail));

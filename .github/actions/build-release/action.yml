@@ -387,6 +387,7 @@ runs:
         . .\scripts\deploy\GamemodeId.ps1
         Write-Host ('gamemode tables are git tree ' + (Get-ThornswoodTablesTree (Resolve-Path 'game\gamemode-tables').Path))
         $bot = @(@('Bot-Pass.js', 'bot.js', 'character.js', 'relay.js') | ForEach-Object { Join-Path 'scripts\bot' $_ }) + @(@('voice-server.js', 'headlines.js') | ForEach-Object { Join-Path 'voice' $_ })
+        $bot += Get-MergeReleaseTrialPlugins -Root $env:RUNNER_TEMP
         $launcher = @(Get-ChildItem -LiteralPath $env:LAUNCHER_DIR -File | ForEach-Object { 'launcher=' + $_.FullName })
         $adds = $launcher + @("game=$($env:GAME_ZIP)", "game=$($env:GAME_LIST)",
                   "site=$($env:SITE_ZIP)", "discord=$($env:DISCORD_ZIP)", "voice=$($env:VOICE_ZIP)")
@@ -584,8 +585,10 @@ runs:
         HOTFIX_OF: ${{ inputs.hotfix_of }}
         HOTFIX_FIXES: ${{ inputs.hotfix_fixes }}
       run: |
+        . .\scripts\release\MergeRelease.ps1
         $rel = Join-Path $env:RUNNER_TEMP 'merge-release'
         $bot = @(@('Bot-Pass.js', 'bot.js', 'character.js', 'relay.js') | ForEach-Object { Join-Path 'scripts\bot' $_ }) + @(@('voice-server.js', 'headlines.js') | ForEach-Object { Join-Path 'voice' $_ })
+        $bot += Get-MergeReleaseTrialPlugins -Root $env:RUNNER_TEMP
         $adds = @(Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'parts.txt'))
         $vp = Join-Path $env:RUNNER_TEMP 'velopack.txt'
         if (Test-Path -LiteralPath $vp) { $adds += @(Get-Content -LiteralPath $vp) }

@@ -38,6 +38,8 @@
       Test-MergeReleaseSetupChanged -SetupFiles <obj> [-Before <obj>]
           whether the files a package carries beside Game differ from
           those of that package (setup-files.dev.json)
+      Get-MergeReleaseTrialPlugins -Root <runner temp>
+          the packaged plugins.txt, checked against both channels' setup lists
       Get-VelopackFullOf -Release <GitHub's Release> -Channel dev|main
           the channel's own full package on it, Name and Version, or $null
       Find-MainPackage -Tag <tag> -Manifest <obj> [-Repo owner/name]
@@ -216,6 +218,28 @@ function Get-MergeReleaseDevPackage {
           Sort-Object { $_.published_at } -Descending)
   if ($on.Count) { return $on[0] }
   return $null
+}
+
+# The trial covers both channels, with or without a new launcher package.
+# Take the file Build-SetupFiles made, never a list regenerated from the
+# server order. The same trial covers Main when that release is promoted.
+function Get-MergeReleaseTrialPlugins {
+  param([Parameter(Mandatory = $true)][string]$Root)
+  $dev = Join-Path $Root 'setup-dev/files/profile/plugins.txt'
+  $sha = (Get-FileHash -LiteralPath $dev -Algorithm SHA256 -ErrorAction Stop).Hash
+  foreach ($ch in 'dev', 'main') {
+    $folder = Join-Path $Root "setup-$ch"
+    $setup = [IO.File]::ReadAllText((Join-Path $folder "setup-files.$ch.json")) | ConvertFrom-Json
+    $plugins = @($setup.files | Where-Object path -eq 'profile/plugins.txt')
+    if ($plugins.Count -ne 1 -or $plugins[0].sha256 -ne $sha) {
+      throw "The $ch setup list does not name the plugins.txt the release trial would check."
+    }
+  }
+  $main = Join-Path $Root 'setup-main/files/profile/plugins.txt'
+  if ((Get-FileHash -LiteralPath $main -Algorithm SHA256 -ErrorAction Stop).Hash -ne $sha) {
+    throw 'Main and Dev would install different plugins.txt files.'
+  }
+  return $dev
 }
 
 # One line that changes exactly when the files a package carries beside
