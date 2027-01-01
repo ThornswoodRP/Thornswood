@@ -67,6 +67,9 @@
       Remove-FeedStoreAssets main|dev -Shas -Expect
                                          delete assets no feed names any more,
                                          refusing if either feed moved (#1152)
+      Copy-FeedStoreLocked main|dev -Shas
+                                         put locked files in the locked folder
+                                         from a copy the site has (#4571)
 
   -SiteDir <folder>, or $env:THORNSWOOD_TEST_SITE_DIR, stands in for
   C:\Thornswood-Docs on this machine: every read, send and rename happens in
@@ -382,6 +385,34 @@ if ($op -eq 'forget') {
   'DONE'
   return
 }
+if ($op -eq 'lock') {
+  # Puts each name in this channel's locked\ (#4571) from the first of the
+  # site's four folders that has its bytes, locked ones first. A file already
+  # there with the right bytes is left alone. It goes to <name>.part, is
+  # hashed there, and takes its name in one rename only when it is right.
+  # Nothing is taken out of the folder it came from.
+  $bad = @($names | Where-Object { $_ -cnotmatch '^[0-9a-f]{64}$' })
+  if ($bad.Count) { 'BAD|' + $bad[0]; return }
+  $to = Join-Path $dir 'locked'
+  foreach ($n in $names) {
+    $p = Join-Path $to $n
+    if ((Sha $p) -eq $n) { 'SAME|' + $n; continue }
+    $from = ''
+    foreach ($f in @('feed\locked', 'feed-dev\locked', 'feed\assets', 'feed-dev\assets')) {
+      $q = Join-Path (Join-Path $root $f) $n
+      if ((Sha $q) -eq $n) { $from = $q; break }
+    }
+    if (-not $from) { 'NONE|' + $n; continue }
+    if (-not (Test-Path -LiteralPath $to)) { New-Item -ItemType Directory -Path $to -Force | Out-Null }
+    $part = $p + '.part'
+    try {
+      Copy-Item -LiteralPath $from -Destination $part -Force
+      if ((Sha $part) -eq $n) { Move-FeedStoreInto $part $p; 'PUT|' + $n } else { 'SHORT|' + $n }
+    } finally { if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force } }
+  }
+  'DONE'
+  return
+}
 if ($op -eq 'ready') {
   foreach ($d in @($dir, $hist)) { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
   'DONE'
@@ -525,6 +556,27 @@ function Copy-FeedStoreFile([string]$Channel, [string]$from, [string]$dest, [swi
 function Get-FeedStoreLocked([string]$Channel, [string]$Sha, [string]$dest, [string]$SiteDir, [hashtable]$To) {
     if ($Sha -notmatch '^[0-9a-f]{64}$') { throw "'$Sha' is not a sha256, so no locked file is named by it." }
     Copy-FeedStoreFile $Channel ('locked/' + $Sha) $dest -SiteDir $SiteDir -To $To
+}
+
+# Puts each of $Shas in the channel's locked folder from a copy the site
+# already has, in any of its four folders, held to its sha256 on the way in
+# (Copy-LockedFiles.ps1, #4571). It takes nothing out of any folder. Returns
+# @{ Same; Put; None; Bad }: already right, copied, no right copy on the site,
+# and did not arrive whole. Throws, with nothing copied, on a name that is not
+# a sha256.
+function Copy-FeedStoreLocked([string]$Channel, [string[]]$Shas, [string]$SiteDir, [hashtable]$To) {
+    $lines = @(Invoke-FeedStoreOp $Channel 'lock' @($Shas) @{} @{} $SiteDir $To)
+    $o = @{ Same = @(); Put = @(); None = @(); Bad = @() }
+    foreach ($l in $lines) {
+        $p = $l.Split('|')
+        if ($p[0] -eq 'BAD') { throw "'$($p[1])' is not a sha256, so no locked file is named by it. Nothing was copied." }
+        elseif ($p[0] -eq 'SAME') { $o.Same += $p[1] }
+        elseif ($p[0] -eq 'PUT') { $o.Put += $p[1] }
+        elseif ($p[0] -eq 'NONE') { $o.None += $p[1] }
+        elseif ($p[0] -eq 'SHORT') { $o.Bad += $p[1] }
+    }
+    if ($lines -notcontains 'DONE') { throw ('The VPS did not confirm what it copied: ' + (($lines | Select-Object -Last 3) -join ' ').Trim()) }
+    return $o
 }
 
 # What is up there now: a hashtable of name to sha256, '' for a file that is

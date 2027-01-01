@@ -591,6 +591,29 @@
         "Release": "^build-1\\.3\\.[0-9]{1,9}$"
       }
     },
+    "Copy-LockedFiles": {
+      "script": "scripts/vps/Copy-LockedFiles.ps1",
+      "reads": [
+        "launcher/app/Signature.cs",
+        "launcher/app/Updater.cs",
+        "scripts/deploy/ServiceAccount.ps1",
+        "scripts/release/Assert-PublishSigned.ps1",
+        "scripts/release/Feed-Json.ps1",
+        "scripts/release/Feed-Store.ps1",
+        "scripts/release/Read-JsonFile.ps1",
+        "scripts/release/RecordShape.ps1",
+        "scripts/release/Where.ps1",
+        "scripts/vps/Check-LockedFiles.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Vps.ps1"
+      ],
+      "timeoutMinutes": 15,
+      "build": true,
+      "fixed": [],
+      "params": {
+        "Release": "^build-1\\.3\\.[0-9]{1,9}$"
+      }
+    },
     "Read-SshLog": {
       "script": "scripts/vps/Read-SshLog.ps1",
       "timeoutMinutes": 5,
