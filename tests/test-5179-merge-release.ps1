@@ -713,6 +713,19 @@ function gh {
   $in = [array]::IndexOf($args, '--input')
   if ($in -ge 0) { Add-Content -LiteralPath $env:STEP_ASKED -Value ([IO.File]::ReadAllText($args[$in + 1])) }
   $key = if ($line -match 'matching-refs/heads/release-build') { 'there' } elseif ($line -match '--method DELETE') { 'delete' } elseif ($line -match 'releases/\d+ --jq \.draft') { 'still' } elseif ($line -match '^release upload') { 'upload' } elseif ($line -match '/statuses') { 'status' } elseif ($line -match '--method (POST|PATCH)') { 'write' } elseif ($line -match 'commits/main') { 'main' } elseif ($line -match '^workflow run') { 'start' } else { throw "not a call the stand-in knows: $line" }
+  if ($key -eq 'write' -and $line -match ' --include$') {
+    $reply = $say.reply
+    $global:LASTEXITCODE = 1
+    if (!$reply) { Write-Error 'transport test-only' -ErrorAction Continue; return }
+    if ($reply[0] -lt 400) { $global:LASTEXITCODE = 0 }
+    "HTTP/2.0 $($reply[0])"
+    'X-Private: test-only'
+    if ($reply[2]) { "X-Github-Request-Id: $($reply[2])" }
+    ''
+    if ($global:LASTEXITCODE) { Write-Error 'gh: test-only' -ErrorAction Continue }
+    if ($reply[1]) { $reply[1] -split "`n" }
+    return
+  }
   $a = $say[$key]
   if ($null -eq $a) { throw "nobody expected this call: $line" }
   $global:LASTEXITCODE = [int]$a[0]
@@ -729,18 +742,37 @@ function gh {
         return [pscustomobject]@{ Code = $code; Said = $said; Out = [IO.File]::ReadAllText($out).Trim(); Sum = [IO.File]::ReadAllText($sum); Asked = [IO.File]::ReadAllText($log) }
     }
     $hold = 'Hold this merge''s workflow files on the branch release-build'
-    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(0, $mine) }
-    Yes ('  the branch is moved to this merge, whatever it was on, and main is not asked about' + $(if ($r.Code) { ': ' + $r.Said })) ($r.Code -eq 0 -and $r.Out -ceq 'held=yes' -and $r.Asked.Contains("--method PATCH repos/O/R/git/refs/heads/release-build -f sha=$mine -F force=true"))
-    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build-old'); write = @(0, $mine) }
-    Yes '  and made when it is not there, a longer name beside it not taken for it' ($r.Code -eq 0 -and $r.Out -ceq 'held=yes' -and $r.Asked.Contains("--method POST repos/O/R/git/refs -f ref=refs/heads/release-build -f sha=$mine"))
-    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, $refusal); main = @(0, $newer); start = @(0, '') }
-    Yes '  files on no branch any more: a run of main''s newest merge is started, and nothing is built' ($r.Code -eq 0 -and $r.Out -ceq 'held=no' -and $r.Asked.Contains('workflow run merge-release.yml --repo O/R --ref main'))
-    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, $refusal); main = @(0, $newer); start = @(1, 'no') }
+    $moved = @{ ref = 'refs/heads/release-build'; object = @{ sha = $mine } } | ConvertTo-Json -Compress
+    $denied = '{"message":"Resource not accessible by integration"}'
+    $rid = '918A:34B:0AC2:04E3:6CD3'
+    $branch = @(0, 'refs/heads/release-build')
+    $r = RunStep $hold @{ there = $branch; reply = @(200, $moved, $rid) }
+    Yes ('  the branch is moved to this merge, whatever it was on, and main is not asked about' + $(if ($r.Code) { ': ' + $r.Said })) ($r.Code -eq 0 -and $r.Out -ceq 'held=yes' -and $r.Asked.Contains("--method PATCH repos/O/R/git/refs/heads/release-build -f sha=$mine -F force=true --include"))
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build-old'); reply = @(201, $moved.Replace('{', "{`n"), $rid) }
+    Yes '  and made when it is not there, a longer name beside it not taken for it' ($r.Code -eq 0 -and $r.Out -ceq 'held=yes' -and $r.Asked.Contains("--method POST repos/O/R/git/refs -f ref=refs/heads/release-build -f sha=$mine --include"))
+    $r = RunStep $hold @{ there = $branch; reply = @(403, $denied, $rid); main = @(0, $newer); start = @(0, '') }
+    Yes '  files on no branch any more: a run of main''s newest merge is started, and nothing is built' ($r.Code -eq 0 -and $r.Out -ceq 'held=no' -and $r.Asked.Contains('workflow run merge-release.yml --repo O/R --ref main') -and $r.Said.Contains("HTTP 403, GitHub request ID $rid"))
+    $r = RunStep $hold @{ there = $branch; reply = @(403, $denied, $rid); main = @(0, $newer); start = @(1, 'no') }
     Yes '  and it fails when that run cannot be started' ($r.Code -eq 1 -and -not $r.Out)
-    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, $refusal); main = @(0, $mine) }
+    $r = RunStep $hold @{ there = $branch; reply = @(403, $denied, $rid); main = @(0, $mine) }
     Yes '  a refusal on main''s own tip is an error, never a run started again' ($r.Code -eq 1 -and -not $r.Out -and $r.Said -match 'could not be put on')
-    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, 'gh: Server Error (HTTP 502)'); main = @(0, $newer) }
-    Yes '  and so is any other answer' ($r.Code -eq 1 -and -not $r.Out)
+    $r = RunStep $hold @{ there = $branch; reply = @(403, $denied, $rid); main = @(0, 'test-only') }
+    Yes '  a malformed main commit cannot start another release or leak into the log' ($r.Code -eq 1 -and -not $r.Out -and $r.Asked -notmatch 'workflow run' -and $r.Said -notmatch 'test-only')
+    $arrayReply = @{ ref = 'refs/heads/release-build'; object = @(@{ sha = $mine }) } | ConvertTo-Json -Depth 4 -Compress
+    foreach ($case in @(
+        @(502, ''), @(200, ''), @(403, ''), @(502, $denied), @(403, '{"message":"other test-only"}'),
+        @(200, $arrayReply), @(200, 'truncated test-only'), @(200, $moved.Replace($mine, $newer)), @(200, $moved.Replace('release-build', 'elsewhere'))
+    )) {
+        $r = RunStep $hold @{ there = $branch; reply = @($case[0], $case[1], $rid) }
+        Yes "  HTTP $($case[0]) preserves the request ID even for an empty or unusable reply, without a second write" (
+            $r.Code -eq 1 -and -not $r.Out -and $r.Said.Contains("HTTP $($case[0]), GitHub request ID $rid") -and
+            $r.Said -notmatch 'test-only' -and $r.Asked -notmatch 'workflow run|commits/main' -and
+            [regex]::Matches($r.Asked, '(?m)^api --method (PATCH|POST) ').Count -eq 1)
+    }
+    $r = RunStep $hold @{ there = @(0, ''); reply = @(503, 'test-only', 'rid::warning::test-only!') }
+    Yes '  a failed create prints the status without echoing arbitrary headers or body' ($r.Code -eq 1 -and $r.Said.Contains('release-build returned HTTP 503, GitHub request ID unavailable') -and $r.Said -notmatch 'test-only')
+    $r = RunStep $hold @{ there = $branch }
+    Yes '  no response at all is distinct from an empty HTTP reply' ($r.Code -eq 1 -and -not $r.Out -and $r.Said.Contains('no HTTP response') -and $r.Said -notmatch 'test-only')
     # A hotfix counts numbers too (#9810): GitHub makes a tag once, and the
     # run that finds its number gone releases nothing.
     $put = 'Put the release''s tag on this merge'
