@@ -140,8 +140,7 @@ function sweepTakeBack(now) {
   if (!doc || !Array.isArray(doc.rows)) return 0;
   const kept = readAll(now);
   const gone = doc.rows.length - kept.length;
-  if (gone > 0) putJson(TAKEBACK, { rows: kept });
-  return gone;
+  return gone > 0 && putJson(TAKEBACK, { rows: kept }) ? gone : 0;
 }
 
 Object.assign(module.exports, { GOLD_RECORD, sweepTakeBack, TAKEBACK, TAKEBACK_DAYS });
