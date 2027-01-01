@@ -187,7 +187,15 @@ function check(pageText, where, list, textOf, wide) {
 }
 
 // ------------------------------------------------------------ 1-3. the pages
+// The manuals name the single script the server loads. Check those
+// citations against a build from tracked parts, even in a fresh checkout.
 const cache = {};
+const gamemode = require('../scripts/dev/gamemode-source.js');
+const built = 'game/gamemode.js';
+const inputs = ['game/gamemode/order.json', ...gamemode.order(gamemode.SOURCE).map(p => 'game/gamemode/' + p)];
+yes('every gamemode input behind a citation is tracked', !tracked || inputs.every(p => tracked.includes(p)));
+cache[built] = gamemode.build();
+if (!scripts.includes(built)) scripts.push(built);
 function textOf(rel) {
   if (!(rel in cache)) cache[rel] = read(path.join(ROOT, rel));
   return cache[rel];

@@ -61,7 +61,7 @@ yes('gamemode.js has a gamemodeId() function', a >= 0 && fnEnd >= 0);
 yes('and a top level try right after it, so it runs at load and nothing has to call it',
     t >= 0 && fnEnd >= 0 && src.slice(fnEnd + 3, t + 1).trim() === '');
 yes('which hashes the file that is loading, read from __filename',
-    block !== null && block.indexOf("gamemodeId(require('fs').readFileSync(__filename))") >= 0);
+    block !== null && block.includes("require('fs').readFileSync(__filename)") && block.includes('gamemodeId(bytes)'));
 
 /*
   Run the block with a given file as __filename and collect what it logs.
@@ -81,8 +81,8 @@ function load(file) {
 }
 
 function parse(line) {
-  const m = /^gamemode\.js is git blob ([0-9a-f]{40}), (\d+) bytes$/.exec(line || '');
-  return m ? { blob: m[1], size: Number(m[2]) } : null;
+  const m = /^gamemode\.js is git blob ([0-9a-f]{40}), (\d+) bytes(?:, sha256 ([0-9a-f]{64}))?$/.exec(line || '');
+  return m ? { blob: m[1], size: Number(m[2]), sha256: m[3] } : null;
 }
 
 if (block === null) {
@@ -106,6 +106,10 @@ if (block === null) {
     const said = parse(got.lines[0]);
     console.log('      ' + (got.lines[0] || '(nothing logged)'));
     yes('the line carries a 40 digit git id and a byte count', said !== null);
+
+    const sha256 = (bytes) => require('crypto').createHash('sha256').update(bytes).digest('hex');
+    yes('the load names the exact bytes that the deployment record hashes',
+        said !== null && said.sha256 === sha256(raw));
 
     const expect = git(['hash-object', SRC]);
     if (expect === null) {
@@ -131,6 +135,8 @@ if (block === null) {
     fs.writeFileSync(crlfFile, crlfBytes);
     const lf = parse(load(lfFile).lines[0]);
     const crlf = parse(load(crlfFile).lines[0]);
+    yes('the record distinguishes LF from CRLF even though their git blobs agree',
+        lf && crlf && lf.sha256 === sha256(lfBytes) && crlf.sha256 === sha256(crlfBytes) && lf.sha256 !== crlf.sha256);
     yes('an LF copy and a CRLF copy of it name the same blob',
         lf !== null && crlf !== null && lf.blob === crlf.blob);
     yes('and each logs its own size on disk, which differ by the line count',

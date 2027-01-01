@@ -33,6 +33,8 @@
        top of one pushed before this check is pushed;
     9. nor is a commit another remote branch has: a branch that merged main
        is pushed with only its own commits read;
+   10. the parts must parse together in a fresh checkout and beside a
+       stale local build. The hook neither runs nor writes the program.
   and, read from this repository: build.yml parses through Check-Parse.ps1,
   so the hook and the build check read one list; the hook is stored LF and
   executable; and the guide says how a clone turns it on.
@@ -52,6 +54,8 @@ function GitOk { $o = @(& git @args 2>&1); if ($LASTEXITCODE -ne 0) { throw ('gi
 $build = [IO.File]::ReadAllText((Join-Path $repo '.github/workflows/build.yml'))
 Yes 'build.yml parses the PowerShell scripts through Check-Parse.ps1' ($build -match '[\\/]scripts[\\/]dev[\\/]Check-Parse\.ps1 -What PowerShell')
 Yes 'and the game scripts through it too, with no list of its own' (($build -match '[\\/]scripts[\\/]dev[\\/]Check-Parse\.ps1 -What Scripts') -and ($build -notmatch 'ParseFile') -and ($build -notmatch 'node --check \$f'))
+$nightly = [IO.File]::ReadAllText((Join-Path $repo '.github/workflows/nightly.yml'))
+Yes 'nightly parses the same game scripts on Node 24' ($nightly -match "(?s)node-version: '24'.*Check-Parse\.ps1 -What Scripts" -and $nightly -notmatch 'node --check \$f')
 $eol = ((& git -C $repo ls-files --eol -- .githooks/pre-push) -join '').Trim()
 Yes ".githooks/pre-push is stored LF, so Git for Windows' sh reads it ($eol)" ($eol -match '^i/lf\s')
 $mode = ((& git -C $repo ls-files -s -- .githooks/pre-push) -join '').Trim()
@@ -216,6 +220,37 @@ exit 0
     $null = GitOk -C $sr merge -q --no-edit main
     $r = Push @('topic')
     Yes "9. a branch that merged main is pushed, reading only its own commits (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'topic') -eq (Head) -and $r.Text -notmatch 'session_main')
+
+    # 10. Both parts strip and parse alone. Only the join redeclares sample.
+    $before = Head
+    $local = Join-Path $sr 'game/gamemode.js'
+    $parts = Join-Path $sr 'game/gamemode'
+    $null = GitOk -C $sr rm -q game/gamemode.js
+    Set-Content -LiteralPath (Join-Path $sr '.gitignore') -Value '/game/gamemode.js'
+    foreach ($f in 'Build-Gamemode.js', 'gamemode-source.js') {
+        Copy-Item -LiteralPath (Join-Path $repo "scripts/dev/$f") -Destination (Join-Path $sr 'scripts/dev')
+    }
+    $null = New-Item -ItemType Directory -Path $parts
+    Set-Content -LiteralPath (Join-Path $parts 'order.json') -Value '{"parts":["first.ts","next.ts"]}'
+    Set-Content -LiteralPath (Join-Path $parts 'first.ts') -Value "throw Error('must not run');", 'const sample: number = 1;'
+    Set-Content -LiteralPath (Join-Path $parts 'next.ts') -Value '// second part', 'const sample: number = 2;'
+    $null = GitOk -C $sr add -A
+    $null = GitOk -C $sr commit -q -m 'duplicate declaration across parts'
+    foreach ($case in 'fresh', 'stale') {
+        if ($case -eq 'stale') { [IO.File]::WriteAllText($local, 'const ok = 1;') }
+        $r = Push @('topic')
+        Yes "10. $case checkout refuses a duplicate and names its source line" (
+            $r.Code -ne 0 -and (Remote 'topic') -eq $before -and $r.Text -match 'game/gamemode/next\.ts(:2:|,line=2::).*sample')
+        Yes "    $case checkout keeps the local build as it was" $(
+            if ($case -eq 'stale') { [IO.File]::ReadAllText($local) -eq 'const ok = 1;' }
+            else { -not (Test-Path -LiteralPath $local) })
+    }
+    Set-Content -LiteralPath (Join-Path $parts 'next.ts') -Value 'const other: number = 2;'
+    $null = GitOk -C $sr commit -q -am 'fix the second part'
+    [IO.File]::WriteAllText($local, 'invalid local (')
+    $r = Push @('topic')
+    Yes '    valid parts pass without running them or reading a broken local build' (
+        $r.Code -eq 0 -and (Remote 'topic') -eq (Head) -and [IO.File]::ReadAllText($local) -eq 'invalid local (')
 } finally {
     Set-Location -LiteralPath $here
     [Environment]::SetEnvironmentVariable('THORNSWOOD_SCRATCH_ROOT', $keep)

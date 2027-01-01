@@ -173,12 +173,16 @@ try {
         $files = @($art.Record.files)
         $data = @($files | Where-Object { $_.path -ceq 'game/gamemode-tables/DATA.json' })
         $gm = @($files | Where-Object { $_.path -ceq 'game/gamemode.js' })
-        $gitGm = (TGit $repo @('rev-parse', "${head}:game/gamemode.js"))[0]
+        $wantGm = Join-Path $tmp 'gamemode-from-parts.js'
+        & node (Join-Path $repo 'scripts/dev/Build-Gamemode.js') --built $wantGm
+        if ($LASTEXITCODE -ne 0) { throw 'The source parts did not build.' }
         Check '3 its tables are the laid build''s' ($data.Count -eq 1 -and $data[0].sha256 -ceq $rec.files['game/gamemode-tables/DATA.json'] -and
             [IO.File]::ReadAllText((Join-Path $art.Folder 'game/gamemode-tables/DATA.json')) -ceq $laidText)
         Check '3 every table the build laid, and none the commit has that the build lacks' (
             (@($files | Where-Object { $_.path.StartsWith('game/gamemode-tables/') }).Count) -eq (@($rec.files.Keys | Where-Object { $_.StartsWith('game/gamemode-tables/') }).Count))
-        Check '3 gamemode.js is the commit''s' ($gm.Count -eq 1 -and (Get-Content -LiteralPath (Join-Path $art.Folder 'game/gamemode.js') -Raw -AsByteStream).Length -eq (TGit $repo @('cat-file', '-s', $gitGm))[0])
+        Check '3 gamemode.js matches the committed parts byte for byte' ($gm.Count -eq 1 -and
+            $gm[0].sha256 -ceq (Sha ([IO.File]::ReadAllBytes($wantGm))) -and
+            $gm[0].sha256 -ceq (Sha ([IO.File]::ReadAllBytes((Join-Path $art.Folder 'game/gamemode.js')))))
         Check '3 the record names the build' ($art.Record.content -ceq "dev $key $head")
     }
     $a = Try-It { New-ThornswoodArtifact -Component gamemode -RepoDir $repo -Paths 'game/gamemode.js', 'game/gamemode-tables' -OutDir $out }

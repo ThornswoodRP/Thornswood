@@ -94,7 +94,7 @@ The dev launcher's News tab marks a note DEV when the dev build has it and main 
 
 ## Put the gamemode on the dev server
 
-When the pull request changed `game\gamemode.js` or the dev server should run that release's gamemode:
+When the pull request changed a part in `game\gamemode` or the dev server should run that release's gamemode:
 
 ```powershell
 .\scripts\deploy\Deploy-DevGamemode.ps1
@@ -129,7 +129,7 @@ The machine that runs `Ship.ps1` still has to sign the build. `records\signing\s
 | Live server build, or the live settings Deploy-Gamemode writes | `.\scripts\deploy\Deploy-Gamemode.ps1`, then `.\scripts\deploy\Deploy-Server.ps1`, from a machine with the fork built | Live server |
 | The server build your commit records, already in the store on the box, with the gamemode | `.\scripts\deploy\Deploy-Server.ps1 -FromStore` for live, `.\scripts\release\Publish-Server.ps1 -Channel dev -FromStore` for dev, from any machine | Live or dev server |
 
-`Deploy-Server.ps1 -GamemodeOnly` sends the committed `game\gamemode.js`, its build stamp, and `game\content\Thornswood-Content.esp` when the live server's copy is not the same size and sha256. The live server keeps its own settings, and no setting may change. Before anything is sent it asks the live server which server build it runs, and refuses unless that is the build `records\server-build.json` names at your commit. A gamemode that needs a new server build, or a change to the live settings (the load order, the NPC, gear, reloot and damage settings, the join pass and the role lists), goes the full way, from a machine with the build. `-PutBack` puts back what either one replaced. Decided by Patrick on 5 Oct, #1089: any machine may put a gamemode live this way.
+`Deploy-Server.ps1 -GamemodeOnly` sends the `gamemode.js` built from the commit’s parts, its build stamp, and `game\content\Thornswood-Content.esp` when the live server's copy is not the same size and sha256. The live server keeps its own settings, and no setting may change. Before anything is sent it asks the live server which server build it runs, and refuses unless that is the build `records\server-build.json` names at your commit. A gamemode that needs a new server build, or a change to the live settings (the load order, the NPC, gear, reloot and damage settings, the join pass and the role lists), goes the full way, from a machine with the build. `-PutBack` puts back what either one replaced. Decided by Patrick on 5 Oct, #1089: any machine may put a gamemode live this way.
 
 `-FromStore` (#459) puts the server build `records\server-build.json` names onto the server from the box's own store, where every publish and full deploy has kept the build it sent since #2467, so any machine can deploy a recorded engine. Before anything is sent the box says which build its store keeps for that record, and with none the run stops there; `-ServerBuild <zip>` sends one first, such as the one the engine build in CI made, held to the record on both sides. The server keeps its own settings, load order and start point, so it is the engine and the gamemode that move. An engine that reads light plugins another way than the running one is refused, because the order it keeps would then mean something else; that one goes the full way.
 

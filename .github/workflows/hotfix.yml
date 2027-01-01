@@ -94,6 +94,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Set up Node for a hotfix on a release that still tracks gamemode.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Make the commit and take its number
         id: make
         shell: pwsh

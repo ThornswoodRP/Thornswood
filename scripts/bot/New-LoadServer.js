@@ -15,8 +15,8 @@
 //                whose files are the record's. Until #6153 this took the
 //                build Release instead, which a pin merge left behind until
 //                the next dev release;
-//   the game     game\gamemode.js, its tables (game\gamemode-tables, which
-//                the gamemode reads as it loads since #5280) and
+//   the game     the parts in game\gamemode, the tables read on load
+//                (game\gamemode-tables since #5280) and
 //                game\content\Thornswood-Content.esp from this checkout;
 //   the masters  Skyrim.esm, Update.esm, Dawnguard.esm, HearthFires.esm and
 //                Dragonborn.esm, downloaded from the copy the fork's own
@@ -162,7 +162,10 @@ function copyGame(out, repo = REPO) {
   if (!fs.existsSync(tables) || !fs.readdirSync(tables).some((n) => n.endsWith('.json'))) {
     throw new Error('the checkout has no game\\gamemode-tables, which the gamemode reads as it loads (#5191)');
   }
-  fs.copyFileSync(path.join(repo, 'game', 'gamemode.js'), path.join(out, 'gamemode.js'));
+  // Only the runner has a checkout. The box's --from copy keeps the
+  // installed program and needs no source builder (#5348).
+  const source = require('../dev/gamemode-source.js');
+  fs.writeFileSync(path.join(out, 'gamemode.js'), source.build(path.join(repo, 'game', 'gamemode')));
   copyTree(tables, path.join(out, 'gamemode-tables'));
 }
 

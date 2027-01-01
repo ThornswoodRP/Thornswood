@@ -108,10 +108,20 @@ const crypto = require('crypto');
 const path = require('path');
 const vm = require('vm');
 const standInEngine = require('./stand-in-engine');
+const gamemodeSource = require('../scripts/dev/gamemode-source.js');
 const { mintPass, passLoginKey, loginMac } = require('../scripts/bot/bot.js');
 
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
+const GAME_DIR = path.join(REPO_DIR, 'game');
+
+// One build per harness process. The worlds and their NPC catalogue see
+// the same source, without reading or refreshing the checkout's joined file.
+let buildText;
+function builtGamemode() {
+  if (buildText === undefined) { buildText = gamemodeSource.build(); }
+  return buildText;
+}
 
 /*
   The realm's game clock, as the engine keeps and answers it (GameClock.h
@@ -284,7 +294,8 @@ const STARTS_AT = Date.UTC(2026, 9, 26, 12, 0, 0);
               server does. Otherwise they have drawn for the week the world
               starts in, and none is there (drawnOmens below)
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
-    gm        the gamemode file (default game/gamemode.js, or GM in the environment)
+    gm        an explicit gamemode file (or GM in the environment); otherwise
+              the current build from the TypeScript parts
     before    code run in front of the gamemode, in its scope: what a harness
               watches the engine with. Never a changed copy of gamemode.js in
               game/, which every harness that reads that folder would meet (#10125)
@@ -293,8 +304,10 @@ const STARTS_AT = Date.UTC(2026, 9, 26, 12, 0, 0);
 */
 function world(opts) {
   opts = opts || {};
-  const SRC = path.resolve(opts.gm || process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'));
-  const gmText = (opts.before || '') + fs.readFileSync(SRC, 'utf8').split(CR).join('');
+  const selected = opts.gm || process.env.GM;
+  const SRC = selected ? path.resolve(selected) : null;
+  const builtText = SRC ? fs.readFileSync(SRC, 'utf8') : builtGamemode();
+  const gmText = (opts.before || '') + (SRC ? builtText.split(CR).join('') : builtText);
   const START = process.cwd();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenario-' + (opts.name || 'world') + '-'));
   ['data', 'private', 'world'].forEach(function (d) { fs.mkdirSync(path.join(dir, d)); });
@@ -338,7 +351,8 @@ function world(opts) {
     tables below would be written into the repository, and Windows refuses the
     link to an ordinary account (EPERM).
   */
-  fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true, dereference: true });
+  const tablesDir = path.join(SRC ? path.dirname(SRC) : GAME_DIR, 'gamemode-tables');
+  fs.cpSync(tablesDir, path.join(dir, 'gamemode-tables'), { recursive: true, dereference: true });
   for (const t in (opts.tables || {})) {
     require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
   }
@@ -352,8 +366,19 @@ function world(opts) {
   }
   const gameClock = realmClock(function () { return clock; });
 
+  // Only readers of w.SRC need a file. Keep it in this world's temporary
+  // folder, so the bytes match the boot even if another build runs later.
+  let worldSource = SRC;
   const w = {
-    dir: dir, SRC: SRC,
+    dir: dir,
+    get SRC() {
+      if (!worldSource) {
+        const file = path.join(dir, 'gamemode.js');
+        fs.writeFileSync(file, builtText, { flag: 'wx' });
+        worldSource = file;
+      }
+      return worldSource;
+    },
     faults: [],      // what the engine would refuse or log as an error
     unmodeled: {},   // engine methods and Papyrus calls this does not model, with counts
     missing: {},     // names asked of the server object that the engine does not have, with counts
@@ -1561,7 +1586,7 @@ function world(opts) {
     (type 3 at offset 8, WAVE_POWER in scripts/mods/Add-ContentRecords.py).
   */
   function declareEmotePowers() {
-    const m = /\bvar EMOTE_POWERS = (\[[^\]]*\]);/.exec(fs.readFileSync(SRC, 'utf8'));
+    const m = /\bvar EMOTE_POWERS = (\[[^\]]*\]);/.exec(builtText);
     const list = m ? JSON.parse(m[1].replace(/'/g, '"')) : [];
     const spit = [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0].concat(new Array(24).fill(0));
     list.forEach(function (desc) {
@@ -2320,7 +2345,7 @@ function drawnOmens(start) {
 let catalogueCache = null;
 function npcCatalogue() {
   if (catalogueCache) { return catalogueCache; }
-  const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8');
+  const gm = builtGamemode();
   // The catalogue is the table NPC_POPULATION_DATA too (#5191, stage 4).
   const population = require('./gamemode-tables.js').inGamemode(gm, 'NPC_POPULATION_DATA');
   // The item catalogues are tables beside the gamemode since #5191 (#5427).
@@ -2393,4 +2418,4 @@ function checks() {
   return c;
 }
 
-module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, realmClock: realmClock, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };
+module.exports = { world: world, checks: checks, builtGamemode: builtGamemode, npcCatalogue: npcCatalogue, realmClock: realmClock, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };

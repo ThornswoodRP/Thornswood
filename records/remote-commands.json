@@ -2022,7 +2022,7 @@
                   },
                   {
                       "script":  "scripts/vps/Check-LiveGamemode.ps1",
-                      "scope":  "\u003ctop\u003e",
+                      "scope":  "Read-Box",
                       "via":  "ssh",
                       "anchor":  "$answer = (Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" $farLine } 2\u003e\u00261) -join \u0027\u0027",
                       "does":  "reads files, settings, logs or status",

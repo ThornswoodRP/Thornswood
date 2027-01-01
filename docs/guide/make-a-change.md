@@ -130,7 +130,7 @@ gh pr create --title "Short title" --body $body
 
 The title says what changed. The body says how you tested it. A fix that finishes an issue says `Refs #123`, with its test task under it as `Test task for #123: <title>`, because its issue is closed with that test task when a main release puts the fix on the main server, not when the pull request merges: `close-shipped.yml` closes it then (`scripts\release\Close-ShippedIssues.ps1`, #3279) ([Everything we need to do goes on the board](the-board.md)). Only work nobody would notice in the game, the launcher, the site, Discord or the staff tools (a test, a workflow, a doc, a script only the team runs) puts `Closes #123` in the body instead, so the merge closes the issue. The pull request targets `main`.
 
-Run the test that covers your change before you open the pull request.
+Run the test that covers your change before you open the pull request. Before running a gamemode test by hand, run `node tests\harness-gamemode.js .` from the repository folder to build the current parts. `Nightly-Harnesses.ps1` does that for you.
 
 ```powershell
 node tests\test-site-local.js
@@ -177,11 +177,11 @@ git add <the file>
 git commit -m "Resolve merge conflict"
 ```
 
-When the file is `game\gamemode.js`, do not edit it: it is built. Resolve the parts in `game\gamemode` that conflicted the same way, then build it again, which writes it whole:
+For a conflict in the gamemode, resolve the parts in `game\gamemode` and check their order in `order.json`. Build again and stage the parts. Git ignores the local `game\gamemode.js` output.
 
 ```powershell
 node scripts\dev\Build-Gamemode.js
-git add game\gamemode game\gamemode.js
+git add game\gamemode
 git commit -m "Resolve merge conflict in the gamemode"
 ```
 

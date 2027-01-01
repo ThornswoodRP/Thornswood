@@ -746,6 +746,14 @@ if ($Only.Trim()) {
     Write-Host ("share {0} of {1}: {2} of the {3} harnesses, {4} s to run them in" -f $Shard, $Of, $mine.Count, $every.Count, $BudgetSeconds)
 }
 
+# #5348. Build once before any selected harness can read the old file.
+# The runner's own -Root fixtures contain just stand-in tests and no game.
+if ($mine.Count -and (-not $PSBoundParameters.ContainsKey('Root') -or (Test-Path -LiteralPath (Join-Path $Root 'game')) -or
+        (Test-Path -LiteralPath (Join-Path $Root 'scripts/dev/gamemode-source.js')))) {
+    & node (Join-Path $PSScriptRoot '../../tests/harness-gamemode.js') $Root
+    if ($LASTEXITCODE -ne 0) { Write-Host '::error::The gamemode build failed, so no harnesses were run.'; exit 1 }
+}
+
 # The order they start in: those that share nothing first, in name order
 # (with -Only, in the order asked), as many at once as -Throttle; then each
 # one whose header says RUNS ALONE, or that the gate leaves out (#6088), with

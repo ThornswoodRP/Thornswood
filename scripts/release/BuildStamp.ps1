@@ -38,6 +38,10 @@
   says whether the commit is enough to get it back. It is null when git cannot
   tell, which is not the same as true.
 
+  -FromGamemodeParts checks a local build against the program built from
+  that commit's own parts. An edit to a part or to either build script is
+  marked dirty even when the output happens to be the same (#5348).
+
   FEED METADATA is separate from the gamemode build. The feeds are this
   machine's working copies,
   %LOCALAPPDATA%\Thornswood\feed\main and ...\feed\dev (Feed-Store.ps1,
@@ -51,6 +55,26 @@
   Nothing here talks to anything but git and the local disk.
 #>
 
+function Test-ThornswoodLocalGamemodeCommit([string]$RepoDir, [string]$Commit, [string]$Sha) {
+  $ErrorActionPreference = 'Stop'
+  try {
+    . (Join-Path $PSScriptRoot '..\deploy\Artifact.ps1')
+    $inputs = @('game/gamemode', 'scripts/dev/Build-Gamemode.js', 'scripts/dev/gamemode-source.js')
+    if (@(Get-ThornswoodUncommitted -RepoDir $RepoDir -Paths $inputs).Count) { return $false }
+    # Rebuild the same commit the stamp names, even if HEAD has moved.
+    $head = Invoke-ThornswoodArtifactGit $RepoDir @('rev-parse', '--verify', "$Commit^{commit}")
+    $git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+    Initialize-ThornswoodArtifactType
+    # The builder creates and cleans its own unique folder under this root.
+    $scratch = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') 'gamemode-stamp'
+    $bytes = Get-ThornswoodArtifactGamemode -RepoDir $RepoDir -Commit $head -Git $git -OutDir (Split-Path -Parent $scratch)
+    return (Get-ThornswoodSha256Hex $bytes) -eq $Sha
+  } catch {
+    Write-Warning "Could not verify the gamemode against $Commit. The stamp leaves the match unknown. $($_.Exception.Message)"
+    return $null
+  }
+}
+
 function New-ThornswoodBuildStamp {
   param(
     [Parameter(Mandatory = $true)][string]$Gamemode,
@@ -61,7 +85,8 @@ function New-ThornswoodBuildStamp {
     # commit is the answer, since a gamemode read out of a zip is outside the
     # repo and git cannot say, and an artifact is always the commit's own
     # bytes: a deploy with uncommitted changes is refused (#1121).
-    $Artifact
+    $Artifact,
+    [switch]$FromGamemodeParts
   )
 
   # git writes to stderr in normal operation and the deploy scripts run with
@@ -83,15 +108,22 @@ function New-ThornswoodBuildStamp {
     # which Format-ThornswoodBuildStamp prints as "no commit".
     $out = & git -C $RepoDir rev-parse --short HEAD 2>$null
     if ($LASTEXITCODE -eq 0 -and $out) { $commit = ([string]($out | Select-Object -First 1)).Trim() }
-    if ($commit) {
+    if ($commit -and $FromGamemodeParts) {
+      $atCommit = Test-ThornswoodLocalGamemodeCommit $RepoDir $commit $sha
+    } elseif ($commit) {
       # Compared by git rather than by hashing HEAD's copy, because the checkout
       # converts line endings and the two hashes differ for a file that has not
       # changed at all. 0 is the same, 1 is edited, anything else is git saying
       # it cannot answer, such as a gamemode from outside the repo.
       $full = (Resolve-Path -LiteralPath $Gamemode).ProviderPath.Replace('\', '/')
-      & git -C $RepoDir diff --quiet HEAD -- $full 2>$null | Out-Null
-      if ($LASTEXITCODE -eq 0) { $atCommit = $true }
-      elseif ($LASTEXITCODE -eq 1) { $atCommit = $false }
+      # git diff alone also reports success for an ignored or untracked
+      # file. There is no committed copy to compare in that case.
+      & git -C $RepoDir --literal-pathspecs ls-files --error-unmatch -- $full 2>$null | Out-Null
+      if ($LASTEXITCODE -eq 0) {
+        & git -C $RepoDir --literal-pathspecs diff --quiet $commit -- $full 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) { $atCommit = $true }
+        elseif ($LASTEXITCODE -eq 1) { $atCommit = $false }
+      }
     }
   }
 
@@ -134,11 +166,19 @@ function Save-ThornswoodBuildStamp {
     [Parameter(Mandatory = $true)][string]$RepoDir,
     [Parameter(Mandatory = $true)][string]$Path,
     [string]$FeedDir,
-    $Artifact
+    $Artifact,
+    [switch]$FromGamemodeParts
   )
-  $stamp = New-ThornswoodBuildStamp -Gamemode $Gamemode -Channel $Channel -RepoDir $RepoDir -FeedDir $FeedDir -Artifact $Artifact
+  $stamp = New-ThornswoodBuildStamp -Gamemode $Gamemode -Channel $Channel -RepoDir $RepoDir -FeedDir $FeedDir -Artifact $Artifact -FromGamemodeParts:$FromGamemodeParts
   [IO.File]::WriteAllText($Path, ($stamp | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
   return $stamp
+}
+
+# Two commits can build identical JavaScript. The stamp sent with an artifact
+# must name its commit and say so positively, even if the bytes match (#5348).
+function Test-ThornswoodStampCommit($Stamp, $Artifact) {
+  return ($Stamp.commit -is [string] -and $Stamp.commit -ceq $Artifact.Short -and
+          $Stamp.gamemodeMatchesCommit -is [bool] -and $Stamp.gamemodeMatchesCommit)
 }
 
 # True when the stamp at $Path is there, parses, and describes this gamemode.
@@ -147,10 +187,15 @@ function Save-ThornswoodBuildStamp {
 function Test-ThornswoodBuildStamp {
   param(
     [Parameter(Mandatory = $true)][string]$Path,
-    [Parameter(Mandatory = $true)][string]$Gamemode
+    [Parameter(Mandatory = $true)][string]$Gamemode,
+    $Artifact,
+    [ValidateSet('main', 'dev')][string]$Channel
   )
   if (-not (Test-Path -LiteralPath $Path) -or -not (Test-Path -LiteralPath $Gamemode)) { return $false }
-  try { $s = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop } catch { return $false }
+  try {
+    $s = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    if ($Artifact -and ($s.channel -ne $Channel -or -not (Test-ThornswoodStampCommit $s $Artifact))) { return $false }
+  } catch { return $false }
   $want = (Get-FileHash -LiteralPath $Gamemode -Algorithm SHA256).Hash.ToLowerInvariant()
   return ([string]$s.gamemodeSha256 -eq $want)
 }

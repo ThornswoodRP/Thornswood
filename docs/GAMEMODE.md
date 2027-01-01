@@ -61,9 +61,9 @@ between them into the one file. A part is a script, not a module: no import
 or export, and every part shares the file's one top-level scope, so the
 banners and `gamemode.js:name` citations below still find code by name.
 
-Change a part, then build. `tests\test-2181-gamemode-source.js` fails when
-`game\gamemode.js` is not exactly what the parts build, so a hand edit to it
-is refused. `Build-Gamemode.js --where <line>` names the part an error's line
+Change a part, then build. Commit the source parts and their order. Git ignores
+`game\gamemode.js`. `Build-Gamemode.js --check` checks the source and compares
+any existing output. `Build-Gamemode.js --where <line>` names the part an error's line
 is in. The builders that still write into the code (the bundles, the staff
 data, the NPC population data) edit the parts the same way, through
 `scripts\dev\gamemode-source.js` (and `gamemode_source.py` for Python). The
@@ -173,7 +173,7 @@ Which tests drive each handler is in
 
 ## Startup and settings
 
-At load, in file order: the generated tables at the top; the git blob id is logged
+At load, in file order: the generated tables at the top; the git blob id and SHA256 are logged
 (`gamemode.js:gamemode.js is git blob`); the respawn properties are declared and the chargen timer
 starts (`gamemode.js:g.__thornswoodChargenTimer = setInterval(guard('chargenTick', chargenTick),`); `gamemode.js:log('gamemode loaded:',` logs
 "gamemode loaded" with cell, station and town counts; then each later block
@@ -552,22 +552,28 @@ approval of the promotion puts the same Release on main
   and writes `server-settings.json` and the load order; it does not talk to
   the VPS (`scripts\deploy\Deploy-Gamemode.ps1:This script does not stop the live server and does not talk to the VPS`). Then `.\scripts\deploy\Deploy-Server.ps1`
   stages the build on the VPS, warns, swaps and restarts
-  (`scripts\deploy\Deploy-Server.ps1:game\gamemode.js as the commit holds it`: it takes `gamemode.js` from `game` as committed, not the copy in the build).
+  (`scripts\deploy\Deploy-Server.ps1:game\gamemode.js built from the commit`).
   That pair needs the fork built on the machine running it. A gamemode
   change alone needs no build: `.\scripts\deploy\Deploy-Server.ps1 -GamemodeOnly`,
-  from any machine, sends the committed `gamemode.js`, its build stamp and
+  from any machine, sends the built `gamemode.js`, its build stamp and
   `Thornswood-Content.esp` when its size changed, and keeps the live server's
   own settings with no key allowed to move. It refuses before anything is sent
   unless the live server runs the server build the commit records
   (`scripts\deploy\Deploy-Server.ps1:refuses unless the box's server-build.json is the record the commit holds`, issue #1089).
 
-Ship does not carry `gamemode.js`. `.\scripts\vps\Check-LiveGamemode.ps1` says
-whether the live server runs the file in this repository, by hash. When they
-differ it reads the server's `thornswood-build.json` for the commit it was
+`.\scripts\vps\Check-LiveGamemode.ps1` builds the parts in a temporary file
+and checks the installed bytes and tables. A load match also requires a completed
+load in `server.log` with the same SHA256 as the file and its build record. An
+older server or expired log can only give a file match. When files differ, the
+check reads `thornswood-build.json` for the commit the gamemode was
 deployed from and asks git which side is newer, and it names the deploy steps
 only when this checkout is (issue #4829).
 
 ## Tests that read it
+
+The runner builds once before starting the selected harnesses. For a single
+harness, run `node tests\harness-gamemode.js .` first. It checks the build
+against `game\gamemode.js` and puts the current bytes there if needed.
 
 The build check runs every `test-*.js` and `test-*.ps1` harness in `tests\`
 and in each product's own tests folder that `tests\gate-excluded.txt` does

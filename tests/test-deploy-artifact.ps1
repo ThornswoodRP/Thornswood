@@ -99,6 +99,7 @@ function Blob([string]$dir, [string]$spec) {
     $psi.FileName = 'git'
     $psi.Arguments = '-C "' + $dir + '" cat-file blob ' + $spec
     $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true
     $p = [Diagnostics.Process]::Start($psi)
     $ms = New-Object IO.MemoryStream
@@ -308,6 +309,20 @@ try {
     Yes '  and the folder it was built in is gone' (@(Get-ChildItem -LiteralPath $gmOut -Force -Filter '.gamemode-*').Count -eq 0)
     $ga2 = New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir (Join-Path $tmp 'out-gm2')
     Yes '  built twice: one sha256' ($ga -and $ga2.Sha256 -eq $ga.Sha256)
+    # A previous deploy can leave the unpacked file behind for reuse (#5348).
+    # Its path and length say nothing about its contents.
+    $gmCached = Join-Path $ga.Folder 'game/gamemode.js'
+    $bad = $want.Replace('= 1;', '= 9;')
+    Put $gmCached $bad
+    $why = Refusal { New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir $gmOut }
+    Yes '  same-size damage to the unpacked gamemode refuses reuse before stamping' (
+        $bad -cne $want -and $why -match 'gamemode.js.*sha256' -and [IO.File]::ReadAllText($gmCached) -ceq $bad)
+    Put $gmCached $want
+    Put (Join-Path $gmSrc 'scripts/dev/gamemode-source.js') '// local change'
+    $why = Refusal { New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir $gmOut }
+    Yes '  a builder change also refuses an artifact without an explicit -AlsoSends' (
+        $why -match 'scripts/dev/gamemode-source.js')
+    Remove-Item -LiteralPath (Join-Path $gmSrc 'scripts/dev/gamemode-source.js')
 
     Put (Join-Path $gmSrc 'game\gamemode\body.ts') "const n: number = 2;`nconsole.log(n);`n"
     $why = Refusal { New-ThornswoodArtifact -Component gamemode -RepoDir $gmSrc -Paths 'game/gamemode.js' -OutDir (Join-Path $tmp 'out-gm3') }
@@ -606,10 +621,18 @@ if ($ps) {
     $firstScp = @(Commands $ps 'scp' | Sort-Object { $_.Extent.StartOffset })
     Yes 'Publish-Server refuses uncommitted files before its first scp' (
         $as.Count -eq 1 -and $firstScp.Count -ge 1 -and $as[0].Extent.StartOffset -lt $firstScp[0].Extent.StartOffset)
-    $pt = $ps.Extent.Text
-    Yes '  and checks the installer, the log writer, the gamemode and the most online record' (
-        $pt.Contains("'scripts/deploy/Install-ThornswoodServer.ps1'") -and $pt.Contains("'scripts/vps/Server-Log.js'") -and
-        $pt.Contains("'game/gamemode.js'") -and $pt.Contains("'records/most-online.json'"))
+    # The artifact still names the built file later. Check only the paths
+    # assigned to the list that the publish guards before it contacts the box.
+    $inputs = @($ps.FindAll({ param($n)
+        $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+        $n.Left.Extent.Text -eq '$committedOnly' -and $as.Count -eq 1 -and
+        $n.Extent.EndOffset -le $as[0].Extent.StartOffset
+    }, $true) | ForEach-Object { $_.Right.Extent.Text }) -join "`n"
+    Yes '  and checks the installer, log writer, source parts, both builders and most online record' (
+        $as.Count -eq 1 -and (Arg $as[0] 'Paths') -eq '$committedOnly' -and
+        $inputs.Contains("'scripts/deploy/Install-ThornswoodServer.ps1'") -and $inputs.Contains("'scripts/vps/Server-Log.js'") -and
+        $inputs.Contains("'game/gamemode'") -and $inputs.Contains("'scripts/dev/Build-Gamemode.js'") -and
+        $inputs.Contains("'scripts/dev/gamemode-source.js'") -and $inputs.Contains("'records/most-online.json'"))
 }
 
 $ds = Read-Ast 'scripts\deploy\Deploy-Server.ps1'

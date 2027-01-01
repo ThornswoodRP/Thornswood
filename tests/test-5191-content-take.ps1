@@ -252,12 +252,16 @@ try {
         'game/data/last-plugin.recipe'        = $built['game/data/last-plugin.recipe']
         'game/gamemode.js'                    = $enc.GetBytes('old gamemode code')
     }
-    $gmBefore = Sha ([IO.File]::ReadAllBytes((Join-Path $repo 'game/gamemode.js')))
+    # A developer can have a local build. A clean runner starts without one.
+    $localProgram = Join-Path $repo 'game/gamemode.js'
+    $localBytes = $enc.GetBytes('this checkout''s local gamemode')
+    [IO.File]::WriteAllBytes($localProgram, $localBytes)
+    $gmBefore = Sha $localBytes
     $other = Plant $newest $null ('a' * 64)
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $other, '-Output', $out)
     $same = @('game/content/Thornswood-Content.esp', 'game/data/last-plugin.recipe' | Where-Object { (Sha ([IO.File]::ReadAllBytes((Join-Path $repo $_)))) -ne (Sha $newest[$_]) }).Count -eq 0
     Check '3 -Newest writes the newest build over the checkout, whatever its key' ($r.Code -eq 0 -and $same -and $r.Text -match "TOOK $('a' * 64) FROM $head`: 2 files")
-    Check '3 and only what this checkout''s chain writes, saying what it left' ((Sha ([IO.File]::ReadAllBytes((Join-Path $repo 'game/gamemode.js')))) -eq $gmBefore -and
+    Check '3 and only what this checkout''s chain writes, saying what it left' ((Sha ([IO.File]::ReadAllBytes($localProgram))) -eq $gmBefore -and
         $r.Text -match "left 1 file\(s\) of the build that this checkout's chain does not write: game/gamemode\.js")
     $said = @(Get-Content -LiteralPath $out)
     Check '3 and says OTHER KEY when it is not of this checkout''s inputs, with same=no, the build''s key and commit' (
@@ -265,7 +269,9 @@ try {
     TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
     Remove-Item -LiteralPath $out -Force
+    Check '3 a clean checkout has no local gamemode' (-not (Test-Path -LiteralPath $localProgram))
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (Plant $newest), '-Output', $out)
+    Check '3 an older build cannot supply gamemode code to a clean checkout' (-not (Test-Path -LiteralPath $localProgram))
     Check '3 and SAME KEY, same=yes, when it is' ($r.Code -eq 0 -and $r.Text -match 'SAME KEY' -and @(Get-Content -LiteralPath $out) -contains 'same=yes')
     TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null

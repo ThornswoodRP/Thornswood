@@ -64,7 +64,7 @@
   in it open, and a virus scanner opens the files an unpack has just closed
   (#2888). A run that finds the name taken holds what is there to what it
   built (the zip by its sha256, the record field by field, the folder the
-  .folder file names by every file's size), uses it when it is the same and
+  .folder file names by size and the gamemode by sha256), uses it when it is the same and
   says so, and refuses, changing nothing, when it is not.
 
   ON THE BOX, C:\Thornswood-Deploys:
@@ -343,9 +343,9 @@ function Read-ThornswoodArtifactText([string]$Path) {
   } finally { $stream.Dispose() }
 }
 
-# The whole sha256 of a zip at its name, sharing its publishing handle.
-function Get-ThornswoodArtifactZipSha256([string]$Zip) {
-  $stream = Open-ThornswoodArtifactFile $Zip
+# The whole sha256 of an artifact file, sharing its publishing handle.
+function Get-ThornswoodArtifactFileSha256([string]$File) {
+  $stream = Open-ThornswoodArtifactFile $File
   try {
     $h = [Security.Cryptography.SHA256]::Create()
     try { return (-join ($h.ComputeHash($stream) | ForEach-Object { $_.ToString('x2') })) } finally { $h.Dispose() }
@@ -367,7 +367,7 @@ function Expand-ThornswoodArtifactZip([string]$Zip, [string]$To) {
 function Save-ThornswoodArtifactZip([string]$Building, [string]$Zip, [string]$Sha256) {
   if (Set-ThornswoodArtifactName $Building $Zip) { return }
   Remove-Item -LiteralPath $Building -Force
-  $there = Get-ThornswoodArtifactZipSha256 $Zip
+  $there = Get-ThornswoodArtifactFileSha256 $Zip
   if ($there -ne $Sha256) {
     throw ("$Zip is already there and is not the zip this run built (its sha256 is $there, this build's is $Sha256). Nothing was replaced: remove that file and run again.")
   }
@@ -444,6 +444,11 @@ function Get-ThornswoodArtifactFolderShort([string]$Folder, $Contents) {
     $p = Join-Path $Folder (([string]$f.path) -replace '/', [IO.Path]::DirectorySeparatorChar)
     if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return ($f.path + ' is missing') }
     if ((Get-Item -LiteralPath $p).Length -ne [long]$f.size) { return ($f.path + ' is not ' + $f.size + ' bytes') }
+    # This unpacked copy, including one another run left here, is what gets
+    # stamped and sent. An equal-length edit has to fail before either step.
+    if ($f.path -ceq $script:ThornswoodBuiltGamemode -and (Get-ThornswoodArtifactFileSha256 $p) -cne $f.sha256) {
+      return ($f.path + ' does not match its sha256')
+    }
   }
   return ''
 }
@@ -643,7 +648,11 @@ function New-ThornswoodArtifact {
       if ((Test-ThornswoodBuiltPath $builtPaths $a) -and -not $laid.Files.Contains($a)) { throw "the $Component deploy sends $a, which the content build writes, and the build laid over this checkout ($($laid.Key)) has no $a. Nothing was built." }
     }
   }
-  Assert-ThornswoodCommitted -RepoDir $RepoDir -Paths (@($Paths) + @($AlsoSends) + @($(if ($takesGamemode) { $script:ThornswoodGamemodeSource }))) -What ('the ' + $Component + ' deploy') -Laid $(if ($laid) { $laid.Files } else { $null })
+  $inputs = @($Paths) + @($AlsoSends)
+  if ($takesGamemode) {
+    $inputs += $script:ThornswoodGamemodeSource, 'scripts/dev/Build-Gamemode.js', 'scripts/dev/gamemode-source.js'
+  }
+  Assert-ThornswoodCommitted -RepoDir $RepoDir -Paths $inputs -What ('the ' + $Component + ' deploy') -Laid $(if ($laid) { $laid.Files } else { $null })
   if (-not $OutDir) {
     $where = Join-Path $PSScriptRoot '..\release\Where.ps1'
     $OutDir = Join-Path (Join-Path (& $where Out) 'deploys') $Component
@@ -805,7 +814,7 @@ function Assert-ThornswoodSourceIntegrity {
   if (-not (Test-Path -LiteralPath $Artifact.Zip)) {
     throw "Refused: the $component artifact zip is missing, so nothing was sent and the box was not touched."
   }
-  $zipHash = Get-ThornswoodArtifactZipSha256 $Artifact.Zip
+  $zipHash = Get-ThornswoodArtifactFileSha256 $Artifact.Zip
   if ($zipHash -ne ([string]$Artifact.Sha256).ToLowerInvariant()) {
     throw "Refused: the $component artifact zip is not the bytes built from $($commit.Substring(0, 12)), so nothing was sent and the box was not touched."
   }

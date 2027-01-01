@@ -160,8 +160,7 @@ $StartRig = {
     foreach ($name in 'scripts', 'records', 'layout.json', '.gitignore') {
         Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $fresh -Recurse
     }
-    Copy-Item -LiteralPath (Join-Path $repo 'game/gamemode.js') -Destination (Join-Path $fresh 'game')
-    # And the parts the artifact builds it from (#5348).
+    # The artifact builds gamemode.js from these parts in a source-only checkout.
     Copy-Item -LiteralPath (Join-Path $repo 'game/gamemode') -Destination (Join-Path $fresh 'game') -Recurse
     & git -C $fresh init -q
     if ($LASTEXITCODE) { throw 'Could not initialize the scratch checkout.' }

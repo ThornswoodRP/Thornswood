@@ -228,3 +228,6 @@ bot/data/
 /docs/systems/lists/
 /docs/systems/who-makes-it.md
 /game/gamemode-tables/
+
+# Built by Build-Gamemode.js or by the harness runner from the parts (#5348).
+/game/gamemode.js

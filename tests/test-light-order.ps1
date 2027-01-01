@@ -26,7 +26,9 @@
     2. Which engine a record describes, and a plugin's lightness from its
        header, the same rule as the engine's IsLightPlugin.
     3. Deploy-Gamemode.ps1, a copy run in a scratch tree laid out like the
-       repository, three times: against a record of an engine that loads no
+       repository. First, a fresh build from the parts, with no built file
+       and then a stale one, and the explicit -Gamemode override (#5348).
+       Then against a record of an engine that loads no
        light plugin, where the light ones are left out and anything mastering
        one is pruned as before; against one that does, where every plugin the
        game loads is listed in its order, the light order is the game's and
@@ -55,6 +57,7 @@
 param([string]$Repo)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Repo) { $Repo = Split-Path -Parent $Here }
@@ -271,7 +274,7 @@ try {
     function New-Tree([string]$name, [string]$record) {
         $t = Join-Path $scratch $name
         foreach ($rel in 'scripts\deploy\Deploy-Gamemode.ps1', 'scripts\deploy\MaxOnline.ps1', 'scripts\deploy\ServerOrder.ps1', 'scripts\deploy\LastPluginRecipe.ps1',
-                         'scripts\release\BuildStamp.ps1', 'scripts\release\Read-JsonFile.ps1', 'scripts\release\RecordShape.ps1',
+                         'scripts\release\BuildStamp.ps1', 'scripts\release\Get-ScratchDir.ps1', 'scripts\release\Read-JsonFile.ps1', 'scripts\release\RecordShape.ps1',
                          'records\most-online.json') {
             $from = Join-Path $Repo $rel
             if (-not (Test-Path -LiteralPath $from)) { continue }
@@ -280,6 +283,7 @@ try {
             Copy-Item -LiteralPath $from -Destination $to
         }
         Put (Join-Path $t 'records\server-build.json') $record
+        Put (Join-Path $t 'scripts\release\Where.ps1') 'Join-Path $env:LOCALAPPDATA "no-feed"'
         Put (Join-Path $t 'scripts\mods\LoadOrder.ps1') @'
 function Get-CollectionState([string]$Url) { [pscustomobject]@{ Slug = 'tslight'; Have = 4; Newest = 4; Behind = $false; Known = $true } }
 '@
@@ -307,21 +311,26 @@ function Get-CollectionState([string]$Url) { [pscustomobject]@{ Slug = 'tslight'
         New-Item -ItemType Directory -Force -Path (Join-Path $t 'appdata'), (Join-Path $t 'localappdata') | Out-Null
         return $t
     }
-    function Invoke-Copy([string]$t, [string[]]$More = @()) {
-        $saved = @{ APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA }
+    function Invoke-Copy([string]$t, [string[]]$More = @(), [string]$Gamemode = (Join-Path $t 'game\gamemode.js'),
+                         [string]$Dist = (Join-Path $t 'dist')) {
+        $saved = @{ APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA; Ceiling = $env:GIT_CEILING_DIRECTORIES }
         $env:APPDATA = Join-Path $t 'appdata'
         $env:LOCALAPPDATA = Join-Path $t 'localappdata'
+        $env:GIT_CEILING_DIRECTORIES = $scratch
+        $mode = @()
+        if ($Gamemode) { $mode = @('-Gamemode', $Gamemode) }
         $eap = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try {
             $out = @(& $shell -NoProfile -File (Join-Path $t 'scripts\deploy\Deploy-Gamemode.ps1') `
-                       -Gamemode (Join-Path $t 'game\gamemode.js') -Dist (Join-Path $t 'dist') `
+                       @mode -Dist $Dist `
                        -Data (Join-Path $t 'Game\Data') -Plugins (Join-Path $t 'plugins.txt') @More 2>&1 | ForEach-Object { [string]$_ })
             $code = $LASTEXITCODE
         } finally {
             $ErrorActionPreference = $eap
             $env:APPDATA = $saved.APPDATA
             $env:LOCALAPPDATA = $saved.LOCALAPPDATA
+            $env:GIT_CEILING_DIRECTORIES = $saved.Ceiling
         }
         return [pscustomobject]@{ Code = $code; Text = ($out -join "`n") }
     }
@@ -330,6 +339,99 @@ function Get-CollectionState([string]$Url) { [pscustomobject]@{ Slug = 'tslight'
     # file name is the part after the last separator of either kind, since
     # GetFileName off Windows does not split on \ (#2989).
     function Leaves($s) { return [string[]]@($s.loadOrder | ForEach-Object { @(([string]$_) -split '[\\/]')[-1] }) }
+
+    # A local build from just the parts, with no changes to the checkout.
+    $t = New-Tree 'from parts' (ServerRecord $true)
+    $source = Join-Path $t 'game\gamemode'
+    $joined = Join-Path $t 'game\gamemode.js'
+    $built = Join-Path $t 'dist\gamemode.js'
+    $stamp = Join-Path $t 'dist\thornswood-build.json'
+    Remove-Item -LiteralPath $joined
+    New-Item -ItemType Directory -Path (Join-Path $t 'scripts\dev') | Out-Null
+    foreach ($file in 'Build-Gamemode.js', 'gamemode-source.js') {
+        Copy-Item -LiteralPath (Join-Path $Repo "scripts\dev\$file") -Destination (Join-Path $t 'scripts\dev')
+    }
+    Put (Join-Path $source 'order.json') '{"parts":["first.ts","end.ts"]}'
+    Put (Join-Path $source 'first.ts') "const count: number = 11;`n"
+    Put (Join-Path $source 'end.ts') "count + 1;`n"
+    $orderFile = Join-Path $t 'order\server-settings.json'
+    $r = Invoke-Copy $t @('-OrderOnly', $orderFile) -Gamemode ''
+    Yes 'a fresh checkout gives the order alone without writing a gamemode or stamp' (
+        $r.Code -eq 0 -and (Test-Path -LiteralPath $orderFile) -and -not (Test-Path -LiteralPath $joined) -and
+        -not (Test-Path -LiteralPath $built) -and -not (Test-Path -LiteralPath $stamp))
+    $r = Invoke-Copy $t -Gamemode ''
+    if ($r.Code -ne 0) { Write-Host $r.Text }
+    Yes 'a fresh checkout builds the ordered parts and puts the tables beside them' (
+        $r.Code -eq 0 -and [IO.File]::ReadAllText($built) -match '^const count += 11;\ncount \+ 1;\n$' -and
+        (Test-Path -LiteralPath (Join-Path $t 'dist\gamemode-tables\WAY_OUT.json')) -and -not (Test-Path -LiteralPath $joined))
+    if ($r.Code -eq 0) {
+        $proof = [IO.File]::ReadAllText($stamp) | ConvertFrom-Json
+        Yes 'a local copy without git is stamped with its actual hash and no commit claim' (
+            $proof.channel -eq 'main' -and $proof.gamemodeSha256 -eq (Get-FileHash -LiteralPath $built).Hash -and
+            $proof.commit -eq '' -and $null -eq $proof.gamemodeMatchesCommit)
+    }
+    # Exercise the default stamp through the same copied script. Nothing
+    # outside the named sources is part of this scratch commit.
+    foreach ($rel in 'scripts\deploy\Artifact.ps1', 'scripts\vps\Vps.ps1', 'scripts\vps\Send-Script.ps1', 'scripts\vps\Lock-Folder.ps1') {
+        $to = Join-Path $t $rel
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $Repo $rel) -Destination $to
+    }
+    & git -C $t init -q
+    if ($LASTEXITCODE -ne 0) { throw 'Could not make the scratch repository' }
+    & git -C $t -c core.autocrlf=false add -- game/gamemode scripts/dev
+    & git -C $t -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m 'parts'
+    if ($LASTEXITCODE -ne 0) { throw 'Could not commit the scratch parts' }
+    Put $joined '// stale'
+    $r = Invoke-Copy $t -Gamemode ''
+    $proof = [IO.File]::ReadAllText($stamp) | ConvertFrom-Json
+    Yes 'the actual build matches the source commit with a stale joined file in the checkout' (
+        $r.Code -eq 0 -and $proof.gamemodeMatchesCommit -eq $true -and $proof.commit -eq (& git -C $t rev-parse --short HEAD))
+    Put (Join-Path $source 'end.ts') "count + 2;`n"
+    $r = Invoke-Copy $t -Gamemode ''
+    $proof = [IO.File]::ReadAllText($stamp) | ConvertFrom-Json
+    Yes 'the local build records the hash of edited source as dirty' ($r.Code -eq 0 -and
+        $proof.gamemodeMatchesCommit -eq $false -and $proof.gamemodeSha256 -eq (Get-FileHash -LiteralPath $built).Hash)
+    Yes 'a stale joined copy and the typed source are left as they were' ($r.Code -eq 0 -and
+        [IO.File]::ReadAllText($built).EndsWith("count + 2;`n") -and [IO.File]::ReadAllText($joined) -ceq '// stale' -and
+        [IO.File]::ReadAllText((Join-Path $source 'first.ts')) -ceq "const count: number = 11;`n")
+    $r = Invoke-Copy $t -Gamemode '' -Dist (Join-Path $t 'game')
+    Yes 'a mistaken -Dist pointing at the source leaves the original program and tables alone' (
+        $r.Code -ne 0 -and [IO.File]::ReadAllText($joined) -ceq '// stale' -and
+        (Test-Path -LiteralPath (Join-Path $t 'game\gamemode-tables\WAY_OUT.json')))
+    $link = if ($OnWindows) { 'Junction' } else { 'SymbolicLink' }
+    $alias = Join-Path $t 'alias of game'
+    New-Item -ItemType $link -Path $alias -Target (Join-Path $t 'game') | Out-Null
+    $r = Invoke-Copy $t -Gamemode '' -Dist $alias
+    Yes 'a linked -Dist cannot overwrite the source or clear its tables' (
+        $r.Code -ne 0 -and $r.Text -match 'Choose a different -Dist' -and
+        [IO.File]::ReadAllText($joined) -ceq '// stale' -and
+        (Test-Path -LiteralPath (Join-Path $t 'game\gamemode-tables\WAY_OUT.json')) -and
+        -not (Test-Path -LiteralPath (Join-Path $t 'game\thornswood-build.json')))
+    $aliasBuild = Join-Path $t 'linked tables'
+    New-Item -ItemType Directory -Path $aliasBuild | Out-Null
+    New-Item -ItemType $link -Path (Join-Path $aliasBuild 'gamemode-tables') -Target (Join-Path $t 'game\gamemode-tables') | Out-Null
+    $r = Invoke-Copy $t -Gamemode '' -Dist $aliasBuild
+    Yes 'a linked table destination is refused before writing the program' (
+        $r.Code -ne 0 -and $r.Text -match 'Choose a different -Dist' -and
+        -not (Test-Path -LiteralPath (Join-Path $aliasBuild 'gamemode.js')) -and
+        (Test-Path -LiteralPath (Join-Path $t 'game\gamemode-tables\WAY_OUT.json')))
+    Put (Join-Path $source 'end.ts') "const count: number = 12;`n"
+    $r = Invoke-Copy $t -Gamemode ''
+    Yes 'two valid parts whose joined program fails syntax checks do not replace the build' (
+        $r.Code -ne 0 -and $r.Text -match 'gamemode\.js does not parse' -and [IO.File]::ReadAllText($built).EndsWith("count + 2;`n"))
+    Put (Join-Path $source 'order.json') '{"parts":["absent.ts"]}'
+    $r = Invoke-Copy $t -Gamemode ''
+    Yes 'a bad source stops before the build changes even with a local file present' (
+        $r.Code -ne 0 -and $r.Text -match 'absent\.ts' -and [IO.File]::ReadAllText($built).EndsWith("count + 2;`n"))
+    $explicit = Join-Path $t 'elsewhere\explicit.js'
+    Put $explicit '// explicit'
+    Put (Join-Path $t 'elsewhere\gamemode-tables\EXPLICIT.json') '[1]'
+    $r = Invoke-Copy $t -Gamemode $explicit
+    Yes '-Gamemode takes an explicit file and its own tables without reading the parts' ($r.Code -eq 0 -and
+        [IO.File]::ReadAllText($built) -ceq '// explicit' -and
+        [IO.File]::ReadAllText((Join-Path $t 'dist\gamemode-tables\EXPLICIT.json')) -ceq '[1]' -and
+        -not (Test-Path -LiteralPath (Join-Path $t 'dist\gamemode-tables\WAY_OUT.json')))
 
     # An engine that loads no light plugin: what the live server is today.
     $t = New-Tree 'no-light' (ServerRecord $null)

@@ -297,6 +297,8 @@ async function main() {
   cp.execFileSync('git', ['clone', '-q', '--no-local', '--no-checkout', REPO, pristine]);
   const head = cp.execFileSync('git', ['-C', REPO, 'rev-parse', 'HEAD']).toString().trim();
   cp.execFileSync('git', ['-C', pristine, 'checkout', '-q', '--detach', head]);
+  // #5348. Each copy traced below needs the same built file as the gate.
+  cp.execFileSync(process.execPath, [path.join(pristine, 'tests/harness-gamemode.js'), pristine], { cwd: pristine, stdio: 'inherit' });
   let list = names;
   if (!list.length) {
     // The gate of the commit being traced, not of the working tree.

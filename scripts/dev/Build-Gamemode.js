@@ -6,9 +6,10 @@
 //
 //   node scripts/dev/Build-Gamemode.js              write the code bundles into the parts, then
 //                                                   game/gamemode.js from the parts
-//   node scripts/dev/Build-Gamemode.js --check      fail when game/gamemode.js is not what the
-//                                                   parts build, or a bundle is not what its
-//                                                   own sources make
+//   node scripts/dev/Build-Gamemode.js --check      check the bundles, build in memory and
+//                                                   compare any local game/gamemode.js
+//   node scripts/dev/Build-Gamemode.js --parse      parse the joined parts without running
+//                                                   them or touching the local build
 //   node scripts/dev/Build-Gamemode.js --where 3120 which part line 3120 of gamemode.js is in
 //   node scripts/dev/Build-Gamemode.js --read <file>   write the joined source to <file>
 //   node scripts/dev/Build-Gamemode.js --write <file>  write the joined source in <file> back
@@ -24,6 +25,7 @@
 // --source <folder> names another source folder, built beside it as
 // <folder>.js, for a harness.
 const { spawnSync } = require('child_process');
+const { Script } = require('node:vm');
 const fs = require('fs');
 const path = require('path');
 const source = require('./gamemode-source.js');
@@ -49,6 +51,24 @@ function firstDifference(a, b) {
   return 0;
 }
 
+// Two parts that parse alone can redeclare the same name when joined. V8
+// reports the line in the joined program. Give the hook the tracked line.
+function parse(dir) {
+  if (typeof require('node:module').stripTypeScriptTypes !== 'function') {
+    throw new Stop('This Node has no module.stripTypeScriptTypes. Use Node 24 to parse the gamemode.', 2);
+  }
+  const text = source.build(dir);
+  try {
+    new Script(text, { filename: 'gamemode.js' });
+  } catch (e) {
+    const match = /^gamemode\.js:(\d+)/.exec(e.stack);
+    const at = match && source.where(dir, Number(match[1]));
+    if (!at) throw e;
+    throw new Stop(rel(path.join(dir, at.part)) + ':' + at.line + ': ' + e.message, 1);
+  }
+  return text;
+}
+
 // The bundles of game code the parts carry, built with the gamemode (#6195):
 // neither is a step of the content chain, so a content build never writes
 // gamemode code, and a build laid over a newer checkout never puts older
@@ -68,13 +88,22 @@ function bundles(words) {
 function main() {
   const dir = arg('--source') ? path.resolve(arg('--source')) : source.SOURCE;
 
+  if (args.includes('--parse')) {
+    parse(dir);
+    return 0;
+  }
+
   if (args.includes('--check')) {
     if (dir === source.SOURCE) bundles(['--check']);
-    const built = source.build(dir);
+    const built = parse(dir);
     const out = source.builtPath(dir);
-    const committed = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';
-    if (built !== committed) {
-      const n = firstDifference(built, committed);
+    if (!fs.existsSync(out)) {
+      console.log('PASS  the ' + source.order(dir).length + ' parts build without a local copy of ' + rel(out));
+      return 0;
+    }
+    const local = fs.readFileSync(out, 'utf8');
+    if (built !== local) {
+      const n = firstDifference(built, local);
       const w = source.where(dir, n);
       console.error('FAIL  ' + rel(out) + ' is not what ' + rel(dir) + ' builds; the first line that differs is ' + n
         + (w ? ' (' + w.part + ' line ' + w.line + ')' : '') + '.');
@@ -104,7 +133,7 @@ function main() {
   const builtTo = arg('--built');
   if (builtTo !== null) {
     const parts = arg('--parts');
-    fs.writeFileSync(builtTo, parts === null ? source.build(dir) : source.buildParts(dir, parts.split(',')));
+    source.publishBuilt(builtTo, parts === null ? source.build(dir) : source.buildParts(dir, parts.split(',')));
     return 0;
   }
 

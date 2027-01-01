@@ -366,6 +366,14 @@ exit 0
     # its measured run said. The real Nightly-Harnesses.ps1 runs here, on a
     # tree where test-a.js loads tests/Helper.js and test-b.js does not.
     $null = GitOk -C $sr reset -q --hard $base
+    # This checkout runs the real harness runner. Give it a source-only
+    # gamemode as the gate would receive, with a build it can share.
+    Copy-Item -LiteralPath (Join-Path $repo 'scripts/dev/gamemode-source.js') -Destination $dev
+    Copy-Item -LiteralPath (Join-Path $repo 'tests/harness-gamemode.js') -Destination (Join-Path $sr 'tests')
+    $parts = New-Item -ItemType Directory -Force -Path (Join-Path $sr 'game/gamemode')
+    Set-Content -LiteralPath (Join-Path $parts.FullName 'order.json') -Value '{"parts":["root.ts"]}'
+    Set-Content -LiteralPath (Join-Path $parts.FullName 'root.ts') -Value 'const count: number = 1;'
+    Add-Content -LiteralPath (Join-Path $sr '.gitignore') -Value '/game/gamemode.js'
     $helper = Join-Path $sr 'tests/Helper.js'
     Set-Content -LiteralPath $helper -Value "console.log('PASS  the driver ran'); console.log('SKIP  no game here');"
     Set-Content -LiteralPath (Join-Path $sr 'tests/test-a.js') -Value "require('./Helper.js');"

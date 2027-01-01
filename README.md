@@ -35,7 +35,7 @@ Scrolls and Skyrim are their trademarks.
   setup program people download (one installer tree, not two products).
 - `game/`: everything that runs as the multiplayer game on the server and
   clients:
-  - `game/gamemode.js`: the server's gamemode
+  - `game/gamemode/`: the server's gamemode, built with `node scripts/dev/Build-Gamemode.js`
   - `game/data/`: gamemode tables
   - `game/plugins/`: Skyrim Platform JavaScript plugins
   - `game/ui/`: overlays inside the game

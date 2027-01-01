@@ -14,9 +14,9 @@
 // types were and changes nothing else, so every line of the built file is
 // the same line of its part. The parts are then joined in order.json order,
 // with nothing added between them, into game/gamemode.js. That file is what
-// the server loads, what the deploys carry and what the tests read; it is
-// committed, and test-2181-gamemode-source.js fails when it is not exactly
-// what the parts build.
+// the server loads and what the deploys carry. Git holds the parts and
+// their order. The test runner builds the file once before sharing it
+// among the harnesses (#5348).
 //
 // THE JOINED SOURCE. A tool that edits the gamemode by its markers (the
 // builders of the code bundles and of the few consts still written into it,
@@ -34,6 +34,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { randomUUID } = require('node:crypto');
 const { stripTypeScriptTypes } = require('node:module');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -110,15 +111,96 @@ function buildParts(dir, names) {
   }).join('');
 }
 
+// Another builder can replace the file at any time. Inspect and read the
+// same open file, then check that the output still names it. Windows has
+// no O_NOFOLLOW, so check the link itself there before reading any bytes.
+function inspectBuilt(file, bytes) {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  let fd;
+  try {
+    fd = fs.openSync(file, O_RDONLY | (O_NOFOLLOW || 0) | (O_NONBLOCK || 0));
+    const stat = fs.fstatSync(fd, { bigint: true });
+    const current = () => {
+      const named = fs.lstatSync(file, { bigint: true, throwIfNoEntry: false });
+      return named?.isFile() && named.dev === stat.dev && named.ino === stat.ino;
+    };
+    if (!stat.isFile() || (!O_NOFOLLOW && !current())) return null;
+    const same = stat.size === BigInt(bytes.length) && fs.readFileSync(fd).equals(bytes);
+    return current() ? { same, mode: Number(stat.mode & 0o777n) } : null;
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ELOOP') return null;
+    throw e;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+function matchesBuilt(file, bytes) {
+  return inspectBuilt(file, bytes)?.same === true;
+}
+
+// On Windows even the other builder's inspection of the stale output can
+// prevent a rename. Own the name before opening it. Only an existing owner
+// makes us wait. Never retry a failed replacement or take another's lock.
+function acquirePublication(out) {
+  const lock = out + '.lock';
+  const { O_CREAT, O_EXCL, O_WRONLY, UV_FS_O_TEMPORARY = 0 } = fs.constants;
+  const until = performance.now() + 30000;
+  const wait = new Int32Array(new SharedArrayBuffer(4));
+  for (;;) {
+    let fd;
+    try {
+      // Delete on close where Windows supports it, even if a job is killed.
+      fd = fs.openSync(lock, O_CREAT | O_EXCL | O_WRONLY | UV_FS_O_TEMPORARY, 0o600);
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      if (performance.now() >= until) throw new Error('Gamemode publication lock still held: ' + lock, { cause: e });
+      Atomics.wait(wait, 0, 0, 20);
+      continue;
+    }
+    return () => {
+      fs.closeSync(fd);
+      if (!UV_FS_O_TEMPORARY) fs.unlinkSync(lock);
+    };
+  }
+}
+
+function publishBuilt(out, content, checkInputs) {
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
+  const release = acquirePublication(out);
+  try {
+    // The harness can have lost its input snapshot while another build ran.
+    if (checkInputs) checkInputs();
+    const changed = replaceBuilt(out, bytes);
+    if (checkInputs) {
+      checkInputs();
+      if (!matchesBuilt(out, bytes)) throw new Error('Gamemode changed before the harnesses could start');
+    }
+    return changed;
+  } finally { release(); }
+}
+
+// Replace the name in one step so readers and hard links keep the complete
+// old file. Inspect again under ownership even if a previous build finished.
+function replaceBuilt(out, bytes) {
+  const prior = inspectBuilt(out, bytes);
+  if (prior?.same) return false;
+  const tmp = out + '.' + randomUUID() + '.tmp';
+  // --built can target a private scratch file created by the caller.
+  const fd = fs.openSync(tmp, 'wx', prior?.mode);
+  try {
+    try { fs.writeFileSync(fd, bytes); } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, out);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+  return true;
+}
+
 // Writes game/gamemode.js from the parts. Returns true when it changed.
 function writeBuilt(dir) {
   dir = dir || SOURCE;
-  const text = build(dir);
-  const out = builtPath(dir);
-  const old = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null;
-  if (old === text) return false;
-  fs.writeFileSync(out, text);
-  return true;
+  return publishBuilt(builtPath(dir), build(dir));
 }
 
 function joined(dir) {
@@ -175,4 +257,4 @@ function where(dir, n) {
   return null;
 }
 
-module.exports = { ROOT, SOURCE, MARK, builtPath, isSource, order, builtParts, build, buildParts, writeBuilt, joined, split, read, write, where };
+module.exports = { ROOT, SOURCE, MARK, builtPath, isSource, order, builtParts, build, buildParts, matchesBuilt, publishBuilt, writeBuilt, joined, split, read, write, where };

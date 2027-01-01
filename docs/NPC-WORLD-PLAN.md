@@ -53,8 +53,9 @@ criteria before claiming that related human role work is finished.
 
 ## Source and checks
 
-Source: `game/gamemode.js`, catalogues in `game/data`, native fork under
+The server rules live in `game/gamemode`, catalogues in `game/data` and the native fork under
 `engine/skymp`. Checks live under `tests` and the fork's `unit`.
+Run `node tests/harness-gamemode.js .` first to build this checkout's rules.
 Run `node game/tests/test-npc-shared-runtime.js` and
 `node game/tests/test-npc-shared-native.js <addon path> <installed settings path>`.
 The latter reads installed plugin paths and creates an isolated offline

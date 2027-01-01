@@ -142,7 +142,7 @@ Yes '  and refuses an -At that is short, a branch, or not hex' (-not (Ask 'Deplo
 
 # ---- what -OrderOnly leaves alone ------------------------------------------
 Yes '-OrderOnly builds no artifact, so nothing is held to main''s server build' ($dev.Contains('if (-not $PutBack -and -not $OrderOnly) {' + "`n" + '$alsoSends'))
-Yes '  makes no build stamp' ($dev -match '(?s)if \(-not \$OrderOnly\) \{\s*\$buildStamp = Save-ThornswoodBuildStamp')
+Yes '  neither an order change nor a rollback makes a new build stamp' ($dev -match '(?s)if \(-not \$PutBack -and -not \$OrderOnly\) \{\s*\$buildStamp = Save-ThornswoodBuildStamp')
 Yes '  sends no gamemode.js or stamp' ($dev -match "(?s)if \(-not \`$OrderOnly\) \{\s*\`$send\['gamemode.js'\] = \`$Gamemode.*?\`$send\['thornswood-build.json'\] = \`$stampFile\s*\}")
 Yes '  sends no tables, so the swap leaves the Release''s folder alone' ($dev -match '(?s)if \(-not \$OrderOnly\) \{\s*\$tableFiles = @\(Get-ThornswoodTableFiles' -and ([IO.File]::ReadAllText((Join-Path $Repo 'scripts/deploy/Swap.ps1'))).Replace("`r`n", "`n").Contains('A deploy' + "`n" + '# that sends no table leaves the folder at the root alone.'))
 Yes '  never reloads: a moved order is a restart, the swap' ($dev.Contains('if (-not $PutBack -and -not $Restart -and -not $OrderOnly) {'))

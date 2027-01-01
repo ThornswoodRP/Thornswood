@@ -144,9 +144,9 @@ try {
     Yes "   and a commit main never took: $why" ($why -match 'is not one of main''s merges')
 
     # A commit that says it is a hotfix and holds something more.
-    function Forge([string]$of, [string]$swapFrom = '', [string]$swapTo = '') {
+    function Forge([string]$of, [string]$swapFrom = '', [string]$swapTo = '', [string]$extraFile = 'game/gamemode-extra.js') {
         $null = G @('checkout', '--quiet', '--detach', $of)
-        if (-not $swapFrom) { Put 'game/gamemode-extra.js' "nobody merged this`n"; $null = G @('add', '-A') }
+        if (-not $swapFrom) { Put $extraFile "nobody merged this`n"; $null = G @('add', '-A') }
         $msg = G @('log', '-1', '--format=%B', $of)
         if ($swapFrom) { $msg = $msg.Replace($swapFrom, $swapTo) }
         $f = Read-HotfixGit $work @('commit-tree', (G @('write-tree')), '-p', (G @('rev-parse', "$of^1")), '-F', '-') -In $msg -Env @{ GIT_AUTHOR_NAME = 'x'; GIT_AUTHOR_EMAIL = 'x@thornswood.invalid'; GIT_COMMITTER_NAME = 'x'; GIT_COMMITTER_EMAIL = 'x@thornswood.invalid' }
@@ -180,6 +180,50 @@ try {
     Yes "   and refuses the one with more in it: $why" ($why -match 'holds other files than')
     $why = Receive-HotfixCommit -Commit $main -RepoDir $shallow
     Yes "   and a commit that is no hotfix: $why" ($why -match 'does not say it is a hotfix')
+
+    # An older build action still copies the tracked file. Later fixes
+    # change only the parts. Keep an unrelated edit out of both builds.
+    $null = G @('checkout', '--quiet', '-b', 'parts', $main)
+    Put 'game/gamemode/order.json' '{"parts":["start.ts","end.ts"]}'
+    $startText = "const start = 1;`n"
+    $endText = "const end = 2;`n"
+    Put 'game/gamemode/start.ts' $startText
+    Put 'game/gamemode/end.ts' $endText
+    Put 'game/gamemode.js' ($startText + $endText)
+    $oldBuild = Merge 'The last tracked gamemode (#21)'
+    $null = G @('rm', '-q', 'game/gamemode.js')
+    $sourceBuild = Merge 'Build the joined file in the release (#22)'
+    Put 'game/gamemode/end.ts' "const end = 99;`n"
+    $null = Merge 'An unrelated change on main (#23)'
+    $firstText = "const start = 3;`n"
+    Put 'game/gamemode/start.ts' $firstText
+    $partFix = Merge 'A fix to the first part (#24)'
+    $secondText = "const start = 4;`n"
+    Put 'game/gamemode/start.ts' $secondText
+    $partFix2 = Merge 'A second fix to the first part (#25)'
+    $oldTree = G @('write-tree')
+    $partHotfix = New-HotfixCommit -Live $oldBuild -Main $partFix2 -Fix $partFix -RepoDir $work
+    $got = Invoke-HotfixGit $work @('show', ($partHotfix + ':game/gamemode.js'))
+    Yes 'A. an older release carries the rebuilt file with just the selected change and its final newline' (
+        $got.Code -eq 0 -and $got.Text -ceq ($firstText + $endText) -and
+        (G @('diff', '--name-only', $oldBuild, $partHotfix)) -ceq "game/gamemode.js`ngame/gamemode/start.ts" -and
+        (Get-HotfixCommitProblem -Commit $partHotfix -MainRef $partFix2 -RepoDir $work) -ceq '')
+    $nextHotfix = New-HotfixCommit -Live $partHotfix -Main $partFix2 -Fix $partFix2 -RepoDir $work
+    Yes '   a later fix builds on the previous hotfix without changing the checkout or its index' (
+        (Invoke-HotfixGit $work @('show', ($nextHotfix + ':game/gamemode.js'))).Text -ceq ($secondText + $endText) -and
+        (Get-HotfixCommitProblem -Commit $nextHotfix -MainRef $partFix2 -RepoDir $work) -ceq '' -and
+        (G @('write-tree')) -ceq $oldTree -and -not (Test-Path -LiteralPath (Join-Path $work 'game/gamemode.js')))
+    $plain = New-HotfixCommit -Live $sourceBuild -Main $partFix2 -Fix $partFix -RepoDir $work
+    Yes '   a source-only release stays source-only' (
+        -not (G @('ls-tree', $plain, '--', 'game/gamemode.js')) -and
+        (Get-HotfixCommitProblem -Commit $plain -MainRef $partFix2 -RepoDir $work) -ceq '')
+    Put 'game/gamemode/start.ts' 'no final newline'
+    $badPart = Merge 'A broken source part (#26)'
+    $why = Why { New-HotfixCommit -Live $oldBuild -Main $badPart -Fix $partFix, $partFix2, $badPart -RepoDir $work }
+    Yes '   the build stops before any tag for a bad source part' ($why -match 'does not end with a line break')
+    $altered = Forge $partHotfix -extraFile 'game/gamemode.js'
+    $why = Get-HotfixCommitProblem -Commit $altered -MainRef $partFix2 -RepoDir $work
+    Yes '   replay refuses a hotfix with an altered copy of just the joined file' ($why -match 'holds other files than')
 
     # ---- B. New-Hotfix.ps1 -----------------------------------------------------------
     $world = @{ ran = @(); pulls = @{} }

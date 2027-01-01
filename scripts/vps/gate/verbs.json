@@ -617,6 +617,7 @@
         "scripts/bot/relay.js",
         "scripts/deploy/Mongo.ps1",
         "scripts/deploy/World.ps1",
+        "scripts/dev/gamemode-source.js",
         "scripts/vps/world.js"
       ],
       "timeoutMinutes": 45,
@@ -644,6 +645,11 @@
       "script": "scripts/vps/Check-LiveGamemode.ps1",
       "reads": [
         "scripts/deploy/GamemodeId.ps1",
+        "scripts/dev/Build-Gamemode.js",
+        "scripts/dev/Build-MarketStallsGamemode.js",
+        "scripts/dev/Build-MerchantGamemode.js",
+        "scripts/dev/Build-StaffData.js",
+        "scripts/dev/gamemode-source.js",
         "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],

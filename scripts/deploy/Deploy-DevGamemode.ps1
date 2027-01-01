@@ -495,11 +495,9 @@ if (-not $PutBack -and -not $ShipFollows) {
   }
   Write-Host "  $Note" -ForegroundColor DarkGray
 }
-$Gamemode = Join-Path $Here '..\..\game\gamemode.js'
-if (-not (Test-Path -LiteralPath $Gamemode)) { throw "There is no gamemode at $Gamemode" }
 
 # What goes up is the gamemode artifact (issue #459, Artifact.ps1):
-# game\gamemode.js as the commit holds it, in one zip named by commit and hash,
+# game\gamemode.js built from the commit, in one zip named by commit and hash,
 # checked here and only then sent to the box's store. From here $Gamemode is
 # the artifact's copy, so the check, the stamp and the send are all of what
 # the zip holds.
@@ -611,10 +609,11 @@ $rootWin = $Root.Replace('/', '\')
 # tried, and the dev feed is where the four part number lives.
 . (Join-Path $Here '..\release\BuildStamp.ps1')
 $stampFile = Join-Path $runScratch 'thornswood-dev-build.json'
-# The stamp names the gamemode beside it, which -OrderOnly leaves as it is.
-if (-not $OrderOnly) {
-$buildStamp = Save-ThornswoodBuildStamp -Gamemode $Gamemode -Channel dev -RepoDir (Split-Path -Parent (Split-Path -Parent $Here)) -Path $stampFile -Artifact $artifact
-Write-Host ('  build stamp: ' + (Format-ThornswoodBuildStamp $buildStamp))
+# Only a new gamemode needs a new stamp. A rollback restores its own stamp
+# alongside the previous build. An order-only change keeps the current one.
+if (-not $PutBack -and -not $OrderOnly) {
+    $buildStamp = Save-ThornswoodBuildStamp -Gamemode $Gamemode -Channel dev -RepoDir (Split-Path -Parent (Split-Path -Parent $Here)) -Path $stampFile -Artifact $artifact
+    Write-Host ('  build stamp: ' + (Format-ThornswoodBuildStamp $buildStamp))
 }
 
 # How many the dev server holds at once, read here so a number the engine

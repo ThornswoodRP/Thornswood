@@ -49,6 +49,7 @@ $notInGit = @{
     'out'                           = 'the build output, which git ignores; Build-Launcher and Update-ShipRoot build under it'
     'records/signing/signing.json'  = 'a machine''s signing settings, ignored by git'
     'records/signing/client'        = 'Microsoft''s signing client, fetched from NuGet by Setup-ShipMachine.ps1 and ignored by git (#458)'
+    'game/gamemode.js'              = 'built from the tracked parts by scripts/dev/Build-Gamemode.js before the harnesses run (#5348)'
     'local/backup-key.txt'          = 'the backup passphrase, a secret kept out of git'
     'local/thornswood-front.zip'    = 'the front build, made outside the repository and kept in local'
     'bot/announced.json'  = 'what Publish-Discord.ps1 has posted, written on the machine that ships'
@@ -75,6 +76,10 @@ foreach ($t in (& git -C $repo ls-files)) {
     while ($p.Contains('/')) { $p = $p.Substring(0, $p.LastIndexOf('/')); $tracked[$p] = $true }
 }
 Yes ('git lists the tracked files ({0})' -f $tracked.Count) ($tracked.Count -gt 100)
+
+Yes 'the gamemode has a tracked builder and parts and no tracked output' (
+    $tracked.ContainsKey('scripts/dev/Build-Gamemode.js') -and $tracked.ContainsKey('game/gamemode/order.json') -and
+    -not $tracked.ContainsKey('game/gamemode.js'))
 
 $rx = [regex]"Join-Path\s+\`$(Here|PSScriptRoot|RepoDir|Repo)\s+'([^'`$``*]+)'"
 $found = 0

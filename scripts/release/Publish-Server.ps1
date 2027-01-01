@@ -36,10 +36,9 @@
     6. tries the resources port once, from here (#2975): the box has
        already had it answer, so this is the try a firewall rule shows up in
 
-  The gamemode in the payload is game\gamemode.js as the commit holds it, the
-  gamemode artifact (Artifact.ps1), and its build stamp (thornswood-build.json,
-  BuildStamp.ps1) is made for the channel this publishes to, beside the
-  artifact rather than in the build. A payload whose gamemode is not that
+  Artifact.ps1 builds the payload's gamemode.js from the commit's
+  game\gamemode parts. BuildStamp.ps1 writes thornswood-build.json for
+  the chosen channel beside the artifact. A payload whose gamemode is not that
   artifact's, or whose stamp does not describe it for this channel (a
   -SkipBuild zip from an older commit), is refused before anything is sent.
 
@@ -84,9 +83,8 @@
   sent, and says so. Whatever -Dist names, its server files are held to
   records\server-build.json before anything leaves (Export-ServerPayload and
   the zip read below), so a build of another engine commit is refused. The
-  publish copies the commit's gamemode.js into that build and sets how many
-  it holds in its server-settings.json, as it always has; the build is
-  otherwise read, not changed.
+  publish puts the gamemode built from the commit into that build and sets
+  how many people it holds in server-settings.json.
 
   FROM THE STORE, WITH NO ENGINE BUILD HERE (-FromStore, #459). Since #2467
   every publish and every full Deploy-Server keeps the server build it sends
@@ -346,7 +344,7 @@ foreach ($t in 'ssh', 'scp') {
 # -------------------------------------------------------- committed only ----
 # A publish sends a commit or nothing (Patrick, 29 Sep, #1121). The files it
 # takes out of this repository are the installer and the log writer, sent
-# every time, and for a publish the gamemode it copies into the build and the
+# every time, and for a publish the gamemode's parts and builder and the
 # number of people records\most-online.json puts in the settings. Any of them
 # with uncommitted changes, or untracked, refuses it here, naming each, before
 # anything is built or the box is asked anything. There is no switch past it.
@@ -356,7 +354,10 @@ foreach ($t in 'ssh', 'scp') {
 # What engine each server runs, for the site's credits page (#2303).
 . (Join-Path $Here '..\deploy\DeployedBuild.ps1')
 $committedOnly = @('scripts/deploy/Install-ThornswoodServer.ps1', 'scripts/deploy/ServerSettings.ps1', 'scripts/deploy/ServerBuild.ps1', 'scripts/deploy/ServerReadyWait.ps1', 'scripts/vps/Server-Log.js', 'scripts/release/Read-JsonFile.ps1', 'scripts/release/RecordShape.ps1')
-if (-not $PutBack -and -not $TaskOnly) { $committedOnly += 'game/gamemode.js', 'records/most-online.json', 'records/server-build.json' }
+if (-not $PutBack -and -not $TaskOnly) {
+    $committedOnly += 'game/gamemode', 'scripts/dev/Build-Gamemode.js', 'scripts/dev/gamemode-source.js',
+                      'records/most-online.json', 'records/server-build.json'
+}
 # -FromStore sends our plugins from game\content (#459), all but
 # Thornswood-Last.esp, which no machine sends: it is made on the box from its
 # recipe (#2791), and the manifest names the bytes the server must hold.
@@ -572,17 +573,18 @@ if (-not $FromStore -and -not $SkipBuild) {
 #
 # Copied here rather than left to a separate script somebody has to remember.
 #
-# From the gamemode artifact (#459, Artifact.ps1): game\gamemode.js as the
-# commit holds it, in one zip named by commit and hash, the same artifact
-# Deploy-Server.ps1 sends. Its bytes are git's, so a checkout's line endings do
-# not come into it, and the record written on the box once the install answers
-# names it. Built here, after the committed check above, so it is the commit.
+# Artifact.ps1 builds game\gamemode.js from the commit's parts, with git's
+# line endings. Deploy-Server.ps1 sends the same artifact. The record on the
+# box names it once the install answers.
 # Its tables (#5191) are in the artifact with it: the gamemode reads them from
 # the gamemode-tables folder beside it as it loads, and a load without them stops.
 $artifact = New-ThornswoodArtifact -Component gamemode -RepoDir (Join-Path $Here '..\..') -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
 Say ('{0,-22} {1}' -f 'gamemode artifact', (Format-ThornswoodArtifact $artifact)) 'DarkGray'
 $gmSrc = Join-Path $artifact.Folder 'game\gamemode.js'
 $gmSha = (Get-FileHash -LiteralPath $gmSrc -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($gmSha -cne ($artifact.Record.files | Where-Object path -CEQ 'game/gamemode.js').sha256) {
+    Die 'The unpacked gamemode differs from the sha256 in its artifact record. Nothing was sent.'
+}
 . (Join-Path $Here '..\deploy\GamemodeId.ps1')
 $tablesSrc = Join-Path $artifact.Folder 'game\gamemode-tables'
 $tablesTree = Get-ThornswoodTablesTree $tablesSrc
@@ -623,8 +625,8 @@ if (-not $FromStore -and (Test-Path -LiteralPath $Dist)) {
 # whatever stamp the build had, or none, so a fresh build installed with
 # nothing in the root saying which gamemode it runs.
 $stampPath = [IO.Path]::ChangeExtension($artifact.Zip, ".$Channel-build.json")
+. (Join-Path $Here 'BuildStamp.ps1')
 if (-not $SkipBuild) {
-    . (Join-Path $Here 'BuildStamp.ps1')
     $null = Save-ThornswoodBuildStamp -Gamemode $gmSrc -Channel $Channel -RepoDir (Join-Path $Here '..\..') -Path $stampPath -Artifact $artifact
     Say ('{0,-22} {1}' -f 'thornswood-build.json', (Format-ThornswoodBuildStamp (ConvertFrom-ThornswoodJson (Get-Content -LiteralPath $stampPath -Raw) $stampPath))) 'DarkGray'
 }
@@ -916,6 +918,9 @@ $stampSays = if ($zipStamp) { [string]$zipStamp.gamemodeSha256 + '/' + [string]$
 if ($stampSays -ne ($gmSha + '/' + $Channel)) {
     Die ("the payload's thornswood-build.json " + $(if ($zipStamp) { 'does not describe its gamemode.js for the ' + $Channel + ' server' } else { 'is missing or does not read' }) +
          ", so the server could not say which gamemode it runs. Nothing was sent. Run it again without -SkipBuild.")
+}
+if (-not (Test-ThornswoodStampCommit $zipStamp $artifact)) {
+    Die ("the payload's thornswood-build.json does not confirm commit " + $artifact.Short + ". Nothing was sent. Run it again without -SkipBuild.")
 }
 Say ("payload gamemode is the artifact's, " + $artifact.Short + ", with its stamp for the $Channel server") 'Green'
 # The server build it installs, as an artifact with a name (#459,
