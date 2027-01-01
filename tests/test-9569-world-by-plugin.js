@@ -32,7 +32,7 @@ const forms = [
   { name: 'f', doc: { formDesc: '900', baseDesc: 'd1:Gone.esp', worldOrCellDesc: '3c:Skyrim.esm' } },
   // a Skyrim reference standing in a gone cell
   { name: 'g', doc: { formDesc: '20:Skyrim.esm', baseDesc: '20:Skyrim.esm', worldOrCellDesc: 'c1:Gone.esp' } },
-  // a deleted form of a gone plugin: the engine skips it
+  // a deleted form is outside this survey
   { name: 'h', doc: { formDesc: 'a3:Gone.esp', baseDesc: 'b3:Gone.esp', isDeleted: true } },
   // an NPC whose template chain names a gone plugin
   { name: 'i', doc: { formDesc: '30:Skyrim.esm', baseDesc: '30:Skyrim.esm', worldOrCellDesc: '3c:Skyrim.esm', templateChain: ['e1:Gone.esp'] } },
@@ -55,7 +55,7 @@ test('a made form on a gone base, and a template chain through one, count as BAS
   assert.equal(t('Gone.esp').BASE, 2);
 });
 
-test('a kept reference standing in a gone cell counts as PLACED', () => {
+test('a Skyrim reference standing in a gone cell counts as PLACED', () => {
   assert.equal(t('Gone.esp').PLACED, 1);
 });
 
@@ -93,12 +93,55 @@ test('a worn item is counted once, and a carried line says what and how much', (
   assert.ok(lines.includes('CARRIED 803 (profile 44): 3 kinds, 7 items from Gone.esp: 1 x d1:Gone.esp, 5 x d3:Gone.esp, 1 x d4:Gone.esp'), lines.join('\n'));
 });
 
-test('the summary says how many forms the engine would refuse at start', () => {
+test('the survey distinguishes whole forms, people and start points', () => {
   const lines = [];
   print(r, gone, s => lines.push(s));
-  // 2 FORM + 2 BASE + 1 PLACED + 2 PERSON
-  assert.ok(lines.includes('FORMS THE ENGINE WOULD REFUSE AT START: 7'), lines.join('\n'));
-  assert.ok(!lines.some(l => /name/i.test(l) && /displayName/.test(l)));
+  assert.ok(lines.includes('SKIPPED WHOLE: 5 forms, 1 holding items'));
+  assert.ok(lines.includes('PEOPLE: 2 affected, 1 moved, 1 needing a server start point'));
+  assert.ok(!lines.some(l => /REFUSE|displayName/.test(l)));
+});
+
+test('each lost form and all its contents follow the first reason to skip it', () => {
+  const first = 'a:Gone.esp', second = "b:JK's Town.esp";
+  const inv = { entries: [{ baseId: second, count: 4 }, { baseId: 'f:Skyrim.esm', count: 5 }] };
+  const rows = [
+    { formDesc: first, baseDesc: second, templateChain: [second], inv },
+    { formDesc: '20:Skyrim.esm', baseDesc: first, templateChain: [second], inv },
+    { formDesc: '21:Skyrim.esm', templateChain: [first, first, second], worldOrCellDesc: second, inv },
+    { formDesc: '22', worldOrCellDesc: first, spawnPoint_cellOrWorldDesc: second, inv },
+  ];
+  const c = count(rows.map(doc => ({ doc })), gone);
+  assert.equal(c.skipped, 4);
+  assert.equal(c.byPlugin.get('Gone.esp').BASE, 2);
+  assert.equal(c.byPlugin.get('Gone.esp').HELD, 4);
+  assert.equal(c.byPlugin.has(gone[1]), false);
+  assert.deepEqual(c.held.map(x => x.items), [9, 9, 9, 9]);
+  assert.deepEqual(c.carried, []);
+});
+
+test('a moved person can also need a start point, an NPC resets in place', () => {
+  const place = { worldOrCellDesc: 'a:Gone.esp', spawnPoint_cellOrWorldDesc: "b:JK's Town.esp" };
+  const c = count([
+    { doc: { formDesc: '1', profileId: 0, ...place } },
+    { doc: { formDesc: '2', profileId: -1, ...place, worldOrCellDesc: '3c:Skyrim.esm' } },
+    { doc: { formDesc: '3', profileId: 3, ...place, baseDesc: '11:Gone.esp' } },
+  ], gone);
+  assert.equal(c.skipped, 1);
+  assert.equal(c.resets, 1);
+  assert.equal(c.people.length, 1);
+  const lines = [];
+  print(c, gone, s => lines.push(s));
+  assert.ok(lines.includes('PEOPLE: 1 affected, 1 moved, 1 needing a server start point'));
+  assert.ok(lines.includes('NONPLAYER RESPAWNS RESET IN PLACE: 1'));
+});
+
+test('worn stacks count once per base and carried lines separate plugins', () => {
+  const one = { baseId: 'd1:Gone.esp', count: 1 };
+  const c = count([{ doc: { formDesc: '1',
+    inv: { entries: [one, { baseId: "d2:JK's Town.esp", count: 4 }] },
+    equipmentDump: { inv: { entries: [one, one, one] } } } }], gone);
+  assert.deepEqual(c.carried.map(x => [x.plugin, x.items, x.kinds]), [[gone[0], 3, 1], [gone[1], 4, 1]]);
+  assert.equal(c.byPlugin.get(gone[0]).CARRIED, 1);
 });
 
 test('the command line reads a folder and the record, and writes nothing', () => {
@@ -110,10 +153,21 @@ test('the command line reads a folder and the record, and writes nothing', () =>
     const rec = path.join(dir, 'collection.json');
     fs.writeFileSync(rec, JSON.stringify({ dropped: gone.map(n => ({ name: n, why: 'x' })) }));
     const before = fs.readdirSync(cf).sort();
-    const out = execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'ops', 'CountWorldByPlugin.js'), cf, rec], { encoding: 'utf8' });
-    assert.match(out, /FORMS THE ENGINE WOULD REFUSE AT START: 7/);
+    const run = () => execFileSync(process.execPath,
+      [path.join(__dirname, '..', 'scripts', 'ops', 'CountWorldByPlugin.js'), cf, rec],
+      { encoding: 'utf8', windowsHide: true, stdio: 'pipe' });
+    assert.match(run(), /SKIPPED WHOLE: 5 forms, 1 holding items/);
     assert.deepEqual(fs.readdirSync(cf).sort(), before);
     assert.equal(readForms(cf).length, forms.length);
+    const refused = e => e.status === 1 && /^STOP /.test(e.stdout) && !/private-marker/.test(e.stdout + e.stderr);
+    for (const invalid of [{}, { dropped: [null] }, { dropped: [{}] }, { dropped: [{ name: '' }] }]) {
+      fs.writeFileSync(rec, JSON.stringify(invalid));
+      assert.throws(run, refused);
+    }
+    fs.writeFileSync(rec, JSON.stringify({ dropped: [] }));
+    assert.match(run(), /SKIPPED WHOLE: 0 forms/);
+    fs.writeFileSync(path.join(cf, 'private.json'), 'private-marker');
+    assert.throws(run, refused);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
