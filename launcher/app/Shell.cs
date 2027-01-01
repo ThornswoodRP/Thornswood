@@ -580,6 +580,7 @@ namespace Thornswood
             if (playing)
             {
                 Discord.ResumePendingSession();
+                StartChoiceWatch();
                 // Only the part of the session this launcher can see is
                 // counted. Stats.StartedPlaying already ran in the instance
                 // that started the game, so it is not run again here.
@@ -2825,6 +2826,7 @@ namespace Thornswood
                     return;
                 }
                 if (timer != null) timer.Stop();
+                StopChoiceWatch();
                 Swap.Restore();
                 try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
                 if (!playing) { try { Keep.Unpark(); } catch (Exception ex) { Swallow.Note("Shell.Wire", ex); } }
@@ -2858,8 +2860,7 @@ namespace Thornswood
                 // (#978). Same answer as GameRunning, on the same tick.
                 if (Checks.GameStillRunning())
                 {
-                    // Who was picked at the game's menu, every tick. One file
-                    // read, and nothing when the file says what it said last.
+                    // Keep renewing the pass and catch missed file changes.
                     PollChoice();
                     return;
                 }
@@ -2877,6 +2878,7 @@ namespace Thornswood
             MusicDecide();
             headerVideoDecide();
             GalleryDecide();
+            StopChoiceWatch();
             // The log upload can use an exception exit even if Crash Logger did not write a report.
             string exceptionExit = Checks.TakeSkyrimExceptionExit();
             if (exceptionExit.Length > 0) LogOnly(exceptionExit);

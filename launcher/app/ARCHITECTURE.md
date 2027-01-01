@@ -1214,11 +1214,17 @@ empty stand-ins where parked plugins were.
 
 ### While the game runs
 
-`Shell.cs:2515 timer.Tick` keeps going. `Shell.cs:2541 PollChoice` reads
-`Game\Data\Platform\thornswood-choice.txt`, which the menu plugin writes when
-the person picks (`Chars.cs:310 ReadChoice()`); a new id is told to the
-site, which keeps the list (`Chars.cs:336 Chose()`), handed to voice and
-checked in. The same tick keeps a join pass for the character picked
+`ShellChars.StartChoiceWatch` watches only `Game\Data\Platform\thornswood-choice.txt`
+while the game runs, including when this launcher takes over a running session.
+A create, write or rename posts one pending read to the window thread. The
+two-second timer still calls `PollChoice` there if notifications are missed
+or unavailable. Both paths check the game process. `Chars.ReadChoice` waits
+for the complete line with the profile id, pick time in milliseconds and
+newline. Only a different id or pick time starts another join. Stopping the
+watch invalidates pending reads, including at a failed start or launcher exit.
+
+A new id is told to the site, which keeps the list (`Chars.Chose`), handed to
+voice and checked in. The timer keeps a join pass for the character picked
 (`JoinPass.cs:82 Tick()`, #937): fetched from the site at every pick, the same
 character picked again too, and every minute after (a pass proves one session, #1320), and left in `Game\Data\Platform\thornswood-pass.txt`
 for the front plugin to hand the game server, which ends a session without
