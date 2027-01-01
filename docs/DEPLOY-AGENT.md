@@ -124,6 +124,22 @@ App without it costs only the filing: the log says the rows were not filed
 and the Deployment stays a success. Addresses are taken out of every gate
 line before it reaches the deploy log, which the resources port serves.
 
+**Read the current server settings.** Before a Deployment, compare the
+settings on disk with the settings you plan to carry forward (#10773).
+
+```powershell
+pwsh scripts/vps/Box-Run.ps1 -Line 'Read-ServerSettings -Server dev'
+pwsh scripts/vps/Box-Run.ps1 -Line 'Read-ServerSettings -Server main'
+```
+
+The gate defaults to Dev. It accepts no file or setting name. The
+[reader](../scripts/vps/Read-ServerSettings.ps1) prints eleven switches and
+numbers from `server-settings.json`, then `npcSettings.keys` with the number
+of top-level entries in that object. A missing key reads `missing`. An
+unexpected type reads `withheld`. An unreadable file or ambiguous report
+fails without printing values or parser errors. This reads the file without
+changing it or restarting the server.
+
 ## Deploying a Release by its tag, and rolling back
 
 ```
