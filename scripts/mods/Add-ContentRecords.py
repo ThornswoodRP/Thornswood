@@ -2862,6 +2862,31 @@ def embassy_marker():
     return ref
 
 
+# The public ferry in Solitude (fb18:CFTO.esp) and the Northern Maiden
+# in Raven Rock (2582c:Dragonborn.esm). Their piers are in grids (-16, 23)
+# and (7, 8), but the pins belong to their worlds' persistent cells. The
+# other end of the crossing already has a Windhelm Docks record (#4796).
+# Each row names the marker, its label, its parent world and cell, and the
+# passenger stop measured in the collection. Use this plugin's master slots.
+PORTS = (
+    ('ThornswoodSolitudeDocksMapMarker', 'Solitude Docks', 0x3C, TAMRIEL_PERSISTENT,
+     (-63395.92578125, 94449.75, -13886.0)),
+    ('ThornswoodNorthernMaidenMapMarker', 'Northern Maiden', 0x04000800, 0x040142EC,
+     (28928.716796875, 33144.16015625, 309.851806640625)),
+)
+
+
+def port_markers():
+    for edid, label, world, cell, pos in PORTS:
+        ref = own_record(b'REFR', own_id(edid), [
+            (b'EDID', zstr(edid)), (b'NAME', struct.pack('<I', 0x10)),
+            (b'XMRK', b''), (b'FNAM', bytes([1])),  # visible, no fast travel
+            (b'FULL', zstr(label)), (b'TNAM', bytes([9, 0])),  # docks
+            (b'DATA', struct.pack('<6f', *pos, 0.0, 0.0, 0.0))])
+        ref.flags = 0x400
+        yield ref, cell, world
+
+
 def placement(fid, base, pos, angle, edid=None):
     """A placed station: its base and where it stands, turned angle degrees."""
     x, y, z = pos
@@ -3144,6 +3169,7 @@ def claimed_ids():
         return local_fid(desc, PLUGIN_MASTERS, PLUGIN)
 
     out = [(own_id(EMBASSY_MARKER), EMBASSY_MARKER)]
+    out += [(own_id(edid), edid) for edid, *_ in PORTS]
     for r in thornswood_records(clam01(), []) + seasonal_records() + topic_records():
         if r.fid >> 24 == len(PLUGIN_MASTERS):
             if not r.editor_id().startswith('Thornswood'):
@@ -4184,8 +4210,9 @@ def main():
     outside_world = {}
     for w, c, _, _ in tier_outside:
         outside_world[c] = w
-    marker = embassy_marker()
-    outside_world[TAMRIEL_PERSISTENT] = 0x3C
+    markers = [(embassy_marker(), TAMRIEL_PERSISTENT, 0x3C), *port_markers()]
+    for _, cell, world in markers:
+        outside_world[cell] = world
     # The doors that lead into the rooms of our own from places Skyrim has
     # (own_rooms.py), each kept in its room, or outdoors with the world's own
     # load doors.
@@ -4258,13 +4285,15 @@ def main():
     for w, c, persistent, kids in tier_outside:
         for f, tag, flags, data in kids:
             put_placement(tree, Rec(tag, flags, f, FORM_TAIL, data), c, GROUP_STAMP, persistent)
-    for r, c in [(marker, TAMRIEL_PERSISTENT)] + room_doors:
+    persistent_refs = [(ref, cell) for ref, cell, _ in markers] + room_doors
+    for r, c in persistent_refs:
         put_placement(tree, r, c, GROUP_STAMP, persistent=True)
     put_world_copies(tree, world_copies, GROUP_STAMP)
 
     # The description names what the plugin holds (#2993): its records, and
     # the cells and worlds copied in for the stations.
-    holds = records + ferry_cells + [want[f] for f in sorted(want)] + [marker] + [r for r, _ in room_doors]
+    persistent_records = [ref for ref, _ in persistent_refs]
+    holds = records + ferry_cells + [want[f] for f in sorted(want)] + persistent_records
     left = [(r, w) for r in holds for w in other_server_names(r)]
     if left:
         print('')
@@ -4354,7 +4383,7 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records + ferry_cells + tier_records + outside_records + [marker] + [r for r, _ in room_doors]:
+    for r in records + ferry_cells + tier_records + outside_records + persistent_records:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
@@ -4364,8 +4393,7 @@ def main():
     # THE PLACEMENTS ARE THE STATION TABLE'S AND WHAT THE DUNGEONS TAKE OUT
     # OF THE WORLD (#8854), each in its cell, and no other.
     due = {f: (want[f], want_cell[f]) for f in want}
-    due[marker.fid] = (marker, TAMRIEL_PERSISTENT)
-    due.update({r.fid: (r, c) for r, c in room_doors})
+    due.update({r.fid: (r, c) for r, c in persistent_refs})
     due.update({r.fid: (r, c) for r, c in zip(outside_records, [c for _, c, _, kids in tier_outside for _ in kids])})
     problems += ['a placement is wrong: ' + line
                  for line in misplaced(tree, {c.fid for c in tier_records if c.tag == b'CELL'}, due)]

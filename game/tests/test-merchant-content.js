@@ -97,8 +97,10 @@ for(let i=0;i<5;i++) {
  const cellarCell=new Set([fid(cellar.cell)]),from=fid(cellar.refs),to=fid(cellar.refsEnd);
  const placed=[...records].filter(([,r])=>r.tag==='REFR').map(([id,r])=>({...r,fid:id}));
  assert.deepEqual(tier.wrongOutside(placed,r=>fields(r.body).get('XLOC')),[],'what a dungeon names outside its rooms is switched off or locked');
+ const {portMarker}=require('../../tests/port-markers');
+ const editorId=ref=>text(fields(ref.body).get('EDID')||Buffer.alloc(0));
  for(const r of placed) {
-  if(embassyMarker(r,ref=>text(fields(ref.body).get('EDID')||Buffer.alloc(0))))expected.add(r.fid);
+  if(embassyMarker(r,editorId)||portMarker(r,editorId))expected.add(r.fid);
   if(tier.declares(r)||(((r.fid>=from&&r.fid<=to)||doors.has(r.fid))&&tier.inCell(r,cellarCell)))expected.add(r.fid);
  }
 }
