@@ -65,7 +65,10 @@ function Get-Fake($w) {
     return {
         param([string]$path)
         $T = 'repos/ThornswoodRP/Thornswood'
-        if ($path -eq "$T/deployments?environment=Main&per_page=100") { return , @($w.deps) }
+        if ($path -match "^$T/deployments\?environment=Main&per_page=100(?:&page=(\d+))?$") {
+            $page = if ($Matches[1]) { [int]$Matches[1] } else { 1 }
+            return , @($w.deps | Select-Object -Skip (($page - 1) * 100) -First 100)
+        }
         if ($path -match "^$T/deployments/(\d+)/statuses\?per_page=1$") { $s = $w.states[[int]$Matches[1]]; if ($s) { return , @([pscustomobject]@{ state = $s }) } ; return , @() }
         if ($path -match "^$T/contents/records/server-build\.json\?ref=([0-9a-f]{40})$") {
             return [pscustomobject]@{ content = (B64 (([ordered]@{ source = [ordered]@{ commit = $w.records[$Matches[1]] } }) | ConvertTo-Json)) }
@@ -100,6 +103,15 @@ Yes '   a payload GitHub gives as text is read, and a promotion back to an older
 $w.states = @{}
 $threw = $false; try { $null = Get-EngineMainRuns (Get-Fake $w) } catch { $threw = $_.Exception.Message -match 'no Deployment to Main' }
 Yes '   with no Deployment that ended in success it stops, naming none' $threw
+
+# The hotfix base must be the build Main still runs, even when a whole
+# page of waits and a superseded successful build come before it (#9810).
+$w.deps = @(1..100 | ForEach-Object { Dep (100 + $_) $C3 ([pscustomobject]@{}) }) + $w.deps
+$w.states = @{ 31 = 'inactive'; 29 = 'success' }
+$found = $null
+try { $found = Get-EngineMainRuns (Get-Fake $w) }
+catch { Write-Host $_.Exception.Message }
+Yes '   on page two an inactive Deployment is skipped for the current Main commit' ($found -and $found.Deployment -eq 29 -and $found.Commit -eq $C2 -and $found.Engine -eq $E2)
 
 # ---- 2. the notice step ----------------------------------------------------------
 $main = [pscustomobject]@{ Release = 'build-1.3.140'; Commit = $C2; Engine = $E2; Deployment = 29 }
