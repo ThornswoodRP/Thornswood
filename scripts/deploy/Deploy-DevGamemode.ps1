@@ -231,29 +231,28 @@
   for that revision, with why its forms can go: the repository says what a
   move may take out, never the line that runs it.
 
-  ONLY THE ORDER, FOR ONE RELEASE (#6166). The box deploy agent puts a
-  Release's gamemode and tables in itself, then moves dev's order to what
-  that Release's commit records:
+  ONLY THE ORDER, FOR ONE RELEASE (#6166). The box deploy agent stages
+  the order with the Release (#9605). To move just the order by hand:
 
       Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -ShipFollows -At <the Release's commit>
 
-  -OrderOnly sends the order and the collection's plugins and nothing of
-  the gamemode: no gamemode.js, no stamp, no tables, so the Release's stay
-  as they are. Nor our own plugins: Thornswood-Content.esp and
-  Thornswood-Last.esp are the Release's, which the agent puts in (#6175),
-  so this neither sends the committed content plugin nor makes Last from
-  the committed recipe, and stops if the server lacks either.
-  The gate runs main as it is, which can be past the Release, so -At names
-  the Release's commit, and the order main records is used only when
-  every file it is made from (the agent's LoadOrderPaths: the collection's
-  record and drops, and last-plugin.json) is the same at that commit. When one is not, main has moved the order past
-  that Release: this says NOT THIS COMMIT'S ORDER, ends with 3 and touches
-  nothing, and the Deployment of main's newer commit moves it. Until 15 Nov
-  2026 the agent ran the whole deploy here at main's tip: it put main's
-  gamemode and the committed tables over the Release it had just put in
-  (build-1.3.69), and refused once main named a newer server build than
-  dev had just started (build-1.3.68). With nothing to change it stops and
-  starts nothing.
+  -OrderOnly sends the order, collection plugins and any required Creation
+  plugins and archives. The Release's gamemode.js, stamp and tables stay
+  in place. The server must already have the Release's Thornswood-Content.esp
+  and Thornswood-Last.esp (#6175).
+
+  The gate runs main, which can be ahead of the Release. With -At, the
+  collection, plugin list, drops and load order must match the Release's
+  commit. So must records\creation-plugins.json and records\skyrim-files.json,
+  which select the game's own plugins and archives (#11223). If any record
+  differs, the script names it, says NOT THIS COMMIT'S ORDER and exits
+  with 3 before staging or sending anything.
+
+  Until 15 Nov 2026 the agent ran the whole deploy here at main's tip.
+  That replaced the Release's gamemode and tables with main's copies
+  (build-1.3.69) and refused the move when main named a newer server build
+  than dev had just started (build-1.3.68). If the order and plugins are
+  already in place and settings need no change, the server keeps running.
 #>
 [CmdletBinding()]
 param(
@@ -293,11 +292,10 @@ param(
   # the dev server already has and reads it off the box (WHERE THE ORDER COMES
   # FROM in the header, #2309); no build folder is assumed.
   [string]$Dist = '',
-  # The order collection revision the repository records, from the box
-  # (#4069): with -LoadOrder, the order game\data\last-plugin.json was built
-  # against is written over the dev one, and the collection's plugins come
-  # from the box's own store of that revision (CollectionStore.ps1), which
-  # this fills from Nexus through Nexus-Run when it is not whole. For the
+  # The collection revision the repository records, from the box (#4069).
+  # With -LoadOrder, the order from Get-ThornswoodContentOrder replaces
+  # the dev one. The collection's plugins come from the box's own store
+  # of that revision (CollectionStore.ps1). Nexus-Run fills any gaps. For the
   # deploy gate, on the box; in place of -Dist and -Data. FROM THE RECORD in
   # the header.
   [switch]$FromRecord,
@@ -379,15 +377,17 @@ if ($At -and $At -notmatch '^[0-9a-f]{40}$') { throw "-At takes a full commit id
 if ($OrderOnly -and -not $PSBoundParameters.ContainsKey('Why')) { $Why = 'a load order update' }
 
 # ==== thornswood dev order at ====
-# THE ORDER IS THE RELEASE'S OR NONE (#6166). Every file the order and the
-# plugins are made from, which the deploy agent's LoadOrderPaths name too
-# (tests\test-6166-order-only.ps1 holds the two lists the same). Main's are
-# used only when each is the same git blob at -At as at this checkout.
+# THE ORDER IS THE RELEASE'S OR NONE (#6166). This manual path reads the
+# order with Get-ThornswoodContentOrder and selects the game's own files
+# with Get-ThornswoodCreationSend (#11223). Check both sets of records
+# against -At before staging. The agent stages from the Release itself.
 $ThornswoodOrderInputs = @(
   'records/collection.json',
   'records/collection-plugins.json',
   'records/collection-dropped.json',
-  'records/load-order.json'
+  'records/load-order.json',
+  'records/creation-plugins.json',
+  'records/skyrim-files.json'
 )
 if ($At) {
   $atRepo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).ProviderPath

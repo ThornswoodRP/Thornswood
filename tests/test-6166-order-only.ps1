@@ -21,9 +21,8 @@
   files.
 
   It proves:
-    - the script names the four files the order is made from, and they are
-      what the box's content build reads its order from, which -FromRecord
-      writes (#6209)
+    - the script compares the four collection and order records (#6209)
+      and both records that select the Creation plugins and archives (#11223)
     - the -At block leaves the script's own folder, $Here, as it was
     - -At at the checkout's own commit, and at an older commit whose order
       files are the same as main's, goes on
@@ -53,12 +52,20 @@ $dev = [IO.File]::ReadAllText($devPath).Replace("`r`n", "`n")
 $block = [regex]::Match($dev, '(?s)# ==== thornswood dev order at ====(.*?)# ==== end thornswood dev order at ====').Groups[1].Value
 Yes 'Deploy-DevGamemode.ps1 has the -At block between its markers' ($block -ne '')
 $inScript = @([regex]::Match($block, '(?s)\$ThornswoodOrderInputs = @\((.*?)\)').Groups[1].Value -split "`n" | ForEach-Object { if ($_ -match "'([^']+)'") { $Matches[1] } })
-Yes ("the script names the four files the order is made from ({0})" -f ($inScript -join ', ')) ((($inScript | Sort-Object) -join '|') -eq 'records/collection-dropped.json|records/collection-plugins.json|records/collection.json|records/load-order.json')
-# #6209: they are what the box's content build reads its order from, so the
+$orderInputs = @('records/collection.json', 'records/collection-plugins.json', 'records/collection-dropped.json', 'records/load-order.json')
+$creationInputs = @('records/creation-plugins.json', 'records/skyrim-files.json')
+$expectedInputs = $orderInputs + $creationInputs
+Yes ("the manual order check names all collection and Creation records ({0})" -f ($inScript -join ', ')) (
+  (($inScript | Sort-Object) -join '|') -eq (($expectedInputs | Sort-Object) -join '|'))
+# #6209: the first four are what the box's content build reads its order from, so the
 # order the step writes is the one a Release's tables were built against.
 $contentPaths = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/ContentPaths.ps1')).Replace("`r`n", "`n")
 $orderFn = [regex]::Match($contentPaths, '(?s)function Get-ThornswoodContentOrder \{(.*?)\n\}\n').Groups[1].Value
-Yes '  and each is a file Get-ThornswoodContentOrder reads, the content build''s order (#6209)' ($orderFn -ne '' -and @($inScript | Where-Object { -not $orderFn.Contains("'" + $_ + "'") }).Count -eq 0)
+Yes '  and each order file is read by Get-ThornswoodContentOrder, the content build''s order (#6209)' ($orderFn -ne '' -and @($orderInputs | Where-Object { -not $orderFn.Contains("'" + $_ + "'") }).Count -eq 0)
+$creation = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/CreationPlugins.ps1')).Replace('\', '/')
+Yes '  and the two Creation records are read for the plugins and archives sent by -FromRecord (#11223)' (
+  $dev.Contains('$creationSend = Get-ThornswoodCreationSend') -and
+  @($creationInputs | Where-Object { -not $creation.Contains("'" + $_ + "'") }).Count -eq 0)
 Yes '  and -FromRecord writes that order, not last-plugin.json''s (#6209)' (
   $dev.Contains("`$contentOrder = Get-ThornswoodContentOrder -Repo `$repoRoot") -and
   $dev.Contains("@(`$contentOrder.Names)") -and -not $dev.Contains("`$built.loadOrder) | ForEach-Object { [string]`$_ } | Where-Object { `$_ -and `$_ -ine `$ThornswoodLastPlugin }"))
@@ -73,7 +80,7 @@ try {
   $origin = Join-Path $scratch 'origin.git'
   & git init -q --bare -b main $origin
   & git init -q -b main $work
-  foreach ($rel in $inScript) { Put $work $rel "first $rel" }
+  foreach ($rel in $expectedInputs) { Put $work $rel "first $rel" }
   Put $work 'game/gamemode.js' '// one'
   G $work add -A | Out-Null; G $work commit -q -m one | Out-Null
   $one = G $work rev-parse HEAD
@@ -87,7 +94,7 @@ try {
   G $work remote add origin $origin | Out-Null
   G $work push -q origin main | Out-Null
 
-  # The gate's clone: one commit deep. Two clones, at two and at three.
+  # The gate's clone: one commit deep.
   function Gate([string]$name, [string]$at) {
     $c = Join-Path $scratch $name
     & git -c protocol.file.allow=always clone -q --no-local --depth 1 "file://$origin" $c 2>&1 | Out-Null
@@ -122,6 +129,20 @@ try {
   Yes '  and names the file that moved, and only that one' ($r.Out -match 'its records/collection-plugins\.json differ' -and $r.Out -notmatch 'last-plugin')
   $r = RunAt $atThree ('ab' * 20)
   Yes '-At at a commit origin does not have stops, and not as a moved order' ($r.Code -ne 0 -and $r.Code -ne 3 -and $r.Out -match 'could not be fetched')
+
+  # Each comparison spans one change to one record. Keep the four files
+  # Get-ThornswoodContentOrder reads directly identical at both commits.
+  foreach ($rel in $creationInputs) {
+    $before = G $work rev-parse HEAD
+    Put $work $rel "changed $rel"
+    G $work commit -q -am "change $rel only" | Out-Null
+    G $work push -q origin main | Out-Null
+    $runner = Gate ('gate-' + [IO.Path]::GetFileNameWithoutExtension($rel)) ''
+    $r = RunAt $runner $before
+    Yes "-At stops before staging when only $rel changed (#11223)" (
+      $r.Code -eq 3 -and $r.Out.Contains("its $rel differ") -and
+      $r.Out.Contains("NOT THIS COMMIT'S ORDER") -and $r.Out -notmatch 'HERE=')
+  }
 } finally {
   Remove-Item -LiteralPath $scratch -Recurse -Force -EA SilentlyContinue
 }

@@ -106,6 +106,13 @@ them:
 - the box's content build of a commit whose recorded order names it, which
   links it into its run's data folder (`scripts\mods\OnBox.ps1`).
 
+For a manual Dev move with `-OrderOnly -At <commit>`, the gate compares
+main's collection and load order records with that commit. It also checks
+`records\creation-plugins.json` and `records\skyrim-files.json` because
+they determine which Creation plugins and archives to send. If any record
+differs, the script names it and exits with code 3 before staging anything.
+The deploy agent stages its own files from the Release.
+
 `Deploy-Gamemode.ps1 -KeepWorldMove` only writes an order into a build on
 the machine that runs it, from that machine's game folder, and puts no file
 on a server.
