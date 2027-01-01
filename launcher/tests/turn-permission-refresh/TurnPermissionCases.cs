@@ -150,12 +150,28 @@ static class TurnPermissionCases {
         Check(label + "all requests use fixture authentication", relay.BadAuthentication == 0 && relay.Failure == null);
     }
 
+    // #11146. The relay waits in its read until a datagram comes or its
+    // socket is closed, and being closed there is its end, not a failure.
+    static void Closes() {
+        var trace = new Trace();
+        var relay = new Relay(600, 600, () => 1000000, IPAddress.Loopback, trace, false, false);
+        Check("the relay's read has no timeout to lose a datagram to", relay.ReadTimeout == 0);
+        using (var sender = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+            sender.SendTo(new byte[] { 1 }, new IPEndPoint(IPAddress.Loopback, relay.Port));
+        // Once it has answered for that datagram it is on its way back into
+        // the read, with nothing else to come.
+        bool read = Wait(() => trace.Snapshot().Contains("relay ignored a datagram"));
+        relay.Dispose();   // Throws when the reader does not end.
+        Check("closing the relay ends its reader and is not recorded as a failure", read && relay.Failure == null && !trace.Snapshot().Contains("relay reader stopped"));
+    }
+
     static int Main(string[] args) {
         try {
             if (args.Length == 1 && args[0] == "refuse-allocation") {
                 Run(600, 600, 240000, 240000, refuseAllocation: true);
                 return 0;
             }
+            Closes();
             // Normal grants keep the bounded four-minute cadence.
             Run(600, 600, 240000, 240000);
             Run(3600, 3600, 240000, 240000);
@@ -186,6 +202,7 @@ static class TurnPermissionCases {
         int permissions, refreshes, badAuthentication, lapsed;
         long expires, allocationExpires;
         public readonly int Port;
+        public int ReadTimeout => socket.ReceiveTimeout;
         public volatile string Failure;
         readonly Trace trace;
         readonly bool refuseAllocation, lastOnly;
@@ -201,7 +218,11 @@ static class TurnPermissionCases {
             this.allocated = allocated; this.refreshMax = refreshMax; this.clock = clock; this.local = local;
             this.trace = trace; this.refuseAllocation = refuseAllocation; this.lastOnly = lastOnly;
             socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-            socket.Bind(new IPEndPoint(local, 0)); socket.ReceiveTimeout = 200;
+            // No ReceiveTimeout (#11146): on Windows a read that times out can
+            // take a datagram off the socket and still say it timed out, so
+            // the next read never sees it. Dispose ends the read instead, as
+            // it does VoiceIce's.
+            socket.Bind(new IPEndPoint(local, 0));
             Port = ((IPEndPoint)socket.LocalEndPoint).Port;
             worker = new Thread(Read) { IsBackground = true }; worker.Start();
         }
@@ -210,9 +231,8 @@ static class TurnPermissionCases {
                 var bytes = new byte[4096];
                 byte[] allocationTid = null;
                 while (!closed) {
-                    EndPoint from = new IPEndPoint(IPAddress.Any, 0); int count;
-                    try { count = socket.ReceiveFrom(bytes, ref from); }
-                    catch (SocketException ex) when (ex.SocketErrorCode == SocketError.TimedOut) { continue; }
+                    EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+                    int count = socket.ReceiveFrom(bytes, ref from);
                     var request = StunMessage.Parse(bytes.AsSpan(0, count));
                     if (request == null || request.Class != StunMessage.Request) {
                         trace.Add("relay ignored a datagram that was not a request");
