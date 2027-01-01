@@ -175,6 +175,10 @@ if ($sums.ContainsKey('server-build.json') -and (Test-Path -LiteralPath $rp)) {
 } elseif ($forkSent.Count) {
   $bad += ('server files came with no server-build.json to hold them to: ' + ($forkSent -join ', '))
 }
+if (-not $bad.Count -and $sums.ContainsKey('thornswood-build.json')) {
+  try { Copy-ThornswoodInstalledLauncher $Root $stageDir }
+  catch { $bad += ('the launcher version could not be carried: ' + $_.Exception.Message) }
+}
 if ($bad.Count) {
   foreach ($x in $bad) { 'REFUSED: ' + $x }
   Remove-Item -LiteralPath $stageDir -Recurse -Force -EA SilentlyContinue

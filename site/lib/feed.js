@@ -738,10 +738,8 @@ async function releaseNotes() {
    releases.dev.json or releases.main.json, since that is the only way a
    launcher reaches the number. Published is not enough to start playing: the
    number has to be the one the channel is on (launcherStanding below). The
-   update feed's launcherVersion and minLauncher are the old launcher's, which
-   nothing writes any more, and are read only while a channel has no Velopack
-   setup program out (newestSetup). Once it has one, a launcher from before
-   Velopack is told to install the new one from the Downloads page.
+   update feed's launcherVersion and minLauncher never authorize a join.
+   A launcher from before Velopack needs to be installed again from Downloads.
 
    Asked of GitHub without a token, like the setup programs: a number found is
    kept, since a published Release stays published. A number not found is
@@ -867,17 +865,38 @@ function askChannelOn(channel) {
   });
   return c.busy;
 }
+// The site already reads each server's log. The signed Release puts the
+// exact package number beside it before the gamemode loads (#11289). The
+// same stamp goes to both channels, so use the server folder, not the
+// stamp's channel. A server-only Release can carry an earlier package.
+function installedStanding(channel, said) {
+  const { SERVER_LOGS } = require('./serverlogs');
+  const stamp = readJsonQuiet(path.join(path.dirname(SERVER_LOGS[channel]), 'thornswood-build.json'));
+  const need = stamp && stamp.launcherVersion;
+  if (!need) return null;
+  if (typeof need !== 'string' || !/^1\.3\.[0-9]{1,5}$/.test(need)) return { is: 'unknown' };
+  // A launcher we saw installed can keep an existing session through a
+  // swap even if GitHub is unavailable when the next renewal arrives.
+  nativeSeen[channel + ' ' + need] = { ok: true };
+  return need === said ? { is: 'on' } : { is: 'off', need };
+}
 // How a Velopack launcher number stands to its channel, as { is, need }: 'on',
 // 'off' with the number it needs, or 'unknown' when GitHub could not say. With
 // GitHub not answering, the number last known to be right is still let in and
 // any other is unknown, never refused: the server may have moved to it.
 async function launcherStanding(channel, said) {
+  const installed = installedStanding(channel, said);
+  if (installed) return installed;
+  // A separate site or one awaiting its first stamped Release has no package stamp.
+  // A swap during either GitHub request still wins over that answer.
   const tag = nativeTag(channel, said);
   const c = channelOn[channel];
   const keep = githubSigned ? LIST_SIGNED_MS : RELEASE_LOOK_MS;
   let known = !!c.at && Date.now() - c.at < keep;
   if (!known) known = await askChannelOn(channel);
   if (known && c.tag !== tag && Date.now() - c.at >= (githubSigned ? ON_ASK_MS : NATIVE_ASK_MS)) known = await askChannelOn(channel);
+  const changed = installedStanding(channel, said);
+  if (changed) return changed;
   if (c.tag && c.tag === tag) return { is: 'on' };
   return known ? { is: 'off', need: c.tag.replace(/^(?:main-)?build-/, '') } : { is: 'unknown' };
 }

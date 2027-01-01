@@ -56,7 +56,15 @@ gamemode for permission before handing over a character (#4122). The
 launcher gets a signed join pass and a key for that pass from the site
 over HTTPS at `/api/play/pass`. Each connection gets its own challenge.
 The server checks the answer, the pass signature, the server and the
-expiry. It checks staff restraints against the profile on the signed pass.
+expiry. Before a new login it also matches the launcher's number on the
+pass to the package in the installed `thornswood-build.json` (#11289).
+The signed release takes that number from the launcher it carries. A
+server-only release can reuse the same package. A manual gamemode deploy
+keeps the installed number. Deploy a signed release first if there is no
+number to carry. The site reads each server's stamp beside its log. That
+lets it see a change or rollback before GitHub reports it. A missing or
+unreadable number blocks new game logins until the stamp is restored.
+The server checks staff restraints against the profile on the signed pass.
 Only that profile can enter. A pass issued just to keep an existing game
 running through an update cannot start another game.
 

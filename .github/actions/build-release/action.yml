@@ -376,7 +376,10 @@ runs:
         $gm = Join-Path $out 'gamemode.js'
         Copy-Item -LiteralPath 'game\gamemode.js' -Destination $gm
         $stamp = Join-Path $out 'thornswood-build.json'
-        $s = Save-ThornswoodBuildStamp -Gamemode $gm -Channel dev -RepoDir . -Path $stamp
+        # The signed exe, whether built or carried, has the package number.
+        # LAUNCHER_VERSION identifies the sources and TAG can be server-only.
+        $fileVersion = (Get-Item -LiteralPath (Join-Path $env:LAUNCHER_DIR 'Thornswood.exe')).VersionInfo.FileVersion
+        $s = Save-ThornswoodBuildStamp -Gamemode $gm -Channel dev -RepoDir . -Path $stamp -LauncherFileVersion $fileVersion
         Write-Host (Format-ThornswoodBuildStamp $s)
         $tables = Join-Path $out 'gamemode-tables.zip'
         ./scripts/release/App-Part.ps1 -Part tables -Out $tables

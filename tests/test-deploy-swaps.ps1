@@ -1224,6 +1224,7 @@ if ($Part -eq 'Site') {
     $devFar = ($devRoot -replace '\\', '/') + '/plugins/'
     Put (Join-Path $devRoot 'plugins\Skyrim.esm') 'skyrim'
     Put (Join-Path $devRoot 'gamemode.js') '// dev v1'
+    Put (Join-Path $devRoot 'thornswood-build.json') '{"launcherVersion":"1.3.22"}'
     # A real true or false for the join pass hold, which Deploy-DevGamemode
     # refuses a dev server without (#1319).
     Put (Join-Path $devRoot 'server-settings.json') (([ordered]@{ port = $devPort; name = 'Thornswood Dev'; dataDir = 'data'
@@ -1278,7 +1279,7 @@ if ($Part -eq 'Site') {
     Yes '  and the old server was asked to write its saves and stopped by itself before its task was ended (#9056)' (
         $r.Said -match "pid $pidBefore wrote every save and stopped")
     Yes '  and its stamp went in beside it, and the settings were edited in the stage, not in place' (
-        (Test-Path -LiteralPath (Join-Path $devRoot 'thornswood-build.json')) -and
+        ((Get (Join-Path $devRoot 'thornswood-build.json') | ConvertFrom-Json).launcherVersion -ceq '1.3.22') -and
         (Get (Join-Path $devRoot 'server-settings.json')) -match 'thornswoodVoicePort')
     $prev = @(Kept $devRoot '.prev-*')
     Yes '  and the old gamemode and the old settings are kept in .prev' (

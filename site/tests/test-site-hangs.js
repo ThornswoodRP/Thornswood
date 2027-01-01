@@ -148,8 +148,7 @@ siteFiles.copy(dir, SITE);
 fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
 fs.mkdirSync(path.join(dir, 'public'), { recursive: true });
 fs.copyFileSync(path.join(__dirname, '..', '..', 'site', 'public', 'home.html'), path.join(dir, 'public', 'home.html'));
-fs.mkdirSync(path.join(dir, 'feed', 'version'), { recursive: true });
-fs.writeFileSync(path.join(dir, 'feed', 'version', '00000001.json'), JSON.stringify({ launcherVersion: '1.1.102', minLauncher: '1.1.100' }));
+fs.writeFileSync(path.join(dir, 'thornswood-build.json'), JSON.stringify({ launcherVersion: '1.3.102' }));
 fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
   password: crypto.randomBytes(12).toString('hex'),
   discord: { clientId: 'harness-client', clientSecret: 'harness-secret',
@@ -311,8 +310,9 @@ function pageChecks() {
   port = 0;
   let log = '';
   const site = spawn(process.execPath, ['-r', path.join(dir, 'fake-discord.js'), path.join(dir, 'server.js')], {
-    cwd: dir, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: dir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
+      THORNSWOOD_SERVER_LOG: path.join(dir, 'server.log'),
                                           FAKE_DISCORD_PORT: String(dport) })
   });
   site.stdout.on('data', (d) => { log += d; });
@@ -372,7 +372,7 @@ function pageChecks() {
     MEMBERS['610'] = 'play'; MODE['610'] = 'stall';
     MEMBERS['611'] = 'none';
     MEMBERS['615'] = 'play'; MODE['615'] = 'drop';
-    const passBody = (id, pid) => ({ ticket: ticketFor(id), profileId: pid, channel: 'main', version: '1.1.102' });
+    const passBody = (id, pid) => ({ ticket: ticketFor(id), profileId: pid, channel: 'main', version: '1.3.102' });
     const [who601, who602, join603, join604, pass605, join606, pass607, gw608, home609, pub610, gw611, rep611, gwNone, join615] =
       await Promise.all([
         ask('POST', '/api/play/who', { ticket: ticketFor('601') }),

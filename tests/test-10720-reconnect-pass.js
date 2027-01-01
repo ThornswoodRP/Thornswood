@@ -91,7 +91,7 @@ function world() {
     getUserGuid: (u) => (w.conn && w.conn.user === u ? w.conn.guid : ''),
     get: () => [], kick: () => {}
   });
-  const sbox = { console: { log: (...a) => w.logged.push(a.join(' ')) }, require, Buffer, Date: clock, Math, Number, String, Array, Object, JSON,
+  const sbox = { console: { log: (...a) => w.logged.push(a.join(' ')) }, require: require('./fixtures/release-stamp')('1.3.323'), Buffer, Date: clock, Math, Number, String, Array, Object, JSON,
     setTimeout: () => 1, setInterval: () => 1, clearInterval: () => {}, mp };
   vm.createContext(sbox);
   vm.runInContext(PARTS.server, sbox, { filename: 'gamemode.js (join pass)' });

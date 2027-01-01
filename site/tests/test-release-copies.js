@@ -60,17 +60,28 @@ function load(answer, feedDocs) {
     files[ch] = f;
   }
   const calls = [];
+  const logs = { main: path.join(tmp, 'main', 'server.log'), dev: path.join(tmp, 'dev', 'server.log') };
   const env = {
+    require: (name) => {
+      if (name !== './serverlogs') throw new Error('unexpected module ' + name);
+      return { SERVER_LOGS: logs };
+    },
+    path,
+    install: (ch, commit, launcherVersion) => {
+      const dir = path.dirname(logs[ch]);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'thornswood-build.json'), JSON.stringify({ channel: 'dev', commit, launcherVersion }));
+    },
     https: null,
     feedFile: (ch) => files[ch] || null,
     readJsonQuiet: (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } },
     calls
   };
   const make = new Function('env', 'Date', 'console',
-    'const { https, feedFile, readJsonQuiet } = env;\n' + block + '\n' +
+    'const { https, feedFile, readJsonQuiet, path, require } = env;\n' + block + '\n' +
     'releaseGitHub = (p) => { if (p.startsWith(\'/deployments\')) { env.deployCalls.push(p); return Promise.resolve(env.deploys(p)); } env.calls.push(p); return Promise.resolve(env.answer(p)); };\n' +
     'return { releaseCopy, releaseCopies, RELEASE_LOOK_MS, feedReleaseTag, newestSetup, assetLocation, ASSET_KEEP_MS,\n' +
-    '  releaseAsset, releaseList, releaseNotes, RELEASE_KEEP_MS, LIST_SIGNED_MS, launcherStanding, ON_ASK_MS, signed: (v) => { githubSigned = v; } };');
+    '  releaseAsset, releaseList, releaseNotes, RELEASE_KEEP_MS, LIST_SIGNED_MS, launcherStanding, nativePublished, ON_ASK_MS, signed: (v) => { githubSigned = v; } };');
   // releaseGitHub is a function declaration in the block, so it can be
   // replaced by assignment inside the same function body.
   env.answer = answer;
@@ -397,6 +408,34 @@ async function main() {
   c = stand({ Dev: [] });
   c.t.env.deploys = () => ({ status: 0, why: 'GitHub did not answer inside ten seconds' });
   yes('  and before GitHub has ever answered, every number is unknown', await c.is('dev', '1.3.22') === 'unknown');
+
+  c = stand({ Dev: [DEV21] });
+  await c.is('dev', '1.3.21');
+  const beforeSwap = c.t.env.deployCalls.length;
+  c.t.env.install('dev', 'a', '1.3.22');
+  c.t.env.install('main', 'b', '1.3.21');
+  yes('the instant a swap lands, the server package wins over a warm cache and a late Deployment status',
+      await c.is('dev', '1.3.21') === 'off 1.3.22' && await c.is('dev', '1.3.22') === 'on');
+  yes('Main uses its own folder even though the release was built on Dev',
+      await c.is('main', '1.3.21') === 'on' && await c.is('main', '1.3.22') === 'off 1.3.21');
+  c.t.env.deploys = () => ({ status: 503 });
+  c.t.clock.now += c.t.api.LIST_SIGNED_MS;
+  c.t.env.install('dev', 'c', '1.3.22');
+  yes('a server-only release during a GitHub outage keeps the carried launcher',
+      await c.is('dev', '1.3.22') === 'on' && await c.is('dev', '1.3.23') === 'off 1.3.22');
+  c.t.env.install('dev', 'd', '1.3.21');
+  yes('a rollback restores the previous package immediately without another GitHub call',
+      await c.is('dev', '1.3.22') === 'off 1.3.21' && await c.is('dev', '1.3.21') === 'on' &&
+      c.t.env.deployCalls.length === beforeSwap);
+  yes('the previous installed package can still request a renewal during the outage',
+      await c.t.api.nativePublished('dev', '1.3.22') === 'yes');
+  c.t.env.install('dev', 'e', 'bad');
+  yes('a malformed package number never points someone to an invented launcher', await c.is('dev', '1.3.21') === 'unknown');
+  c = stand({ Dev: [DEV21] });
+  const pendingSwap = c.is('dev', '1.3.21');
+  c.t.env.install('dev', 'a', '1.3.22');
+  yes('a GitHub request already in flight when the server swaps cannot revive the earlier package',
+      await pendingSwap === 'off 1.3.22' && await c.is('dev', '1.3.22') === 'on');
 
   // ---- 6. where GitHub keeps an asset, from the API (#5608) ---------------
   const where = (id) => STORE + id + '?sp=r&sig=x';

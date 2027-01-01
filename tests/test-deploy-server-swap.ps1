@@ -945,6 +945,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
             ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
         Put (Join-Path $root 'gamemode-tables\WAY_OUT.json') '{"before":true}'
         $origGamemode = Text (Join-Path $root 'gamemode.js')
+        Put (Join-Path $root 'thornswood-build.json') '{"launcherVersion":"1.3.21"}'
         $origStamp = Text (Join-Path $root 'thornswood-build.json')
 
         # Refused with nothing asked of the box: the switches that set a setting.
@@ -1008,6 +1009,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
             [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root 'server-settings.json'))) -eq [Convert]::ToBase64String($ownSettings) -and
             $said -match 'read back: every setting outside this release is the one the server had')
         $stampNow = (Text (Join-Path $root 'thornswood-build.json')) | ConvertFrom-Json
+        Yes '  the manual deploy carries the installed launcher package' ($stampNow.launcherVersion -ceq '1.3.21')
         Yes '  and the gamemode live is the commit''s, with a main stamp naming it' (
             (Text (Join-Path $root 'gamemode.js')) -eq $gmOne -and $stampNow.channel -eq 'main' -and
             $stampNow.gamemodeSha256 -eq (Sha $gmOne))

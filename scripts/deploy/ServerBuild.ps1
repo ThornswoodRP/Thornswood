@@ -50,6 +50,24 @@ function ConvertTo-ThornswoodServerRel([string]$Rel) {
     return $Rel.Replace('\', '/').TrimStart('/')
 }
 
+# A manual gamemode or server push changes no launcher. Carry the installed
+# package in the staged stamp after verifying the transfer. Signed Releases
+# already have their own package and do not use this step (#11289).
+function Copy-ThornswoodInstalledLauncher([string]$Root, [string]$StageDir) {
+    $file = Join-Path $StageDir 'thornswood-build.json'
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return }
+    $candidate = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($file)) $file
+    if (-not $candidate.PSObject.Properties['launcherVersion'] -or $candidate.launcherVersion) { return }
+    $installed = Join-Path $Root 'thornswood-build.json'
+    $current = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($installed)) $installed
+    $number = Get-ThornswoodServerRecordValue $current 'launcherVersion'
+    if ($number -isnot [string] -or $number -notmatch '^1\.3\.[0-9]{1,5}$') {
+        throw 'No installed launcher version to carry. Deploy a signed release first.'
+    }
+    $candidate.launcherVersion = $number
+    [IO.File]::WriteAllText($file, ($candidate | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($false))
+}
+
 # Whether a file, by its path in the server folder, is one the fork's build
 # makes and the record must name.
 function Test-ThornswoodServerForkFile([string]$Rel) {
