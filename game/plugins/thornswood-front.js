@@ -13086,6 +13086,7 @@
   let passSessionSeen = Number((connectionInStorage() || {}).seq) || 0;
   let passSentAt = 0;
   let passReadAt = 0;
+  let passForRelay = '';
   /*
     Tick, not update: a connection can be accepted while a load has the
     updates stopped, and storage holds the last event only.
@@ -13095,36 +13096,59 @@
     const seq = c ? (Number(c.seq) || 0) : 0;
     if (seq <= passSessionSeen) { return; }
     passSessionSeen = seq;
-    // Another character's pass, or none sent yet: the pick asked already.
-    if (c.state !== 'accepted' || !passSent || passSentFor !== PROFILE) { return; }
+    // A new challenge can arrive before a fresh read lands. Retire the
+    // previous session's pair even if updates keep running during a drop.
+    const reconnect = passSent && passSentFor === PROFILE;
+    if (c.state === 'accepted' && !reconnect) { return; } // The pick asked already.
     passUsedUp = passSent;
+    sp.storage.thornswoodJoinPass = null;
+    passForRelay = '';
+    if (c.state !== 'accepted') { return; }
     require('fs').writeFileSync(CHOICE_FILE, PROFILE + ' ' + Date.now() + '\n');
     log('a new connection to the server, so the launcher is asked for a join pass for it');
   }));
   /*
-    Both files every five seconds for the whole session, and twice a second
-    while the server waits for this session's, so read in the background
-    (#4765, backgroundReader): the read starts on one update and what it
-    found is sent on the update it lands, a few frames later.
+    The server waits for proof before it loads the world (#11259). At the
+    menu only ticks run. They can read the launcher's files in the background
+    and give the client its pair in storage. Leave the command relay and its
+    record of what was sent to the first world update. Both share one reader
+    and one clock, including when a preview world is already running.
   */
   const passRead = backgroundReader([PASS_FILE, PASS_KEY_FILE]);
-  sp.on('update', guard('joinpass', () => {
-    const now = Date.now();
-    const waits = passSentFor !== PROFILE || passSent === passUsedUp;
+  function waitingForPass() {
+    return passSentFor !== PROFILE || passSent === passUsedUp;
+  }
+  function readJoinPass(now) {
+    const waits = waitingForPass();
     if (now - passReadAt >= (waits ? PASS_WAIT_READ_MS : PASS_READ_MS)) {
       passReadAt = now;
       passRead.read();
     }
     const texts = passRead.take();
     if (!texts) { return; }
+    passForRelay = '';
     const raw = texts[0];
     if (!/^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(raw)) { return; }
     // The one before's, until the launcher has this character's (#3128).
     if (passProfile(raw) !== PROFILE) { return; }
+    if (raw === passUsedUp) { return; }
     const keyLine = texts[1].split(' ');
     if (keyLine.length === 2 && keyLine[0] === raw.split('.')[2] && /^[A-Za-z0-9_-]{16,128}$/.test(keyLine[1])) {
       sp.storage.thornswoodJoinPass = { pass: raw, key: keyLine[1] };
     }
+    passForRelay = raw;
+  }
+  sp.on('tick', guard('joinpass login', () => {
+    if (!waitingForPass()) { return; }
+    const c = connectionInStorage();
+    if (c && c.state === 'accepted') { readJoinPass(Date.now()); }
+  }));
+  sp.on('update', guard('joinpass', () => {
+    const now = Date.now();
+    readJoinPass(now);
+    const raw = passForRelay;
+    passForRelay = '';
+    if (!raw || passProfile(raw) !== PROFILE) { return; }
     if (raw === passSent && now - passSentAt < PASS_RESEND_MS) { return; }
     const first = !passSent;
     passSent = raw;
