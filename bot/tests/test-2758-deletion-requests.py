@@ -92,6 +92,26 @@ line = bot.apply_deletion_requests()
 yes('a carried list that will not read leaves the request waiting and changes nothing (#10998)',
     os.path.exists(bot.DELETION_REQUESTS) and read(bot.JOINS) == before and 'waits for the next start' in line)
 
+for what, bad in (
+        ('an object whose keys look like ids', {'900': {ME: True}}),
+        ('a bad entry in another server', {'900': [ME, YOU], '901': [YOU, None]}),
+        ('an id that can lose precision as a number', {'900': [int(ME)]}),
+        ('an id with a leading zero', {'900': ['0' + ME]}),
+        ('an invalid server key', {'guild': [ME]})):
+    fresh()
+    put(bot.CARRIED, bad)
+    files = (bot.JOINS, bot.OPEN_TICKETS, bot.CARRIED, bot.DELETION_REQUESTS)
+    before = [read(p) for p in files]
+    line = bot.apply_deletion_requests()
+    yes('the request waits without changing any record for ' + what + ' (#10998)',
+        'waits for the next start' in line and [read(p) for p in files] == before)
+
+put(bot.CARRIED, {'900': [ME, YOU], '901': [ME], '902': [YOU]})
+line = bot.apply_deletion_requests()
+yes('after a repair the same request removes only their reactions in every server',
+    line and 'carried reactions 2; done' in line and not os.path.exists(bot.DELETION_REQUESTS)
+    and bot.carried(900) == {int(YOU)} and bot.carried(901) == set() and bot.carried(902) == {int(YOU)})
+
 fresh()
 put(bot.OPEN_TICKETS, '{"900:')
 before = read(bot.JOINS)

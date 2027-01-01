@@ -459,19 +459,30 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
         $logs -notmatch 'deletions: saves' -and $logs -match 'deletions: chat: chat lines 2' -and $logs -notmatch "$P1|$ME")
     # The bot needs Python 3.11 or newer and discord.py to be imported at all.
     $pyExe = $null
-    foreach ($cand in @(@('py', '-3.12'), @('py', '-3.11'), @('python'))) {
+    # The hosted checks install discord.py only in this environment (#7114).
+    # Ignoring it skipped the real handoff to bot startup even in CI (#10998).
+    $candidates = @(@('py', '-3.12'), @('py', '-3.11'), @('python'))
+    if ($env:THORNSWOOD_BOT_PYTHON) { $candidates = ,@($env:THORNSWOOD_BOT_PYTHON) }
+    foreach ($cand in $candidates) {
         if (-not (Get-Command $cand[0] -ErrorAction SilentlyContinue)) { continue }
         $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         try { & $cand[0] @($cand | Select-Object -Skip 1) -c 'import sys, discord; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>$null | Out-Null } finally { $ErrorActionPreference = $eap }
         if ($LASTEXITCODE -eq 0) { $pyExe = $cand; break }
     }
+    if ($env:THORNSWOOD_BOT_PYTHON -and -not $pyExe) {
+        throw 'the selected bot Python cannot load discord.py'
+    }
     $botRan = $false
-    if ($pyExe) {
+    function Invoke-BotDeletion {
         $env:THORNSWOOD_BOT_DATA = Join-Path $Bot 'data'
         $env:DISCORD_TOKEN = 'not-a-real-token'
         $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         try { $botSaid = @(& $pyExe[0] @($pyExe | Select-Object -Skip 1) -c ('import sys; sys.path.insert(0, r"' + (Join-Path $Repo 'bot') + '"); import harness_bot; harness_bot.whole().apply_deletion_requests()') 2>&1 | ForEach-Object { "$_" }) -join "`n" }
         finally { $ErrorActionPreference = $eap; Remove-Item Env:\THORNSWOOD_BOT_DATA, Env:\DISCORD_TOKEN -ErrorAction SilentlyContinue }
+        return $botSaid
+    }
+    if ($pyExe) {
+        $botSaid = Invoke-BotDeletion
         $botRan = $true
         Yes 'the bot took its request as it started, and said so with counts' ($botSaid -match 'join numbers 1, open tickets 1, carried reactions 1; done' -and -not (Test-Path (Join-Path $Bot 'data\deletion-requests.json')))
     } else { Write-Host 'SKIP  the bot''s start: no Python 3.11 with discord.py here (bot\tests\test-2758-deletion-requests.py runs it nightly)' }
@@ -616,6 +627,40 @@ new Function('fs', 'path', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEM
     Put $other "not json`n"
     $c = Run (@('-Reapply', '-Delete', '-Merge', $other) + $roots)
     Yes 'a copy of the record with a line that will not parse is refused' ($c -eq 1 -and (Said 'will not parse. Nothing was changed'))
+
+    # No join, ticket, character or site link for this person. Only the
+    # carried reactions can make the script ask the bot to remove them.
+    Build
+    $only = '444444444444444444'
+    $carried = Join-Path $Bot 'data\rules-carried.json'
+    $queue = Join-Path $Bot 'data\deletion-requests.json'
+    $content = '{"900":["' + $only + '","' + $YOU + '"],"901":["' + $only + '"],"902":["' + $ME + '"]}'
+    Put $carried $content
+    $before = Hashes $T
+    $c = Run (@('-DiscordId', $only) + $roots)
+    Yes 'a dry run counts both carried reactions and changes nothing (#10998)' (
+        $c -eq 0 -and (Said 'remove\s+2\s+bot: reaction to the rules carried over') -and (Same $before (Hashes $T)))
+    $c = Run (@('-DiscordId', $only, '-Delete', '-By', 'Tester') + $roots)
+    $pending = J $queue
+    $entry = [IO.File]::ReadAllLines($recFile)[-1] | ConvertFrom-Json
+    Yes 'the two reactions alone queue one request for the bot and leave its file until startup (#10998)' (
+        $c -eq 0 -and (Get $carried) -ceq $content -and @($pending.people).Count -eq 1 -and
+        $pending.people[0].discordId -eq $only -and @($pending.people[0].profiles).Count -eq 0 -and
+        $entry.discordId -eq $only -and $entry.removes.'bot: reaction to the rules carried over' -eq 2 -and
+        (@($entry.asked) -join ',') -eq 'bot')
+    if ($botRan) {
+        $botSaid = Invoke-BotDeletion
+        $rc = J $carried
+        Yes 'bot startup consumes the carried-only request and preserves everyone else (#10998)' (
+            $botSaid -match 'join numbers 0, open tickets 0, carried reactions 2; done' -and
+            -not (Test-Path -LiteralPath $queue) -and (@($rc.'900') -join ',') -eq $YOU -and
+            @($rc.'901').Count -eq 0 -and (@($rc.'902') -join ',') -eq $ME)
+    }
+    Put $carried ('{"900":["' + $only + '"],"901":{"' + $only + '":true}}')
+    $before = Hashes $T
+    $c = Run (@('-DiscordId', $only, '-Delete', '-By', 'Tester') + $roots)
+    Yes 'a malformed second server refuses the whole request before any write (#10998)' (
+        $c -eq 1 -and (Said 'rules-carried\.json') -and (Same $before (Hashes $T)))
 }
 catch {
     Yes ('the harness ran to the end: ' + $_.Exception.Message) $false
