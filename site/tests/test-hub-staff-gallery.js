@@ -627,7 +627,7 @@ const asJson = { 'content-type': 'application/json' };
       [OWNER_ID]:{profiles:[7003,7004],chars:[{id:7003,slot:1}],dev:{chars:[{id:7004,slot:1}]}}
     }));
     const askLedger = (realm, body, headers=serverKey) => ask('POST',(realm==='dev'?'/dev':'')+'/api/staff/game/trade-log',headers,JSON.stringify(body));
-    const pushLedger = (realm, n, flagged, kind='trade', at=Date.now(), things=[]) => ask('POST',(realm==='dev'?'/dev':'')+'/api/ledger',asJson,JSON.stringify({key:BOTKEY,rows:[{
+    const pushLedger = (realm, n, flagged, kind='trade', at=Date.now(), things=[]) => ask('POST',(realm==='dev'?'/dev':'')+'/api/ledger',serverKey,JSON.stringify({rows:[{
       at,kind,from:{pid:7000,name:'Fixture A'},to:{pid:7002,name:'Fixture B'},gold:n,things,flagged
     }]}));
     r = await pushLedger('main',23,true);
