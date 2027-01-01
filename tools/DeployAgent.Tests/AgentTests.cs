@@ -49,6 +49,7 @@ sealed class FakeGitHub : HttpMessageHandler
     /// answered, with that environment: a test holds one environment's pass
     /// here to stand for an apply that takes a long time.</summary>
     public Func<string, Task>? BeforeDeployments { get; set; }
+    public Action<string>? DuringDownload { get; set; }
     /// <summary>The repository's files at a commit, by "path@commit" (#6209).</summary>
     public readonly Dictionary<string, byte[]> Contents = new();
     /// <summary>The collection record of any commit Contents does not name,
@@ -288,6 +289,7 @@ sealed class FakeGitHub : HttpMessageHandler
                 if (r.Headers.Authorization?.Parameter != Writer && DraftList.Any(d => d["assets"]!.AsArray().Any(x => (long)x!["id"]! == aid)))
                     return Json(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}");
                 Downloaded.Add(Names[aid]);
+                DuringDownload?.Invoke(Names[aid]);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Files[aid]) };
             }
             const string cn = "/repos/O/R/contents/";
@@ -578,8 +580,10 @@ sealed class FakeControl(FakeServer s) : IServerControl
     /// file named, and how many ends (Stop) came before it.</summary>
     public readonly List<(int Pid, string File, int StopsBefore)> SavedStops = new();
     public List<int> UdpHolders(int port) => s.Running ? [4242] : [];
+    public Action? BeforeSavedStop { get; set; }
     public string AskSavedStop(int pid, string stopFile, TimeSpan within)
     {
+        BeforeSavedStop?.Invoke();
         SavedStops.Add((pid, stopFile, Stops));
         s.Running = false;
         return $"pid {pid} wrote every save and stopped";
@@ -1551,8 +1555,10 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("says build old-1, not the new-3 in the folder", s.Read(Path.Combine("data", $"deploy-{id}.log")));
     }
 
-    [Fact]
-    public async Task LiveVoiceGoesInWithAnApprovedPromotionToMain()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LiveVoiceGoesInWithAnApprovedPromotionToMainUnlessASaveHoldArrives(bool held)
     {
         // #5610: until 9 Nov 2026 a Main Deployment left live voice as it was.
         var (a, gh, s, cfg) = MakeMain();
@@ -1571,7 +1577,33 @@ public sealed partial class AgentTests : IDisposable
         a.Voices["main"] = new App(venv, new HttpClient(gh), vc) { Tick = TimeSpan.FromMilliseconds(5) };
         VoiceRelease(gh, "build-24", "// new gamemode\n", "const BUILD = 'new-5';\n");
         var id = Promoted(gh, "build-24", 57);
+        // The first hold check already passed. A renewal while the release
+        // is fetched must leave both the game and voice on the old build.
+        var srv = made!;
+        byte[] renewed = [];
+        if (held)
+        {
+            gh.DuringDownload = name =>
+            {
+                if (name != "voice.zip") return;
+                Assert.True(Hold.Set(srv.Env.Watch, srv.Env.Task, "the gate may still be swapping items in the saves", "operator", 120, _ => { }));
+                renewed = Files.ReadShared(Hold9605(srv));
+            };
+        }
         await a.Pass("main", default);
+        if (held)
+        {
+            Assert.NotEmpty(renewed);
+            Assert.Equal("in_progress,error", string.Join(",", gh.States(id)));
+            Assert.Contains("the server stays as it is", (string?)gh.Last(id)!["description"]);
+            Assert.Equal(renewed, Files.ReadShared(Hold9605(srv)));
+            Assert.Equal(0, vc.Stops);
+            Assert.Equal(1, vc.Starts);
+            Assert.Equal("old-1", vc.RunningBuild);
+            Assert.Equal(OldVoice["voice-server.js"], File.ReadAllText(Path.Combine(vroot, "voice-server.js")));
+            Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+            return;
+        }
         Assert.Equal("in_progress,success", string.Join(",", gh.States(id)));
         var desc = (string)gh.Last(id)!["description"]!;
         Assert.Contains("voice runs it too", desc);

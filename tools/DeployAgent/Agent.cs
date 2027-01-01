@@ -101,7 +101,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         // A swap that did not end is finished first (#9605): what follows
         // reads the server's folder, and a try copies it.
         var half = await srv.FinishSwap($"the deploy agent, {workName}", logf, quote);
-        if (half != "") return new Outcome("error", $"not applied: the last swap on {env} did not end and could not be put back: {half}");
+        if (half != "") return new Outcome("error", srv.Env.Approved ? half : $"not applied: the last swap on {env} did not end and could not be put back: {half}");
         // A draft is read by its id with the token it is shown to, and only
         // ever tried; anything put in is read by its tag, so it is published.
         var draft = tryOnly is { Draft: > 0 };
@@ -330,6 +330,13 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             {
                                 if (Gate == null) return new Outcome("failure", $"not applied: the load order takes out {string.Join(", ", swaps.Select(kv => ServerOrder.PluginOf(kv.Key)).Distinct())}, whose items are swapped in the saves by the deploy gate, and this agent runs no gate");
                                 swapLine = $"Swap-ForgottenForms -Server {env} -Swap " + string.Join(",", swaps.Select(kv => kv.Key + "=" + kv.Value));
+                                // A queued request must not acquire a later Deployment's hold.
+                                if (srv.Env.Approved)
+                                {
+                                    if (!Regex.IsMatch(workName, @"\Adeployment-[1-9][0-9]{0,18}\z"))
+                                        return new Outcome("failure", "not applied: the Main save swap needs its Deployment number");
+                                    swapLine += " -Deployment " + workName["deployment-".Length..];
+                                }
                                 foreach (var (from, to) in swaps) logf($"load order: every {from} in {env}'s saves becomes {to} while the server is stopped");
                             }
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
@@ -423,6 +430,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 var vzip = AppKinds.ZipName(AppKinds.Voice);
                 if (voicePart.Count != 1 || voicePart[0].Name != vzip || !f.Files.TryGetValue(vzip, out var vpath))
                     return new Outcome("failure", $"not applied: the Release's voice part is not the one file {vzip}");
+                // A hold can arrive while we fetch and try a release. Check
+                // before changing voice as well as before touching the server.
+                var held = srv.MainSaveHold();
+                if (held != "") return new Outcome("error", held);
                 logf($"voice first, into {voice.Env.Root}");
                 var vo = await voice.Apply(vpath, rel.TagName, m.Commit, $"deploy agent {version} on {Host}", logf, ct);
                 if (vo.State != "success") return vo with { Summary = "voice: " + vo.Summary + "; the gamemode was not touched" };
@@ -459,17 +470,29 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// "" when it is done, otherwise why not, which puts the old files back.
     /// The run is the gate's and goes on without this agent, so the swap's
     /// note says it has begun until the gate has answered (#9605).</summary>
-    async Task<string> SwapSaves(Server srv, string line, string who, Action<string> logf, CancellationToken ct)
+    async Task<(string Why, bool Uncertain)> SwapSaves(Server srv, string line, string who, Action<string> logf, CancellationToken ct)
     {
         logf("the saves first: " + line);
         var unsaid = srv.SavesBegin(line, who, logf);
-        if (unsaid != "") return "the saves were not swapped: " + unsaid;
-        var run = await Gate!.Run(line, TimeSpan.FromMinutes(20), l => { srv.SavesHeard(l, who, logf); logf(l); }, ct);
-        if (run.Ended) srv.SavesEnded(logf);
-        if (!run.Taken) return "the saves were not swapped: " + (run.Lines.LastOrDefault() ?? "the gate did not take the line");
-        if (run.Code != 0) return "the saves were not swapped: " + (run.Lines.LastOrDefault(x => x.StartsWith("STOP", StringComparison.Ordinal)) ?? $"Swap-ForgottenForms ended with exit {run.Code} and gave no reason");
-        if (!run.Lines.Any(x => x.StartsWith("SWAP DONE", StringComparison.Ordinal))) return "the saves were not swapped: Swap-ForgottenForms did not say SWAP DONE";
-        return "";
+        if (unsaid != "") return ("the saves were not swapped: " + unsaid, false);
+        GateRun run;
+        try { run = await srv.RunSaveSwap(Gate!, line, who, logf, ct); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or FormatException or OverflowException)
+        {
+            return ("the gate did not say how the save swap ended: " + e.Message, true);
+        }
+        // A confirmed refusal and a broken pipe can both have code 65.
+        // Even SWAP DONE is just output until the gate answers with @END.
+        if (run.Taken && !run.Ended) return ("the gate went away during the save swap", true);
+        // A timeout reports an attempted tree stop. The broker doesn't
+        // verify the wait's result, so Main has no proof that writing ended.
+        if (srv.Env.Approved && run.Taken && run.Code == -1) return ("the gate timed out during the save swap", true);
+        if (srv.Env.Approved && run.Taken && run.Code == 75) return ("the writer could not confirm its Main save hold or the write", true);
+        srv.SavesEnded(logf);
+        if (!run.Taken) return ("the saves were not swapped: " + (run.Lines.LastOrDefault() ?? "the gate did not take the line"), false);
+        if (run.Code != 0) return ("the saves were not swapped: " + (run.Lines.LastOrDefault(x => x.StartsWith("STOP", StringComparison.Ordinal)) ?? $"Swap-ForgottenForms ended with exit {run.Code} and gave no reason"), false);
+        if (!run.Lines.Any(x => x.StartsWith("SWAP DONE", StringComparison.Ordinal))) return ("the saves were not swapped: Swap-ForgottenForms did not say SWAP DONE", false);
+        return ("", false);
     }
 
     /// <summary>Fetches a build Release, holds it to its signature, and puts the

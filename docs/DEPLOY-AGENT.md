@@ -295,9 +295,14 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
    of that plugin for an item of one kept, #9569), the saves are swapped
    here, with the server stopped and the new settings in: the gate's
    `Swap-ForgottenForms` rewrites every such item in the world and the
-   gamemode's registers, count for count. A swap that stops is a failed
-   start, so the old files go back (step 7). That is a one-time step for
-   revision 7's Glacier Water, and it goes once Dev and Main have run it.
+   gamemode's registers, count for count. Before a Main save conversion the
+   agent must secure the watchdog hold or it leaves Main running unchanged.
+   The conversion itself refuses to write if it cannot list the UDP ports or
+   finds the game port occupied. This step goes away once Dev and Main have
+   converted revision 7's Glacier Water. If the gate refuses the
+   request or confirms the run failed, the old files go back (step 7).
+   Without a final answer, the server stays stopped
+   ([A swap that did not end](#a-swap-that-did-not-end)).
 6. The start, then both ports from the box (UDP, and the resources port
    taking a connection) within 170 seconds (ServerReadyWait.ps1's wait),
    then `server.log` saying the new gamemode's git blob loaded, then the
@@ -308,7 +313,7 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
    even that does not take it says **error** and keeps `.prev-<stamp>`.
    On Dev the agent retries later
    ([A swap that did not end](#a-swap-that-did-not-end)).
-8. The hold is taken away on every way out, and the notice is moved on to
+8. The hold ends unless the gate may still be writing saves. The notice moves to
    "back" (the server answers, on the new build or the old one put back) or
    "down" (it does not), which the bot posts as well.
 
@@ -348,8 +353,46 @@ If it never will, because the gate itself ended during the run, a put-back by
 hand (`Deploy-DevGamemode.ps1 -PutBack` or `Publish-Server -PutBack`) is the
 way out: the agent then drops the note and leaves those files as they are.
 
-The live server gets no note: finishing restarts the server, and there that
-is Patrick's to say.
+On both servers the agent renews the two-hour watchdog hold when it asks
+the gate, while it waits, and when the gate begins. It renews every half
+hour even if the gate is silent.
+
+Before a Main conversion, let the gate take the new verb list and scripts
+from main, then update the agent. The agent includes the approved Deployment
+number in the swap request. An older gate refuses the extra argument. An
+older agent sends no number, so the new script refuses before writing.
+Dev and the read-only `-Look` check need no number.
+
+The Main writer matches that number to both `working-main.json` and the
+watchdog hold before changing a file or sending a batch to MongoDB.
+It requires 15 minutes left, enough for the ten-minute gate run and
+one watchdog check. Exit 75 means the writer could no longer confirm
+the hold or the result. Check both the world and the registers.
+An operator's hold keeps Main stopped without letting an old writer resume.
+
+Main has no automatic recovery note. Only Patrick can approve a restart.
+If the agent cannot write the hold, it never requests the conversion. If
+the connection breaks or the conversion times out, the Deployment reports
+**error**.
+The agent leaves Main stopped, keeps the new files and the previous copy,
+and tries to hold Main for a two-hour check. That hold allows no more writes.
+The agent leaves another owner's hold alone. A failed renewal needs
+immediate attention. Another Deployment cannot replace this hold while it is active.
+The watchdog moves a hold that looks expired to a temporary `.checking`
+file. It reads the expiry again and puts any renewed hold back. Main stays
+stopped while the watchdog checks it. A later watchdog run recovers a hold
+left in that file after an interruption.
+**The watchdog starts Main when the hold expires.** Check the deadline in
+box time with `scripts\vps\Hold-Server.ps1 -List`. If the check will take
+longer, renew with `-Service game -Minutes 120 -Why "the gate may still be swapping items in the saves"`
+and check the deadline again. Keep that exact reason so the next Deployment
+recognises the hold.
+
+Match the Main swap's run ID to the gate log and its output. Look for
+`END 0` and `SWAP DONE on main`. A lost connection or timeout leaves the
+outcome unknown. Confirm the writer has stopped and resolve the conversion
+before clearing the hold, restoring files or restarting. A retry with the
+new load order in place can skip the one-time conversion.
 
 ## The bot pass before each dev Deployment
 

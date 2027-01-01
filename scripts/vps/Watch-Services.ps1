@@ -507,14 +507,25 @@ function HoldFile($target) {
 
 # $null when nothing holds it, else who, why, from when, until when, whether
 # it has run out, and its file.
-function ReadHold($target) {
-  $f = HoldFile $target
+function ReadHold($target, $checking = '') {
+  $f = if ($checking) { $checking } else { HoldFile $target }
   $item = Get-Item -LiteralPath $f -EA SilentlyContinue
   if (-not $item) { return $null }
   $wrote = $item.LastWriteTime
   $h = @{ File = $f; By = 'somebody'; Why = 'its hold file does not say why'; Set = $wrote; Until = $wrote.AddMinutes($holdUsual) }
   $j = $null
-  try { $j = [IO.File]::ReadAllText($f) | ConvertFrom-Json } catch { $j = $null }
+  # Let the agent replace its hold while this handle still has the old copy.
+  try {
+    $stream = [IO.File]::Open($f, 'Open', 'Read', [IO.FileShare]::Read -bor [IO.FileShare]::Delete)
+    try {
+      $reader = [IO.StreamReader]::new($stream)
+      try { $row = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    } finally { $stream.Dispose() }
+    try { $j = $row | ConvertFrom-Json -ErrorAction Stop } catch { $j = $null }
+  } catch {
+    # A blocked cleanup cannot tell whether a renewal won. Put it back.
+    if ($checking) { throw }
+  }
   if ($j) {
     if ("$($j.by)".Trim()) { $h.By = "$($j.by)".Trim() }
     if ("$($j.why)".Trim()) { $h.Why = "$($j.why)".Trim() }
@@ -528,6 +539,42 @@ function ReadHold($target) {
   if ($h.Until -gt $most) { $h.Until = $most }
   $h.Over = ($now -ge $h.Until)
   return $h
+}
+
+# The agent renews by replacing the file (#10775). Never delete the public
+# name based on a previous read. The task runs with IgnoreNew, so only this
+# watcher uses the .checking name. Move back without overwriting a later hold.
+function RestoreHold($file) {
+  $checking = $file + '.checking'
+  try { [IO.File]::Move($checking, $file) }
+  catch [IO.IOException] {
+    if (-not [IO.File]::Exists($file)) { throw }
+    [IO.File]::Delete($checking)
+  }
+}
+
+# Return the expired hold actually taken away, or nothing when it was renewed.
+function RemoveExpiredHold($seen) {
+  $checking = $seen.File + '.checking'
+  [IO.File]::Move($seen.File, $checking)
+  try {
+    $taken = ReadHold '' $checking
+    if (-not $taken -or -not $taken.Over) { return $null }
+    [IO.File]::Delete($checking)
+    if (-not [IO.File]::Exists($seen.File)) { return $taken }
+  } finally {
+    if ([IO.File]::Exists($checking)) { RestoreHold $seen.File }
+  }
+}
+
+# After the first check any hold now in place belongs to a new stop.
+function HeldSinceCheck($target) {
+  $file = HoldFile $target
+  if ([IO.File]::Exists($file) -or [IO.File]::Exists($file + '.checking')) {
+    Note ($target + ' was held during the check, so it is left alone')
+    return $true
+  }
+  return $false
 }
 
 # A check's name for itself in the middle of a sentence: 'the live game server'.
@@ -1120,6 +1167,11 @@ function Verdict($c, $h, $why, $how) {
 
 $fresh = @()
 $told = ReadOutages
+# Recover a check interrupted after the rename and before the second read.
+foreach ($f in @(Get-ChildItem -LiteralPath $holdDir -Filter '*.json.checking' -File -EA SilentlyContinue)) {
+  try { RestoreHold (Join-Path $holdDir $f.BaseName) }
+  catch { Note ('could not put back ' + $f.Name + ': ' + $_.Exception.Message) }
+}
 foreach ($c in $checks) {
   # Held on purpose (#5155): left alone until the hold runs out, and nothing
   # said. A hold that has run out is taken away here, and this run starts it.
@@ -1131,7 +1183,11 @@ foreach ($c in $checks) {
     Note ($c.Name + ' is held by ' + $held.By + ' until ' + (Shown $held.Until $false) + ' (' + $held.Why + '), so it is left alone')
     continue
   }
-  if ($held) { Remove-Item -LiteralPath $held.File -Force -EA SilentlyContinue }
+  if ($held) {
+    try { $held = RemoveExpiredHold $held }
+    catch { Note ('could not check the expired hold on ' + $target + ': ' + $_.Exception.Message); continue }
+    if (-not $held) { continue }
+  }
 
   # What is wrong with it in words, when it is down. $alive is its program
   # running while it does not work, which is ended before it is started.
@@ -1184,24 +1240,30 @@ foreach ($c in $checks) {
 
   # A start because a hold ran out is not a restart after a failure, so it
   # does not count towards the three an hour.
-  if (-not $held) { $fresh += ((Get-Date).ToString('o') + '|' + $c.Name) }
   if ($c.ContainsKey('Svc')) {
     # By the service's name. Restart-Service starts one that is stopped, and
     # stopping this one stops python and anything it started.
-    Note ($c.Name + ' is not working (' + $why + '). Restarting the service ' + $c.Svc)
     $rc = 0
     $err = ''
+    if (HeldSinceCheck $target) { continue }
     try { Restart-Service -Name $c.Svc -Force -ErrorAction Stop } catch { $rc = 1; $err = $_.Exception.Message }
+    Note ($c.Name + ' is not working (' + $why + '). Restarting the service ' + $c.Svc)
+    if (-not $held) { $fresh += ((Get-Date).ToString('o') + '|' + $c.Name) }
     if ($rc -ne 0) {
       Note ($c.Name + ' could not be restarted: ' + $err + ' Is the service called ' + $c.Svc + ' ?')
       Verdict $c $held $why 'refused'
       continue
     }
   } else {
-    if ($alive) { Note ($c.Name + ' is running and not working (' + $why + '). ' + (EndTask $c.Task $c.Port) + '. Starting ' + $c.Task) }
-    else { Note ($c.Name + ' is not answering' + $(if ($ended) { ': ' + $ended } else { '' }) + '. Starting ' + $c.Task) }
+    if ($alive) {
+      if (HeldSinceCheck $target) { continue }
+      $reason = ' is running and not working (' + $why + '). ' + (EndTask $c.Task $c.Port)
+    } else { $reason = ' is not answering' + $(if ($ended) { ': ' + $ended } else { '' }) }
+    if (HeldSinceCheck $target) { continue }
     $null = & schtasks /run /tn $c.Task 2>&1
     $rc = $LASTEXITCODE
+    Note ($c.Name + $reason + '. Starting ' + $c.Task)
+    if (-not $held) { $fresh += ((Get-Date).ToString('o') + '|' + $c.Name) }
     if ($rc -ne 0) {
       Note ($c.Name + ' could not be started. schtasks exited with ' + $rc + '. Is the task called ' + $c.Task + ' ?')
       Verdict $c $held $why 'refused'
@@ -1224,7 +1286,9 @@ foreach ($c in $checks) {
 foreach ($f in @(Get-ChildItem -LiteralPath $holdDir -Filter '*.json' -File -EA SilentlyContinue)) {
   $h = ReadHold $f.BaseName
   if ($h -and $h.Over) {
-    Remove-Item -LiteralPath $f.FullName -Force -EA SilentlyContinue
+    try { $h = RemoveExpiredHold $h }
+    catch { Note ('could not check the expired hold on ' + $f.BaseName + ': ' + $_.Exception.Message); continue }
+    if (-not $h) { continue }
     Note ('took away the hold on ' + $f.BaseName + ' by ' + $h.By + ', which ran out at ' + (Shown $h.Until $false))
   }
 }

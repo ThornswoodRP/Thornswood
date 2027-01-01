@@ -219,9 +219,16 @@ function Restart-Service {
     if (-not $w -or $w.Restart -eq 'refuse') { throw ('Cannot find any service with service name ''' + $Name + '''.') }
     if ($w.Restart -eq 'up') { $w.Up = $true }
 }
-function Answers($port) { return [bool]$script:world[$ports[[int]$port]].Up }
+function Answers($port) {
+    $server = $script:world[$ports[[int]$port]]
+    if ($server.HoldOnProbe) { $null = Hold $server.HoldOnProbe; $server.HoldOnProbe = '' }
+    return [bool]$server.Up
+}
 function SiteAnswers($url) { return [bool]$script:world['caddy'].Up }
-function BotAlive() { return [bool]$script:world['bot'].Up }
+function BotAlive() {
+    if ($script:world['bot'].HoldOnProbe) { $null = Hold 'ThornswoodBot'; $script:world['bot'].HoldOnProbe = '' }
+    return [bool]$script:world['bot'].Up
+}
 # No process for the heartbeat rule (#449) to judge, so it never reads the
 # live bot's heartbeat when this runs on the VPS. test-bot-heartbeat.ps1 has it.
 function BotProcs() { return @() }
@@ -238,7 +245,11 @@ function ReadyProblem($url) {
 # test-4448-site-ready.ps1 asks a stand-in site for the real thing.
 function HeldProblem($url) { return '' }
 # Ending a task whose program runs but does not work: only written down here.
-function EndTask($task, $port) { $script:runs += ('end ' + $task); return ('ended ' + $task) }
+function EndTask($task, $port) {
+    $script:runs += ('end ' + $task)
+    if ($script:world[$tasks[$task]].HoldOnEnd) { $null = Hold $task }
+    return ('ended ' + $task)
+}
 function HowItEnded($task) { if ($tasks.ContainsKey($task)) { return $script:world[$tasks[$task]].Ended }; return '' }
 function ServiceProblem($name) { return $script:runnerWhy }
 function BackupProblem($task, $folder, $hours) { return $script:backupWhy }
@@ -762,6 +773,67 @@ try {
     }
     function HoldThere([string]$target) { return (Test-Path -LiteralPath (Get-ThornswoodHoldFile -Target $target -Root $script:boxRoot)) }
     function Restarted([string]$name) { return @($script:runs | Where-Object { $_ -eq $name }).Count }
+
+    # A deliberate stop can start after the first read, during the port or
+    # service probe. It is not a crash or an attempt against the restart limit.
+    Box 'held-during-probe'
+    $script:world['game'].Up = $false
+    $script:world['game'].HoldOnProbe = 'Thornswood Server'
+    $script:world['bot'].Up = $false
+    $script:world['bot'].HoldOnProbe = 'ThornswoodBot'
+    Step 1
+    Yes 'a hold appearing during the probe prevents both task and service restarts' (
+        (HoldThere 'Thornswood Server') -and (HoldThere 'ThornswoodBot') -and $script:runs.Count -eq 0 -and @(Outbox).Count -eq 0)
+    Yes '  neither skipped restart counts against the budget' (-not (Test-Path -LiteralPath (Join-Path $script:boxRoot 'restarts.txt')))
+
+    Box 'held-during-end'
+    $script:world['tunnel'].Ready = 'answered HTTP 503'
+    $script:world['tunnel'].HoldOnEnd = $true
+    Step 2
+    Yes 'a hold left during EndTask prevents the following start' (
+        (Restarted 'end Thornswood Tunnel') -eq 1 -and (Restarted 'Thornswood Tunnel') -eq 0 -and
+        (HoldThere 'Thornswood Tunnel') -and @(Outbox).Count -eq 0)
+
+    # Hand the cleanup the exact stale observation from before the agent's
+    # replacement. Both the service loop and the last sweep use this helper.
+    Box 'held-during-cleanup'
+    $null = Hold 'Thornswood Server' 1
+    $script:clock = $script:clock.AddMinutes(5)
+    if ($fns.ContainsKey('RemoveExpiredHold')) {
+        & {
+            $holdDir = Join-Path $script:boxRoot 'holds'
+            $holdUsual = 30; $holdMost = 120; $now = $script:clock
+            foreach ($fn in 'HoldFile', 'ReadHold', 'RestoreHold', 'RemoveExpiredHold') {
+                . ([scriptblock]::Create($fns[$fn].Extent.Text))
+            }
+            $old = ReadHold 'Thornswood Server'
+            $null = Hold 'Thornswood Server' 120
+            $renewed = [IO.File]::ReadAllText($old.File)
+            $removed = RemoveExpiredHold $old
+            Yes 'expiry cannot remove a replacement made after the read' (
+                $old.Over -and -not $removed -and (HoldThere 'Thornswood Server') -and
+                [IO.File]::ReadAllText($old.File) -ceq $renewed)
+        }
+    } else { Yes 'cleanup rechecks the actual hold it took aside' $false }
+
+    # A previous watchdog run ended after the move. One file has since
+    # been replaced a second time and that latest deadline must win.
+    Box 'held-interrupted'
+    foreach ($name in 'Thornswood Server', 'ThornswoodBot') {
+        $null = Hold $name 10
+        $path = Get-ThornswoodHoldFile -Target $name -Root $script:boxRoot
+        [IO.File]::Move($path, $path + '.checking')
+    }
+    $null = Hold 'ThornswoodBot' 30
+    $script:world['game'].Up = $false
+    $script:world['bot'].Up = $false
+    Step 1
+    Yes 'an interrupted check restores the held task and leaves a newer service hold in place' (
+        (HoldThere 'Thornswood Server') -and (HoldThere 'ThornswoodBot') -and $script:runs.Count -eq 0 -and
+        @(Get-ChildItem -LiteralPath (Join-Path $script:boxRoot 'holds') -Filter '*.checking').Count -eq 0)
+    Step 1
+    Yes 'the restored task hold expires on time and the later service hold still runs' (
+        (Restarted 'Thornswood Server') -eq 1 -and (Restarted 'ThornswoodBot') -eq 0 -and (HoldThere 'ThornswoodBot'))
 
     Box 'held'
     $g = $script:world['game']

@@ -83,6 +83,10 @@ function Invoke-ThornswoodWorldJs($Plan) {
   try {
     $js = Join-Path $dir 'world.js'
     $planFile = Join-Path $dir 'plan.json'
+    if ($Plan.ContainsKey('mainSwap')) {
+      [IO.File]::Copy($Plan.mainSwap.reader, (Join-Path $dir 'MainSaveHold.js'))
+      $Plan.mainSwap.Remove('reader')
+    }
     [IO.File]::WriteAllText($js, $ThornswoodWorldJs, (New-Object Text.UTF8Encoding $false))
     [IO.File]::WriteAllText($planFile, ($Plan | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))
     $env:THORNSWOOD_WORLD_PLAN = $planFile
@@ -110,7 +114,9 @@ function Open-ThornswoodWorld([string]$Root, [string]$Stamp) {
 # What Save writes for MongoDB, said the same way for both drivers.
 function Save-ThornswoodWorld($World) {
   if ($World.Driver -eq 'file') { return 'WORLDSAVED|file|0|0|0|0' }
-  $out = @(Invoke-ThornswoodWorldJs @{ op = 'apply'; uri = $World.UriFile; db = $World.Db; from = $World.Forms; manifest = $World.Manifest; mode = 'changes' })
+  $plan = @{ op = 'apply'; uri = $World.UriFile; db = $World.Db; from = $World.Forms; manifest = $World.Manifest; mode = 'changes' }
+  if ($World.ContainsKey('MainSwap')) { $plan.mainSwap = $World.MainSwap.Clone() }
+  $out = @(Invoke-ThornswoodWorldJs $plan)
   $done = @($out | Where-Object { $_ -like 'APPLIED|*' })
   if (-not $done.Count) { return ('STOP|the changes in ' + $World.Forms + ' were not written to ' + $World.Db + ': ' + (($out | Where-Object { $_ }) -join ' ')) }
   # Written: the forms read out are what the database holds now, so that
