@@ -19,7 +19,7 @@
 //      among them; one from before is listed and kept; a history without
 //      that commit is refused, never read as nothing new.
 //   3. gate-map.yml's map job runs the check on the map it built, after it
-//      keeps the map, with the history the check reads.
+//      hands the trace map to the comparison, with the history the check reads.
 //   4. before the merge (#9702): --added names the harnesses in tests/ that a
 //      change adds to the main it would land on, those the pick's plan runs
 //      and no other; --judge fails one that reads one product, and one whose
@@ -178,11 +178,10 @@ try {
 // ---- 3. gate-map.yml runs it ------------------------------------------------
 const w = fs.readFileSync(path.join(REPO, '.github', 'workflows', 'gate-map.yml'), 'utf8').split('\r\n').join('\n');
 const mapJob = (/\n  map:\n([\s\S]*?)\n  linux:\n/.exec(w) || ['', ''])[1];
-const keep = mapJob.indexOf('- name: Keep the map\n');
-const trial = mapJob.indexOf('- name: Keep the trial map\n');
+const keep = mapJob.indexOf('          name: gate-map-parts\n');
 const run = mapJob.search(/node scripts\/dev\/Harness-Home\.js \(Join-Path \$map \(\[string\]\$l\.key \+ '\.map\.json'\)\)/);
 yes('gate-map.yml\'s map job runs Harness-Home.js on the map it built', run >= 0);
-yes('  after it keeps the map and the trial map, so a harness in the wrong place never costs the map', keep >= 0 && trial >= 0 && run > keep && run > trial);
+yes('  after it hands on the trace map, so a harness in the wrong place never costs the map', keep >= 0 && run > keep);
 yes('  with the history the check reads (fetch-depth 0)', /- name: Check out the code\n\s+uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n\s+with:\n\s+fetch-depth: 0\n/.test(mapJob));
 
 // ---- 4b. build.yml runs it --------------------------------------------------

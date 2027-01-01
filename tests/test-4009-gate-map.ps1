@@ -10,13 +10,14 @@
   back. This holds:
 
     1. -Fetch, against a stand-in for GitHub's API, writes latest.json, the
-       map and the tree from the newest of main's own traces that kept one,
+       map, tree and platform verdicts from the newest complete run,
        and Affected-Harnesses.js pick picks from them;
     2. it passes over a run that is not gate-map.yml on main from the
        schedule or by hand of this repository (a pull request's trial, a
        branch's, another workflow's, a fork's), a run with no gate-map
        artifact or an expired one, and an artifact whose latest.json names
-       another run or that lacks the map or the tree, and says why; with
+       another run or that lacks the map, tree or matching platform verdicts
+       (#10805), and says why; with
        nothing usable, or no token, it exits 1; it takes the token from
        GATE_MAP_TOKEN and leaves none in the environment, and nothing hands
        it one on a command line (#4079);
@@ -85,6 +86,9 @@ try {
     $null = & node $affected build (Join-Path $maps ($key + '.traces.jsonl.gz')) $built $commit
     Copy-Item -LiteralPath (Join-Path $maps ($key + '.tree.gz')) -Destination (Join-Path $art ($key + '.tree.gz'))
     Set-Content -LiteralPath (Join-Path $art 'latest.json') -Value ('{"key":"' + $key + '","commit":"' + $commit + '","read":"2026-11-01 10:50 UTC"}')
+    $platforms = $key + '.platforms.json'
+    $verdicts = '{"format":1,"commit":"' + $commit + '","linux":1,"windows":0,"harnesses":{"test-a.js":{"linux":true}}}'
+    Set-Content -LiteralPath (Join-Path $art $platforms) -Value $verdicts -Encoding utf8NoBOM
     function Zip([string]$from, [string]$name) {
         $z = Join-Path $scratch ($name + '.zip')
         Compress-Archive -Path (Join-Path $from '*') -DestinationPath $z -Force
@@ -148,7 +152,9 @@ try {
     Yes '  the map and the tree are the artifact''s, byte for byte' ((Test-Path -LiteralPath (Join-Path $fetched ($key + '.map.json'))) -and
         ([IO.File]::ReadAllText($built) -eq [IO.File]::ReadAllText((Join-Path $fetched ($key + '.map.json')))) -and
         (Get-FileHash -LiteralPath (Join-Path $fetched ($key + '.tree.gz'))).Hash -eq (Get-FileHash -LiteralPath (Join-Path $maps ($key + '.tree.gz'))).Hash)
-    Yes '  and leaves nothing else in the folder' (@(Get-ChildItem -LiteralPath $fetched).Count -eq 3)
+    Yes '  the same run''s platform verdicts, and nothing else' (
+        @(Get-ChildItem -LiteralPath $fetched).Count -eq 4 -and (Test-Path -LiteralPath (Join-Path $fetched $platforms)) -and
+        (Get-FileHash -LiteralPath (Join-Path $fetched $platforms)).Hash -eq (Get-FileHash -LiteralPath (Join-Path $art $platforms)).Hash)
     $gateFile = Join-Path $scratch 'gate.txt'
     $picked = Join-Path $scratch 'picked.txt'
     [IO.File]::WriteAllLines($gateFile, [string[]]@('test-a.js', 'test-c.js', 'test-z1.js'))
@@ -168,6 +174,15 @@ try {
     Yes '  and a run that kept no gate-map, and takes the next' ($f.Text -match 'run 901: it kept no gate-map' -and $f.Text -match ('The map of main''s gate trace, run ' + $runId))
     Yes '  and never asks for a passed-over run''s artifacts' (-not @($global:GateMapAsked | Where-Object { $_ -match '/runs/(90[2-5])/artifacts' }).Count)
 
+    # A cancelled trace may be the Windows half alone (#10808): passed over,
+    # and the run before it read.
+    $global:GateMapAsked = @()
+    $global:GateMapStub = @{ Runs = @((Run 951 'push' 'main' '.github/workflows/gate-map.yml' 'o/r' '2026-12-07T04:00:00Z' 'cancelled'), (Run $runId 'schedule' 'main' '.github/workflows/gate-map.yml' 'o/r' '2026-12-07T03:00:00Z' 'failure'))
+        Arts = @{ '951' = (Art 81); "$runId" = (Art 77) }; Zips = @{ '81' = $goodZip; '77' = $goodZip } }
+    $f = Invoke-Fetch
+    Yes ('a cancelled trace is passed over and the one before it read, even one the gate made red (exit ' + $f.Code + ')') ($f.Code -eq 0 -and $f.Text -match 'run 951: it was cancelled' -and $f.Text -match ('The map of main''s gate trace, run ' + $runId))
+    Yes '  and its artifacts are never asked for' (-not @($global:GateMapAsked | Where-Object { $_ -match '/runs/951/artifacts' }).Count)
+
     $global:GateMapStub = @{ Runs = @((Run $runId), (Run 931), (Run 930)); Arts = @{ "$runId" = (Art 79 'gate-map' $true); '931' = (Art 78); '930' = (Art 80) }; Zips = @{ '78' = $otherZip; '80' = $lackZip } }
     $f = Invoke-Fetch
     Yes ('an expired artifact, one whose latest.json names another run and one that lacks the tree are passed over, and with nothing else it exits 1 (exit ' + $f.Code + ')') (
@@ -184,6 +199,7 @@ try {
     $queue = Join-Path $scratch 'queue'; $null = New-Item -ItemType Directory -Force -Path $queue
     Copy-Item -LiteralPath $built -Destination (Join-Path $queue ($qKey + '.map.json'))
     Copy-Item -LiteralPath (Join-Path $art ($key + '.tree.gz')) -Destination (Join-Path $queue ($qKey + '.tree.gz'))
+    Copy-Item -LiteralPath (Join-Path $art $platforms) -Destination (Join-Path $queue ($qKey + '.platforms.json'))
     Set-Content -LiteralPath (Join-Path $queue 'latest.json') -Value ('{"key":"' + $qKey + '","commit":"' + $commit + '","read":"2026-12-07 09:05 UTC"}')
     $queueZip = Zip $queue 'queue'
     $global:GateMapStub = @{ Runs = @((Run $runId)); Queue = @((QueueRun 990 '2026-12-07T09:00:00Z')); Arts = @{ "$runId" = (Art 77); '990' = (Art 81) }; Zips = @{ '77' = $goodZip; '81' = $queueZip } }
@@ -193,6 +209,48 @@ try {
     $global:GateMapStub.Runs = @((Run $runId 'schedule' 'main' '.github/workflows/gate-map.yml' 'o/r' '2026-12-07T10:00:00Z'))
     $f = Invoke-Fetch
     Yes '  and main''s trace when that is newer' ($f.Code -eq 0 -and $f.Text -match ('The map of main''s gate trace, run ' + $runId))
+    # #10805. A cancelled comparison leaves only the intermediate artifact.
+    # An older workflow could leave a map under its final name before the
+    # comparison ran. Neither may displace the newest complete map.
+    $global:GateMapStub.Arts["$runId"] = Art 82 'gate-map-parts'
+    $f = Invoke-Fetch
+    Yes '  a trace kept for the comparison alone leaves the queue''s complete map in use' (
+        $f.Code -eq 0 -and $f.Text.Contains("run ${runId}: it kept no gate-map") -and
+        $f.Text.Contains("The map of the merge queue's build, run 990"))
+    $partial = Join-Path $scratch 'partial'
+    Copy-Item -LiteralPath $art -Destination $partial -Recurse
+    Remove-Item -LiteralPath (Join-Path $partial $platforms)
+    $global:GateMapStub.Arts["$runId"] = Art 82
+    $global:GateMapStub.Zips['82'] = Zip $partial 'interrupted'
+    $f = Invoke-Fetch
+    Yes '  the old upload cut short before the comparison also leaves the last complete map in use' (
+        $f.Code -eq 0 -and $f.Text.Contains("it holds no $platforms") -and
+        (Test-Path -LiteralPath (Join-Path $fetched ($qKey + '.platforms.json'))) -and
+        ([IO.File]::ReadAllText((Join-Path $fetched 'latest.json')) | ConvertFrom-Json).key -eq $qKey)
+    $global:GateMapStub.Queue = @()
+    $global:GateMapStub.Runs += (Run 990)
+    $f = Invoke-Fetch
+    Yes '  the prior nightly map is used when the newest nightly never compared the runs' (
+        $f.Code -eq 0 -and $f.Text.Contains("The map of main's gate trace, run 990") -and
+        (Test-Path -LiteralPath (Join-Path $fetched ($qKey + '.platforms.json'))))
+    $global:GateMapStub.Runs = @($global:GateMapStub.Runs[0])
+    $f = Invoke-Fetch
+    Yes '  with no complete alternative the fetch fails without handing on a partial map' (
+        $f.Code -eq 1 -and -not (Test-Path -LiteralPath $fetched))
+    $global:GateMapStub.Arts["$runId"] = Art 77
+    $global:GateMapStub.Queue = @((QueueRun 990 '2026-12-07T11:00:00Z'))
+    Set-Content -LiteralPath (Join-Path $queue ($qKey + '.platforms.json')) -Value ($verdicts.Replace($commit, ('0' * 40)))
+    $global:GateMapStub.Zips['81'] = Zip $queue 'wrong-commit'
+    $f = Invoke-Fetch
+    Yes '  a newer queue map with verdicts from another commit leaves main''s complete map in use' (
+        $f.Code -eq 0 -and $f.Text.Contains('Passed over the merge queue''s build, run 990: its platforms file is of') -and
+        $f.Text.Contains("The map of main's gate trace, run $runId") -and (Test-Path -LiteralPath (Join-Path $fetched $platforms)))
+    Set-Content -LiteralPath (Join-Path $queue ($qKey + '.platforms.json')) -Value ('{"format":1,"commit":"' + $commit + '","harnesses":{}}')
+    $global:GateMapStub.Zips['81'] = Zip $queue 'empty-verdicts'
+    $f = Invoke-Fetch
+    Yes '  an empty comparison cannot replace the last complete map either' (
+        $f.Code -eq 0 -and $f.Text.Contains('its platforms file has no usable verdicts') -and
+        $f.Text.Contains("The map of main's gate trace, run $runId"))
     $global:GateMapStub.Runs = @((Run $runId))
     $global:GateMapStub.Queue = @((QueueRun 993 '2026-12-07T09:30:00Z' 'success' 'pull_request'), (QueueRun 992 '2026-12-07T09:20:00Z' 'success' 'merge_group' 'main'), (QueueRun 991 '2026-12-07T09:10:00Z' 'failure'))
     $global:GateMapAsked = @()
@@ -222,7 +280,7 @@ try {
     $bm = [IO.File]::ReadAllText($built) | ConvertFrom-Json
     $cl = $null; if (Test-Path -LiteralPath (Join-Path $cOut 'latest.json')) { $cl = [IO.File]::ReadAllText((Join-Path $cOut 'latest.json')) | ConvertFrom-Json }
     Yes ('Affected-Harnesses.js compose keeps the queue''s map: ' + ($c -join ' ')) ($LASTEXITCODE -eq 0 -and $cm -and $cm.commit -eq $commit -and $cl -and $cl.key -eq '995-1' -and $cl.commit -eq $commit -and
-        (Test-Path -LiteralPath (Join-Path $cOut '995-1.tree.gz')))
+        (Test-Path -LiteralPath (Join-Path $cOut '995-1.tree.gz')) -and (Test-Path -LiteralPath (Join-Path $cOut '995-1.platforms.json')))
     Yes '  the traced harness as traced, one the change cannot reach from the base''s, and one that always ran as always' ($cm -and
         ($cm.harnesses.'test-a.js' | ConvertTo-Json -Compress -Depth 5) -eq ($bm.harnesses.'test-a.js' | ConvertTo-Json -Compress -Depth 5) -and
         ($cm.harnesses.'test-z1.js' | ConvertTo-Json -Compress -Depth 5) -eq ($bm.harnesses.'test-z1.js' | ConvertTo-Json -Compress -Depth 5) -and
@@ -232,6 +290,17 @@ try {
     $c = @(& node $affected compose '-' $one $commit $cGate (Join-Path $scratch 'composed2') '996-1' 2>&1 | ForEach-Object { "$_" })
     Yes '  and keeps none of a gate it traced only part of, with no map to carry the rest from' ($LASTEXITCODE -ne 0 -and ($c -join ' ') -match 'no map of' -and
         -not (Test-Path -LiteralPath (Join-Path (Join-Path $scratch 'composed2') 'latest.json')))
+    $noPlatforms = Join-Path $scratch 'no-platforms'
+    $c = @(& node $affected compose $partial $one $commit $cGate $noPlatforms '997-1' 2>&1 | ForEach-Object { "$_" })
+    Yes '  a base whose comparison never finished cannot produce a new queue map' (
+        $LASTEXITCODE -ne 0 -and ($c -join ' ') -match 'platforms' -and -not (Test-Path -LiteralPath $noPlatforms))
+    $win = Join-Path $scratch 'windows.jsonl'
+    $lin = Join-Path $scratch 'linux.jsonl'
+    Set-Content -LiteralPath $win -Value '{"name":"test-a.js","code":0,"passes":1,"skips":[]}'
+    Set-Content -LiteralPath $lin -Value '{"name":"test-a.js","pid":1}'
+    $c = @(& node $affected platforms $win $lin $noPlatforms $commit 2>&1 | ForEach-Object { "$_" })
+    Yes '  an interrupted start log with no completed Linux harnesses cannot publish verdicts' (
+        $LASTEXITCODE -ne 0 -and ($c -join ' ') -match 'no completed harnesses on Linux' -and -not (Test-Path -LiteralPath $noPlatforms))
 } finally {
     Remove-Item -LiteralPath Function:\Invoke-RestMethod, Function:\Invoke-WebRequest, Variable:\GateMapStub, Variable:\GateMapAsked -ErrorAction SilentlyContinue
     foreach ($n in $keepEnv.Keys) { [Environment]::SetEnvironmentVariable($n, $keepEnv[$n]) }
@@ -288,8 +357,6 @@ $differ = @(for ($i = 0; $i -lt $samples.Count; $i++) { if (($forced[$i] -eq '1'
 if ($differ.Count) { Write-Host ('  the push paths and FORCE differ for: ' + ($differ -join ', ')) }
 Yes 'gate-map.yml traces again on a push to main that changes what forces the whole gate, and on no other (#5296)' ($pushPaths.Count -gt 0 -and $forced.Count -eq $samples.Count -and -not $differ.Count)
 Yes '  its gate step ends 0 with the gate''s code kept, so the map is read whatever the gate did' ($w -match "(?m)^          Add-Content -LiteralPath \`$env:GITHUB_OUTPUT -Value \('code=' \+ \`$LASTEXITCODE\)\r?\n          exit 0\r?\n")
-Yes '  keeps gate-map only from main, and never from a pull request' ($w -match "(?ms)- name: Keep the map\n\s+if: github\.event_name != 'pull_request' && github\.ref == 'refs/heads/main'\n.*?name: gate-map\n")
-Yes '  keeps a pull request''s as gate-map-trial' ($w -match "(?ms)- name: Keep the trial map\n\s+if: github\.event_name == 'pull_request'\n.*?name: gate-map-trial\n")
 Yes '  traces on windows-2022, where node''s stats are opens the trace sees' ($w -match '(?m)^    runs-on: windows-2022$')
 Yes '  checks the trace on the runner before it starts one' ($w.IndexOf('-Mode selftest') -gt 0 -and $w.IndexOf('-Mode selftest') -lt $w.IndexOf('-Mode start'))
 Yes '  and needs no secret, and keeps no credentials on disk' ($w -notmatch 'secrets\.' -and $w.Contains('persist-credentials: false'))
@@ -324,6 +391,9 @@ Yes '  the job "map" waits for every share, and builds one map from all their tr
     $mapJob.Contains('Affected-Harnesses.js tree HEAD') -and $mapJob.Contains("'latest.json'"))
 Yes '  and keeps none when a share kept no traces' ($mapJob.Contains('foreach ($n in $of)') -and $mapJob -match "kept no traces, so no map is kept[^\n]*'\)\n\s+exit 1\n")
 Yes '  and keeps every share''s start log in one, for the job "platforms"' ($mapJob.Contains("Set-Content -LiteralPath (Join-Path `$keep 'starts.jsonl')"))
+Yes '  before the comparison, only the intermediate name can hold the trace map (#10805)' (
+    $mapJob -match '(?m)^          name: gate-map-parts\n          path: \$\{\{ runner\.temp \}\}/gate-map\n          retention-days: 1$' -and
+    $w.Substring(0, $w.IndexOf("`n  platforms:`n")) -notmatch '(?m)^\s+name: gate-map(?:-trial)?$')
 
 # #5293: the whole gate on Linux beside the trace, and the two runs compared
 # into the same map.
@@ -337,8 +407,14 @@ Yes '  both runs keep what each harness said' ($w -match '(?ms)name: gate-starts
 Yes '  the job "platforms" waits for the map and the Linux run, and runs unless cancelled or the map was never joined' ($platJob -match "(?m)^    needs: \[map, linux\]\n    if: \`$\{\{ !cancelled\(\) && needs\.map\.result != 'skipped' \}\}$")
 Yes '  compares them with Affected-Harnesses.js platforms into <key>.platforms.json, for the map''s commit' ($platJob.Contains("node scripts/dev/Affected-Harnesses.js platforms `$win `$lin (Join-Path `$map ([string]`$l.key + '.platforms.json')) ([string]`$l.commit)"))
 Yes '  and keeps no platforms file when either run or the map is missing' ($platJob.Contains("'keep=false'") -and $platJob.Contains('the Linux run kept nothing') -and $platJob.Contains('the trace kept no map'))
-Yes '  keeping the map again under its own name, gate-map only from main' ($platJob -match "(?ms)- name: Keep the map with it\n\s+if: steps\.compare\.outputs\.keep == 'true' && github\.event_name != 'pull_request' && github\.ref == 'refs/heads/main'\n.*?name: gate-map\n.*?overwrite: true\n" -and
-    $platJob -match "(?ms)- name: Keep the trial map with it\n\s+if: steps\.compare\.outputs\.keep == 'true' && github\.event_name == 'pull_request'\n.*?name: gate-map-trial\n.*?overwrite: true\n")
+Yes '  the comparison reads the intermediate map, and a failed download stops the job' (
+    $platJob.Contains('pattern: gate-*') -and $platJob.Contains("`$map = Join-Path `$parts 'gate-map-parts'") -and
+    $platJob -notmatch 'continue-on-error: true' -and $platJob.IndexOf("'keep=true'") -gt $platJob.IndexOf('Affected-Harnesses.js platforms'))
+Yes '  only a successful comparison keeps gate-map on main, and gate-map-trial on a pull request' (
+    ([regex]::Matches($w, '(?m)^\s+name: gate-map(?:-trial)?$')).Count -eq 2 -and
+    $platJob -match "(?ms)- name: Keep the map with it\n\s+if: steps\.compare\.outputs\.keep == 'true' && github\.event_name != 'pull_request' && github\.ref == 'refs/heads/main'\n.*?name: gate-map\n.*?retention-days: 14\n.*?overwrite: true\n" -and
+    $platJob -match "(?ms)- name: Keep the trial map with it\n\s+if: steps\.compare\.outputs\.keep == 'true' && github\.event_name == 'pull_request'\n.*?name: gate-map-trial\n.*?retention-days: 3\n.*?overwrite: true\n" -and
+    ([regex]::Matches($platJob, '(?m)^          path: \$\{\{ runner\.temp \}\}/parts/gate-map-parts$')).Count -eq 2)
 
 # #5961: the queue's shares under the trace, and its map kept.
 $mapJobB = [regex]::Match($b, '(?ms)^  map:\n.*?(?=^  \S)').Value

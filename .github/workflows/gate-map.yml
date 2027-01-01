@@ -16,9 +16,10 @@
 #
 # WHAT IT KEEPS. An artifact named gate-map, the shape Run-Gate.ps1 and
 # Gate-Map.ps1 -Fetch read: latest.json (the commit traced, this run's key,
-# when), <key>.map.json (Affected-Harnesses.js build, from the traces) and
+# when), <key>.map.json (Affected-Harnesses.js build, from the traces),
 # <key>.tree.gz (the traced tree's listing, so a change is measured from it
-# without fetching it). The raw trace never leaves the runner: the read keeps
+# without fetching it) and <key>.platforms.json (the comparison below).
+# The raw trace never leaves the runner: the read keeps
 # only paths inside the checkout and deletes the trace. Only a run of main's
 # own file, on main, from the schedule, a push or by hand, keeps it under that name
 # (Gate-Map.ps1 -Fetch also checks the run it reads is one). A pull request
@@ -51,8 +52,8 @@
 # on Linux it did not say on Windows, and printed as many passing lines on
 # Linux, runs in a pull request's Linux shares; every other runs on Windows.
 # A harness failing on Linux is not a fault of this run: it stays on
-# Windows, and the job's log names it and why. With no Linux run, or no map,
-# no platforms file is kept and every harness runs on Windows.
+# Windows, and the job's log names it and why. With no Linux run, or no
+# trace map, no new map is published. The last whole one stays in use.
 #
 # A gate harness that fails still leaves its paths in the map (Affected-
 # Harnesses.js runs one that did not pass every time), so the map is kept
@@ -420,24 +421,14 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-      # Main's map, which Gate-Map.ps1 -Fetch reads, only from main's own
-      # schedule, a push to main or a run by hand on main.
-      - name: Keep the map
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      # Only "platforms" can publish gate-map. A trace published on its own
+      # sent the whole gate to Windows when the comparison timed out (#10805).
+      - name: Hand the trace map to the comparison
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gate-map
+          name: gate-map-parts
           path: ${{ runner.temp }}/gate-map
-          retention-days: 14
-          if-no-files-found: error
-
-      - name: Keep the trial map
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gate-map-trial
-          path: ${{ runner.temp }}/gate-map
-          retention-days: 3
+          retention-days: 1
           if-no-files-found: error
 
       # A harness added to tests/ that reads only one product, by this map,
@@ -445,7 +436,7 @@ jobs:
       # harness is held to this before it merges, on a trace of its own
       # (build.yml's job "homes", #9702). This holds the ones already here,
       # whose reads a later change can narrow to one product. It is after the
-      # map is kept, so a wrong one makes this run red and never costs the map.
+      # handoff, so a wrong one makes this run red and never costs the map.
       - name: Hold new harnesses in tests/ to their product's tests folder
         shell: pwsh
         run: |
@@ -517,9 +508,8 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Which harnesses run on Linux in a pull request's checks (#5293), added to
-  # the map the job "map" kept, under the same name, so a map is read whole or
-  # not at all: Gate-Map.ps1 -Fetch reads only a run that has ended.
+  # Which harnesses run on Linux in a pull request's checks (#5293). Keep
+  # the map under its final name only after both runs have been compared.
   platforms:
     name: Say which harnesses run on Linux
     needs: [map, linux]
@@ -536,8 +526,6 @@ jobs:
         with:
           node-version: '24'
       - name: Fetch the map and both runs' lines
-        id: fetch
-        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           # The map and the start logs, and not the content build.
@@ -547,22 +535,24 @@ jobs:
       - name: Compare the two runs into the map
         id: compare
         shell: pwsh
-        env:
-          MAP_NAME: ${{ github.event_name == 'pull_request' && 'gate-map-trial' || 'gate-map' }}
         run: |
           $parts = Join-Path $env:RUNNER_TEMP 'parts'
-          $map = Join-Path $parts $env:MAP_NAME
+          $map = Join-Path $parts 'gate-map-parts'
           $win = Join-Path (Join-Path $parts 'gate-starts-windows') 'starts.jsonl'
           $lin = Join-Path (Join-Path $parts 'gate-starts-linux') 'starts.jsonl'
           $latest = Join-Path $map 'latest.json'
           foreach ($need in @(@{ F = $latest; W = 'the trace kept no map' }, @{ F = $win; W = 'the trace kept no Windows run' }, @{ F = $lin; W = 'the Linux run kept nothing' })) {
             if (-not (Test-Path -LiteralPath $need.F)) {
-              Write-Host ('No platforms file: ' + $need.W + ', so every gate harness runs on Windows until a night when both runs end.')
+              Write-Host ('::error::' + $need.W + '. The last complete gate map stays in use.')
               Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'keep=false'
-              exit 0
+              exit 1
             }
           }
           $l = Get-Content -Raw -LiteralPath $latest | ConvertFrom-Json
+          foreach ($suffix in '.map.json', '.tree.gz') {
+            $file = Join-Path $map ([string]$l.key + $suffix)
+            if (!(Get-Item -LiteralPath $file).Length) { throw "The trace left an empty $file." }
+          }
           node scripts/dev/Affected-Harnesses.js platforms $win $lin (Join-Path $map ([string]$l.key + '.platforms.json')) ([string]$l.commit)
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'keep=true'
@@ -572,7 +562,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-map
-          path: ${{ runner.temp }}/parts/gate-map
+          path: ${{ runner.temp }}/parts/gate-map-parts
           retention-days: 14
           if-no-files-found: error
           overwrite: true
@@ -582,7 +572,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-map-trial
-          path: ${{ runner.temp }}/parts/gate-map-trial
+          path: ${{ runner.temp }}/parts/gate-map-parts
           retention-days: 3
           if-no-files-found: error
           overwrite: true

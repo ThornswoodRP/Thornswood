@@ -886,36 +886,33 @@ function compose(opts) {
 // platforms file carried (which harnesses Linux runs as fully as Windows is
 // measured at night, beside gate-map.yml's trace, and a pull request has
 // read the night's since #5293) less the verdicts of harnesses whose own
-// file changed since (#10718), and latest.json. baseDir '-' when every gate
-// harness was traced.
+// file changed since (#10718), and latest.json. Even a full trace cannot
+// supply the nightly comparison if the pick had no base (#10805).
 function composeFolder(baseDir, tracesFile, commit, gate, outDir, key) {
   if (!/^[0-9a-f]{40}$/.test(commit || '')) { throw new Error('no full commit to name the map by (' + commit + ')'); }
   if (!/^\d+-\d+$/.test(key || '')) { throw new Error('no run key to name the map by (' + key + ')'); }
   const head = git(['rev-parse', 'HEAD']).toString().trim();
   if (head !== commit) { throw new Error('the checkout is ' + head + ', not ' + commit); }
-  let base = null, baseTree = null, plat = null;
-  if (baseDir !== '-') {
-    const latest = JSON.parse(fs.readFileSync(path.join(baseDir, 'latest.json'), 'utf8'));
-    base = JSON.parse(fs.readFileSync(path.join(baseDir, latest.key + '.map.json'), 'utf8'));
-    if (base.commit !== latest.commit) { throw new Error('the base map is of ' + base.commit + ', and its latest.json names ' + latest.commit); }
-    baseTree = readTreeFile(require('zlib').gunzipSync(fs.readFileSync(path.join(baseDir, latest.key + '.tree.gz'))));
-    const pf = path.join(baseDir, latest.key + '.platforms.json');
-    if (fs.existsSync(pf)) {
-      const p = JSON.parse(fs.readFileSync(pf, 'utf8'));
-      if (p.commit === base.commit) { plat = p; }
-    }
+  if (baseDir === '-') { throw new Error('no base to carry the platforms file from'); }
+  const latest = JSON.parse(fs.readFileSync(path.join(baseDir, 'latest.json'), 'utf8'));
+  const base = JSON.parse(fs.readFileSync(path.join(baseDir, latest.key + '.map.json'), 'utf8'));
+  if (base.commit !== latest.commit) { throw new Error('the base map is of ' + base.commit + ', and its latest.json names ' + latest.commit); }
+  const baseTree = readTreeFile(require('zlib').gunzipSync(fs.readFileSync(path.join(baseDir, latest.key + '.tree.gz'))));
+  const p = JSON.parse(fs.readFileSync(path.join(baseDir, latest.key + '.platforms.json'), 'utf8'));
+  if (p.commit !== base.commit || p.format !== 1 || !Object.keys(p.harnesses || {}).length) {
+    throw new Error('no platforms file with verdicts for the base map of ' + base.commit);
   }
   const headTree = parseTree(git(['ls-tree', '-r', '-z', '--full-tree', 'HEAD']));
   const r = compose({ base: base, baseTree: baseTree, traced: build(tracesFile, REPO, commit), gate: gate, commit: commit,
     headTree: headTree, headShape: shapeAt('HEAD') });
-  if (plat) { plat = heldPlatforms(plat, baseTree.tree, headTree).platforms; }
+  const plat = heldPlatforms(p, baseTree.tree, headTree).platforms;
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, key + '.map.json'), JSON.stringify(r.map, null, 1) + '\n');
   fs.writeFileSync(path.join(outDir, key + '.tree.gz'), treeBytes('HEAD').gz);
-  if (plat) { fs.writeFileSync(path.join(outDir, key + '.platforms.json'), JSON.stringify(Object.assign({}, plat, { commit: commit, measured: plat.measured || plat.commit }), null, 1) + '\n'); }
+  fs.writeFileSync(path.join(outDir, key + '.platforms.json'), JSON.stringify(Object.assign({}, plat, { commit: commit, measured: plat.measured || plat.commit }), null, 1) + '\n');
   const read = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
   fs.writeFileSync(path.join(outDir, 'latest.json'), JSON.stringify({ commit: commit, key: key, read: read }) + '\n');
-  return { counts: r.counts, from: base ? base.commit : '', platforms: !!plat };
+  return { counts: r.counts, from: base.commit, platforms: true };
 }
 
 // ---- platforms: which harnesses Linux runs as fully as Windows (#5293) -----
@@ -945,6 +942,7 @@ function readEnds(file) {
 }
 function platforms(windowsStarts, linuxStarts, commit) {
   const win = readEnds(windowsStarts), lin = readEnds(linuxStarts);
+  if (!win.size || !lin.size) { throw new Error('no completed harnesses on ' + (!win.size ? 'Windows' : 'Linux')); }
   const harnesses = {};
   for (const name of [...new Set([...win.keys(), ...lin.keys()])].sort()) {
     const w = win.get(name), l = lin.get(name);
@@ -1091,7 +1089,7 @@ function cli() {
     // compose <base dir|-> <traces.jsonl.gz> <commit> <gate.txt> <out dir> <key>
     let r;
     try { r = composeFolder(a, b, c, readGate(d), e, process.argv[8]); } catch (err) { console.error('no map of ' + c.slice(0, 8) + ': ' + err.message); return 1; }
-    console.log(`wrote the map of ${c.slice(0, 8)} into ${e}: ${r.counts.traced} harnesses traced here, ${r.counts.carried} carried from the map of ${r.from ? r.from.slice(0, 8) : 'nothing'} (the change cannot reach them), ${r.counts.always} always run (reached and not traced here)` + (r.platforms ? '; its platforms file carried' : '; no platforms file, so a pull request runs every harness on Windows'));
+    console.log(`wrote the map of ${c.slice(0, 8)} into ${e}: ${r.counts.traced} harnesses traced here, ${r.counts.carried} carried from the map of ${r.from.slice(0, 8)} (the change cannot reach them), ${r.counts.always} always run (reached and not traced here); its platforms file carried`);
   } else if ((cmd === 'checks' || cmd === 'stale') && a && b && c && d && e && process.argv[8] && (cmd === 'checks' || process.argv[9])) {
     // checks <map> - <commit> <gate.txt> <writes.txt> <out.txt>
     // stale  <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt> [<stale writes.txt>]
