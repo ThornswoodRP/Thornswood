@@ -90,6 +90,13 @@ recorded at the Release commit. It stages changed files from that revision's
 store. If the store is missing a replacement or its hash differs, the agent
 stops before touching the running server.
 
+A listed file can also be missing. If the settings point to the server's
+`plugins` folder, the agent restores a missing collection plugin from the
+verified store even when the order stays the same. A missing Creation and
+its archive come from the matching game files. Bare names still refer to
+`dataDir`. The two Thornswood plugins travel with the Release. If the swap
+fails, a file that was absent before the swap is absent again.
+
 On Dev the bot pass runs against the staged plugins. Both servers install
 them with the Release in one restart and restore the previous files if the
 Release fails to load. One of the game's own files, by the Release
@@ -604,11 +611,27 @@ release runs on GitHub, which has no game data, so it takes them from a
 - A Deployment to **Content** carries `{"content": "<key>", "server": "dev"}`.
   The agent asks the gate for `Build-Content -Server dev`, which builds main
   as it is, or takes the kept build with the same inputs, the merge queue's
-  included ("A merge the queue holds", below). It holds the kept
+  included ("A merge the queue holds", below). Before building or taking
+  a kept build, it checks the collection plugins the recorded order loads
+  against the revision's file sizes and SHA-256 hashes (#9605). If one is
+  missing or has changed, the box fetches that revision through Nexus-Run.
+  If the replacement fails the same checks, the build stops before queue
+  promotion or reuse. A good store needs no fetch. The agent holds the kept
   build in `C:\Thornswood-ContentBuilds\<server>\<key>` to its
   `build.json`, zips it the same way every time, and puts it up. A draft
   already up whole is left as it is, and one cut short is taken down and
   made again.
+- A complete content draft skips the Content Deployment. Before a Dev
+  trial or deployment, the service checks any new or changed collection
+  plugin it needs against the signed Release commit's record. It also
+  checks a private copy of the script pack against its record and the
+  revision's `store.json`. If the server and store lack a required plugin
+  or the pack fails those checks, the service asks the gate once for
+  `Build-Content -Server dev -Commit <release commit>` (#9605).
+  The gate must confirm that checkout and its input key. The agent checks
+  the files again before the bot pass. A lost response or a bad replacement
+  stops that attempt. This request publishes nothing and never runs on a
+  Main promotion, a hotfix or a deploy by tag.
 - Uploads get 100 seconds to connect and write the first block. Each
   completed write gives the next block or the final reply another 100
   seconds. A moving upload can therefore take longer than 100 seconds.

@@ -157,17 +157,22 @@ public sealed partial class AgentTests
         return (a, gh, s, Promoted(gh, "build-91", 91));
     }
 
-    [Fact]
-    public async Task MainPromotionReplacesAChangedPluginWithoutChangingTheOrder()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MainPromotionReplacesAChangedOrMissingPluginWithoutChangingTheOrder(bool missing)
     {
         var (a, gh, s, id) = MainWithChangedPlugin("// new gamemode\n");
+        if (missing) File.Delete(Path.Combine(s.Root, ServerPlugins.Dir, Eyes));
         var order = OrderOf(s);
         await a.Pass("main", default);
         HasStates(gh, s, id, "in_progress,success");
         Assert.Equal(EyesEsp, PluginOf(s, Eyes));
         Assert.Equal(order, OrderOf(s));
         var prev = Assert.Single(Directory.GetDirectories(s.Root, ".prev-*"));
-        Assert.Equal(PreviousEyes, File.ReadAllBytes(Path.Combine(prev, ServerPlugins.Dir, Eyes)));
+        var old = Path.Combine(prev, ServerPlugins.Dir, Eyes);
+        if (missing) Assert.False(File.Exists(old));
+        else Assert.Equal(PreviousEyes, File.ReadAllBytes(old));
         Assert.True(s.Running);
     }
 
@@ -191,7 +196,9 @@ public sealed partial class AgentTests
     public async Task MainPromotionStopsBeforeTheSwapIfTheChangedPluginIsMissing()
     {
         var (a, gh, s, id) = MainWithChangedPlugin("// new gamemode\n", inStore: false);
+        var gate = WithStoreBuilder(a, gh);
         await a.Pass("main", default);
+        Assert.Empty(gate.Asked);
         HasStates(gh, s, id, "in_progress,failure");
         Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", s.Read(Path.Combine("data", $"deploy-{id}.log")));
         Assert.Equal(PreviousEyes, PluginOf(s, Eyes));
@@ -200,14 +207,18 @@ public sealed partial class AgentTests
         Assert.True(s.Running);
     }
 
-    // #9605: the order is the same and a plugin in it is not. Only the gate's
-    // Deploy-DevGamemode, after the Deployment was in, sent such a plugin.
-    [Fact]
-    public async Task APluginTheRecordChangedGoesInWithTheReleaseThoughTheOrderIsTheSame()
+    // #9605: a retained entry needs its file even when the order also changes.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AChangedOrMissingPluginGoesInWithTheRelease(bool missing, bool reorder)
     {
         var (a, gh, s, bp, _, seen) = MakeStale();
+        if (missing) File.Delete(Path.Combine(s.Root, ServerPlugins.Dir, Eyes));
         var order = OrderOf(s);
-        BotRelease(gh, "build-20", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        if (reorder) order.Reverse(1, 2);
+        BotRelease(gh, "build-20", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue(order.Select(ServerOrder.NameOf).ToArray()) });
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-20\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
@@ -217,14 +228,21 @@ public sealed partial class AgentTests
         Assert.Equal(order, OrderOf(s));
         Assert.True(s.Running);
         var prev = Assert.Single(Directory.GetDirectories(s.Root, ".prev-*"));
-        Assert.Equal(OldEyes, File.ReadAllBytes(Path.Combine(prev, ServerPlugins.Dir, Eyes)));
+        var old = Path.Combine(prev, ServerPlugins.Dir, Eyes);
+        if (missing) Assert.False(File.Exists(old));
+        else Assert.Equal(OldEyes, File.ReadAllBytes(old));
         Assert.Contains($"{Eyes} changed, 3 plugins, collection 7essxf revision 8", s.Read(Path.Combine("data", $"deploy-{id}.log")));
     }
 
-    [Fact]
-    public async Task AChangedPluginWhoseReleaseDoesNotLoadIsPutBackWithIt()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailedReleaseRestoresTheOldPluginOrItsAbsence(bool missing)
     {
         var (a, gh, s, _, _, _) = MakeStale();
+        var live = Path.Combine(s.Root, ServerPlugins.Dir, Eyes);
+        if (missing) File.Delete(live);
+        PutPlugin(s, ServerPlugins.Content, OldContent);
         var before = s.Read("server-settings.json");
         BotRelease(gh, "build-21", "BROKEN gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-21\"}");
@@ -233,7 +251,9 @@ public sealed partial class AgentTests
         var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
         Assert.Contains("swapped in", log);
         Assert.Contains("the previous server build is back and answering", log);
-        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        if (missing) Assert.False(File.Exists(live));
+        else Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal(OldContent, PluginOf(s, ServerPlugins.Content));
         Assert.Equal(before, s.Read("server-settings.json"));
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
         Assert.True(s.Running);
@@ -242,16 +262,20 @@ public sealed partial class AgentTests
     // A store that lost the plugin is not a plugin of the game's own: Dev
     // would keep the old one and the Deployment say success.
     [Theory]
-    [InlineData("other bytes in the store")]
-    [InlineData("not in the store")]
-    [InlineData("no store")]
-    [InlineData("not in the store, and the commit lists the game's files")]
-    public async Task AChangedPluginTheStoreCannotGiveStopsTheDeployment(string how)
+    [InlineData("other bytes in the store", false)]
+    [InlineData("not in the store", false)]
+    [InlineData("no store", false)]
+    [InlineData("not in the store, and the commit lists the game's files", false)]
+    [InlineData("other bytes in the store", true)]
+    [InlineData("not in the store", true)]
+    public async Task AChangedOrMissingPluginTheStoreCannotGiveStopsTheDeployment(string how, bool missing)
     {
         var (a, gh, s, _, store, seen) = MakeStale();
+        var live = Path.Combine(s.Root, ServerPlugins.Dir, Eyes);
+        if (missing) File.Delete(live);
         var before = s.Read("server-settings.json");
         var at = Path.Combine(store, "7essxf-8", Eyes);
-        if (how == "other bytes in the store") File.WriteAllBytes(at, B("plugin other eyes"));
+        if (how == "other bytes in the store") File.WriteAllBytes(at, PreviousEyes);
         else if (how == "no store") Directory.Delete(Path.Combine(store, "7essxf-8"), true);
         else File.Delete(at);
         if (how.EndsWith("game's files", StringComparison.Ordinal)) gh.Contents[ServerOrder.SkyrimFiles + "@" + Commit] = GameList("Skyrim.esm");
@@ -261,7 +285,8 @@ public sealed partial class AgentTests
         HasStates(gh, s, id, "in_progress,failure");
         Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", s.Read(Path.Combine("data", $"deploy-{id}.log")));
         Assert.Null(seen());
-        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        if (missing) Assert.False(File.Exists(live));
+        else Assert.Equal(OldEyes, PluginOf(s, Eyes));
         Assert.Equal(before, s.Read("server-settings.json"));
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
         Assert.True(s.Running);
@@ -273,10 +298,12 @@ public sealed partial class AgentTests
     public async Task ADeployByTagWhoseStoreIsGoneStopsBeforeAnythingIsTouched()
     {
         var (a, gh, s, _, store, _) = MakeStale();
+        var gate = WithStoreBuilder(a, gh);
         var before = s.Read("server-settings.json");
         Directory.Delete(Path.Combine(store, "7essxf-8"), true);
         BotRelease(gh, "build-24", "// older gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
         var outc = await a.DeployTag("dev", "build-24", default);
+        Assert.Empty(gate.Asked);
         Assert.Equal("failure", outc.State);
         Assert.Contains($"changes {Eyes}, which is not on the server or in the box's store", outc.Summary);
         Assert.Equal(OldEyes, PluginOf(s, Eyes));
@@ -334,6 +361,178 @@ public sealed partial class AgentTests
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
     }
 
+    // A complete content draft on GitHub can outlive the box's store. A
+    // service can have the gate put that revision back before the bot pass.
+    const string RepairLine = "Build-Content -Server dev -Commit " + Commit;
+
+    FakeGate WithStoreBuilder(Agent a, FakeGitHub gh)
+    {
+        TryDrafts(a, gh);
+        var gate = new FakeGate();
+        var env = Config.DefaultContent();
+        env.Root = Temp();
+        a.Gate = gate;
+        a.Content = new ContentBuild(env, a.DraftGh!, gate, Temp());
+        return gate;
+    }
+
+    static GateRun ReusedStore(string at = Commit) => new(0,
+        [$"inputs: 17 files at {at}, against the dev server's plugins; key {KeyA}", $"REUSED {KeyA}", $"FROM {BuiltFrom}"]);
+
+    static string PutStorePart(string root, byte[] pack, int revision = 8)
+    {
+        var part = ServerScripts.PartIn(root, "7essxf", 8);
+        Directory.CreateDirectory(Path.GetDirectoryName(part)!);
+        File.WriteAllBytes(part, pack);
+        File.WriteAllText(Path.ChangeExtension(part, ".json"), new JsonObject
+        {
+            ["part"] = "collection", ["file"] = ServerScripts.CollectionPart, ["revision"] = revision,
+            ["bytes"] = pack.Length, ["sha256"] = Sha(pack),
+        }.ToJsonString());
+        File.WriteAllText(Path.Combine(root, "7essxf-8", "store.json"), new JsonObject
+        {
+            ["version"] = 3, ["collection"] = "7essxf", ["revision"] = 8,
+            ["scripts"] = new JsonObject { ["sha256"] = Sha(pack), ["size"] = pack.Length, ["file"] = "scripts\\" + ServerScripts.CollectionPart },
+        }.ToJsonString());
+        return part;
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("same-size")]
+    [InlineData("new")]
+    [InlineData("healthy")]
+    [InlineData("already-live")]
+    [InlineData("after-trial")]
+    public async Task ADevDraftOnlyAsksForItsOwnMissingStoreFiles(string how)
+    {
+        var (a, gh, s, bp, store, seen) = how == "new" ? MakeOrder() : MakeStale();
+        var gate = WithStoreBuilder(a, gh);
+        var pack = ScriptPack(SmallPart);
+        PutStorePart(store, pack);
+        var path = Path.Combine(store, "7essxf-8", Eyes);
+        if (how == "empty") Directory.Delete(Path.GetDirectoryName(path)!, true);
+        if (how == "same-size") File.WriteAllBytes(path, PreviousEyes);
+        if (how is "new" or "already-live") File.Delete(path);
+        if (how == "already-live") PutPlugin(s, Eyes, EyesEsp);
+        var before = s.Read(ServerOrder.Settings);
+        gate.Answers[RepairLine] = ReusedStore();
+        gate.During = () =>
+        {
+            if (gate.Asked.Last() != RepairLine) return;
+            PutStorePart(store, pack);
+            File.WriteAllBytes(path, EyesEsp);
+        };
+        var id = Trial(gh, "build-27", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.NotNull(seen());
+        Assert.Equal(EyesEsp, File.ReadAllBytes(Path.Combine(bp.PluginDir, Eyes)));
+        Assert.Equal(before, s.Read(ServerOrder.Settings));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        if (how == "new") Assert.False(File.Exists(Path.Combine(s.Root, ServerPlugins.Dir, Eyes)));
+        else Assert.Equal(how == "already-live" ? EyesEsp : OldEyes, PluginOf(s, Eyes));
+        if (how is "healthy" or "already-live" or "after-trial") Assert.Empty(gate.Asked);
+        else Assert.Equal(RepairLine, Assert.Single(gate.Asked));
+
+        if (how == "after-trial") File.Delete(path);
+        gh.Publish("build-27");
+        var dep = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-27\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, dep, "in_progress,success");
+        Assert.Equal(EyesEsp, PluginOf(s, Eyes));
+        var asks = gate.Asked.Where(x => x.StartsWith("Build-Content", StringComparison.Ordinal));
+        if (how is "healthy" or "already-live") Assert.Empty(asks);
+        else Assert.Equal(RepairLine, Assert.Single(asks));
+    }
+
+    [Theory]
+    [InlineData("no-catalogue")]
+    [InlineData("script-hash")]
+    [InlineData("script-revision")]
+    [InlineData("index")]
+    public async Task ADevDraftChecksTheScriptPartEvenWithoutAPluginChange(string how)
+    {
+        var (a, gh, s, _, store, seen) = MakeStale();
+        PutPlugin(s, Eyes, EyesEsp);
+        var gate = WithStoreBuilder(a, gh);
+        var pack = ScriptPack(SmallPart);
+        var part = PutStorePart(store, pack, how == "script-revision" ? 7 : 8);
+        if (how == "no-catalogue") File.Delete(part);
+        if (how == "script-hash") File.WriteAllBytes(part, new byte[pack.Length]);
+        if (how == "index") File.WriteAllText(Path.Combine(store, "7essxf-8", "store.json"), "{");
+        gate.Answers[RepairLine] = new GateRun(0, [ReusedStore().Lines[0], $"BUILT {KeyA}", $"FROM {Commit}"]);
+        gate.During = () => PutStorePart(store, pack);
+        var id = Trial(gh, "build-28", "// new gamemode\n", tables: how == "no-catalogue" ? null : new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.NotNull(seen());
+        Assert.Equal(RepairLine, Assert.Single(gate.Asked));
+    }
+
+    [Theory]
+    [InlineData("wrong-checkout")]
+    [InlineData("wrong-key")]
+    [InlineData("wrong-build")]
+    [InlineData("silent")]
+    [InlineData("wrong-plugin")]
+    [InlineData("wrong-script")]
+    [InlineData("no-answer")]
+    [InlineData("cut-short")]
+    [InlineData("failed")]
+    public async Task ADevDraftNeverUsesAnUnconfirmedStoreRepairOrTriesItAgain(string how)
+    {
+        var (a, gh, s, _, store, seen) = MakeStale();
+        var gate = WithStoreBuilder(a, gh);
+        var path = Path.Combine(store, "7essxf-8", Eyes);
+        File.Delete(path);
+        gate.Answers[RepairLine] = how switch
+        {
+            "wrong-checkout" => ReusedStore(BuiltFrom),
+            "wrong-key" => new GateRun(0, [ReusedStore().Lines[0], $"REUSED {KeyB}", $"FROM {BuiltFrom}"]),
+            "wrong-build" => new GateRun(0, [ReusedStore().Lines[0], $"BUILT {KeyA}", $"FROM {BuiltFrom}"]),
+            "silent" => new GateRun(0, []),
+            "no-answer" => new GateRun(0, [], Taken: false),
+            "cut-short" => ReusedStore() with { Ended = false },
+            "failed" => new GateRun(1, ["STOP. private diagnostic"]),
+            _ => ReusedStore(),
+        };
+        gate.During = () =>
+        {
+            PutStorePart(store, ScriptPack(SmallPart), how == "wrong-script" ? 7 : 8);
+            File.WriteAllBytes(path, how == "wrong-plugin" ? PreviousEyes : EyesEsp);
+        };
+        var id = Trial(gh, "build-29", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await a.PassTrial(default);
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.Equal(RepairLine, Assert.Single(gate.Asked));
+        Assert.DoesNotContain("private diagnostic", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Null(seen());
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    [Fact]
+    public async Task ADevDraftCancelledDuringTheRepairIsAnsweredOnRestartWithoutReplayingTheGate()
+    {
+        var (a, gh, s, _, store, seen) = MakeStale();
+        var gate = WithStoreBuilder(a, gh);
+        using var stop = new CancellationTokenSource();
+        File.Delete(Path.Combine(store, "7essxf-8", Eyes));
+        gate.Answers[RepairLine] = ReusedStore();
+        gate.During = stop.Cancel;
+        var id = Trial(gh, "build-30", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", "Thornswood.esp", Eyes) });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => a.PassTrial(stop.Token));
+        await a.Start(default);
+        await a.PassTrial(default);
+        HasStates(gh, s, id, "in_progress,error");
+        Assert.Equal(RepairLine, Assert.Single(gate.Asked));
+        Assert.Null(seen());
+        Assert.Equal(OldEyes, PluginOf(s, Eyes));
+    }
+
     static byte[] GameList(params string[] names)
     {
         var files = new JsonObject();
@@ -380,6 +579,31 @@ public sealed partial class AgentTests
         Assert.Contains(log, l => l.Contains("Skyrim.esm on the server is not the record's bytes") && l.Contains("left as it is"));
         // One the server does not load yet is added, not changed.
         Assert.Empty(Ask("Skyrim.esm", "Same.esp"));
+    }
+
+    [Fact]
+    public void AMissingPluginIsRepairedOnlyAtTheManagedEntry()
+    {
+        var root = Temp();
+        var plugins = Path.Combine(root, ServerPlugins.Dir);
+        var store = Temp();
+        var elsewhere = Path.Combine(root, "data");
+        Directory.CreateDirectory(elsewhere);
+        File.WriteAllBytes(Path.Combine(elsewhere, Eyes), EyesEsp);
+        string[] want = ["Skyrim.esm", Eyes, ServerPlugins.Content, ServerPlugins.Last];
+        var record = ServerOrder.ReadRecord(CollectionRecord(("Skyrim.esm", B("game")), (Eyes, EyesEsp), (ServerPlugins.Content, OldContent), (ServerPlugins.Last, B("last"))));
+        var entries = want.Select(n => Path.Combine(plugins, n)).ToArray();
+        // A file in the collection store cannot stand in for a missing game master.
+        Directory.CreateDirectory(Path.Combine(store, "7essxf-8"));
+        File.WriteAllBytes(Path.Combine(store, "7essxf-8", "Skyrim.esm"), B("game"));
+        List<string> Ask() => ServerOrder.Stale(root, entries, want, record, store,
+            [ServerPlugins.Content, ServerPlugins.Last], new Dictionary<string, ServerOrder.Creation>(), ServerOrder.ReadGameOwn(GameList("Skyrim.esm")), _ => { });
+        // The same name under data is no replacement for a missing managed file.
+        Assert.Equal([Eyes], Ask());
+        entries[1] = Eyes;
+        Assert.Empty(Ask());
+        entries[1] = Path.Combine(elsewhere, Eyes);
+        Assert.Empty(Ask());
     }
 
     [Theory]
@@ -634,6 +858,32 @@ public sealed partial class AgentTests
         File.WriteAllBytes(Path.Combine(game, ServerOrder.CreationFolder, FishBsa), FishArchive);
         var record = ServerOrder.ReadRecord(CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("A.esp", B("plugin A.esp"))));
         return (root, game, record, ServerOrder.ReadCreation(CreationDoc(FishEsm), SkyrimFilesDoc(FishEsm, FishArchive)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AListedCreationGetsItsMissingFileFromTheGameStore(bool missingPlugin)
+    {
+        var (root, game, record, creation) = FishServer();
+        var settings = Path.Combine(root, ServerOrder.Settings);
+        var doc = JsonNode.Parse(File.ReadAllText(settings))!;
+        doc["loadOrder"]!.AsArray().Insert(1, JsonValue.Create(Path.Combine(root, ServerPlugins.Dir, Fish)));
+        File.WriteAllText(settings, doc.ToJsonString());
+        var entries = ServerOrder.Entries(doc);
+        var want = entries.Select(ServerOrder.NameOf).ToArray();
+        var missing = missingPlugin ? Fish : FishBsa;
+        var kept = missingPlugin ? FishBsa : Fish;
+        File.Copy(Path.Combine(game, ServerOrder.CreationFolder, kept), Path.Combine(root, ServerPlugins.Dir, kept));
+        var store = Temp();
+        var stale = ServerOrder.Stale(root, entries, want, record, store, [], creation, ServerOrder.ReadGameOwn(GameList(Fish)), _ => { });
+        Assert.Equal([Fish], stale);
+        var move = ServerOrder.Stage(root, want, record, store, Temp(), [], _ => { }, creation: creation, gameData: game, stale: stale);
+        Assert.Empty(move.Added);
+        Assert.Equal(entries, move.Entries);
+        Assert.Equal(missingPlugin ? FishEsm : FishArchive, File.ReadAllBytes(move.Files[ServerPlugins.Dir + "/" + missing]));
+        Assert.DoesNotContain(move.Files, pair => pair.Key == ServerPlugins.Dir + "/" + kept);
+        Assert.False(File.Exists(Path.Combine(root, ServerPlugins.Dir, missing)));
     }
 
     [Fact]

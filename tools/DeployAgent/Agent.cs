@@ -236,6 +236,11 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // The Release commit's collection record, read once: the order and
             // the scripts are both that revision's.
             ServerOrder.Collection? commitRecord = null;
+            // Only a service handling a signed Dev Deployment or its trial.
+            // A deploy by tag already runs inside the gate and must never
+            // call back into it. Main and hotfixes keep their existing checks.
+            var builder = env == DevEnv && botPass && expectCommit != "" && m.Hotfix == null ? Content : null;
+            string? checkedPart = null;
             if (f.Files.TryGetValue(Tables.Zip, out var tablesPath))
             {
                 try
@@ -273,7 +278,15 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
                         }
                         var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
-                        var stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, [ServerPlugins.Content, ServerPlugins.Last], creation, ServerOrder.ReadGameOwn(skyrimDoc), logf);
+                        string[] ours = [ServerPlugins.Content, ServerPlugins.Last];
+                        var game = ServerOrder.ReadGameOwn(skyrimDoc);
+                        var stale = ServerOrder.Stale(srv.Env.Root, entries, want, commitRecord, cfg.CollectionStore, ours, creation, game, logf);
+                        if (builder != null)
+                        {
+                            var needed = want.Except(entries.Select(ServerOrder.NameOf), StringComparer.OrdinalIgnoreCase).Concat(stale);
+                            var missing = ServerOrder.MissingSource(srv.Env.Root, cfg.CollectionStore, commitRecord, needed, ours, creation, game);
+                            checkedPart = await builder.DevPart(m.Commit, cfg.CollectionStore, commitRecord, f.Dir, missing, logf, ct);
+                        }
                         if (same && stale.Count == 0) logf($"load order: {env} loads the {want.Count} plugins this Release's gamemode runs on");
                         else
                         {
@@ -317,7 +330,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             {
                                 return new Outcome("error", $"the Release commit's {ServerOrder.Chargen} could not be read: " + e.Message);
                             }
-                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc), since, stale);
+                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), ours, logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc), since, stale);
                             logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + (stale.Count > 0 ? $"{string.Join(", ", stale)} changed, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
                             // The items this order's newly forgotten plugins swap for kept
                             // ones (#9569): rewritten in the saves once, by the gate's
@@ -380,7 +393,10 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 var runs = order?.Entries ?? ServerOrder.Entries(JsonNode.Parse(File.ReadAllText(Path.Combine(srv.Env.Root, ServerOrder.Settings)).TrimStart('\uFEFF'))
                     ?? throw new InvalidDataException("the server's server-settings.json is empty"));
                 if (runs.Count == 0) runs = [.. BotPass.FiveMasters];
-                var part = ServerScripts.PartIn(cfg.CollectionStore, commitRecord.Slug, commitRecord.Revision);
+                // A Release without an NPC catalogue still needs the scripts.
+                if (builder != null && checkedPart == null)
+                    checkedPart = await builder.DevPart(m.Commit, cfg.CollectionStore, commitRecord, f.Dir, null, logf, ct);
+                var part = checkedPart ?? ServerScripts.PartIn(cfg.CollectionStore, commitRecord.Slug, commitRecord.Revision);
                 var sm = ServerScripts.Stage(srv.Env.Root, runs, srv.Env.GameData, part, commitRecord.Revision, settingsFrom, Path.Combine(f.Dir, "scripts-stage"), logf);
                 if (sm.Folder != null || sm.Settings != null) plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                 if (sm.Settings != null) plugins![ServerOrder.Settings] = sm.Settings;

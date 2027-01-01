@@ -66,6 +66,35 @@ public static class ServerScripts
     public static string PartIn(string storeRoot, string slug, int revision) =>
         Path.Combine(storeRoot, slug + "-" + revision, StoreFolder, CollectionPart);
 
+    /// <summary>The collection script part a Dev service can stage. Check
+    /// the bytes against both records (CollectionStore.ps1) even when no
+    /// plugin changed. Take a private copy so a concurrent store replacement
+    /// cannot change the zip between checking, stamping and laying it.</summary>
+    internal static bool CopyPart(string storeRoot, ServerOrder.Collection record, string to)
+    {
+        var part = PartIn(storeRoot, record.Slug, record.Revision);
+        try
+        {
+            using var store = JsonDocument.Parse(File.ReadAllText(Path.Combine(storeRoot, record.Slug + "-" + record.Revision, "store.json")));
+            using var side = JsonDocument.Parse(File.ReadAllText(Path.ChangeExtension(part, ".json")));
+            var index = store.RootElement;
+            var meta = side.RootElement;
+            if (index.GetProperty("version").GetInt32() < 3 || index.GetProperty("collection").GetString() != record.Slug ||
+                index.GetProperty("revision").GetInt32() != record.Revision ||
+                meta.GetProperty("part").GetString() != "collection" || meta.GetProperty("file").GetString() != CollectionPart ||
+                meta.GetProperty("revision").GetInt32() != record.Revision) return false;
+            var bytes = meta.GetProperty("bytes").GetInt64();
+            if (bytes <= 0 || new FileInfo(part).Length != bytes) return false;
+            Files.Copy(part, to);
+            var sha = ReleaseFetch.FileSha256(to);
+            return new FileInfo(to).Length == bytes &&
+                sha.Equals(meta.GetProperty("sha256").GetString(), StringComparison.OrdinalIgnoreCase) &&
+                sha.Equals(index.GetProperty("scripts").GetProperty("sha256").GetString(), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException or
+            KeyNotFoundException or InvalidOperationException or FormatException) { return false; }
+    }
+
     /// <summary>The data folder a server's settings name.</summary>
     public static string DataDir(string root, JsonNode settings)
     {

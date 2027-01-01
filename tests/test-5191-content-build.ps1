@@ -14,8 +14,9 @@
      whole) with build.json naming each file's sha256, the commit and the
      key, and copies them all into -Out with build.json as
      content-build.json.
-  2. The same commit again (the gate's next checkout) runs no tool: the
-     build is REUSED and -Out gets the same files.
+  2. The same commit again runs no build tool. The collection store must
+     still hold the recorded plugins, including on a queue handoff (#9605).
+     Only the Nexus fetch is a stand-in for the store tests.
   3. A kept build whose file no longer has its sha256 is built again.
   4. A change to an input is a new key and a new build; only the newest
      -Keep builds stay. The other server's build of the same commit has a
@@ -112,6 +113,28 @@ function TGit([string[]]$w) {
     return $o
 }
 
+# The layout returned by Nexus. The record also names Skyrim.esm and the
+# disabled Off.esp, neither of which this order needs from the store.
+function Put-Layout([int]$Revision, [string[]]$Plugins) {
+    $layout = Join-Path $root "layout-$Revision"
+    foreach ($dir in 'plugins', 'scripts', 'menus') {
+        New-Item -ItemType Directory -Path (Join-Path $layout $dir) -Force | Out-Null
+    }
+    $rows = foreach ($name in $Plugins) {
+        $file = Join-Path $layout "plugins/$name"
+        [IO.File]::WriteAllText($file, "$Revision-$name")
+        @{ name = $name; size = (Get-Item -LiteralPath $file).Length; sha256 = (Sha $file) }
+    }
+    foreach ($name in 'Skyrim.esm', 'Off.esp') { $rows += @{ name = $name; size = 12; sha256 = ('0' * 64) } }
+    Put 'records/collection-plugins.json' (@{ version = 1; collection = 'abc'; revision = $Revision; plugins = $rows } | ConvertTo-Json -Depth 4)
+    [IO.File]::WriteAllText((Join-Path $layout 'layout.json'), (@{ collection = @{ slug = 'abc'; revision = $Revision } } | ConvertTo-Json))
+    [IO.File]::WriteAllText((Join-Path $layout 'files.txt'), '')
+    $part = Join-Path $layout 'scripts/papyrus-scripts-collection.zip'
+    [IO.File]::WriteAllBytes($part, [byte[]](1, 2, 3))
+    $meta = @{ part = 'collection'; file = 'papyrus-scripts-collection.zip'; revision = $Revision; bytes = 3; sha256 = (Sha $part); scripts = 1; modlist = ('a' * 64) }
+    [IO.File]::WriteAllText([IO.Path]::ChangeExtension($part, '.json'), ($meta | ConvertTo-Json))
+}
+
 # The stand-in runner: says what it was asked, and writes what the tool
 # would into the checkout, from the commit's own source file.
 $runner = Join-Path $root 'runner.ps1'
@@ -146,11 +169,21 @@ try {
     # reads the build's files out of git), a chain of one step,
     # its source and the outputs as committed.
     foreach ($f in @('scripts/mods/Build-ContentOnBox.ps1', 'scripts/mods/ContentPaths.ps1', 'scripts/deploy/Artifact.ps1',
+            'scripts/deploy/CollectionPlugins.ps1', 'scripts/release/RepoPlugins.ps1',
             'scripts/release/RecordShape.ps1', 'scripts/release/Read-JsonFile.ps1', 'scripts/release/HotfixCommit.ps1',
             'scripts/release/Get-ScratchDir.ps1',
             'scripts/vps/Vps.ps1', 'scripts/vps/Send-Script.ps1', 'scripts/vps/Lock-Folder.ps1')) {
         Put $f ([IO.File]::ReadAllText((Join-Path $Repo $f)))
     }
+    # Use the real resolver, isolating the store and the fetch from the box.
+    $resolver = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/deploy/CollectionStore.ps1'))
+    Put 'scripts/deploy/CollectionStore.ps1' ($resolver + [Environment]::NewLine + @'
+$ThornswoodCollectionStoreRoot = Join-Path (Split-Path -Parent $env:TS5191_CALLS) 'store'
+function Invoke-ThornswoodCollectionFetch($Work, $Head, $Repo) {
+    Add-Content -LiteralPath ($env:TS5191_CALLS + '.fetch') -Value $Head.Revision
+    return (Join-Path (Split-Path -Parent $env:TS5191_CALLS) ("layout-" + $Head.Revision))
+}
+'@)
     Put 'scripts/mods/content-tables.json' '{"steps":[{"tool":"scripts/dev/Build-X.js","reads":[],"writes":["game/data/x.json","game/gamemode-tables/X.json","docs/systems/lists"]}],"notInChain":[]}'
     Put 'scripts/dev/Build-X.js' '// stand-in'
     Put 'game/data/source.json' '{"v":1}'
@@ -163,9 +196,13 @@ try {
     $loadOrder = '{"collection":"abc","revision":3,"loadOrder":[' + ((@('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm', 'A.esm', 'B.esp', 'Thornswood-Content.esp', 'Thornswood-Last.esp') | ForEach-Object { '"' + $_ + '"' }) -join ',') + ']}'
     Put 'records/load-order.json' $loadOrder
     Put 'records/collection.json' '{"collection":"abc","revision":3,"plugins":[{"name":"A.esm","master":true},{"name":"B.esp","master":false},{"name":"Off.esp","master":false,"enabled":false}]}'
-    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":3,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"}]}')
-    $store = Join-Path $root 'store'
-    New-Item -ItemType Directory -Force -Path $store | Out-Null
+    $game = @{}
+    foreach ($name in 'Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm') {
+        $game["Data\$name"] = @{ bytes = 12; sha1 = ('a' * 40); depot = '489832' }
+    }
+    Put 'records/skyrim-files.json' (@{ build = '1.6.1170'; appId = 489830; files = $game } | ConvertTo-Json -Depth 3)
+    Put-Layout 3 @('A.esm', 'B.esp')
+    $store = Join-Path $root 'store/abc-3'
     Put 'layout.json' '{}'
     Put 'tests/test-x.js' '// a harness, not an input'
     TGit @('init', '-q') | Out-Null
@@ -181,11 +218,11 @@ try {
     $build = Join-Path $co 'scripts/mods/Build-ContentOnBox.ps1'
 
     function Run([string]$Server = 'dev', [int]$Keep = 8, [switch]$Stations, [switch]$WithoutLast, [string]$Queued = '', [switch]$Limited, [string]$Hotfix = '', [string]$Branch = '') {
-        foreach ($f in @($calls, ($calls + '.store'), ($calls + '.from'))) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
+        foreach ($f in @($calls, ($calls + '.store'), ($calls + '.from'), ($calls + '.fetch'))) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
         if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
         # Give each checkout its own session without launching pwsh for
         # every case. Keep progress, STOP lines and the script exit code.
-        $params = @{ Server = $Server; Out = $out; Cache = $cache; Keep = $Keep; Runner = $runner; Store = $store }
+        $params = @{ Server = $Server; Out = $out; Cache = $cache; Keep = $Keep; Runner = $runner }
         foreach ($name in 'Stations', 'WithoutLast', 'Queued', 'Limited', 'Hotfix', 'Branch') {
             if ($PSBoundParameters.ContainsKey($name)) { $params[$name] = $PSBoundParameters[$name] }
         }
@@ -246,6 +283,29 @@ try {
     Yes '2 the same commit again is REUSED under the same key, and no tool runs' ($r2.Code -eq 0 -and $r2.Key -eq $r1.Key -and ($r2.Lines -contains "REUSED $($r1.Key)") -and $r2.Calls.Count -eq 0)
     Yes '2 -Out gets the same files' ((Sha (Join-Path $out 'game/content/Thornswood-Content.esp')) -eq (Sha (Join-Path $kept 'files/game/content/Thornswood-Content.esp')) -and
         (Test-Path -LiteralPath (Join-Path $out 'docs/systems/lists/deep/b.md')))
+    Yes '2 a whole store takes no fetch' (-not (Test-Path -LiteralPath ($calls + '.fetch')))
+
+    # The content build and the collection store are kept separately. Losing
+    # the latter used to leave the Release without its replacement plugins.
+    Rename-Item -LiteralPath $store -NewName 'old-abc-3'
+    $plugin3 = Join-Path $store 'B.esp'
+    $source3 = Join-Path $root 'layout-3/plugins/B.esp'
+    $r2a = Run
+    Yes '2 a kept build restores a lost store before REUSED, without rebuilding' (
+        $r2a.Code -eq 0 -and $r2a.Calls.Count -eq 0 -and $r2a.Lines -contains "REUSED $($r1.Key)" -and
+        (Test-Path -LiteralPath $plugin3) -and (Sha $plugin3) -eq (Sha $source3))
+    if (Test-Path -LiteralPath $plugin3) { Remove-Item -LiteralPath $plugin3 }
+    Rename-Item -LiteralPath $source3 -NewName 'unavailable'
+    $r2b = Run
+    Yes '2 even with A.esm present, a missing B.esp in both store and fetch stops reuse and leaves the build intact' (
+        $r2b.Code -ne 0 -and $r2b.Text -match 'STOP\..*plugins' -and $r2b.Text -match 'B\.esp' -and
+        -not $r2b.Key -and $r2b.Calls.Count -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $out 'content-build.json')) -and
+        (Test-Path -LiteralPath (Join-Path $kept 'build.json')))
+    Rename-Item -LiteralPath (Join-Path $root 'layout-3/plugins/unavailable') -NewName 'B.esp'
+    $r2c = Run
+    Yes '2 a complete fetch restores the missing plugin before the same build is returned' (
+        $r2c.Code -eq 0 -and $r2c.Key -eq $r1.Key -and $r2c.Calls.Count -eq 0 -and
+        (Test-Path -LiteralPath $plugin3) -and (Sha $plugin3) -eq (Sha $source3))
 
     # ---- 3. a kept file that changed ----------------------------------------
     [IO.File]::WriteAllText((Join-Path $kept 'files/game/data/x.json'), 'tampered')
@@ -328,7 +388,7 @@ try {
     # ---- 8. a revision that adds plugins ------------------------------------
     Fresh $v2
     Put 'records/collection.json' '{"collection":"abc","revision":4,"plugins":[{"name":"A.esm","master":true},{"name":"New.esp","master":false,"after":["B.esp"]},{"name":"B.esp","master":false},{"name":"M.esp","master":true},{"name":"Off.esp","master":false,"enabled":false}]}'
-    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":4,"plugins":[' + ((@('A.esm', 'New.esp', 'B.esp', 'M.esp', 'Off.esp') | ForEach-Object { '{"name":"' + $_ + '","size":12,"sha256":"' + ('0' * 64) + '"}' }) -join ',') + ']}')
+    Put-Layout 4 @('A.esm', 'New.esp', 'B.esp', 'M.esp')
     $env:TS5191_MOVED = 'the moved catalogue'
     TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-am', 'revision 4') | Out-Null
     $rev4 = (TGit @('rev-parse', 'HEAD')) -join ''
@@ -488,8 +548,21 @@ try {
     Put 'tests/test-x.js' '// landed'
     TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-am', 'landed') | Out-Null
     $land17 = (TGit @('rev-parse', 'HEAD')) -join ''
+    # Same name and length, different bytes. A failed fetch cannot promote
+    # the queued build or publish a REUSED line for this merge.
+    $plugin4 = Join-Path $root 'store/abc-4/New.esp'
+    $source4 = Join-Path $root 'layout-4/plugins/New.esp'
+    [IO.File]::WriteAllText($plugin4, '3-New.esp')
+    [IO.File]::WriteAllText($source4, '5-New.esp')
+    $bad17 = Run
+    Yes '17 a wrong hash in the store and the fetch stops before promoting the queue build' (
+        $bad17.Code -ne 0 -and $bad17.Text -match 'New\.esp .*sha256' -and -not $bad17.Key -and
+        $bad17.Calls.Count -eq 0 -and -not (Test-Path -LiteralPath (Kept17 'dev' $b17.Key)) -and
+        [IO.File]::ReadAllText($plugin4) -eq '3-New.esp')
+    [IO.File]::WriteAllText($source4, '4-New.esp')
     $r17 = Run
     if ($r17.Code -ne 0) { Write-Host $r17.Text }
+    Yes '17 the release restores the recorded bytes before reusing a queued build' ((Sha $plugin4) -eq (Sha $source4))
     Yes '17 a release whose inputs the queue built already runs no tool, and is REUSED under the same key' (
         $b17.Code -eq 0 -and $b17.Calls.Count -eq 3 -and $r17.Code -eq 0 -and $r17.Key -eq $b17.Key -and $r17.Calls.Count -eq 0 -and ($r17.Lines -contains "REUSED $($b17.Key)"))
     Yes '17   it names main''s commit, which a checkout of main holds, and says which queued merge built it' (
