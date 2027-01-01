@@ -47,7 +47,7 @@ yes("the warning still comes at 15 left", !!warnM && warnM[1] === "15");
 
 const toolsSrc = slice(gm, "\nconst TOOLS = {", "\n};\n");
 const fns = ["function idOf(", "function aWord(", "function toolFor(", "function handTool(",
-  "function toolUse(", "function giveTool(", "function toolIds(", "function toolUsesLeft(", "function toolNamed(",
+  "function toolUse(", "function giveTool(", "function holdsTool(", "function toolGate(", "function toolIds(", "function toolUsesLeft(", "function toolNamed(",
   "function toolToWear(", "function foldedEntries(", "function wearTool("].map(cut);
 yes("TOOLS and the tool functions are in the gamemode", !!toolsSrc && fns.every(function (f) { return !!f; }));
 
@@ -90,7 +90,7 @@ if (toolsSrc && fns.every(function (f) { return !!f; })) {
   const src = [usesM ? usesM[0] : "", poleM ? poleM[0] : "", warnM ? warnM[0] : "",
     (/^const TOOL_LEFT = .*$/m.exec(gm) || [""])[0],
     toolsSrc].concat(fns).join("\n") +
-    "\nthis.TOOLS = TOOLS; this.handTool = handTool; this.giveTool = giveTool; this.wearTool = wearTool;";
+    "\nthis.TOOLS = TOOLS; this.handTool = handTool; this.giveTool = giveTool; this.wearTool = wearTool; this.toolGate = toolGate;";
   try { vm.runInNewContext(src, box); ran = true; } catch (e) { console.log("could not run: " + e); }
 }
 yes("the tool functions run", ran && typeof box.wearTool === "function");
@@ -116,6 +116,7 @@ KINDS.forEach(function (key) {
   if (!ran) { yes(key + ": not run", false); return; }
   const a = actor++;
   const tool = box.TOOLS[key];
+  const workName = key === 'fisher' ? 'fishing pole' : tool.name;
   const line = box.giveTool(a, key);
   yes(key + ": the pick hands the " + tool.name + " (" + line + ")", held(a, tool.give) === 1 && /You are handed an? /.test(line || ""));
   yes(key + ": handing it hands a whole one, nothing written on it", nameOf(a, tool.give) === "");
@@ -131,12 +132,35 @@ KINDS.forEach(function (key) {
   yes(key + ": the warning comes at use 35, 15 left (" + (said[0] ? said[0][0] : "none") + ")",
     !!said[0] && said[0][0] === 35 && /is worn thin/.test(said[0][1]));
   yes(key + ": the break says so and names who makes the next (" + (said[1] ? said[1][1] : "none") + ")",
-    !!said[1] && said[1][0] === 50 && said[1][1] === "Your " + tool.name + " breaks. " + tool.broken);
+    !!said[1] && said[1][0] === 50 && said[1][1] === "Your " + workName + " breaks. " + tool.broken);
   // #1038: no handout clock is set, because nothing hands a replacement over;
   // #4906: and no count is kept on the person, because it was the tool's.
   yes(key + ": nothing about it is written on the person (" + onPerson(a).join() + ")", onPerson(a).length === 0);
-  yes(key + ": the log says 50 uses", logs.some(function (l) { return l.indexOf("broke a " + tool.name + " after 50 uses") >= 0; }));
+  yes(key + ": the log says 50 uses", logs.some(function (l) { return l.indexOf("broke a " + workName + " after 50 uses") >= 0; }));
 });
+
+// #11003: the starter grant is specific, but any grade can do the work.
+if (ran) {
+  const a = actor++;
+  const poles = ['15498:Thornswood-Content.esp', '15499:Thornswood-Content.esp', '1549a:Thornswood-Content.esp'];
+  yes('an empty pack needs a fishing pole, not a specific grade',
+    (box.toolGate(a, 'fisher') || '').startsWith('You need a fishing pole in your pack'));
+  const grant = box.giveTool(a, 'fisher');
+  yes('picking Fisher grants exactly the crude pole and says so',
+    held(a, poles[0]) === 1 && !held(a, poles[1]) && !held(a, poles[2]) &&
+    (grant || '').startsWith('You are handed a crude fishing pole.'));
+  poles.forEach(function (pole) {
+    inv[a] = [{ baseId: idFor(pole), count: 1, name: 'Tool (16 uses left)' }];
+    yes('the fishing gate accepts ' + pole, box.toolGate(a, 'fisher') === null);
+    const worn = box.wearTool(a, 'fisher');
+    yes('the wear warning names a fishing pole for ' + pole,
+      (worn || '').startsWith('Your fishing pole is worn thin.') && nameOf(a, pole) === 'Tool (15 uses left)');
+    inv[a][0].name = 'Tool (1 use left)';
+    const broken = box.wearTool(a, 'fisher');
+    yes('the break names a fishing pole for ' + pole,
+      (broken || '').startsWith('Your fishing pole breaks.') && held(a, pole) === 0);
+  });
+}
 
 // The pick, the shovel and the axe all read TOOL_USES and the pole POLE_USES,
 // so a change to one cannot leave the other behind without this seeing it.

@@ -193,6 +193,43 @@ closed = true;
 yes('with guild quests off nothing is offered', !quests.describe(18, 1).length);
 closed = false;
 
+// A live reward is a snapshot, not a pointer to the current offer.
+{
+  const q = book.save(draft({ hours: 0 }), false, false).quest;
+  const id = q.id;
+  yes('an earlier taker accepts the original reward', quests.act(30, 'take', id, 1).ok && quests.act(32, 'take', id, 1).ok && quests.act(33, 'take', id, 1).ok);
+  const edit = (gold, items, live) => book.save(draft({ id, rev: book.get(id).rev, hours: 0, gold, items }), false, live);
+  yes('staff save a live reward and then a new offer', edit(50, [{ item: LEATHER, name: 'Leather', count: 1 }], true).ok &&
+    edit(500, [{ item: POTION, name: 'Potion', count: 1 }], false).ok);
+  book = bookOf(); quests = boot();
+  yes('a new taker sees and accepts the new offer after reload', row(31, id).gold === 500 && quests.act(31, 'take', id, 1).ok);
+  function finish(actor) {
+    where[actor] = { cell: CAVE, pos: [0, 0, 0] };
+    quests.tick(actor); quests.killed([actor], bandit); quests.killed([actor], bandit); quests.press(actor, 1);
+  }
+  finish(30); finish(31);
+  yes('an earlier taker gets the live gold and items after a new offer', form(30).pack[GOLD] === 50 && form(30).pack[LEATHER] === 1 && !form(30).pack[POTION]);
+  yes('a new taker gets the new offer gold and items', form(31).pack[GOLD] === 500 && form(31).pack[POTION] === 1 && !form(31).pack[LEATHER]);
+  yes('a new offer over the limit waits for the Council', edit(2000, [], false).waits && !row(34, id));
+  finish(32);
+  yes('a pending new offer does not roll an earlier taker back', form(32).pack[GOLD] === 50 && form(32).pack[LEATHER] === 1);
+  yes('a live reward over the limit waits too', edit(2500, [], true).waits);
+  yes('the Council can approve the pending live reward', book.yes(id, book.get(id).rev).ok);
+  finish(33);
+  yes('an approved live reward reaches the earlier taker', form(33).pack[GOLD] === 2500);
+
+  const legacy = JSON.parse(disk);
+  delete legacy.quests[id].liveReward;
+  disk = JSON.stringify(legacy);
+  book = bookOf(); quests = boot();
+  yes('a legacy book recovers a live reward when its revision still matches', book.get(id).liveReward.gold === 2500);
+  legacy.quests[id].rev++;
+  legacy.quests[id].gold = 500;
+  disk = JSON.stringify(legacy);
+  book = bookOf(); quests = boot();
+  yes('a legacy book does not guess a live reward from a later revision', !book.get(id).liveReward);
+}
+
 // ---------------------------------------------------------------- the test --
 const before = JSON.stringify(form(20));
 yes('a test runs unsaved', quests.test(20, draft({ steps: [{ do: 'bring', item: LEATHER, name: 'Leather', count: 3 }, { do: 'wait', minutes: 60 }] })) === '');

@@ -24744,6 +24744,7 @@ const TOOLS = {
     accept: ['15498:Thornswood-Content.esp', '15499:Thornswood-Content.esp',
              '1549a:Thornswood-Content.esp'],
     name: 'crude fishing pole',
+    workName: 'fishing pole',
     where: 'A woodwright makes them from firewood, leather strips and tundra cotton.',
     broken: 'A woodwright can make you another. The master pole does not take dragon bone.',
     use: 'Press E on a set of fishing supplies by the water to cast.'
@@ -25051,7 +25052,7 @@ function toolGate(actorId, key) {
     it is how the FIRST tool of a starting class is placed. offerTool, the free
     replacement, had no caller after this and came out in #1038.
   */
-  return 'You need ' + aWord(tool.name) + ' in your pack for that. ' + tool.where;
+  return 'You need ' + aWord(tool.workName || tool.name) + ' in your pack for that. ' + tool.where;
 }
 
 /** The form ids that count as this tool, in accept order. */
@@ -25211,14 +25212,15 @@ function wearTool(actorId, key) {
   const D = globalThis.__thornswoodDurability;
   if (to && D && D.renameWorn) { D.renameWorn(actorId, entry.baseId, was, to); }
 
+  const name = tool.workName || tool.name;
   if (left > 0) {
     if (left === TOOL_WARN_AT) {
-      return 'Your ' + tool.name + ' is worn thin. It has a little work left in it.';
+      return 'Your ' + name + ' is worn thin. It has a little work left in it.';
     }
     return null;
   }
-  log(actorId.toString(16), 'broke a', tool.name, 'after', limit, 'uses');
-  return 'Your ' + tool.name + ' breaks. ' + tool.broken;
+  log(actorId.toString(16), 'broke a', name, 'after', limit, 'uses');
+  return 'Your ' + name + ' breaks. ' + tool.broken;
 }
 
 /**
@@ -89973,9 +89975,9 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
   name the marker reference found (fork, #9059), and sends /mapfound with
   that marker's desc. The server takes it only
   when that desc is a map marker in its own load order (a REFR carrying
-  XMRK) and the character stands within FOUND_REACH of it now, so a line
-  typed by hand or a modified client can add only a marker its character is
-  at, never the whole map.
+  XMRK) and the character stands in the same world or cell within
+  FOUND_REACH of it now. A line typed by hand or a modified client can add
+  only a marker its character is at, never the whole map.
 
   AT ARRIVAL, SHOW_PROPERTY hands the owner's game every found desc under a
   new stamp, and its script puts each one back on the map with AddToMap,
@@ -90072,9 +90074,9 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
   }
 
   /*
-    Where the map marker with this id stands, [x, y, z], or null when the id
-    is not a map marker in this load order: a REFR with an XMRK field. Its
-    DATA field opens with the position, three floats.
+    Where the map marker with this id stands and which world or cell owns it.
+    A marker is a REFR with an XMRK field. Its DATA field opens with the
+    position, three floats. The engine gives its global parent id separately.
   */
   var markerMemo = {};
   function markerAt(id) {
@@ -90087,7 +90089,10 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
       var rec = found && found.record;
       if (rec && String(rec.type) === 'REFR' && fieldOf(rec, 'XMRK')) {
         var data = fieldOf(rec, 'DATA');
-        if (data && data.length >= 12) { at = [float32(data, 0), float32(data, 4), float32(data, 8)]; }
+        if (data && data.length >= 12) {
+          at = { pos: [float32(data, 0), float32(data, 4), float32(data, 8)],
+                 parentId: rec.parentCellOrWorldId };
+        }
       }
     } catch (e) { at = null; }
     markerMemo[id] = at;
@@ -90135,10 +90140,13 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
     if (!at) { return 'not a map marker'; }
     var desc = descOf(markerId);
     if (!desc) { return 'not a map marker'; }
-    var pos = null;
-    try { pos = mp.get(id, 'pos'); } catch (e) { pos = null; }
-    if (!Array.isArray(pos) || pos.length < 3) { return 'nowhere'; }
-    var dx = Number(pos[0]) - at[0], dy = Number(pos[1]) - at[1], dz = Number(pos[2]) - at[2];
+    var location = null;
+    try { location = mp.get(id, 'locationalData'); } catch (e) { location = null; }
+    var pos = location && location.pos;
+    var here = location && location.cellOrWorldDesc && idOfDesc(location.cellOrWorldDesc);
+    if (!here || !Array.isArray(pos) || pos.length < 3) { return 'nowhere'; }
+    if (!at.parentId || here !== at.parentId) { return 'wrong world or cell'; }
+    var dx = Number(pos[0]) - at.pos[0], dy = Number(pos[1]) - at.pos[1], dz = Number(pos[2]) - at.pos[2];
     if (!(dx * dx + dy * dy + dz * dz <= FOUND_REACH * FOUND_REACH)) {
       mlog(hex(id), 'said they found', desc, 'from too far away; not kept');
       return 'too far';
@@ -141915,12 +141923,17 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       if (s.do === 'go' && (typeof s.cell !== 'string' || !s.cell || !point(s.pos))) { return n + 'choose the place from the list.'; }
       if (s.do === 'wait' && !whole(s.minutes, 1, 10080)) { return n + 'wait from 1 minute to 7 days.'; }
     }
-    if (!whole(q.gold, 0, 1000000)) { return 'Pay from 0 to 1,000,000 gold.'; }
+    var why = wrongReward(q);
+    if (why) { return why; }
+    if (!whole(q.hours, 0, 8760)) { return 'Again after 0 to 8,760 hours.'; }
+    return '';
+  }
+  function wrongReward(q) {
+    if (!plain(q) || !whole(q.gold, 0, 1000000)) { return 'Pay from 0 to 1,000,000 gold.'; }
     if (!Array.isArray(q.items) || q.items.length > REWARDS || !q.items.every(function (r) {
       return plain(r) && desc(r.item) && words(r.name, 80) && whole(r.count, 1, 1000); })) {
       return 'Choose up to ' + REWARDS + ' reward items from the list, 1 to 1,000 of each.';
     }
-    if (!whole(q.hours, 0, 8760)) { return 'Again after 0 to 8,760 hours.'; }
     return '';
   }
   function rewardKey(q) { return JSON.stringify([q.gold, q.items.map(function (r) { return [r.item, r.count]; })]); }
@@ -141931,7 +141944,8 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       rev    goes up by one with every save
       on     false: nobody new is offered it
       yes    the reward the Council said yes to (rewardKey), or ''
-      liveRev  the save whose reward everybody who holds it is paid
+      liveRev and liveReward  the last approved reward for existing takers
+      pendingLive  the current reward is for everyone once the Council approves it
   */
   function createBook(deps) {
     var store = { v: 1, next: 1, quests: {} }, broken = '';
@@ -141942,7 +141956,15 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         if (!plain(saved) || saved.v !== 1 || !whole(saved.next, 1, 1e9) || !plain(saved.quests)) { throw Error('it is not a quest book'); }
         Object.keys(saved.quests).forEach(function (id) {
           var q = saved.quests[id], why = /^w-[1-9][0-9]{0,8}$/.test(id) ? wrongShape(q) : 'its number';
-          if (why || q.id !== id || !whole(q.rev, 1, 1e9) || !whole(q.liveRev, 0, 1e9)) { throw Error(id + ': ' + why); }
+          if (why || q.id !== id || !whole(q.rev, 1, 1e9) || !whole(q.liveRev, 0, q.rev) ||
+              (q.liveReward !== undefined && (!q.liveRev || wrongReward(q.liveReward))) ||
+              (q.pendingLive !== undefined && typeof q.pendingLive !== 'boolean')) { throw Error(id + ': ' + why); }
+          // Old books kept only a revision. The current reward is provably
+          // that revision's reward only if there have been no later saves.
+          if (q.liveReward === undefined && q.liveRev && q.liveRev === q.rev) {
+            if (waits(q)) { q.pendingLive = true; q.liveRev = 0; }
+            else { keepLiveReward(q, q.rev); }
+          }
         });
         store = saved;
       }
@@ -141963,6 +141985,11 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       return q.items.reduce(function (sum, r) { return sum + deps.value(r.item) * r.count; }, q.gold);
     }
     function waits(q) { return worth(q) > COUNCIL_OVER && q.yes !== rewardKey(q); }
+    function keepLiveReward(q, rev) {
+      q.liveRev = rev;
+      q.liveReward = copy({ gold: q.gold, items: q.items });
+      delete q.pendingLive;
+    }
     function live(q) { return !broken && q.on !== false && !waits(q); }
     /* Saves a quest: a new one when it has no id. rev is the save it was opened at. */
     function save(draft, council, everyoneLive) {
@@ -141979,8 +142006,13 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       q.id = was ? was.id : 'w-' + next.next++;
       q.rev = was ? was.rev + 1 : 1;
       q.yes = council ? rewardKey(q) : was ? was.yes : '';
-      q.liveRev = was ? was.liveRev : 0;
-      if (was && everyoneLive && kindOf(q) === 'kill' && rewardKey(was) !== rewardKey(q)) { q.liveRev = q.rev; }
+      q.liveRev = was && was.liveReward ? was.liveRev : 0;
+      if (q.liveRev) { q.liveReward = was.liveReward; }
+      var changedReward = was && rewardKey(was) !== rewardKey(q);
+      if (was && kindOf(q) === 'kill' && (changedReward ? everyoneLive : was.pendingLive)) {
+        if (waits(q)) { q.pendingLive = true; }
+        else { keepLiveReward(q, q.rev); }
+      }
       next.quests[q.id] = q;
       why = write(next);
       return why ? { ok: false, why: why } : { ok: true, quest: q, was: was, waits: waits(q) };
@@ -141999,7 +142031,10 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       error: function () { return broken; },
       save: save, worth: worth, waits: waits, live: live,
       turn: function (id, rev, on) { return change(id, rev, function (q) { q.on = on; }); },
-      yes: function (id, rev) { return change(id, rev, function (q) { q.yes = rewardKey(q); }); },
+      yes: function (id, rev) { return change(id, rev, function (q) {
+        q.yes = rewardKey(q);
+        if (q.pendingLive) { keepLiveReward(q, q.rev + 1); }
+      }); },
       remove: function (id, rev) { return change(id, rev, function (q, next) { delete next.quests[id]; return false; }); }
     };
   }
@@ -142066,7 +142101,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     }
     function reward(id, open) {
       var now = book.get(id);
-      return now && now.liveRev > open.q.rev && !book.waits(now) ? now : open.q;
+      return now && now.liveReward && now.liveRev > open.q.rev ? now.liveReward : open.q;
     }
     function rewardWords(q) {
       var out = q.gold ? [q.gold + ' gold'] : [];
@@ -142876,7 +142911,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       var full = JSON.parse(JSON.stringify(own));
       full.own = true; full.gateKey = keyOf(own.gate); full.rank = own.gate.rank || ''; full.waits = w.book.waits(own);
       full.holders = w.holdersOf(id);
-      delete full.yes; delete full.liveRev;
+      delete full.yes; delete full.liveRev; delete full.liveReward; delete full.pendingLive;
       return full;
     }
     var q = jobs(), row = (q ? q.catalogue() : []).filter(function (r) { return r.id === id; })[0], delivery = row ? null : DELIVERIES.filter(function (r) { return r.id === id; })[0];
