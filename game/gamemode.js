@@ -898,6 +898,28 @@ const STAFF_DATA = {
     "ThornswoodFalkreathArmedFights": {"name": "Falkreath Mill Hand", "face": "48118:Skyrim.esm", "fighter": "companion", "outfit": "1e608:Skyrim.esm", "carries": [["13790:Skyrim.esm", 1]]}
   }
 },
+"dungeon-plans.json":{
+ "_about": [
+  "The old plans (Patrick, 27 December 2026, A on q-dun-crafter-plans): a plan lies in the end chest of a hard dungeon, and a crafter of the right trade uses it up to make its piece once. Nobody makes one of these pieces without its plan.",
+  "chances: how often an end chest of that tier holds a plan. pieces: what the plans make. themes: the kinds of place a plan lies in (game/gamemode/dungeon-loot.ts, THEMES); a piece without any lies in every kind. A plan of the place's own kind comes twice as often as one of every kind.",
+  "like and likeEdid: the game's own piece it is copied from, its look with it. power is the damage of a weapon or the armor of a piece of armor, and warm true makes clothes as warm as fur. The plan is one of its recipe's inputs, so inputs lists the rest. Who makes it, and the rank, is read off the recipe like any other's (scripts/dev/Build-RecipeTable.ps1).",
+  "plan, piece and recipe are their editor ids' own numbers: python3 scripts/mods/content_ids.py ThornswoodPlanNordHeroSword prints one. scripts/mods/content_records/dungeon_plans.py writes the records and stops on a wrong one."
+ ],
+ "chances": {"4": 0.2, "5": 1},
+ "pieces": [
+  {"key": "NordHeroSword", "name": "Nord Hero Sword", "like": "68c7b:Skyrim.esm", "likeEdid": "NordHeroSword", "power": 13, "weight": 9, "value": 720, "bench": "forge", "inputs": [["2c66f:Skyrim.esm", 1], ["5ad9d:Skyrim.esm", 1], ["800e4:Skyrim.esm", 1]], "themes": ["barrow"], "plan": "d2103f:Thornswood-Content.esp", "piece": "d2edc1:Thornswood-Content.esp", "recipe": "76780a:Thornswood-Content.esp"},
+  {"key": "NordHeroWarAxe", "name": "Nord Hero War Axe", "like": "68c63:Skyrim.esm", "likeEdid": "NordHeroWarAxe", "power": 15, "weight": 11, "value": 865, "bench": "forge", "inputs": [["2c672:Skyrim.esm", 1], ["5ad9d:Skyrim.esm", 1], ["800e4:Skyrim.esm", 2]], "themes": ["barrow"], "plan": "81991f:Thornswood-Content.esp", "piece": "886a11:Thornswood-Content.esp", "recipe": "bc95af:Thornswood-Content.esp"},
+  {"key": "NordHeroGreatsword", "name": "Nord Hero Greatsword", "like": "a3115:Skyrim.esm", "likeEdid": "NordHeroGreatsword", "power": 22, "weight": 16, "value": 1440, "bench": "forge", "inputs": [["236a5:Skyrim.esm", 1], ["5ad9d:Skyrim.esm", 3], ["800e4:Skyrim.esm", 3]], "themes": ["barrow"], "plan": "83a003:Thornswood-Content.esp", "piece": "ba0b76:Thornswood-Content.esp", "recipe": "b728e2:Thornswood-Content.esp"},
+  {"key": "NordHeroBattleaxe", "name": "Nord Hero Battleaxe", "like": "68c79:Skyrim.esm", "likeEdid": "NordHeroBattleAxe", "power": 23, "weight": 20, "value": 1585, "bench": "forge", "inputs": [["1cb64:Skyrim.esm", 1], ["5ad9d:Skyrim.esm", 3], ["800e4:Skyrim.esm", 2]], "themes": ["barrow"], "plan": "b9c099:Thornswood-Content.esp", "piece": "908e00:Thornswood-Content.esp", "recipe": "ad7ee1:Thornswood-Content.esp"},
+  {"key": "NordHeroBow", "name": "Nord Hero Bow", "like": "68c57:Skyrim.esm", "likeEdid": "NordHeroBow", "power": 17, "weight": 7, "value": 1440, "bench": "woodworking", "inputs": [["302ca:Skyrim.esm", 1], ["5ad9d:Skyrim.esm", 2], ["800e4:Skyrim.esm", 1]], "themes": ["barrow"], "plan": "7dacd1:Thornswood-Content.esp", "piece": "b23913:Thornswood-Content.esp", "recipe": "905522:Thornswood-Content.esp"},
+  {"key": "EnhancedDwarvenCrossbow", "name": "Enhanced Dwarven Crossbow", "like": "f19f:Dawnguard.esm", "likeEdid": "DLC1DwarvenCrossBowEnhanced", "power": 22, "weight": 15, "value": 550, "bench": "woodworking", "inputs": [["b647:Dawnguard.esm", 1], ["5ada0:Skyrim.esm", 2]], "themes": ["dwemer"], "plan": "b9da62:Thornswood-Content.esp", "piece": "bdb0ad:Thornswood-Content.esp", "recipe": "b123be:Thornswood-Content.esp"},
+  {"key": "GildedElvenArmor", "name": "Gilded Elven Armor", "like": "1392a:Skyrim.esm", "likeEdid": "ArmorElvenGildedCuirass", "power": 38, "weight": 4, "value": 900, "bench": "forge", "inputs": [["5ad9f:Skyrim.esm", 4], ["5ada0:Skyrim.esm", 1], ["5ad9e:Skyrim.esm", 1], ["800e4:Skyrim.esm", 3]], "plan": "8492a9:Thornswood-Content.esp", "piece": "718e7a:Thornswood-Content.esp", "recipe": "7da4a0:Thornswood-Content.esp"},
+  {"key": "ImprovedBonemoldArmor", "name": "Improved Bonemold Armor", "like": "3ab26:Dragonborn.esm", "likeEdid": "DLC2ArmorBonemoldImprovedCuirass", "power": 43, "weight": 28, "value": 1500, "bench": "forge", "inputs": [["34cdd:Skyrim.esm", 10], ["1cd7c:Dragonborn.esm", 2], ["5ad9d:Skyrim.esm", 3]], "plan": "731158:Thornswood-Content.esp", "piece": "69514f:Thornswood-Content.esp", "recipe": "a018f1:Thornswood-Content.esp"},
+  {"key": "ShellbugHelmet", "name": "Shellbug Helmet", "like": "12e8a:Dawnguard.esm", "likeEdid": "DLC1ArmorShellbugHelmet", "power": 21, "weight": 6, "value": 750, "bench": "forge", "inputs": [["195aa:Dawnguard.esm", 2], ["5ad9d:Skyrim.esm", 1], ["800e4:Skyrim.esm", 1]], "plan": "736fa0:Thornswood-Content.esp", "piece": "b5da88:Thornswood-Content.esp", "recipe": "72b416:Thornswood-Content.esp"},
+  {"key": "RadiantClothes", "name": "Radiant Raiment Clothes", "like": "e9eb5:Skyrim.esm", "likeEdid": "ClothesRadiantRaimentFineClothes01", "power": 0, "weight": 1, "value": 200, "warm": true, "bench": "loom", "inputs": [["6ce001:Update.esm", 5], ["5ad9e:Skyrim.esm", 1], ["3ad54:Skyrim.esm", 1]], "plan": "643bd0:Thornswood-Content.esp", "piece": "d1cc17:Thornswood-Content.esp", "recipe": "6033e1:Thornswood-Content.esp"},
+  {"key": "SolstheimClothes", "name": "Solstheim Fine Clothes", "like": "376df:Dragonborn.esm", "likeEdid": "DLC2ClothesFineClothes02", "power": 0, "weight": 1, "value": 200, "warm": true, "bench": "loom", "inputs": [["6ce001:Update.esm", 5], ["5ad9e:Skyrim.esm", 1], ["3ad6e:Skyrim.esm", 1]], "plan": "d92dc5:Thornswood-Content.esp", "piece": "c04dc6:Thornswood-Content.esp", "recipe": "b1d0f2:Thornswood-Content.esp"}
+ ]
+},
 "dungeon-quests.json":{
  "about": "Skyrim's dungeon quests and every room whose things ask them (#10116): scripts/dev/Measure-DungeonQuests.py --data <Data> --out game/data/dungeon-quests.json",
  "quests": [
@@ -67833,6 +67855,32 @@ module.exports = {
     return true;
   }
 
+  /*
+    THE OLD PLANS. Patrick, 27 Dec 2026, A on his report page: one tier 4 end
+    chest in five and every tier 5 one holds a plan for a piece nobody can make
+    without it, so a group wants a crafter along, or somebody to sell it to.
+    game/data/dungeon-plans.json holds the pieces and the chances. The plan is
+    an input of its piece's recipe (scripts/mods/content_records/
+    dungeon_plans.py), so the craft that makes the piece uses it up, and the
+    bench asks for the trade and the rank as it does for every recipe. A plan
+    of the place's own kind comes twice as often as one of every kind.
+  */
+  var PLAN_DOC = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-plans.json']
+    ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-plans.json']))
+    : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-plans.json'), 'utf8').replace(/^\uFEFF/, ''));
+  function plansFor(theme) {
+    return PLAN_DOC.pieces.filter(function (p) { return inTheme(p, theme); }).map(function (p) {
+      return { desc: p.plan, name: 'old plan for ' + (/ (Armor|Clothes)$/.test(p.name) ? p.name : article(p.name)), weight: p.themes ? 2 : 1 };
+    });
+  }
+  function addPlan(items, tier, rng, theme) {
+    if (!(rng() < (PLAN_DOC.chances[tier] || 0))) return false;
+    var plan = pickWeighted(plansFor(theme), rng);
+    if (!plan) return false;
+    items.push({ desc: plan.desc, name: plan.name, plural: plan.name.replace('plan', 'plans'), count: 1, exclusive: false });
+    return true;
+  }
+
   function addExclusive(items, tier, rng) {
     var excl = pickWeighted(exclusiveFor(tier), rng);
     if (!excl) return false;
@@ -67994,13 +68042,15 @@ module.exports = {
       items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
     }
     // The end chest alone rolls for a tome and a burial piece (#8613), and
-    // holds one of them for certain (#510). An urn and an ordinary chest hold
+    // holds one of them for certain (#510), and at tiers 4 and 5 an old plan
+    // (addPlan). An urn and an ordinary chest hold
     // only what their pile above gives.
     if (kind === 'end' && !(own && own.gear)) {
       var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
       var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
       if (tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
       if (!tome && !burial) addExclusive(items, tier, rng);
+      addPlan(items, tier, rng, theme);
     }
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
@@ -69748,6 +69798,8 @@ module.exports = {
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
+    PLANS: PLAN_DOC,
+    plansFor: plansFor,
     TOP_TIER: TOP_TIER
   };
 })();

@@ -1250,6 +1250,32 @@
     return true;
   }
 
+  /*
+    THE OLD PLANS. Patrick, 27 Dec 2026, A on his report page: one tier 4 end
+    chest in five and every tier 5 one holds a plan for a piece nobody can make
+    without it, so a group wants a crafter along, or somebody to sell it to.
+    game/data/dungeon-plans.json holds the pieces and the chances. The plan is
+    an input of its piece's recipe (scripts/mods/content_records/
+    dungeon_plans.py), so the craft that makes the piece uses it up, and the
+    bench asks for the trade and the rank as it does for every recipe. A plan
+    of the place's own kind comes twice as often as one of every kind.
+  */
+  var PLAN_DOC = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-plans.json']
+    ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-plans.json']))
+    : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-plans.json'), 'utf8').replace(/^\uFEFF/, ''));
+  function plansFor(theme) {
+    return PLAN_DOC.pieces.filter(function (p) { return inTheme(p, theme); }).map(function (p) {
+      return { desc: p.plan, name: 'old plan for ' + (/ (Armor|Clothes)$/.test(p.name) ? p.name : article(p.name)), weight: p.themes ? 2 : 1 };
+    });
+  }
+  function addPlan(items, tier, rng, theme) {
+    if (!(rng() < (PLAN_DOC.chances[tier] || 0))) return false;
+    var plan = pickWeighted(plansFor(theme), rng);
+    if (!plan) return false;
+    items.push({ desc: plan.desc, name: plan.name, plural: plan.name.replace('plan', 'plans'), count: 1, exclusive: false });
+    return true;
+  }
+
   function addExclusive(items, tier, rng) {
     var excl = pickWeighted(exclusiveFor(tier), rng);
     if (!excl) return false;
@@ -1411,13 +1437,15 @@
       items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
     }
     // The end chest alone rolls for a tome and a burial piece (#8613), and
-    // holds one of them for certain (#510). An urn and an ordinary chest hold
+    // holds one of them for certain (#510), and at tiers 4 and 5 an old plan
+    // (addPlan). An urn and an ordinary chest hold
     // only what their pile above gives.
     if (kind === 'end' && !(own && own.gear)) {
       var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
       var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
       if (tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
       if (!tome && !burial) addExclusive(items, tier, rng);
+      addPlan(items, tier, rng, theme);
     }
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
@@ -3165,6 +3193,8 @@
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
+    PLANS: PLAN_DOC,
+    plansFor: plansFor,
     TOP_TIER: TOP_TIER
   };
 })();

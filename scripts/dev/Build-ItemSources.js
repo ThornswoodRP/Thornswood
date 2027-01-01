@@ -101,6 +101,7 @@ const INPUTS = [
   'game/data/merchant-scarce-fishing.json',
   'game/data/merchant-scarce-geodes.json',
   'game/data/merchant-scarce-harvest.json',
+  'game/data/dungeon-plans.json',
   'game/data/merchant-orchard.json',
   'game/data/merchant-role-tables.json',
   'game/gamemode-tables/ITEM_NAMES.json',
@@ -200,6 +201,7 @@ function main() {
   const chargen = json('game/data/chargen.json');
   const questContent = json('game/data/quest-content.json');
   const retrievals = json('game/data/merchant-retrievals.json');
+  const dungeonPlans = json('game/data/dungeon-plans.json');
   const { longfinSources } = require(path.join(ROOT, 'scripts', 'dev', 'MerchantScarceLongfinSources.js'));
 
   const items = {};
@@ -502,6 +504,11 @@ function main() {
   dungeonUniques.forEach(function (x) {
     low(x.desc, x.name);
     add(x.desc, { kind: 'found', table: 'dungeon one of a kind', tier: x.tier });
+  });
+  // An old plan: a tier 4 or 5 end chest's, for a piece nobody makes without it.
+  dungeonPlans.pieces.forEach(function (x) {
+    note(x.plan, 'Old Plan: ' + x.name, 'MISC');
+    add(x.plan, { kind: 'found', table: 'game/data/dungeon-plans.json', tier: Math.min.apply(null, Object.keys(dungeonPlans.chances).map(Number)) });
   });
 
   // A new character: the first clothes (chargen.json), a starting class's tool

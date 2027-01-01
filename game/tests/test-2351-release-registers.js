@@ -527,7 +527,8 @@ function start(dir, opt) {
     // What the built gamemode carries for the dungeon block (Build-StaffData.js, #8101).
     STAFF_DATA: { 'dungeon-tiers.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-tiers.json'), 'utf8')),
       'dungeon-people.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-people.json'),'utf8')),
-      'world-events.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world-events.json'),'utf8')) }
+      'world-events.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/world-events.json'),'utf8')),
+      'dungeon-plans.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-plans.json'), 'utf8')) }
   });
   if (opt.before) { opt.before(box); }
   box.globalThis = box;
