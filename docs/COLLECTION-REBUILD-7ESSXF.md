@@ -100,7 +100,7 @@ answers it by construction rather than by a hand-kept list:
   UI Platform, other people's frameworks and tools, and Bethesda's own files as
   never-shipped. The SKSE note there already reads "it is in the collection now,
   so shipping it again would be redistributing somebody's mod and doing it twice."
-- `scripts/release/optional-packs.txt` is empty, so no optional patch pack ships.
+- Thornswood no longer publishes optional patch packs (#7877).
 - The only plugin checked into the repo is Thornswood's own
   `game/content/Thornswood-Content.esp`. There are no hand-made hotfix copies of
   collection plugins in the tree to remove.

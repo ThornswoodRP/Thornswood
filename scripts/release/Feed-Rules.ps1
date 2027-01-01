@@ -112,8 +112,7 @@ function Test-HostFeedAssetUrl([string]$url) {
 }
 
 # Build a host asset url from a sha256. Dev channel uses /feed-dev/, live uses
-# /feed/. Publish-Update.ps1 and Publish-Pack.ps1 name every asset they send
-# to the site by it.
+# /feed/. Publish-Update.ps1 and Rollback-Feed.ps1 use this address.
 function Get-HostFeedAssetUrl([string]$sha256, [switch]$Dev) {
     $sha = ([string]$sha256).Trim().ToLowerInvariant()
     if ($sha -notmatch '^[a-f0-9]{64}$') { return '' }

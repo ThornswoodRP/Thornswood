@@ -16,7 +16,7 @@
   Write-FeedVersionFile in scripts\release\Feed-Json.ps1, which Feed-Store.ps1
   dot-sources. This proves:
     - no script under scripts\ writes a version.json any other way, and each
-      of the ten known writers calls Write-FeedVersionFile
+      known writer calls Write-FeedVersionFile
     - what it writes is one line of JSON with no byte order mark and no
       indentation, that reads back to the same feed, and keeps a release note
       with a line break, quotes, a backslash and letters outside ASCII
@@ -93,7 +93,7 @@ foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $Repo 'scripts') -Recurse
 Yes ('no script writes a version.json any other way' + $(if ($bad.Count) { ': ' + ($bad -join ', ') } else { '' })) ($bad.Count -eq 0)
 $known = @(
     'scripts\release\Publish-Update.ps1', 'scripts\release\Rollback-Feed.ps1', 'scripts\release\Scrub-Feed.ps1',
-    'scripts\release\Repair-Manifest.ps1', 'scripts\release\Publish-Server.ps1', 'scripts\release\Publish-Pack.ps1',
+    'scripts\release\Repair-Manifest.ps1', 'scripts\release\Publish-Server.ps1',
     'scripts\release\Dev-News.ps1', 'scripts\ops\Set-Server.ps1', 'scripts\ops\Set-Collection.ps1')
 $notThrough = @($known | Where-Object { -not $writers.ContainsKey($_) })
 Yes ('each of the {0} known writers calls it' -f $known.Count + $(if ($notThrough.Count) { ', not: ' + ($notThrough -join ', ') } else { '' })) ($notThrough.Count -eq 0)
@@ -178,6 +178,16 @@ try {
     Yes '  and keeps the note exactly' ($back.baseline.notes -ceq $Note)
     $indented = [Text.Encoding]::UTF8.GetByteCount(($doc | ConvertTo-Json -Depth 8))
     Yes ('smaller than the indented file ({0:n0} bytes, was {1:n0})' -f $bytes.Length, $indented) ($bytes.Length -lt $indented)
+    # #7877: editing an older feed must preserve the files its signed record names.
+    $old = [pscustomobject]@{ optional = @([pscustomobject]@{
+        id = 'textures'; url = 'https://thornswood.net/feed/assets/' + ('a' * 64); sha256 = 'a' * 64
+    }) }
+    Write-FeedVersionFile $vf $old
+    $again = Get-Content -LiteralPath $vf -Raw | ConvertFrom-Json
+    Yes 'an old optional pack survives a feed rewrite as a one-item list' (
+        $again.optional -is [array] -and $again.optional.Count -eq 1 -and
+        $again.optional[0].id -ceq 'textures' -and $again.optional[0].url -ceq $old.optional[0].url -and
+        $again.optional[0].sha256 -ceq $old.optional[0].sha256)
     $nested = [pscustomobject]@{ a = [pscustomobject]@{ b = [pscustomobject]@{ c = [pscustomobject]@{ d = @(@{ e = 'deep' }) } } } }
     Write-FeedVersionFile (Join-Path $T 'deep.json') $nested
     Yes 'a list five levels down is written whole, not cut to its type name' ([IO.File]::ReadAllText((Join-Path $T 'deep.json')) -match '"e":"deep"')

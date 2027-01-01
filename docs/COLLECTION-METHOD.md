@@ -81,7 +81,7 @@ now. [One Skyrim of its own](guide/the-system.md#one-skyrim-of-its-own) is what 
 ## What does not change
 
 The server, the gamemode, the door, the website, Discord sign in, the voice
-server, the update mechanism, the optional pack system, and the whole roles
+server, the update mechanism, and the whole roles
 whitelist. None of them care where the game folder is.
 
 `Thornswood-Content.esp` still ships from us, because it is our own file.

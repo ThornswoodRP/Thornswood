@@ -254,7 +254,7 @@ process write to both folders (#923), so only a publisher over ssh writes them.
   ask again before editing the feed (a feed edited meanwhile is received again
   and the release goes on top; a baseline moved meanwhile stops the release
   with nothing written), send `version.json`, then the baseline. Repair-Manifest,
-  Set-Server, Set-Collection, Publish-Server's news entry and Publish-Pack
+  Set-Server, Set-Collection and Publish-Server's news entry
   receive, edit and send the feed the same way. Remirror-Site-Feed sends
   `version.json` through it too. Main and Dev publish to their own stores.
   A Main Ship never replaces the Dev feed or baseline.
@@ -390,7 +390,7 @@ that machine reaches every new install from the next setup package.
 | `maintenance` | string (read as on only for `true`, `1`, `yes`, `on`) | By hand | Nothing since #5608 | Changes nothing: setting it holds no launcher's Play. Absent in the current feeds. |
 | `minLauncher` | string, dotted numbers | `Publish-Update.ps1` on every publish, as the feed's `launcherVersion` (#937) | The site's `/api/play/pass` for a launcher from before Velopack (`site/lib/passes.js` `feedLaunchers`), and whether the feed is in two (`site/lib/feed.js` `FEED_SPLIT_LAUNCHER`); the news scripts' cutoff (`Rollback-Feed.ps1`, `Publish-Server.ps1`, `Dev-News.ps1`). No launcher since #5608 | The site refuses a join pass to such a launcher below it, so the game server ends its session, and to one above `launcherVersion`, a number never published. A value that is not digits and dots is read as `launcherVersion`. Updating needs no pass. |
 | `packs` | array | `Publish-Update.ps1:Set-Prop $doc 'packs' $packs` appended until #1050; `Repair-Manifest.ps1` removes. Since #1050 `[]` on a channel whose minLauncher syncs to the record (the packs gone block, `Test-FeedPacksGone`) | `Remirror-Site-Feed.ps1`, which sends any pack file the site lacks. A new install's `applied.txt` until #7234. No launcher since #5608 | See "When the packs can go". |
-| `optional` | array | `Publish-Pack.ps1:$optional` | `Feed-Rules.ps1` and `Remirror-Site-Feed.ps1`, which hold its files to the site. No launcher since #5608: the Add-ons list that showed them is gone | Absent in both feeds today; `scripts/release/optional-packs.txt` lists none. |
+| `optional` | array | Older feeds only (#7877) | `Feed-Rules.ps1` and `Remirror-Site-Feed.ps1` still check the files an old feed names. | The launcher stopped offering add-ons in #5608. |
 | `clientRuntime` | object | `Publish-Update.ps1:Set-Prop $doc 'clientRuntime'`, only when the fork commit or its source notice changed (`Publish-Update.ps1:PUBLISHED ONLY WHEN IT CHANGES`) | `Remirror-Site-Feed.ps1`. The Credits page checks the client record against the engine pin at each installer's commit (`feed.js:clientCommit`). The current launcher ignores this field. `ClientRuntime.cs:Heal` takes the six client files from the installed package (`SyncPackage.cs:InstalledGame`) | Null or no `url`: nothing in a launcher changes. Same host and sha256 checks as a pack on every send (`Feed-Rules.ps1`). |
 | `baseline` | object `{ id, sha256, url, entries, notes? }` | `Publish-Update.ps1` on every release that sends to the site (the release manifest block, #441); taken out by a `-NoUpload` run. `notes`, the release note's title (its first line), since #1050; launchers from #1050 until #5608 showed it on the update card. The whole note is the newest entry of the news file | No launcher since #5608: an install takes its game files out of its Velopack package (`SyncPackage.cs`). `Build-SetupFiles.ps1`, which holds the dev feed's to the record the game files were built over and takes the reference load order from it, and the next `Publish-Update.ps1`, through `Resolve-ReleaseBaseline` (`Release-Baseline.ps1`) | The release record: what that release left installed, every file of ours as `<bytes>:<sha256>`, at `/feed[-dev]/assets/<sha256>`, the same bytes as the store's `published.json`. The next release is diffed against it; a missing or stale store copy is replaced by it, checked by sha256. |
 | `releases` | array, newest first, at most 30, of `{ id, sha256, url, entries, lastPack, to? }` | Gone from the feed since #1050: the list is `releases.json` in the channel's store beside the feed (see "The feed store on the VPS"), written by `Publish-Update.ps1` on every release that names a `baseline` (the release list block, #442) and by `Rollback-Feed.ps1`, with `to` naming the release a rollback went back to. A feed that still carries the field (written before #1050, or by a Ship from a branch without it) is read too, merged by id, and the next write takes it out | No launcher. `Rollback-Feed.ps1`, `Scrub-Feed.ps1`, Ship's release tag check (`Get-StoreReleases`, `Release-Baseline.ps1`; `Read-ReleaseListFile`, `Release-Name.ps1`) | The record each release published, the same shape as `baseline`, plus `lastPack`, the last pack on the feed once that release was out, whose plugin list is the one it shipped ('' once the packs are gone: the record's own `:golden:` entries hold it). What a channel can be put back to; a release older than the newest thirty cannot be. The first release after #442 started the list with the `baseline` the feed already named. |
@@ -412,7 +412,7 @@ scripts still write and check these fields.
 | `url` | string | A thornswood.net host asset under `/feed/assets/<sha256>` or `/feed-dev/assets/<sha256>`, **or**, on a feed that still names `updateRepo`, a GitHub release asset in it (`Feed-Rules.ps1`). Since #897 a new pack is written as the site address. A GitHub one (a pack published before 28 Sep) is the browser download address, `https://github.com/<owner>/<name>/releases/download/<tag>/<file>`, since #445, or the older `api.github.com` asset id address; both stop answering when Thornswood-Releases is deleted (#907). Empty: the launcher skips it and writes it off as applied. A url that answers 404 fails the whole update and Play stays off. |
 | `sha256` | string, 64 hex | Mandatory; launchers before #5608 checked it after download (`Updater.cs` `Download`). Today's launcher downloads no pack; see Checks on every download. |
 | `notes` | string | The whole Ship note, first line first. No launcher shows it since #5608. |
-| `name`, `bytes` | string, number | Optional packs only. Publish-Pack also writes `notes` as a file count. No launcher shows them since #5608. |
+| `name`, `bytes` | string, number | Older optional packs used these fields for the display name and size, and `notes` for the file count. |
 
 There is no `size` or `files` field on a pack. The files a pack wrote are
 recorded on each machine in `Profile\Packs\<id>.files`, not in the feed
@@ -760,17 +760,14 @@ reads a feed that is not split the same as before, so the site can go first.
   `records\signing\README.md`), or that the launcher's own `Signature.cs`
   check refuses (#912). The setup program is Velopack's since #4824, signed
   by `merge-release.yml` with the launcher's package inside it.
-- **Optional packs go to the site too.** `Publish-Pack.ps1` sends each zip to
-  `/feed/assets/<sha256>` with `Remirror-Site-Feed.ps1 -Send` before
-  `version.json` is touched, names it there, and sends the feed to the VPS
-  store with `Remirror-Site-Feed.ps1`. The GitHub release path went with
-  Thornswood-Releases (#907). It publishes nothing today
-  (`optional-packs.txt` lists none).
+- **Older optional packs.** The pack list was empty when the publisher
+  was retired (#7877). Keep any `optional` entries when editing an old feed.
+  Its signed release record can still name those files.
 
 ## Main and dev
 
-- **main** is written by a main Ship from Patrick's machine. It is also what `Set-Server.ps1`, `Set-Collection.ps1` and
-  `Publish-Pack.ps1` edit.
+- **main** is written by a main Ship from Patrick's machine.
+  `Set-Server.ps1` and `Set-Collection.ps1` also edit it.
 - **dev** is written by `Ship.ps1 -Channel dev` from any branch on any
   developer's machine; the last dev Ship wins. No Ship of either channel
   carries a launcher since #4825: the launcher's number is its Velopack
@@ -878,9 +875,6 @@ Now it is one command, and it goes the same way as every other update:
   pack and its record are on the site before `version.json` names them. The
   feed and the baseline go back through `Feed-Store.ps1` in one send, which
   replaces nothing if another Ship or feed edit went out meanwhile.
-
-Optional packs are the one thing a person can remove themselves
-(`Updater.cs` `RemovePack`, before #5608).
 
 ## What looks wrong in the feeds today
 
