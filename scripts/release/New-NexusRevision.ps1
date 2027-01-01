@@ -414,6 +414,10 @@
 
 .PARAMETER NoPause
   Does not wait for Enter at the end or on a stop.
+
+.PARAMETER VerifiedLayout
+  With -Publish, require the draft and its download to match the layout.json
+  verified by Publish-CollectionRecord.ps1. Check the published ID as well.
 #>
 [CmdletBinding()]
 param(
@@ -447,7 +451,8 @@ param(
   [string]$PluginRecord,
   [int]$WaitSeconds = 600,
   [switch]$WhatIf,
-  [switch]$NoPause
+  [switch]$NoPause,
+  [string]$VerifiedLayout
 )
 
 $ErrorActionPreference = 'Stop'
@@ -659,6 +664,21 @@ foreach ($d in @($DropPlugin | Where-Object { $_ })) {
 }
 if ($CategoryFrom -and -not $Publish) { Die '-CategoryFrom goes with -Publish: it gives a collection with no category one before its draft is published.' }
 if ($CategoryFrom -and $CategoryFrom -notmatch '^[a-z0-9]+$') { Die ('-CategoryFrom ' + $CategoryFrom + ' is not a collection slug.') }
+$checkedDraft = $null
+if ($PSBoundParameters.ContainsKey('VerifiedLayout')) {
+  if (-not $Publish -or -not $VerifiedLayout) { Die '-VerifiedLayout needs a layout.json and -Publish.' }
+  $checkedDraft = Step {
+    $path = (Resolve-Path -LiteralPath $VerifiedLayout).ProviderPath
+    (ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($path)) 'the verified layout').collection
+  }
+  # A Dev draft can be recorded under Main's slug and revision number.
+  if ($checkedDraft.sourceSlug -cne $Slug -or $checkedDraft.sourceRevision -ne $Publish -or
+      $checkedDraft.domain -cne $Game -or $checkedDraft.status -ne 'draft' -or
+      -not $checkedDraft.revisionId -or [long]$checkedDraft.archiveSize -le 0 -or
+      $checkedDraft.archiveMd5 -notmatch '^[0-9a-f]{32}$' -or $checkedDraft.jsonSha256 -notmatch '^[0-9a-f]{64}$') {
+    Die 'The verified layout must identify this draft and both its archive and collection.json.'
+  }
+}
 [void](Step { Read-NexusKey })
 Say ('  key from ' + $script:NexusKeyFrom) 'DarkGray'
 
@@ -682,6 +702,10 @@ if ($Publish) {
   Say ('  revision ' + $Publish + ' is ' + $status + ' (id ' + $revId + ')')
   if ($status -ne 'draft') { Die ('Revision ' + $Publish + ' is ' + $status + ', not a draft, so there is nothing to publish.') }
   if ($Publish -le $latest) { Die ('Revision ' + $Publish + ' is not after the published revision ' + $latest + '.') }
+  if ($checkedDraft -and ($checkedDraft.revisionId -cne $revId -or [int]$draft -ne $Publish -or
+      [int](Get-NexusField $rev 'revisionNumber') -ne $Publish)) {
+    Die 'The current Nexus draft differs from the draft the layout verified.'
+  }
   # Nexus publishes no revision of a collection without a category (#7193).
   $giveCat = 0; $giveCatName = ''
   if (-not (Get-NexusField $col 'category')) {
@@ -708,9 +732,15 @@ if ($Publish) {
   $pscratch = Join-Path (& (Join-Path $Here 'Get-ScratchDir.ps1') ('nexus-revision-' + $Slug)) 'publish'
   if (Test-Path -LiteralPath $pscratch) { Remove-Item -LiteralPath $pscratch -Recurse -Force }
   $pgot = Step { Receive-NexusPresigned $puri (Join-Path $pscratch 'archive') ('Downloading revision ' + $Publish) ('collection_' + $Slug + '_' + $Publish + '_.7z') }
+  if ($checkedDraft -and ($pgot.Size -ne [long]$checkedDraft.archiveSize -or $pgot.Md5Hex -ne $checkedDraft.archiveMd5)) {
+    Die 'The draft archive differs from the one the layout verified.'
+  }
   $pr = Invoke-Tool $psz @('x', '-sccUTF-8', '-y', ('-o' + (Join-Path $pscratch 'x')), $pgot.Path, 'collection.json')
   $pjson = Join-Path (Join-Path $pscratch 'x') 'collection.json'
   if ($pr.Code -ne 0 -or -not (Test-Path -LiteralPath $pjson)) { Die ('Revision ' + $Publish + '''s archive holds no collection.json 7-Zip could take out: ' + $pr.Err.Trim()) }
+  if ($checkedDraft -and (Get-FileHash -LiteralPath $pjson -Algorithm SHA256).Hash -ne $checkedDraft.jsonSha256) {
+    Die 'The draft collection.json differs from the one the layout verified.'
+  }
   Test-ModPermissions $pnode.Source $pjson ('revision ' + $Publish)
   # The collection's own page takes the draft's summary and description where
   # they differ (#4234): publishing a revision does not change them, and Nexus
@@ -746,6 +776,9 @@ if ($Publish) {
   $now = Get-NexusField (Step { Invoke-NexusGraph $q $null ('Reading collection ' + $Slug + ' again') }) 'collection'
   $nowLatest = [int](Get-NexusField (Get-NexusField $now 'latestPublishedRevision') 'revisionNumber')
   if ($nowLatest -ne $Publish) { Die ('Nexus said the publish succeeded, but the latest published revision still reads as ' + $nowLatest + '.') }
+  if ($checkedDraft -and [string](Get-NexusField (Get-NexusField $now 'latestPublishedRevision') 'id') -cne $revId) {
+    Die 'The published revision ID differs from the verified draft ID.'
+  }
   Write-Host ''
   Say ('Revision ' + $Publish + ' is published: https://www.nexusmods.com/games/' + $Game + '/collections/' + $Slug) 'Green'
   Say '  Next: update the collection records for this revision, then rebuild the Last plugin, NPC catalogue and load order tables. Follow docs/COLLECTION-REVISIONS.md.'

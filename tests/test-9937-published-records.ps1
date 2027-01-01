@@ -177,6 +177,52 @@ try {
     Yes '2 a row a later change dropped stays, and the published ones leave' ($r.Code -eq 0 -and (@(@((Json $root 'records/collection.json').dropped) | ForEach-Object { $_.name }) -join '|') -ceq 'Waits.esp') $r.Out
     Yes '2 and is not in collection-dropped.json before it is published' (@(@((Json $root 'records/collection-dropped.json').dropped) | Where-Object { $_ } | ForEach-Object { $_.name }) -notcontains 'Waits.esp')
 
+    # A server can stop loading a plugin before Nexus drops it. The
+    # approved exchange lives in the server record, not the publish.
+    $root = New-Root 'staged-removal'
+    $removed = New-Artifact 'staged-artifact' $n
+    $oldPlugins = Json $root 'records/collection-plugins.json'
+    $oldPlugins.plugins += [pscustomobject]@{ name = 'OldWells.esp'; sha256 = ('aa' * 32); size = 123 }
+    Put $root 'records/collection-plugins.json' ($oldPlugins | ConvertTo-Json -Depth 8)
+    $staged = Json $root 'records/collection-dropped.json'
+    $staged.dropped += [pscustomobject]@{ name = 'OldWells.esp'; why = 'Replace existing bottles'; becomes = @{ 'abc:OldWells.esp' = 'def:Skyrim.esm' } }
+    Put $root 'records/collection-dropped.json' ($staged | ConvertTo-Json -Depth 8)
+    $saved = Json $root 'records/collection-published.json'
+    $saved.mods += [pscustomobject]@{ modId = 99999998; fileId = 99999997; plugins = @('OldWells.esp') }
+    $saved.published.mods += [pscustomobject]@{ source = @{ type = 'nexus'; modId = 99999998; fileId = 99999997 } }
+    Put $root 'records/collection-published.json' ($saved | ConvertTo-Json -Depth 32)
+    $b = Bytes $root
+    $r = Move-Records $root $removed
+    Yes 'a publish missing a staged conversion leaves every record untouched' (
+        $r.Code -eq 1 -and $r.Out -match 'removal of OldWells\.esp is missing' -and (Bytes $root) -ceq $b) $r.Out
+    $gone = Json $removed 'dropped.json'
+    $gone.dropped += [pscustomobject]@{ name = 'OldWells.esp'; mod = 99999998; why = 'No bottles'; becomes = @{ 'abc:OldWells.esp' = 'bad:Other.esp' } }
+    $row = $gone.dropped[-1]
+    $row.mod = 99999996
+    Put $removed 'dropped.json' ($gone | ConvertTo-Json -Depth 8)
+    $r = Move-Records $root $removed
+    Yes 'a removal naming the wrong published mod writes nothing' (
+        $r.Code -eq 1 -and $r.Out -match 'OldWells\.esp must match its published mod and file' -and (Bytes $root) -ceq $b) $r.Out
+    $row.mod = 99999998
+    $gone.dropped += $row
+    Put $removed 'dropped.json' ($gone | ConvertTo-Json -Depth 8)
+    $r = Move-Records $root $removed
+    Yes 'a duplicate receipt cannot duplicate a conversion' (
+        $r.Code -eq 1 -and $r.Out -match 'OldWells\.esp is listed twice' -and (Bytes $root) -ceq $b) $r.Out
+    $gone.dropped = @($gone.dropped[0..($gone.dropped.Count - 2)])
+    Put $removed 'dropped.json' ($gone | ConvertTo-Json -Depth 8)
+    $r = Move-Records $root $removed
+    $prior = @((Json $root 'records/collection-dropped.json').dropped | Where-Object { $_.name -eq 'OldWells.esp' })
+    Yes 'the staged exchange survives publication with the reviewed reason and the published mod number' (
+        $r.Code -eq 0 -and $prior.Count -eq 1 -and $prior[0].mod -eq 99999998 -and $prior[0].why -ceq 'Replace existing bottles' -and
+        $prior[0].becomes.'abc:OldWells.esp' -ceq 'def:Skyrim.esm') $r.Out
+    $root = New-Root 'no-staged-removal'
+    Put $root 'records/collection-plugins.json' ($oldPlugins | ConvertTo-Json -Depth 8)
+    $r = Move-Records $root $removed
+    $plain = @((Json $root 'records/collection-dropped.json').dropped | Where-Object { $_.name -eq 'OldWells.esp' })
+    Yes 'a publish cannot invent a save conversion' (
+        $r.Code -eq 0 -and $plain.Count -eq 1 -and -not $plain[0].PSObject.Properties['becomes']) $r.Out
+
     # 4. What stops it.
     $root = New-Root 'stops'
     $b = Bytes $root

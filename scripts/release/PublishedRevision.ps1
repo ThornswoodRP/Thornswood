@@ -30,6 +30,54 @@
   New-NexusRevision verb, so the publish runs exactly the code it ran.
 #>
 
+# A server removal may be staged one revision ahead. Once the old plugin
+# has left the published byte list the row is history. Until then, a
+# missing receipt would silently discard its reviewed item conversions.
+function Get-StagedRemovalProblems($Current, $Bytes, $Saved, $Staged, $Next, $Rows) {
+    $was = @($Bytes.plugins | ForEach-Object { [string]$_.name })
+    $kept = @($Next.plugins | ForEach-Object { [string]$_.name })
+    $seen = @{}
+    foreach ($row in @($Rows)) {
+        if (-not $row) { continue }
+        $name = [string]$row.name
+        if ($seen.ContainsKey($name)) { "The removal of $name is listed twice." }
+        if ((Test-CollectionName $script:CollectionGameOwn $name) -or $name -ieq 'Thornswood-Last.esp') {
+            "$name is not a removable collection plugin."
+        }
+        $seen[$name] = $row
+    }
+    $checked = @{}
+    foreach ($stop in @($Staged.dropped)) {
+        if (-not $stop -or $was -notcontains $stop.name) { continue }
+        $name = [string]$stop.name
+        if ($Staged.version -ne 1 -or $Staged.collection -cne $Current.collection -or
+            $Staged.revision -ne $Current.revision -or $checked.ContainsKey($name)) {
+            "The staged removal of $name must appear once for revision $($Current.revision)."
+            continue
+        }
+        $checked[$name] = $true
+        if (-not $seen.ContainsKey($name) -or $kept -contains $name) {
+            "The staged removal of $name is missing or the next revision still contains it."
+            continue
+        }
+        $files = @($Saved.mods | Where-Object { $_.plugins -contains $name })
+        $mod = [string]$seen[$name].mod
+        if ($files.Count -ne 1 -or [string]$files[0].modId -ne $mod -or
+            [string]$files[0].fileId -notmatch '^[1-9][0-9]*$' -or
+            @($Saved.published.mods | Where-Object {
+                $_.source.type -eq 'nexus' -and [string]$_.source.modId -eq $mod -and
+                [string]$_.source.fileId -eq [string]$files[0].fileId
+            }).Count -ne 1) {
+            "The staged removal of $name must match its published mod and file."
+        }
+        if ($stop.PSObject.Properties['becomes'] -and
+            ($stop.becomes -isnot [pscustomobject] -or -not @(Get-CollectionKeys $stop.becomes).Count -or
+                [string]::IsNullOrWhiteSpace($stop.why))) {
+            "The staged conversion for $name needs a mapping and its reason."
+        }
+    }
+}
+
 # What makes the kept file not the one the record follows, or ''.
 function Get-CollectionPublishedProblem($R, $Kept) {
     $keys = Get-CollectionKeys $Kept

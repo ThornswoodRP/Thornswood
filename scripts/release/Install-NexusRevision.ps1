@@ -174,6 +174,11 @@
   With -Record: keeps the plugins the layout places in <Record>\plugins,
   and what SkyUI's menu check reads in <Record>\menus.
 
+.PARAMETER KeepCollection
+  With -Record, keep the collection.json read from the Nexus draft beside
+  its layout. Use a new folder or the complete record of that same draft.
+  A repeat checks the retained file and never writes over it.
+
 .PARAMETER Modlist
   With -Record: writes thornswood.wabbajack beside the record, the revision
   as a Wabbajack modlist that installs a portable Mod Organizer 2 (#6244).
@@ -222,6 +227,7 @@ param(
   [string]$Game,
   [string]$Record,
   [switch]$KeepPlugins,
+  [switch]$KeepCollection,
   [switch]$Modlist,
   [switch]$KeepScripts,
   [switch]$Scripts,
@@ -353,6 +359,7 @@ if ($WhatIf) { Say '  -WhatIf: downloads and works it all out, and changes nothi
 # ------------------------------------------------------------ refused up front ---
 if ($Game -and $Record) { Die 'Give -Game to lay the revision out, or -Record to write only its record, not both.' }
 if ($KeepPlugins -and -not $Record) { Die '-KeepPlugins keeps the plugins beside a record, so it goes with -Record. With -Game every file is laid out already.' }
+if ($KeepCollection -and (-not $Record -or $CollectionArchive)) { Die '-KeepCollection needs -Record and a revision read from Nexus.' }
 if ($Modlist -and -not $Record) { Die '-Modlist writes the modlist beside a record, so it goes with -Record.' }
 if ($Scripts -and -not $Record) { Die '-Scripts writes scripts.json beside a record, so it goes with -Record.' }
 if ($Scripts -and -not (Get-Command node -ErrorAction SilentlyContinue)) { Die '-Scripts reads the compiled scripts with node (scripts\mods\Read-PexCalls.js). node is not on this machine.' }
@@ -365,10 +372,37 @@ if ($KeepScripts) {
   if (-not $script:Python) { Die '-KeepScripts says which archives hold a script and makes the script pack''s collection part with python (scripts\mods\New-ScriptPack.py). python is not on this machine.' }
 }
 if ($KeepPlugins -and -not (Get-Command node -ErrorAction SilentlyContinue)) { Die '-KeepPlugins keeps the archives SkyUI''s menu check reads, and node says which those are (scripts\mods\Check-SkyUIMenus.js). node is not on this machine.' }
+$keptDraft = $null
 if ($Record) {
   $Record = [IO.Path]::GetFullPath($Record).TrimEnd([IO.Path]::DirectorySeparatorChar)
   if ($WhatIf) { Die '-Record already changes nothing but its own folder; leave -WhatIf off.' }
-  if ((Test-Path -LiteralPath $Record) -and @(Get-ChildItem -LiteralPath $Record -Force | Where-Object { @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'slidersets.json', 'scripts.json', 'plugins', 'menus', 'scripts', 'thornswood.wabbajack') -notcontains $_.Name }).Count) { Die ('-Record ' + $Record + ' holds more than a layout''s record. Give it a folder of its own.') }
+  $records = @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'slidersets.json')
+  if ($KeepCollection.IsPresent) {
+    # A retained draft belongs only to a complete layout. Never take over
+    # a file just because it has the name of the copy we would keep.
+    for ($p = $Record; $p; $p = [IO.Path]::GetDirectoryName($p)) {
+      if ((Test-Path -LiteralPath $p) -and ([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::ReparsePoint)) { Die "The draft record cannot use a linked folder: $p" }
+    }
+    $records += 'nexus-collection.json'
+  }
+  $allowed = $records + @('scripts.json', 'plugins', 'menus', 'scripts', 'thornswood.wabbajack')
+  $entries = @(if (Test-Path -LiteralPath $Record) { Get-ChildItem -LiteralPath $Record -Force })
+  if (@($entries | Where-Object { $allowed -notcontains $_.Name }).Count) { Die ('-Record ' + $Record + ' holds more than a layout''s record. Give it a folder of its own.') }
+  if ($KeepCollection -and $entries.Count) {
+    foreach ($item in Get-ChildItem -LiteralPath $Record -Force -Recurse) {
+      if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or ($item -is [IO.FileInfo] -and $item.LinkType)) { Die "The draft record holds a link: $($item.Name)" }
+    }
+    foreach ($file in $records) {
+      if (-not (Test-Path -LiteralPath (Join-Path $Record $file) -PathType Leaf)) { Die "The draft record lacks $file. Give it a new folder." }
+    }
+    $prior = Step { [IO.File]::ReadAllText((Join-Path $Record 'layout.json')) | ConvertFrom-Json }
+    $keptDraft = $prior.collection
+    if ($prior -isnot [pscustomobject] -or $keptDraft -isnot [pscustomobject] -or
+        1 -ne $prior.schema -or 'scripts\release\Install-NexusRevision.ps1' -cne $prior.tool -or
+        (Get-FileHash -LiteralPath (Join-Path $Record 'nexus-collection.json') -Algorithm SHA256).Hash -ne $keptDraft.jsonSha256) {
+      Die 'The retained collection does not match its layout. Give it a new folder.'
+    }
+  }
   if (Test-Path -LiteralPath (Join-Path $Record 'plugins')) {
     if (-not (Test-Path -LiteralPath (Join-Path $Record 'plugins') -PathType Container) -or @(Get-ChildItem -LiteralPath (Join-Path $Record 'plugins') -Force | Where-Object { $_.PSIsContainer -or $_.Name -notmatch '\.(esp|esm|esl)$' }).Count) { Die ('-Record ' + $Record + ' has a plugins entry that holds more than plugins. Give it a folder of its own.') }
   }
@@ -458,6 +492,7 @@ else {
   $rev = Get-NexusField (Step { Invoke-NexusGraph $q $null ('Reading revision ' + $Revision + ' of ' + $Slug) }) 'collectionRevision'
   $link = [string](Get-NexusField $rev 'downloadLink')
   if (-not (Get-NexusField $rev 'id') -or -not $link) { Die ('Nexus has no revision ' + $Revision + ' of ' + $Slug + ' that this key can download.') }
+  if ($KeepCollection -and [int](Get-NexusField $rev 'revisionNumber') -ne $Revision) { Die 'Nexus returned a different revision than the draft requested.' }
   if ($link -notmatch '^/v2/collections/\d+/revisions/\d+/download_link$') { Die ('Nexus gave the revision''s download link as ' + $link + ', which is not the API path it gives for a collection.') }
   $revInfo.revisionId = [string](Get-NexusField $rev 'id'); $revInfo.status = [string](Get-NexusField $rev 'status')
   Say ('  revision ' + $Revision + ', ' + $revInfo.status + ', id ' + $revInfo.revisionId)
@@ -475,6 +510,7 @@ $tops = @(Get-ChildItem -LiteralPath $colDir -Force | Where-Object { @('collecti
 if ($tops.Count) { Die ('The collection archive holds ' + (($tops | ForEach-Object { $_.Name }) -join ', ') + ' beside collection.json, bundled and patches (an INI Tweaks folder, say), and those are not laid out here.') }
 $bundled = Join-Path $colDir 'bundled'
 if ((Test-Path -LiteralPath $bundled) -and @(Get-ChildItem -LiteralPath $bundled -Recurse -File -Force).Count) { Die 'The collection bundles files of its own (bundled), and bundled mods are not laid out here.' }
+if ($KeepCollection) { $jsonSha256 = (Get-FileHash -LiteralPath $cj -Algorithm SHA256).Hash }
 $col = Step { [Thornswood.Layout.NexusLayout]::ReadCollection($cj) }
 Say ('  "' + $col.Name + '" by ' + $col.Author + ', ' + $col.Entries.Count + ' mods, ' + $col.Rules.Count + ' mod rules, ' + $col.Plugins.Count + ' plugins listed')
 
@@ -964,6 +1000,26 @@ function Write-LayoutRecord([string]$dir, [bool]$withFiles) {
 }
 
 if ($Record) {
+  if ($KeepCollection) {
+    # The records can use Main's numbers for a Dev draft. Retain both
+    # identities and the hash of the exact document the layout read.
+    $layoutRecord.collection.sourceSlug = $Slug
+    $layoutRecord.collection.sourceRevision = $Revision
+    $layoutRecord.collection.jsonSha256 = $jsonSha256
+    if ($keptDraft) {
+      foreach ($field in 'sourceSlug','sourceRevision','slug','revision','domain','status','revisionId','archiveSize','archiveMd5','jsonSha256') {
+        if ($layoutRecord.collection[$field] -cne $keptDraft.$field) { Die "The draft differs from the retained layout ($field). Give it a new folder." }
+      }
+      # Fetching every mod can take a while. Check the copy again before
+      # attaching the new layout to it.
+      $copy = [IO.FileInfo]::new((Join-Path $Record 'nexus-collection.json'))
+      if ($copy.LinkType -or ($copy.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+          (Get-FileHash -LiteralPath $copy.FullName -Algorithm SHA256).Hash -ne $jsonSha256) { Die 'The retained collection changed during this run.' }
+    } else {
+      New-Item -ItemType Directory -Force -Path $Record | Out-Null
+      [IO.File]::Copy($cj, (Join-Path $Record 'nexus-collection.json'))
+    }
+  }
   Write-LayoutRecord $Record $true
   if ($KeepPlugins) {
     # The copy that wins each plugin's place, as the deployment worked it

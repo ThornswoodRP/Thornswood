@@ -58,6 +58,7 @@ if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $Here) }
 $Root = (Resolve-Path -LiteralPath $Root).ProviderPath
 $From = (Resolve-Path -LiteralPath $From).ProviderPath
 . (Join-Path $Here 'CollectionRecord.ps1')
+. (Join-Path $Here 'PublishedRevision.ps1')
 $shell = (Get-Process -Id $PID).Path
 function Stop-Records([string]$m) { Write-Host "STOP. $m" -ForegroundColor Red; exit 1 }
 function At([string]$rel) { return (Join-Path $Root $rel) }
@@ -131,13 +132,34 @@ $pluginsIn = @($hasPlugin | Where-Object { $hadPlugin -notcontains $_ }).Count
 $pluginsOut = @($hadPlugin | Where-Object { $hasPlugin -notcontains $_ }).Count
 
 $rows = @(@($gone.dropped) | Where-Object { $_ })
+$staged = Read-CollectionRecord (At 'records/collection-dropped.json')
+$why = Get-CollectionPublishedProblem $now $before
+if ($why) { Stop-Records "$why. Nothing was written." }
+$bad = @(Get-StagedRemovalProblems $now $bytesBefore $before $staged $got $rows)
+if ($bad.Count) { Stop-Records "$($bad -join ' ') Nothing was written." }
 $goneNames = @($rows | ForEach-Object { [string]$_.name })
 $now.revision = $n
 $now.dropped = @(@($now.dropped) | Where-Object { $_ -and -not (Test-CollectionName $goneNames ([string]$_.name)) })
 $waiting = -not (Get-CollectionChangeSet $now $onNexus).Empty
 
 $q = { param($s) ConvertTo-CollectionJsonString ([string]$s) }
-$dropText = if ($rows.Count) { "[`n" + (@($rows | ForEach-Object { '    { "name": ' + (& $q $_.name) + ', "mod": ' + [long]$_.mod + ', "why": ' + (& $q $_.why) + ' }' }) -join ",`n") + "`n  ]" } else { '[]' }
+# A staged removal can carry a one-time save conversion (#9569). The
+# collection has only the name and reason. Read conversions from the
+# reviewed server record, never from the publication artifact.
+$swaps = @{}
+foreach ($row in @($staged.dropped)) {
+    if (-not $row -or -not $row.PSObject.Properties['becomes']) { continue }
+    $name = [string]$row.name
+    if ($hadPlugin -notcontains $name) { continue }
+    $swaps[$name] = $row
+}
+$lines = foreach ($row in $rows) {
+    $swap = $swaps[[string]$row.name]
+    $why = if ($swap) { $swap.why } else { $row.why }
+    $extra = if ($swap) { ', "becomes": ' + ($swap.becomes | ConvertTo-Json -Compress) } else { '' }
+    '    { "name": ' + (& $q $row.name) + ', "mod": ' + [long]$row.mod + ', "why": ' + (& $q $why) + $extra + ' }'
+}
+$dropText = if ($rows.Count) { "[`n" + ($lines -join ",`n") + "`n  ]" } else { '[]' }
 Set-One 'records/collection-dropped.json' "(?m)(?<=^  `"revision`": )$was(?=,)" "$n" "revision $was"
 Set-One 'records/collection-dropped.json' '(?s)(?<=\n  "dropped": )\[.*\](?=\s*\}\s*$)' $dropText 'what is dropped'
 Set-One 'records/collection-page.json' "(?m)(?<=^  `"revision`": )$was(?=,)" "$n" "revision $was"

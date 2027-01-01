@@ -257,7 +257,27 @@ exit 0
     $ri = if ($ki -ge 0) { $inr.IndexOf('Remove-Unpacked $e $u', $ki) } else { -1 }
     Yes 'it keeps a copy of each plugin before the unpacked mod goes' ($ki -gt 0 -and $ri -gt $ki -and ($ri - $ki) -lt 2000)
     Yes 'the copy kept is the one that wins the plugin''s place, held to files.txt''s sha256' ($inr -match '\$src = \$script:Kept\[\$x\.Full\]' -and $inr -match 'if \(\$got -ne \$x\.Sha256\)')
-    Yes 'a -Record folder may hold its plugins, menus and scripts folders, its modlist (#6244), its slider sets (#5888) and its scripts.json (#7000), and nothing else besides' ($inr -match "'loadorder\.txt', 'slidersets\.json', 'scripts\.json', 'plugins', 'menus', 'scripts', 'thornswood\.wabbajack'\) -notcontains")
+    # Exercise the folder check itself. With no revision or archive the
+    # installer stops after checking the folder and before contacting Nexus.
+    $install = Join-Path $Repo 'scripts/release/Install-NexusRevision.ps1'
+    $folder = Join-Path $tmp 'ordinary-record'
+    foreach ($name in 'plugins', 'menus', 'scripts') {
+        New-Item -ItemType Directory -Path (Join-Path $folder $name) -Force | Out-Null
+    }
+    foreach ($name in 'layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'slidersets.json', 'scripts.json', 'thornswood.wabbajack') {
+        [IO.File]::WriteAllText((Join-Path $folder $name), 'record')
+    }
+    $out = @(& $install -Record $folder -NoPause *>&1) -join "`n"
+    Yes 'an ordinary -Record accepts the layout, plugins, menus, scripts, modlist and slider sets' (
+        $LASTEXITCODE -eq 1 -and $out -match 'Say which revision with -Revision')
+    foreach ($name in 'notes.txt', 'nexus-collection.json') {
+        $extra = Join-Path $folder $name
+        [IO.File]::WriteAllText($extra, 'mine')
+        $out = @(& $install -Record $folder -NoPause *>&1) -join "`n"
+        Yes "an ordinary -Record refuses $name and leaves it alone" (
+            $LASTEXITCODE -eq 1 -and $out -match 'holds more than a layout''s record' -and [IO.File]::ReadAllText($extra) -eq 'mine')
+        [IO.File]::Delete($extra)
+    }
     $km = $inr.IndexOf('$script:KeptMenus[$s.Full] = $kf')
     $rm = if ($km -ge 0) { $inr.IndexOf('Remove-Unpacked $e $u', $km) } else { -1 }
     Yes 'it keeps what SkyUI''s menu check reads before the unpacked mod goes' ($km -gt 0 -and $rm -gt $km -and ($rm - $km) -lt 400)

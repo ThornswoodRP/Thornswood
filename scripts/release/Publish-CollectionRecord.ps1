@@ -36,7 +36,8 @@
        merged. Where they part, nothing the pull request reviewed is what
        Nexus would hand out, so the draft is discarded (New-NexusRevision.ps1
        -Discard) and it stops, naming each difference;
-    6. only then, New-NexusRevision.ps1 -Publish.
+    6. prepare the record files from that same layout. Only then run
+       New-NexusRevision.ps1 -Publish and signal the workflow.
   Then -Out holds what the records that follow the publish are made from:
   the layout's layout.json, files.txt, plugins.txt and loadorder.txt, the
   record of the new revision (collection.json), its canonical server order
@@ -307,7 +308,7 @@ Say "  draft revision $draft" 'Green'
 Head "Laying out revision $draft and holding it to the record"
 $lay = Join-Path $Work 'layout'
 $draftRec = $draft + $off
-$layParams = [ordered]@{ Revision = $draft; Slug = $nx; GameDomain = [string]$want.game; Record = $lay; KeepPlugins = $true; Modlist = $true; NoPause = $true }
+$layParams = [ordered]@{ Revision = $draft; Slug = $nx; GameDomain = [string]$want.game; Record = $lay; KeepPlugins = $true; Modlist = $true; KeepCollection = $true; NoPause = $true }
 # Dev's revision is laid out under the records' name and number (#7193).
 if ($hasDev) { $layParams.RecordSlug = [string]$want.collection; $layParams.RecordRevision = $draftRec }
 $code = Invoke-RecordStep 'Install-NexusRevision' $layParams
@@ -359,53 +360,50 @@ if ($why) {
 }
 Say "  revision $draft is the record: the same files, plugins, order, rules and headers" 'Green'
 
-# ------------------------------------------------------------ 6. published --
-Head "Publishing revision $draft"
-$code = Invoke-RecordStep 'New-NexusRevision' ([ordered]@{ Publish = $draft; Slug = $nx; Game = [string]$want.game; NoPause = $true })
-if ($code -ne 0) { Stop-Record "New-NexusRevision.ps1 -Publish $draft stopped (exit $code); the draft is held to the record and waits." }
-$script:OnNexus.Clear()
-Say "  revision $draft is published" 'Green'
-# ------------------------------------------- what the records follow from --
-[IO.File]::WriteAllText((Join-Path $Out 'load-order.json'), $rebuildOrder, $utf8)
-foreach ($f in @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt')) { Copy-Item -LiteralPath (Join-Path $lay $f) -Destination (Join-Path $Out $f) }
-Copy-Item -LiteralPath (Join-Path $lay 'thornswood.wabbajack') -Destination (Join-Path $Out 'collection-modlist.wabbajack')
-$got.revision = $draftRec
-if ($hasDev) { $got | Add-Member -NotePropertyName dev -NotePropertyValue $want.dev -Force }
-[IO.File]::WriteAllText((Join-Path $Out 'collection.json'), (ConvertTo-CollectionRecordText $got), $utf8)
-$dropped = [ordered]@{ collection = [string]$want.collection; revision = $draftRec; dropped = @(@($want.dropped) | Where-Object { $_ }) }
-[IO.File]::WriteAllText((Join-Path $Out 'dropped.json'), ($dropped | ConvertTo-Json -Depth 4), $utf8)
-$na = Join-Path $Work 'draft'
+# Prepare the inputs before the irreversible step. The installer kept the
+# exact collection.json it laid out. The publisher checks the download it
+# uses for permissions against that same layout before writing to Nexus.
 try {
-    $da = Receive-NexusRevisionArchive $nx $want.game $draft $na
-    & $sz x -y ('-o' + (Join-Path $na 'x')) $da.Path 'collection.json' | Out-Null
-    Copy-Item -LiteralPath (Join-Path $na 'x/collection.json') -Destination (Join-Path $Out 'nexus-collection.json')
-    # records\collection-published.json (#9906): the same collection.json,
-    # as Nexus hands it out, under the records' and Nexus's numbers for it
-    # and the record's mods, so a pull request runs its change on it with no
-    # key. New-CollectionPublished.ps1 makes it from this folder, as it makes
-    # one from any run's collection-record artifact (#9922).
+    [IO.File]::WriteAllText((Join-Path $Out 'load-order.json'), $rebuildOrder, $utf8)
+    foreach ($f in @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'nexus-collection.json')) { Copy-Item -LiteralPath (Join-Path $lay $f) -Destination (Join-Path $Out $f) }
+    Copy-Item -LiteralPath (Join-Path $lay 'thornswood.wabbajack') -Destination (Join-Path $Out 'collection-modlist.wabbajack')
+    $got.revision = $draftRec
+    if ($hasDev) { $got | Add-Member -NotePropertyName dev -NotePropertyValue $want.dev -Force }
+    [IO.File]::WriteAllText((Join-Path $Out 'collection.json'), (ConvertTo-CollectionRecordText $got), $utf8)
+    $dropped = [ordered]@{ collection = [string]$want.collection; revision = $draftRec; dropped = @(@($want.dropped) | Where-Object { $_ }) }
+    [IO.File]::WriteAllText((Join-Path $Out 'dropped.json'), ($dropped | ConvertTo-Json -Depth 4), $utf8)
     & (Join-Path $Here 'New-CollectionPublished.ps1') -From $Out -Out (Join-Path $Out 'collection-published.json')
     if ($LASTEXITCODE -ne 0) { throw 'New-CollectionPublished.ps1 stopped.' }
-} catch { Say ('  the published revision''s collection.json could not be kept for collection-permissions.js update: ' + $_.Exception.Message) 'Yellow' }
-# The Last plugin's sources whose bytes the new revision changes.
-$bytes = @{}
-foreach ($line in [IO.File]::ReadAllLines((Join-Path $lay 'files.txt'))) {
-    if (-not $line -or $line.StartsWith('#')) { continue }
-    $c = $line.Split("`t")
-    if ($c.Count -ge 4 -and $c[3] -match '^Data\\([^\\]+\.(esp|esm|esl))$') { $bytes[$Matches[1].ToLowerInvariant()] = $c[0] }
-}
-$rebuild = @()
-$recipe = Join-Path $Repo 'game/data/last-plugin.recipe'
-if (Test-Path -LiteralPath $recipe -PathType Leaf) {
-    foreach ($s in @(Read-CollectionLastRecipeSources $recipe | Where-Object { $_.Kind -eq 'plugin' })) {
-        $k = $s.Name.ToLowerInvariant()
-        if (Test-CollectionName $script:CollectionGameOwn $s.Name) { continue }
-        if (-not $bytes.ContainsKey($k)) { $rebuild += ($s.Name + "`tgone") }
-        elseif ($bytes[$k] -ne $s.Sha256) { $rebuild += ($s.Name + "`tchanged") }
+    # The Last plugin's sources whose bytes the new revision changes.
+    $bytes = @{}
+    foreach ($line in [IO.File]::ReadAllLines((Join-Path $lay 'files.txt'))) {
+        if (-not $line -or $line.StartsWith('#')) { continue }
+        $c = $line.Split("`t")
+        if ($c.Count -ge 4 -and $c[3] -match '^Data\\([^\\]+\.(esp|esm|esl))$') { $bytes[$Matches[1].ToLowerInvariant()] = $c[0] }
     }
-}
-[IO.File]::WriteAllText((Join-Path $Out 'last-rebuild.txt'), (($rebuild -join "`n") + "`n"), $utf8)
-# Allow the workflow's follow-up only after the rebuild inputs are written.
+    $rebuild = @()
+    $recipe = Join-Path $Repo 'game/data/last-plugin.recipe'
+    if (Test-Path -LiteralPath $recipe -PathType Leaf) {
+        foreach ($s in @(Read-CollectionLastRecipeSources $recipe | Where-Object { $_.Kind -eq 'plugin' })) {
+            $k = $s.Name.ToLowerInvariant()
+            if (Test-CollectionName $script:CollectionGameOwn $s.Name) { continue }
+            if (-not $bytes.ContainsKey($k)) { $rebuild += ($s.Name + "`tgone") }
+            elseif ($bytes[$k] -ne $s.Sha256) { $rebuild += ($s.Name + "`tchanged") }
+        }
+    }
+    [IO.File]::WriteAllText((Join-Path $Out 'last-rebuild.txt'), (($rebuild -join "`n") + "`n"), $utf8)
+} catch { Stop-Record "Draft revision $draft has not been published. Could not keep its records: $($_.Exception.Message)" }
+
+# ------------------------------------------------------------ 6. published --
+Head "Publishing revision $draft"
+$code = Invoke-RecordStep 'New-NexusRevision' ([ordered]@{
+    Publish = $draft; Slug = $nx; Game = [string]$want.game; NoPause = $true
+    VerifiedLayout = (Resolve-Path -LiteralPath (Join-Path $Out 'layout.json')).ProviderPath
+})
+if ($code -ne 0) { Stop-Record "New-NexusRevision.ps1 -Publish $draft stopped (exit $code). Check the revision on Nexus before retrying." }
+$script:OnNexus.Clear()
+Say "  revision $draft is published" 'Green'
+# Only a confirmed publish may trigger the records workflow.
 if ($env:GITHUB_OUTPUT) { [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "published=$draftRec`n", $utf8) }
 Say ''
 Say ("  the records follow revision $draftRec from $Out" + $(if ($rebuild.Count) { "; the Last plugin reads $($rebuild.Count) plugin(s) it changes" } else { '' })) 'Green'
