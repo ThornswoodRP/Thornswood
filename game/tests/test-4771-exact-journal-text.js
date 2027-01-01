@@ -54,8 +54,10 @@ if(w.loaded()){
   w.mp().set=function(id,key,value){if(id===a&&key==='thornswoodSocial'&&JSON.stringify(w.prop(id,key))===JSON.stringify(value))return;return set.call(this,id,key,value);};
   const same=()=>social().writePageExact(a,book.id,pid,'Uncertain','A live copy is not a queue receipt.');
   yes('an identical-value setter no-op cannot turn uncertainty into save acceptance',/could not be confirmed/.test(same())&&social().journalView(a).journalSave.status==='uncertain');
+  const beforeReload=social().journalView(a).journalSave.seq;
   yes('the actual gamemode reload succeeds while this result is uncertain',w.reload());
   yes('hot reload cannot turn the same no-op into an accepted save',/could not be confirmed/.test(same())&&social().journalView(a).journalSave.status==='uncertain');
+  yes('a new save in the same clock tick still advances the receipt after reload',social().journalView(a).journalSave.seq>beforeReload);
   w.box().__thornswoodJournalSaveState={};w.reload();
   yes('missing prior outcome metadata cannot qualify an identical live snapshot',/could not be confirmed/.test(same())&&social().journalView(a).journalSave.status==='uncertain');
   q.feed();yes('uncertainty across reload keeps the actual editor draft',q.title()==='Uncertain'&&/Not saved/.test(q.foot()));

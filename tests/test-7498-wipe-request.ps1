@@ -146,12 +146,14 @@ try {
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $root "world-before-$U/changeForms"), (Join-Path $root 'private')
         Put2 (Join-Path $root "world-before-$U/changeForms/a01.json") 'old world'
         Put2 (Join-Path $root "private/characters-before-$U.json") 'old characters'
+        $null = New-Item -ItemType Directory -Path (Join-Path $root "private/written-books-before-$U")
+        Put2 (Join-Path $root "private/written-books-before-$U/123456789012.json") 'old pages'
         Put2 (Join-Path $root "private/merchant-ledger-before-$U.json") 'old ledger'
         Put2 (Join-Path $root 'private/merchant-ledger.json') 'fresh ledger'
     }
     function Put2([string]$p, [string]$t) { [IO.File]::WriteAllText($p, $t) }
     function Txt([string]$p) { if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllText($p) } else { $null } }
-    $moves = @('world', 'private\characters.json', 'private\property.json')
+    $moves = @('world', 'private\characters.json', 'private\property.json', 'private\written-books')
     $sep = [IO.Path]::DirectorySeparatorChar
     $movesHere = @($moves | ForEach-Object { $_.Replace('\', $sep) })
 
@@ -161,6 +163,9 @@ try {
         (Txt (Join-Path $root 'world/changeForms/a01.json')) -eq 'old world' -and (Txt (Join-Path $root 'private/characters.json')) -eq 'old characters' -and
         -not (Test-Path -LiteralPath (Join-Path $root "world-before-$U")) -and -not @($said | Where-Object { $_ -like 'FAILED*' }).Count)
     Yes 'U4 a register that wipe never set aside is passed over' (-not (Test-Path -LiteralPath (Join-Path $root 'private/property.json')))
+    Yes 'the books return to their original folder with the restored world' (
+        (Txt (Join-Path $root 'private/written-books/123456789012.json')) -eq 'old pages' -and
+        -not (Test-Path -LiteralPath (Join-Path $root "private/written-books-before-$U")))
     Yes 'U5 the merchant ledger the wipe started over is set aside under this run''s stamp, and the old one is back' (
         (Txt (Join-Path $root 'private/merchant-ledger.json')) -eq 'old ledger' -and (Txt (Join-Path $root "private/merchant-ledger-before-$S.json")) -eq 'fresh ledger')
 

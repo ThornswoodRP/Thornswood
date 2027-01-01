@@ -1484,8 +1484,12 @@
   }
 
   // Each save answer's mark, later than any before it (journalMark).
-  var lastSaveSeq = 0;
-  function saveSeqNow() { lastSaveSeq = Math.max(Date.now(), lastSaveSeq + 1); return lastSaveSeq; }
+  // The last receipt survives a hot reload. Keep its counter too, even
+  // when several pages save within one clock tick.
+  function saveSeqNow() {
+    g.__thornswoodJournalSaveSeq = Math.max(Date.now(), (g.__thornswoodJournalSaveSeq || 0) + 1);
+    return g.__thornswoodJournalSaveSeq;
+  }
 
   // Kept through a gamemode reload, never persisted. One result per online
   // actor, fenced to the owner/runtime so recycled form ids expose no prose.
@@ -1508,6 +1512,25 @@
   */
   function lettersOf(text) { return text.replace(/[\uE000-\uF8FF]/g, '').length; }
   function pageTooLong(text) { return lettersOf(text) > SOCIAL.pageChars || text.length > 2 * SOCIAL.pageChars; }
+
+  // A setter can publish a changed page or name locally before queuing it fails.
+  // Keep that journal out of print even after a client discards its draft.
+  function unconfirmedJournals(actorId) {
+    var state = journalSaveState(actorId, false);
+    if (!state || !state.uncertain) return [];
+    return state.uncertainJournals || (state.result ? [state.result.journalId] : []);
+  }
+  function unconfirmedPage(state, id) {
+    state.uncertain = true;
+    if (!state.uncertainJournals) state.uncertainJournals = [];
+    if (!state.uncertainJournals.includes(id)) state.uncertainJournals.push(id);
+  }
+  // A changed title or page queues the owner's whole social record.
+  function recordConfirmed(state, digest) {
+    state.uncertain = false;
+    state.uncertainJournals = [];
+    state.confirmedDigest = digest;
+  }
 
   function writePageExact(actorId, journalId, pageId, title, text) {
     if (typeof title !== 'string' || typeof text !== 'string' || title.length > 60 || pageTooLong(text)) {
@@ -1569,8 +1592,8 @@
       catch (eReadback) { status = 'uncertain'; }
     }
     if (resultState) {
-      if (status === 'uncertain') resultState.uncertain = true;
-      else if (status === 'saved') { resultState.uncertain = false; resultState.confirmedDigest = digest; }
+      if (status === 'uncertain') unconfirmedPage(resultState, journalId);
+      else if (status === 'saved') recordConfirmed(resultState, digest);
       resultState.result = {journalId:journalId,pageId:page.id,title:page.title,text:body,status:status};
       resultState.seq = saveSeqNow();
       if (pageId === '') {
@@ -1603,10 +1626,26 @@
   }
 
   function titleJournal(actorId, journalId, title) {
-    var s = stateOf(actorId), book = findJournal(s, journalId);
+    var s = readNow(actorId);
+    if (!s) return 'The journal could not be read. Check its name before binding.';
+    var book = findJournal(s, journalId);
     if (!book) { return 'No such journal.'; }
-    book.title = title.slice(0, 60);
-    return write(actorId, s) ? '' : changeRefused(actorId, 'title', 'The new name could not be saved.');
+    // Keep the previous title intact if the setter refuses the change.
+    var journals = s.journals.slice();
+    journals[journals.indexOf(book)] = Object.assign({}, book, {title: title.slice(0, 60)});
+    if (write(actorId, Object.assign({}, s, {journals: journals}))) {
+      var prior = journalSaveState(actorId, false);
+      if (prior && book.title !== title.slice(0, 60)) recordConfirmed(prior, '');
+      return '';
+    }
+    // A failed save can still change the live name. As for a page, that
+    // name cannot go into print until the journal has been saved again.
+    var current = readNow(actorId), kept = current && findJournal(current, journalId);
+    if (!kept || kept.title !== book.title) {
+      var state = journalSaveState(actorId, true);
+      if (state) unconfirmedPage(state, journalId);
+    }
+    return changeRefused(actorId, 'title', 'The journal name could not be saved. Check it before binding.');
   }
 
   function dropJournal(actorId, journalId) {
@@ -1715,7 +1754,13 @@
     }
     page.title=title||'Entry';page.text=text;
     page.at=Date.now();
-    if(!write(owner,s)) { receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'uncertain'};receipt.seq=saveSeqNow();return 'The shared journal save could not be confirmed. Keep your entry and check the owner before retrying.'; }
+    if (!write(owner,s)) {
+      var ownerSave = journalSaveState(owner, true);
+      if (ownerSave && JSON.stringify(readNow(owner)) !== JSON.stringify(current)) unconfirmedPage(ownerSave, journalId);
+      receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'uncertain'};
+      receipt.seq=saveSeqNow();
+      return 'The shared journal save could not be confirmed. Keep your entry and check the owner before retrying.';
+    }
     if(receipt){receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'saved'};receipt.seq=saveSeqNow();}
     push(owner);
     return '';
@@ -1887,6 +1932,8 @@
       SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var offices=journalOffices(mine), officeKeys=offices.map(function(o){return 'office:'+o.id;});
     parts.push(officeKeys.join(','));
+    var desk = g.__thornswoodWrittenBooks && g.__thornswoodWrittenBooks.view(actorId);
+    if (desk) parts.push(desk.result.request);
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var flags=sharesOf(all[i]);
@@ -1906,7 +1953,9 @@
       offices: officesNow(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
-      journalSave: save ? save.result : null,
+      writingDesk: g.__thornswoodWrittenBooks ? g.__thornswoodWrittenBooks.view(actorId) : null,
+      unconfirmedJournals: unconfirmedJournals(actorId),
+      journalSave: save && save.result ? Object.assign({ seq: save.seq }, save.result) : null,
       refused: refusedChanges[actorId] || null
     };
   }
@@ -2297,6 +2346,7 @@
       delete partyWas[all[i]];
       delete panelWas[all[i]];
       delete journalsWas[all[i]];
+      if (g.__thornswoodWrittenBooks) g.__thornswoodWrittenBooks.forget(all[i]);
       delete commandsWas[all[i]];
     }
   }
@@ -2331,6 +2381,7 @@
         delete sentOn[sentActor];
         delete panelWas[sentActor];
         delete journalsWas[sentActor];
+        if (g.__thornswoodWrittenBooks) g.__thornswoodWrittenBooks.forget(Number(sentActor));
         delete commandsWas[sentActor];
         delete refusedChanges[sentActor];
       }
@@ -2499,6 +2550,7 @@
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
     newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, titleJournal: titleJournal, dropJournal: dropJournal,
     share: share, takeShare: takeShare, leaveJournal: leaveJournal, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
+    unconfirmedJournals: unconfirmedJournals,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY, NEAR_PROPERTY: NEAR_PROPERTY,
     newConnections: newConnections

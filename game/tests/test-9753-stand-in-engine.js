@@ -67,6 +67,16 @@ function takersOf(sources) {
   return takers;
 }
 
+// An event registered with makeEventSource is called by the engine. Its
+// handler can live in another part. An underscore alone is not a registration.
+function customEvents(sources) {
+  const names = new Set();
+  for (const source of sources) {
+    for (const m of withoutComments(source).matchAll(/\bmp\.makeEventSource\(\s*(['"])(_\w+)\1\s*,/g)) names.add(m[2]);
+  }
+  return names;
+}
+
 /*
   The engine calls in one part's text, name to line. The engine is mp
   wherever it is written, any other name the same part calls something on
@@ -76,7 +86,7 @@ function takersOf(sources) {
   call('getDescFromId', id), from the line that sets key, or from the list
   last written above it.
 */
-function engineCalls(source, known, takers) {
+function engineCalls(source, known, takers, events = customEvents([source])) {
   const text = withoutComments(source);
   const found = new Map();
   function add(name, at) {
@@ -88,7 +98,12 @@ function engineCalls(source, known, takers) {
   for (const m of text.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(\s*([A-Za-z_$][\w$]*)/g)) {
     if (takers && takers.has(m[1])) { engines.add(m[2]); }
   }
-  asked.forEach(function (m) { if (engines.has(m[1])) { add(m[2], m.index); } });
+  asked.forEach(function (m) {
+    if (!engines.has(m[1])) return;
+    const afterName = m.index + m[0].length + m[2].length;
+    if (m[1] === 'mp' && events.has(m[2]) && /^\s*=(?!=|>)/.test(text.slice(afterName))) return;
+    add(m[2], m.index);
+  });
 
   for (const m of text.matchAll(/'([A-Za-z_$][\w$]*)'\s+in\s+([A-Za-z_$][\w$]*)/g)) {
     if (engines.has(m[2])) { add(m[1], m.index); }
@@ -128,8 +143,9 @@ function engineCalls(source, known, takers) {
     texts.set(part, fs.readFileSync(path.join(PARTS, part), 'utf8'));
   });
   const takers = takersOf(Array.from(texts.values()));
+  const events = customEvents(texts.values());
   texts.forEach(function (text, part) {
-    engineCalls(text, KNOWN, takers).forEach(function (line, name) {
+    engineCalls(text, KNOWN, takers, events).forEach(function (line, name) {
       if (!calls.has(name)) { calls.set(name, part + ':' + line); }
     });
   });
@@ -164,6 +180,11 @@ function engineCalls(source, known, takers) {
   yes('B8 a handler the engine calls is not one', names('mp.onBrandNew = guard(\'onBrandNew\', f);') === '');
   yes('B9 nor is a comment', names('/* mp.brandNew */\n// mp.brandNew(1)\nmp.set(1); // mp.brandNew') === '');
   yes('B10 nor another object that answers get and set', names('store.get(1); store.brandNew(2); state.isConnected; state.brandNew;') === '');
+  yes('B11 only a registered event assignment is a custom handler',
+    names("mp.makeEventSource('_sample', ''); mp._sample = f;") === '' &&
+    names("mp.makeEventSource('_sample', ''); mp._sample();") === '_sample' &&
+    names("mp.makeEventSource('_sample', ''); mp._another = f;") === '_another' &&
+    names("// mp.makeEventSource('_sample', '');\nmp._sample = f;") === '_sample');
 }
 
 // ---- C. the stand-in ---------------------------------------------------------

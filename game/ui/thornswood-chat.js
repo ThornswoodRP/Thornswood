@@ -872,6 +872,12 @@
       try { sendFrame(ws, chatFrame(item)); return true; }
       catch (e) { }
     }
+    // A writing order spends supplies at the desk being viewed. A later
+    // connection must never submit it on the player's behalf (#4566).
+    if (/^\/journal\s+(?:desk|bind|copy)(?:\s|$)/i.test(text)) {
+      if (notice) note('The writing desk could not be reached. Check your connection and try again.');
+      return false;
+    }
     if (press && text.indexOf('/request-answer-v1 ') === 0) {
       if (notice) note('The request could not be sent. Check your connection and try again.');
       return false;

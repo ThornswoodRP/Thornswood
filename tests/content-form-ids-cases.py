@@ -82,6 +82,23 @@ class FormIds(unittest.TestCase):
             (b'STAT', 0x8b897b, 'ThornswoodRuneLightningMarker')])
         self.assertFalse(any(rec.tag == b'PGRE' for rec in forms))
 
+    def test_written_book_leaves_the_words_to_the_server(self):
+        # #4566. Every bound journal uses this one base. Reading it must
+        # never show another book's text, teach anything or run a script.
+        edid = 'ThornswoodWrittenBook'
+        books = [r for r in self.tool.topic_records() if r.editor_id() == edid]
+        self.assertEqual(len(books), 1)
+        book = books[0]
+        self.assertEqual((book.tag, book.fid, book.flags), (b'BOOK', ids.own_id(edid), 0))
+        fields = dict(self.tool.subrecords(book.data))
+        self.assertEqual(fields[b'FULL'], b'Written Book\0')
+        self.assertEqual(fields[b'DESC'], b'\0')
+        self.assertNotIn(b'VMAD', fields)
+        self.assertEqual(struct.unpack('<BBHiIf', fields[b'DATA']), (0, 0, 0, -1, 0, 0.0))
+        welcome = dict(self.tool.subrecords(self.tool.welcome_book().data))
+        for tag in (b'OBND', b'MODL', b'MODT', b'INAM'):
+            self.assertEqual(fields[tag], welcome[tag], tag)
+
     def test_no_id_is_taken_twice_or_picked_by_hand(self):
         self.assertEqual(ids.problems(self.claims, self.tool.tier_copies_end()), [])
         self.assertGreater(len(self.claims), 1400)

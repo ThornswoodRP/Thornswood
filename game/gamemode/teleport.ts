@@ -1184,9 +1184,12 @@
   }
   function journalCommand(soc, actorId, profileId, parts, text) {
     var verb = String(parts[1] || '').toLowerCase();
-    var s = soc.stateOf(actorId);
-
+    if (verb === 'desk' || verb === 'bind' || verb === 'copy') {
+      var desk = g.__thornswoodWrittenBooks;
+      return desk ? desk.command(actorId, parts) : 'The writing desk is unavailable.';
+    }
     if (!verb || verb === 'list') {
+      var s = soc.stateOf(actorId);
       if (!s.journals.length) { return 'No journals yet. New journal, on Journal in the Esc menu, starts one.'; }
       var names = [];
       for (var i = 0; i < s.journals.length; i++) {
@@ -1245,12 +1248,9 @@
     }
 
     if (verb === 'title') {
-      var s3 = soc.stateOf(actorId);
-      var b3 = soc.findJournal(s3, String(parts[2] || ''));
-      if (!b3) { return 'No such journal.'; }
       var want = parts.slice(3).join(' ').trim();
       if (!want) { return 'Call it what?'; }
-      return soc.titleJournal(actorId, b3.id, want);
+      return soc.titleJournal(actorId, String(parts[2] || ''), want);
     }
 
     if (verb === 'leave') { return soc.leaveJournal(actorId, Number(parts[2]), String(parts[3] || '')); }
@@ -2010,7 +2010,9 @@
       if (word === '/journal') {
         var jr = journalCommand(soc, actorId, profileId, parts, String(cmd.text || ''));
         if (jr) { toProfile(profileId, jr); }
-        soc.push(actorId);
+        if (arg === 'desk' || arg === 'bind' || arg === 'copy' || arg === 'title') {
+          soc.pushJournalSave(actorId);
+        } else { soc.push(actorId); }
         return true;
       }
 

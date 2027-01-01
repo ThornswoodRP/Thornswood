@@ -95,12 +95,20 @@ too, so a restart keeps them:
   stopped sending you requests;
 - whether others see your voice as words, and whether you see theirs.
 
-A journal or a page you share can be read only by the friends you shared
-it with while you are both in the world. Their game receives a copy for
-that session. It never goes into their own journals. Removing a friend
-ends your shares with them. People who add or mute you also have
+A journal or a page you share with friends can be read only by the
+friends you shared it with while you are both in the world. Their game
+receives a copy for that session. It never goes into their own journals.
+Removing a friend ends your shares with them. You can also share pages
+with an office you belong to. People who add or mute you also have
 your profile number and your name on their lists. People you trade with
 see your character's name on their receipts.
+
+**Books you bind at a writing desk.** Binding a journal makes a separate
+book. Anyone who carries it can read it, sell it or make copies. Check
+all the saved pages before you bind them, including pages other people
+wrote. The server keeps the book's number, title and words together.
+It leaves out map pins, sharing permissions and the writer's account
+number. Anything you put in the text itself goes into the book.
 
 **Your list of characters and your settings.** Which characters are yours,
 the slot each sits in on the launcher's menu, when each was last played and
@@ -382,6 +390,8 @@ until 24 September 2026, and both are served from here now.
   backup back leaves the characters it replaced set aside on the server for
   30 days, so it can be undone, and then deleted. The server checks every
   hour.
+- **Bound books** stay with the world. A wipe sets the books aside with
+  the packs that contain them for 30 days in case the wipe is undone.
 - **The logs sent when a session ends**, every file named above and the
   launcher's check that goes with them, are kept for 365 days, like session
   records, unless staff mark the session kept. So is the line copied from
@@ -517,6 +527,8 @@ When the server starts after a deletion, it also removes your profile
 from other characters' friends, mutes, blocks, hidden names and chat lists,
 and from their journal shares. A copy of a shared page already on someone
 else's screen lasts at most until they disconnect or switch characters.
+Deleting a journal or character leaves bound books in circulation. To
+ask staff about a book, give them the number after its title.
 A ticket in the Discord, and the bot's lines about it in the staff ticket
 log, are not deleted by a request: each stays until its 365 days above are
 up, because it is the record of what you were told. What cannot be undone is something you said that somebody

@@ -185,12 +185,15 @@ load order.
 | `thornswoodShipView` | trade-dock-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
 | `thornswoodTrade` | trade.ts | descriptors (each piece's item), since #6245 | view |
 | `thornswoodTradeReceipts` | trade.ts | no form id; transaction identities, names and quantities | state |
+| `thornswoodWrittenBookRead` | written-book-reader.ts | no form id, a request number, the named copy and its words | view, session |
 
 ## The engine's own, and the registers
 
 The engine's own properties (`inventory`, `equipment`, `appearance`,
 `spawnPoint`, `locationalData` and the rest) are the engine's to keep, and
-`StableIds` keeps them by plugin. `craftStock`, `craftOutput` and `craftWork`
+`StableIds` keeps them by plugin. A bound book carries its title and
+book number on the inventory entry. The file for that number in
+`private/written-books` keeps the title and words without any form ids. `craftStock`, `craftOutput` and `craftWork`
 are held in memory and never saved.
 
 The `property.json` register keeps plugin-dependent dropbox items, parcel

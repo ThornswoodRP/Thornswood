@@ -1,7 +1,7 @@
 # Journals
 
-Your pages, on the character. Not a book in the world, and not a
-quest log. Vanilla quests are stopped.
+Your character keeps the journals you write. You can share a page with
+a friend or bind a whole journal into a book to give away or sell.
 
 ## How many
 
@@ -51,9 +51,41 @@ the chat says so and the page shows the journals as they are kept. A
 friend is told of a share only once it is saved
 ([#11155](https://github.com/ThornswoodRP/Thornswood/issues/11155)).
 
-## Who else can read it
+## Making a book
 
-Nobody, until you share. You share with a friend, or with an office
+Stand by a writing desk, open one of your own journals in **J** and
+choose **Writing Desk**. Try the desk at the Riften Fishery or one
+of the [four desks at the College](station-placement.md#writing-desks-4-23-dec-2026-4672).
+Bring one Roll of Paper from a [Haberdasher](professions/tailor/haberdasher.md)
+and one Inkwell from a [Charburner](professions/woodworker/charburner.md)
+for each book, including the first.
+
+**Bind Journal** waits for all your edits to save. If an answer is
+missing after ten seconds, the desk names the page. Open it, check
+what you wrote and press **Retry Save** to send that page again.
+The journal never retries on its own. If the server couldn’t confirm
+a save, the words may still be visible. Review them and save the page
+again before you bind it. If a new name was refused, the journal
+shows its saved name. At the desk, check the name and choose **Use
+saved name** to bind under it, or return to the journal to rename it.
+You can still copy a book from your pack.
+
+**Bind Journal** puts a book in your pack under the journal's title.
+Check every saved page first, including pages added by friends. The
+book keeps the titles, words and line breaks. Map pins, type styles
+and sharing permissions stay in the journal. If the words are too
+long for one book, split them between journals. The desk checks the
+length before taking either supply.
+
+Open a book in your pack to read it. Anyone carrying it can use
+**Copy** at a writing desk. Every copy has the same number and reads
+the same. If you edit or delete the journal later, the books already
+in circulation keep their words. Bind the revised journal to make
+a new book with its own number.
+
+## Who else can read the journal
+
+The original stays private until you share it. You share with a friend, or with an office
 you belong to, and with nobody else. See [Friends](friends.md). Press
 Share, then pick what they get:
 
@@ -89,8 +121,10 @@ of the 12 journals.
 
 ## Where this is
 
-All of it is in the server, on the character, and survives a restart.
-The page sends the server a line for each button; nobody is told to
-type one, and no help names it (#1630).
+The server keeps journals on your character. Bound books survive a
+restart in a separate file for each book number under
+`private/written-books`. The reader accepts up to 48,000 bytes of
+UTF-8 including titles, line breaks and escaped punctuation. The
+buttons send the commands for you (#1630).
 
 A hold's notice board is on [Notice boards](noticeboards.md).

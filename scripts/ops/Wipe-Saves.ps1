@@ -82,6 +82,9 @@
     private\contracts.json   the signed contracts and the offers waiting
                              (#4529), both names on each, so a fresh world
                              would show the old world's characters' words.
+    private\written-books    the pages of the books in this world (#4566).
+                             They go aside with the packs that hold them
+                             and come back with them if the wipe is undone.
     private\hold-economy.json the hold economy counts (what was gathered,
                              crafted, bought, sold and hauled, by day and hold).
                              They name nobody, but every count is the old
@@ -314,7 +317,7 @@ $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
 $Moves = @('world', 'private\characters.json', 'private\property.json', 'private\furniture.json', 'private\farm-claims.json',
            'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json', 'private\office.json', 'private\courts.json', 'private\college.json',
            'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json',
-           'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
+           'private\trade-carts.json', 'private\contracts.json', 'private\written-books', 'private\hold-economy.json',
            'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
            'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized', 'private\dungeon-claims.json',
            'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
@@ -776,7 +779,7 @@ foreach (`$n in `$moveNames) {
     `$to = Join-Path `$dir ((`$leaf -replace '[.]json$', '') + '-before-$stamp.json')
   }
   elseif (`$leaf -eq 'world') { `$to = Join-Path `$dir ('world-before-$stamp') }
-  # Anything else (the dungeon ledger's .initialized mark) keeps its own name too.
+  # The written books folder and each .initialized mark keep their own names too.
   else { `$to = Join-Path `$dir (`$leaf + '-before-$stamp') }
   try { Move-Item -LiteralPath `$p -Destination `$to -Force -EA Stop; 'moved  ' + `$p + '  ->  ' + `$to }
   catch { `$failed = `$true; 'FAILED ' + `$p + '  ' + `$_.Exception.Message }

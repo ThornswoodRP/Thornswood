@@ -117,6 +117,22 @@ try {
   // (3:00:10 PM is 150010), so the stamp comes out before the content is looked for.
   yes('  and never what is in it', !said.some((l) => /5001|Mine|hello/.test(l.split(OLD).join(''))));
   yes('a second pass finds nothing and says nothing', SL.ageAside(R, NOW).length === 0);
+  // #4566. Only the written books move as a folder inside privDir.
+  const books = path.join(scratch, 'books');
+  put(path.join(books, 'server-settings.json'), { privDir: 'records' });
+  const copy = 'written-books-before-' + OLD;
+  const keepBooks = ['written-books', 'written-books-before-' + NEW, 'other-before-' + OLD, 'written-books-before-badstamp'];
+  const wrongType = path.join(books, 'records', 'written-books-before-' + stamp(NOW - 32 * DAY));
+  put(wrongType, 'file');
+  for (const dir of [copy, ...keepBooks]) {
+    put(path.join(books, 'records', dir, '123456789012.json'), { title: 'Winter', text: 'Snow fell.' });
+  }
+  const aged = SL.ageAside(books, NOW);
+  yes('only the expired written books folder under the configured private path goes',
+      gone(path.join(books, 'records', copy)) && there(wrongType) &&
+      keepBooks.every((dir) => there(path.join(books, 'records', dir, '123456789012.json'))));
+  yes('the log names only the folder, never a book or its words',
+      aged.length === 1 && aged[0].includes(copy) && !/123456789012|Winter|Snow fell/.test(aged[0]));
   // The day comes from the stamp's own clock (#10020), so a copy set aside
   // late in the evening or just after midnight keeps its own day wherever
   // the server is and whatever the hour.
@@ -150,6 +166,12 @@ try {
     const s2 = SL.ageAside(R, NOW);
     yes('a link is left as it is and said, and what it points at stays',
         there(path.join(far, 'keep.json')) && s2.some((l) => /set-aside copies: left .*_discarded-.*: it is a link/.test(l)));
+    const bookLink = path.join(books, 'records', copy);
+    fs.symlinkSync(far, bookLink, process.platform === 'win32' ? 'junction' : 'dir');
+    const left = SL.ageAside(books, NOW);
+    yes('a link named like a written books folder and its target stay',
+        there(path.join(far, 'keep.json')) && fs.lstatSync(bookLink).isSymbolicLink() &&
+        left.some((l) => l.includes(copy + ': it is a link')));
   }
 
   // Voice runs under server-log.js too, with no server-settings.json.
