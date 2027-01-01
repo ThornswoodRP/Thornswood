@@ -1320,7 +1320,7 @@ async function handle(req, res) {
     holds has no account to ban, and says so. minutes 0 is for good. pk kills
     the character for good (see PK): it is kept, played on only in the Soul
     Cairn (#7475). Staff
-    may do any of these to staff; the game refuses only doing it to yourself.
+    may moderate other staff, but cannot ban or PK a character on their own account.
     unpk (/unpk) undoes a PK made by mistake, for the admin role only (see
     PK); the character is found by findDead, and o.why is required.
   */
@@ -1484,10 +1484,12 @@ async function handle(req, res) {
     if (!staffPolicy.allowed(staffGame[1]?'dev':'main',st,staffGame[2]==='note'?'record':'ban',Date.now())) return sendJson(res, 403, { error: 'that Discord account holds no staff role' });
     const byName = String(o.byName || st.name || '').slice(0, 60);
     const name = String(o.name || '').slice(0, 60);
-    const key = recordKey(pid);
-    const account = accountOf(pid);
-    const now = Date.now();
     const what = staffGame[2];
+    const account = accountOf(pid);
+    if (account === byId && (what === 'ban' || what === 'banaccount' || what === 'pk')) {
+      return sendJson(res, 400, { error: 'that is your own account' });
+    }
+    const now = Date.now();
 
     if (what === 'ban' || what === 'banaccount') {
       const why = String(o.why || '').trim().slice(0, 500);
@@ -1536,7 +1538,7 @@ async function handle(req, res) {
     }
     const text = String(o.text || '').trim().slice(0, 1000);
     if (!text) return sendJson(res, 400, { error: 'a note says something' });
-    if (!putNote(key, { at: now, by: byName, byId, text, profileId: pid, name, from })) {
+    if (!putNote(account || ('p:' + pid), { at: now, by: byName, byId, text, profileId: pid, name, from })) {
       return sendJson(res, 500, { error: 'could not save' });
     }
     return sendJson(res, 200, { ok: true });
