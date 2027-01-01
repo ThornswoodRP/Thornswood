@@ -588,6 +588,7 @@ namespace Thornswood
                 DateTime startedUtc = DateTime.UtcNow;
                 Process.Start(psi);
                 string startedSession = Discord.NewSession(startedUtc);
+                StartChoiceWatch();
                 // Which release's game files this game runs on, in the line
                 // everybody pastes: the release the install last synced to
                 // (Updater.SyncedRelease), so "on the right update" is a line
@@ -647,6 +648,7 @@ namespace Thornswood
                 try { Keep.Unpark(); } catch (Exception unparkEx) { Swallow.Note("Shell.Play, Keep.Unpark", unparkEx); }
                 try { Presence.Stop(); } catch (Exception stopEx) { Swallow.Note("Shell.Play, Presence.Stop", stopEx); }
                 Keep.TakeNote();
+                StopChoiceWatch();
                 playing = false;
                 Voice.GameEnded();
                 headerVideoDecide();
