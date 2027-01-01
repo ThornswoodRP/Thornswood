@@ -48,6 +48,7 @@ import asyncio
 import hashlib
 import os
 import time
+from collections import deque
 
 import discord
 
@@ -76,9 +77,8 @@ FORUMS = {
     'dev': {'records': 'dev', 'where': '#' + DEV_TASKS_NAME, 'server': 'Dev',
             'label': 'Dev Findings'},
 }
-# How much of the post's replies goes on the board, and how many replies.
+# Room for the text on the board, regardless of the number of Discord pages.
 REPLIES_ROOM = 6000
-REPLIES_READ = 100
 
 _LOCK = asyncio.Lock()
 _STATE = {'marks': None}
@@ -128,14 +128,16 @@ def mark_key(thread_id, user_id, result):
     return '%s:%s:%s' % (int(thread_id), int(user_id), result)
 
 
-def replies_text(messages, starter_id, me_id=None):
-    """What was written in the post under its first message, as one text,
-       oldest first: name, when, what they wrote, and how many files. A
-       reply that comes back with no words and no files is counted, so the
-       comment says the bot could not read it rather than leave it out."""
-    lines, unread = [], 0
-    for m in messages or []:
-        if getattr(m, 'id', None) == starter_id:
+async def _replies(thread):
+    """Read every page. Keep the latest complete replies in time order.
+    Count messages Discord returned empty separately from older replies
+    that did not fit on the board.
+    """
+    me_id = getattr(client.user, 'id', None)
+    lines = deque()
+    used = unread = omitted = 0
+    async for m in thread.history(limit=None, oldest_first=True):
+        if getattr(m, 'id', None) == thread.id:
             continue
         author = getattr(m, 'author', None)
         if getattr(author, 'bot', False) or getattr(author, 'id', None) == me_id:
@@ -151,18 +153,25 @@ def replies_text(messages, starter_id, me_id=None):
                                text or '(no words)')
         if files:
             line += ' (%d file%s attached in the post)' % (files, '' if files == 1 else 's')
+        if len(line) > REPLIES_ROOM:
+            note = ' (continued in the post)'
+            line = line[:REPLIES_ROOM - len(note)] + note
+        # Charge each line for its newline, except the last.
+        used += len(line) + 1
         lines.append(line)
-    out = '\n'.join(lines)
-    if len(out) > REPLIES_ROOM:
-        out = out[:REPLIES_ROOM].rstrip() + '\n(cut here; the rest is in the post)'
-    return out, unread
+        while used - 1 > REPLIES_ROOM:
+            used -= len(lines.popleft()) + 1
+            omitted += 1
+    if omitted:
+        lines.appendleft('(%d earlier repl%s in the post)' % (omitted, 'y' if omitted == 1 else 'ies'))
+    return '\n'.join(lines), unread
 
 
 def _replies_block(replies, unread):
     said = []
     if replies:
         said.append('What was written in the post:\n' + _issue_text(replies, REPLIES_ROOM + 100))
-    else:
+    elif not unread:
         said.append('Nothing was written in the post besides the mark.')
     if unread:
         said.append('The bot could not read the words of %d repl%s; read %s in the post.'
@@ -267,14 +276,6 @@ async def _thread(guild, thread_id):
         except discord.HTTPException:
             return None
     return th if hasattr(th, 'parent_id') else None
-
-
-async def _replies(thread):
-    got = []
-    async for m in thread.history(limit=REPLIES_READ, oldest_first=True):
-        got.append(m)
-    me = getattr(client.user, 'id', None)
-    return replies_text(got, thread.id, me)
 
 
 def _state():
