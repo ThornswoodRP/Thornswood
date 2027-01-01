@@ -55884,7 +55884,7 @@ module.exports = {
     d.items.push(item);
     if (row.data.fee) funds[hold] = (Number(funds[hold]) || 0) + row.data.fee;
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
-                   what: what, count: n, forName: to });
+                   what: what, count: n, forName: to, forPid: item.forPid });
     plog(who, '(profile ' + profileId + ') left', n, what, 'for', to, 'in', hold + '\'s drop box');
     return 'You left ' + (n > 1 ? n + ' ' : '') + what + ' in the box for ' + to + '.';
   }
@@ -56014,7 +56014,7 @@ module.exports = {
     if (it.count <= 0) { d.items.splice(at, 1); }
     var who = characterName(actorId);
     boxLog(hold, { act: 'out', n: it.n, who: profileId, whoName: who, by: it.by, byName: it.name || '',
-                   what: it.what || '', count: n, forName: it.forName || '',
+                   what: it.what || '', count: n, forName: it.forName || '', forPid: Number(it.forPid) || 0,
                    note: back ? back + ' of it rent, owed again' : '' });
     if(!save(true)){
       dropbox[hold]=beforeBox;owing=beforeOwing;
@@ -56404,7 +56404,7 @@ module.exports = {
     var logWas = d.log.slice();
     d.items.push(item);
     boxLog(key, { act: 'in', n: item.n, who: 0, whoName: name, by: 0, byName: name,
-                  what: what, count: n, forName: to, note: 'Not collected from the ship' });
+                  what: what, count: n, forName: to, forPid: item.forPid, note: 'Not collected from the ship' });
     if (!save()) {
       d.items.splice(d.items.indexOf(item), 1);
       d.log = logWas;
@@ -58446,8 +58446,10 @@ module.exports = {
       Object.keys(notices).forEach(function (hold) {
         (notices[hold] || []).forEach(function (n, i) {
           if (!n || !n.letter || !n.delivered || !n.deliveredTo || !n.text) { return; }
+          // A deleted courier leaves "somebody". A letter collected in person has no courier (#11027).
+          var carried = n.taken || n.takenName === 'somebody';
           (keptLetters[n.deliveredTo] || (keptLetters[n.deliveredTo] = [])).push({
-            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '',
+            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: carried ? n.takenName || 'somebody' : '',
             byPid: Number(n.taken) || 0, at: n.delivered,
             parcel: n.parcel ? (Number(n.parcel.count) > 1 ? n.parcel.count + ' ' : '') + (n.parcel.what || 'a parcel') : '' });
         });
@@ -60674,7 +60676,7 @@ module.exports = {
                  entry: JSON.parse(JSON.stringify(p.entry)), forName: name, forPid: by, at: Date.now() };
     d.items.push(item);
     boxLog(hold, { act: 'in', n: item.n, who: by, whoName: name, by: by, byName: name,
-                   what: item.what, count: item.count, forName: name, note: 'a parcel taken down off the board' });
+                   what: item.what, count: item.count, forName: name, forPid: item.forPid, note: 'a parcel taken down off the board' });
     p.boxed = item.n;
     return item.n;
   }
@@ -64352,6 +64354,13 @@ module.exports = {
       var kept = law.cellIn[d].people.filter(function (p) { return !mine(p.pid); });
       if (kept.length !== law.cellIn[d].people.length) { law.cellIn[d].people = kept; c.cells++; lawChanged = true; }
     });
+    // Older box records only have the recipient's name. Link them by hold
+    // and item number to a return, a waiting item or a newer record. Two
+    // characters can have the same name (#11026).
+    var forDeleted = Object.create(null);
+    function addressedToDeleted(hold, row) {
+      return row.forPid ? mine(row.forPid) : row.forName && forDeleted[hold + ':' + row.n];
+    }
     var at = Date.now();
     for (var h in notices) {
       if (!has(notices, h) || !Array.isArray(notices[h])) { continue; }
@@ -64361,6 +64370,7 @@ module.exports = {
         if (!n || typeof n !== 'object') { continue; }
         var touched = false;
         if (mine(n.by)) {
+          if (n.parcel && n.parcel.boxed) { forDeleted[h + ':' + n.parcel.boxed] = true; }
           // A parcel of theirs still going into somebody's pack stays up until that lands (#4560).
           var going = !!n.parcel && !n.down && parcelBusy(h, i, n);
           if (!n.down && !going) { n.down = at; n.downBy = 0; c.posts++; }
@@ -64395,22 +64405,37 @@ module.exports = {
         if (touched) { c.lines++; reg = true; }
       }
     }
+    // A pending deposit can land after this save. Keep the pack receipt
+    // and the goods, but do not put the deleted recipient back.
+    debits.forEach(function (debit) {
+      if (!debit || debit.kind !== 'box-left' || !debit.data || !mine(debit.data.toPid)) { return; }
+      debit.data.toPid = 0; debit.data.to = 'somebody'; c.box++; reg = true;
+    });
     for (var bh in dropbox) {
       if (!has(dropbox, bh) || !dropbox[bh] || typeof dropbox[bh] !== 'object') { continue; }
       var d = dropbox[bh];
+      var record = Array.isArray(d.log) ? d.log : [];
+      record.forEach(function (row) {
+        if (row && row.n && mine(row.forPid)) { forDeleted[bh + ':' + row.n] = true; }
+      });
       var items = Array.isArray(d.items) ? d.items : [];
       for (var j = 0; j < items.length; j++) {
         var it = items[j];
         if (it && mine(it.by)) { it.by = 0; it.name = 'somebody'; delete it.rent; c.box++; reg = true; }
-        if (it && mine(it.forPid)) { it.forPid = 0; c.box++; reg = true; }
+        if (it && addressedToDeleted(bh, it)) {
+          if (it.n) { forDeleted[bh + ':' + it.n] = true; }
+          it.forPid = 0; it.forName = 'somebody'; c.box++; reg = true;
+        }
       }
-      var record = Array.isArray(d.log) ? d.log : [];
       for (var k = 0; k < record.length; k++) {
         var l = record[k];
         if (!l) { continue; }
         var named = false;
         if (mine(l.who)) { l.who = 0; l.whoName = 'somebody'; named = true; }
         if (mine(l.by)) { l.by = 0; l.byName = 'somebody'; named = true; }
+        if (addressedToDeleted(bh, l)) {
+          l.forPid = 0; l.forName = 'somebody'; named = true;
+        }
         if (named) { c.boxRecord++; reg = true; }
       }
     }
@@ -114629,6 +114654,15 @@ module.exports = {
     return 0;
   }
 
+  // Only the public lists and their buttons respect /invisible. A hidden
+  // person is still online for staff, party membership and shared work.
+  function publiclyVisible(id) {
+    return memo('visible' + id, function () {
+      var tools = g.__thornswoodStaffTools;
+      return !(tools && tools.isInvisible && tools.isInvisible(id));
+    });
+  }
+
   /*
     Find somebody by what a person typed, or by the form id the crosshair gave.
 
@@ -114731,8 +114765,7 @@ module.exports = {
         var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
         if (look) { scar = look.scar; care = !!look.care; down = !!look.down; why = look.why; }
       } catch (eLook) { scar = ''; care = false; down = false; why = ''; }
-      var tools = g.__thornswoodStaffTools;
-      var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
+      var invisible = !publiclyVisible(id);
       /*
         And their fame (#8111): the titles and renown a tier 5 clear gave
         them, shown to anybody who looks at them, a stranger too.
@@ -114928,8 +114961,7 @@ module.exports = {
           p: spot.pos || [0, 0, 0],
           c: spot.cell
         };
-        var tools = g.__thornswoodStaffTools;
-        at[profileOf(id)].invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
+        at[profileOf(id)].invisible = !publiclyVisible(id);
       } catch (e) { }
     }
 
@@ -115256,7 +115288,7 @@ module.exports = {
     // Somebody who is no friend is a stranger, here or not (#7476).
     if (!s.friends[pid]) { return STRANGER; }
     var a = actorForProfile(pid);
-    if (a) { return nameOfPerson(a); }
+    if (a && publiclyVisible(a)) { return nameOfPerson(a); }
     var f = s.friends[pid];
     if (f && f.name) { return String(f.name); }
     var kept = [s.muted, s.textOff, s.namesOff];
@@ -115296,6 +115328,7 @@ module.exports = {
     if (hits.length > 1) { return { pid: 0, name: '', why: 'More than one friend by that name.' }; }
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
+    if (!publiclyVisible(target.actorId)) { return { pid: 0, name: '', why: 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
     // A typed name finds only somebody whose name you know: a stranger's
     // real name, or its first letters, gets the same answer as a name nobody
@@ -115317,7 +115350,7 @@ module.exports = {
     var s = stateOf(actorId);
     if (!s.friends[pid]) { return { actorId: 0, why: 'They are not on your friends list.' }; }
     var a = actorForProfile(pid);
-    if (!a) { return { actorId: 0, why: (knownName(s, pid) || 'That friend') + ' is not in the world right now.' }; }
+    if (!a || !publiclyVisible(a)) { return { actorId: 0, why: (knownName(s, pid) || 'That friend') + ' is not in the world right now.' }; }
     return { actorId: a, why: '' };
   }
 
@@ -115673,13 +115706,13 @@ module.exports = {
     ticks once, and a bonus for BEING together is a reason to travel together,
     which is the thing Blade and Patrick were both after.
   */
-  function partyNear(actorId) {
+  function partyNear(actorId, shown) {
     var pid = profileOf(actorId);
     var p = partyOf(pid);
     if (!p || p.members.length < 2) { return 0; }
     var n = 0;
     for (var i = 0; i < p.members.length; i++) {
-      if (p.members[i] === pid) { continue; }
+      if (p.members[i] === pid || (shown && !shown[p.members[i]])) { continue; }
       var them = actorForProfile(p.members[i]);
       if (them && together(actorId, them)) { n++; }
     }
@@ -116225,13 +116258,18 @@ module.exports = {
     var p = partyOf(mine);
     var here = {};
     var all = online();
-    for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
-
-    Object.keys(here).forEach(function (n) { delete seenLast[n]; });
     var visible = memo('visibleOnline', function () {
-      var tools = g.__thornswoodStaffTools;
-      return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
+      return all.filter(function (id) {
+        var pid = profileOf(id);
+        // Freeze the last public checkpoint even if no friend is looking
+        // yet. A hidden person's own tick must not refresh the time (#11048).
+        if (!publiclyVisible(id)) { lastSeen(pid); return false; }
+        delete seenLast[pid];
+        return true;
+      });
     });
+    for (var i = 0; i < visible.length; i++) { here[profileOf(visible[i])] = nameOfPerson(visible[i]); }
+    if (!here[mine]) { here[mine] = nameOfPerson(actorId); }
     var myWhere = whereIs(actorId);
     function distance(id) {
       var other = whereIs(id);
@@ -116282,7 +116320,7 @@ module.exports = {
           if(g.__thornswoodDisguise&&g.__thornswoodDisguise.worn(pid))tags.push('Disguised');
           if(silenced)tags.push('Muted');
           if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
-          return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
+          return {p:pid,name:nameOfPerson(id),me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
             tags:tags, account:info&&info.account||'', discordName:info&&info.discordName||'',
             down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced, spectate:watchable};
         }).filter(function (row) {return row.p>0;});
@@ -116318,7 +116356,8 @@ module.exports = {
         var mp2 = p.members[k];
         party.push({
           p: mp2, name: here[mp2] ? (mp2 === mine || sees(s, mp2) ? here[mp2] : STRANGER) : (s.friends[mp2] && s.friends[mp2].name) || STRANGER,
-          leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
+          leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine,
+          seen: !here[mp2] && s.friends[mp2] ? lastSeen(mp2) : 0
         });
       }
     }
@@ -116346,7 +116385,8 @@ module.exports = {
       if (!Object.prototype.hasOwnProperty.call(nearW, hex)) { continue; }
       var nr = nearW[hex] || {};
       var np = Number(nr.p) || 0;
-      if (!np) { continue; }
+      // A refresh from a button can arrive before the next nearby update.
+      if (!np || !here[np]) { continue; }
       near.push({
         id: hex, p: np, name: String(nr.n || 'somebody'),
         friend: !!nr.f,
@@ -116406,7 +116446,7 @@ module.exports = {
       staffOnline: staffOnline,
       staffAdmin: staffAdmin, staffPermissions:staffPermissions,
       hidden: hidden,
-      together: partyNear(actorId),
+      together: partyNear(actorId, here),
       bonus: Math.round(SOCIAL.partyBonus * 100), partyMost: SOCIAL.mostParty,
       namesAll: !!s.namesAll,
       strangersOff: !!s.strangersOff,

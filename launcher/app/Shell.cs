@@ -2889,15 +2889,12 @@ namespace Thornswood
                 if (parked > 0) Log("Put back " + parked + " parked " + (parked == 1 ? "plugin" : "plugins") + " from another server or build now that " + cfg.BuildName + " has closed.");
             }
             Stats.StoppedPlaying(Stopwatch.GetElapsedTime(playStartedAt));
-            // The other end of the session for the site's log: how long it
-            // ran, who was played, and why it stopped (a quit: the launcher
-            // closes no game for an update since #5608). Off this thread and wrapped: the game has already closed and
-            // nothing here is worth a wait on a network.
+            // Save the end and logs together. Play waits for local capture,
+            // never for the posts to the site.
             double ranFor = Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes;
             int playedAs = chosenId;
-            string endBody = Discord.SessionEndBody(playedAs, ranFor, exceptionExit.Length > 0 ? "crash" : "quit");
             string endedSession = Discord.SessionId;
-            Task<Action> capture = Task.Run(() => Discord.CaptureSessionLogs(endedSession));
+            Task<Action> capture = Task.Run(() => Discord.CaptureSessionEnd(endedSession, playedAs, ranFor, exceptionExit.Length > 0));
             sessionLogCapture = capture;
             // Against the character, not just the install. Skyrim keeps its
             // own play time inside the save, and under SkyMP the character
@@ -2916,13 +2913,7 @@ namespace Thornswood
                 // account that keeps them (#5939).
                 try { YourSettings.SendBack(); }
                 catch (Exception ex) { PresenceLog("Your settings were not sent to your Discord account: " + Failure.Say("Shell, sending settings", ex, "thornswood.net")); }
-                try { Discord.SessionEnd(endBody); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
-                // Then the logs, on the same thread so they go after the
-                // row they attach to exists. This is the only moment they
-                // can be collected: the game truncates its own logs under
-                // Data\Platform at every game start, so anything not taken
-                // now is gone. Until 22 September every report began by
-                // asking the person to go and find four files themselves.
+                // Post the end first so the logs have a row to attach to.
                 Begin(SendCapturedSessionLogs(capture));
             });
             BuildStatRow();
