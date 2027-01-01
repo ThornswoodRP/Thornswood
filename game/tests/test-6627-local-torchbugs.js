@@ -30,7 +30,7 @@ function rig(){
   T.js=line=>chat.push(line);
   const sp={storage: require('../../tests/fixtures/engine-storage')(),on:(event,fn)=>(handlers[event]||(handlers[event]=[])).push(fn),once:(event,fn)=>{if(event==='update')first.push(fn);},
     Game:{getFormFromFile:(id,file)=>id===0xc2d3f&&file==='Skyrim.esm'?base:null,getFormEx:id=>refs.find(r=>r.getFormID()===id&&!r.removed)||null,getPlayer:()=>pc,getCurrentCrosshairRef:()=>target},
-    ObjectReference:{from:x=>x},Debug:{notification:text=>notes.push(text)},Utility:{wait:()=>({then(){}})}};
+    ObjectReference:{from:x=>x&&x.getBaseObject?x:null},Debug:{notification:text=>notes.push(text)},Utility:{wait:()=>({then(){}})}};
   const source=(ga>=0&&gb>ga?front.slice(ga,gb):'')+front.slice(a,b+7);
   new Function('sp','T','globalThis','guard','say','lastLogged',
     source)(sp,T,globals,(_name,fn)=>fn,line=>logs.push(line),{});
@@ -39,11 +39,11 @@ function rig(){
     if(event==='update')for(const fn of first.splice(0))fn();
     for(const fn of handlers[event]||[])fn(e);
   }
-  function make({preblocked=false,unrelated=false}={}){
-    const ref={blocked:preblocked,consumed:false,yield:0,calls:0,getFormID:()=>0xff004321+refs.length,
-      getBaseObject(){if(this.removed)throw Error('deleted reference');return unrelated?other:base;},isActivationBlocked(){return this.blocked;},blockActivation(v){this.blocked=v;},
+  function make({preblocked=false,unrelated=false,id=0xff004321+refs.length}={}){
+    const ref={blocked:preblocked,consumed:false,yield:0,calls:0,getFormID:()=>id,base:unrelated?other:base,
+      getBaseObject(){if(this.removed)throw Error('deleted reference');return this.base;},isActivationBlocked(){return this.blocked;},blockActivation(v){this.blocked=v;},
       activate(){this.calls++;if(!this.blocked&&!this.consumed){this.consumed=true;this.yield++;}}};
-    const id=ref.getFormID();ref.getFormID=()=>id;refs.push(ref);return ref;
+    refs.push(ref);return ref;
   }
   return {make,notes,logs,fire,globals,T,first,pc,cell,chat,
     pick:id=>{
@@ -112,6 +112,56 @@ function rig(){
 {
   const r=rig(),bug=r.make();r.state('hunter');r.fire('objectLoaded',{object:bug,isLoaded:false});
   yes('unloading releases the activation flag owned by this gate',!bug.blocked);
+}
+{
+  const r=rig();r.state('hunter');
+  // Same insect, fresh wrapper for each Skyrim event. Last frame's native
+  // wrapper is invalid even though the insect is still in the form table.
+  const bug=r.make(),old=Proxy.revocable(bug,{});
+  r.fire('objectLoaded',{object:old.proxy,isLoaded:true});old.revoke();
+  let error;
+  try { r.fire('objectLoaded',{object:bug,isLoaded:false}); } catch(e) { error=e; }
+  yes('unload uses a fresh wrapper without a native error',!error&&!bug.blocked&&!r.logs.length);
+  bug.blocked=true;
+  r.fire('cellFullyLoaded',{cell:r.cell});r.state('gatherer');
+  yes('the new cell keeps a later block on the same insect',bug.blocked);
+}
+{
+  const r=rig(),gone=r.make();r.state('hunter');gone.removed=true;
+  r.fire('objectLoaded',{object:gone,isLoaded:false});
+  const replacement=r.make({id:gone.getFormID(),preblocked:true});
+  r.pick(1004);r.fire('update');r.state('gatherer');
+  yes('a missing form is forgotten on unload before character selection',gone.blocked&&replacement.blocked&&!r.logs.length);
+}
+{
+  const r=rig(),old=r.make();r.state('hunter');old.removed=true;
+  const lever=r.make({id:old.getFormID(),preblocked:true,unrelated:true});
+  r.fire('objectLoaded',{object:lever,isLoaded:false});
+  yes('unload never restores the old wrapper or a replacement activator',old.blocked&&lever.blocked);
+}
+{
+  const r=rig(),changed=r.make(),live=r.make();r.state('hunter');
+  const original=changed.base;
+  changed.base={getFormID:original.getFormID,getType:()=>29};
+  r.fire('objectLoaded',{object:changed,isLoaded:true});
+  changed.base=original;r.state('gatherer');r.press(live);
+  yes('a change of form type retires ownership without affecting a live catch',changed.blocked&&live.yield===1&&live.calls===1);
+}
+{
+  const r=rig(),gone=r.make();r.state('hunter');gone.removed=true;
+  r.fire('objectLoaded',{object:{getFormID:gone.getFormID},isLoaded:false});
+  const next=r.make({id:gone.getFormID(),preblocked:true});
+  r.state('gatherer');
+  yes('an unload with only a form ID retires the block before ID reuse',next.blocked);
+}
+{
+  const r=rig(),bug=r.make();r.state('hunter');
+  const block=bug.blockActivation;
+  bug.blockActivation=()=>{throw Error('form vanished during cleanup');};
+  let error;
+  try { r.fire('objectLoaded',{object:bug,isLoaded:false}); } catch(e) { error=e; }
+  bug.blockActivation=block;r.state('gatherer');
+  yes('an interrupted cleanup forgets ownership before propagating the error',error?.message==='form vanished during cleanup'&&bug.blocked);
 }
 {
   const r=rig(),bug=r.make();r.fire('cellFullyLoaded',{cell:r.cell});
