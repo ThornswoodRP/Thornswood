@@ -122,7 +122,7 @@ try {
   yes('  and written lately kept', rd(log + '.5') === 'no stamp, written lately\n');
   yes('a file that is not a rolled log is not touched (server.log.bak)', rd(log + '.bak') === allOld);
   yes('the live server.log is not touched by the sweep', rd(log) === stamp(now) + 'today\n');
-  yes('the sweep says what it deleted and cut', said.length === 1 && /2 rolled logs deleted, 1 cut/.test(said[0]));
+  yes('the sweep says what it deleted and cut: ' + said.join('; '), said.length === 1 && /2 rolled logs deleted, 1 cut/.test(said[0]));
   yes('no address older than 30 days is left in any rolled log',
     W.rolledFiles(log).every((f) => (rd(f) || '').indexOf('203.0.113.9') < 0 && (rd(f) || '').indexOf('203.0.113.10') < 0));
 
@@ -171,11 +171,45 @@ try {
       rd(file) === retained && fs.statSync(file, { bigint: true }).ino === inode);
   }
 
+  // Stop after truncation has really happened, before returning to the cutter.
+  const clockFile = tornLog + '.3';
+  fs.writeFileSync(clockFile, oldPart + retained);
+  fs.utimesSync(clockFile, written, written);
+  let truncated = false;
+  fs.ftruncateSync = function () {
+    realTruncate.apply(fs, arguments);
+    truncated = true;
+    throw new Error('EIO: stopped after truncation');
+  };
+  try { W.sweep(tornLog, now); } finally { fs.ftruncateSync = realTruncate; }
+  W.sweep(tornLog, now);
+  yes('a stop after truncation leaves exactly the retained bytes', truncated && rd(clockFile) === retained);
+  yes('a stop after truncation does not lose the original modification time',
+    truncated && Math.abs(fs.statSync(clockFile).mtimeMs - written.getTime()) < 2000);
+  yes('the time record is removed after a recovered cut', fs.readdirSync(torn).length === 1);
+
+  fs.writeFileSync(clockFile, oldPart + retained);
+  fs.utimesSync(clockFile, written, written);
+  fs.ftruncateSync = function () {
+    realTruncate.apply(fs, arguments);
+    throw new Error('EIO: stopped after truncation');
+  };
+  try { W.sweep(tornLog, now); } finally { fs.ftruncateSync = realTruncate; }
+  const timeLink = fs.readdirSync(torn).find((n) => n.startsWith('server.log.3.cut-time-'));
+  fs.unlinkSync(clockFile);
+  fs.writeFileSync(clockFile, retained);
+  const replaced = fs.statSync(clockFile, { bigint: true });
+  W.sweep(tornLog, now);
+  yes('a cut time from a removed log cannot change a replacement or keep the old log around',
+    !!timeLink && !fs.existsSync(path.join(torn, timeLink)) && rd(clockFile) === retained &&
+    fs.statSync(clockFile, { bigint: true }).mtimeMs === replaced.mtimeMs);
+
   // Interrupt the journal itself, before any retained bytes are moved.
   for (const at of [1, Buffer.byteLength(oldPart + retained), Buffer.byteLength(oldPart + retained + retained)]) {
     const file = tornLog + '.3';
     fs.writeFileSync(file, oldPart + retained);
     const inode = fs.statSync(file, { bigint: true }).ino;
+    fs.utimesSync(file, written, written);
     let short = false, stopped = false;
     fs.writeSync = function (fd, buf, offset, count, pos) {
       if (short) { stopped = true; throw new Error('EIO: interrupted staging'); }
@@ -186,6 +220,8 @@ try {
     W.sweep(tornLog, now);
     yes('after a short journal write at byte ' + at + ', the cut leaves exactly the retained bytes in the same file',
       stopped && rd(file) === retained && fs.statSync(file, { bigint: true }).ino === inode);
+    yes('a short journal write at byte ' + at + ' does not lose the original modification time',
+      stopped && Math.abs(fs.statSync(file).mtimeMs - written.getTime()) < 2000);
   }
 
   // Another file put at the name between the look and the write is not
