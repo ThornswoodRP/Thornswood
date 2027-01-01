@@ -123,7 +123,6 @@ if (-not (Test-Path -LiteralPath $Script) -or -not $pwsh) { Done }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('ts-close-shipped-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $calls = Join-Path $work 'calls.txt'
-$routes = Join-Path $work 'routes.json'
 $git = Join-Path $work 'repo'
 
 function G([string[]]$a) {
@@ -156,7 +155,9 @@ function Answer-Issues($t, $asked) {
         if (@($t.refuse) -contains $base) { $repo["i$n"] = $null; $errors += [pscustomobject]@{ message = "Could not resolve to an Issue with the number of $n." }; continue }
         $page = $base + '/comments?per_page=100&page=1'
         $cs = @(if ($t.answers.PSObject.Properties[$page]) { $t.answers.$page })
-        $labels = @(if ($t.answers.PSObject.Properties[$base]) { $t.answers.$base.labels })
+        $labels = @(if ($t.answers.PSObject.Properties[$base]) {
+            foreach ($label in $t.answers.$base.labels) { [pscustomobject]@{ name = $label.name } }
+        })
         $again = @(if ($t.answers.PSObject.Properties[$base] -and $t.answers.$base.PSObject.Properties['reopened']) { $t.answers.$base.reopened })
         $repo["i$n"] = [pscustomobject]@{
             timelineItems = [pscustomobject]@{ nodes = @($again | ForEach-Object {
@@ -185,10 +186,15 @@ function Invoke-RestMethod {
     $key = $Method.ToUpperInvariant() + ' ' + ($Uri -replace '^https://api\.github\.com/', '')
     $text = if ($Body -is [byte[]]) { [Text.Encoding]::UTF8.GetString($Body) } else { [string]$Body }
     [IO.File]::AppendAllText($callsFile, ($key + ' ' + $Headers['Authorization'] + ' ' + $text).Trim() + "`n", [Text.Encoding]::UTF8)
-    $t = Get-Content -LiteralPath $routesFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $t = $global:standInRoutes
     if (@($t.refuse) -contains $key) { throw 'Response status code does not indicate success: 403 (Forbidden).' }
     if ($key -eq 'POST graphql') { return (Answer-Issues $t ($text | ConvertFrom-Json)) }
-    if ($t.answers.PSObject.Properties[$key]) { $v = $t.answers.$key; if ($v -is [array]) { return ,$v }; return $v }
+    if ($t.answers.PSObject.Properties[$key]) {
+        # Give the caller a fresh REST response, including for one-item arrays.
+        $v = ConvertTo-Json -InputObject $t.answers.$key -Depth 12 | ConvertFrom-Json -NoEnumerate
+        if ($v -is [array]) { return ,$v }
+        return $v
+    }
     if ($Method -eq 'Get') { return ,@() }
     return [pscustomobject]@{}
 }
@@ -197,14 +203,16 @@ function Invoke-RestMethod {
 
 function Run([string[]]$extra, [hashtable]$answers, [string[]]$refuse = @(), [string]$commit = $script:shipped, [string]$repoDir = $git) {
     Remove-Item -LiteralPath $calls -Force -ErrorAction SilentlyContinue
-    [IO.File]::WriteAllText($routes, (@{ answers = $answers; refuse = $refuse } | ConvertTo-Json -Depth 12), (New-Object Text.UTF8Encoding($false)))
+    # Snapshot the table once per run. The sixty-issue case makes 125 calls
+    # and only its three GraphQL reads need the issue data.
+    $routes = @{ answers = $answers; refuse = $refuse } | ConvertTo-Json -Depth 12 | ConvertFrom-Json
     # #6088: keep each case in a fresh PowerShell session so the stand-ins,
     # exit status and script state cannot leak. A separate pwsh process per
     # case put this test at 261 seconds of its 300 on a busy Windows runner.
     $shell = [PowerShell]::Create()
     try {
         $shell.Runspace.SessionStateProxy.SetVariable('callsFile', $calls)
-        $shell.Runspace.SessionStateProxy.SetVariable('routesFile', $routes)
+        $shell.Runspace.SessionStateProxy.SetVariable('standInRoutes', $routes)
         $null = $shell.AddScript($standIn).Invoke()
         $shell.Commands.Clear()
         $null = $shell.AddCommand($Script).AddParameter('Commit', $commit).AddParameter('RepoDir', $repoDir)
@@ -355,6 +363,10 @@ try {
     Yes '  and nothing else was written' ($w.Count -eq 19)
     Yes '  every call carries the token gh is signed in with' ($r.Calls.Count -gt 0 -and @($r.Calls | Where-Object { $_ -notmatch ' Bearer test-token' }).Count -eq 0)
     Yes '  the summary names what closed' ($r.Out -match 'Closed \(11\): #1 #6 #7 #10 #13 #15 #16 #17 #20 #23 #24')
+    $asks = @($r.Calls | Where-Object { $_ -like 'POST graphql *' })
+    Yes ("17 the comments and labels of all the issues are read in one call, not one or two each ({0} reads)" -f $asks.Count) (
+        $asks.Count -eq 1 -and @($r.Calls | Where-Object { $_ -match '^GET repos/[^ ]+/issues/\d+ ' }).Count -eq 0 -and
+        @($r.Calls | Where-Object { $_ -match '^GET repos/[^ ]+/issues/\d+/comments' -and $_ -notmatch '/issues/13/' }).Count -eq 0)
 
     # The grammar is done-on-merge.yml's (#8127): the same two patterns, as
     # written in that workflow's PowerShell.
@@ -377,11 +389,6 @@ try {
     Yes '  and still closes the others' (@($r.Writes | Where-Object { $_ -like "PATCH repos/$Slug/issues/1 *" -or $_ -like "PATCH repos/$Slug/issues/13 *" }).Count -eq 2)
 
     # ---- 17: every issue's comments and labels in a few calls ------------------
-    $r = Run @() $answers
-    $asks = @($r.Calls | Where-Object { $_ -like 'POST graphql *' })
-    Yes ("17 the comments and labels of all the issues are read in one call, not one or two each ({0} reads)" -f $asks.Count) (
-        $asks.Count -eq 1 -and @($r.Calls | Where-Object { $_ -match '^GET repos/[^ ]+/issues/\d+ ' }).Count -eq 0 -and
-        @($r.Calls | Where-Object { $_ -match '^GET repos/[^ ]+/issues/\d+/comments' -and $_ -notmatch '/issues/13/' }).Count -eq 0)
     $keepBoard = $script:boardFile
     $script:boardFile = Join-Path $work 'board-many.json'
     [IO.File]::WriteAllText($script:boardFile, ([ordered]@{ read_at = '2026-10-22T13:41:52Z'; items = @(101..160 | ForEach-Object { Card $_ 'Merged' }) } | ConvertTo-Json -Depth 6))

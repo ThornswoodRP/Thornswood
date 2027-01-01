@@ -358,6 +358,17 @@ const fb = front.indexOf(TAIL, fa);
 yes('the idle block is in thornswood-front.js where this expects it', fa >= 0 && fb > fa);
 if (!(fa >= 0 && fb > fa)) { done(); } else {
 const idle = front.slice(fa, fb + TAIL.length);
+const login = [
+  ['  function backgroundReader(paths) {', '\n  /*\n'],
+  ['  function passProfile(raw) {', '\n\n'],
+  ['  function connectionInStorage() {', '\n  /*'],
+  ['  const PASS_FILE = ', '\n  /*\n    Field of view']
+].map(function ([first, last]) {
+  const start = front.indexOf(first);
+  const end = front.indexOf(last, start);
+  if (start < 0 || end <= start) throw new Error('Missing ' + first);
+  return front.slice(start, end);
+}).join('\n');
 yes('sessionEnded sits in it beside afkOut', /function sessionEnded\(sentence\) \{/.test(idle));
 const RA = '  function relogAs(id) {';
 const ra = front.indexOf(RA);
@@ -373,7 +384,7 @@ const relog = front.slice(ra, rb + 4);
   connection it has), and onTick answers "disconnect" with reconnect(), which
   is createClient. After destroyClient there is no connection to read.
 */
-function game() {
+function game(priorDenial) {
   const g = { now: 1000000, logs: [], js: [], told: [], lineStarts: [], handlers: {}, quit: 0,
               net: { up: true, created: 0, destroyed: 0, answered: 0 } };
   const box = {
@@ -396,7 +407,11 @@ function game() {
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
       on: function (ev, fn) { (g.handlers[ev] = g.handlers[ev] || []).push(fn); },
-      storage: require('../../tests/fixtures/engine-storage')(),
+      readFileInBackground: function (file, cb) {
+        const text = (g.files || {})[file];
+        if (g.delayed) { g.delayed.push(() => cb(text)); } else { cb(text); }
+      },
+      storage: require('../../tests/fixtures/engine-storage')(priorDenial ? { thornswoodConnectionDenied: priorDenial } : {}),
       Game: {
         getPlayer: function () {
           return { getPositionX: function () { return 0; }, getPositionY: function () { return 0; },
@@ -413,10 +428,11 @@ function game() {
     }
   };
   vm.createContext(box);
-  vm.runInContext(MENU_PHASE + idle + '\n' + relog + '\n;globalThis.__api = { relogAs: relogAs,' +
+  vm.runInContext(MENU_PHASE + idle + '\n' + relog + '\n' + login + '\n;globalThis.__api = { relogAs: relogAs,' +
                   ' set endAsked(v) { sessionEndAsked = v; }, get gone() { return afkGone; } };', box);
   g.box = box;
   g.api = box.globalThis.__api;
+  g.tick = function () { (g.handlers.tick || []).forEach(function (fn) { fn(); }); };
   g.update = function () { (g.handlers.update || []).forEach(function (fn) { fn(); }); };
   g.pass = function (ms) { const end = g.now + ms; while (g.now < end) { g.now = Math.min(end, g.now + 500); g.update(); } };
   // The server's kick, as skymp5-client sees it.
@@ -431,6 +447,98 @@ function game() {
 }
 
 const SENTENCE = 'Thornswood is full: 25 people are in the world, the most it holds at once.';
+
+{
+  // A refused login before the first load (#11261). After 90 seconds
+  // watchChoice has given up tracking the pick. The server's timeout is
+  // three minutes, and the only callbacks here are ticks.
+  const G = game();
+  G.box.globalThis.__thornswoodInWorld = false;
+  G.box.menuChosenId = 0;
+  G.box.myName = function () { throw new Error('there is no character at the title'); };
+  G.tick();
+  yes('unset engine storage does not show a refusal', G.box.menuAgain === null);
+  G.now += 180000;
+  G.box.sp.storage.thornswoodConnectionDenied = { at: G.now, error: 'Pick your character again.' };
+  G.net.up = false; // NetworkingService closes it on the next tick.
+  G.tick();
+  yes('the refusal returns to character choice with its reason before a world update',
+    G.box.menuAgain && G.box.menuAgain.id === 4242 && G.box.menuAgain.ended.includes('Pick your character again.') &&
+    G.box.menuPhase === 0 && G.box.globalThis.__thornswoodChoiceHeld);
+  yes('already at the title, the game never asks Skyrim to quit', G.quit === 0);
+  const choice = G.box.menuAgain;
+  G.tick(); G.update();
+  yes('the next tick and update do not show the refusal twice or reconnect',
+    G.box.menuAgain === choice && G.quit === 0 && G.net.created === 0);
+  G.api.relogAs(4242);
+  yes('a new pick can connect again', G.net.created === 1 && G.net.up);
+}
+
+{
+  const G = game({ at: 1, error: 'Before this plugin loaded' });
+  const store = G.box.sp.storage;
+  const pass = 'Data/Platform/thornswood-pass.txt';
+  const key = 'Data/Platform/thornswood-pass-key.txt';
+  const prefix = 'jp1.' + Buffer.from(JSON.stringify({ p: 4242 })).toString('base64url') + '.';
+  G.box.globalThis.__thornswoodInWorld = false;
+  store.thornswoodConnection = { seq: 1, state: 'accepted' };
+  G.files = { [pass]: prefix + 'first', [key]: 'first an-example-for-the-first' };
+  G.tick();
+  yes('a past refusal at plugin load leaves a new sign-in alone',
+    !G.box.menuAgain && store.thornswoodJoinPass.pass === G.files[pass]);
+  store.thornswoodConnectionDenied = { at: G.now, error: 'Refused' };
+  G.tick(); G.now += 1000; G.tick(); G.update();
+  yes('the refused pair cannot come back from disk or reach the relay at the choice',
+    store.thornswoodJoinPass === null && G.told.length === 0);
+  G.api.relogAs(4242);
+  G.box.menuPhase = 9;
+  store.thornswoodConnection = { seq: 2, state: 'accepted' };
+  G.tick();
+  yes('a second pick of the same character waits for a different pass', store.thornswoodJoinPass === null);
+  G.files[pass] = prefix + 'second';
+  G.files[key] = 'second an-example-for-the-second';
+  G.now += 1000; G.tick();
+  yes('a new pair reaches the retry before the world loads', store.thornswoodJoinPass && store.thornswoodJoinPass.pass === G.files[pass]);
+}
+
+{
+  // A disk callback that was still outstanding when the login ended must
+  // never supply a pair to the next connection, even for the same character.
+  const G = game();
+  const store = G.box.sp.storage;
+  const pass = 'Data/Platform/thornswood-pass.txt';
+  const key = 'Data/Platform/thornswood-pass-key.txt';
+  G.box.globalThis.__thornswoodInWorld = false;
+  G.files = {
+    [pass]: 'jp1.' + Buffer.from(JSON.stringify({ p: 4242 })).toString('base64url') + '.old',
+    [key]: 'old an-example-for-the-old'
+  };
+  G.delayed = [];
+  store.thornswoodConnection = { seq: 1, state: 'accepted' };
+  G.tick();
+  G.delayed.shift()();
+  store.thornswoodConnectionDenied = { at: G.now, error: 'Refused' };
+  G.tick();
+  G.files = {};
+  G.now += 500;
+  G.api.relogAs(4242);
+  G.box.menuPhase = 9;
+  store.thornswoodConnection = { seq: 2, state: 'accepted' };
+  G.tick();
+  G.delayed.shift()();
+  G.tick();
+  yes('the previous read finishing after the next connection cannot answer it', !store.thornswoodJoinPass);
+}
+
+{
+  const G = game();
+  G.box.sp.storage.thornswoodConnectionDenied = { at: G.now, error: 'Already connected.' };
+  G.tick();
+  yes('a refusal in the world waits for the world update', G.net.up && G.quit === 0);
+  G.update();
+  yes('the world still closes and returns to the choice on refusal',
+    !G.net.up && G.quit === 1 && G.box.menuAgain && G.box.menuAgain.ended.includes('Already connected.'));
+}
 
 {
   // Before #1157: the kick alone, and the client answers it.
