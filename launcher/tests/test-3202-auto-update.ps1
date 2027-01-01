@@ -98,7 +98,8 @@ $ovd = (Body $upd 'static void LauncherAnswer(bool asked, Updater.LauncherUpdate
 Yes 'LauncherAnswer and ShowUpdate only paint the answer and start no update themselves' ($ovd.Length -gt 0 -and -not ($ovd -match 'RunUpdate\(|UpdateNow\('))
 # Since #5608 nothing closes the game for an update: the check waits for the
 # game to close and runs then.
-Yes 'the game closing runs an update check' ($shell -match '(?s)Discord\.SessionEnd\(.*?CheckUpdatesBackground\(false\)' -and $shell -notmatch 'closedForUpdate')
+$finish = Body $shell 'static void FinishGameSession()'
+Yes 'the game closing runs an update check' ($finish.Contains('CheckUpdatesBackground(false);') -and $shell -notmatch 'closedForUpdate')
 
 # ---- 5: one update at a time --------------------------------------------------------
 $run = Body $upd 'static async Task RunUpdateAsync(Action<bool> after)'
