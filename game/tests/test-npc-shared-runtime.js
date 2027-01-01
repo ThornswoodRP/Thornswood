@@ -1135,6 +1135,30 @@ test('Fresh loaded identities enroll after pagination without duplicate preparat
   }
   f.stop();
 });
+// TEMPORARY #9718: check the population beside each memory reading.
+test('The last native NPC scan and the preload count can differ without another lookup', () => {
+  const f = fixture({count:1,population:homePolicy([100,100,0],60,80)});
+  f.advance(1000);
+  assert.match(f.activity(), /native scan \?/);
+  f.advance(5000);
+  f.addNpc(9001);
+  assert.match(f.activity(), /native scan 1,/);
+  f.advance(5000);
+  const reads = f.loadedLookups();
+  for(let i=0;i<2;i++) {
+    assert.match(f.activity(), /2 owned, 2 active, 1 loaded, .*native scan 2, meshes 1, banks 1, nav blocks 1/);
+  }
+  assert.equal(f.loadedLookups(), reads);
+  const scan = f.api.getLoadedNpcIds;
+  f.api.getLoadedNpcIds = () => { throw new Error('missing scan'); };
+  f.advance(5000);
+  assert.match(f.activity(), /native scan \?/);
+  f.api.getLoadedNpcIds = scan;
+  f.advance(5000);
+  assert.match(f.activity(), /native scan 2,/);
+  f.stop();
+});
+// END TEMPORARY #9718
 test('Ambient routine remains active inside a narrow authored home leash', () => {
   const home = [300,300,0], leash = 25;
   const f = fixture({count:1,npc:{1:{pos:home.slice()}},population:homePolicy(home,60,leash)});

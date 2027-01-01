@@ -946,10 +946,19 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(enrolled.has(id) || excluded.has(id)) return;
     enrolled.add(id);preparing.push(id);wake();
   }
+  // TEMPORARY #9718: loaded counts the identities preloaded. Discovery also sees later arrivals.
+  let lastScanCount;
+  // END TEMPORARY #9718
   function discover() {
+    // TEMPORARY #9718: a failed scan must not repeat the previous number.
+    lastScanCount=undefined;
+    // END TEMPORARY #9718
     try {
       if(api.getLoadedNpcIds) {
         const ids=nativeCall('getLoadedNpcIds');
+        // TEMPORARY #9718: keep only the count from the existing scan.
+        lastScanCount=ids.length;
+        // END TEMPORARY #9718
         if(population.reconcile) population.reconcile(ids);
         for(const id of ids) enroll(id);
       }
@@ -2372,8 +2381,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // The NPCs' part of the server's own line (small-helpers.ts): how they
   // stand now, and what they did since it was last asked for.
   function activity() {
-    const line=owned.size+' owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground, '+
+    let line=owned.size+' owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground, '+
       moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+shots+' shots, '+navigation.pending()+' mesh jobs pending';
+    // TEMPORARY #9718: track native NPCs and the index. Each block of tile references holds 1 MiB.
+    line+=', native scan '+(lastScanCount===undefined ? '?' : lastScanCount)+', meshes '+navigation.meshes.size+
+      ', banks '+banks.size+', nav blocks '+navigation.tiles.stats().blocks;
+    // END TEMPORARY #9718
     moved=0;background=0;attacks=0;shots=0;
     return line;
   }
