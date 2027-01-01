@@ -183,6 +183,10 @@ try {
     $rf = Join-Path $tmp 'releases.json'
     [IO.File]::WriteAllText($rf, ($rels | ConvertTo-Json -Depth 5))
     [IO.File]::WriteAllText((Join-Path $rd 'build-1.3.23.json'), (@{ tag = 'build-1.3.23'; commit = $commit; parts = @{} } | ConvertTo-Json))
+    $threw = $false
+    try { Get-MergeReleasePrevious -ReleasesFile $rf -ManifestDir $rd -RequireLatest | Out-Null }
+    catch { $threw = $_.Exception.Message -match 'build-1.3.24.*manifest.json' }
+    Yes 'the release builder cannot fall back past a missing manifest on the newest channel build' $threw
     $p = Get-MergeReleasePrevious -ReleasesFile $rf -ManifestDir $rd
     Yes 'the Release before is the newest published build-* with a manifest, drafts and agent tags skipped' ($null -ne $p -and $p.Tag -eq 'build-1.3.23' -and $p.Commit -eq $commit -and $p.Id -eq 4)
     [IO.File]::WriteAllText((Join-Path $rd 'build-1.3.23.json'), (@{ tag = 'build-1.3.21'; commit = $commit; parts = @{} } | ConvertTo-Json))
@@ -210,6 +214,10 @@ try {
     Yes '  and the workflow reads every page of Releases, never one page alone' (
         $wfText -notmatch 'releases\?per_page' -and ([regex]::Matches($wfText, 'Get-MergeReleaseList')).Count -ge 2)
     [IO.File]::WriteAllText($rf, '[]')
+    $threw = $false
+    try { Get-MergeReleasePrevious -ReleasesFile $rf -ManifestDir $rd -RequireLatest | Out-Null }
+    catch { $threw = $_.Exception.Message -match 'no published build' }
+    Yes '  an empty channel cannot supply a signed inventory' $threw
     Yes '  and with no build Release yet there is none' ($null -eq (Get-MergeReleasePrevious -ReleasesFile $rf -ManifestDir $rd))
 
     # ---- the delta's base, the channel's own full package on a Release ------------
@@ -528,25 +536,16 @@ try {
     Yes '  and so does a commit that is not 40 hex' ($LASTEXITCODE -ne 0)
     Yes '  with no record staged and no Release before, nothing is gone' ($list.PSObject.Properties['gone'] -and @($list.gone).Count -eq 0)
 
-    # What the release no longer ships (#4825; Build-GameFiles.ps1, WHAT IS
-    # GONE): the record's :gone: as it says it, files the Release before
-    # listed and this one does not by the sha256 they had, and the sha256
-    # entries the Release before carried, unless the record has a word on
-    # the path. A path the list ships is never gone.
+    # The signed inventory is the sole source of removal rules. Preserve
+    # literal rules even across skipped builds. Never inherit public bytes.
     $shaA = 'a' * 64; $shaB = 'b' * 64; $shaC = 'c' * 64; $shaD = 'd' * 64
-    Put (Join-Path $root 'record/record.json') (([ordered]@{
-        'Data\a.esp' = '1:' + (Sha (Join-Path $root 'Game/Data/a.esp'))
-        ':gone:Data\old.esp' = 'always'
-        ':gone:Data\b.esp' = 'removed'
-        ':gone:Data\named.esp' = 'removed'
-        ':gone:Data\Interface\skyui\config.txt' = $shaA
-    }) | ConvertTo-Json)
     $prevList = Join-Path $tmp 'prev/game-files.json'
-    Put $prevList (([ordered]@{ schema = 1; commit = $commit; channel = 'dev'; from = 'r1'
+    Put $prevList (([ordered]@{ schema = 1; commit = $commit; channel = 'dev'; from = 'build-1.3.1'
         files = @([ordered]@{ path = 'Data/a.esp'; size = 1; sha256 = $shaA }, [ordered]@{ path = 'Data/dropped.esp'; size = 1; sha256 = $shaB },
-                  [ordered]@{ path = 'Data/old.esp'; size = 1; sha256 = $shaC }, [ordered]@{ path = 'Data/Thornswood-Last.esp'; size = 1; sha256 = $shaC })
+                  [ordered]@{ path = 'Data/Thornswood-Last.esp'; size = 1; sha256 = $shaC })
         gone = @([ordered]@{ path = 'Data/carried.esp'; value = $shaD }, [ordered]@{ path = 'Data/word.esp'; value = 'removed' },
-                 [ordered]@{ path = 'Data/named.esp'; value = $shaD }, [ordered]@{ path = 'Data/Interface/racesex_menu.swf'; value = $shaB },
+                 [ordered]@{ path = 'Data/old.esp'; value = 'always' }, [ordered]@{ path = 'Data/Interface/skyui/config.txt'; value = $shaA },
+                 [ordered]@{ path = 'Data/b.esp'; value = 'removed' }, [ordered]@{ path = 'Data/Interface/racesex_menu.swf'; value = $shaB },
                  [ordered]@{ path = 'Data/meshes/actors/character/behaviors/0_master.hkx'; value = $shaD })
     }) | ConvertTo-Json -Depth 4)
     $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'g5') -Root $root -Commit $commit -SkipStage -PreviousList $prevList 2>&1
@@ -556,12 +555,17 @@ try {
     # The built behavior file ships in every release since #4571, so the gone
     # before's sha256 for it is carried like any file of ours.
     Yes ('Build-GameFiles.ps1 lists what is gone, sorted by path: ' + $gone) ($rc5 -eq 0 -and
-        $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/meshes/actors/character/behaviors/0_master.hkx=$shaD,Data/named.esp=removed,Data/old.esp=always"))
-    # Nor anything the launcher makes on each computer (#4798), whichever list
-    # named it: the record, the files before or the gone before.
+        $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/meshes/actors/character/behaviors/0_master.hkx=$shaD,Data/old.esp=always,Data/word.esp=removed"))
+    # Never delete anything the launcher makes on each computer (#4798).
     Yes '  and none of the menus or Thornswood-Last.esp, which the launcher makes on each computer' ($rc5 -eq 0 -and
         $gone -notmatch 'skyui|racesex_menu|Thornswood-Last')
     Yes '  and the game zip is the same bytes, the gone list being only in the list' ($rc5 -eq 0 -and (Sha (Join-Path $tmp 'g5/game.zip')) -eq (Sha $z1))
+    Put (Join-Path $root 'Game/Data/dropped.esp') 'back again'
+    $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'g8') -Root $root -Commit $commit -SkipStage -PreviousList (Join-Path $tmp 'g5/game-files.json') 2>&1
+    $g8 = if ($LASTEXITCODE -eq 0) { Get-Content -LiteralPath (Join-Path $tmp 'g8/game-files.json') -Raw | ConvertFrom-Json } else { $null }
+    Yes '  a file shipped again leaves gone while the other rules survive the next release' ($g8 -and
+        'Data/dropped.esp' -cin $g8.files.path -and 'Data/dropped.esp' -notin $g8.gone.path -and
+        (@($g8.gone | ForEach-Object { $_.path + '=' + $_.value }) -join ',') -ceq ($gone -replace "Data/dropped.esp=$shaB,", ''))
     $badList = Join-Path $tmp 'prev/bad.json'
     Put $badList (([ordered]@{ schema = 1; files = @([ordered]@{ path = 'Data/x.esp'; size = 1; sha256 = 'nope' }) }) | ConvertTo-Json -Depth 4)
     $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'g6') -Root $root -Commit $commit -SkipStage -PreviousList $badList 2>&1
@@ -620,9 +624,10 @@ try {
     Put (Join-Path $lr 'record/locked.json') (([ordered]@{ schema = 1; record = 'r1'; files = @([ordered]@{ path = 'Data/meshes/actors/character/character assets/malebody_1.nif'; size = 7; sha256 = $shaD }) }) | ConvertTo-Json -Depth 4)
     $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'gl4') -Root $lr -Commit $commit -SkipStage 2>&1
     $gl4 = if ($LASTEXITCODE -eq 0) { [IO.File]::ReadAllText((Join-Path $tmp 'gl4/game-files.json')) | ConvertFrom-Json } else { $null }
-    Yes '  and one New-FeedRoot.ps1 listed but did not fetch is named from the list' ($gl4 -and
+    Yes '  and a file present only as metadata stays in the locked list' ($gl4 -and
         @($gl4.locked | Where-Object { $_.path -like '*malebody_1.nif' -and $_.sha256 -eq $shaD -and [int64]$_.size -eq 7 }).Count -eq 1)
-    Yes 'the merge release stages without the locked files (-Locked Skip)' ([IO.File]::ReadAllText($bg) -match 'New-FeedRoot\.ps1''\) -Channel dev -Root \$Root -Locked Skip')
+    Yes 'the merge release only stages from the verified list and public archive' ([IO.File]::ReadAllText($bg).Contains('Read-ThornswoodChannelInventory') -and
+        [IO.File]::ReadAllText($bg) -notmatch 'New-FeedRoot|Feed-Store|Read-SiteFeed|Get-FeedAssetFile')
 
     # ---- the workflow ----------------------------------------------------------------------
     $wf = Get-MergeReleaseText
@@ -645,7 +650,7 @@ try {
         if (-not $watched) { $path }
     })
     Yes ('every content build input triggers a release' + $(if ($unwatched) { ' (missing ' + ($unwatched -join ', ') + ')' })) (-not $unwatched)
-    $self = @('Build-GameFiles.ps1', 'Build-SetupFiles.ps1', 'Source-Notice.ps1', 'MergeRelease.ps1', 'New-SignedManifest.ps1', 'Build-Launcher.ps1', 'Go.ps1', 'Build-Front.ps1') | Where-Object { $wf -notmatch ("(?m)^\s+- 'scripts/release/" + [regex]::Escape($_) + "'\s*$") }
+    $self = @('Build-GameFiles.ps1', 'ChannelInventory.ps1', 'Build-SetupFiles.ps1', 'Source-Notice.ps1', 'MergeRelease.ps1', 'New-SignedManifest.ps1', 'Build-Launcher.ps1', 'Go.ps1', 'Build-Front.ps1') | Where-Object { $wf -notmatch ("(?m)^\s+- 'scripts/release/" + [regex]::Escape($_) + "'\s*$") }
     Yes ('  and for the scripts it runs that decide what is built' + $(if ($self) { ': not ' + ($self -join ', ') } else { '' })) (-not $self)
     Yes '  and for a new step after a deploy, carried as the part after with the gate''s verbs (#5186)' ($wf -match "(?m)^\s+- 'deploy/after/\*\.json'\s*$" -and
         $wf.Contains("Get-ChildItem -LiteralPath 'deploy\after' -Filter '*.json'") -and $wf.Contains("'after=' + (Resolve-Path 'scripts\vps\gate\verbs.json').Path"))
@@ -845,10 +850,12 @@ function gh {
     Yes '  and built with the package''s version when one is (#4825), then signed through Sign-OnRunner.ps1' ($wf.Contains('Build-Launcher.ps1 -Root $root -NoSign -NoPause -Version $env:VERSION') -and
         $wf.Contains('VERSION: ${{ steps.names.outputs.velopack }}') -and $wf.Contains('./scripts/release/Sign-OnRunner.ps1 -Path @(Get-ChildItem -LiteralPath $dir -File'))
     Yes '  and a launcher built for no package, or a package with a carried launcher, stops the run' ($wf.Contains('if ($velopack -ne $env:LAUNCHER_BUILT)'))
-    $gameAt = $wf.IndexOf('- name: Build the game files over dev''s last release'); $launcherAt = $wf.IndexOf('- name: The launcher, built and signed or carried')
-    Yes 'the game files are built first, against the Release before''s list held to its manifest (#4825)' ($gameAt -gt 0 -and $launcherAt -gt $gameAt -and
-        $wf.Contains("gh release download `$env:PREVIOUS -R `$env:GITHUB_REPOSITORY -p 'game-files.json'") -and $wf.Contains("`$a['PreviousList'] = `$plist") -and
-        $wf.Contains('is not the one its manifest names'))
+    $gameAt = $wf.IndexOf('- name: Build the game files from the signed channel inventory'); $launcherAt = $wf.IndexOf('- name: The launcher, built and signed or carried')
+    Yes 'the game files are built first, against the previous published inventory and its original signed manifest (#7876)' (
+        $gameAt -gt 0 -and $launcherAt -gt $gameAt -and $wf.Contains('Get-MergeReleasePrevious -RequireLatest') -and
+        $wf.Contains("-p 'manifest.cat' -p 'game-files.json' -p 'game.zip'") -and $wf.Contains("-p 'manifest.json' -D `$signed") -and
+        $wf.Contains('PreviousDirectory = $pdir') -and $wf.Contains('PreviousTag = $env:PREVIOUS') -and
+        $wf.Contains('PREVIOUS_MANIFEST: ${{ steps.game.outputs.manifest }}'))
     $setupAt = $wf.IndexOf('- name: Build the files the install reads beside the game files')
     Yes 'the setup files are built on every run before the launcher step, which builds a package when dev''s differ from the package dev is on (#6298)' (
         $setupAt -gt $gameAt -and $launcherAt -gt $setupAt -and -not $wf.Substring($setupAt, 900).Contains('if: ${{') -and

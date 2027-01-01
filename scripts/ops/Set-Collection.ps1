@@ -3,32 +3,24 @@
 
       .\scripts\ops\Set-Collection.ps1
 
-  Asks for the collection address and writes it in the two places that still
-  read one from outside the launcher:
+  Sets the collection address for this machine and updates the Main feed record.
 
-      config.json     this machine's launcher, from its next start
-      version.json    the main feed, whose collectionUrl the site's Downloads
-                      page links within a minute (site\lib\news.js reads the
-                      newest feed every minute; site\lib\downloads.js puts
-                      main's Release's revision on it)
+  The launcher reads config.json on its next start. The script also writes
+  version.json and sends it to the feed store unless you give -NoPush.
+  Downloads takes both the collection and its revision from the build live
+  on Main (site/lib/feed.js, serverCollection).
 
-  What it does NOT do. A launcher already installed keeps the address in its
-  own config.json, the one its setup package carried, or the built-in one
-  (Config.Collection in launcher\app\Config.cs) when that has none: no
-  launcher reads the feed (#5608), and an update does not lay config.json
-  again (launcher\app\SyncPackage.cs). A new install takes the new address
-  only from a main setup package built after the feed is sent:
-  Build-SetupFiles.ps1 copies the main feed's collectionUrl into the
-  package's config.json when merge-release.yml builds it, and the install
-  writes it into its own (InstallSteps.Merge). And the Downloads link
-  carries the revision main's Release names, which is the old collection's
-  until a release is made with the new one (#4505).
+  Other installed launchers keep their own config.json through updates
+  (SyncPackage.cs). If an address is missing they use Config.Collection in
+  launcher\app\Config.cs. Launchers never read the feed (#5608).
 
-  There is no -Clear (#4505). It was there to put the installer back to
-  carrying the mods, which no build does any more, and an empty address
-  clears nothing a launcher uses: Config.cs gives an empty CollectionUrl the
-  built-in address when it loads. In the feed it would only take the
-  collection link off the Downloads page.
+  To change the collection for new Main and Dev installers, edit CollectionUrl
+  in the versioned launcher/setup-channels.json and build new packages.
+  Build-SetupFiles.ps1 copies it into the package's config.json and
+  InstallSteps.Merge writes it on install. This script leaves that source
+  unchanged, even when it publishes the feed (#7876).
+
+  There is no -Clear (#4505). A blank address falls back to Config.Collection.
 #>
 #Requires -Version 7
 [CmdletBinding()]
@@ -139,7 +131,7 @@ WriteJson $cfgPath $cfg
 Say ("  now  " + $Url + ', from its next start') 'Green'
 
 # ----------------------------------------------------------- everybody else ---
-Head 'The main feed, for the Downloads page'
+Head 'Main feed record'
 $wasV = if ($doc.PSObject.Properties.Name -contains 'collectionUrl') { [string]$doc.collectionUrl } else { '' }
 Say ("  was  " + $(if ($wasV) { $wasV } else { '(none)' })) 'DarkGray'
 if ($doc.PSObject.Properties.Name -contains 'collectionUrl') { $doc.collectionUrl = $Url }
@@ -147,15 +139,14 @@ else { $doc | Add-Member -NotePropertyName 'collectionUrl' -NotePropertyValue $U
 Write-FeedVersionFile $vFile $doc
 Say ("  now  " + $Url) 'Green'
 
-# Said whatever happens to the feed (#4505): no launcher reads it (#5608),
-# and only a setup package built after it is sent carries it (Build-SetupFiles.ps1).
+Say '  Downloads uses the collection and revision deployed on Main. This command leaves that link unchanged.' 'Yellow'
 Head 'Other launchers'
 Say '  installed ones: unchanged, each keeps the address in its own config.json' 'Yellow'
-Say '  new installs: from the next main setup package built after the feed is sent' 'Yellow'
+Say '  New installers use CollectionUrl from launcher/setup-channels.json. This command leaves it unchanged.' 'Yellow'
 
 if ($NoPush) {
   Write-Host ''
-  Say 'Not pushed, as asked. Until it is, the Downloads page still links the old one.' 'Yellow'
+  Say 'Not pushed, as asked. Both files changed locally.' 'Yellow'
   Write-Host ''
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   exit 0
@@ -166,15 +157,10 @@ if ($NoPush) {
 # still said the site serves it now.
 Head 'Sending'
 try { $sent = Send-FeedStore 'main' $ReleaseDir @('version.json') }
-catch { Die ("The feed was not sent: " + $_.Exception.Message + " Both files are set here, they are just not up yet.") }
-$published = @($sent.Sent) -contains 'version.json'
-if ($published) { Say '  sent; the Downloads page links it within a minute' 'Green' }
-elseif (@($sent.Same) -contains 'version.json') { Say '  already up: the VPS held this exact version.json, so nothing new went out' 'Green' }
-else { Die 'The VPS did not say it took version.json or already held it, so nothing says the site serves it. Both files are set here; the feed on the site is unconfirmed until its version.json is read.' }
+catch { Die ("The feed was not sent: " + $_.Exception.Message + " Both files were saved locally.") }
+if (@($sent.Sent) -contains 'version.json') { Say '  Sent version.json to the Main feed.' 'Green' }
+elseif (@($sent.Same) -contains 'version.json') { Say '  The Main feed already held this version.json. Nothing new went out.' 'Green' }
+else { Die 'Both files were saved locally. The feed store did not confirm version.json.' }
 
 Write-Host ''
-if ($Url -ne $wasV) {
-  Say ('The Downloads page opens it at the revision main''s Release names, which is ' + $(if ($wasV) { 'still ' + $wasV + '''s' } else { 'the old collection''s' }) + ' until a release is made with this one.') 'Yellow'
-  Write-Host ''
-}
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }

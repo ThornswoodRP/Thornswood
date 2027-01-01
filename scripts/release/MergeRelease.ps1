@@ -296,16 +296,20 @@ function Get-HotfixReleaseOf {
 # after. $null when there is none yet. Throws when GitHub cannot be read, so a
 # failed read is never taken for "no Release before". -Tag names the Release
 # instead, for a hotfix, whose Release before is the build Main runs, and
-# throws when it is not out.
+# throws when it is not out. -RequireLatest makes a missing manifest or an
+# empty channel fatal for a build. Historical lookups still skip incomplete
+# releases when searching for notes or a package.
 function Get-MergeReleasePrevious {
-  param([string]$Repo = $env:GITHUB_REPOSITORY, [string]$ReleasesFile = '', [string]$ManifestDir = '', [string]$Tag = '')
+  param([string]$Repo = $env:GITHUB_REPOSITORY, [string]$ReleasesFile = '', [string]$ManifestDir = '', [string]$Tag = '', [switch]$RequireLatest)
   $rels = Get-MergeReleaseList -Repo $Repo -ReleasesFile $ReleasesFile
   $builds = @($rels | Where-Object { -not $_.draft -and (Get-MergeReleaseOrder ([string]$_.tag_name)) -ge 0 } |
               Where-Object { if ($Tag) { [string]$_.tag_name -ceq $Tag } else { -not (Get-HotfixReleaseOf $_) } } |
               Sort-Object { Get-MergeReleaseOrder ([string]$_.tag_name) } -Descending)
   foreach ($r in $builds) {
-    $asset = @($r.assets | Where-Object { $_.name -eq 'manifest.json' }) | Select-Object -First 1
-    if ($null -eq $asset) { continue }
+    $manifests = @($r.assets | Where-Object { $_.name -ceq 'manifest.json' })
+    if ($RequireLatest -and $manifests.Count -ne 1) { throw "$($r.tag_name) must have exactly one manifest.json to supply the previous signed inventory" }
+    if (-not $manifests.Count) { continue }
+    $asset = $manifests[0]
     if ($ManifestDir) { $m = Get-Content -LiteralPath (Join-Path $ManifestDir ([string]$r.tag_name + '.json')) -Raw | ConvertFrom-Json }
     else {
       $mraw = gh api -H 'Accept: application/octet-stream' ("repos/$Repo/releases/assets/" + $asset.id)
@@ -316,6 +320,7 @@ function Get-MergeReleasePrevious {
     return [pscustomobject]@{ Tag = [string]$r.tag_name; Commit = [string]$m.commit; Id = $r.id; Manifest = $m; Assets = @($r.assets) }
   }
   if ($Tag) { throw "$Tag is not a published build Release with a manifest.json" }
+  if ($RequireLatest) { throw 'There is no published build to supply the previous signed inventory.' }
   return $null
 }
 

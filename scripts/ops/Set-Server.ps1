@@ -1,24 +1,18 @@
 <#
   Set-Server.ps1
 
-  Sets the server everyone connects to, in the two places that decide it, and
-  sends the feed to the VPS (#907).
+  Sets this machine's server address and port and updates the Main feed record.
 
       .\Set-Server.ps1 -Address <from scripts\vps\vps.json> -Port 7777
 
-  The two places:
-    config.json     this machine's launcher
-    version.json    every other launcher, which copies it into their config on
-                    the next update check
+  The launcher reads config.json on its next start. The script also writes
+  version.json and sends it to the feed store unless you give -NoPush.
+  Other installed launchers keep their own config.json. To change the
+  defaults for new installers, change the address in scripts/vps/vps.json
+  and the channel's port in launcher/setup-channels.json, then rebuild.
 
-  Only changing one of them does not hold. Fix config.json alone and the next
-  update check puts the published value straight back over it. Fix version.json
-  alone and the next publish copies this machine's stale config over that. They
-  have to move together, which is what this does.
-
-  It checks the address answers before writing anything, because publishing one
-  that does not is how five people end up in single player wondering what they
-  broke. -Force skips that.
+  The address must answer on port 3000 before either file is written.
+  -Force skips that check.
 #>
 #Requires -Version 7
 [CmdletBinding()]
@@ -39,10 +33,8 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 if (-not $RepoDir) { $RepoDir = Split-Path -Parent (Split-Path -Parent $Here) }
 # The live feed lives on the VPS beside what the site serves (#907). It is
 # received into this machine's working folder for main, edited there and sent
-# back, which is the moment every launcher can see it; the send refuses if the
-# feed changed up there in between. Until #907 this edited and pushed the
-# Thornswood-Releases clone. -ReleaseDir works on a folder instead and
-# receives nothing.
+# back. The store refuses the write if the feed changed in between.
+# -ReleaseDir works on a folder instead and receives nothing.
 . (Join-Path $Here '..\release\Feed-Store.ps1')
 $receive = -not $ReleaseDir
 if (-not $ReleaseDir) { $ReleaseDir = Get-FeedStoreDir 'main' }
@@ -56,8 +48,7 @@ Write-Host '  THORNSWOOD  -  set the server' -ForegroundColor White
 Say "  $Address`:$Port" 'DarkGray'
 
 # A port is a whole number from 1 to 65535, checked before anything is read
-# or written (#4242): until then 0, -1 or 'no' went into both files and out
-# to every launcher.
+# or written (#4242).
 $portNumber = 0
 if ($Port -notmatch '^[0-9]{1,5}$' -or -not [int]::TryParse($Port, [ref]$portNumber) -or $portNumber -lt 1 -or $portNumber -gt 65535) {
     Die "$Port is not a port: give a whole number from 1 to 65535. Nothing has been changed."
@@ -117,7 +108,7 @@ $cfg.ServerPort = $Port
 Say ("  now  {0}:{1}" -f $Address, $Port) 'Green'
 
 # ------------------------------------------------------------ version.json ---
-Head 'Everyone else'
+Head 'Main feed record'
 $wasA = if ($doc.PSObject.Properties.Name -contains 'serverAddress') { [string]$doc.serverAddress } else { '' }
 $wasP = if ($doc.PSObject.Properties.Name -contains 'serverPort') { [string]$doc.serverPort } else { '' }
 Say ("  was  {0}:{1}" -f $wasA, $wasP) 'DarkGray'
@@ -129,9 +120,10 @@ foreach ($pair in @(@('serverAddress', $Address), @('serverPort', $Port))) {
 Write-FeedVersionFile $VersionFile $doc
 Say ("  now  {0}:{1}" -f $Address, $Port) 'Green'
 
+Say '  Other launchers keep their settings. New installers use scripts/vps/vps.json and launcher/setup-channels.json.' 'Yellow'
 if ($NoPush) {
     Write-Host ''
-    Say 'Not pushed, as asked. Until it is, the other launchers still have the old one.' 'Yellow'
+    Say 'Not pushed, as asked. Both files changed locally.' 'Yellow'
     Write-Host ''
     if (-not $NoPause) { [void](Read-Host 'Enter to close') }
     exit 0
@@ -142,16 +134,14 @@ if ($NoPush) {
 # still said the site serves it now.
 Head 'Sending'
 try { $sent = Send-FeedStore 'main' $ReleaseDir @('version.json') }
-catch { Die ("The feed was not sent: " + $_.Exception.Message + " Both files are fixed here, they are just not up yet.") }
+catch { Die ("The feed was not sent: " + $_.Exception.Message + " Both files were saved locally.") }
 if (@($sent.Sent) -contains 'version.json') {
-    Say '  sent; the site serves it now' 'Green'
-    Write-Host ''
-    Say 'Everyone picks this up the next time their launcher checks for updates.' 'Green'
+    Say '  Sent version.json to the Main feed.' 'Green'
 }
 elseif (@($sent.Same) -contains 'version.json') {
-    Say '  already up: the VPS held this exact version.json, so nothing new went out' 'Green'
+    Say '  The Main feed already held this version.json. Nothing new went out.' 'Green'
 }
 else {
-    Die 'The VPS did not say it took version.json or already held it, so nothing says the site serves it. Both files are fixed here; the feed on the site is unconfirmed until its version.json is read.'
+    Die 'Both files were saved locally. The feed store did not confirm version.json.'
 }
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }

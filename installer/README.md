@@ -120,7 +120,7 @@ is gone, or says another workflow than they give.
 | `test-4186-installer-tests.js` | This table: every installer test is in it, and each row's workflow is the one the gate's list and the workflows give | Pull request and nightly |
 | `test-4431-install-leaves.js` | The files and other changes setup and first start leave on the PC, where setup writes them, and what removes them | Pull request and nightly |
 | `test-4395-own-folder-words.js` | The own folder card in the install window, InstallPlace.cs and this read me say the same about where Thornswood's files go, ticked and unticked | Pull request and nightly |
-| `test-4687-setup-plugin-list.ps1` | Runs the real Build-SetupFiles.ps1 against a stand-in site: a release that recorded no plugin list stops it before the package is built and signed, and one with both lists goes on | Pull request and nightly |
+| `test-4687-setup-plugin-list.ps1` | Checks that Build-SetupFiles.ps1 generates both reference lists in server order and stops before signing when the staged release or its Game folder is missing | Pull request and nightly |
 | `test-5603-setup-files.ps1` | Runs Build-SetupFiles.ps1 on a disposable fixture, checks the setup manifest against the staged bytes, and verifies that a missing required licence stops the build without leaving a manifest | Pull request and nightly |
 | `test-4824-install.py` | Builds the install steps with the .NET SDK and runs them against stand-in folders in every shape, and holds the window and the agreements to their rules. No workflow names it: `test-5840-install-steps.ps1` runs it | No workflow |
 | `test-5840-install-steps.ps1` | Runs `test-4824-install.py` with the runner's Python and passes only when it ends with 0 failed and skipped nothing, so the gate holds the install to its rules (#5840) | Pull request and nightly |
@@ -147,7 +147,7 @@ These name an install file or this read me without testing the install.
 - `test-3682-github-front.js`: names InstallWindow.cs to say where the install's log is written; it checks only that the crash form names that log.
 - `site/tests/test-4496-install-steps-order.js`: reads InstallSteps.cs's closing lines for the order of the steps after the installer, and checks that the join, Downloads and help pages give them in that order; it tests those pages, not the install.
 - `test-4449-comments-now.js`: reads InstallSteps.cs's comment on config.json to check it no longer says the file holds a server password; it tests that comment, not the install.
-- `scripts/tests/test-set-collection.ps1`: reads InstallSteps.cs to check that a new install takes the feed's collectionUrl from its setup package, so Set-Collection says who gets the address; it tests that script, not the install.
+- `scripts/tests/test-set-collection.ps1`: checks that Set-Collection updates this machine's config and the Main feed. Downloads gets its link from the build live on Main. New installers get `CollectionUrl` from `launcher/setup-channels.json` through Build-SetupFiles.ps1 and InstallSteps.Merge.
 - `test-pr-release-note.ps1`: names InstallWindow.cs as a window whose changed look asks for a picture in the release note.
 
 

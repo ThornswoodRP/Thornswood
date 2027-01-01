@@ -1,21 +1,15 @@
 <#
 .SYNOPSIS
-  Builds the game files a merge release carries: dev's last release from the
-  site, with this checkout's own files built over it, as one zip and the list
-  of what is in it.
+  Builds the public game archive and the inventory signed by a merge release.
 
 .DESCRIPTION
-  The game part of the release merge-release.yml builds on every merge to
-  main (#5179, plan parts 7 and 9). A Ship builds the same folder on the box
-  (Ship.ps1 -FromFeed, #2754); this builds it on GitHub's runner from the
-  merged commit, so the release carries the game files the commit makes and
-  the box and the launcher can take them from one signed Release.
+  The build starts from an empty staging folder (#7876). A normal release
+  follows the previous published build and a hotfix follows its live base.
+  Both carry the same game part, including its four upstream support files.
 
-  WHAT IT DOES, in the order Ship -FromFeed does it:
-    1. New-FeedRoot.ps1 -Channel dev stages every file the dev feed's last
-       release left installed, each held to its sha256, and the six client
-       files held to records\client-build.json (from either feed or CI's
-       engine build of the pin, which Get-EngineArtifact.ps1 fetched).
+    1. Check the original catalog, manifest, game list and archive together.
+       Copy just the two Tavern fonts, the platform module and the client
+       script. Sync-Client takes the six recorded files from the engine build.
     2. Build-Front.ps1 builds the front from the pinned fork commit and holds
        it to records\front-build.json.
     3. Go.ps1 -Game <root>\Game -SkipServer puts the front, the overlays and
@@ -29,12 +23,11 @@
   THE LOCKED FILES (#4571, Patrick, 15 Dec 2026). The files the ship root
   builds (Ship-Rules.ps1 Test-ShipLocked: the behaviour files, the bodies and
   the outfits) are part Bethesda's, and go out only from thornswood.net to a
-  launcher the site lets in, never on GitHub. So New-FeedRoot.ps1 runs with
-  -Locked Skip and fetches none of them, a copy found in Game anyway never
-  goes into the zip, and game-files.json names each under "locked" (path,
-  size, sha256) from the record's own list (record\locked.json) and any copy
-  in Game. The signed list vouches for them like any file; the launcher
-  fetches each from the site after sign-in (launcher\app\LockedFiles.cs).
+  launcher the site lets in, never on GitHub. Keep their path, size and
+  sha256 in the signed game-files.json. The launcher fetches them only
+  after sign-in (launcher\app\LockedFiles.cs). A locked file in Game
+  stops a release. The approved list comes from the previous signed build
+  until the generated inventory replaces it (#10582).
   A locked path is never gone: the launcher would delete what it fetched.
   The zip carries Data/Platform/thornswood-locked.txt, one line a locked
   file (sha256, size, path), so a release that changes only locked files
@@ -42,11 +35,8 @@
   Velopack package is made (MergeRelease.ps1), and launchers are given the
   new list.
 
-  WHY NO OTHER FILTER. Each file in the folder is either one the dev feed's
-  last release recorded, which Ship-Rules passed when that release was
-  published, or one this checkout made in steps 2 to 4. New-FeedRoot removes
-  anything else first. *.pdb never leaves a machine (Ship-Rules, launcher
-  symbols), and Go.ps1 copies none, but the rule is held here as well.
+  Only the four named support files and this checkout's outputs enter the
+  new directory. Debug symbols (*.pdb) stay off the public archive.
 
   THE ZIP IS THE SAME FOR THE SAME FILES. Entries sorted by path (ordinal),
   forward slashes, one fixed time (2000-01-01), ExternalAttributes = 0, Optimal
@@ -56,7 +46,7 @@
   over, so it differs on every merge and is not what is compared.
 
   game-files.json:
-      { schema: 1, commit, channel: "dev", from: <the record id staged>,
+      { schema: 1, commit, channel: "dev", from: <previous build tag>,
         files:  [ { path: "Data/...", size, sha256 } ],
         gone:   [ { path: "Data/...", value } ],
         locked: [ { path: "Data/...", size, sha256 } ] }
@@ -67,52 +57,53 @@
   :gone:): "always" for a path taken out of every install, the sha256 of the
   bytes once shipped for a file taken out only while it still has them, and
   any other value for a file of ours left alone once Vortex deploys that
-  path. It is, by path:
-    - every :gone: entry of the record staged (-Root's record\record.json),
-      as the Ship that published it judged it (Publish-Update.ps1);
-    - every file the Release before listed (-PreviousList) and this one does
-      not, by the sha256 it had there;
-    - every entry of the Release before's own gone list with a sha256 for a
-      value and no word in this record, so a launcher that skipped releases
-      still takes out what each of them dropped.
-  A path this list ships is never gone, and neither is one the launcher
-  makes or builds on each computer (Ship-Rules' Test-ShipMadeHere, #4798).
-  The record's word on a path goes over the Release before's.
+  path. Keep all three kinds across releases. Add each old path at its
+  previous hash and subtract the newly shipped paths, locked paths and
+  files made locally by the launcher. An installer that skipped a release
+  must learn about removals too.
 
-  Talks to the site (https) and, through New-FeedRoot and Build-Front, to
-  GitHub and the npm registry. Never to the VPS. Writes only under -Root and
-  -Out, Build-Front's own scratch and local\thornswood-front.zip.
+  The job downloads the four public inputs before calling this script.
+  Build-Front and Go can fetch their pinned inputs from GitHub and npm.
 
 .PARAMETER Out
   The folder the zip and game-files.json go in. Made when missing.
 
 .PARAMETER Root
-  The folder the release is staged in. A folder under the system's temp
-  folder unless given.
+  A new or empty folder. The successful build leaves Game and channel.json
+  there for Build-SetupFiles.
 
-.PARAMETER Commit
-  The commit the files are built from (40 hex), written into the list.
-  git rev-parse HEAD unless given.
+.PARAMETER PreviousDirectory
+  Directory with signed/manifest.json, manifest.cat, game-files.json and
+  game.zip as downloaded from PreviousTag.
+
+.PARAMETER PreviousTag
+  The channel release selected by the workflow.
+
+.PARAMETER PreviousCommit
+  Its original commit, before history mapping for release notes.
+
+.PARAMETER HotfixOf
+  Only a hotfix can use another hotfix as its base. Must name PreviousTag.
 
 .PARAMETER PreviousList
-  game-files.json of the build Release before, already held to the sha256
-  that Release's manifest names (merge-release.yml), for the gone list.
-  Left out when there is no Release before.
+  Fixtures only. A previous game-files.json for removal checks with -SkipStage.
 
 .PARAMETER SkipStage
-  Tests only: builds the zip and the list from -Root as it is, without
-  steps 1 to 4. The gone list still reads -Root's record\record.json when
-  it is there.
+  Tests only. Pack a prepared Game with optional fixture record/locked.json.
+  Never writes the completion record used to make setup files.
 
 .EXAMPLE
-  pwsh -File scripts/release/Build-GameFiles.ps1 -Out $env:RUNNER_TEMP\game -PreviousList $env:RUNNER_TEMP\previous-game\game-files.json
-  What merge-release.yml runs.
+  ./scripts/release/Build-GameFiles.ps1 -Out $out -Root $root -PreviousDirectory $dir -PreviousTag $tag -PreviousCommit $sha
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Out,
     [string]$Root,
     [string]$Commit,
+    [string]$PreviousDirectory,
+    [string]$PreviousTag,
+    [string]$PreviousCommit,
+    [string]$HotfixOf,
     [string]$PreviousList,
     [switch]$SkipStage
 )
@@ -126,24 +117,47 @@ function Stop-Build([string]$Why) { Write-Host "::error title=Game files::$Why";
 
 if (-not $Commit) { $Commit = "$(git -C $RepoDir rev-parse HEAD)".Trim() }
 if ($Commit -notmatch '^[0-9a-f]{40}$') { Stop-Build "the commit '$Commit' is not 40 hex" }
-if (-not $Root) { $Root = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('thornswood-game-files-' + $Commit.Substring(0, 12)) }
+if (-not $Root) { $Root = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('thornswood-game-files-' + [guid]::NewGuid().ToString('N')) }
 $game = Join-Path $Root 'Game'
 
-. (Join-Path $Here 'Read-JsonFile.ps1')
-. (Join-Path $Here 'Release-Baseline.ps1')
-. (Join-Path $Here 'Ship-Rules.ps1')
-
+. (Join-Path $Here 'ChannelInventory.ps1')
 $from = ''
+$prevDoc = $null
+$lockedRows = @()
 if (-not $SkipStage) {
-    # Which release is staged, for the list: the record the dev feed names.
-    . (Join-Path $Here 'Feed-Store.ps1')
-    try { $ptr = Get-FeedBaselinePointer (Read-SiteFeed 'dev' '') } catch { Stop-Build ('the dev feed could not be read: ' + $_.Exception.Message) }
-    if ($null -eq $ptr) { Stop-Build 'the dev feed names no record of its last release, so there is nothing to build over' }
-    $from = [string]$ptr.id
-
-    Say "dev's last release, $from, from the site" 'Cyan'
-    try { & (Join-Path $Here 'New-FeedRoot.ps1') -Channel dev -Root $Root -Locked Skip }
-    catch { Stop-Build ('dev''s last release could not be staged from the site: ' + $_.Exception.Message) }
+    if ($PreviousList -or -not $PreviousDirectory -or -not $PreviousTag -or $PreviousCommit -cnotmatch '\A[0-9a-f]{40}\z') {
+        Stop-Build 'The previous signed build directory, tag and commit are required.'
+    }
+    if ((Test-Path -LiteralPath $Root) -and ((Get-Item -LiteralPath $Root -Force).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        -not (Test-Path -LiteralPath $Root -PathType Container) -or (Get-ChildItem -LiteralPath $Root -Force | Select-Object -First 1))) {
+        Stop-Build "Use an empty staging folder. $Root is already in use."
+    }
+    $inventory = Read-ThornswoodChannelInventory -Directory $PreviousDirectory -Tag $PreviousTag -RepoRoot $RepoDir
+    if ($inventory.Manifest.commit -cne $PreviousCommit) { Stop-Build "$PreviousTag does not match the selected commit." }
+    # The release title can be edited. The original signed manifest is
+    # authoritative about whether this is a Main-only hotfix.
+    if ($HotfixOf) {
+        if ($HotfixOf -cne $PreviousTag) { Stop-Build 'The hotfix must follow its exact live base.' }
+    } elseif ($inventory.Manifest.PSObject.Properties['hotfix']) {
+        Stop-Build "The signed manifest names $PreviousTag as a hotfix. A regular build cannot inherit it."
+    }
+    $from = $PreviousTag
+    $prevDoc = $inventory.List
+    $lockedRows = $prevDoc.locked
+    # These files come from this commit's content build. Go copies what
+    # exists, so an incomplete build must stop before it looks like a removal.
+    . (Join-Path $Here '..\mods\ContentPaths.ps1')
+    foreach ($path in Get-ThornswoodBuiltPaths -Repo $RepoDir -NotCommitted) {
+        if ($path -match '^game/(?:content/.*\.esp|plugins/.*\.js|ui/.*\.js|data/last-plugin\.recipe)$' -and
+            -not (Test-Path -LiteralPath (Join-Path $RepoDir $path) -PathType Leaf)) {
+            Stop-Build "The content build is missing $path."
+        }
+    }
+    Copy-ThornswoodChannelSupport $inventory $game
+    $dist = Join-Path (& (Join-Path $Here 'Where.ps1') EngineArtifact) 'build\dist\client'
+    $global:LASTEXITCODE = 0
+    & (Join-Path $Here 'Sync-Client.ps1') -Dist $dist -Game $game -NoPause
+    if ($LASTEXITCODE -ne 0) { Stop-Build "The engine artifact does not supply the recorded client." }
 
     Say 'the front, from the pinned fork commit' 'Cyan'
     try { & (Join-Path $Here 'Build-Front.ps1') }
@@ -160,6 +174,18 @@ if (-not $SkipStage) {
         $hashed = @(Save-ShipUiHashedAssets $game)
         Say ("  front hashed assets named by build.js: {0}" -f $hashed.Count) 'DarkGray'
     } catch { Stop-Build $_.Exception.Message }
+    foreach ($path in $ShipClientFiles) {
+        if (-not (Test-ShipClientRecorded $path (Join-Path $game $path))) { Stop-Build "Missing or changed recorded client file $path." }
+    }
+} else {
+    $fixture = Join-Path $Root 'record/locked.json'
+    if (Test-Path -LiteralPath $fixture -PathType Leaf) {
+        $lockedRows = (ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($fixture)) $fixture).files
+    }
+    if ($PreviousList) {
+        $prevDoc = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($PreviousList)) $PreviousList
+        if ($null -eq $prevDoc -or [int]$prevDoc.schema -ne 1 -or -not $prevDoc.PSObject.Properties['files']) { Stop-Build "$PreviousList is not a game-files.json this reads" }
+    }
 }
 
 if (-not (Test-Path -LiteralPath $game -PathType Container)) { Stop-Build "there is no game folder at $game" }
@@ -167,24 +193,20 @@ if (-not (Test-Path -LiteralPath $game -PathType Container)) { Stop-Build "there
 # ---- the list and the zip
 $listed = (Get-Item -LiteralPath $game).FullName.TrimEnd([IO.Path]::DirectorySeparatorChar)
 $entries = New-Object System.Collections.Generic.List[object]
-# THE LOCKED FILES (header): named, never zipped. The record's list first,
-# then any copy in Game by its own bytes.
+# Keep private metadata separate from the archive.
 $locked = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::OrdinalIgnoreCase)
-$lockedFile = Join-Path (Join-Path $Root 'record') 'locked.json'
-if (Test-Path -LiteralPath $lockedFile -PathType Leaf) {
-    $ld = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($lockedFile)) $lockedFile
-    foreach ($l in @($ld.files)) {
-        $lp = ([string]$l.path).Replace('\', '/')
-        $ls = ([string]$l.sha256).ToLowerInvariant()
-        if (-not $lp -or $ls -notmatch '^[0-9a-f]{64}$') { Stop-Build "$lockedFile names a locked file without a path and a sha256" }
-        if (-not (Test-ShipLocked $lp)) { Stop-Build "$lockedFile names $lp, which Ship-Rules.ps1 does not lock" }
-        $locked[$lp] = [ordered]@{ path = $lp; size = [int64]$l.size; sha256 = $ls }
-    }
-} elseif (-not $SkipStage) { Stop-Build "New-FeedRoot.ps1 left no list of the locked files at $lockedFile" }
+foreach ($l in $lockedRows) {
+    $lp = ([string]$l.path).Replace('\', '/')
+    $ls = ([string]$l.sha256).ToLowerInvariant()
+    if ($ls -notmatch '^[0-9a-f]{64}$' -or -not (Test-ShipLocked $lp)) { Stop-Build "Bad locked inventory entry for $lp." }
+    $locked.Add($lp, [ordered]@{ path = $lp; size = [int64]$l.size; sha256 = $ls })
+}
 foreach ($f in @(Get-ChildItem -LiteralPath $listed -Recurse -File -Force)) {
     $rel = $f.FullName.Substring($listed.Length + 1).Replace('\', '/')
     if ($rel -like '*.pdb') { continue }
+    if (-not $SkipStage -and (Test-ShipMadeFromRecipe $rel.Replace('/', '\'))) { Stop-Build "$rel must be built locally from its recipe." }
     if (Test-ShipLocked $rel) {
+        if (-not $SkipStage) { Stop-Build "The public game stage unexpectedly contains a locked file." }
         $locked[$rel] = [ordered]@{ path = $rel; size = [int64]$f.Length; sha256 = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
         continue
     }
@@ -194,12 +216,8 @@ foreach ($f in @(Get-ChildItem -LiteralPath $listed -Recurse -File -Force)) {
 $lockedNote = 'Data/Platform/thornswood-locked.txt'
 foreach ($e in @($entries | Where-Object { $_.Path -eq $lockedNote })) { [void]$entries.Remove($e) }
 if ($locked.Count) {
-    $notePaths = [string[]]@($locked.Keys)
-    [Array]::Sort($notePaths, [StringComparer]::Ordinal)
-    $noteLines = @('# The files Thornswood sends only from thornswood.net, to a launcher it lets in (#4571).')
-    foreach ($lp in $notePaths) { $noteLines += ('{0} {1} {2}' -f $locked[$lp].sha256, $locked[$lp].size, $lp) }
     $noteFull = Join-Path $Root 'thornswood-locked.txt'
-    [IO.File]::WriteAllText($noteFull, (($noteLines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($noteFull, (Get-ThornswoodLockedNote -Files @($locked.Values)), (New-Object Text.UTF8Encoding($false)))
     $entries.Add([pscustomobject]@{ Path = $lockedNote; Full = $noteFull; Size = (Get-Item -LiteralPath $noteFull).Length })
 }
 if ($entries.Count -eq 0) { Stop-Build "the game folder at $game holds no files" }
@@ -235,45 +253,24 @@ try {
 
 # ---- what is gone (header, WHAT IS GONE)
 $gone = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
-$recordMap = @{}
-$recordFile = Join-Path (Join-Path $Root 'record') 'record.json'
-if (Test-Path -LiteralPath $recordFile -PathType Leaf) { $recordMap = Read-BaselineFile $recordFile }
-elseif (-not $SkipStage) { Stop-Build "New-FeedRoot.ps1 left no record at $recordFile" }
-$said = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-foreach ($k in @($recordMap.Keys)) {
-    if ($k.StartsWith(':gone:')) { [void]$said.Add($k.Substring(6).Replace('\', '/')) }
-    elseif (-not $k.StartsWith(':')) { [void]$said.Add($k.Replace('\', '/')) }
-}
-if ($PreviousList) {
-    if (-not (Test-Path -LiteralPath $PreviousList -PathType Leaf)) { Stop-Build "there is no list of the Release before at $PreviousList" }
-    $prevDoc = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($PreviousList)) $PreviousList
-    if ($null -eq $prevDoc -or [int]$prevDoc.schema -ne 1 -or -not $prevDoc.PSObject.Properties['files']) { Stop-Build "$PreviousList is not a game-files.json this reads" }
+if ($prevDoc) {
     if ($prevDoc.PSObject.Properties['gone']) {
-        foreach ($g in @($prevDoc.gone)) {
+        foreach ($g in $prevDoc.gone) {
             $gp = ([string]$g.path).Replace('\', '/')
             $gv = ([string]$g.value).ToLowerInvariant()
-            if ($gp -and $gv -match '^[0-9a-f]{64}$' -and -not $said.Contains($gp)) { $gone[$gp] = $gv }
+            if (-not $gp -or $gv -notmatch '^(?:always|removed|[0-9a-f]{64})$') { Stop-Build "Invalid removal rule for $gp." }
+            $gone[$gp] = $gv
         }
     }
-    foreach ($f in @($prevDoc.files)) {
-        $fp = ([string]$f.path).Replace('\', '/')
-        $fs256 = ([string]$f.sha256).ToLowerInvariant()
-        if ($fs256 -notmatch '^[0-9a-f]{64}$') { Stop-Build "$PreviousList lists $fp without a sha256" }
-        $gone[$fp] = $fs256
-    }
-    # The locked files it named (THE LOCKED FILES) go the same way when this
-    # release names them no more.
-    if ($prevDoc.PSObject.Properties['locked']) {
-        foreach ($f in @($prevDoc.locked)) {
+    foreach ($kind in 'files','locked') {
+        if (-not $prevDoc.PSObject.Properties[$kind]) { continue }
+        foreach ($f in $prevDoc.$kind) {
             $fp = ([string]$f.path).Replace('\', '/')
             $fs256 = ([string]$f.sha256).ToLowerInvariant()
-            if ($fs256 -notmatch '^[0-9a-f]{64}$') { Stop-Build "$PreviousList lists the locked $fp without a sha256" }
+            if ($fs256 -notmatch '^[0-9a-f]{64}$') { Stop-Build "The previous build lists $fp without a sha256." }
             $gone[$fp] = $fs256
         }
     }
-}
-foreach ($k in @($recordMap.Keys)) {
-    if ($k.StartsWith(':gone:')) { $gone[$k.Substring(6).Replace('\', '/')] = [string]$recordMap[$k] }
 }
 foreach ($e in $arr) { [void]$gone.Remove($e.Path) }
 # What the launcher makes or builds on each computer is never gone (#4798),
@@ -294,8 +291,12 @@ $lockedList = @(foreach ($lp in $lockedPaths) { $locked[$lp] })
 $doc = [ordered]@{ schema = 1; commit = $Commit; channel = 'dev'; from = $from; files = $list.ToArray(); gone = $goneList.ToArray(); locked = $lockedList }
 $listPath = Join-Path $Out 'game-files.json'
 [IO.File]::WriteAllText($listPath, ($doc | ConvertTo-Json -Depth 5 -Compress), (New-Object Text.UTF8Encoding($false)))
+if (-not $SkipStage) {
+    $source = [ordered]@{ schema = 1; tag = $from; commit = $Commit; sourceCommit = $prevDoc.commit }
+    [IO.File]::WriteAllText((Join-Path $Root 'channel.json'), ($source | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
+}
 $mb = (Get-Item -LiteralPath $zipPath).Length / 1MB
-Say ("game files: {0} file(s) in {1} ({2:N1} MB), built over dev release {3}" -f $list.Count, $zipName, $mb, $(if ($from) { $from } else { '(none staged)' })) 'Green'
+Say ("game files: {0} file(s) in {1} ({2:N1} MB), previous channel release {3}" -f $list.Count, $zipName, $mb, $(if ($from) { $from } else { '(none staged)' })) 'Green'
 Say ("  {0} path(s) the release no longer ships are listed as gone" -f $goneList.Count) 'DarkGray'
 Say ("  {0} locked file(s) named, not zipped: the launcher takes them from thornswood.net" -f $lockedList.Count) 'DarkGray'
 exit 0
