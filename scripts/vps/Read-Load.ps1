@@ -78,6 +78,55 @@ function Peak($list) {
   return ($a | Measure-Object -Maximum).Maximum
 }
 
+# #9718. The service averages span restarts and busy hours. For Dev's
+# working set, walk back from the last line only. Zero is an observation,
+# a missing count is not. The collector runs every five minutes. Cut off
+# halfway to the next tick to allow scheduling jitter but not a missed run.
+function Get-DevIdleWindow($record, $start) {
+  $limit = [Math]::Min($GapSeconds, 450)
+  $last = $record.Count - 1
+  $first = $last
+  for ($i = $last; $i -ge $start; $i--) {
+    $r = $record[$i]
+    if ($r.devonline -ne '0' -or $r.time -notmatch '(Z|[+-][0-9]{2}:[0-9]{2})$') { break }
+    [uint32]$owner = 0
+    [long]$mem = 0
+    [decimal]$cpu = 0
+    [decimal]$idle = 0
+    [uint64]$io = 0
+    if (-not [uint32]::TryParse($r.devgame_pid, [Globalization.NumberStyles]::None, $inv, [ref]$owner) -or $owner -eq 0 -or
+        -not [long]::TryParse($r.devgame_mem_mb, [Globalization.NumberStyles]::None, $inv, [ref]$mem) -or $mem -eq 0 -or
+        -not [decimal]::TryParse($r.devgame_cpu_s, [Globalization.NumberStyles]::AllowDecimalPoint, $inv, [ref]$cpu) -or
+        -not [decimal]::TryParse($r.idle_s, [Globalization.NumberStyles]::AllowDecimalPoint, $inv, [ref]$idle) -or
+        -not [uint64]::TryParse($r.devgame_io_bytes, [Globalization.NumberStyles]::None, $inv, [ref]$io)) { break }
+
+    if ($i -eq $last) {
+      $id = $owner
+      $lastMB = $mem
+    } else {
+      $dt = ($record[$first].T - $r.T).TotalSeconds
+      # A reboot or a restart can reuse a PID. The totals cannot run backwards.
+      if ($dt -le 0 -or $dt -gt $limit -or $id -ne $owner -or
+          $idle -gt $nextIdle -or $cpu -gt $nextCpu -or $io -gt $nextIo) { break }
+    }
+    $first = $i
+    $firstMB = $mem
+    $nextIdle = $idle
+    $nextCpu = $cpu
+    $nextIo = $io
+  }
+  if ($first -eq $last) { return $null }
+  return [pscustomobject]@{
+    Pid      = $id
+    Samples  = $last - $first + 1
+    From     = $record[$first].T.ToUniversalTime()
+    To       = $record[$last].T.ToUniversalTime()
+    FirstMB  = $firstMB
+    LastMB   = $lastMB
+    ChangeMB = $lastMB - $firstMB
+  }
+}
+
 # ---------------------------------------------------------------- the file ---
 if (-not $Path -or $Path.Count -eq 0) {
   $logs = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'logs'
@@ -102,6 +151,7 @@ if (-not $Path -or $Path.Count -eq 0) {
 # header is read for the names, in the order they first appear.
 $rows = @()
 $names = @()
+$devStart = 0
 foreach ($p in $Path) {
   $head = @(Get-Content -LiteralPath $p -TotalCount 1)
   if ($head.Count) {
@@ -111,12 +161,18 @@ foreach ($p in $Path) {
   }
   foreach ($r in @(Import-Csv -LiteralPath $p)) {
     $t = [DateTimeOffset]::MinValue
-    if (-not [DateTimeOffset]::TryParse("$($r.time)", $inv, [Globalization.DateTimeStyles]::None, [ref]$t)) { continue }
+    if (-not [DateTimeOffset]::TryParse("$($r.time)", $inv, [Globalization.DateTimeStyles]::None, [ref]$t)) {
+      $devStart = $rows.Count
+      continue
+    }
     $r | Add-Member -NotePropertyName T -NotePropertyValue $t -Force
     $rows += $r
   }
 }
+# Preserve breaks in collection order before sorting the rest of the report.
+$devIdle = Get-DevIdleWindow $rows $devStart
 $rows = @($rows | Sort-Object { $_.T.UtcTicks })
+if ($devIdle -and $devIdle.To -ne $rows[-1].T) { $devIdle = $null }
 
 if ($rows.Count -lt 2) {
   if ($PassThru) { throw ('only ' + $rows.Count + ' line(s) in the record, and it takes two to measure anything') }
@@ -334,6 +390,7 @@ $result = [pscustomobject]@{
   PeakOnline   = $peakOnline
   PeakOnlineAt = $peakOnlineAt
   Services     = $svc
+  DevIdle      = $devIdle
   TopCpu       = $(if ($topCpu) { $topCpu.Name } else { $null })
   TopCpuShare  = $(if ($topCpu -and $allCpu -gt 0) { 100.0 * $topCpu.CpuSeconds / $allCpu } else { $null })
   TopMem       = $(if ($topMem) { $topMem.Name } else { $null })
@@ -396,6 +453,13 @@ foreach ($s in $svc) {
 }
 if ($null -ne $otherCores) {
   Say ('  everything else on the box: {0} cores on average' -f (F $otherCores 2)) 'DarkGray'
+}
+
+if ($devIdle) {
+  Head ('Dev working set (PID {0}, {1} samples with nobody online)' -f $devIdle.Pid, $devIdle.Samples)
+  Say ('  {0} UTC   {1}' -f $devIdle.From.ToString('yyyy-MM-dd HH:mm:ss', $inv), (MB $devIdle.FirstMB))
+  Say ('  {0} UTC   {1}' -f $devIdle.To.ToString('yyyy-MM-dd HH:mm:ss', $inv), (MB $devIdle.LastMB))
+  Say ('  Change   {0} MB' -f $devIdle.ChangeMB.ToString('+#,##0;-#,##0;0', $inv))
 }
 
 Head 'Which one leads'
