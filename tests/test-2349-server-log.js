@@ -101,7 +101,15 @@ try {
   fs.writeFileSync(log + '.bak', allOld);
   fs.writeFileSync(log, stamp(now) + 'today\n');
 
+  const written = new Date(now - 3 * DAY);
+  fs.utimesSync(log + '.3', written, written);
+  const was = fs.statSync(log + '.3', { bigint: true });
+
   const said = W.sweep(log, now);
+  const is = fs.statSync(log + '.3', { bigint: true });
+  yes('a cut file is the same file, not a new one in its place, so its owner and rules stay (#6219)',
+    is.ino === was.ino && !fs.readdirSync(dir).some((n) => n.indexOf('.cut-') >= 0));
+  yes('  and still says when it was last written', Math.abs(Number(is.mtimeMs) - written.getTime()) < 2000);
   yes('a rolled file with every line past 30 days is deleted', !fs.existsSync(log + '.20260901000000000'));
   const cut = rd(log + '.3') || '';
   yes('a rolled file with old and new lines keeps only the new ones',
@@ -114,9 +122,169 @@ try {
   yes('  and written lately kept', rd(log + '.5') === 'no stamp, written lately\n');
   yes('a file that is not a rolled log is not touched (server.log.bak)', rd(log + '.bak') === allOld);
   yes('the live server.log is not touched by the sweep', rd(log) === stamp(now) + 'today\n');
-  yes('the sweep says what it deleted and cut', said.length === 1 && /2 rolled logs deleted, 1 cut/.test(said[0]));
+  yes('the sweep says what it deleted and cut: ' + said.join('; '), said.length === 1 && /2 rolled logs deleted, 1 cut/.test(said[0]));
   yes('no address older than 30 days is left in any rolled log',
     W.rolledFiles(log).every((f) => (rd(f) || '').indexOf('203.0.113.9') < 0 && (rd(f) || '').indexOf('203.0.113.10') < 0));
+
+  // A cut that stops part way, once the old lines are blanked: no old line
+  // is left, no new one is lost, and the sweep says it could not finish.
+  const torn = path.join(tmp, 'torn');
+  fs.mkdirSync(torn);
+  const tornLog = path.join(torn, 'server.log');
+  fs.writeFileSync(tornLog + '.3', mixed);
+  const realWrite = fs.writeSync;
+  let tornSaid = [];
+  fs.writeSync = function (fd, buf, offset, count, at) {
+    if (at === 0 && buf.subarray(offset, offset + count).toString().startsWith(stamp(now - 29 * DAY))) {
+      throw Object.assign(new Error('EIO: a stand-in'), { code: 'EIO' });
+    }
+    return realWrite.apply(fs, arguments);
+  };
+  try { tornSaid = W.sweep(tornLog, now); } finally { fs.writeSync = realWrite; }
+  const left = rd(tornLog + '.3') || '';
+  yes('a cut that stops part way leaves no old line and loses no new one',
+    left.indexOf('203.0.113.10') < 0 && left.indexOf('at old') < 0 && left.indexOf('203.0.113.11') >= 0 && left.indexOf('listening') >= 0);
+  yes('  and is said', tornSaid.some((l) => /could not take the lines/.test(l) && l.indexOf('EIO') >= 0));
+
+  const oldPart = stamp(now - 35 * DAY) + 'expired\n';
+  const retained = stamp(now - 29 * DAY) + 'keep this line\n' + '    ' + 'x'.repeat(100) + '\n' + stamp(now - 2 * DAY) + 'keep this too\n';
+  const realTruncate = fs.ftruncateSync;
+  for (const point of ['during copy', 'before truncation']) {
+    const file = tornLog + '.3';
+    fs.writeFileSync(file, oldPart + retained);
+    const inode = fs.statSync(file, { bigint: true }).ino;
+    let hit = false, short = false, out;
+    const stop = () => { hit = true; throw Object.assign(new Error('EIO: interrupted ' + point), { code: 'EIO' }); };
+    fs.writeSync = function (fd, buf, offset, count, at) {
+      if (point === 'during copy' && at === 0 && buf.subarray(offset, offset + count).toString().startsWith(stamp(now - 29 * DAY))) {
+        short = true;
+        return realWrite.call(fs, fd, buf, offset, oldPart.length + 8, at);
+      }
+      if (short) stop();
+      return realWrite.apply(fs, arguments);
+    };
+    fs.ftruncateSync = function () { if (point === 'before truncation') stop(); return realTruncate.apply(fs, arguments); };
+    try { out = W.sweep(tornLog, now); } finally { fs.writeSync = realWrite; fs.ftruncateSync = realTruncate; }
+    yes('an interruption ' + point + ' is reached and reported', hit && out.some((l) => l.includes('EIO: interrupted')));
+    W.sweep(tornLog, now);
+    yes('after an interruption ' + point + ', the next sweep leaves exactly the retained bytes in the same file',
+      rd(file) === retained && fs.statSync(file, { bigint: true }).ino === inode);
+  }
+
+  // Stop after truncation has really happened, before returning to the cutter.
+  const clockFile = tornLog + '.3';
+  fs.writeFileSync(clockFile, oldPart + retained);
+  fs.utimesSync(clockFile, written, written);
+  let truncated = false;
+  fs.ftruncateSync = function () {
+    realTruncate.apply(fs, arguments);
+    truncated = true;
+    throw new Error('EIO: stopped after truncation');
+  };
+  try { W.sweep(tornLog, now); } finally { fs.ftruncateSync = realTruncate; }
+  W.sweep(tornLog, now);
+  yes('a stop after truncation leaves exactly the retained bytes', truncated && rd(clockFile) === retained);
+  yes('a stop after truncation does not lose the original modification time',
+    truncated && Math.abs(fs.statSync(clockFile).mtimeMs - written.getTime()) < 2000);
+  yes('the time record is removed after a recovered cut', fs.readdirSync(torn).length === 1);
+
+  fs.writeFileSync(clockFile, oldPart + retained);
+  fs.utimesSync(clockFile, written, written);
+  fs.ftruncateSync = function () {
+    realTruncate.apply(fs, arguments);
+    throw new Error('EIO: stopped after truncation');
+  };
+  try { W.sweep(tornLog, now); } finally { fs.ftruncateSync = realTruncate; }
+  const timeLink = fs.readdirSync(torn).find((n) => n.startsWith('server.log.3.cut-time-'));
+  fs.unlinkSync(clockFile);
+  fs.writeFileSync(clockFile, retained);
+  const replaced = fs.statSync(clockFile, { bigint: true });
+  W.sweep(tornLog, now);
+  yes('a cut time from a removed log cannot change a replacement or keep the old log around',
+    !!timeLink && !fs.existsSync(path.join(torn, timeLink)) && rd(clockFile) === retained &&
+    fs.statSync(clockFile, { bigint: true }).mtimeMs === replaced.mtimeMs);
+
+  // Interrupt the journal itself, before any retained bytes are moved.
+  for (const at of [1, Buffer.byteLength(oldPart + retained), Buffer.byteLength(oldPart + retained + retained)]) {
+    const file = tornLog + '.3';
+    fs.writeFileSync(file, oldPart + retained);
+    const inode = fs.statSync(file, { bigint: true }).ino;
+    fs.utimesSync(file, written, written);
+    let short = false, stopped = false;
+    fs.writeSync = function (fd, buf, offset, count, pos) {
+      if (short) { stopped = true; throw new Error('EIO: interrupted staging'); }
+      if (pos === at) { short = true; return realWrite.call(fs, fd, buf, offset, 3, pos); }
+      return realWrite.apply(fs, arguments);
+    };
+    try { W.sweep(tornLog, now); } finally { fs.writeSync = realWrite; }
+    W.sweep(tornLog, now);
+    yes('after a short journal write at byte ' + at + ', the cut leaves exactly the retained bytes in the same file',
+      stopped && rd(file) === retained && fs.statSync(file, { bigint: true }).ino === inode);
+    yes('a short journal write at byte ' + at + ' does not lose the original modification time',
+      stopped && Math.abs(fs.statSync(file).mtimeMs - written.getTime()) < 2000);
+  }
+
+  // A stopped cut must use the recovery sweep's window, not the window
+  // when staging began. Exercise both sources of intact retained bytes.
+  for (const point of ['during staging', 'before truncation']) {
+    for (const advance of [DAY + 1000, 29 * DAY]) {
+      fs.writeFileSync(clockFile, oldPart + retained);
+      fs.chmodSync(clockFile, 0o640);
+      const savedTime = new Date(Math.floor(written.getTime() / 1000) * 1000);
+      fs.utimesSync(clockFile, savedTime, savedTime);
+      const original = fs.statSync(clockFile, { bigint: true });
+      let stopped = false;
+      const stop = () => { stopped = true; throw new Error('EIO: retention clock fixture'); };
+      fs.writeSync = function (fd, buf, offset, count, pos) {
+        if (point === 'during staging' && pos === Buffer.byteLength(oldPart + retained)) {
+          realWrite.call(fs, fd, buf, offset, 3, pos);
+          stop();
+        }
+        return realWrite.apply(fs, arguments);
+      };
+      fs.ftruncateSync = function () {
+        if (point === 'before truncation') stop();
+        return realTruncate.apply(fs, arguments);
+      };
+      try { W.sweep(tornLog, now); } finally { fs.writeSync = realWrite; fs.ftruncateSync = realTruncate; }
+      yes('the clock fixture stops ' + point + ' before advancing ' + advance + ' ms', stopped);
+      const recovered = W.sweep(tornLog, now + advance);
+      if (advance > DAY + 1000) {
+        yes('the first recovery sweep deletes the fully expired log and its time link after stopping ' + point,
+          fs.readdirSync(torn).length === 0 && recovered.some((l) => /1 rolled log deleted, 0 cut/.test(l)));
+      } else {
+        const after = fs.statSync(clockFile, { bigint: true });
+        yes('the first recovery sweep keeps exactly the bytes still inside the window after stopping ' + point,
+          fs.readFileSync(clockFile).equals(Buffer.from(stamp(now - 2 * DAY) + 'keep this too\n')) &&
+          fs.readdirSync(torn).length === 1);
+        yes('recovery after stopping ' + point + ' keeps the file, owner, permissions and saved time',
+          after.ino === original.ino && after.dev === original.dev && after.uid === original.uid &&
+          after.gid === original.gid && after.mode === original.mode && after.mtimeMs === original.mtimeMs);
+      }
+    }
+  }
+
+  // Another file put at the name between the look and the write is not
+  // written over with the first one's lines.
+  const swap = path.join(tmp, 'swap');
+  fs.mkdirSync(swap);
+  const swapLog = path.join(swap, 'server.log');
+  fs.writeFileSync(swapLog + '.3', mixed);
+  const other = 'a file that is no log of ours\n';
+  const realOpen = fs.openSync;
+  let swapped = false;
+  let swapSaid = [];
+  fs.openSync = function (p, flags) {
+    if (flags === 'r+' && !swapped) {
+      swapped = true;
+      fs.unlinkSync(p);
+      fs.writeFileSync(p, other);
+    }
+    return realOpen.apply(fs, arguments);
+  };
+  try { swapSaid = W.sweep(swapLog, now); } finally { fs.openSync = realOpen; }
+  yes('a file put at the name before the write is left as it is, and is said',
+    swapped && rd(swapLog + '.3') === other && swapSaid.some((l) => /it changed while it was being read/.test(l)));
 
   // A file the sweep cannot change is said, not passed over.
   if (process.platform === 'win32') {

@@ -129,12 +129,24 @@ function lineTime(text) {
 
 // Every rolled copy beside the log: server.log.<digits>, the numbered ones
 // Roll-Log.ps1 made as well as the dated ones made here.
-function rolledFiles(log) {
-  const dir = path.dirname(log), base = path.basename(log);
+function rolledFiles(log, times) {
+  const dir = path.dirname(log), base = path.basename(log) + '.';
   let names = [];
   try { names = fs.readdirSync(dir); } catch (e) { return []; }
-  return names.filter((n) => n.length > base.length + 1 && n.slice(0, base.length + 1).toLowerCase() === (base + '.').toLowerCase() &&
-    /^\d+$/.test(n.slice(base.length + 1))).map((n) => path.join(dir, n));
+  const files = [];
+  for (const n of names) {
+    if (n.slice(0, base.length).toLowerCase() !== base.toLowerCase()) continue;
+    const suffix = n.slice(base.length);
+    if (/^\d+$/.test(suffix)) files.push(path.join(dir, n));
+    else if (times) {
+      const m = /^(\d+)\.cut-time-(-?\d{1,16})$/.exec(suffix);
+      if (!m || Math.abs(Number(m[2])) > 8640000000000000) continue;
+      const file = path.join(dir, n.slice(0, base.length) + m[1]);
+      if (!times.has(file)) times.set(file, []);
+      times.get(file).push({ name: path.join(dir, n), at: Number(m[2]) });
+    }
+  }
+  return files;
 }
 
 function rolledName(log, at) {
@@ -159,13 +171,159 @@ function firstStamp(buf) {
   return null;
 }
 
+function headOf(fd) {
+  const buf = Buffer.alloc(HEAD_BYTES);
+  const n = fs.readSync(fd, buf, 0, HEAD_BYTES, 0);
+  return buf.subarray(0, n);
+}
+
 function readHead(file) {
   const fd = fs.openSync(file, 'r');
+  try { return headOf(fd); } finally { fs.closeSync(fd); }
+}
+
+// Where the first line inside the window starts, -1 for none, and whether
+// any line has a time at all.
+function cutPoint(buf, cutoff) {
+  let at = 0, stamped = false;
+  while (at < buf.length) {
+    const t = lineTime(buf.toString('latin1', at, Math.min(buf.length, at + 40)));
+    if (t !== null) {
+      stamped = true;
+      if (t >= cutoff) return { cut: at, stamped };
+    }
+    const nl = buf.indexOf(10, at);
+    if (nl < 0) break;
+    at = nl + 1;
+  }
+  return { cut: -1, stamped };
+}
+
+// All of buf, from a place in the file on: one write may take only a part.
+function writeAt(fd, buf, at) {
+  let done = 0;
+  while (done < buf.length) {
+    const n = fs.writeSync(fd, buf, done, buf.length - done, at + done);
+    if (n === 0) throw new Error('writing the cut made no progress');
+    done += n;
+  }
+}
+
+// The first byte marks a cut before the tail is ready. Both values are
+// outside UTF-8. The header fits inside even the shortest expired stamp.
+const CUT_PREP = 0xc0, CUT_STAGE = 0xc1;
+const CUT_HEADER = 17;
+const CUT_MAGIC = Buffer.from('\x00Thornswood log cut v1\x00');
+const CUT_FOOTER = CUT_MAGIC.length + 16;
+function cutTail(fd, size) {
+  if (size < CUT_FOOTER) return null;
+  const f = Buffer.alloc(CUT_FOOTER);
+  if (fs.readSync(fd, f, 0, f.length, size - f.length) !== f.length || !f.subarray(16).equals(CUT_MAGIC)) return null;
+  const end = f.readUInt32LE(0), cut = f.readUInt32LE(4);
+  const mtime = f.readDoubleLE(8);
+  if (cut < CUT_HEADER || cut >= end || end + (end - cut) + CUT_FOOTER !== size || !Number.isFinite(mtime)) return null;
+  return { end, cut, mtime };
+}
+
+/*
+  Preserve the file, its owner and its rules (#6219). A cut is committed by
+  truncation, not by writing the first fresh stamp. Before changing any
+  retained bytes, stage them past the old end on the same handle and write
+  a footer. The footer survives every front write and disappears only when
+  the file has its final length. The saved time is kept separately in a
+  temporary name for the same file, not in the footer alone.
+
+  Before the footer is ready, the front marker says whether the header is
+  incomplete (nothing appended yet) or gives the original range. In either
+  case the original retained bytes are still intact. Only process stops are
+  covered here, not loss of the filesystem's own writes.
+*/
+function cutLinkMatches(name, st) {
+  const link = fs.lstatSync(name, { bigint: true });
+  return link.isFile() && link.dev === st.dev && link.ino === st.ino;
+}
+
+function cutInPlace(file, cutoff, wasPending, record) {
+  const fd = fs.openSync(file, 'r+');
+  let result = 'cut';
   try {
-    const buf = Buffer.alloc(HEAD_BYTES);
-    const n = fs.readSync(fd, buf, 0, HEAD_BYTES, 0);
-    return buf.subarray(0, n);
+    const st = fs.fstatSync(fd, { bigint: true });
+    if (record && !cutLinkMatches(record.name, st)) throw new Error('the saved cut time belongs to a different file');
+    const buf = fs.readFileSync(fd);
+    // Record the time before the first write and keep it through truncation.
+    // A hard link carries the same rules even when an administrator starts
+    // a cut the service must finish. No log data is copied to a new file.
+    function rememberTime() {
+      if (record) return;
+      const at = Number(st.mtimeMs), name = file + '.cut-time-' + at;
+      fs.linkSync(file, name);
+      if (!cutLinkMatches(name, st)) {
+        fs.unlinkSync(name);
+        throw new Error('it changed while it was being read');
+      }
+      record = { name, at };
+      return at;
+    }
+    const tail = cutTail(fd, Number(st.size));
+    const prep = buf[0] === CUT_PREP, staging = buf[0] === CUT_STAGE;
+    if (!tail && !prep && !staging) {
+      const point = cutPoint(buf, cutoff).cut;
+      if (record && point <= 0) {
+        // The cut can already be complete, with its footer now gone.
+        if (point === 0) fs.futimesSync(fd, st.atime, new Date(record.at));
+        result = point === 0 ? 'kept' : 'expired';
+      } else if (wasPending || point < CUT_HEADER) {
+        throw new Error('it changed while it was being read');
+      }
+    }
+    if (result === 'cut' && !tail) {
+      let end = buf.length, cut;
+      if (staging) {
+        const h = buf.toString('ascii', 1, CUT_HEADER);
+        end = parseInt(h.slice(0, 8), 16);
+        cut = parseInt(h.slice(8), 16);
+        if (!/^[0-9a-f]{16}$/.test(h) || cut < CUT_HEADER || cut >= end || end > buf.length) throw new Error('invalid log cut header');
+      } else {
+        cut = cutPoint(buf, cutoff).cut;
+        if (prep && cut < 0) return 'expired';
+        if (cut < CUT_HEADER) throw new Error('it changed while it was being read');
+        if (end > 0xffffffff) throw new Error('the log is too large to cut');
+        rememberTime();
+        writeAt(fd, Buffer.from([CUT_PREP]), 0);
+        writeAt(fd, Buffer.from(pad(end.toString(16), 8) + pad(cut.toString(16), 8), 'ascii'), 1);
+        writeAt(fd, Buffer.from([CUT_STAGE]), 0);
+      }
+      const saved = buf.subarray(cut, end);
+      // The saved offset locates intact bytes; it does not set today's window.
+      const skip = staging ? cutPoint(saved, cutoff).cut : 0;
+      if (skip < 0) return 'expired';
+      rememberTime();
+      const footer = Buffer.alloc(CUT_FOOTER);
+      footer.writeUInt32LE(end, 0);
+      footer.writeUInt32LE(cut, 4);
+      footer.writeDoubleLE(record.at, 8);
+      CUT_MAGIC.copy(footer, 16);
+      // Keep staging the original range so a second stop can use the same
+      // header or footer. Apply the new cutoff only to the front copy.
+      writeAt(fd, saved, end);
+      writeAt(fd, footer, end + saved.length);
+      finishCut(fd, saved.subarray(skip), cut + skip);
+    } else if (tail) {
+      const saved = buf.subarray(tail.end, tail.end + tail.end - tail.cut);
+      const skip = cutPoint(saved, cutoff).cut;
+      if (skip < 0) return 'expired';
+      finishCut(fd, saved.subarray(skip), tail.cut + skip);
+    }
+    if (result === 'cut') fs.futimesSync(fd, st.atime, new Date(record ? record.at : tail.mtime));
   } finally { fs.closeSync(fd); }
+  if (record && result !== 'expired') fs.unlinkSync(record.name);
+  return result;
+}
+
+function finishCut(fd, saved, cut) {
+  writeAt(fd, Buffer.alloc(cut, 10), 0);
+  writeAt(fd, saved, 0);
+  fs.ftruncateSync(fd, saved.length);
 }
 
 /*
@@ -173,23 +331,27 @@ function readHead(file) {
   'kept', 'cut' or 'deleted'. Throws on a file it could not change, and the
   caller says so.
 */
-function trimFile(file, cutoff) {
-  const st = fs.statSync(file);
-  const head = readHead(file);
-  const first = firstStamp(head);
-  if (first !== null && first >= cutoff) return 'kept';
-  const buf = (head.length < HEAD_BYTES) ? head : fs.readFileSync(file);
-  let at = 0, cut = -1, stamped = false;
-  while (at < buf.length) {
-    const t = lineTime(buf.toString('latin1', at, Math.min(buf.length, at + 40)));
-    if (t !== null) {
-      stamped = true;
-      if (t >= cutoff) { cut = at; break; }
+function trimFile(file, cutoff, record) {
+  let st, buf, pending;
+  const rd = fs.openSync(file, 'r');
+  try {
+    st = fs.fstatSync(rd);
+    const head = headOf(rd);
+    pending = head[0] === CUT_PREP || head[0] === CUT_STAGE || !!cutTail(rd, st.size);
+    if (!pending && !record) {
+      const first = firstStamp(head);
+      if (first !== null && first >= cutoff) return 'kept';
+      buf = (head.length < HEAD_BYTES) ? head : fs.readFileSync(rd);
     }
-    const nl = buf.indexOf(10, at);
-    if (nl < 0) break;
-    at = nl + 1;
+  } finally { fs.closeSync(rd); }
+  if (pending || record) {
+    const result = cutInPlace(file, cutoff, pending, record);
+    if (result !== 'expired') return result;
+    fs.unlinkSync(file);
+    if (record) fs.unlinkSync(record.name);
+    return 'deleted';
   }
+  const { cut, stamped } = cutPoint(buf, cutoff);
   if (!stamped) {
     const made = st.birthtimeMs > 0 ? Math.min(st.birthtimeMs, st.mtimeMs) : st.mtimeMs;
     if (made >= cutoff) return 'kept';
@@ -198,17 +360,7 @@ function trimFile(file, cutoff) {
   }
   if (cut < 0) { fs.unlinkSync(file); return 'deleted'; }
   if (cut === 0) return 'kept';
-  const tmp = file + '.cut-' + process.pid;
-  try {
-    fs.writeFileSync(tmp, buf.subarray(cut));
-    fs.utimesSync(tmp, st.atime, st.mtime);
-    fs.renameSync(tmp, file);
-  } catch (e) {
-    if (fs.existsSync(tmp)) {
-      try { fs.unlinkSync(tmp); } catch (e2) { e.message += '; and its part copy ' + path.basename(tmp) + ' is left: ' + e2.code; }
-    }
-    throw e;
-  }
+  cutInPlace(file, cutoff);
   return 'cut';
 }
 
@@ -218,9 +370,27 @@ function sweep(log, now, days) {
   const cutoff = now - keepDays * DAY_MS;
   const said = [];
   let deleted = 0, cut = 0;
-  for (const f of rolledFiles(log)) {
+  const times = new Map();
+  const files = rolledFiles(log, times);
+  // Also visit a time link whose original name was removed between sweeps,
+  // so the link cannot keep an otherwise deleted log around.
+  for (const f of new Set([...files, ...times.keys()])) {
     try {
-      const r = trimFile(f, cutoff);
+      let record;
+      const links = times.get(f) || [];
+      if (links.length) {
+        const st = fs.lstatSync(f, { bigint: true, throwIfNoEntry: false });
+        for (const link of links) {
+          if (st && st.isFile() && cutLinkMatches(link.name, st)) {
+            if (record) throw new Error('the log has more than one saved cut time');
+            record = link;
+          } else {
+            fs.unlinkSync(link.name);
+          }
+        }
+        if (!st) continue;
+      }
+      const r = trimFile(f, cutoff, record);
       if (r === 'deleted') deleted++;
       if (r === 'cut') cut++;
     } catch (e) {
