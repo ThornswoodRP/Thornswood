@@ -1174,7 +1174,6 @@
     turnOff();
     clearEta();
     root.className = 'gone';
-    tell('accepted');
     if (window.thornswoodLoadscreen) window.thornswoodLoadscreen.accepted();
   }
 
@@ -1429,6 +1428,7 @@
     */
     isOpen: function () { return root.className !== 'gone'; },
     isJoining: function () { return !!(early || (sent && !waiting && !acked)); },
+    hasSeat: function () { return cleared; },
     play: play,
     previewState: previewResult,
     acked: onAcked,

@@ -44,12 +44,18 @@ function loading() {
   const state = { pages: 0, panels: 0, flushes: 0 };
   const setup = slice('      phase = 1; at = now;', '\n    }\n\n    // Back in the world');
   const step = slice('    if (phase === 1 && (worldPageReady', '    if (phase !== 3) return;');
-  const message = slice("    if (what === 'select:accepted')", '    // Words above heads and speaking marks');
+  const message = slice("    if (what === 'load:failed')", '    // Words above heads and speaking marks');
+  const choose = lift(code, 'function menuChose(id)');
   return new Function('s', `
-    const T = {js() {}}, sp = {browser: { loadUrl() { s.pages++; }, setVisible() {}, setFocused() {} }};
+    const T = {js() {}, claimFocus() {}}, sp = {browser: { loadUrl() { s.pages++; }, setVisible() {}, setFocused() {} }};
     let menuPhase = 9, phase = 0, at = 0, worldPageReady = false, overlaysReady = false;
     let sentName, lastToken;
-    const UI_URL = '', OVERLAYS = ['one.js', 'two.js'], PROFILE = 1, HOST = 'test', VOICE_PORT = 0;
+    const UI_URL = '', OVERLAYS = ['one.js', 'two.js'], HOST = 'test', VOICE_PORT = 0;
+    let PROFILE = 1, menuChosenId = 0, menuChosenAt = 0, menuGiveUpTold = false, lineId = 0;
+    const menuAgain = null, CHOICE_FILE = 'choice';
+    function require() { return { writeFileSync() {}, unlinkSync() {} }; }
+    function setMenuPhase(value) { menuPhase = value; } function applyFocus() {}
+    s.pick = ${choose};
     const VOICE_URL = '', VOICE_SOCKET_URL = '', CHAT_FADE = 0, NEEDS_BARS = true;
     const PARTY_MARKERS = false, PARTY_STRIP = false, TEXT_SIZE = 0;
     function log() {} function inject() {} function chatSettings() {} function joinToken() {}
@@ -64,7 +70,7 @@ function loading() {
 }
 {
   const s = loading();
-  s.receive('select:accepted'); s.tick(0);
+  s.pick(1); s.tick(0); // No return message from the browser.
   s.receive('world overlays ready'); // A stale acknowledgement before injection.
   s.tick(16);
   yes('an accepted pick keeps the document and injects on the next frame',

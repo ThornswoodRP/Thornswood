@@ -127,6 +127,11 @@ function world() {
   const G = world();
   G.menuChose(123); G.menuChose(123);
   yes('a repeated choice writes only one request for a join pass', G.writes === 1);
+  yes('the page is retained even before the acknowledgement can return',
+    G.run('!!T.selectionPage'));
+  G.run('menuChosenId = 0'); // watchChoice has already seen the world.
+  G.menuChose(123);
+  yes('a late browser retry after arrival does not issue a second pass', G.writes === 1);
   G.menuChose(234);
   yes('a different character still needs a new pass', G.writes === 2);
 }

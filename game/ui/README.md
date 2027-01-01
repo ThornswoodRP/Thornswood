@@ -139,7 +139,7 @@ of the hints (#3130, #3147).
 
 Play and Enter also bring up this screen immediately (#11282). The choice
 keeps the slot until the front can check for a seat. A full world hands
-control back to the line. Once a pick is acknowledged the front keeps the
+control back to the line. Once a pick reaches the front it keeps the
 document, including the loop, while it adds the world panels. The last
 ordered script tells the front when the panels are ready. The screen waits
 for both the engine's arrival signal for the chosen character and the end

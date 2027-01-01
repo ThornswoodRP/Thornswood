@@ -1453,13 +1453,17 @@
   /* The page chose. Called from the browserMessage handler below. */
   function menuChose(id) {
     const ack = 'try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}';
-    if (menuChosenId === id) {
+    if (T.selectionPage === id) {
       // An acknowledgement can be lost. A retry must not request a
       // second join pass from the launcher or open another connection.
       T.js(ack);
       return;
     }
     if (globalThis.__thornswoodSelectionBusy) { globalThis.__thornswoodPreviewDeferredPick = id; return; }
+    // The pick itself came from this document. Its acknowledgement can
+    // come back after the first world update. Keep the id even after
+    // watchChoice stops its clock so that a late retry stays harmless.
+    T.selectionPage = id;
     PROFILE = id;
     try {
       require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n');
@@ -1519,8 +1523,7 @@
       if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
     T.js(ack);
-    // The list the launcher wrote for the page. Gone now, so the page
-    // reload in the world (phase 0 below) does not bring the choice back.
+    // A later browser reload must not bring the choice back.
     try { require('fs').unlinkSync('Data/Platform/UI/thornswood-characters.js'); } catch (e) { }
     if (lineId) {
       log('menu: profile', lineId, 'leaves the line for the world after',
@@ -1995,7 +1998,7 @@
   function backToChoice(again) {
     worldOffScreen();
     globalThis.__thornswoodPreviewDeferredPick = 0;
-    T.selectionPage = false;
+    T.selectionPage = 0;
     T.joinFailed = false;
     maneuverRows = [];
     maneuversToPage();
@@ -9900,12 +9903,10 @@
       // A choice still up here was never made: see menuGone.
       if (choiceUp()) { menuGone(); }
       setMenuPhase(9);
-      // Keep the document that acknowledged this pick. Replacing it here
-      // lost both the artwork and any pending arrival from the engine.
+      // Keep the document that sent this pick, including its artwork.
       phase = 1; at = now;
-      worldPageReady = !!T.selectionPage;
+      worldPageReady = T.selectionPage === PROFILE && PROFILE > 0;
       overlaysReady = false;
-      T.selectionPage = false;
       try {
         if (!worldPageReady) sp.browser.loadUrl(UI_URL);
         sp.browser.setVisible(true);
@@ -10417,7 +10418,6 @@
     if (a[0] !== 'thornswood-front') return;
     const what = String(a[1]);
 
-    if (what === 'select:accepted') { T.selectionPage = menuPhase === 9 && phase === 0; return; }
     if (what === 'load:failed') { if (menuPhase === 9) T.joinFailed = true; return; }
     if (what === 'world page ready') { if (phase === 1) worldPageReady = true; return; }
     if (what === 'world overlays ready') { if (phase === 2) overlaysReady = true; return; }
@@ -10901,7 +10901,8 @@
           if (claims[who]) { try { T.claimFocus(who, false); } catch (e) { } }
         }
       }
-      T.selectionPage = worldPageReady = overlaysReady = false;
+      T.selectionPage = 0;
+      worldPageReady = overlaysReady = false;
       return;
     }
 

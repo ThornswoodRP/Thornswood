@@ -208,6 +208,9 @@ function joining(list) {
     p.screen.isUp() && p.screen.hint() === 'Try the notice board.' && !p.seats() && !p.chosen());
   p.load(true); p.load(false);
   yes('a preview loading under the pick cannot uncover the slots', p.screen.isUp());
+  p.screen.spawning(); p.screen.arrived(); p.screen.failed();
+  yes('an old character finishing before a seat is granted cannot dismiss the pick',
+      p.screen.isUp() && !p.messages.some(m => m[1] === 'load:failed'));
   p.api.keys(true); p.api.keys(true); p.key('Enter'); p.key('Delete');
   yes('the original slot waits for its own seat and hidden keys cannot delete it',
     p.seats() === 'select:want 22' && !p.chosen() && !p.doc.querySelector('.forgetbox').classList.contains('on'));
@@ -216,6 +219,9 @@ function joining(list) {
     p.chosen() === '22' && p.screen.isUp() && !p.api.isOpen());
   p.load(true); p.load(false);
   yes('a load before the new character starts spawning does not count', p.screen.isUp());
+  p.screen.arrived(); p.screen.failed();
+  yes('the previous owner finishing after the seat cannot count as the next owner',
+    p.screen.isUp() && !p.messages.some(m => m[1] === 'load:failed'));
   p.screen.spawning(); p.load(true); p.load(false); p.expire();
   yes('the native close still waits for that character to settle', p.screen.isUp());
   p.screen.arrived();
@@ -243,6 +249,12 @@ function joining(list) {
   p.key('Escape'); p.pick(1); p.api.go(); p.api.acked();
   p.screen.spawning(); p.screen.arrived();
   yes('a character switch can finish without a native loading menu', !p.screen.isUp());
+}
+{
+  const p = joining({ front: true });
+  p.pick(1); p.api.go(); p.screen.spawning(); p.api.acked(); p.screen.arrived();
+  yes('an owner spawn can start before the browser gets the pick acknowledgement',
+    !p.screen.isUp() && !p.api.isOpen() && p.chosen() === '11');
 }
 {
   const p = joining({ characters: [{ profileId: 11, name: 'Aldis', banned: true }] });
@@ -276,7 +288,7 @@ for (const failure of ['missing owner', 'failed outfit', 'refusal', 'late callba
   yes(failure + ' allows the server time to explain a refused pass', p.screen.isUp());
   if (failure === 'failed outfit') { p.screen.spawning(); p.screen.failed(); }
   if (failure === 'refusal') p.api.close();
-  if (failure === 'late callback') p.screen.arrived();
+  if (failure === 'late callback') { p.screen.spawning(); p.screen.arrived(); }
   p.expire(); p.screen.failed();
   const messages = p.messages.filter(m => m[1] === 'load:failed');
   yes(failure + ' releases the painting with only the required recovery',

@@ -276,13 +276,15 @@
       if (joining && !spawning && !arrivalTimer) arrivalTimer = setTimeout(failed, 210000);
     },
     spawning: function () {
-      if (!joining) return;
+      // A move or disconnect left over from the last character cannot
+      // complete a pick that has not even been sent to the engine yet.
+      if (!joining || !window.thornswoodSelect.hasSeat()) return;
       spawning = true;
       if (arrivalTimer) clearTimeout(arrivalTimer);
       arrivalTimer = 0;
     },
-    arrived: function () { finish(false); },
-    failed: failed,
+    arrived: function () { if (spawning) finish(false); },
+    failed: function () { if (spawning) failed(); },
     cancel: function () { finish(true); },
     // Handed over by the announcement's owner script (staff-world.ts).
     staff: function (text) {
