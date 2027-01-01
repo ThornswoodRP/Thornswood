@@ -204,7 +204,10 @@ async function main() {
     yes('  the ones before it are timed and the ones after it are not named',
       PHASES.slice(0, n).every((p) => took(p).test(r.out)) && PHASES.slice(n + 1).every((p) => !r.out.includes(p + ':')) && !r.out.includes('the whole fetch'), r.out);
     const mb = /^fetch phases: pack received so far: ([\d.,]+) MB, the last of it [\d.,]+ s ago$/m.exec(r.out);
-    if (phase === 'pack transfer') { yes('  and it says how much of the pack came, and when the last of it did', !!mb && Number(mb[1]) > 0.4 && Number(mb[1]) < 1.1, r.out); }
+    if (phase === 'pack transfer') {
+      const size = mb && Number(mb[1].replace(',', '.'));
+      yes('  and it says how much of the pack came, and when the last of it did', size > 0.4 && size < 1.1, r.out);
+    }
     else { yes('  and no pack is spoken of', !mb && !/so far/.test(r.out), r.out); }
   }
 
@@ -229,6 +232,29 @@ async function main() {
   };
   const lines = whole.trace.split('\n');
   const sent = lines.findIndex((l) => / sideband< 0000$/.test(l));
+  // #10596: Windows can keep the length and time from before the writer
+  // opened the pack in the directory listing. A later closed file should
+  // lose to the pack that is still growing, even if both entries look old.
+  const packs = path.join(whole.work, '.git', 'objects', 'pack');
+  const live = path.join(packs, 'tmp_pack_writing'), old = path.join(packs, 'tmp_pack_previous');
+  const now = Date.now() / 1000;
+  fs.writeFileSync(live, '');
+  fs.utimesSync(live, now - 600, now - 600);
+  fs.writeFileSync(old, Buffer.alloc(HALF / 4));
+  fs.utimesSync(old, now - 300, now - 300);
+  const writer = fs.openSync(live, 'r+');
+  try {
+    fs.writeFileSync(writer, Buffer.alloc(HALF));
+    const open = again('open-pack', lines.slice(0, sent).join('\n') + '\n');
+    const sample = /^fetch phases: pack received so far: 1[.,]0 MB, the last of it ([\d.,]+) s ago$/m.exec(open.out);
+    yes('a pack being written has its current length and write time and is chosen over an older pack',
+      open.code === 0 && !!sample && Number(sample[1].replace(',', '.')) < 300, open.out + open.err);
+  } finally {
+    fs.closeSync(writer);
+    fs.unlinkSync(live);
+    fs.unlinkSync(old);
+  }
+
   const work = again('processing', lines.slice(0, sent + 1).filter((l) => !/ (index-pack|unpack-objects) .*$/.test(l) || !/performance:/.test(l)).join('\n') + '\n');
   yes('cut off after the transfer: the local pack processing is named as not finished',
     sent > 0 && work.code === 0 && PHASES.slice(0, 4).every((p) => took(p).test(work.out)) && cut(PHASES[4]).test(work.out), work.out + work.err);

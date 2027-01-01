@@ -67,7 +67,9 @@
   the list of Skyrim's own files. It builds everywhere and runs on Windows:
   the scan and Fix read Windows paths and Windows' Skyrim folders. The
   server is a plain HTTP listener on this machine's loopback address, in the
-  driver; the installed package's copy of our plugins (Updater.ReleaseCopy,
+  driver. Each install has its own port, so the launcher's one-minute cache
+  of the server's answer or failure cannot carry from one to the next (#10594).
+  The installed package's copy of our plugins (Updater.ReleaseCopy,
   held by its text in launcher\tests\test-1180-own-plugins.js) is a stand-in
   that hands back the release's files. Paths, Steam and the Windows folders all point into a scratch
   folder; nothing outside it is written. Steam is never started and no
@@ -219,6 +221,17 @@ namespace Thornswood
     static class ScanFixTest
     {
         static int pass, fail;
+
+        // Only the scratch server's read diagnostics, never the whole log.
+        static string ManifestLog()
+        {
+            string log = File.Exists(Paths.LogFile) ? File.ReadAllText(Paths.LogFile) : "";
+            var lines = new StringBuilder();
+            foreach (string line in (log + LauncherLog.Refused()).Split('\n'))
+                if (line.Contains("Verify.Manifest")) lines.AppendLine(line.TrimEnd());
+            return lines.ToString();
+        }
+
         static void Yes(string what, bool cond)
         {
             Console.WriteLine((cond ? "PASS  " : "FAIL  ") + what);
@@ -301,12 +314,35 @@ namespace Thornswood
         // record and its files are kept by their sha256 (#3386).
         static readonly Dictionary<string, byte[]> served = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         static readonly List<string> asked = new List<string>();
-        static TcpListener listener;
-
-        static int StartServer()
+        // Reserve every port before releasing the first. The OS can give a
+        // closed port straight back while Verify still has its answer cached.
+        static void RunCases(params Action<int>[] checks)
         {
-            listener = new TcpListener(IPAddress.Loopback, 0);
-            listener.Start();
+            var reserved = new Queue<TcpListener>();
+            try
+            {
+                foreach (var check in checks)
+                {
+                    var listener = new TcpListener(IPAddress.Loopback, 0);
+                    reserved.Enqueue(listener);
+                    listener.Start();
+                }
+                foreach (var check in checks)
+                {
+                    using var listener = reserved.Dequeue();
+                    RunCase(check, listener);
+                }
+            }
+            finally
+            {
+                foreach (var listener in reserved) listener.Stop();
+            }
+        }
+
+        static void RunCase(Action<int> check, TcpListener listener)
+        {
+            lock (asked) asked.Clear();
+            lock (served) served.Clear();
             var t = new Thread(delegate ()
             {
                 while (true)
@@ -339,12 +375,27 @@ namespace Thornswood
                             s.Write(body, 0, body.Length);
                         }
                     }
-                    catch { /* one request at a time; a broken one is the launcher's to report */ }
+                    catch (Exception ex) { Console.WriteLine("      local listener: " + ex.Message); }
                 }
             });
             t.IsBackground = true;
             t.Start();
-            return ((IPEndPoint)listener.LocalEndpoint).Port;
+            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            int before = fail;
+            bool finished = false;
+            try
+            {
+                check(port);
+                finished = true;
+            }
+            finally
+            {
+                if (!finished || fail != before)
+                {
+                    lock (asked) Console.WriteLine("      " + check.Method.Name + " on port " + port + " received " + asked.Count + " requests");
+                    Console.Write(ManifestLog());
+                }
+            }
         }
 
         const string Base = "/api/servers/thornswood";
@@ -436,8 +487,8 @@ namespace Thornswood
         public static int Main(string[] args)
         {
             T = args[0];
-            int port = StartServer();
-            Yes("the stand-in server listens on this machine (port " + port + ")", port > 0);
+            // The scratch listener is always local, whatever proxy the runner uses.
+            System.Net.Http.HttpClient.DefaultProxy = new WebProxy();
             // A Steam of its own in the scratch folder, so nothing asks the
             // real one where Skyrim is.
             string steamRoot = Path.Combine(T, "steam");
@@ -445,16 +496,23 @@ namespace Thornswood
             Put(Path.Combine(steamRoot, "config\\libraryfolders.vdf"), "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"" + steamRoot.Replace("\\", "\\\\") + "\"\n\t}\n}\n");
             Steam.RootForTest = steamRoot;
 
-            PatricksCase(port);
-            NotOurs(port);
-            NoFolderYet(port);
-            ReleaseList(port);
-            TheRest(port);
+            RunCases(MissingManifest, PatricksCase, NotOurs, NoFolderYet, ReleaseList, TheRest);
             OtherAccount();
 
             Console.WriteLine("driver: " + pass + " passed, " + fail + " failed");
-            try { listener.Stop(); } catch { /* the program ends here either way */ }
             return fail == 0 ? 0 : 1;
+        }
+
+        // No list on this server. The next install must still read its own.
+        static void MissingManifest(int port)
+        {
+            Config cfg = Install("missing", port);
+            Verify.Bytes(cfg);
+            Yes("a missing manifest says why the check could not run",
+                !Verify.BytesChecked && ManifestLog().Contains("the server answered 404"));
+            Verify.Bytes(cfg);
+            lock (asked) Yes("the failed read is cached for this server",
+                !Verify.BytesChecked && asked.Count == 1 && asked[0] == Base + "/manifest.json");
         }
 
         // ---- 1: Patrick's dev install, 16 Oct -------------------------------
@@ -477,7 +535,6 @@ namespace Thornswood
             byte[] beards = File.ReadAllBytes(Path.Combine(data, "Beards.esl"));
             lock (served)
             {
-                served.Clear();
                 served[Base + "/manifest.json"] = Encoding.UTF8.GetBytes(
                     "{\"versionMajor\":1,\"mods\":[" + masters + Entry("TsOne.esp", one) + "," + Entry("Thornswood-Content.esp", content) + "]," +
                     "\"light\":[" + Entry("Beards.esl", beards) + "," + Entry("Thornswood-Last.esp", last) + "]," +
@@ -494,6 +551,8 @@ namespace Thornswood
 
             List<Issue> scan = Verify.Run(cfg);
             Show(scan);
+            lock (asked) Yes("Scan asked this install's own server after the previous server returned 404",
+                Verify.BytesChecked && asked.Count == 1 && asked[0] == Base + "/manifest.json");
             Issue order = Find(scan, IssueKind.Plugins, "light position");
             Issue bytes = Find(scan, IssueKind.Plugins, "Thornswood-Content.esp is not the same file");
             Yes("Scan finds the light order the server has Thornswood-Last.esp in, as on Patrick's install",
@@ -579,14 +638,11 @@ namespace Thornswood
             byte[] hair = PluginBytes(true, "HAIR");
             lock (served)
             {
-                served.Clear();
                 served[Base + "/manifest.json"] = Encoding.UTF8.GetBytes(
                     "{\"versionMajor\":1,\"mods\":[" + masters + Entry("TsOne.esp", one) + "]," +
                     "\"light\":[" + Entry("Beards.esl", beards) + "," + Entry("Hair.esp", hair) + "]," +
                     "\"loadOrder\":[" + MasterNames + "\"TsOne.esp\",\"Beards.esl\",\"Hair.esp\"],\"served\":[]}");
             }
-            // The manifest is kept for a minute; this is another server's.
-            typeof(Verify).GetField("manifestCache", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).SetValue(null, null);
             var said = new List<string>();
             int moved = Verify.PutInServerOrder(cfg, Into(said));
             bool why = false;
@@ -618,14 +674,12 @@ namespace Thornswood
             byte[] content = PluginBytes(false, "CONTENT-SERVER");
             lock (served)
             {
-                served.Clear();
                 served[Base + "/manifest.json"] = Encoding.UTF8.GetBytes(
                     "{\"versionMajor\":1,\"mods\":[" + Entry("Thornswood-Content.esp", content) + "],\"served\":[\"Thornswood-Content.esp\"]}");
             }
             var shipped = new Dictionary<string, byte[]>();
             shipped["Data\\Thornswood-Content.esp"] = content;
             Func<string, byte[]> release = Release(port, shipped);
-            typeof(Verify).GetField("manifestCache", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).SetValue(null, null);
 
             List<Issue> scan = Verify.Run(cfg);
             Yes("with no folder of its own, Scan says one thing: the folder (" + scan.Count + ")",
@@ -680,12 +734,10 @@ namespace Thornswood
             Put(Path.Combine(Paths.LocalAD, "plugins.txt"), list.Replace("*" + Fish + "\r\n", ""));
             lock (served)
             {
-                served.Clear();
                 served[Base + "/manifest.json"] = Encoding.UTF8.GetBytes("{\"versionMajor\":1,\"mods\":[" + string.Join(",", mods) + "]," +
                     "\"light\":[" + string.Join(",", light) + "],\"loadOrder\":[" + string.Join(",", all) + "]," +
                     "\"served\":[\"Thornswood-Content.esp\",\"Thornswood-Last.esp\"]}");
             }
-            typeof(Verify).GetField("manifestCache", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
             Yes("the servers load " + Fish + ", and the folder made here is Thornswood's own", Array.IndexOf(order, Fish) == 5 && OwnGame.Active);
 
             List<Issue> scan = Verify.Run(cfg);
@@ -721,8 +773,6 @@ namespace Thornswood
         static void TheRest(int port)
         {
             Config cfg = Install("rest", port);
-            lock (served) { served.Clear(); }
-            typeof(Verify).GetField("manifestCache", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).SetValue(null, null);
             string game = Paths.Game;
             string data = Path.Combine(game, "Data");
             Put(Path.Combine(game, "SkyrimSE.exe"), "OWN-EXE");

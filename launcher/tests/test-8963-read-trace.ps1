@@ -23,7 +23,7 @@
          the update downloads go through Http exactly as before.
     Built and run (the .NET SDK the launcher builds with), against servers
     on this machine:
-      3. a server that takes the connection and never answers: direct, a new
+      3. a server that takes the complete request and never answers: direct, a new
          connection, the request sent, no answer started;
       4. a server that answers once and then goes quiet on the same
          connection: the second read says it reused that connection;
@@ -98,14 +98,14 @@ Yes '2. ReadTrace sets nothing on a client, a handler or a request' ($trace -not
 # ---- 3 to 8, built and run -------------------------------------------------------------
 $driver = @'
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading;
+using System.Reflection;
+using System.Threading.Tasks;
 using Thornswood;
 
 namespace Thornswood
@@ -117,7 +117,8 @@ namespace Thornswood
 
 static class TraceDriver
 {
-    static readonly List<TcpClient> held = new List<TcpClient>();
+    // A guard against a broken test, not the event that ends a read.
+    const int GuardMs = 30000;
 
     static TcpListener Listen() { var l = new TcpListener(IPAddress.Loopback, 0); l.Start(); return l; }
     static int Port(TcpListener l) => ((IPEndPoint)l.LocalEndpoint).Port;
@@ -129,67 +130,63 @@ static class TraceDriver
         while ((c = s.ReadByte()) >= 0)
         {
             b.Append((char)c);
-            if (b.Length >= 4 && b.ToString(b.Length - 4, 4) == "\r\n\r\n") break;
+            if (b.Length >= 4 && b.ToString(b.Length - 4, 4) == "\r\n\r\n") return b.ToString();
         }
-        return b.ToString();
+        throw new EndOfStreamException("Connection closed before the last request header");
     }
 
-    // Takes every connection and every request, and never answers.
-    static void Silent(TcpListener l, List<string> heads)
+    static void Reply(Stream s, byte[] body, bool keep)
     {
-        new Thread(() =>
+        string type = keep ? "application/json" : "application/octet-stream";
+        byte[] head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: " + type +
+            "\r\nContent-Length: " + body.Length + (keep ? "" : "\r\nConnection: close") + "\r\n\r\n");
+        s.Write(head, 0, head.Length);
+        s.Write(body, 0, body.Length);
+        s.Flush();
+    }
+
+    // #10615. Cancel the one in-flight read when its complete request
+    // arrives. Closing the socket first makes HttpClient retry the GET on
+    // a fresh connection, losing the reuse this test needs to observe.
+    // Only the isolated test process holds this client.
+    static Task<string> Serve(TcpListener listener, bool answerFirst = false, byte[] file = null)
+    {
+        // A blocking listener must not take the only worker available to HttpClient.
+        return Task.Factory.StartNew(() =>
         {
-            while (true)
+            using var client = listener.AcceptTcpClient();
+            client.ReceiveTimeout = GuardMs;
+            Stream s = client.GetStream();
+            if (answerFirst)
             {
-                TcpClient c;
-                try { c = l.AcceptTcpClient(); } catch (SocketException) { return; } catch (ObjectDisposedException) { return; }
-                lock (held) held.Add(c);
-                string h = Head(c.GetStream());
-                lock (heads) heads.Add(h);
+                Head(s);
+                Reply(s, Encoding.ASCII.GetBytes("{\"now\":3}"), true);
             }
-        }) { IsBackground = true }.Start();
+            string request = Head(s);
+            if (file == null)
+            {
+                var field = typeof(Http).GetField("Client", BindingFlags.Static | BindingFlags.NonPublic);
+                ((HttpClient)field.GetValue(null)).CancelPendingRequests();
+            }
+            else Reply(s, file, false);
+            return request;
+        }, TaskCreationOptions.LongRunning);
     }
 
-    // Answers the first request on its one connection, then takes the next
-    // request on that same connection and never answers it.
-    static void OnceThenQuiet(TcpListener l)
+    static string Received(Task<string> server)
     {
-        new Thread(() =>
-        {
-            TcpClient c = l.AcceptTcpClient();
-            lock (held) held.Add(c);
-            Stream s = c.GetStream();
-            Head(s);
-            byte[] body = Encoding.ASCII.GetBytes("{\"now\":3}");
-            byte[] head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + body.Length + "\r\n\r\n");
-            s.Write(head, 0, head.Length); s.Write(body, 0, body.Length); s.Flush();
-            Head(s);
-        }) { IsBackground = true }.Start();
+        return server.WaitAsync(TimeSpan.FromMilliseconds(GuardMs)).GetAwaiter().GetResult();
     }
 
-    // A file served whole, its request kept.
-    static void Serves(TcpListener l, byte[] file, List<string> heads)
-    {
-        new Thread(() =>
-        {
-            TcpClient c = l.AcceptTcpClient();
-            Stream s = c.GetStream();
-            string h = Head(s);
-            lock (heads) heads.Add(h);
-            byte[] head = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: " + file.Length + "\r\nConnection: close\r\n\r\n");
-            s.Write(head, 0, head.Length); s.Write(file, 0, file.Length); s.Flush();
-            c.Close();
-        }) { IsBackground = true }.Start();
-    }
-
-    static void Read(string name, string url, int waitMs)
+    static void Read(string name, string url)
     {
         string why, line = null, shape = null;
         byte[] raw;
         using (ReadTrace t = ReadTrace.Watch(url))
         {
             if (name == "https") Console.WriteLine("WATCHED https " + (t != null));
-            raw = Http.GetOrNull(url, waitMs, 2000, out why);
+            try { raw = Http.GetOrNull(url, GuardMs, GuardMs, out why); }
+            catch (OperationCanceledException) { raw = null; } // Serve received the headers
             if (raw == null && t != null) { line = t.Line(); shape = t.Shape; }
         }
         // Tab between the fields: a shape is itself parts joined by '|' (direct|new|no answer).
@@ -200,52 +197,63 @@ static class TraceDriver
 
     static int Main(string[] a)
     {
+        // Keep the loopback servers local even on a runner with a system
+        // proxy. The proxy case sets its own listener before the first read.
+        HttpClient.DefaultProxy = new WebProxy();
         string mode = a[0];
         if (mode == "trace")
         {
-            var silent = Listen(); var silentHeads = new List<string>(); Silent(silent, silentHeads);
-            Read("silent", "http://127.0.0.1:" + Port(silent) + "/online.json", 800);
-            var once = Listen(); OnceThenQuiet(once);
-            Read("first", "http://127.0.0.1:" + Port(once) + "/online.json", 2000);
-            Read("reused", "http://127.0.0.1:" + Port(once) + "/online.json", 800);
-            var gone = Listen(); int goneAt = Port(gone); gone.Stop();
-            Read("closed", "http://127.0.0.1:" + goneAt + "/online.json", 2000);
-            Read("https", "https://127.0.0.1:" + Port(silent) + "/online.json", 500);
+            using var silent = Listen();
+            var direct = Serve(silent);
+            Read("silent", "http://127.0.0.1:" + Port(silent) + "/online.json");
+            Console.WriteLine("DIRECTGOT " + Received(direct).Split('\r')[0]);
+            using var once = Listen();
+            var second = Serve(once, answerFirst: true);
+            Read("first", "http://127.0.0.1:" + Port(once) + "/online.json");
+            Read("reused", "http://127.0.0.1:" + Port(once) + "/online.json");
+            Console.WriteLine("REUSEDGOT " + Received(second).Split('\r')[0]);
+            // Reserve a port without listening. Another test cannot take it.
+            using var gone = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            gone.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+            int goneAt = ((IPEndPoint)gone.LocalEndPoint).Port;
+            Read("closed", "http://127.0.0.1:" + goneAt + "/online.json");
+            Read("https", "https://127.0.0.1:" + goneAt + "/online.json");
             return 0;
         }
         if (mode == "proxy")
         {
-            var proxy = Listen(); var proxyHeads = new List<string>(); Silent(proxy, proxyHeads);
-            var target = Listen(); var targetHeads = new List<string>(); Silent(target, targetHeads);
+            using var proxy = Listen();
+            using var target = Listen();
+            var proxied = Serve(proxy);
             HttpClient.DefaultProxy = new WebProxy(new Uri("http://127.0.0.1:" + Port(proxy)))
             {
                 BypassProxyOnLocal = false,
                 Credentials = new NetworkCredential("proxyuser8963", "proxysecret8963")
             };
             Console.WriteLine("PROXY " + Port(proxy) + " TARGET " + Port(target));
-            Read("proxy", "http://127.0.0.1:" + Port(target) + "/online.json", 800);
-            Thread.Sleep(200);
-            lock (proxyHeads) Console.WriteLine("PROXYGOT " + (proxyHeads.Count > 0 ? proxyHeads[0].Split('\r')[0] : "nothing"));
-            lock (targetHeads) Console.WriteLine("TARGETGOT " + targetHeads.Count);
+            Read("proxy", "http://127.0.0.1:" + Port(target) + "/online.json");
+            Console.WriteLine("PROXYGOT " + Received(proxied).Split('\r')[0]);
+            Console.WriteLine("TARGETGOT " + (target.Pending() ? 1 : 0));
             return 0;
         }
         // The update path: Http.Send and Http.CopyBody, as the downloads use them.
         if (mode == "update-traced")
         {
-            var silent = Listen(); Silent(silent, new List<string>());
-            Read("before", "http://127.0.0.1:" + Port(silent) + "/online.json", 500);
+            using var silent = Listen();
+            var before = Serve(silent);
+            Read("before", "http://127.0.0.1:" + Port(silent) + "/online.json");
+            Received(before);
         }
         var file = new byte[1 << 20];
         new Random(8963).NextBytes(file);
-        var server = Listen(); var heads = new List<string>(); Serves(server, file, heads);
+        using var server = Listen();
+        var download = Serve(server, file: file);
         string url = "http://127.0.0.1:" + Port(server) + "/update.bin";
         var got = new MemoryStream();
         using (var req = new HttpRequestMessage(HttpMethod.Get, url))
-        using (HttpResponseMessage res = Http.Send(req, 10000))
-            Http.CopyBody(res, got, 10000, null);
-        Thread.Sleep(100);
-        string head;
-        lock (heads) head = heads.Count > 0 ? heads[0] : "";
+        using (HttpResponseMessage res = Http.Send(req, GuardMs))
+            Http.CopyBody(res, got, GuardMs, null);
+        string head = Received(download);
         // The port differs between runs; the rest of the request must not.
         head = head.Replace(":" + Port(server), ":PORT");
         Console.WriteLine("BODY " + Sha(got.ToArray()) + " " + (Sha(got.ToArray()) == Sha(file)));
@@ -278,6 +286,8 @@ function Case($r, [string]$name) {
 
 $t = Run 'trace'
 Yes '   the reads ran' ($t.Code -eq 0) $t.Text
+Yes '3. the direct and reused connections both received the complete GET' (
+    $t.Text -match 'DIRECTGOT GET /online\.json HTTP/1\.1' -and $t.Text -match 'REUSEDGOT GET /online\.json HTTP/1\.1') $t.Text
 $s = Case $t 'silent'
 Yes '3. a server that never answers: direct, a new connection, the request sent, no answer' (
     $s.Result -eq 'failed' -and $s.Shape -eq 'direct|new|no answer' -and $s.Line -match '^went direct; it opened a new connection.* in \d+ ms.*sent the request \d+ ms after it started; no answer had started \d+ ms after the request went') ($s.Shape + ' / ' + $s.Line)
@@ -294,7 +304,7 @@ Yes '7. an https address is never watched' ($t.Text -match 'WATCHED https False'
 $p = Run 'proxy'
 $px = Case $p 'proxy'
 $proxyPort = ([regex]::Match($p.Text, 'PROXY (\d+)')).Groups[1].Value
-Yes '6. the read went to the proxy, not to the server' ($p.Text -match 'PROXYGOT GET http://127\.0\.0\.1:\d+/online\.json' -and $p.Text -match 'TARGETGOT 0') $p.Text
+Yes '6. the read went to the proxy, not to the server' ($p.Code -eq 0 -and $p.Text -match 'PROXYGOT GET http://127\.0\.0\.1:\d+/online\.json' -and $p.Text -match 'TARGETGOT 0') $p.Text
 Yes '6. and the trace names the proxy''s host and port' ($px.Result -eq 'failed' -and $px.Shape -like 'proxy|*' -and $px.Line.StartsWith('went through the proxy 127.0.0.1:' + $proxyPort + ';')) ($px.Shape + ' / ' + $px.Line)
 Yes '6. and neither its user nor its password' ($p.Text -notmatch 'proxyuser8963|proxysecret8963')
 

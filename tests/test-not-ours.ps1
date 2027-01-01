@@ -197,23 +197,37 @@ try {
         $pub -match '\(Test-Runtime \$k\) -or \(Test-ShipMachine \$k\) -or \(Test-OtherServer \$k\)\) \{ \$gone\.Remove\(\$k\) \}')
     $diff = [regex]::Match($pub, '(?ms)^\$changed = @\(\); \$removed = @\(\)\r?$.*?^\$removed\s+= @\(\$removed \| Where-Object \{[^\r\n]*Test-Machine[^\r\n]*\r?$')
     Yes '  the diff can be lifted' $diff.Success
+    # Replay the October record even on a clean install (#10625). The ship
+    # root now builds 30 of the outfits (#4571). Read those exceptions from
+    # the outfit list independently of the publish filter under test.
+    $record = Read-ThornswoodRecord -Path $ShipShippedNotOursRecord -Kind shipped-not-ours
+    $tracked = @($record.files.PSObject.Properties.Name)
+    $outfits = @($tracked | Where-Object { $ShipGeneratedOutfitFiles.Contains($_) })
+    $loose = @($tracked | Where-Object { -not $ShipGeneratedOutfitFiles.Contains($_) })
+    Yes 'the October record covers 135 loose files and 30 outfits now built here' ($loose.Count -eq 135 -and $outfits.Count -eq 30)
     if ($tm.Success -and $diff.Success) {
         . ([scriptblock]::Create($tm.Value))
-        # The last release carried RaceMenu's menu, a held face morph, our
-        # page and a page of ours that has gone. The game folder still has
-        # all but the last.
+        # The last release also carried a held face morph, our page and a
+        # page of ours that has gone. The game folder still has all but the last.
         $menu = 'Data\Interface\racesex_menu.swf'
         $morph = 'Data\meshes\actors\character\character assets\MaleHead.tri'
+        $present = $tracked + @($morph, 'Data\Platform\UI\index.html')
         $prev = @{}
-        foreach ($k in @($menu, $morph, 'Data\Platform\UI\index.html', 'Data\Platform\UI\thornswood-old.js')) { $prev[$k] = '1:' + ('a' * 64) }
+        foreach ($k in $present + 'Data\Platform\UI\thornswood-old.js') { $prev[$k] = '1:' + ('a' * 64) }
         function Invoke-Diff([int]$rev) {
             $ShipCollectionRevision = $rev
             $now = @{}
-            foreach ($rel in @($menu, $morph, 'Data\Platform\UI\index.html')) {
+            foreach ($rel in $present) {
                 if (Test-Machine $rel) { continue }
                 $now[$rel] = $prev[$rel]
             }
             . ([scriptblock]::Create($diff.Value))
+            $leaks = @($loose | Where-Object { $now.ContainsKey($_) -or $removed -contains $_ })
+            Yes "at revision $rev the record neither ships nor removes any tracked loose file" ($leaks.Count -eq 0)
+            foreach ($path in $leaks) { Write-Host "      $path" }
+            $missing = @($outfits | Where-Object { -not $now.ContainsKey($_) })
+            Yes "at revision $rev the record keeps all the outfits built here" ($missing.Count -eq 0)
+            foreach ($path in $missing) { Write-Host "      $path" }
             return @{ Now = $now; Removed = $removed; Changed = $changed }
         }
         $r1 = Invoke-Diff 1
@@ -322,9 +336,9 @@ if (Get-Command Get-ShipLooseArt -ErrorAction SilentlyContinue) {
     Yes 'the loose art report has nothing left to name but what is held' ($looseLeft.Count -eq 0)
     foreach ($l in $looseLeft) { Write-Host ("      {0} {1} file(s)" -f $l.Folder, $l.Files) }
 }
-# 166 on 29 September, once the 140 BodySlide builds kept until #1259 and the
-# 102 held for revision 2 are counted apart.
-Yes ('the other people''s files the 29 September measurement found are left out (at least 160, {0} here)' -f $leftOut) ($leftOut -ge 160)
+$leaks = @($shipped | Where-Object { $loose -contains $_.Rel })
+Yes 'none of the tracked loose files would ship from this install' ($leaks.Count -eq 0)
+foreach ($s in $leaks) { Write-Host "      $($s.Rel)" }
 
 # The generator's own record of the patches it ran, and whose they are.
 $settings = Join-Path $game 'Data\Nemesis_Engine\cache\mod settings'
