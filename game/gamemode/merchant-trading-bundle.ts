@@ -537,8 +537,13 @@ function createSettlement(deps) {
       if(!Array.isArray(all) || all.length>MAX_PENDING) throw new Error('Pending merchant records cannot be verified.');
       all.forEach(function(record) {
         var state=record && record.state, pending=state && state.pending;
-        if(!record || !state || !Number.isInteger(record.merchantId) || record.merchantId<=0 || record.merchantId>0xffffffff ||
-            record.reference!==state.reference || !valid(pending,state)) throw new Error('Pending merchant records cannot be verified.');
+        // After a plugin leaves, its retired trader has only the original
+        // ledger key. Only the purse service can attest that exact key.
+        var id=record && record.merchantId;
+        var known=Number.isInteger(id) && id>0 && id<=0xffffffff ||
+          typeof id==='string' && id===record.reference && typeof purses.isLedgerOnly==='function' && purses.isLedgerOnly(id)===true;
+        if(!known || !state || record.reference!==state.reference || !valid(pending,state))
+          throw new Error('Pending merchant records cannot be verified.');
         if(!hasCommissions(pending)&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
         var previous=pendingSnapshot(pending,pending.previous,pending.phase==='credit'), next=pendingSnapshot(pending,pending.next);
         if(!equal(pendingSnapshot(pending,state),pending.phase==='debit'?previous:next)) throw new Error('Pending merchant records cannot be verified.');

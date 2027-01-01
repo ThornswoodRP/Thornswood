@@ -161,10 +161,17 @@ ledger is in the private folder, with atomic replacement, integrity checking
 and a record of references not yet initialized. The per-NPC property mirrors
 it. A lost NPC save restores the ledger balance, including zero, rather than
 handing out 250 again. Missing or damaged ledger state refuses service.
-The ledger keeps the 160 identities the guild has had in the plugins the
-collection still installs (the 97 of the mods revision 7 takes out left
-with them, #9569); the 100 retired ones hold nothing, are never stood up and never receive a purse. Eight of
-the 60 are Skyrim's own townspeople of Morthal, Dawnstar, Winterhold and
+The installed plugins account for 160 identities, including 100 retired
+traders. An older world can also have accounts for up to 97 traders from
+the plugins removed in revision 7 (#9569, #10781). Their placements and
+bases are recorded in `game/data/merchant-retired.json`. An existing account
+keeps its own balance, stock and commissions. A transfer already waiting
+on a save can finish by its original reference and receipt. The server
+never looks up an actor for it or gives that account a new purse. A fresh
+world has no such accounts. An unknown reference or a changed base still
+stops startup.
+
+Eight of the 60 are Skyrim's own townspeople of Morthal, Dawnstar, Winterhold and
 Falkreath, whom the roster names for a trade: those towns had too few
 vendors of their own once the world additions left the collection (#9569). The
 opening merchant total is 15,000 gold across the 60 guild traders. The
