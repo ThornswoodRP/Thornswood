@@ -1132,12 +1132,11 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The game has closed. minutes is how long it ran. A known Windows
-        /// exception is "crash" even if Crash Logger wrote nothing (#9556).
+        /// The game has closed. Minutes is how long it ran.
         /// Keep "update" for releases and "quit" for other exits.
         /// Make the body before either the session or characters change.
         /// </summary>
-        public static string SessionEndBody(int profileId, double minutes, string why)
+        public static string SessionEndBody(string id, int profileId, double minutes, string why)
         {
             double m = minutes;
             if (m < 0 || m > 60 * 24 * 7 || double.IsNaN(m)) m = 0;
@@ -1146,7 +1145,7 @@ namespace Thornswood
             {
                 // /end can create a row. A takeover with no proved owner
                 // must never create one for whoever is linked today.
-                if (!OwnsSession(session)) return "";
+                if (!OwnsSession(id)) return "";
                 return Head(session, profileId) + PlayedJson() +
                        ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
                        ",\"why\":\"" + reason + "\"}";
@@ -1157,6 +1156,21 @@ namespace Thornswood
         {
             if (body.Length == 0) return;
             Send("end", Site + "/api/play/end", body);
+        }
+
+        // #9556. Crash Logger can write this game's report without Windows
+        // returning an exception code. Use the very same file the capture
+        // selected, including an empty one. Freeze the end before Play can
+        // change the character list. Only the returned action touches HTTP.
+        public static Action CaptureSessionEnd(string id, int profileId, double minutes, bool exceptionExit)
+        {
+            Action sendLogs = CaptureSessionLogs(id, out bool crashFile);
+            string endBody = SessionEndBody(id, profileId, minutes, exceptionExit || crashFile ? "crash" : "quit");
+            return () =>
+            {
+                SessionEnd(endBody);
+                sendLogs?.Invoke();
+            };
         }
 
         /// <summary>
@@ -1181,8 +1195,11 @@ namespace Thornswood
         /// and every line of the scan goes through Scrub first. Capture on a
         /// pool thread before the next game starts and send after SessionEnd.
         /// </summary>
-        public static Action CaptureSessionLogs(string id)
+        public static Action CaptureSessionLogs(string id) => CaptureSessionLogs(id, out _);
+
+        static Action CaptureSessionLogs(string id, out bool crashFile)
         {
+            crashFile = false;
             try
             {
                 string owner;
@@ -1234,6 +1251,7 @@ namespace Thornswood
                 // The crash's snapshot is tied to this session here, the one
                 // moment both are known, so a looked-at mark on the sessions
                 // page can reach it (#2319, CrashDump.Remember).
+                crashFile = want[1][1].Length != 0;
                 CrashDump.Remember(want[1][1], id);
 
                 var logs = new List<string>();

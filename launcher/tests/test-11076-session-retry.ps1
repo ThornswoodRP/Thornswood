@@ -147,7 +147,53 @@ namespace Thornswood
             gameLog = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "Data", "Platform")).FullName,
                                    "thornswood-front.log");
             string ids = Path.Combine(folder, "ids");
-            if (args[1] == "capture")
+            if (args[1] == "end")
+            {
+                // #9556. Windows can report an ordinary exit even though
+                // Crash Logger wrote the report for this very game.
+                Link("123456", "old");
+                string first = Start("first");
+                Discord.Played(41);
+                Discord.Played(42);
+                Action sendFirst = Discord.CaptureSessionEnd(first, 42, 1.5, false);
+                string crash = Path.Combine(Files.SkseLogDir, "crash-synthetic.log");
+                File.SetLastWriteTimeUtc(crash, DateTime.UtcNow.AddMinutes(-3));
+                string next = Discord.NewSession(DateTime.UtcNow.AddMinutes(-1));
+                Discord.Played(43);
+                Action sendNext = Discord.CaptureSessionEnd(next, 43, 0.5, false);
+                Yes("both local captures finish before posting either end", Http.Bodies.Count == 0);
+                Discord.CaptureSessionEnd(first, 42, 1.5, true)();
+                Yes("an old capture request cannot end the next game", Http.Bodies.Count == 0);
+                sendFirst();
+                Yes("a crash log alone marks its own game and its original characters before the upload",
+                    Http.Bodies.Count == 2 && Http.Bodies[0].GetProperty("session").GetString() == first
+                    && Http.Bodies[0].GetProperty("why").GetString() == "crash"
+                    && Http.Bodies[0].GetProperty("profiles").GetRawText() == "[41,42]"
+                    && Http.Bodies[1].GetProperty("session").GetString() == first
+                    && Http.Bodies[1].GetProperty("logs").TryGetProperty("crash.log", out _));
+                Http.Bodies.Clear();
+                sendNext();
+                Yes("a previous game's crash file leaves this game a quit",
+                    Http.Bodies.Count == 2 && Http.Bodies[0].GetProperty("session").GetString() == next
+                    && Http.Bodies[0].GetProperty("why").GetString() == "quit"
+                    && !Http.Bodies[1].GetProperty("logs").TryGetProperty("crash.log", out _));
+                Http.Bodies.Clear();
+                File.Delete(crash);
+                string windows = Discord.NewSession(DateTime.UtcNow.AddSeconds(-2));
+                Discord.CaptureSessionEnd(windows, 43, 0.5, true)();
+                Yes("a Windows exception still marks the end without a crash file",
+                    Http.Bodies[0].GetProperty("why").GetString() == "crash"
+                    && !Http.Bodies[1].GetProperty("logs").TryGetProperty("crash.log", out _));
+                Http.Bodies.Clear();
+                string empty = Start("empty");
+                File.WriteAllText(crash, "");
+                File.SetLastWriteTimeUtc(crash, DateTime.UtcNow);
+                Discord.CaptureSessionEnd(empty, 0, 0.2, false)();
+                Yes("a fresh empty crash report counts before the first character is selected",
+                    Http.Bodies[0].GetProperty("why").GetString() == "crash"
+                    && Http.Bodies[1].GetProperty("logs").GetProperty("crash.log").GetString().Contains("0 bytes"));
+            }
+            else if (args[1] == "capture")
             {
                 Link("123456", "old");
                 string first = Start("first");
@@ -212,7 +258,7 @@ namespace Thornswood
                 Link("987654", "changed");
                 Discord.ResumePendingSession();
                 Discord.SessionStart(legacy, 7);
-                Discord.SessionEnd(Discord.SessionEndBody(7, 1, "crash"));
+                Discord.SessionEnd(Discord.SessionEndBody(legacy, 7, 1, "crash"));
                 Yes("a legacy takeover never creates a row under the current account", Http.Bodies.Count == 0);
                 Http.Bodies.Clear();
                 Http.Status = 404;
@@ -231,7 +277,7 @@ namespace Thornswood
                 {
                     if (bad != null) File.WriteAllText(marker, bad);
                     Discord.ResumePendingSession();
-                    string end = Discord.SessionEndBody(7, 1, "crash");
+                    string end = Discord.SessionEndBody(Discord.SessionId, 7, 1, "crash");
                     Yes("a takeover without a valid marker cannot create a fresh session or upload",
                         end.Length == 0 && Discord.SessionId == "" && Discord.CaptureSessionLogs(Discord.SessionId) == null);
                 }
@@ -352,12 +398,12 @@ namespace Thornswood
                 var send = Discord.CaptureSessionLogs(id);
                 Yes("a marker write failure still allows the original start, end and protected capture",
                     !File.Exists(marker) && Http.Bodies.Count == 1 && Http.Bodies[0].GetProperty("session").GetString() == id
-                    && Discord.SessionEndBody(7, 1, "crash").Length != 0 && send != null && Reports().Length == 1);
+                    && Discord.SessionEndBody(id, 7, 1, "crash").Length != 0 && send != null && Reports().Length == 1);
                 blocker.Delete();
                 Http.Bodies.Clear();
                 Link("987654", "other");
                 Discord.SessionStart(id, 7);
-                Discord.SessionEnd(Discord.SessionEndBody(7, 1, "crash"));
+                Discord.SessionEnd(Discord.SessionEndBody(id, 7, 1, "crash"));
                 send?.Invoke();
                 Yes("no start, end or logs can switch accounts when the marker is absent", Http.Bodies.Count == 0);
                 Http.Bodies.Clear();
@@ -372,7 +418,7 @@ namespace Thornswood
                 File.Delete(marker);
                 Link("987654", "other");
                 Yes("a resumed session keeps its original account after marker loss",
-                    Discord.SessionId == resumed && Discord.SessionEndBody(7, 1, "quit").Length == 0);
+                    Discord.SessionId == resumed && Discord.SessionEndBody(resumed, 7, 1, "quit").Length == 0);
                 File.WriteAllText(marker, "../" + resumed);
                 Discord.ResumePendingSession();
                 Yes("a malformed restored id never becomes a report path",
@@ -454,7 +500,7 @@ $dir = [IO.Directory]::CreateTempSubdirectory('tw-session-retry-')
 $passed = 0
 $failed = 0
 try {
-    foreach ($stage in 'capture','other','retry','ownership','receipt','expired','locked','marker','wide','damaged','limits') {
+    foreach ($stage in 'end','capture','other','retry','ownership','receipt','expired','locked','marker','wide','damaged','limits') {
         $before = $failed
         Invoke-LauncherExe $exe $dir.FullName $stage | ForEach-Object {
             Write-Host $_

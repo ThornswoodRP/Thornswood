@@ -1238,8 +1238,10 @@ The first tick that finds no game runs, in order:
 `Shell.cs:2565 Swap.Restore` (Windows' folders back, `swap.json` gone),
 `Shell.cs:2567 Keep.Unpark` (parked plugins home, or into `Profile\Isolated`
 when their launcher has already written a new copy),
-`Stats.StoppedPlaying`, `Discord.SessionEndBody` and a background capture
-of that session's log files. Play waits for the capture. On a pool thread,
+`Stats.StoppedPlaying`, then `Discord.CaptureSessionEnd` on a pool thread.
+The same capture that selects this game's crash file also sets its end
+reason. Either that file, even if empty, or a Windows exception marks a
+crash. Play waits for this local capture. On a pool thread,
 `Chars.AddPlaytime` records the character's time, `Discord.SessionEnd`
 records the captured end, and the log upload sends its captured payload,
 `Shell.cs:2618 CrashDump.AfterSession`
