@@ -322,16 +322,25 @@ jobs:
   # input runs these here and not in its own checks, where only an older
   # build is there to run them over (Run-Gate.ps1 -Content says why).
   checks-pick:
-    name: Pick the content checks
+    name: Pick the content checks for ${{ needs.content.outputs.merge }}
     needs: content
     if: ${{ needs.content.outputs.found == 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # The box can finish two requests for the same merge and build (#10659).
+    # Give each automatic pick a turn to see whether another actually started
+    # checking that pair. Other merges, manual runs and reruns never wait on it.
+    concurrency:
+      group: merge-checks-${{ needs.content.outputs.merge }}-${{ needs.content.outputs.key }}-${{ (github.event_name == 'workflow_dispatch' || github.run_attempt > 1) && github.run_id || 'auto' }}
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
-      # Main's nightly gate map, an artifact of gate-map.yml.
+      # Main's nightly gate map and this workflow's active jobs.
       actions: read
     outputs:
+      # Downstream jobs require the real pick, even if an output is lost.
+      picked: ${{ steps.pick.outcome }}
       plan: ${{ steps.pick.outputs.plan }}
       shares: ${{ steps.pick.outputs.shares }}
       linux_shares: ${{ steps.pick.outputs.linux_shares }}
@@ -411,8 +420,26 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-      - name: Pick and split the content checks
+      - name: Check for a run already testing this merge and build
+        id: overlap
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE: ${{ needs.content.outputs.merge }}
+          CONTENT_KEY: ${{ needs.content.outputs.key }}
+        run: |
+          . ./scripts/release/MergeRelease.ps1
+          # A build chosen from before #10659 still gets all its checks.
+          if (Get-Command Find-ActiveContentCheck -CommandType Function -ErrorAction SilentlyContinue) {
+            $owner = Find-ActiveContentCheck -Merge $env:MERGE -Key $env:CONTENT_KEY -Event $env:GITHUB_EVENT_NAME -Attempt $env:GITHUB_RUN_ATTEMPT -RunId $env:GITHUB_RUN_ID
+            if ($owner) {
+              Write-Host "Run $owner is already checking $env:MERGE with content $env:CONTENT_KEY. It will handle the release."
+              Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "owner=$owner"
+            }
+          }
+      - name: Pick and split the checks for ${{ needs.content.outputs.key }}
         id: pick
+        if: ${{ steps.overlap.outputs.owner == '' }}
         shell: pwsh
         env:
           GATE_MAP_TOKEN: ${{ github.token }}
@@ -423,7 +450,7 @@ jobs:
   checks:
     name: Content checks (${{ matrix.shard }} of ${{ strategy.job-total }})
     needs: [content, checks-pick]
-    if: ${{ needs.checks-pick.outputs.shares != '[]' }}
+    if: ${{ needs.checks-pick.outputs.picked == 'success' && needs.checks-pick.outputs.shares != '[]' }}
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
@@ -470,7 +497,7 @@ jobs:
   checks-linux:
     name: Content checks on Linux (${{ matrix.shard }} of ${{ strategy.job-total }})
     needs: [content, checks-pick]
-    if: ${{ needs.checks-pick.outputs.linux_shares != '[]' }}
+    if: ${{ needs.checks-pick.outputs.picked == 'success' && needs.checks-pick.outputs.linux_shares != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -525,8 +552,8 @@ jobs:
   # list and template are made again.
   starting-save:
     name: Starting save against the content build
-    needs: content
-    if: ${{ needs.content.outputs.found == 'yes' }}
+    needs: [content, checks-pick]
+    if: ${{ needs.checks-pick.outputs.picked == 'success' && needs.content.outputs.found == 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -571,7 +598,7 @@ jobs:
     needs: [content, checks-pick, checks, checks-linux, starting-save]
     # The content checks passed, or had nothing to run on a platform, and the
     # engine's starting save holds to the content build (#8366).
-    if: ${{ !cancelled() && needs.content.outputs.found == 'yes' && needs.checks-pick.result == 'success' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') && (needs.checks-linux.result == 'success' || needs.checks-linux.result == 'skipped') && needs.starting-save.result == 'success' }}
+    if: ${{ !cancelled() && needs.content.outputs.found == 'yes' && needs.checks-pick.result == 'success' && needs.checks-pick.outputs.picked == 'success' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') && (needs.checks-linux.result == 'success' || needs.checks-linux.result == 'skipped') && needs.starting-save.result == 'success' }}
     runs-on: windows-latest
     # ONE AT A TIME, NEVER CANCELLED (#6008). A run that has started runs to
     # its end; a newer merge waits, and GitHub keeps only the newest one waiting,
