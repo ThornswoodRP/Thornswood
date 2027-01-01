@@ -395,9 +395,12 @@ a copy of dev that nobody plays on:
    `headlines.js`, which the bot part carries), with a site of its own on
    loopback that owns the bot's profile for its one ticket, and gives the
    copy a join pass key of its own in its empty private folder. Then it
-   starts the copy, waits for it to say this gamemode loaded, and has a bot
-   log in the way the game does as a profile nobody has. It checks, a line
-   each: **loads**, **login**, **relay** (the bot joins the voice service
+   starts the copy and waits for it to say this gamemode loaded (**loads**).
+   Before login, **plugins** compares the game's full and light indices
+   with the copy's published `data/api/servers/thornswood/manifest.json`.
+   A mismatch stops the release at the first differing position and names
+   what the game and server have there. The bot then checks **login** as a
+   profile nobody has, **relay** (the bot joins the voice service
    with a join token from its `/token`, the way the game's chat page does,
    and the gamemode takes the join pass it sends over it), **new** (the
    character comes with the race menu open and creation already open, at
@@ -524,6 +527,14 @@ copy's `bot` folder whole, every file the signed manifest lists, and needs
 only `Bot-Pass.js` among them, the file the task runs; a part without it
 fails the Deployment. So a file the bot comes to carry (its relay client and
 the voice service it joins, #5196) needs no change to the agent.
+
+The bot part includes the exact `profile/plugins.txt` built for the
+launcher. Both channels' setup lists and files must agree with its SHA-256.
+The trial applies the five base masters, the free creations enabled by
+that file in Skyrim.ccc order, the base resource pack and the remaining
+enabled entries. It reads the staged plugins' TES4 flags to distinguish
+light plugins. A server file alone cannot put Fish into the game if the
+release leaves it out (#10135).
 
 Setting it up is part of `Install-DeployAgent`, once dev's engine has the
 bot client (`createBotClient`, skymp fork #137; the install checks and

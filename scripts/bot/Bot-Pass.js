@@ -15,6 +15,8 @@
 // What it checks, each a line in the result:
 //   loads      the server starts, says this folder's gamemode.js loaded (the
 //              git blob it names is this file's), and takes a connection;
+//   plugins    the release's game and the server agree at every full and
+//              light plugin index, before a bot without a game logs in;
 //   login      a bot logs in as a profile nobody has, the way the game does,
 //              and is sent its character (createActor with isMe);
 //   relay      the bot joins the voice service with a join token from its
@@ -424,6 +426,68 @@ function cellOn(root, settings) {
 
 function readJson(file) {
   return JSON.parse(String(fs.readFileSync(file, 'utf8')).replace(/^﻿/, ''));
+}
+
+// #10135. LoadOrder.cs, in Skyrim.ccc order. OwnGame places a free creation
+// only if plugins.txt enables it. Assuming Fish just because the server has
+// its file would let build 1.3.274 through again. The resource pack is part
+// of the base game even when the list says nothing about it.
+const MASTERS = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'];
+function trialPlugins(root, settings, folder) {
+  const { FREE_CREATION } = require(path.join(folder, 'Check-CreationForms.js'));
+  const enabled = new Map();
+  for (const raw of fs.readFileSync(path.join(folder, 'plugins.txt'), 'utf8').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line.startsWith('*')) { continue; }
+    const name = line.slice(1).trim();
+    if (!name) { continue; }
+    if (!/^[^\\/:*?"<>|\x00-\x1f]+\.es[mpl]$/i.test(name)) { throw new Error('invalid plugin in plugins.txt: ' + name); }
+    const key = name.toLowerCase();
+    if (!enabled.has(key)) { enabled.set(key, name); }
+  }
+  if (!enabled.size) { throw new Error('plugins.txt enables no plugins'); }
+
+  // Use only the files the agent staged, and only for their TES4 flags.
+  // Neither the settings order nor the manifest decides a game's indices.
+  const files = new Map(settings.loadOrder.map(file => [path.basename(file).toLowerCase(), file]));
+  const full = MASTERS.slice();
+  const light = [];
+  const seen = new Set(full.map(n => n.toLowerCase()));
+  const ccc = FREE_CREATION.filter(n => enabled.has(n.toLowerCase())).concat('_ResourcePack.esl');
+  for (const name of [...ccc, ...enabled.values()]) {
+    const key = name.toLowerCase();
+    if (seen.has(key)) { continue; }
+    seen.add(key);
+    if (key.endsWith('.esl')) { light.push(name); continue; }
+    const file = files.get(key);
+    if (!file) { throw new Error('No staged header for ' + name + ' from plugins.txt at full position ' + full.length + ' or light position ' + light.length); }
+    const head = Buffer.alloc(12);
+    const fd = fs.openSync(file, 'r');
+    try {
+      if (fs.readSync(fd, head, 0, head.length, 0) !== head.length || head.toString('ascii', 0, 4) !== 'TES4') {
+        throw new Error('Invalid TES4 header for ' + name);
+      }
+    } finally { fs.closeSync(fd); }
+    ((head.readUInt32LE(8) & 0x200) ? light : full).push(name);
+  }
+
+  // server-manifest.ts publishes synchronously before the engine announces
+  // the load. BotPass.Prepare starts the copy without a previous manifest.
+  const published = readJson(path.resolve(root, settings.dataDir || 'data', 'api', 'servers', 'thornswood', 'manifest.json'));
+  function compare(kind, game, field) {
+    const server = published && published[field];
+    if (!Array.isArray(server)) { throw new Error('The published manifest has no ' + field + ' list'); }
+    for (let i = 0; i < Math.max(game.length, server.length); i++) {
+      const name = server[i] && server[i].filename;
+      if (!game[i] || typeof name !== 'string' || name.trim().toLowerCase() !== game[i].toLowerCase()) {
+        throw new Error(kind + ' position ' + i + ': the game has ' + (game[i] || 'nothing') +
+          ', the server has ' + (i >= server.length ? 'nothing' : name || 'no filename'));
+      }
+    }
+  }
+  compare('full', full, 'mods');
+  compare('light', light, 'light');
+  return full.length + ' full and ' + light.length + ' light plugins in the same order';
 }
 
 // git's id for a file's bytes, which the gamemode logs as it loads.
@@ -862,6 +926,10 @@ async function pass(opts) {
     why = await server.awaitLoad(blob, loadMs);
     if (!say('loads', why === '', why || 'gamemode.js, git blob ' + blob.slice(0, 12) + ', loaded')) { return result(); }
 
+    try {
+      say('plugins', true, trialPlugins(root, settings, path.join(path.dirname(root), 'bot')));
+    } catch (e) { say('plugins', false, e.message); return result(); }
+
     const first = new Bot(addon, { port, password, name: 'bot', log });
     bots.push(first);
     try {
@@ -1281,4 +1349,5 @@ if (require.main === module) {
 }
 
 module.exports = { townsIn, stageIn, stageOf, pass, gitBlob, face, formOf, nameIn, ServerRun, doorKey, HOME,
+                   trialPlugins, MASTERS,
                    STABLES, FORGE, JAIL, INN, doorLineOf, packNames, claimOn, stablesIn, jailIn, cellOn, guardRole };
