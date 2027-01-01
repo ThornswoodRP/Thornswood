@@ -45,6 +45,8 @@ thing as that. This holds both to made-up models in a made-up Data folder:
       is the shape's own test, the nearest thing found within 30 units is
       the one found looking everywhere, and a model's nearest triangle
       looked for within a bound is the one found without it
+  S14 reusing a station's edge projections agrees with projecting both
+      outlines from scratch, including at the edge tolerance
 
 Read only, apart from its own temporary folder.
 """
@@ -430,6 +432,41 @@ for n in range(600):
             bad.append(('distance', n, far, within))
 yes('S13 kept height bands, the nearest thing within 30 units and a bounded nearest triangle give the answers '
     'looking everywhere gives', not bad, repr(bad[:4]))
+
+# S14: the old separating axis test, independent of the reused intervals.
+def full_overlap(a, b):
+    if not a or not b:
+        return False
+    axes = []
+    for poly in (a, b):
+        for p, q in zip(poly, poly[1:] + poly[:1]):
+            dx, dy = q[0] - p[0], q[1] - p[1]
+            if abs(dx) > 1e-9 or abs(dy) > 1e-9:
+                axes.append((-dy, dx))
+    for ax, ay in axes:
+        pa = [x * ax + y * ay for x, y in a]
+        pb = [x * ax + y * ay for x, y in b]
+        if max(pa) <= min(pb) + 1e-9 or max(pb) <= min(pa) + 1e-9:
+            return False
+    return bool(axes)
+
+
+unit = [(0., 0.), (1., 0.), (1., 1.), (0., 1.)]
+outlines = [[], [(0.5, 0.5)], [(0., 0.)] * 3, [(0.5, -1.), (0.5, 2.)], unit,
+            [(0.8, 1.4), (1.4, 0.8), (1.4, 1.4)]]  # only a triangle edge separates these from the unit square
+for gap in (0., 0.5e-9, 1e-9, 2e-9):
+    outlines.append([(x + 1. - gap, y) for x, y in unit])
+outlines.extend(wb.rect(0., 0., a, (-4., -1., 4., 1.)) for a in (0.2, 0.7, 1.3))
+clips = [ms.clip(tri, -2., 3.) for tri in blob(100, 6., 6.)]
+bad = []
+for i, a in enumerate(outlines):
+    saved = tuple(ms._projections(a))
+    for j, b in enumerate(outlines + clips):
+        expected = full_overlap(a, b)
+        if ms.overlap(a, b, saved) != expected or ms.overlap(a, b) != expected:
+            bad.append((i, j))
+yes('S14 reused and fresh projections match every original edge test for clipped and flat outlines',
+    not bad, repr(bad[:4]))
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

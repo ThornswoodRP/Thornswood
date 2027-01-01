@@ -381,6 +381,124 @@ front, why_f, _ = st.board_check(espot, 0.0, -300.0 - 40.0, a + math.pi, board_o
 yes('B6 a board whose back overhangs the navmesh\'s edge is clear, and one whose front is off it is not',
     back is not None and off > 0 and front is None and 'front' in why_f, '%s (%d of %d off); %s' % (why_b, off, n, why_f))
 
+# #10628. Compare every position with a small exhaustive sort, including
+# the 60-unit tie between a straight offset and a turn at the anchor.
+for reach, step, indoors in [(64, 4, True), (17, 8, False), (60, 12, False)]:
+    spec = {'reach': reach, 'step': step, 'wall': 24}
+    turns = st.turns_of(spec, indoors)
+    steps = range(-reach, reach + 1, step)
+    expected = sorted((math.hypot(dx, dy) + (st.TURN_COST if t else 0), t, dx, dy)
+                      for t in turns for dx in steps for dy in steps if math.hypot(dx, dy) <= reach)
+    yes('S1 candidate order, reach %d, step %d, %d turns' % (reach, step, len(turns)),
+        list(st.station_tries(spec, indoors)) == expected)
+yes('S2 a fixed offset is tried once even when outside the grid',
+    list(st.station_tries({'reach': 0, 'step': 8, 'at': (-9, -89)}, True)) == [(0.0, 0, -9, -89)])
+
+# A candidate with no ground can still touch something first. If every
+# candidate fails, the recorded reasons must include all those touches.
+blocked = st.thing('block', 'cabinet', wb.rect(0, 0, 0, (-250, -250, 250, 250)), -100, 200, True)
+spec = {'reach': 8, 'step': 4, 'user': (-10, -25, 10, -5), 'flat': 8}
+anchor = {'pos': (0, 0, 0), 'rot': (0, 0, 0), 'space': hall}
+answer = st.search({'kind': 'test'}, spec, anchor, FakeWorld(), FakeScan({}), FakeGate(),
+                   {}, {}, {hall: [blocked]}, ob, set())
+yes('S3 an exhausted search records the first refusal at every position',
+    answer == 'no clear spot within 8 units (104 touches cabinet)', answer)
+
+# The exact comparison is (highest - lowest) > flat. Subtracting flat
+# from the highest first rounds differently at this boundary.
+class EdgeFloor:
+    def at(self, x, y, z):
+        return -0.3 if x <= 0 else 7.7
+
+    def under(self, x, y, z):
+        return self.at(x, y, z), False
+
+
+edge = st.Spot({'flat': 8.0, 'user': (-4, -8, 4, 0)}, EdgeFloor(), [], 0, None, False)
+edge_ob = (-6, -6, 0, 6, 6, 4)
+yes('S4 the exact slope limit survives the early floor check',
+    edge.check(0, 0, 0, edge_ob)[0] and edge.floor_possible(0, 0, 0, edge_ob))
+
+# For answers from parallel workers a previous station may obstruct
+# the user, change a refusal, or only change the nearest named thing.
+def earlier_station(x):
+    return st.thing('earlier', 'station', wb.rect(x, 0, 0, (-3, -3, 3, 3)), -40, 300, True)
+
+
+winner = (0, 0, 0, 0, 0, 0, 200)
+yes('S5 a far station cannot change the result, a nearby one can change a refusal',
+    st.independent(spec, anchor, edge_ob, [earlier_station(400)], winner)
+    and not st.independent(spec, anchor, edge_ob, [earlier_station(20)], 'no room'))
+yes('S6 include a distant station when it could be the new nearest neighbour',
+    st.independent(spec, anchor, edge_ob, [earlier_station(140)], 'no room')
+    and not st.independent(spec, anchor, edge_ob, [earlier_station(140)], winner))
+yes('S7 the place for a user counts even outside the station footprint',
+    not st.independent(dict(spec, user=(-125, -10, 125, 0)), anchor, edge_ob, [earlier_station(115)], 'no room'))
+yes('S8 paired furniture rechecks earlier stations in its cell',
+    not st.independent(dict(spec, chair='write'), anchor, edge_ob, [earlier_station(400)], winner))
+
+# A worker sees no prior stations. The footprint and the nearest object
+# are both clear, but a previous station 299 units away rules out its spot.
+close = dict(earlier_station(299), at=(299, 0))
+yes('S9 a previous station can rule out the winner by centre distance alone',
+    not st.independent(spec, anchor, edge_ob, [close], winner))
+
+# With reach 8 only (8, 0) enters the 300-unit circle around (307, 0).
+# Even without a floor, that changes the recorded reason for every turn.
+def empty_room(prior):
+    return st.search({'kind': 'test'}, spec, anchor, FakeWorld(), FakeScan({}), FakeGate(),
+                     {}, {}, {hall: prior}, edge_ob, set())
+
+
+empty = empty_room([])
+inside = dict(earlier_station(307), at=(307, 0))
+boundary = dict(earlier_station(308), at=(308, 0))
+outside = dict(earlier_station(309), at=(309, 0))
+yes('S10 a rejected offset changes the report even when the anchor clears the earlier station',
+    '8 within 300 units of another station' in empty_room([inside])
+    and not st.independent(spec, anchor, edge_ob, [inside], empty))
+yes('S11 a spot exactly 300 units from the previous station keeps its original result',
+    empty_room([boundary]) == empty)
+yes('S12 beyond the search radius and the spacing rule the worker result still applies',
+    empty_room([outside]) == empty and st.independent(spec, anchor, edge_ob, [outside], empty))
+
+# Adding a station by the anchor cannot make a previously refused
+# position win. A winner reports only the final position and its neighbour.
+wide = dict(spec, reach=900)
+far_winner = (850, 0, 0, 0, 0, 0, 120)
+by_anchor = dict(earlier_station(10), at=(10, 0))
+yes('S13 a station by the anchor leaves the far winner alone but can change a failed search',
+    st.independent(wide, anchor, edge_ob, [by_anchor], far_winner)
+    and not st.independent(wide, anchor, edge_ob, [by_anchor], empty))
+yes('S14 previous stations are checked around the actual winner for spacing and nearest distance',
+    not st.independent(wide, anchor, edge_ob, [dict(earlier_station(1149), at=(1149, 0))], far_winner)
+    and not st.independent(wide, anchor, edge_ob, [earlier_station(959)], far_winner))
+
+# Reuse a rotated outline across both sides of a negative grid edge.
+# Neighbour order has to agree with an uncached search, even on a tie.
+overlap = [earlier_station(-256), dict(earlier_station(-255), edid='second'), earlier_station(258)]
+cached = st.Spot(spec, EdgeFloor(), overlap, 0, None, False)
+matches = True
+for a in (0.0, math.radians(37), -math.pi / 2):
+    for x in (-259.5, -255.0, -250.75, 0.0, 255.5, -257.0):
+        for shape in (edge_ob, (-4, -5, 0, 5, 8, 4)):
+            parts = [wb.rect(x, 0, a, box) for box in cached.boxes(shape)]
+            bounds = [st.box_of(part) for part in parts]
+            expected = cached.touching(overlap, parts, bounds, -40, 120)
+            result, why = cached.check(x, 0, a, shape)
+            matches = matches and (why if why.startswith('touches') else None) == expected
+            matches = matches and cached.near(bounds) == [overlap[i] for i in cached.ids(bounds)]
+yes('S15 moving and turning both footprints preserves the first collision at grid edges', matches)
+
+# Even a shared rejection at one outdoor centre counts once per turn.
+yard = FakeWorld()
+yard.cells = {}
+outside_anchor = dict(anchor, space=('world', 'unmapped'))
+without_cell = st.search({'kind': 'test'}, spec, outside_anchor, yard, FakeScan({}), FakeGate(),
+                         {}, {}, {}, edge_ob, set())
+yes('S16 every heading still counts when there is no cell under the centre',
+    without_cell == 'no clear spot within 8 units (104 in no cell)', without_cell)
+
 print('')
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)
