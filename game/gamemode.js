@@ -82742,7 +82742,6 @@ return module.exports;
       '      if (front && typeof front.localCritterClass === "function") front.localCritterClass(v && typeof v === "object" ? v["class"] : null);',
       '    } catch (critterError) { ctx.sp.printConsole("Torchbug class delivery failed: " + critterError); }',
       '    if (!v || typeof v !== "object") { return; }',
-      '    globalThis.thornswoodPaidUnlocks = v.unlocks && typeof v.unlocks === "object" ? v.unlocks : null;',
       // No panel on the value means the write moved a counter and nothing
       // the panel draws, so the browser is not touched at all. See drawn().
       '    if (!v.panel) { return; }',

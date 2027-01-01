@@ -146,9 +146,10 @@ Nobody can pickpocket an NPC, so its pockets cannot be emptied that way
 either; pickpocketing is between people only, with Skyrim's own steal
 window (Patrick, 26 Nov 2026, #6622). It is called Rob (#8599). While you
 sneak within reach of another person, the prompt that appears when you
-look at them shows E, Rob, and Skyrim's own Pickpocket line is gone. E
-opens their pack in the steal window once the server has checked you are
-still sneaking, within 256 units and in the same place. Worn pieces stay on
+look at them shows Rob (Shift+E by default). If you have yet to learn
+Pickpocket, pressing it tells you which skill you need. Once you learn it
+you can try again straight away. The server checks your skill and that you
+are still sneaking, within 256 units and in the same place. Worn pieces stay on
 their wearer, and the person robbed is told only of a take that went
 through.
 

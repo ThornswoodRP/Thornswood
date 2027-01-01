@@ -5899,6 +5899,7 @@
   let robAsked = '';
   // Whether they were down when it was pressed (#9546).
   let robAskedDown = false;
+  let robOwner = null;
   globalThis.__thornswoodRobKeys = true;
 
   /*
@@ -5907,10 +5908,10 @@
     fork's PickpocketPrompt now gives no actor that line). The panel offers
     it on the people the near list names, while you sneak within the reach
     the server holds a robbery to (MpActor::MayPickpocket: 256 units, the
-    same cell). The press activates them, which the client sends to the
-    server as an activation, and the server measures all of it again before
-    it opens their pack in Skyrim's steal window. A press that comes too late
-    opens nothing.
+    same cell). The prompt stays visible in reach so the key can explain
+    which skill is needed. The client sends a robbery request only after
+    checking the skill. The server measures all of it again before it
+    opens their pack in Skyrim's steal window.
   */
   /*
     A PERSON WHO IS DOWN (#9546). Patrick, 20 Dec 2026: "Anyone can open
@@ -5921,8 +5922,6 @@
   */
   const ROB_REACH = 256;
   function robReach(ref, downed) {
-    const unlocks=globalThis.thornswoodPaidUnlocks;
-    if (!downed && unlocks && !unlocks.rob) return false;
     let pc = null;
     try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
     if (!pc || !ref) { return false; }
@@ -5937,14 +5936,34 @@
     } catch (e) { return false; }
   }
 
-  /* E while the panel offers Rob. Answers whether it was used, so an E on
-     anybody else goes on to the driver or the trader. Nothing is called on
-     the game here: the activation goes out in the next update. */
+  function currentRobOwner() {
+    const owner = sp.storage.ownerModelSet === true && sp.storage.ownerModel;
+    return owner && typeof owner === 'object' ? owner : null;
+  }
+
+  function canRob(owner) {
+    const skills = owner && owner.thornswoodCharacter && owner.thornswoodCharacter.unlocks;
+    if (!skills || typeof skills !== 'object' || Array.isArray(skills)) {
+      note('Character skills are loading.');
+      return false;
+    }
+    if (!Number.isInteger(skills.rob) || skills.rob <= 0) {
+      note('Pickpocket skill required.');
+      return false;
+    }
+    return true;
+  }
+
+  // Consume just the Rob binding. Ordinary activation on a driver or a
+  // trader still belongs to that action.
   function robPress(e) {
     if (!e || !lookingAt || !lookingRob) { return false; }
     if (!lookMatches('Rob',e)) { return false; }
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
+    const owner = currentRobOwner();
+    if (!lookingDown && !canRob(owner)) return true;
+    robOwner = owner;
     robAsked = lookingAt;
     robAskedDown = lookingDown;
     return true;
@@ -5954,8 +5973,14 @@
     if (!robAsked) { return; }
     const want = robAsked;
     const wantDown = robAskedDown;
+    const owner = robOwner;
     robAsked = '';
     robAskedDown = false;
+    robOwner = null;
+    const near = nearList();
+    const row = near && near[want];
+    if (!row || !!row.dn !== wantDown || currentRobOwner() !== owner) return;
+    if (!wantDown && !canRob(owner)) return;
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
     let hex = '';
@@ -5967,12 +5992,7 @@
     if (hex !== want || !robReach(ref, wantDown)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
     try {
       const request = globalThis.__thornswoodRequestRobbery;
-      if (typeof request === 'function') {
-        if (!request(ref.getFormID() >>> 0)) return;
-      } else {
-        // An older engine can still perform the explicit action by activation.
-        ref.activate(sp.Game.getPlayer(), false);
-      }
+      if (typeof request !== 'function' || !request(ref.getFormID() >>> 0)) return;
       say((wantDown ? 'open the pack of ' : 'rob on ') + want + ': asked the server');
     } catch (e) { log('rob: could not activate', want + ':', e); }
   }));

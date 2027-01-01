@@ -18,6 +18,8 @@ function exercise(realm, native) {
   function current(){return w.prop(actorId,'thornswoodCharacter')||{};}
   const label = realm+(native?'':' without mount authority');
   yes(label+': the old off setting and test list change nothing',(current().mountPolicy===1)===native && !current().mountTest);
+  yes(label+': the owner starts with explicit empty skills', !!current().unlocks &&
+    !current().unlocks.ride && !current().unlocks.rob);
   w.say(actorId,'/pick unlock saddle');w.run(1000);
   yes(label+': Fight from the saddle needs Ride a horse first',current().points===5 && !(current().unlocks||{}).saddle);
   w.say(actorId,'/pick unlock ride');w.run(1000);
@@ -26,6 +28,11 @@ function exercise(realm, native) {
   yes(label+': buying it twice never charges again',current().points===(native?4:5));
   w.say(actorId,'/pick unlock saddle');w.run(1000);
   yes(label+': Fight from the saddle costs two more',current().points===(native?2:5) && !!(current().unlocks||{}).saddle===native);
+  if (native) {
+    w.say(actorId,'/pick unlock rob');w.run(1000);
+    yes(label+': buying Pickpocket sends both skills on this same connection',
+      current().points===0 && current().unlocks.ride===1 && current().unlocks.rob===2);
+  }
   t.done(w);
 }
 exercise('dev',true);

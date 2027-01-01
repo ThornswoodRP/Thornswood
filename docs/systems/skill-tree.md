@@ -43,6 +43,17 @@ Fight from the saddle. No setting turns them off (Patrick, 23 Dec 2026:
 they were offered on Dev only, behind a setting and a test list of named
 characters, and both are gone).
 
+Trying to mount a horse without Ride a horse tells you which skill you need
+before you climb on. Carriages and ferries do not need that skill.
+
+## Rob
+
+While sneaking within reach of someone, press Rob (Shift+E by default).
+If you lack Pickpocket, the game tells you before a request goes out.
+Spend two points on Pickpocket in Unlocks and you can use it straight away.
+If someone is down, the same key reads Open their pack. Anyone in reach
+can do that without sneaking or spending a point.
+
 ## What one point is worth
 
 | Sub-skill | One point | Filled, the perk |

@@ -6,9 +6,8 @@
 // of game/plugins/thornswood-front.js and drives it against a fake game:
 //   R  when the panel offers Rob: sneaking, within the server's 256 units,
 //      in the same cell;
-//   P  E while it does asks for the person, and the next update activates
-//      them, which the client sends to the server; E at anything else, in
-//      chat or over a menu, does not;
+//   P  the Rob key checks the skill, and the next update asks the server
+//      for that person. Nothing in chat or over a menu does so.
 //   M  a press whose person moved out of reach, or away from the crosshair,
 //      before the update sends nothing;
 //   D  the panel draws "Rob" on the Activate key while it is offered, and
@@ -65,9 +64,13 @@ if (a < 0 || b < 0) { done(); } else {
     activate(by, defaultOnly) { world.activated.push({ by: by, defaultOnly: defaultOnly }); },
   };
   let update = null;
-  const said = [];
+  const said = [], notes = [], requested = [];
+  const owner = { thornswoodCharacter: { unlocks: { rob: 2 } } };
+  const storage = require('./fixtures/engine-storage')({ ownerModelSet: true, ownerModel: owner });
+  const near = {};
   const box = {
     sp: {
+      storage,
       on(ev, fn) { if (ev === 'update') { update = fn; } },
       Input: { isKeyPressed(code) { return code === 42 && world.shift !== false; } },
       Game: { getPlayer() { return player; }, getCurrentCrosshairRef() { return world.crosshair ? them : null; } },
@@ -77,14 +80,19 @@ if (a < 0 || b < 0) { done(); } else {
     log() { },
     claims: { chat: false },
     menu: '',
-    globalThis: { thornswoodSocialServerId(id) { return id; } },
+    globalThis: {
+      thornswoodSocialServerId(id) { return id; },
+      __thornswoodRequestRobbery(id) { requested.push(id); return true; },
+    },
   };
-  const api = new Function('sp', 'guard', 'say', 'log', 'claims', 'busyMenuOpenNow', 'globalThis',
+  const api = new Function('sp', 'guard', 'say', 'log', 'claims', 'busyMenuOpenNow', 'globalThis', 'note', 'nearList',
     'let lookingAt = ""; const ini = "";\n' + FRONT.slice(FRONT.indexOf('  function iniNumber('), FRONT.indexOf('\n  }\n', FRONT.indexOf('  function iniNumber(')) + 4) + require('./fixtures/look-actions')(FRONT).bindings + FRONT.slice(a, b + END.length) +
     '\nreturn { robReach: robReach, robPress: robPress,' +
     ' look(hex, ok, down) { lookingAt = hex; lookingRob = ok; lookingDown = !!down; }, asked() { return robAsked; } };')(
-    box.sp, box.guard, box.say, box.log, box.claims, function () { return box.menu; }, box.globalThis);
+    box.sp, box.guard, box.say, box.log, box.claims, function () { return box.menu; }, box.globalThis,
+    text => notes.push(text), () => near);
   const HEX = (0xff001234).toString(16);
+  near[HEX] = {};
   const E = { userEventName: 'Activate', code:18 };
 
   // ---------------------------------------------------------------- R --
@@ -116,43 +124,88 @@ if (a < 0 || b < 0) { done(); } else {
   box.claims.chat = false; box.menu = 'InventoryMenu';
   yes('P4 and E over one of Skyrim\'s menus', api.robPress(E) === false && !api.asked());
   box.menu = '';
+  const unlock = owner.thornswoodCharacter;
+  unlock.unlocks = {};
+  box.globalThis.thornswoodPaidUnlocks = { rob: 2 };
+  world.shift = false;
+  yes('ordinary activation is still available without the skill', !api.robPress(E) && !notes.length);
+  world.shift = true;
+  yes('holding the key does not repeat the explanation',
+    !api.robPress({ ...E, isHeld: true }) && !api.robPress({ ...E, isRepeating: true }) && !notes.length);
+  yes('P4a an in-reach Rob attempt with no training explains the required skill immediately',
+    api.robReach(them) && api.robPress(E) && !api.asked() && notes.join() === 'Pickpocket skill required.');
+  update();
+  yes('P4b no pack, request or activation, even with old skills left by a different character',
+    requested.length === 0 && !world.activated.length);
+  for (const invalid of [0, -1, '2', true, 0.5]) {
+    unlock.unlocks = { rob: invalid };
+    notes.length = 0;
+    yes('P4c invalid points do not permit a robbery (' + invalid + ')',
+      api.robPress(E) && !api.asked() && notes.join() === 'Pickpocket skill required.');
+  }
+  for (const missing of [undefined, null, []]) {
+    unlock.unlocks = missing;
+    notes.length = 0;
+    yes('P4d absent or invalid skills give a loading message instead of saying to buy the skill',
+      api.robPress(E) && !api.asked() && notes.join() === 'Character skills are loading.');
+  }
+  unlock.unlocks = { rob: 2 };
+  storage.ownerModelSet = false;
+  notes.length = 0;
+  yes('P4e a stale actor while the next character loads cannot grant the skill',
+    api.robPress(E) && !api.asked() && notes.join() === 'Character skills are loading.');
+  storage.ownerModelSet = true;
+  delete storage.ownerModel;
+  notes.length = 0;
+  yes('the engine placeholder for an absent owner cannot grant access',
+    api.robPress(E) && !api.asked() && notes.join() === 'Character skills are loading.');
+  storage.ownerModel = owner;
+  notes.length = 0;
+  api.robPress(E); unlock.unlocks = {}; update();
+  yes('P4f losing the skill before the next update cancels the request',
+    !requested.length && !world.activated.length && notes.join() === 'Pickpocket skill required.');
+  unlock.unlocks = { rob: 2 };
+  notes.length = 0;
+  api.robPress(E); storage.ownerModel = { thornswoodCharacter: { unlocks: { rob: 2 } } }; update();
+  yes('P4g a different trained character cannot inherit a pending key press', !requested.length);
+  storage.ownerModel = owner;
+  delete box.globalThis.thornswoodPaidUnlocks;
   yes('P5 E while the panel offers Rob is used, and asks for that person', api.robPress(E) === true && api.asked() === HEX);
   yes('P6 nothing is called on the game in the press itself', world.activated.length === 0);
   update();
-  yes('P7 the next update activates them as the player, not as default processing only',
-    world.activated.length === 1 && world.activated[0].by === player && world.activated[0].defaultOnly === false &&
+  yes('P7 buying the skill in this session sends one explicit request for this person',
+    requested.length === 1 && requested[0] === 0xff001234 && world.activated.length === 0 &&
     said.some((l) => l === 'rob on ' + HEX + ': asked the server'));
   update();
-  yes('P8 and only once', world.activated.length === 1);
-  const requested=[];
-  box.globalThis.__thornswoodRequestRobbery = id => {requested.push(id); return true;};
-  api.robPress(E); update();
-  yes('New engine receives one explicit target request, without a native activation', requested.length===1 && requested[0]===0xff001234 && world.activated.length===1);
+  yes('P8 and only once', requested.length === 1 && !notes.length);
+  const request = box.globalThis.__thornswoodRequestRobbery;
   delete box.globalThis.__thornswoodRequestRobbery;
-
+  api.robPress(E); update();
+  yes('P9 no native activation if the explicit request is unavailable', !world.activated.length && requested.length === 1);
+  box.globalThis.__thornswoodRequestRobbery = request;
 
   // ---------------------------------------------------------------- M --
   api.robPress(E);
   world.sneaking = false;
   update();
-  yes('M1 standing up before the update sends nothing', world.activated.length === 1 &&
+  yes('M1 standing up before the update sends nothing', requested.length === 1 &&
     said.some((l) => l === 'rob on ' + HEX + ': no longer in reach, nothing sent'));
   world.sneaking = true;
   api.robPress(E);
   world.crosshair = false;
   update();
-  yes('M2 nor looking away before it', world.activated.length === 1);
+  yes('M2 nor looking away before it', requested.length === 1);
   world.crosshair = true;
   api.robPress(E);
   world.them.id = 0xff005678;
   update();
-  yes('M3 nor somebody else under the crosshair by then', world.activated.length === 1);
+  yes('M3 nor somebody else under the crosshair by then', requested.length === 1);
   world.them.id = 0xff001234;
 
   // ---------------------------------------------------------------- N --
   world.sneaking = false;
   yes('N1 standing beside a person who is down, the key is offered', api.robReach(them, true) === true);
-  box.globalThis.thornswoodPaidUnlocks = { rob: 0 };
+  unlock.unlocks = {};
   yes('N2 without the rob unlock too', api.robReach(them, true) === true);
   yes('N3 while a person who is up is not robbed without it', api.robReach(them, false) === false);
   world.them.x = 200; world.them.y = 200;
@@ -161,12 +214,16 @@ if (a < 0 || b < 0) { done(); } else {
   const askedBefore = [];
   box.globalThis.__thornswoodRequestRobbery = id => { askedBefore.push(id); return true; };
   api.look(HEX, true, true);
+  near[HEX] = { dn: 1 };
+  notes.length = 0;
+  api.robPress(E); near[HEX] = {}; update();
+  yes('N4a a recovered person is no longer an open pack', !askedBefore.length);
+  near[HEX] = { dn: 1 };
   api.robPress(E); update();
   yes('N5 a press asks the server for their pack, standing, and says so',
-    askedBefore.length === 1 && askedBefore[0] === 0xff001234 &&
+    !notes.length && askedBefore.length === 1 && askedBefore[0] === 0xff001234 &&
     said.some((l) => l === 'open the pack of ' + HEX + ': asked the server'));
   delete box.globalThis.__thornswoodRequestRobbery;
-  delete box.globalThis.thornswoodPaidUnlocks;
   world.sneaking = true;
   api.look(HEX, true, false);
 
