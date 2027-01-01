@@ -37,7 +37,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text;
 
 namespace Thornswood
@@ -70,10 +69,55 @@ namespace Thornswood
         /// ModlistStop with the reason, keeping what it got.
         /// </summary>
         public static int Run(string modlist, string mods, string tools, string game, Steps s)
+            => Install(modlist, mods, tools, game, s, null);
+
+        static int Install(string modlist, string mods, string tools, string game, Steps s, string publishTo,
+                           string signed = null, bool first = false)
         {
             Action<string> say = s.Say ?? (_ => { });
             ModlistStop.Check(s.Stop);
-            CollectionModlist m = CollectionModlist.Read(modlist);
+            void VerifyList()
+            {
+                if ((File.GetAttributes(modlist) & FileAttributes.ReparsePoint) != 0)
+                    throw new ModlistStop("The modlist was replaced by a link.");
+                using var input = File.OpenRead(modlist);
+                if (!string.Equals(signed, VeloRecord.Sha256(input), StringComparison.OrdinalIgnoreCase))
+                    throw new ModlistStop("The modlist changed after it was verified.");
+            }
+            CollectionModlist m;
+            string digest;
+            using (var input = File.OpenRead(modlist))
+            {
+                digest = VeloRecord.Sha256(input);
+                if (signed != null && !string.Equals(signed, digest, StringComparison.OrdinalIgnoreCase))
+                    throw new ModlistStop("The modlist changed after it was verified.");
+                m = CollectionModlist.Read(modlist);
+            }
+            // Only a list from FromRelease may record files for uninstall.
+            // Save on Stop and failure as well as success, before the next
+            // run can replace a list. A cache hit never calls Acquired.
+            using var receipt = signed != null && OperatingSystem.IsWindows()
+                ? new ModlistUninstall.Receipt(mods) : null;
+            if (receipt != null)
+            {
+                if (!ModlistUninstall.Valid(m)) throw new ModlistStop("This is not a Thornswood modlist.");
+                // A surviving deployment may recover only its exact signed
+                // list. Check the complete deployment before touching it.
+                bool restoring = !first && !File.Exists(publishTo);
+                receipt.Begin(mods, first ? null : restoring ? modlist : publishTo, digest, restoring);
+                m.Receipt = receipt;
+                foreach (var archive in m.Archives)
+                    archive.Acquired = a => receipt.Wrote(Path.Combine("downloads", a.Name), a.Size, a.Hash);
+            }
+            if (first)
+            {
+                // Never expose a first list without its empty receipt. A
+                // stopped download may already have found a borrowed cache.
+                VerifyList();
+                File.Move(modlist, publishTo);
+                publishTo = null;
+                ModlistStop.Check(s.Stop);
+            }
             string downloads = Path.Combine(mods, "downloads");
             string sevenZip = SevenZip.Ensure(tools, say, s.Stop);
 
@@ -119,16 +163,39 @@ namespace Thornswood
             // which says which settings files the person has changed since
             // (Wrote), a run cut short and pressed again included.
             ModlistStop.Check(s.Stop);
-            List<string> record = Deployment(m, Sha256Of(modlist));
+            List<string> record = Deployment(m, digest);
             string recordFile = Path.Combine(mods, OwnGame.ModsRecordName);
             string lastFile = Path.Combine(mods, LastRecordName);
             bool same = File.Exists(recordFile) && File.ReadAllLines(recordFile).SequenceEqual(record);
             say("Putting in Mod Organizer 2 and the mods");
             ModlistStop.Check(s.Stop);
-            if (!same && File.Exists(recordFile)) File.Move(recordFile, lastFile, true);
             Dictionary<string, ulong> wrote = Wrote(File.Exists(recordFile) ? recordFile : lastFile);
 
-            int written = ModlistInstall.Install(m, downloads, mods, game, SevenZip.With(sevenZip), say, wrote, s.Stop);
+            // Verifying the cache, unpacking and preparing the first .part
+            // can take a while. Until the first change the old files still
+            // need their own list and active record, including on Stop.
+            bool started = false;
+            void BeginChange()
+            {
+                if (started) return;
+                ModlistStop.Check(s.Stop);
+                if (publishTo != null) VerifyList();
+                bool setAside = !same && File.Exists(recordFile);
+                if (setAside) File.Move(recordFile, lastFile, true);
+                try
+                {
+                    if (publishTo != null) File.Move(modlist, publishTo, true);
+                }
+                catch
+                {
+                    if (setAside) File.Move(lastFile, recordFile);
+                    throw;
+                }
+                receipt?.Published(digest);
+                started = true;
+            }
+
+            int written = ModlistInstall.Install(m, downloads, mods, game, SevenZip.With(sevenZip), say, wrote, s.Stop, BeginChange);
             if (!same)
             {
                 string part = recordFile + ".part";
@@ -138,10 +205,12 @@ namespace Thornswood
                     // The rename publishes this revision. Until then only
                     // the last whole install may identify edited settings.
                     ModlistStop.Check(s.Stop);
+                    BeginChange(); // A new revision may need no file changes.
                     File.Move(part, recordFile, true);
                 }
                 finally { if (File.Exists(part)) File.Delete(part); }
             }
+            else if (publishTo != null) BeginChange();
             if (File.Exists(lastFile)) File.Delete(lastFile);
             return written;
         }
@@ -253,16 +322,23 @@ namespace Thornswood
             VeloRecord.Manifest m = VeloRecord.Get(on, out said);
             ModlistStop.Check(s.Stop);
             string mods = OwnGame.ModsFolder;
-            string file = Path.Combine(mods, ModlistName);
-            VeloRecord.Modlist(m, file);
-            if (s.Say != null) s.Say("The modlist of " + m.Tag + ", collection revision " + m.CollectionRevision + ", held to its signed record");
-            return Run(file, mods, Path.Combine(mods, "tools"), Paths.SteamCopy, s);
-        }
-
-        static string Sha256Of(string file)
-        {
-            using (var fs = File.OpenRead(file))
-                return Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
+            using var folders = new ModlistUninstall.Folders();
+            if (OperatingSystem.IsWindows() && !folders.Hold(Path.Combine(mods, "downloads"), create: true))
+                throw new ModlistStop("The mods and downloads folders must be regular folders.");
+            string list = Path.Combine(mods, ModlistName);
+            // A first install needs its list even if it stops while downloading.
+            // Keep an existing list even when a previous run ended between
+            // setting its record aside and replacing its list.
+            bool first = !File.Exists(list) && !File.Exists(Path.Combine(mods, OwnGame.ModsRecordName));
+            string file = list + "." + Guid.NewGuid().ToString("N") + ".pending";
+            try
+            {
+                VeloRecord.Modlist(m, file);
+                if (s.Say != null) s.Say("The modlist of " + m.Tag + ", collection revision " + m.CollectionRevision + ", held to its signed record");
+                string tools = Path.Combine(mods, "tools");
+                return Install(file, mods, tools, Paths.SteamCopy, s, list, m.File("modlist", ModlistName).Sha256, first);
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
         }
     }
 }

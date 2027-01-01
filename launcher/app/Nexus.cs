@@ -566,7 +566,7 @@ namespace Thornswood
                 catch (Exception ex) { throw new ModlistStop(a.Say() + " could not be downloaded from Nexus: " + Failure.Why("Nexus.Download, " + a.Name, ex, got) + "."); }
                 if (new FileInfo(got).Length != a.Size || XxHash64.OfFile(got) != a.Hash)
                     throw new ModlistStop(a.Say() + " arrived from Nexus, and is not the file the modlist names, so it was not kept.");
-                File.Move(got, to, true);
+                a.Publish(got, to);
             }
             finally { if (File.Exists(got)) File.Delete(got); }
         }

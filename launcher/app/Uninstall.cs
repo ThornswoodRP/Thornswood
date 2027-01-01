@@ -19,9 +19,9 @@ namespace Thornswood
     ///
     /// Nothing here touches the Skyrim you own on Steam. An install made
     /// before 1.1 keeps its own copy of the game under Root and that copy is
-    /// what goes. Under the collection there is no such copy: the mods are
-    /// Vortex's, deployed into the Steam game as hardlinks, and Purge Mods in
-    /// Vortex is what removes them. Either way the last step here only ever
+    /// what goes. Mods deployed into Steam belong to Vortex. With Mod
+    /// Organizer 2 the launcher's own files are under Root\Mods, checked
+    /// one by one against its modlist. The last step here only ever
     /// deletes paths under Root, and that is checked rather than assumed.
     ///
     /// The launcher cannot delete the folder it is running from, so the last
@@ -570,6 +570,9 @@ namespace Thornswood
             // files, under the collection too: that is where the install
             // moves one aside (Parked, #5821).
             if (deleteMods) leave.AddRange(Parked());
+            // Independent of the game copy. A first download can be
+            // interrupted before the launcher ever makes Root\Game.
+            if (deleteMods && ModlistUninstall.Ours()) leave.Add(OwnGame.ModsFolder);
 
             leave.Add(Paths.Personal);
             // Profile and config.json go whole. There was a box, "Keep this
@@ -656,6 +659,7 @@ namespace Thornswood
             try { from = Path.GetFullPath(runningFrom ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar; } catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException || ex is System.Security.SecurityException) { Swallow.Note("Uninstall.RemoveNow, running from", ex); }
 
             var later = new System.Collections.Generic.List<string>();
+            string mods = Path.Combine(root, "Mods");
             foreach (string t in targets)
             {
                 if (string.IsNullOrEmpty(t)) continue;
@@ -663,6 +667,13 @@ namespace Thornswood
                 try { full = Path.GetFullPath(t).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar); }
                 catch { continue; }
                 if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(full, mods, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!from.StartsWith(mods + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                        ModlistUninstall.Remove();
+                    continue;
+                }
+                if (full.StartsWith(mods + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
                 if (from.Length > 0 && from.StartsWith(full + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) { later.Add(full); continue; }
                 try
                 {
@@ -784,7 +795,9 @@ namespace Thornswood
                 return new Outcome { Message = Stopped(stopped, removed) };
             }
 
-            say("Removing Thornswood's folders. The launcher closes when they are gone...");
+            say(Array.IndexOf(rest, OwnGame.ModsFolder) >= 0
+                ? "Checking Mod Organizer 2 files and removing Thornswood's copies. Large collections can take several minutes."
+                : "Removing Thornswood's folders. The launcher closes when it finishes.");
             // What was there before RemoveNow, so a stop after it names only
             // what this uninstall really took away. The folders go while this
             // launcher still holds the install's mutex, so one opened
@@ -828,7 +841,7 @@ namespace Thornswood
             var sb = new StringBuilder(why);
             sb.Append(went.Count == 0 ? "\n\nNothing was removed." : "\n\nRemoved:\n\n" + Lines(went));
             if (still.Count > 0) sb.Append("\n\nStill there:\n\n").Append(Lines(still));
-            sb.Append("\n\nThe launcher has stayed open. Uninstall again once that is put right, or delete what is still there yourself.");
+            sb.Append("\n\nThe launcher has stayed open. Uninstall again once that is put right. Check for personal files before deleting anything yourself.");
             return sb.ToString();
         }
 
@@ -869,9 +882,10 @@ namespace Thornswood
         /// So it does what Thornswood's uninstall does with nobody to ask:
         /// everything goes, the Skyrim folders are put back first, and a
         /// failure there stops it with nothing removed (Begin throws). The
-        /// deleting is the handover script's, after this process has exited,
-        /// so it is not held to Velopack's 30 seconds; Velopack is already
-        /// removing its own folder, so the script does not run it again.
+        /// script waits for this process to exit. Start it before checking
+        /// Mods so even a timeout leaves the farewell to report what stayed.
+        /// Only the launcher can check those files, so they never go to cmd.
+        /// Velopack removes its own folder without a second call.
         ///
         /// Thornswood's own uninstall deletes the record of Root before it runs
         /// Update.exe (Script), so when it is what started Velopack's, this
@@ -883,6 +897,10 @@ namespace Thornswood
             {
                 string root = InstallPlace.Recorded();
                 if (string.IsNullOrEmpty(root)) return;
+                // This callback runs before Main takes the install lock. Do
+                // not race another launcher writing a modlist into this root.
+                using var mutex = new System.Threading.Mutex(true, Shell.MutexName(Array.Empty<string>(), root), out bool fresh);
+                if (!fresh) { Swallow.Say("Uninstall.FromVelopack", "The launcher is still using this install."); return; }
                 Paths.Init(root);
                 string why = WhyNot();
                 if (why != null) { Swallow.Say("Uninstall.FromVelopack", why); return; }
@@ -890,6 +908,8 @@ namespace Thornswood
                 string[] rest = Begin(cfg, true, delegate(string m) { Swallow.Say("Uninstall.FromVelopack", m); });
                 string notHanded = Finish(rest, true, false);
                 if (notHanded != null) Swallow.Say("Uninstall.FromVelopack", notHanded);
+                else if (Array.IndexOf(rest, OwnGame.ModsFolder) >= 0)
+                    RemoveNow(new[] { OwnGame.ModsFolder }, Path.GetDirectoryName(Environment.ProcessPath));
             }
             catch (Exception ex) { Swallow.Note("Uninstall.FromVelopack, stopped", ex); }
         }
@@ -999,6 +1019,7 @@ namespace Thornswood
             catch { return null; }
             if (root.Length < 4) return null;
 
+            string mods = Path.Combine(root, "Mods") + Path.DirectorySeparatorChar;
             foreach (string t in targets)
             {
                 if (string.IsNullOrEmpty(t)) continue;
@@ -1006,6 +1027,9 @@ namespace Thornswood
                 try { full = Path.GetFullPath(t); }
                 catch { continue; }
                 if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
+                // A whole-folder handover would also remove personal mods
+                // and edited settings. Only ModlistUninstall may remove these.
+                if ((full + Path.DirectorySeparatorChar).StartsWith(mods, StringComparison.OrdinalIgnoreCase)) continue;
                 sb.AppendLine("rmdir /s /q \"" + CmdFile.Literal(full) + "\" 2>nul");
                 sb.AppendLine("del /f /q \"" + CmdFile.Literal(full) + "\" 2>nul");
             }
@@ -1099,6 +1123,12 @@ namespace Thornswood
             // here was not put there by Thornswood, which is itself the reason.
             ps.AppendLine("$why = @{}");
             ps.AppendLine("$why['_quarantine'] = 'files taken out of your game and set aside, another server''s among them. Not ours to delete.'");
+            if (deleteMods)
+                ps.AppendLine("$why['Mods'] = 'Personal files, edits and linked folders stay. If cleanup stopped early or a file was busy, review the remaining Mod Organizer 2 files here. Remove only those you no longer need.'");
+            else if (ModlistUninstall.Ours())
+                ps.AppendLine("$why['Mods'] = 'Thornswood''s Mod Organizer 2 files and downloads. You chose to keep them.'");
+            else if (Directory.Exists(OwnGame.ModsFolder))
+                ps.AppendLine("$why['Mods'] = 'You chose to keep mods, so this folder was left untouched.'");
             if (!deleteMods)
             {
                 ps.AppendLine("$why['Game'] = 'Thornswood''s copy of the game. You chose to keep it, so a reinstall can reuse it.'");
@@ -1138,7 +1168,7 @@ namespace Thornswood
             ps.AppendLine();
 
             ps.AppendLine("if ($left) {");
-            ps.AppendLine("  $msg = \"Thornswood is uninstalled.`r`n`r`nThis was left at\" + \"`r`n`r`n    \" + $root + \"`r`n`r`n\" + ($lines -join \"`r`n\") + \"`r`n`r`nDelete that folder yourself once you are done with them.\"");
+            ps.AppendLine("  $msg = \"Thornswood is uninstalled.`r`n`r`nThis was left at\" + \"`r`n`r`n    \" + $root + \"`r`n`r`n\" + ($lines -join \"`r`n\") + \"`r`n`r`nCheck for personal files before removing anything here.\"");
             ps.AppendLine("} else {");
             ps.AppendLine("  $msg = \"Thornswood is uninstalled. Nothing of it is left in`r`n`r`n    \" + $root");
             ps.AppendLine("}");

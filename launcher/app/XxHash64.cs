@@ -41,11 +41,18 @@ namespace Thornswood
 
         public static ulong OfStream(Stream s)
         {
+            return OfStream(s, new byte[(1 << 20) + 32]);
+        }
+
+        // A collection has tens of thousands of files. Reuse one buffer
+        // across them when checking the install on the way out.
+        internal static ulong OfStream(Stream s, byte[] buf)
+        {
+            if (buf.Length < 32) throw new ArgumentException("A full block needs 32 bytes.", nameof(buf));
             unchecked
             {
                 ulong v1 = P1 + P2, v2 = P2, v3 = 0, v4 = 0UL - P1;
                 long total = 0;
-                var buf = new byte[(1 << 20) + 32];
                 int have = 0;
                 while (true)
                 {

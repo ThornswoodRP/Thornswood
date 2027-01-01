@@ -48,8 +48,8 @@ namespace Thornswood
     {
         public ModlistStop(string message) : base(message) { }
 
-        // Finish the current file, including its verification and rename.
-        // Check at boundaries, never halfway through replacing a file.
+        // Check at boundaries, never between changing the deployment
+        // record and replacing the first file.
         internal static void Check(Func<bool> stop)
         {
             if (stop != null && stop()) throw new ModlistStop("The install was stopped. Completed files are kept. To continue, press Install again.");
@@ -68,6 +68,15 @@ namespace Thornswood
         public long FileId;
         public string ModName;
         public string Url;
+
+        // A hit in the cache did not put the file there. Only the three
+        // download paths that actually publish a file can claim it (#11035).
+        internal Action<ModlistArchive> Acquired;
+        internal void Publish(string got, string to)
+        {
+            File.Move(got, to, true);
+            Acquired?.Invoke(this);
+        }
 
         public string Say()
         {
@@ -99,6 +108,7 @@ namespace Thornswood
         public string Name;
         public string Version;
         public string GameType;
+        internal ModlistUninstall.Receipt Receipt;
         public readonly List<ModlistArchive> Archives = new List<ModlistArchive>();
         public readonly List<ModlistFile> Files = new List<ModlistFile>();
         readonly Dictionary<string, byte[]> data = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -391,12 +401,21 @@ namespace Thornswood
             return full;
         }
 
-        static void Put(string full, Action<string> write)
+        static void Put(string full, Action<string> write, Action beforeChange)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(full));
             string part = full + ".part";
             write(part);
-            File.Move(part, full, true);
+            try
+            {
+                beforeChange?.Invoke();
+                File.Move(part, full, true);
+            }
+            catch
+            {
+                if (File.Exists(part)) File.Delete(part);
+                throw;
+            }
         }
 
         static bool Already(string full, ModlistFile f)
@@ -459,9 +478,10 @@ namespace Thornswood
         /// in the instance) is kept as they left it (Changed); one still as
         /// that install wrote it takes the modlist's copy. Last, a file in one
         /// of the modlist's mod folders that it does not name is taken out
-        /// (Tidy).
+        /// (Tidy). Call <paramref name="beforeChange"/> just before replacing
+        /// or removing an installed file, never for a check or an unpack.
         /// </summary>
-        public static int Install(CollectionModlist m, string downloads, string target, string game, Unpack unpack, Action<string> say, IReadOnlyDictionary<string, ulong> wrote, Func<bool> stop = null)
+        public static int Install(CollectionModlist m, string downloads, string target, string game, Unpack unpack, Action<string> say, IReadOnlyDictionary<string, ulong> wrote, Func<bool> stop = null, Action beforeChange = null)
         {
             List<ModlistArchive> missing = Missing(m, downloads, stop);
             ModlistStop.Check(stop);
@@ -523,15 +543,16 @@ namespace Thornswood
                         if (f.Kind == "FromArchive")
                         {
                             if (new FileInfo(src).Length != f.Size || XxHash64.OfFile(src) != f.Hash) throw new ModlistStop(f.InArchive + " in " + a.Say() + " is not the file the modlist names for " + f.To + ".");
-                            Put(dest, delegate (string part) { File.Copy(src, part, true); });
+                            Put(dest, delegate (string part) { File.Copy(src, part, true); }, beforeChange);
                         }
                         else
                         {
                             if (XxHash64.OfFile(src) != f.FromHash) throw new ModlistStop(f.InArchive + " in " + a.Say() + " is not the file the modlist patches for " + f.To + ".");
                             byte[] made = OctoDeltaApply.Apply(File.ReadAllBytes(src), m.Data(f.DataId));
                             if (made.LongLength != f.Size || XxHash64.OfBytes(made) != f.Hash) throw new ModlistStop("The patch for " + f.To + " does not make the file the modlist names.");
-                            Put(dest, delegate (string part) { File.WriteAllBytes(part, made); });
+                            Put(dest, delegate (string part) { File.WriteAllBytes(part, made); }, beforeChange);
                         }
+                        m.Receipt?.Wrote(f.To, f.Size, f.Hash);
                         written++;
                     }
                     if (say != null) say(a.Say() + ": " + todo.Count + " files");
@@ -548,7 +569,8 @@ namespace Thornswood
                 else if (Already(dest, f)) continue;
                 if (File.Exists(dest) && File.ReadAllBytes(dest).AsSpan().SequenceEqual(b)) continue;
                 if (f.Kind == "InlineFile" && Changed(dest, f, wrote)) { kept.Add(f.To); continue; }
-                Put(dest, delegate (string part) { File.WriteAllBytes(part, b); });
+                Put(dest, delegate (string part) { File.WriteAllBytes(part, b); }, beforeChange);
+                m.Receipt?.Wrote(f.To, b.LongLength, XxHash64.OfBytes(b));
                 written++;
             }
             ModlistStop.Check(stop);
@@ -556,20 +578,18 @@ namespace Thornswood
                 say("Kept " + kept.Count + " settings file" + (kept.Count == 1 ? "" : "s") + " you changed in the mods as you left " + (kept.Count == 1 ? "it" : "them") + ": " +
                     string.Join(", ", kept.Take(5)) + (kept.Count > 5 ? " and " + (kept.Count - 5) + " more" : "") +
                     ". Delete one to take the modlist's copy at the next install");
-            Tidy(m, target, say, stop);
+            Tidy(m, target, say, stop, beforeChange);
             ModlistStop.Check(stop);
             return written;
         }
 
         /// <summary>
-        /// Takes out of each mod folder the modlist names (mods\&lt;mod&gt;) every
-        /// file the modlist does not name there: what an earlier revision put
-        /// in that this one no longer has, and a .part an install cut short
-        /// left. Mod Organizer 2 then holds and shows exactly the modlist's
-        /// mods. A folder the modlist does not name, and everything outside
+        /// Removes obsolete files from each mod folder the modlist names
+        /// (mods\&lt;mod&gt;). With a release receipt, remove only unchanged files
+        /// we put there. A folder the modlist does not name, and everything outside
         /// mods (downloads, profiles, overwrite), is left as it is.
         /// </summary>
-        static void Tidy(CollectionModlist m, string target, Action<string> say, Func<bool> stop)
+        static void Tidy(CollectionModlist m, string target, Action<string> say, Func<bool> stop, Action beforeChange)
         {
             var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -581,6 +601,24 @@ namespace Thornswood
                 folders.Add(p[1]);
             }
             int gone = 0;
+            if (m.Receipt != null)
+            {
+                // Retire only our previous writes. Deployment already excludes
+                // every unlisted file when making the game's copy of the mods.
+                byte[] buffer = null;
+                foreach (string rel in m.Receipt.Files.Keys.ToArray())
+                {
+                    ModlistStop.Check(stop);
+                    if (named.Contains(rel)) continue;
+                    string[] p = rel.Split('\\');
+                    if (p.Length < 3 || !string.Equals(p[0], "mods", StringComparison.OrdinalIgnoreCase) ||
+                        !folders.Contains(p[1])) continue;
+                    beforeChange?.Invoke();
+                    if (m.Receipt.Retire(rel, Under(target, rel), buffer ??= new byte[(1 << 20) + 32])) gone++;
+                }
+                if (gone > 0) say?.Invoke(gone + " files the modlist no longer has were taken out of the mods");
+                return;
+            }
             foreach (string mod in folders)
             {
                 ModlistStop.Check(stop);
@@ -591,13 +629,16 @@ namespace Thornswood
                     ModlistStop.Check(stop);
                     string rel = "mods\\" + mod + "\\" + Path.GetRelativePath(dir, full).Replace(Path.DirectorySeparatorChar, '\\');
                     if (named.Contains(rel)) continue;
+                    beforeChange?.Invoke();
                     File.Delete(full);
                     gone++;
                 }
                 foreach (string sub in Directory.EnumerateDirectories(dir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).ToList())
                 {
                     ModlistStop.Check(stop);
-                    if (!Directory.EnumerateFileSystemEntries(sub).Any()) Directory.Delete(sub);
+                    if (Directory.EnumerateFileSystemEntries(sub).Any()) continue;
+                    beforeChange?.Invoke();
+                    Directory.Delete(sub);
                 }
             }
             if (gone > 0 && say != null) say(gone + " files the modlist no longer has were taken out of the mods");

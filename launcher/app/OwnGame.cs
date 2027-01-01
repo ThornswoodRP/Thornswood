@@ -539,6 +539,33 @@ namespace Thornswood
 
         // ---- end #2599 -----------------------------------------------------------
 
+        // Keep a folder in place while inspecting its children (#11035).
+        // OPEN_REPARSE_POINT opens the link itself so it can be refused.
+        internal static SafeFileHandle HoldPlainFolder(string path)
+        {
+            SafeFileHandle h = CreateFile(path, FileReadAttributes, 3, IntPtr.Zero, OpenExisting,
+                                          BackupSemantics | 0x200000, IntPtr.Zero);
+            const uint mask = (uint)(FileAttributes.ReparsePoint | FileAttributes.Directory);
+            if (!h.IsInvalid && GetFileInformationByHandle(h, out var info) &&
+                (info.FileAttributes & mask) == (uint)FileAttributes.Directory) return h;
+            h.Dispose();
+            return null;
+        }
+
+        // Check the bytes and unlink that very name under one handle, excluding
+        // writers and renames. Never use DeleteName's read-only fallback here:
+        // that would change the attributes of Vortex's other name too.
+        internal static bool DeleteIfMatching(string path, Func<Stream, bool> matches)
+        {
+            using var h = OpenForDelete(path, 0x80010000, 1, IntPtr.Zero, OpenExisting, 0x200000, IntPtr.Zero);
+            if (h.IsInvalid || !GetFileInformationByHandle(h, out var info) ||
+                (info.FileAttributes & (uint)(FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0) return false;
+            using var file = new FileStream(h, FileAccess.Read);
+            if (!matches(file)) return false;
+            int flags = 0x1 | 0x2 | 0x10; // DELETE, POSIX_SEMANTICS, IGNORE_READONLY_ATTRIBUTE
+            return SetFileInformationByHandle(h, 21, ref flags, 4);
+        }
+
         /// <summary>A folder made anew has its Steam copy looked at again (Make).</summary>
         static void ForgetCleaned()
         {

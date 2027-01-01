@@ -52,7 +52,11 @@
        A retry uses the previous record to keep edited settings;
     M  VeloRecord.Modlist writes the modlist a Release's signed record names,
        from that Release through GitHub's API, only when it is the sha256 and
-       size the record gives; a record with no modlist says so.
+       size the record gives; a record with no modlist says so. Stopping a
+       revision download through FromRelease leaves the previous install
+       identifiable for uninstall. Retrying publishes the new list and record.
+       Uninstall checks both revisions' downloads and retired mod files,
+       including when Stop came before or just after the first replacement.
 
   Builds the launcher from launcher\app\Thornswood.csproj with the modlist
   writer beside it (tests\Launcher-Csc.ps1) and calls these by reflection, with
@@ -293,7 +297,16 @@ $srv = New-Object TsNexusStandIn
 $srv.Start()
 try {
     $asm = $null
-    try { $asm = Add-LauncherType -Launcher -File (Join-Path $Repo 'scripts/release/WabbajackModlist.cs') } catch { Write-Host ('      ' + $_.Exception.Message) }
+    try {
+        $dll = Build-LauncherCode -Launcher -File (Join-Path $Repo 'scripts/release/WabbajackModlist.cs')
+        $bin = Split-Path -Parent $dll
+        [ThornswoodHarness.BuildFolders]::Add($bin)
+        # PowerShell already loads an older ProtectedData. Keep the launcher
+        # and its own copy of that package together to exercise real DPAPI.
+        $launcher = [Runtime.Loader.AssemblyLoadContext]::new('Thornswood.Nexus', $false)
+        [void]$launcher.LoadFromAssemblyPath((Join-Path $bin 'System.Security.Cryptography.ProtectedData.dll'))
+        $asm = $launcher.LoadFromAssemblyPath($dll)
+    } catch { Write-Host ('      ' + $_.Exception.Message) }
     Yes 'the launcher builds from its project, the way the build makes it, with the modlist writer' ($null -ne $asm)
     if ($null -eq $asm) { throw 'no launcher to hold' }
 
@@ -387,8 +400,11 @@ try {
     # ------------------------------------------------------------------ D ----
     $download = $N.GetMethod('Download', $flags)
     $fileB = [byte[]](1..120 | ForEach-Object { [byte]($_ * 11 % 256) })
-    $a = New-Object Thornswood.ModlistArchive
-    $a.Name = 'Thing-400-4-0.7z'; $a.Size = $fileB.Length; $a.Hash = [Thornswood.XxHash64]::OfBytes($fileB); $a.Kind = 'nexus'; $a.Game = 'SkyrimSpecialEdition'; $a.ModId = 400; $a.FileId = 4000; $a.ModName = 'Thing'
+    $hashT = $asm.GetType('Thornswood.XxHash64')
+    $listReader = $asm.GetType('Thornswood.CollectionModlist')
+    $installT = $asm.GetType('Thornswood.ModlistInstall')
+    $a = $asm.CreateInstance('Thornswood.ModlistArchive')
+    $a.Name = 'Thing-400-4-0.7z'; $a.Size = $fileB.Length; $a.Hash = $hashT::OfBytes($fileB); $a.Kind = 'nexus'; $a.Game = 'SkyrimSpecialEdition'; $a.ModId = 400; $a.FileId = 4000; $a.ModName = 'Thing'
     $dl = Join-Path $T 'downloads'
     function Down { [void]$download.Invoke($null, [object[]]@($a.psobject.BaseObject, [string]$dl, $null)) }
     $why = Stop-Of { Down }
@@ -400,11 +416,11 @@ try {
     $mine = Join-Path $dl 'Thing-400-4-0.7z'
     Yes 'D2 a Premium account''s file comes through the link Nexus gives, into downloads under its name' ($why -eq '' -and (Test-Path -LiteralPath $mine) -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($mine), $fileB) -and @(Get-ChildItem -LiteralPath $dl).Count -eq 1) ($why + ' | ' + ($srv.Asked() -join ' | '))
     Yes 'D3 asking Nexus for the link with the account''s token' (@($srv.Asked() | Where-Object { $_.StartsWith('GET /v1/games/skyrimspecialedition/mods/400/files/4000/download_link.json') }).Count -eq 1)
-    $wm = New-Object Thornswood.Layout.Modlist
+    $wm = $asm.CreateInstance('Thornswood.Layout.Modlist')
     $wm.AddNexusArchive($a.Name, $fileB.Length, $a.Hash, 'skyrimspecialedition', 400, 4000, 'Thing', '4.0')
     $wm.Inline((Bytes 'x'), 'portable.txt', $false)
     $wmf = Join-Path $T 'nexus.wabbajack'; $wm.Save($wmf)
-    Yes 'D4 so the install finds it there' ([Thornswood.ModlistInstall]::Missing([Thornswood.CollectionModlist]::Read($wmf), $dl).Count -eq 0)
+    Yes 'D4 so the install finds it there' ($installT::Missing($listReader::Read($wmf), $dl).Count -eq 0)
     Remove-Item -LiteralPath $mine
     $other = [byte[]]$fileB.Clone(); $other[3] = 0
     $srv.Files['4000'] = $other
@@ -521,8 +537,8 @@ try {
     Release 'ModOrganizer2/modorganizer' 'v2.5.2' @(@{ id = 21; name = 'Mod.Organizer-2.5.2.7z'; bytes = $mo2Zip })
     $espA = Bytes 'plugin A'; $espB = Bytes 'plugin B'; $espC = Bytes 'plugin C'
     $zipA = Zip @{ 'A.esp' = $espA }; $zipB = Zip @{ 'B.esp' = $espB }; $zipC = Zip @{ 'C.esp' = $espC }
-    $hx = { param($b) [Thornswood.XxHash64]::OfBytes([byte[]]$b) }
-    $wr = New-Object Thornswood.Layout.Modlist
+    $hx = { param($b) $hashT::OfBytes([byte[]]$b) }
+    $wr = $asm.CreateInstance('Thornswood.Layout.Modlist')
     $wr.AddHttpArchive('Mod.Organizer-2.5.2.7z', $mo2Zip.Length, (& $hx $mo2Zip), 'https://github.com/ModOrganizer2/modorganizer/releases/download/v2.5.2/Mod.Organizer-2.5.2.7z')
     $wr.AddNexusArchive('A-501-1-0.zip', $zipA.Length, (& $hx $zipA), 'skyrimspecialedition', 501, 5001, 'A', '1.0')
     $wr.AddNexusArchive('B-502-1-0.zip', $zipB.Length, (& $hx $zipB), 'skyrimspecialedition', 502, 5002, 'B', '1.0')
@@ -537,7 +553,7 @@ try {
     $wr.Inline((Bytes "+C`r`n+B`r`n+A`r`n"), 'profiles\Thornswood\modlist.txt', $false)
     $modlist = Join-Path $T 'collection-modlist.wabbajack'; $wr.Save($modlist)
     $modlistSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $modlist).Hash.ToLowerInvariant()
-    $wrVersion = [string]([Thornswood.CollectionModlist]::Read($modlist).Version)
+    $wrVersion = [string]($listReader::Read($modlist).Version)
     $modlistHead = 'modlist=' + $modlistSha + ' revision=' + $(if ($wrVersion -match '^(\d+)') { [int]$Matches[1] } else { 0 })
     function Record-Of([string]$mods) { $f = Join-Path $mods 'thornswood-deployment.txt'; if (Test-Path -LiteralPath $f) { return @([IO.File]::ReadAllLines($f)) } return @() }
     $srv.Files['5002'] = $zipB; $srv.Files['5003'] = $zipC
@@ -592,12 +608,12 @@ try {
     [IO.File]::WriteAllBytes($iniAt, $mine)
     $why = Stop-Of { Run-Setup $modsR (New-Steps $noPages $null) }
     Yes 'R10 a mod''s settings file the person changed since the whole install is kept on a run again' ($why -eq '' -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($iniAt), [byte[]]$mine)) $why
-    $other = @('modlist=an older one', ('Data\A.ini|A|A.ini|' + [Thornswood.XxHash64]::OfBytes([byte[]]$mine).ToString('x16') + '|' + $mine.Length))
+    $other = @('modlist=an older one', ('Data\A.ini|A|A.ini|' + $hashT::OfBytes([byte[]]$mine).ToString('x16') + '|' + $mine.Length))
     [IO.File]::WriteAllLines($recFile, [string[]]$other)
     $why = Stop-Of { Run-Setup $modsR (New-Steps $noPages $null) }
     Yes 'R11 one still as another modlist''s whole install left it takes this modlist''s copy, and the record is this modlist''s' ($why -eq '' -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($iniAt), [byte[]]$iniA) -and (Record-Of $modsR)[0] -eq $modlistHead) $why
     [IO.File]::WriteAllBytes($iniAt, $mine)
-    [IO.File]::WriteAllLines($recFile, [string[]]@('modlist=an older one', ('Data\A.ini|A|A.ini|' + [Thornswood.XxHash64]::OfBytes([byte[]]$iniA).ToString('x16') + '|' + $iniA.Length)))
+    [IO.File]::WriteAllLines($recFile, [string[]]@('modlist=an older one', ('Data\A.ini|A|A.ini|' + $hashT::OfBytes([byte[]]$iniA).ToString('x16') + '|' + $iniA.Length)))
     $why = Stop-Of { Run-Setup $modsR (New-Steps $noPages $null) }
     Yes 'R12 one changed since another modlist''s whole install is kept through this one' ($why -eq '' -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($iniAt), [byte[]]$mine)) $why
     Yes 'R13 and the last install''s record, set aside while it went in, is gone' (-not (Test-Path -LiteralPath (Join-Path $modsR 'thornswood-deployment-last.txt')))
@@ -648,8 +664,9 @@ try {
         $script:stopSetup -and $why.Contains('install was stopped') -and [IO.File]::Exists($recFile) -and
         [IO.File]::ReadAllText($recFile) -ceq $previous -and -not [IO.File]::Exists($last) -and -not [IO.File]::Exists($first)) $why
     $why = Stop-Upgrade { [IO.File]::Exists((Join-Path $modsR '.unpack/A.esp')) }
-    Yes 'R15 Stop during unpack cleans the work folder without copying a file or publishing' (
-        $why.Contains('install was stopped') -and (Previous-Only) -and -not [IO.File]::Exists($first) -and
+    Yes 'R15 Stop during unpack leaves the previous install active and cleans the work folder' (
+        $why.Contains('install was stopped') -and [IO.File]::Exists($recFile) -and
+        [IO.File]::ReadAllText($recFile) -ceq $previous -and -not [IO.File]::Exists($last) -and -not [IO.File]::Exists($first) -and
         -not [IO.Directory]::Exists((Join-Path $modsR '.unpack'))) $why
     $why = Stop-Upgrade { [IO.File]::Exists($first) }
     Yes 'R16 Stop between copies from one archive keeps the completed file and the prior record' (
@@ -721,6 +738,294 @@ try {
     Yes 'M2 a modlist that is not the one the record lists is refused, and nothing is written' ($why.Contains('is not the one its signed release record lists') -and @(Get-ChildItem -LiteralPath (Split-Path -Parent $mlTo)).Count -eq 0) $why
     $why = Get-Modlist (New-Record '' 0 $false) $mlTo
     Yes 'M3 a record with no modlist says this Release has none' ($why.Contains('lists no collection-modlist.wabbajack')) $why
+
+    # The same cache VeloRecord.Get reads after checking a signed release.
+    # The list bytes still come through GitHub.File on the loopback server.
+    $fromRelease = $Setup.GetMethod('FromRelease', $flags)
+    $sem = $fromRelease.GetParameters()[0].ParameterType
+    $held = $VR.GetField('held', $flags).GetValue($null)
+    $ours = $asm.GetType('Thornswood.ModlistUninstall').GetMethod('Ours', $flags)
+    $paths = $asm.GetType('Thornswood.Paths')
+    $rootField = $paths.GetField('Root')
+    $steamField = $paths.GetField('SteamCopy')
+    $oldRoot = $rootField.GetValue($null)
+    $oldSteam = $steamField.GetValue($null)
+    function Revision([int]$rev, [int]$patch) {
+        $writer = $asm.CreateInstance('Thornswood.Layout.Modlist')
+        $writer.Name = 'Thornswood'
+        $writer.Version = "$rev.0.0.0"
+        $order = if ($rev -eq 18) { "+B`r`n+Retired" } else { '+B' }
+        $writer.Inline((Bytes $order), 'profiles\Thornswood\modlist.txt', $false)
+        $writer.Inline((Bytes "revision $rev"), 'mods\B\info.txt', $false)
+        $writer.Inline((Bytes 'base_directory={--||MO2_PATH_MAGIC_BACK||--}'), 'ModOrganizer.ini', $true)
+        if ($rev -eq 18) {
+            $writer.Inline((Bytes 'old mod'), 'mods\Retired\old.txt', $false)
+            $writer.AddNexusArchive('A-501-1-0.zip', $zipA.Length, (& $hx $zipA), 'skyrimspecialedition', 501, 5001, 'A', '1.0')
+            $writer.FromArchive((& $hx $zipA), 'A.esp', (& $hx $espA), $espA.Length, 'mods\B\A.esp')
+        } else {
+            $writer.AddNexusArchive('B-502-1-0.zip', $zipB.Length, (& $hx $zipB), 'skyrimspecialedition', 502, 5002, 'B', '1.0')
+            $writer.FromArchive((& $hx $zipB), 'B.esp', (& $hx $espB), $espB.Length, 'mods\B\B.esp')
+        }
+        $path = Join-Path $T "$patch.wabbajack"
+        $writer.Save($path)
+        $contents = [IO.File]::ReadAllBytes($path)
+        $tag = "build-1.3.$patch"
+        Release 'ThornswoodRP/Thornswood' $tag @(@{ id = $patch; name = 'collection-modlist.wabbajack'; bytes = $contents })
+        $manifest = New-Record (Sha $contents) $contents.Length $true
+        $manifest.Tag = $tag
+        $manifest.CollectionRevision = $rev
+        $held[$tag] = $manifest
+        return $sem.GetMethod('Parse', [type[]]@([string])).Invoke($null, @("1.3.$patch"))
+    }
+    function Install-Revision($on, $steps) {
+        $fromRelease.Invoke($null, [object[]]@($on.psobject.BaseObject, $steps.psobject.BaseObject))
+    }
+    function Remove-Revision {
+        $asm.GetType('Thornswood.ModlistUninstall').GetMethod('Remove', $flags).Invoke($null, @())
+    }
+    try {
+        $scratch = Join-Path $T 'release-install'
+        $rootField.SetValue($null, [string]$scratch)
+        $steamField.SetValue($null, [string](Join-Path $T 'Steam'))
+        $mods = Join-Path $scratch 'Mods'
+        $active = Join-Path $mods 'collection-modlist.wabbajack'
+        $oldOnly = Join-Path $mods 'mods/B/A.esp'
+        $incoming = Join-Path $mods 'mods/B/B.esp'
+        $before = Revision 18 65431
+        $after = Revision 19 65432
+        $why = Stop-Of { Install-Revision $before (New-Steps $noPages $null) }
+        Yes 'M4 the first release installs an identifiable Mod Organizer collection' (
+            $why -eq '' -and $ours.Invoke($null, @()) -and (Record-Of $mods)[0].EndsWith('revision=18') -and
+            [IO.File]::Exists($oldOnly) -and [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($oldOnly), [byte[]]$espA)) $why
+        $oldList = (Get-FileHash -LiteralPath $active).Hash
+        $oldRecord = (Record-Of $mods) -join '|'
+        $script:pages = @()
+        $stopAtPage = [Func[bool]] { $script:pages.Count -gt 0 }
+        $why = Stop-Of { Install-Revision $after (New-Steps $noPages $stopAtPage) }
+        Yes 'M5 Stop during a revision download leaves the previous list and deployment together for uninstall' (
+            $why.Contains('press Install again') -and $script:pages.Count -eq 1 -and
+            (Get-FileHash -LiteralPath $active).Hash -eq $oldList -and ((Record-Of $mods) -join '|') -ceq $oldRecord -and
+            $ours.Invoke($null, @()) -and @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
+        if ($OnWindows) {
+            # Windows refuses replacing this open file. The old record must
+            # be back in place before the failure reaches the launcher.
+            $openList = [IO.File]::OpenRead($active)
+            try { $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) } }
+            finally { $openList.Dispose() }
+            Yes 'M7 failure to replace an in-use list restores the last good deployment before writing any mod files' (
+                $why -ne '' -and $ours.Invoke($null, @()) -and ((Record-Of $mods) -join '|') -ceq $oldRecord -and
+                (Get-FileHash -LiteralPath $active).Hash -eq $oldList -and [IO.File]::Exists($oldOnly) -and
+                -not [IO.File]::Exists($incoming) -and -not [IO.File]::Exists($incoming + '.part') -and
+                [IO.File]::Exists((Join-Path $mods 'downloads/B-502-1-0.zip')) -and
+                -not [IO.File]::Exists((Join-Path $mods 'thornswood-deployment-last.txt')) -and
+                @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
+        }
+        foreach ($point in @((Join-Path $mods '.unpack/B.esp'), ($incoming + '.part'))) {
+            $why = Stop-Of { Install-Revision $after (New-Steps $hand ([Func[bool]] { [IO.File]::Exists($point) })) }
+            Yes ('M8 Stop before the first replacement keeps the previous list and record at ' + (Split-Path -Leaf $point)) (
+                $why.Contains('install was stopped') -and $ours.Invoke($null, @()) -and ((Record-Of $mods) -join '|') -ceq $oldRecord -and
+                (Get-FileHash -LiteralPath $active).Hash -eq $oldList -and [IO.File]::Exists($oldOnly) -and
+                -not [IO.File]::Exists($incoming) -and -not [IO.File]::Exists($incoming + '.part') -and
+                -not [IO.Directory]::Exists((Join-Path $mods '.unpack')) -and -not [IO.File]::Exists((Join-Path $mods 'thornswood-deployment-last.txt')) -and
+                @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
+        }
+        if ($OnWindows) {
+            $mine = Join-Path $mods 'downloads/my-copy.zip'
+            $note = Join-Path $mods 'mods/Retired/notes.txt'
+            $currentNote = Join-Path $mods 'mods/B/notes.txt'
+            [IO.File]::WriteAllBytes($mine, $zipA)
+            [IO.File]::WriteAllText($note, 'mine')
+            [IO.File]::WriteAllText($currentNote, 'still mine')
+        }
+        $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) }
+        Yes 'M6 retry publishes the new list and deployment together and keeps uninstall available' (
+            $why -eq '' -and $ours.Invoke($null, @()) -and (Record-Of $mods)[0].EndsWith('revision=19') -and
+            (Get-FileHash -LiteralPath $active).Hash -ne $oldList -and [IO.File]::Exists($incoming) -and -not [IO.File]::Exists($oldOnly) -and
+            @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
+        if ($OnWindows) {
+            # The launcher already removed A.esp during the update. Putting
+            # the same bytes back later does not transfer ownership to it.
+            $deployed = (Record-Of $mods) -join '|'
+            [IO.File]::WriteAllBytes($oldOnly, $espA)
+            Remove-Revision
+            Yes 'M19 a retired name and a personal addition stay outside the new deployment and survive removal' (
+                $deployed.Contains('B.esp') -and -not $deployed.Contains('A.esp') -and -not $deployed.Contains('notes.txt') -and
+                [IO.File]::Exists($oldOnly) -and [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($oldOnly), [byte[]]$espA) -and
+                [IO.File]::Exists($currentNote) -and [IO.File]::ReadAllText($currentNote) -eq 'still mine')
+            Yes 'M11 uninstall after the update removes both downloads and the retired mod, keeping additions' (
+                -not [IO.File]::Exists((Join-Path $mods 'downloads/A-501-1-0.zip')) -and
+                -not [IO.File]::Exists((Join-Path $mods 'downloads/B-502-1-0.zip')) -and
+                -not [IO.File]::Exists((Join-Path $mods 'mods/Retired/old.txt')) -and -not [IO.File]::Exists($incoming) -and
+                [IO.File]::Exists($mine) -and [IO.File]::Exists($note) -and [IO.File]::ReadAllText($note) -eq 'mine' -and
+                [IO.File]::Exists((Join-Path $vortexR 'A renamed.zip')))
+
+            foreach ($phase in @('before', 'after', 'changed')) {
+                $scratch = Join-Path $T "release-$phase"
+                $rootField.SetValue($null, [string]$scratch)
+                $mods = Join-Path $scratch 'Mods'
+                $incoming = Join-Path $mods 'mods/B/B.esp'
+                $oldZip = Join-Path $mods 'downloads/A-501-1-0.zip'
+                $newZip = Join-Path $mods 'downloads/B-502-1-0.zip'
+                [void](Install-Revision $before (New-Steps $noPages $null))
+                $point = if ($phase -eq 'before') { $incoming + '.part' } else { $incoming }
+                $why = Stop-Of { Install-Revision $after (New-Steps $hand ([Func[bool]] { [IO.File]::Exists($point) })) }
+                $stopped = $why.Contains('install was stopped') -and [IO.File]::Exists($oldZip) -and
+                    [IO.File]::Exists($newZip) -and ([IO.File]::Exists($incoming) -eq ($phase -ne 'before'))
+                if ($phase -eq 'before') {
+                    # The new archive arrived, but the new mod was never installed.
+                    [IO.File]::WriteAllBytes($incoming, $espB)
+                } elseif ($phase -eq 'changed') {
+                    # Replace only the local name. It may be a hard link to Vortex.
+                    $replacement = [byte[]]$zipA.Clone()
+                    $replacement[0] = $replacement[0] -bxor 1
+                    [IO.File]::WriteAllBytes($oldZip + '.mine', $replacement)
+                    [IO.File]::Move($oldZip + '.mine', $oldZip, $true)
+                }
+                Remove-Revision
+                if ($phase -eq 'before') {
+                    Yes 'M12 Stop before the switch removes the new download but gives no rights over uninstalled files' (
+                        $stopped -and -not [IO.File]::Exists($oldZip) -and -not [IO.File]::Exists($newZip) -and
+                        [IO.File]::Exists($incoming)) $why
+                } elseif ($phase -eq 'after') {
+                    Yes 'M13 Stop after the switch can still uninstall the whole mixed revision' (
+                        $stopped -and -not [IO.Directory]::Exists($mods)) $why
+                } else {
+                    Yes 'M14 a same-size replacement of the retired archive and the Vortex source stay untouched' (
+                        $stopped -and -not [IO.File]::Exists($newZip) -and [IO.File]::Exists($oldZip) -and
+                        [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($oldZip), $replacement) -and
+                        [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes((Join-Path $vortexR 'A renamed.zip')), [byte[]]$zipA)) $why
+                }
+            }
+            $scratch = Join-Path $T 'release-borrowed'
+            $rootField.SetValue($null, [string]$scratch)
+            $mods = Join-Path $scratch 'Mods'
+            $cached = Join-Path $mods 'downloads/A-501-1-0.zip'
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $cached))
+            [IO.File]::WriteAllBytes($cached, $zipA)
+            $active = Join-Path $mods 'collection-modlist.wabbajack'
+            $why = Stop-Of { Install-Revision $before (New-Steps $noPages ([Func[bool]] { [IO.File]::Exists($active) })) }
+            $stopped = $why.Contains('install was stopped') -and [IO.File]::Exists($active)
+            Remove-Revision
+            Yes 'M20 Stop as soon as the first list appears gives no ownership over an existing download' (
+                $stopped -and -not [IO.File]::Exists($active) -and [IO.File]::Exists($cached) -and
+                @(Get-ChildItem -LiteralPath $mods -Filter '*.pending').Count -eq 0) $why
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            $receipt = Join-Path $mods 'thornswood-install.dat'
+            $proof = [IO.File]::ReadAllBytes($receipt)
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            Yes 'M15 checking an unchanged release keeps the same receipt' (
+                [Linq.Enumerable]::SequenceEqual([IO.File]::ReadAllBytes($receipt), $proof))
+            $last = Join-Path $mods 'thornswood-deployment-last.txt'
+            [IO.File]::Move((Join-Path $mods 'thornswood-deployment.txt'), $last)
+            $original = [IO.File]::ReadAllBytes($active)
+            [IO.File]::Copy((Join-Path $T '65432.wabbajack'), $active, $true)
+            $incoming = Join-Path $mods 'mods/B/B.esp'
+            [IO.File]::WriteAllBytes($incoming, $espB)
+            Remove-Revision
+            Yes 'M16 a replacement list with no active record grants no ownership' (
+                -not $ours.Invoke($null, @()) -and [IO.File]::Exists($incoming) -and [IO.File]::Exists($active))
+            [IO.File]::WriteAllBytes($active, $original)
+            [IO.File]::WriteAllText($receipt, 'partial')
+            Remove-Revision
+            Yes 'M17 interrupted proof cannot authorize a removal' (
+                [IO.File]::Exists($active) -and [IO.File]::Exists((Join-Path $mods 'mods/B/A.esp')))
+            [IO.File]::WriteAllBytes($receipt, $proof)
+            Remove-Revision
+            Yes 'M18 even an exact cache hit stays when uninstall removes the files this install actually wrote' (
+                [IO.File]::Exists($cached) -and [IO.File]::Exists($incoming) -and -not [IO.File]::Exists($active) -and
+                -not [IO.File]::Exists($receipt) -and -not [IO.File]::Exists((Join-Path $mods 'mods/B/A.esp')))
+
+            # An older release only had its list and deployment. It cannot
+            # prove whether an archive was supplied by the person.
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            [IO.File]::Delete($receipt)
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            $migrated = [IO.File]::Exists($receipt)
+            Remove-Revision
+            Yes 'M21 a one-time migration on the same release leaves the existing cache and removes the remapped setting' (
+                $migrated -and [IO.File]::Exists($cached) -and -not [IO.File]::Exists($active) -and
+                -not [IO.File]::Exists((Join-Path $mods 'ModOrganizer.ini')))
+
+            # Keep recovery, a late list change and a locked old file
+            # independent. Each update must start from an intact revision.
+            $scratch = Join-Path $T 'release-missing'
+            $rootField.SetValue($null, [string]$scratch)
+            $mods = Join-Path $scratch 'Mods'
+            $active = Join-Path $mods 'collection-modlist.wabbajack'
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            [IO.File]::Delete($active)
+            $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) }
+            Yes 'M24 a different revision cannot replace the missing list of an active deployment' (
+                $why -ne '' -and -not [IO.File]::Exists($active) -and ((Record-Of $mods) -join '|') -ceq $oldRecord)
+            $why = Stop-Of { Install-Revision $before (New-Steps $noPages $null) }
+            Yes 'M22 a missing list returns when its signed release agrees with the active deployment' (
+                $why -eq '' -and $ours.Invoke($null, @()) -and (Get-FileHash -LiteralPath $active).Hash -eq $oldList) $why
+
+            $scratch = Join-Path $T 'release-late-change'
+            $rootField.SetValue($null, [string]$scratch)
+            $mods = Join-Path $scratch 'Mods'
+            $oldOnly = Join-Path $mods 'mods/B/A.esp'
+            $active = Join-Path $mods 'collection-modlist.wabbajack'
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            $replacePending = New-Steps $hand $null
+            $StepsT.GetField('Say').SetValue($replacePending.psobject.BaseObject, [Action[string]] { param($line)
+                if ($line -eq 'Putting in Mod Organizer 2 and the mods') {
+                    $pending = [IO.Directory]::GetFiles($mods, '*.pending')
+                    [IO.File]::Copy((Join-Path $T '65431.wabbajack'), $pending[0], $true)
+                }
+            })
+            $why = Stop-Of { Install-Revision $after $replacePending }
+            Yes 'M25 a late change to the pending list stops before replacing the old record or files' (
+                $why.Contains('changed') -and $ours.Invoke($null, @()) -and (Get-FileHash -LiteralPath $active).Hash -eq $oldList -and
+                ((Record-Of $mods) -join '|') -ceq $oldRecord -and [IO.File]::Exists($oldOnly) -and
+                -not [IO.File]::Exists((Join-Path $mods 'mods/B/B.esp')) -and [IO.Directory]::GetFiles($mods, '*.pending').Length -eq 0) $why
+
+            $scratch = Join-Path $T 'release-held'
+            $rootField.SetValue($null, [string]$scratch)
+            $mods = Join-Path $scratch 'Mods'
+            $oldOnly = Join-Path $mods 'mods/B/A.esp'
+            [void](Install-Revision $before (New-Steps $noPages $null))
+            $locked = [IO.File]::Open($oldOnly, 'Open', 'Read', 'None')
+            try { $why = Stop-Of { Install-Revision $after (New-Steps $hand $null) } }
+            finally { $locked.Dispose() }
+            $busy = $why.Contains('A.esp') -and [IO.File]::Exists($oldOnly) -and
+                -not [IO.File]::Exists((Join-Path $mods 'thornswood-deployment.txt'))
+            $retry = Stop-Of { Install-Revision $after (New-Steps $hand $null) }
+            Yes 'M23 a held old plugin stops the update and still retires on retry after release' (
+                $busy -and $retry -eq '' -and -not [IO.File]::Exists($oldOnly) -and
+                (Record-Of $mods)[0].EndsWith('revision=19')) ($why + ' ' + $retry)
+        }
+
+        # A process ended after setting the record aside but before replacing the list.
+        $scratch = Join-Path $T 'release-recovery'
+        $rootField.SetValue($null, [string]$scratch)
+        $mods = Join-Path $scratch 'Mods'
+        $active = Join-Path $mods 'collection-modlist.wabbajack'
+        $recFile = Join-Path $mods 'thornswood-deployment.txt'
+        $last = Join-Path $mods 'thornswood-deployment-last.txt'
+        $oldOnly = Join-Path $mods 'mods/B/A.esp'
+        [void](Install-Revision $before (New-Steps $noPages $null))
+        [IO.File]::Move($recFile, $last)
+        $script:pages = @()
+        $why = Stop-Of { Install-Revision $after (New-Steps $noPages $stopAtPage) }
+        Yes 'M9 Stop on retry after the first rename keeps the old list without reviving the deployment' (
+            $why.Contains('press Install again') -and $script:pages.Count -eq 1 -and $ours.Invoke($null, @()) -and
+            (Get-FileHash -LiteralPath $active).Hash -eq $oldList -and -not [IO.File]::Exists($recFile) -and
+            ([IO.File]::ReadAllLines($last) -join '|') -ceq $oldRecord -and [IO.File]::Exists($oldOnly) -and
+            [IO.File]::Exists((Join-Path $mods 'downloads/A-501-1-0.zip'))) $why
+        if ($OnWindows) {
+            Remove-Revision
+            Yes 'M10 uninstall still verifies and removes the old plugin and archive while keeping the Vortex copy' (
+                -not [IO.File]::Exists($oldOnly) -and -not [IO.File]::Exists((Join-Path $mods 'downloads/A-501-1-0.zip')) -and
+                -not [IO.File]::Exists($last) -and -not [IO.File]::Exists($active) -and
+                [IO.File]::Exists((Join-Path $vortexR 'A renamed.zip')))
+        }
+    } finally {
+        [void]$held.Remove('build-1.3.65431')
+        [void]$held.Remove('build-1.3.65432')
+        $rootField.SetValue($null, $oldRoot)
+        $steamField.SetValue($null, $oldSteam)
+    }
 }
 finally {
     $srv.Stop()

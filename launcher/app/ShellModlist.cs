@@ -117,6 +117,7 @@ namespace Thornswood
         /// </summary>
         static async void InstallModlist()
         {
+            if (removing) return;
             if (modlistRunning)
             {
                 modlistStop = true;

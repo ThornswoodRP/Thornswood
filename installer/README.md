@@ -104,7 +104,7 @@ is gone, or says another workflow than they give.
 | `launcher/tests/test-4696-reinstall-config.ps1` | Exercises setup's saved configuration and its folder choice across reinstalls | Pull request and nightly |
 | `launcher/tests/test-4697-setup-ownership.ps1` | Runs setup's copy stage and uninstall in scratch folders: a collision leaves the existing file alone, failed copies do not become owned, and the list keeps files from earlier setups and launcher updates | Pull request and nightly |
 | `launcher/tests/test-4705-setup-asks-first.ps1` | Setup asks before it touches what is the person's: the real InstallSkyrim, compiled with a pretend Skyrim, names an open game before any close request and No leaves it running, and the real old Game folder block, run in a scratch folder, asks before the move, No leaves the folder in place and Yes keeps every file; an ordinary setup asks nothing | Pull request and nightly |
-| `launcher/tests/test-5821-parked-game.ps1` | The old Game folder setup moves aside is the uninstall's: the whole launcher, built with a driver and run on a scratch install, finds `Game-old-<minute>` folders by the name `InstallSteps.ParkedName` gives them and nothing looser, removes them with the game files, keeps them with the game files kept, and names them in the uninstall's first question and its farewell | Pull request and nightly |
+| `launcher/tests/test-5821-parked-game.ps1` | The launcher finds only the `Game-old-<minute>` folders named by setup. A scratch install covers keeping and removing these and the Mod Organizer 2 collection, the farewell, a held file, edited settings, junctions and archives shared with Vortex. | Pull request and nightly |
 | `launcher/tests/test-4711-setup-failures-logged.ps1` | A setup failure says what happened and what to do, and what Windows said behind it is in the install's Profile\launcher.log: the real Swallow and Failure, with a planted full disk, and the install window pointing launcher.log there before any step that can fail, with the stop naming that file | Pull request and nightly |
 | `launcher/tests/test-4739-setup-stops.ps1` | Every setup stop says what to do next, and one that sends people to staff names the Thornswood Discord with the thornswood.net/discord link: the real Failure and InstallLog, compiled, give the link for every log there or not, and no setup string sends people to the Discord bare or to a temp folder | Pull request and nightly |
 | `launcher/tests/test-4702-whole-settings.ps1` | The setup's config.json, like the launcher's own settings, goes to a .new file first and is renamed over the old one in one step (InstallSteps.WriteJson), so a stopped install never leaves a short file | Pull request and nightly |
@@ -323,7 +323,20 @@ Velopack's own uninstall last, from the handover script once the launcher has
 exited (`Uninstall.AppUninstaller`), and that takes Velopack's folder, its
 shortcuts and its entry. Velopack's own uninstall, run some other way, runs
 the launcher's first with nobody to ask (`Uninstall.FromVelopack`, through
-`Velo.Start`'s hook, #5932): everything goes, the mods too.
+`Velo.Start`'s hook, #5932). That path requests removal of the mods too.
+
+For Mod Organizer 2, leaving the game files unticked keeps the entire
+`Mods` folder and the farewell says why (#11035). With removal ticked,
+the launcher checks each installed file and archive against the collection
+modlist before removing it. It leaves files you added or edited, linked
+folders and anything it cannot verify. Removing an archive from `Mods`
+leaves Vortex's copy and its read-only setting intact.
+
+Use Settings or Windows' Installed apps to give a large collection time to
+finish. Running Velopack's `Update.exe --uninstall` directly gives the
+launcher only 30 seconds. If cleanup stops early, the farewell lists the
+remaining folder. The modlist stays until its files have been checked, so
+the launcher can verify them again on a later uninstall.
 
 With two Thornswood launchers on one PC, Velopack has one entry for both,
 named for the app id they share, and its uninstall deletes that entry whoever

@@ -1682,7 +1682,7 @@
                       <tw:CapsText Text="Danger" FontFamily="Constantia, Georgia" FontSize="13" LetterSpacing="2" Foreground="{DynamicResource Bad}"/>
                     </Expander.Header>
                     <StackPanel Spacing="12" Margin="16,2,16,14">
-                      <CheckBox x:Name="ChkDeleteMods" Theme="{StaticResource SettingSwitch}" Content="Delete Thornswood's copy of the game too" IsChecked="True"/>
+                      <CheckBox x:Name="ChkDeleteMods" Theme="{StaticResource SettingSwitch}" Content="Delete Thornswood's game copy, mods and downloads too" IsChecked="True"/>
                       <Button x:Name="BtnUninstall" Theme="{StaticResource Danger}" Content="Uninstall Thornswood" HorizontalAlignment="Left"/>
                     </StackPanel>
                   </Expander>
