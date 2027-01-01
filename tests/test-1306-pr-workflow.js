@@ -93,7 +93,7 @@ yes('no workflow header says none runs on pull_request_target (' + (saysNone.joi
 // repository is public since 30 Oct, so it no longer waits for that.
 const result = /\n  result:\n([\s\S]*)$/.exec(code(pr));
 const rj = result ? result[1] : '';
-yes('a "Build check result" job needs the pick, the tree checks, the build, the gate\'s shares on both platforms and the new harnesses\' folder check (#3683, #5292, #5293, #9702)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, homes, bot\]\n/.test(rj));
+yes('a "Build check result" job needs the pick, the tree checks, the build, the gate\'s shares on both platforms, the Windows run of new SKIPs and the new harnesses\' folder check (#3683, #5292, #5293, #9702, #10783)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, again, homes, bot\]\n/.test(rj));
 yes('  runs unless cancelled', /\n    if: \$\{\{ !cancelled\(\) \}\}\n/.test(rj));
 yes('  on GitHub\'s ubuntu-latest, never the box', /\n    runs-on: ubuntu-latest\n/.test(rj) && !/self-hosted|thornswood/.test(rj));
 // On the queue's run it also reads whether the pull request was held after

@@ -154,6 +154,14 @@
   Where Nightly-Harnesses.ps1 -StartLog writes which process was which
   harness's, for gate-map.yml's trace on GitHub's runner (#5183).
 
+.PARAMETER NewSkipsOnWindows
+  On a Linux share with a plan (#10783): every harness is compared with the
+  SKIP and NOT RUN lines its measured run said, and one that passes and says
+  another does not fail. The share names it in the step's output
+  again_<share> (names split by spaces, empty for none), and build.yml's job
+  "again" runs it on Windows in the same build. Without this a share fails
+  one that can load a changed test helper and says another (#10734).
+
 .PARAMETER Report
   A JUnit file for this share, as Nightly-Harnesses.ps1 -Report writes it:
   a test case for each check (#5295). build.yml's job "Gate report" merges
@@ -179,6 +187,7 @@ param(
     [string]$StartLog = '',
     [ValidateSet('Windows', 'Linux')]
     [string]$Platform = 'Windows',
+    [switch]$NewSkipsOnWindows,
     [string]$Report = '',
     [string]$Summary = ''
 )
@@ -202,6 +211,7 @@ function Set-StepOutput([string]$name, [string]$value) {
 }
 
 if ($Pick -lt 0 -or $Of -lt 1 -or $Shard -lt 1 -or $Shard -gt $Of) { Write-Host "::error::-Shard $Shard -Of $Of names no share of the gate"; exit 2 }
+if ($NewSkipsOnWindows -and ($Platform -ne 'Linux' -or -not $planText)) { Write-Host '::error::-NewSkipsOnWindows needs a Linux share and the pick''s plan, which has the lines to compare with'; exit 2 }
 $gate = @(& (Join-Path $Here 'Gate-Harnesses.ps1'))
 if ($LASTEXITCODE -ne 0) { exit 1 }
 # This build's share of the cores: all of the machine's, up to six, for every
@@ -272,13 +282,14 @@ function Read-MapOnce([string]$maps) {
                 # Windows (#10718).
                 $lf = Join-Path $env:RUNNER_TEMP 'gate-linux.txt'
                 # One that can load a changed test helper keeps its verdict
-                # and is held on its share to the SKIP lines it was measured
-                # with (#10734), which go into the plan.
+                # and is marked in the plan (#10734), which carries the SKIP
+                # lines every harness was measured with (#10783).
                 $sf = Join-Path $env:RUNNER_TEMP 'gate-linux-skips.json'
                 & node $Affected linux $pf (Join-Path $maps ([string]$m.key + '.tree.gz')) ([string]$m.commit) $lf $traces $sf 2>&1 | ForEach-Object { Say ([string]$_) }
                 if ($LASTEXITCODE -eq 0) {
                     $measured = [IO.File]::ReadAllText($sf) | ConvertFrom-Json
-                    foreach ($p in $measured.PSObject.Properties) { $script:LinuxSkips[$p.Name] = @($p.Value) }
+                    foreach ($n in @($measured.held)) { $null = $script:LinuxHeld.Add([string]$n) }
+                    foreach ($p in $measured.said.PSObject.Properties) { $script:LinuxSkips[$p.Name] = @($p.Value) }
                     foreach ($n in [IO.File]::ReadAllLines($lf)) { if ($n.Trim()) { $null = $script:OnLinux.Add($n.Trim()) } }
                     Say ('{0} of its harnesses run on Linux as fully as on Windows, so they run on Linux.' -f $script:OnLinux.Count)
                 } else { Say ('Its platforms file could not be held to this checkout (exit ' + $LASTEXITCODE + ', the lines above say why), so every harness runs on Windows.') }
@@ -416,6 +427,7 @@ function Split-Shares([string[]]$list, [int]$count) {
 
 $script:Seconds = @{}
 $script:OnLinux = [System.Collections.Generic.HashSet[string]]::new()
+$script:LinuxHeld = [System.Collections.Generic.HashSet[string]]::new()
 $script:LinuxSkips = @{}
 $run = $gate
 $whole = $true
@@ -586,15 +598,17 @@ if ($Pick -gt 0) {
     $l = Split-For $toLinux (Get-MostShares $toLinux $LinuxShares 'Linux') 'Linux'
     Say ('{0} of the gate''s {1} harnesses run, {2}: {3} on Windows, {4} on Linux.' -f $list.Count, $gate.Count, $(if ($whole) { 'the whole gate' } elseif ($left -eq 'map') { 'what the change from the map reaches' } else { 'what this change can reach' }), $toWindows.Count, $toLinux.Count)
     $plan = [ordered]@{ of = $w.Of; whole = $whole; gate = $gate.Count; shares = $w.Parts; linux = [ordered]@{ of = $l.Of; shares = $l.Parts } }
-    # Only when a changed test helper leaves some to hold (#10734): for each
-    # Linux share a 1 or a 0 a harness, in its order, and the lines of those
-    # that have any. Not every name again: the plan is one environment
-    # variable, which Linux keeps to 131,072 characters, and 2,162 names
-    # took 77,797 of them on 28 Dec 2026.
-    if (@($toLinux | Where-Object { $script:LinuxSkips.ContainsKey($_) }).Count) {
-        $plan.linux.held = @(foreach ($part in $l.Parts) { -join @(foreach ($n in $part) { [int]$script:LinuxSkips.ContainsKey($n) }) })
+    # When a changed test helper leaves some to hold (#10734), for each Linux
+    # share a 1 or a 0 a harness, in its order; and the SKIP lines of every
+    # harness whose measured run said any (#10783). Not every name again: the
+    # plan is one environment variable, which Linux keeps to 131,072
+    # characters, and 2,162 names took 77,797 of them on 28 Dec 2026.
+    if (@($toLinux | Where-Object { $script:LinuxHeld.Contains($_) }).Count) {
+        $plan.linux.held = @(foreach ($part in $l.Parts) { -join @(foreach ($n in $part) { [int]$script:LinuxHeld.Contains($n) }) })
+    }
+    if ($toLinux.Count) {
         $lines = [ordered]@{}
-        foreach ($n in $toLinux) { if (@($script:LinuxSkips[$n]).Where({ $_ }).Count) { $lines[$n] = @($script:LinuxSkips[$n]) } }
+        foreach ($n in $toLinux) { if ($script:LinuxSkips.ContainsKey($n)) { $lines[$n] = @($script:LinuxSkips[$n]) } }
         $plan.linux.skips = $lines
     }
     Set-StepOutput 'plan' ($plan | ConvertTo-Json -Compress -Depth 5)
@@ -643,21 +657,25 @@ if ($Of -gt 1 -or $planText) {
         $run = @(foreach ($n in @(@($mine.shares)[$Shard - 1])) { if ($null -ne $n) { [string]$n } })
         # What a Linux share holds a harness to when a test helper it can
         # load changed (#10734): its part of the plan's, in a file, for the
-        # lines are too long for a command line.
+        # lines are too long for a command line. With -NewSkipsOnWindows it
+        # compares every one, whatever changed (#10783).
+        $marks = ''
         if ($mine.PSObject.Properties['held']) {
             $marks = [string]@($mine.held)[$Shard - 1]
             if ($marks.Length -ne $run.Count) { Write-Host ('::error::the pick''s plan marks ' + $marks.Length + ' harnesses of this share, and it has ' + $run.Count); exit 1 }
+        }
+        if ($NewSkipsOnWindows) { $marks = '1' * $run.Count }
+        if ($marks.Contains('1')) {
             $held = [ordered]@{}
             for ($i = 0; $i -lt $run.Count; $i++) {
                 if ($marks[$i] -ne '1') { continue }
                 $p = $mine.skips.PSObject.Properties[$run[$i]]
                 $held[$run[$i]] = @(if ($p) { $p.Value })
             }
-            if ($held.Count) {
-                $measuredFile = Join-Path $env:RUNNER_TEMP 'gate-measured-skips.json'
-                [IO.File]::WriteAllText($measuredFile, ($held | ConvertTo-Json -Compress))
-                Say ('{0} of them can load a test helper that changed, so each is held to the SKIP lines its measured run said.' -f $held.Count)
-            }
+            $measuredFile = Join-Path $env:RUNNER_TEMP 'gate-measured-skips.json'
+            [IO.File]::WriteAllText($measuredFile, ($held | ConvertTo-Json -Compress))
+            if ($NewSkipsOnWindows) { Say 'One that says a SKIP line its measured run did not runs on Windows too, in this build.' }
+            else { Say ('{0} of them can load a test helper that changed, so each is held to the SKIP lines its measured run said.' -f $held.Count) }
         }
         Say ('{0}Share {1} of {2} of {3}: {4} of its {5} harnesses, as the job "Pick the gate harnesses" split them (its log says why each runs).' -f $(if ($Platform -eq 'Linux') { 'Linux ' } else { '' }), $Shard, $Of, $(if ($whole) { 'the whole gate' } else { 'what this change can reach' }), $run.Count, $all.Count)
     } else {
@@ -707,10 +725,14 @@ if ($run.Count) {
     if ($StartLog) { $with.StartLog = $StartLog }
     if ($Unjudged.Trim()) { $with.Unjudged = $Unjudged }
     if ($measuredFile) { $with.MeasuredSkips = $measuredFile }
+    $newFile = ''
+    if ($NewSkipsOnWindows) { $newFile = Join-Path $env:RUNNER_TEMP 'gate-new-skips.txt'; $with.NewSkipsTo = $newFile }
     if ($Report) { $with.Report = $Report }
     if ($Summary) { $with.Summary = $Summary; $with.Title = $title }
     & (Join-Path $Here 'Nightly-Harnesses.ps1') @with
     $code = $LASTEXITCODE
+    # A share that failed is red whatever it names, so only a passed one does.
+    if ($newFile -and $code -eq 0) { Set-StepOutput ('again_' + $Shard) ([IO.File]::ReadAllLines($newFile) -join ' ') }
 } else {
     Say 'No gate harness can be affected by this change, so none runs.'
     if ($Report) {

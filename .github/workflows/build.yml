@@ -686,6 +686,15 @@ jobs:
     if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.linux_shares != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # For the job "again" (#10783): the harnesses each share names, one output
+    # a share, as many as LINUX_SHARES in the job "pick". Shares writing one
+    # output between them would keep only the last one's.
+    outputs:
+      again_1: ${{ steps.gate.outputs.again_1 }}
+      again_2: ${{ steps.gate.outputs.again_2 }}
+      again_3: ${{ steps.gate.outputs.again_3 }}
+      again_4: ${{ steps.gate.outputs.again_4 }}
+      again_5: ${{ steps.gate.outputs.again_5 }}
     strategy:
       fail-fast: false
       matrix:
@@ -772,7 +781,7 @@ jobs:
             $null = New-Item -ItemType Directory -Force -Path $keep
             $traced.StartLog = Join-Path $keep 'starts.jsonl'
           }
-          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report/share.xml') @traced
+          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -NewSkipsOnWindows -Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report/share.xml') @traced
           exit $LASTEXITCODE
 
       - name: Stop the trace
@@ -825,6 +834,55 @@ jobs:
           # nothing after it.
           retention-days: 1
 
+  # A NEW SKIP ON LINUX RUNS ON WINDOWS (#10783). A harness is on Linux only
+  # because its measured run left nothing out there. When it passes on a Linux
+  # share and says a SKIP or NOT RUN line that run did not, the change, or the
+  # runner, may have taken a check away, and no share ran it. Which of the two
+  # it was cannot be read from the line, so the harness runs here, in the same
+  # build, and this is its result. With no such line nothing starts here. On
+  # 28 Dec 2026 eight builds of changed product code said 246 SKIP lines on
+  # Linux, none of them new.
+  again:
+    name: New Linux SKIPs run on Windows
+    needs: [tested, pick, gate-linux]
+    if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.gate-linux.result == 'success' && (needs.gate-linux.outputs.again_1 || needs.gate-linux.outputs.again_2 || needs.gate-linux.outputs.again_3 || needs.gate-linux.outputs.again_4 || needs.gate-linux.outputs.again_5) != '' }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      # As the gate's shares check out, lay the content build, set up their
+      # tools and build the tables; the job "gate" says why of each.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Fetch the content build the pick laid
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-laid
+          path: ${{ runner.temp }}/content-laid
+      - name: Lay the content build the pick laid
+        shell: pwsh
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
+          exit $LASTEXITCODE
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
+      - name: Run them on Windows
+        # Under the job's limit, so a run past it keeps its log (#8485).
+        timeout-minutes: 25
+        shell: pwsh
+        env:
+          AGAIN: ${{ needs.gate-linux.outputs.again_1 }} ${{ needs.gate-linux.outputs.again_2 }} ${{ needs.gate-linux.outputs.again_3 }} ${{ needs.gate-linux.outputs.again_4 }} ${{ needs.gate-linux.outputs.again_5 }}
+        run: |
+          ./scripts/dev/Nightly-Harnesses.ps1 -Only $env:AGAIN -Throttle 6 -BudgetSeconds 1200
+          exit $LASTEXITCODE
 
   # A NEW HARNESS IN THE RIGHT FOLDER (#9702). A harness that reads only one
   # product belongs in that product's tests folder (#6107), and only a trace

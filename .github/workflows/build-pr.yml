@@ -587,6 +587,15 @@ jobs:
     if: ${{ needs.pick.outputs.linux_shares != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # For the job "again" (#10783): the harnesses each share names, one output
+    # a share, as many as LINUX_SHARES in the job "pick". Shares writing one
+    # output between them would keep only the last one's.
+    outputs:
+      again_1: ${{ steps.gate.outputs.again_1 }}
+      again_2: ${{ steps.gate.outputs.again_2 }}
+      again_3: ${{ steps.gate.outputs.again_3 }}
+      again_4: ${{ steps.gate.outputs.again_4 }}
+      again_5: ${{ steps.gate.outputs.again_5 }}
     strategy:
       fail-fast: false
       matrix:
@@ -686,7 +695,7 @@ jobs:
             $null = New-Item -ItemType Directory -Force -Path $keep
             $traced.StartLog = Join-Path $keep 'starts.jsonl'
           }
-          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report/share.xml') @traced
+          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -NewSkipsOnWindows -Platform Linux -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report/share.xml') @traced
           exit $LASTEXITCODE
 
       - name: Stop the trace
@@ -739,6 +748,68 @@ jobs:
           # nothing after it.
           retention-days: 1
 
+  # A NEW SKIP ON LINUX RUNS ON WINDOWS (#10783). A harness is on Linux only
+  # because its measured run left nothing out there. When it passes on a Linux
+  # share and says a SKIP or NOT RUN line that run did not, the change, or the
+  # runner, may have taken a check away, and no share ran it. Which of the two
+  # it was cannot be read from the line, so the harness runs here, in the same
+  # build, and this is its result. With no such line nothing starts here. On
+  # 28 Dec 2026 eight builds of changed product code said 246 SKIP lines on
+  # Linux, none of them new.
+  again:
+    name: New Linux SKIPs run on Windows
+    needs: [pick, gate-linux]
+    if: ${{ (needs.gate-linux.outputs.again_1 || needs.gate-linux.outputs.again_2 || needs.gate-linux.outputs.again_3 || needs.gate-linux.outputs.again_4 || needs.gate-linux.outputs.again_5) != '' }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
+      # As the gate's shares check out, lay the content build, set up their
+      # tools and build the tables; the job "gate" says why of each.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Fetch the content build the pick laid
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-laid
+          path: ${{ runner.temp }}/content-laid
+      - name: Lay the content build the pick laid
+        shell: pwsh
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
+          exit $LASTEXITCODE
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
+      - name: Run them on Windows
+        # Under the job's limit, so a run past it keeps its log (#8485).
+        timeout-minutes: 25
+        shell: pwsh
+        env:
+          AGAIN: ${{ needs.gate-linux.outputs.again_1 }} ${{ needs.gate-linux.outputs.again_2 }} ${{ needs.gate-linux.outputs.again_3 }} ${{ needs.gate-linux.outputs.again_4 }} ${{ needs.gate-linux.outputs.again_5 }}
+        run: |
+          ./scripts/dev/Nightly-Harnesses.ps1 -Only $env:AGAIN -Throttle 6 -BudgetSeconds 1200
+          exit $LASTEXITCODE
 
   # A NEW HARNESS IN THE RIGHT FOLDER (#9702). A harness that reads only one
   # product belongs in that product's tests folder (#6107), and only a trace
@@ -1564,7 +1635,7 @@ jobs:
   # Build-PrWorkflow.js, which says why.
   result:
     name: Build check result
-    needs: [pick, checks, launcher, gate, gate-linux, homes, bot]
+    needs: [pick, checks, launcher, gate, gate-linux, again, homes, bot]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -1616,6 +1687,8 @@ jobs:
           BUILD: ${{ needs.launcher.result }}
           GATE: ${{ needs.gate.result }}
           GATE_LINUX: ${{ needs['gate-linux'].result }}
+          AGAIN: ${{ needs.again.result }}
+          NEW_SKIPS: ${{ needs.gate-linux.outputs.again_1 }} ${{ needs.gate-linux.outputs.again_2 }} ${{ needs.gate-linux.outputs.again_3 }} ${{ needs.gate-linux.outputs.again_4 }} ${{ needs.gate-linux.outputs.again_5 }}
           HOMES: ${{ needs.homes.result }}
           REACHES_LAUNCHER: ${{ needs.pick.outputs.launcher }}
           SHARES: ${{ needs.pick.outputs.shares }}
@@ -1628,6 +1701,7 @@ jobs:
           echo "Launcher builds: $BUILD (the change reaches it: $REACHES_LAUNCHER)"
           echo "Gate harnesses, every share: $GATE (shares: $SHARES)"
           echo "Gate harnesses on Linux, every share: $GATE_LINUX (shares: $LINUX_SHARES)"
+          echo "New Linux SKIPs run on Windows: $AGAIN (harnesses: $NEW_SKIPS)"
           echo "New harnesses are in the right folder: $HOMES (new in tests/: $ADDED)"
           ok=1
           [ "$PICK" = success ] || ok=0
@@ -1640,11 +1714,14 @@ jobs:
           if [ "$GATE_LINUX" != success ]; then
             if [ "$GATE_LINUX" = skipped ] && [ "$PICK" = success ] && [ "$LINUX_SHARES" = "[]" ]; then echo "The gate on Linux was skipped: the change reaches no harness that runs there (#5293)"; else ok=0; fi
           fi
+          if [ "$AGAIN" != success ]; then
+            if [ "$AGAIN" = skipped ] && [ -z "${NEW_SKIPS// /}" ]; then echo "No harness said a new SKIP on Linux, so none ran on Windows for it (#10783)"; else ok=0; fi
+          fi
           if [ "$HOMES" != success ]; then
             if [ "$HOMES" = skipped ] && [ "$PICK" = success ] && [ -z "$ADDED" ]; then echo "No new harness to place: the change adds none to tests/ (#9702)"; else ok=0; fi
           fi
           if [ "$ok" = 1 ]; then exit 0; fi
-          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build, a share of the gate or the new harnesses' folder check did not pass, so this pull request may not merge"
+          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build, a share of the gate, the Windows run of new SKIPs or the new harnesses' folder check did not pass, so this pull request may not merge"
           exit 1
       # The traced tree, which the map is named by and measured from.
       - name: Check out the code

@@ -368,7 +368,8 @@ exit 0
     $null = GitOk -C $sr reset -q --hard $base
     $helper = Join-Path $sr 'tests/Helper.js'
     Set-Content -LiteralPath $helper -Value "console.log('PASS  the driver ran'); console.log('SKIP  no game here');"
-    Set-Content -LiteralPath (Join-Path $sr 'tests/test-a.js') -Value "require('./Helper.js');"
+    # test-a.js also prints what a.txt, standing for product code, says.
+    Set-Content -LiteralPath (Join-Path $sr 'tests/test-a.js') -Value "require('./Helper.js'); console.log(require('fs').readFileSync(require('path').join(__dirname, '..', 'a.txt'), 'utf8'));"
     $null = GitOk -C $sr add -A
     $null = GitOk -C $sr commit -q -m 'a harness that loads a helper'
     $hbase = ((GitOk -C $sr rev-parse HEAD) -join '').Trim()
@@ -390,11 +391,12 @@ exit 0
     $realRunner = 'Nightly-Harnesses.ps1', 'Harness-Files.ps1', 'FailSaid.ps1'
     $idle = Join-Path $scratch 'idle-stat.txt'
     Set-Content -LiteralPath $idle -Value 'cpu  0 0 0 100 0 0 0 0 0 0'
-    # Commits one new Helper.js on that tree, picks, and runs the Linux share.
-    function Invoke-HelperChange([string]$text) {
+    # Commits one new Helper.js, or the file named, on that tree, picks, and
+    # runs the Linux share, with what else it is given.
+    function Invoke-HelperChange([string]$text, [string]$file = $helper, [string[]]$also = @()) {
         $null = GitOk -C $sr reset -q --hard $hbase
-        Set-Content -LiteralPath $helper -Value $text
-        $null = GitOk -C $sr commit -q -am 'change only the helper'
+        Set-Content -LiteralPath $file -Value $text
+        $null = GitOk -C $sr commit -q -am 'change only that file'
         $picked = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '5', '-LinuxShares', '1')
         $ran = $null
         if ($picked.Plan -and [int]($picked.Plan | ConvertFrom-Json).linux.of -eq 1) {
@@ -403,7 +405,7 @@ exit 0
             # a sandbox may not have; a fixed reading says it is idle.
             $nh = Join-Path $dev 'Nightly-Harnesses.ps1'
             [IO.File]::WriteAllText($nh, [IO.File]::ReadAllText($nh).Replace("'/proc/stat'", "'" + $idle + "'"))
-            $ran = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', '1', '-Of', '1', '-Platform', 'Linux') -plan $picked.Plan
+            $ran = Invoke-Gate 'pull_request' 'github-hosted' -extra (@('-Shard', '1', '-Of', '1', '-Platform', 'Linux') + $also) -plan $picked.Plan
         }
         [pscustomobject]@{ Pick = $picked; Share = $ran }
     }
@@ -420,6 +422,49 @@ exit 0
     Yes '  and a plan whose marks do not fit the share stops it' ($r.Code -eq 1 -and $r.Text -match 'marks 1 harnesses of this share, and it has 2' -and $r.Text -notmatch '(?m)^--- test-')
     $h = Invoke-HelperChange "console.log('PASS  the driver ran, another way'); console.log('SKIP  no game here');"
     Yes '  a helper change that adds none passes on Linux, with the SKIP the map measured' ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Text -match '(?m)^--- test-a\.js ' -and $h.Share.Text -match 'every harness passed')
+    # #10783: nor does a verdict cover the product code a harness runs. Under
+    # build.yml's -NewSkipsOnWindows a share compares every harness with its
+    # measured run and names the ones that say a new line, for the job "again"
+    # to run on Windows in the same build.
+    $product = Join-Path $sr 'a.txt'
+    $newSkipArgs = @('-NewSkipsOnWindows')
+    $h = Invoke-HelperChange 'SKIP  this part needs Windows' $product $newSkipArgs
+    Yes ('a SKIP that changed product code adds on Linux sends its harness to Windows (#10783) (' + $(if ($h.Share) { $h.Share.Outputs.Trim() } else { 'no share' }) + ')') ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Outputs -match '(?m)^again_1=test-a\.js\s*$')
+    Yes '  and the share names the line, the one the measured run said not among them' ($h.Share -and $h.Share.Text -match 'test-a\.js::harness said on Linux what its measured run did not: SKIP  this part needs Windows\. ')
+    $h = Invoke-HelperChange 'PASS  this part ran another way' $product $newSkipArgs
+    Yes '  one that says no new line is named for nothing' ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Text -match '(?m)^--- test-a\.js ' -and $h.Share.Outputs -match '(?m)^again_1=\s*$')
+    $h = Invoke-HelperChange "console.log('SKIP  the driver needs Windows'); console.log('SKIP  no game here');" $helper $newSkipArgs
+    Yes '  one a changed helper made skip runs there too, and does not fail its share' ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Outputs -match '(?m)^again_1=test-a\.js\s*$')
+    $h = Invoke-HelperChange "console.log('SKIP  the driver needs Windows'); process.exitCode = 1;" $helper $newSkipArgs
+    Yes '  one that fails on Linux fails its share, whatever it skipped' ($h.Share -and $h.Share.Code -eq 1 -and $h.Share.Outputs -notmatch 'again_1=test')
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', '1', '-Of', '1', '-Platform', 'Linux', '-NewSkipsOnWindows')
+    Yes '  a share with no plan has no lines to compare with, so it stops' ($r.Code -eq 2 -and $r.Text -match '-NewSkipsOnWindows needs' -and $r.Text -notmatch '(?m)^--- test-')
+
+    # The job "again" in build.yml, its gate step's own script run here.
+    $by = [IO.File]::ReadAllText((Join-Path $repo '.github/workflows/build.yml')).Replace("`r`n", "`n")
+    $againJob = [regex]::Match($by, '(?ms)^  again:\n.*?(?=^  \S|\z)').Value
+    $linuxJob = [regex]::Match($by, '(?ms)^  gate-linux:\n.*?(?=^  \S|\z)').Value
+    $most = [int][regex]::Match($by, "(?m)^          LINUX_SHARES: '(\d+)'$").Groups[1].Value
+    $all = @(1..$most)
+    Yes "build.yml's Linux shares hand on what each of the $most names, and are told to" ($most -gt 0 -and $linuxJob -match 'Run-Gate\.ps1 [^\n]*-NewSkipsOnWindows ' -and
+        [regex]::Matches($linuxJob, '(?m)^      again_\d+:').Count -eq $most -and -not @($all | Where-Object { -not $linuxJob.Contains("      again_${_}: `${{ steps.gate.outputs.again_$_ }}`n") }).Count)
+    $any = '(' + (@($all | ForEach-Object { "needs.gate-linux.outputs.again_$_" }) -join ' || ') + ") != ''"
+    Yes '  the job "again" waits for them, on the Windows the shares run on, and starts only when one named a harness' ($againJob -match '(?m)^    needs: \[tested, pick, gate-linux\]$' -and
+        $againJob -match '(?m)^    runs-on: windows-2022$' -and $againJob.Contains("    if: `${{ !cancelled() && needs.tested.outputs.run == '' && needs.gate-linux.result == 'success' && $any }}`n"))
+    $names = '          AGAIN: ' + (@($all | ForEach-Object { "`${{ needs.gate-linux.outputs.again_$_ }}" }) -join ' ') + "`n"
+    Yes '  it is given every name' ($againJob.Contains($names))
+    $againRun = [regex]::Match($againJob, '(?ms)^      - name: Run them on Windows\n.*?^        run: \|\n((?:^          [^\n]*\n|^\n)+)').Groups[1].Value -replace '(?m)^          ', ''
+    $againFile = Join-Path $scratch 'again.ps1'
+    [IO.File]::WriteAllText($againFile, $againRun)
+    foreach ($case in @(@('passes there', "console.log('PASS  the driver ran');", 0), @('fails there', "console.log('FAIL  the driver ran'); process.exitCode = 1;", 1))) {
+        Set-Content -LiteralPath $helper -Value $case[1]
+        $env:AGAIN = '  test-a.js   '
+        $said = @(& pwsh -NoProfile -File $againFile 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        $rc = $LASTEXITCODE
+        $env:AGAIN = $null
+        Yes ("  a harness that $($case[0]) ends the job with $($case[2])") ($againRun -and $rc -eq $case[2] -and $said -match '(?m)^--- test-a\.js ' -and $said -notmatch '(?m)^--- test-b\.js ')
+    }
+
     # A platforms file from before the lines were kept has nothing to hold it to.
     $old = [IO.File]::ReadAllText($hplat) | ConvertFrom-Json
     foreach ($v in $old.harnesses.PSObject.Properties) { $v.Value.PSObject.Properties.Remove('skips') }
@@ -428,6 +473,8 @@ exit 0
     $p = $null; if ($h.Pick.Plan) { $p = $h.Pick.Plan | ConvertFrom-Json }
     $onLin = @(if ($p) { foreach ($x in @($p.linux.shares)) { foreach ($n in @($x)) { [string]$n } } })
     Yes ('  with no measured lines to hold it to, the one that loads the helper runs on Windows and the other stays (' + $h.Pick.Plan + ')') ($p -and ($onLin -join ' ') -eq 'test-b.js')
+    $h = Invoke-HelperChange 'PASS  this part ran' $product $newSkipArgs
+    Yes '  and one whose product code changed runs on Windows for any SKIP it says, since none was measured' ($h.Share -and $h.Share.Code -eq 0 -and $h.Share.Outputs -match '(?m)^again_1=test-a\.js\s*$')
     $null = GitOk -C $sr reset -q --hard $base
     foreach ($f in 'Harness-Files.ps1', 'FailSaid.ps1') { Remove-Item -LiteralPath (Join-Path $dev $f) -ErrorAction SilentlyContinue }
 

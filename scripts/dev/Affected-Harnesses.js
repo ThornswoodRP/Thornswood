@@ -46,9 +46,10 @@
 //   linux:  node scripts/dev/Affected-Harnesses.js linux <platforms.json> <tree.gz> <commit> <out.txt> <map.json> <skips.json>
 //           the harnesses whose Linux verdict is about the file HEAD has
 //           (#10718), one a line to <out.txt>; prints each one it leaves out
-//           because its file changed since. To <skips.json>, for each that
-//           can load a test helper changed since, the SKIP lines its
-//           measured run said (#10734)
+//           because its file changed since. To <skips.json>, {held, said}:
+//           the names of those that can load a test helper changed since
+//           (#10734), and the SKIP lines each harness's measured run said,
+//           for those that said any (#10783)
 //
 // The change is every difference between the tree the map was traced on
 // (its commit) and <head>; on a pull request <head> is GitHub's merge
@@ -1014,6 +1015,13 @@ function heldPlatforms(plat, base, head) {
 
   A helper that quietly checks less and says no SKIP is not seen here. The
   gate map sees it, by its count of passing lines.
+
+  THE PRODUCT CODE IT RUNS (#10783) can take a check away the same way, and
+  every harness runs some. build.yml's shares therefore compare every harness
+  with its measured lines, these among them, and one that says a new line
+  runs on Windows in the same build instead of failing (Run-Gate.ps1
+  -NewSkipsOnWindows). What is above still holds a share of a workflow with
+  no such Windows job, the merge release's.
 */
 function measuredSkips(plat, map, base, head) {
   const helpers = new Set(changesBetween(base, head).map(c => c.path)
@@ -1061,7 +1069,9 @@ function cli() {
     const r = heldPlatforms(p, base, head);
     const m = measuredSkips(r.platforms, loadMap(e, c), base, head);
     fs.writeFileSync(d, Object.entries(r.platforms.harnesses).filter(x => x[1].linux && m.unknown.indexOf(x[0]) < 0).map(x => x[0] + '\n').join(''));
-    fs.writeFileSync(process.argv[8], JSON.stringify(m.skips) + '\n');
+    const said = {};
+    for (const [n, h] of Object.entries(r.platforms.harnesses)) { if (h.linux && Array.isArray(h.skips) && h.skips.length) { said[n] = h.skips; } }
+    fs.writeFileSync(process.argv[8], JSON.stringify({ held: Object.keys(m.skips), said: said }) + '\n');
     for (const n of r.changed) { console.log('  Windows: ' + n + ': ' + r.platforms.harnesses[n].why); }
     for (const n of m.unknown) { console.log('  Windows: ' + n + ': a test helper it can load changed, and its platforms file does not say what it skipped on Linux'); }
     if (m.helpers) { console.log(`${m.helpers} test helper(s) changed: ${Object.keys(m.skips).length} harnesses that can load one are held on Linux to the SKIP lines their measured runs said.`); }

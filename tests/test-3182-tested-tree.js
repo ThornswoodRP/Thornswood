@@ -383,7 +383,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
       /\n    needs: \[tested, pick\]\n    if: \$\{\{ !cancelled\(\) && needs\.tested\.outputs\.run == '' && needs\.pick\.result == 'success' && needs\.pick\.outputs\.linux_shares != '\[\]' \}\}\n/.test(linuxJob) &&
       /\n        shard: \$\{\{ fromJSON\(needs\.pick\.outputs\.linux_shares\) \}\}\n/.test(linuxJob));
   yes('  and running its part of the same plan through Run-Gate.ps1 -Platform Linux, with no token',
-      /\.\/scripts\/dev\/Run-Gate\.ps1 -Shard \$env:SHARD -Of \$env:OF -Platform Linux /.test(linuxStep) &&
+      /\.\/scripts\/dev\/Run-Gate\.ps1 -Shard \$env:SHARD -Of \$env:OF -NewSkipsOnWindows -Platform Linux /.test(linuxStep) &&
       /\n          SHARD: \$\{\{ matrix\.shard \}\}\n          OF: \$\{\{ strategy\.job-total \}\}\n          GATE_PLAN: \$\{\{ needs\.pick\.outputs\.plan \}\}\n/.test(linuxStep) &&
       !/GATE_MAP_TOKEN|github\.token/.test(linuxJob));
 

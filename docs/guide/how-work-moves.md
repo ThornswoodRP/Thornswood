@@ -379,7 +379,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   **Gate harnesses** and the **Gate harnesses on Linux**, and on a pull request **Build
   check result** passes only when all of them did, or, for the gate's
   shares, were skipped because the pick said they had nothing to check
-  (#3683, #5292, #5293). A change that adds a harness to `tests` has one
+  (#3683, #5292, #5293). When a harness says a SKIP on Linux that its measured
+  run did not, there is one check more, **New Linux SKIPs run on Windows**
+  (#10783): it runs that harness on Windows in the same build, and it must
+  pass. A change that adds a harness to `tests` has one
   check more, **New harnesses are in the right folder**, which must pass too
   (#9702): it traces what each new one reads, on the pull request and again
   in the merge queue, and refuses one that reads only one product and
