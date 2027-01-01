@@ -66,6 +66,10 @@ try {
     Refused 'gives the rehearsal a server''s user' { param($r) $r.rehearsal.user = $r.servers[0].user } 'rehearsal'
     Refused 'runs the load test in a server''s database' { param($r) $r.load.database = $r.servers[0].database } 'load'
     Refused 'gives the load test the rehearsal''s user' { param($r) $r.load.user = $r.rehearsal.user } 'load'
+    Refused 'gives a server the release trial database' { param($r) $r.servers[1].database = 'thornswood-trial' } 'trial'
+    Refused 'runs the release trial in another database' { param($r) $r.trial.database = 'thornswood-dev' } 'trial'
+    Refused 'renames the release trial user' { param($r) $r.trial.user = 'Trial' } 'trial'
+    Refused 'gives the backup the release trial user' { param($r) $r.backup.user = 'trial' } 'trial'
 } finally { Remove-Item -LiteralPath $scratch -Recurse -Force -EA SilentlyContinue }
 
 # ---- 2. mongod.cfg --------------------------------------------------------
@@ -79,7 +83,7 @@ if ($rec) {
 
 # ---- 3. the users -----------------------------------------------------------
     $users = @(Get-ThornswoodMongoUsers $rec 'C:\Thornswood-Mongo')
-    Yes 'one user per game server, the backup, the rehearsal and the load test' ($users.Count -eq (@($rec.servers).Count + 3))
+    Yes 'one user per game server, the backup, the rehearsal, the load test and the release trial' ($users.Count -eq (@($rec.servers).Count + 4))
     foreach ($s in @($rec.servers)) {
         $u = @($users | Where-Object { $_.User -eq $s.user })
         $ok = ($u.Count -eq 1 -and $u[0].Db -eq $s.database -and $u[0].Task -eq $s.task -and @($u[0].Roles).Count -eq 1 -and
@@ -92,6 +96,11 @@ if ($rec) {
     Yes 'the load test user reads and writes thornswood-load and nothing else, and no task reads its file' ($l.Count -eq 1 -and @($l[0].Roles).Count -eq 1 -and $l[0].Roles[0].role -eq 'readWrite' -and $l[0].Roles[0].db -eq 'thornswood-load' -and -not $l[0].Task)
     $h = @($users | Where-Object { $_.User -eq $rec.rehearsal.user })
     Yes 'the rehearsal user reads and writes thornswood-rehearsal and nothing else, and no task reads its file' ($h.Count -eq 1 -and @($h[0].Roles).Count -eq 1 -and $h[0].Roles[0].role -eq 'readWrite' -and $h[0].Roles[0].db -eq 'thornswood-rehearsal' -and -not $h[0].Task)
+    $trial = @($users | Where-Object { $_.User -ceq 'trial' })
+    Yes 'only the release trial database is granted to trial, with no task on its connection file' (
+        $trial.Count -eq 1 -and $trial[0].Db -ceq 'thornswood-trial' -and $trial[0].Task -ceq '' -and
+        $trial[0].File -ceq 'C:\Thornswood-Mongo\access\trial.uri' -and @($trial[0].Roles).Count -eq 1 -and
+        $trial[0].Roles[0].role -ceq 'readWrite' -and $trial[0].Roles[0].db -ceq 'thornswood-trial')
     Yes 'every connection file is in the access folder' (@($users | Where-Object { $_.File -notlike 'C:\Thornswood-Mongo\access\*.uri' }).Count -eq 0)
     Yes 'the admin''s file is in the access folder' ((Get-ThornswoodMongoAdminFile $rec 'C:\Thornswood-Mongo') -eq ('C:\Thornswood-Mongo\access\' + $rec.admin.user + '.uri'))
     $uri = New-ThornswoodMongoUri 'live' 'thornswood-live' $rec

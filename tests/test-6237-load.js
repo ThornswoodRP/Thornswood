@@ -9,16 +9,18 @@
 //   2. Load-Box.ps1 gives the copy the load test's own database when the
 //      server's world is in MongoDB, and empties it before the copy starts
 //      and as the copy goes.
+//   3. A stand-in for mongosh checks the release trial's database and user
+//      before any connection is made.
 // With THORNSWOOD_TEST_MONGOSH and THORNSWOOD_TEST_MONGO_URI (a mongod that
 // takes writes to thornswood-load and thornswood-wtestl), without them that
 // prints SKIP:
-//   3. world.js empties the load test's database, and refuses to empty any
-//      other but the rehearsal's.
+//   4. world.js empties the load test's database and refuses a regular world.
 // Any platform. A second.
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const vm = require('node:vm');
 const childProcess = require('child_process');
 const { saveLines, markdown } = require('../scripts/bot/Load-Test.js');
 
@@ -63,7 +65,54 @@ try {
   yes('  empties it before the copy starts, and stops when it cannot', before > 0 && before < copy && box.includes("Stop-Run ($e.Substring(5) + ', so the copy would not start on an empty world')"));
   yes('  and again as the copy goes, whatever the run did', after > fin && after !== before);
 
-  // ---- 3. world.js empty ----------------------------------------------------
+  // ---- 3. the release trial (#10949), without a database ------------------
+  const world = new vm.Script(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'vps', 'world.js'), 'utf8'));
+  const secret = 'a'.repeat(64);
+  const trial = 'mongodb://trial:' + secret + '@127.0.0.1:27017/thornswood-trial?authSource=thornswood-trial&directConnection=true';
+  function runTrial(uri, db = 'thornswood-trial', op = 'empty') {
+    const lines = [];
+    let opened = false, dropped = false;
+    function Mongo() {
+      opened = true;
+      this.getDB = name => ({
+        getCollection: coll => ({
+          countDocuments: () => dropped ? 0 : 3,
+          drop: () => { dropped = name === 'thornswood-trial' && coll === 'changeForms'; }
+        })
+      });
+    }
+    const plan = path.join(tmp, 'trial.json');
+    const file = path.join(tmp, 'trial.uri');
+    fs.writeFileSync(file, uri);
+    fs.writeFileSync(plan, JSON.stringify({ op, uri: file, db, mode: 'replace' }));
+    try {
+      world.runInNewContext({ require, process: { env: { THORNSWOOD_WORLD_PLAN: plan } }, Mongo,
+        print: s => lines.push(s), quit: code => { throw code; } });
+    } catch (e) { if (e !== 1) throw e; }
+    return { opened, dropped, output: lines.join('\n') };
+  }
+  const cleared = runTrial(trial);
+  yes('the release trial empties its own changeForms and confirms the count',
+    cleared.dropped && cleared.output === 'EMPTIED|3');
+  for (const [why, uri, db, op] of [
+    ['a live world', trial, 'thornswood-live'],
+    ['a Dev world', trial, 'thornswood-dev'],
+    ['the load test database with the trial user', trial, 'thornswood-load'],
+    ['another user', trial.replace('trial:', 'backup:')],
+    ['a remote host', trial.replace('127.0.0.1', '192.0.2.1')],
+    ['another port', trial.replace('27017', '27018')],
+    ['another database', trial.replace('/thornswood-trial', '/thornswood-live')],
+    ['another auth source', trial.replace('authSource=thornswood-trial', 'authSource=admin')],
+    ['a second auth source', trial + '&authSource=admin'],
+    ['a database list during restore', trial.replace('trial:', 'dev:'), ['thornswood-trial'], 'apply'],
+    ['another user during restore', trial.replace('trial:', 'dev:'), 'thornswood-trial', 'apply']
+  ]) {
+    const refused = runTrial(uri, db, op);
+    yes('the trial refuses ' + why + ' before connecting, without printing the password',
+      !refused.opened && refused.output.startsWith('WORLD FAILED:') && !refused.output.includes(secret));
+  }
+
+  // ---- 4. world.js empty ----------------------------------------------------
   const shell = process.env.THORNSWOOD_TEST_MONGOSH;
   const uri = process.env.THORNSWOOD_TEST_MONGO_URI;
   if (!shell || !uri || !fs.existsSync(shell)) {
@@ -84,7 +133,7 @@ try {
       let r = empty('thornswood-load');
       yes('world.js empties the load test\'s database', r.status === 0 && /EMPTIED\|2/.test(r.stdout) && mongo('thornswood-load', 'print(db.changeForms.countDocuments({}))') === '0');
       r = empty('thornswood-wtestl');
-      yes('and refuses any other but the rehearsal\'s, with nothing dropped', r.status === 1 && /only the rehearsal's and the load test's worlds/.test(r.stdout) &&
+      yes('and refuses a regular world, with nothing dropped', r.status === 1 && /only the rehearsal, load test and release trial/.test(r.stdout) &&
         mongo('thornswood-wtestl', 'print(db.changeForms.countDocuments({}))') === '1');
     } finally {
       mongo('thornswood-load', 'db.dropDatabase()');
