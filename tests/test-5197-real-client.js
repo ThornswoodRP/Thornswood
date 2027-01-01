@@ -1375,25 +1375,32 @@ foreach ($scan in @(1,23,36)) {
   {
     // #9548 and #9514, two tester reports read in the game. The dance is the
     // wheel's own Dance, clicked by the ids the wheel's page draws, in third
-    // person, and watched past the emote plugin's twenty seconds of graph
-    // lines; the bedroll is Iron-Breaker Mine's, pressed and left with E.
+    // person through several repeats of the clip. The bedroll is Iron-Breaker
+    // Mine's, pressed and left with E.
     let db = [];
     try { db = JSON.parse(read(path.join('tests', 'real-client', 'dance-bedroll.json')) || '{}').steps || []; } catch (e4) { db = []; }
     const wheel = read(path.join('game', 'ui', 'thornswood-emotes.js'));
     const emotes = read(path.join('game', 'plugins', 'thornswood-emotes.js'));
     const dance = db.filter(function (x) { return x.task === 9548; });
     const click = dance.filter(function (x) { return x.do === 'page'; })[0];
-    const waited = dance.slice(dance.indexOf(click) + 1).filter(function (x) { return x.do === 'wait' && x.for === 'time'; })
-      .reduce(function (a, x) { return a + x.ms; }, 0);
-    const watchMs = Number((/const WATCH_MS = (\d+);/.exec(emotes) || [])[1]);
+    const views = dance.filter(function (x) { return x.do === 'key' && x.code === 33; });
+    // Count only time between clicking Dance and switching back to first person.
+    let elapsed = 0;
+    const pictures = [];
+    dance.slice(dance.indexOf(click) + 1, dance.indexOf(views[1])).forEach(function (x) {
+      if (x.do === 'wait' && x.for === 'time') { elapsed += x.ms; }
+      if (x.do === 'shot') { pictures.push([x.name, elapsed]); }
+    });
     yes('dance-bedroll.json opens the wheel with its key and clicks Dance by the ids and the button the wheel\'s page draws',
         dance.some(function (x) { return x.do === 'key' && x.code === Number((/key\('WheelKey', (\d+)\)/.exec(emotes) || [])[1]); }) && !!click &&
         /thornswood-emote-find/.test(click.js) && /#thornswood-emote-rows button\[data-play="Dance"\]/.test(click.js) && /thornswood-wheel/.test(click.js) &&
         wheel.indexOf("id=\"thornswood-emote-find\"") >= 0 && wheel.indexOf("id=\"thornswood-emote-rows\"") >= 0 &&
         wheel.indexOf('data-play="') >= 0 && /thornswood-wheel\.gone\{display:none\}/.test(wheel) && /\{ name: 'Dance', event: '/.test(emotes));
-    yes('  in third person and back, with its weapon put away first, and watches past the emote plugin\'s ' + watchMs + ' ms of graph lines',
-        dance[0] && dance[0].do === 'sheathe' && dance.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
-        watchMs > 0 && waited > watchMs);
+    yes('  puts the weapon away, takes third-person pictures through three repeats of Dance and switches back',
+        dance[0] && dance[0].do === 'sheathe' && views.length === 2 && dance.indexOf(views[0]) < dance.indexOf(click) &&
+        [1, 4, 8, 14, 21].every(function (s) {
+          return pictures.some(function (p) { return p[0] === 'dance-' + s + 's' && p[1] === s * 1000; });
+        }));
     const bed = db.filter(function (x) { return x.task === 9514; });
     const tp = bed.filter(function (x) { return x.do === 'page' && /\/tp iron-breaker mine/.test(x.js || ''); });
     const presses = bed.filter(function (x) { return x.do === 'key' && x.code === 18; });
