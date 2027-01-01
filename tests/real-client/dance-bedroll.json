@@ -1,5 +1,5 @@
 {
-  "about": "Two Dev reports (#9548, #9514). Choose Dance in the emote wheel in third person. Compare the pictures from one to twenty-one seconds with the graph changes tracked for twenty seconds in the thornswood-emotes.js log. At Iron-Breaker Mine in Dawnstar, press E to lie down on the bedroll and again to get up. Check the furniture events in results.jsonl and the third-person pictures for the pose and open eyes.",
+  "about": "Two Dev reports (#9548, #9514). Choose Dance in the emote wheel in third person. Check that the character keeps dancing after the first clip ends, through the picture at 21 seconds. At Iron-Breaker Mine in Dawnstar, press E to lie down on the bedroll and again to get up. Check the furniture events in results.jsonl and the third-person pictures for the pose and open eyes.",
   "steps": [
     {
       "do": "page",
@@ -238,7 +238,7 @@
       "for": "time",
       "ms": 7000,
       "task": 9548,
-      "why": "past the emote plugin's twenty seconds of graph lines (#9548), so its log says which variable changed when the dance stopped"
+      "why": "check that Dance is still playing after several repeats (#9548)"
     },
     {
       "do": "shot",

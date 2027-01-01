@@ -11986,29 +11986,6 @@
   }
   // END ONE-TIME #10723
 
-  // ONE-TIME #10717: Main has not run it yet.
-  /*
-    THE CELLS LOCKED WHILE THEIR DOOR STOOD OPEN, once, at the first start
-    with this, and gone from the next release (#10717). Until 24 December the
-    server kept such a door as open and locked. Every game near it swung the
-    door it had just locked, several times a second, and one whose person
-    could pick the lock would have opened it for everybody. A lock shuts its
-    door now, so each of these is locked again.
-  */
-  function shutCellsOnce() {
-    if (steps.shutCells) { return; }
-    Object.keys(law.cells).forEach(function (cell) {
-      if (law.cells[cell] !== true) { return; }
-      cellDoors(cell).forEach(function (d) {
-        if (!lockedNow(d) || mp.get(idOf(d), 'isOpen') !== true) { return; }
-        if (turnLock(d, true)) { plog('law: cell door', d, 'was locked while it stood open, and is shut now'); }
-      });
-    });
-    steps.shutCells = Date.now();
-    if (!save(true)) { delete steps.shutCells; }
-  }
-  // END ONE-TIME #10717
-
   /*
     The container this press or look is about, and whether it may be
     claimed: { desc, cell, pos, why, house }, why '' when it may, house the
@@ -14009,7 +13986,7 @@
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace, robbedFaction: robbedFaction,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; }, storageHouse: storageHouse,
-    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce, shutCellsOnce: shutCellsOnce,
+    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
     // What people had in a city that fell (#10494), for the world events block.
     // And what the dead for good leave, for the Soul Cairn block.
     deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deathPackStays: deathPackStays, deadSettled: deadSettled, deadOnBook: deadOnBook,

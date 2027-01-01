@@ -58,8 +58,13 @@ console.log('');
 console.log('the front log');
 yes('the page sends each line as select:<line>',
   page.includes("window.skyrimPlatform.sendMessage('thornswood-front', 'select:' + what);"));
-yes('the front writes a select line it has no handler for as "choice page: <line>"',
-  front.includes("if (what.indexOf('select:alive') !== 0) { log('choice page:', what.slice(7)); }"));
+const trace = front.match(/if \((\/\^select:.*?\/)\.test\(what\)\) \{\s*log\('choice page:', what\.slice\(7\)\);/);
+const writes = trace && vm.runInNewContext(trace[1]);
+yes('only the question and answer are logged, without cursor positions or heartbeats',
+  writes && writes.test('select:asked to forget, by the Delete key') &&
+  writes.test('select:the ask to forget was confirmed by Enter, 120 ms after it was asked') &&
+  !writes.test('select:mouse first moved at 12,34') && !writes.test('select:alive') &&
+  !writes.test('select:forget 123') && !page.includes("tell('mouse first moved at "));
 const prefixes = (front.match(/what\.indexOf\('select:[^']*'\) === 0/g) || [])
   .map(function (m) { return m.slice("what.indexOf('select:".length, -"') === 0".length); })
   .filter(function (p) { return p && p !== 'alive'; });

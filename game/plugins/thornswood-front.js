@@ -10521,9 +10521,8 @@
       closeGame('the character choice page');
       return;
     }
-    // The character choice page reports in plain lines: ready, alive, the
-    // first mouse move, the music, the pick. Every one is a pulse for the
-    // silence watch above; the alive beats are not written down, the rest are.
+    // Each choice message keeps the page alive. Keep the confirmation
+    // trail for character deletion (#7099) without tracing cursor movement.
     if (what.indexOf('select:') === 0) {
       menuBeatAt = Date.now();
       // The page mounted after our first tick or reloaded while choosing.
@@ -10531,9 +10530,9 @@
       // Their turn in line, and a minute to press Join now: the taskbar
       // button flashes until the game is in front.
       if (what === 'select:line: our turn' && sp.win32 && typeof sp.win32.flashWindow === 'function') { sp.win32.flashWindow(); }
-      // TEMPORARY #10410: where the cursor is as the choice comes up
-      if (what.indexOf('select:alive') !== 0) { log('choice page:', what.slice(7)); }
-      // END TEMPORARY #10410
+      if (/^select:(asked to forget, by |the ask to forget was )/.test(what)) {
+        log('choice page:', what.slice(7));
+      }
       return;
     }
     // The loading screen (#3130) says when it went up and down by the page's
