@@ -403,20 +403,25 @@ def box_receipts(folder):
     return out
 
 
-def box_builds(tag, rides, receipts, cache, get=None):
-    """A box can run a different branch. Prove it includes the tagged build
-       by ancestry, once per pair, rather than ordering commits by time."""
+def box_builds(tag, rides, receipts, cache, commit=None, get=None):
+    """A plan or document can be applied before the next build. Prove the
+       receipt includes this change, falling back to the whole tag when
+       the merge could not be identified (#9798)."""
     m = TAG_NUMBER.fullmatch(tag)
+    base = commit if isinstance(commit, str) and COMMIT.fullmatch(commit) else tag
     built = {}
     for part in rides:
         if not m or part not in receipts:
             continue
         sha, when = receipts[part]
-        key = (tag, sha)
+        key = (base, sha)
         if key not in cache:
-            url = '%s/repos/%s/compare/%s...%s?per_page=1' % (GITHUB_API, KNOWN_REPO, tag, sha)
+            url = '%s/repos/%s/compare/%s...%s?per_page=1' % (GITHUB_API, KNOWN_REPO, base, sha)
             result = (get or _github_get)(url)
-            cache[key] = result.get('status') in ('identical', 'ahead')
+            status = result.get('status')
+            if status not in ('identical', 'ahead', 'behind', 'diverged'):
+                continue  # An incomplete reply must be tried again next pass.
+            cache[key] = status in ('identical', 'ahead')
         if cache[key]:
             built[part] = (int(m.group(1)), when)
     return built
@@ -785,7 +790,7 @@ def release_about(tag, get=None):
     """What a build Release carries, read from GitHub: {'areas': the areas
        its build changes touched, 'live': [(number, change, areas, rides)] of
        its Main Server changes that have a note}: change is the pull request's
-       {'body', 'files'}, as join_day asks for it, and rides the Deployments
+       body, files and confirmed merge revision. The rides are the Deployments
        its files go out in (deployments_of). The pull requests are the merges
        since the published build Release before it, as
        Collect-ReleaseNotes.ps1 reads them. A hotfix is no build before
@@ -831,7 +836,13 @@ def release_about(tag, get=None):
                 break
         if is_main_server_change(files):
             rides = deployments_of(files, mods | retired_bot_modules(changes))
-            live.append((number, {'body': pr.get('body') or '', 'files': files}, areas_of(files), rides))
+            change = {'body': pr.get('body') or '', 'files': files}
+            # A commit subject can mention another PR. Shorten the ancestry
+            # check only for the merge GitHub actually associates with it.
+            sha = c.get('sha')
+            if pr.get('merged') is True and sha == pr.get('merge_commit_sha') and COMMIT.fullmatch(str(sha)):
+                change['commit'] = sha
+            live.append((number, change, areas_of(files), rides))
         else:
             areas.update(areas_of(files))
     notes = pr_release_notes([change['body'] for _n, change, _a, _r in live])
@@ -1058,7 +1069,7 @@ async def news_once(state, docs, send, save, now=None, about=None, ranges=None, 
                 continue
             present = built
             if box and any(r == 'plan' or r.startswith('document:') for r in rides):
-                extra = await box(tag, rides)
+                extra = await box(tag, rides, change.get('commit'))
                 present = {**built, **extra}
             since = live_since(tag, rides, present) if rides else (at or now)
             if since is None:
@@ -1352,9 +1363,9 @@ async def watch_release_news():
     edits_at = 0
     comparisons = {}
 
-    async def box(tag, rides):
+    async def box(tag, rides, commit):
         try:
-            result = await loop.run_in_executor(None, box_builds, tag, rides, receipts, comparisons)
+            result = await loop.run_in_executor(None, box_builds, tag, rides, receipts, comparisons, commit)
             said_once.discard('box')
             return result
         except Exception as e:

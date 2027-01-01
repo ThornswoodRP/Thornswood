@@ -4839,12 +4839,17 @@ def read_record(path):
     return rec
 
 
-def write_record(path, state):
+def write_record(path, state, *, live=False):
     """The record, written whole or not at all."""
     import datetime
     rec = dict(state)
     rec['commit'] = COMMIT
-    rec['applied'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+    now = datetime.datetime.now(datetime.timezone.utc)
+    rec['applied'] = now.strftime('%Y-%m-%d %H:%M UTC')
+    # -Record can take a snapshot without applying anything. Only a real
+    # application stores the proof needed to retry a lost news receipt.
+    if live and not GUILD and re.fullmatch('[0-9a-f]{40}', COMMIT):
+        rec['deployedUtc'] = now.strftime('%Y-%m-%dT%H:%M:%SZ')
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)
@@ -4852,6 +4857,31 @@ def write_record(path, state):
     with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(rec, f, indent=1, sort_keys=True)
     os.replace(tmp, path)
+    return rec
+
+
+def plan_receipt(record, *, retry=False):
+    """Publish proof from the committed record, never from a later checkout."""
+    when = record.get('deployedUtc')
+    commit = record.get('commit')
+    if (not isinstance(when, str) or not re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', when)
+            or not isinstance(commit, str) or not re.fullmatch('[0-9a-f]{40}', commit)):
+        return
+    path = os.path.join(os.path.dirname(RECORD), 'applied-plan.json')
+    if retry:
+        try:
+            with open(path, encoding='utf-8') as f:
+                previous = json.load(f)
+        except FileNotFoundError:
+            previous = None
+        if previous and previous.get('deployedUtc', '') >= when:
+            return
+        # Another application may have succeeded since we read this plan.
+        if read_record(RECORD) != record:
+            return
+    with open(path + '.new', 'w', encoding='utf-8') as out:
+        json.dump({'commit': commit, 'deployedUtc': when}, out)
+    os.replace(path + '.new', path)
 
 
 def renamed_from(catname, spec, oldp, newp):
@@ -5381,7 +5411,13 @@ async def apply_changes(guild):
             for key in posts:
                 ch = found.get(key) or plan_channel(guild, key)
                 if ch is None:
-                    say('left', 'the post %s has no channel on the server to go in' % key)
+                    # Keep a hand deletion. A changed post still needs a
+                    # destination before this plan can be called live.
+                    reason = 'the post %s has no channel on the server to go in' % key
+                    if CHECK:
+                        say('left', reason)
+                    else:
+                        failed.append(reason)
                 elif CHECK:
                     say('would write', '#%s and its changelog' % ch.name)
                 else:
@@ -5412,17 +5448,10 @@ async def apply_changes(guild):
     elif CHECK:
         print('\n  -Check: nothing was changed, and the record was not moved on.')
     elif changes:
-        write_record(RECORD, new)
-        # Only a successful application of changed posts on the default
-        # server counts. A dry run or recording the plan is not a deploy.
-        if not GUILD and re.fullmatch('[0-9a-f]{40}', COMMIT):
-            import datetime
-            receipt = os.path.join(os.path.dirname(RECORD), 'applied-plan.json')
-            with open(receipt + '.new', 'w', encoding='utf-8') as out:
-                json.dump({'commit': COMMIT, 'deployedUtc': datetime.datetime.now(
-                    datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}, out)
-            os.replace(receipt + '.new', receipt)
+        plan_receipt(write_record(RECORD, new, live=True))
         print('\n  The record now holds this plan.')
+    elif not GUILD:
+        plan_receipt(old, retry=True)
     print('')
 
 

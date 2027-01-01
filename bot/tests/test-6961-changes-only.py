@@ -63,6 +63,7 @@ import shutil
 import subprocess
 import tempfile
 import types
+from unittest.mock import patch
 
 PASS = []
 FAIL = []
@@ -323,7 +324,7 @@ TMP = tempfile.mkdtemp(prefix='ts-6961-')
 RECORD = os.path.join(TMP, 'discord-applied.json')
 
 
-def run(g, old, check=False):
+def run(g, old, check=False, keep_record=False):
     B.CHECK = check
     B.PRUNE = False
     B.WHOLE = False
@@ -334,13 +335,14 @@ def run(g, old, check=False):
     B.GUILD = ''
     B.OLD = old
     B.RECORD = RECORD
+    B.completed = False
     B.client = types.SimpleNamespace(guilds=[g], get_guild=lambda _i: g, close=_close,
                                      user=types.SimpleNamespace(id=g.me.id))
     del B.made[:]
     del B.kept[:]
     del B.failed[:]
     g.calls = []
-    if os.path.exists(RECORD):
+    if not keep_record and os.path.exists(RECORD):
         os.remove(RECORD)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -575,6 +577,72 @@ try:
     yes('a post whose words changed is the only one said', out.count('would write') == 1
         and 'would write  #lore' in out.replace('would write #lore', 'would write  #lore'))
 
+    # A person removed a channel. A new post cannot reach it, but its
+    # absence is no reason to recreate the channel or block unrelated work.
+    B.COMMIT = 'd' * 40
+    previous = read_json(receipt)
+    g.channels.remove(named(g, 'lore', 'Roleplay Guide'))
+    out = run(g, old)
+    yes('a missing destination leaves the changed post pending and the channel removed',
+        any('LORE' in error for error in B.failed) and not g.calls
+        and not os.path.exists(RECORD) and read_json(receipt) == previous)
+    old = copy.deepcopy(state)
+    del old['places']['Roleplay Guide/factions']['overwrites']['Lead Dev']
+    factions = named(g, 'factions', 'Roleplay Guide')
+    del factions.ow[next(r for r in g.roles if r.name == 'Lead Dev')]
+    out = run(g, old)
+    yes('an unchanged missing channel does not hold up a different edit',
+        not B.failed and [call[:2] for call in g.calls] == [('edit', 'factions')]
+        and B.plan_channel(g, 'LORE') is None and read_json(receipt)['commit'] == B.COMMIT)
+
+    # #9798. Stop between the two atomic replacements. A retry from
+    # another checkout must never credit that checkout for an earlier edit.
+    def refuse_replace(target):
+        replace = os.replace
+
+        def attempt(src, dst):
+            if dst == target:
+                raise OSError('fixture refused the replacement')
+            return replace(src, dst)
+        return patch.object(os, 'replace', attempt)
+
+    g, state = live_server()
+    old = copy.deepcopy(state)
+    del old['places']['Roleplay Guide/lore']['overwrites']['Lead Dev']
+    lore = named(g, 'lore', 'Roleplay Guide')
+    del lore.ow[next(r for r in g.roles if r.name == 'Lead Dev')]
+    B.write_record(RECORD, old)
+    old = read_json(RECORD)
+    previous = {'commit': B.COMMIT, 'deployedUtc': '2025-10-12T12:34:56Z'}
+    with open(receipt, 'w', encoding='utf-8') as f:
+        json.dump(previous, f)
+    B.COMMIT = 'e' * 40
+    with refuse_replace(RECORD):
+        run(g, old, keep_record=True)
+    yes('a failed record replacement advances neither the baseline nor the live receipt',
+        not B.completed and read_json(RECORD) == old and read_json(receipt) == previous)
+    with refuse_replace(receipt):
+        run(g, old, keep_record=True)
+    applied = read_json(RECORD)
+    yes('an interrupted receipt write retains the completed edit and its application time',
+        not B.completed and applied.get('commit') == B.COMMIT and applied.get('deployedUtc')
+        and applied['places'] == state['places'] and read_json(receipt) == previous)
+    B.COMMIT = 'f' * 40
+    run(g, applied, check=True, keep_record=True)
+    yes('checking the plan cannot repair or advance an interrupted receipt',
+        not g.calls and read_json(receipt) == previous)
+    run(g, applied, keep_record=True)
+    yes('a real retry restores the original revision and time without repeating any edit',
+        B.completed and not B.failed and not g.calls and read_json(RECORD) == applied
+        and read_json(receipt) == {'commit': 'e' * 40, 'deployedUtc': applied.get('deployedUtc')})
+    newer = {'commit': B.COMMIT, 'deployedUtc': '2099-10-12T12:34:56Z'}
+    with open(receipt, 'w', encoding='utf-8') as f:
+        json.dump(newer, f)
+    run(g, applied, keep_record=True)
+    yes('a stale retry leaves a newer successful application alone',
+        not g.calls and read_json(receipt) == newer)
+    B.COMMIT = ''
+
     # ---- 8 ----------------------------------------------------------------
     g, state = live_server()
     old = copy.deepcopy(state)
@@ -602,12 +670,16 @@ try:
                        capture_output=True, text=True, encoding='utf-8')
     yes('  and without a record path too', p.returncode != 0 and 'No record' in p.stderr)
     p = subprocess.run([sys.executable, SCRIPT], env=dict(env, DISCORD_RECORD_NOW='1',
-                                                          DISCORD_COMMIT='abc123'),
+                                                          DISCORD_COMMIT='c' * 40),
                        capture_output=True, text=True, encoding='utf-8')
     rec = read_json(RECORD) if os.path.exists(RECORD) else {}
     yes('-Record writes this plan as the record',
         p.returncode == 0 and all(rec.get(k) == s1[k] for k in B.STATE_PARTS)
-        and rec.get('commit') == 'abc123')
+        and rec.get('commit') == 'c' * 40 and 'deployedUtc' not in rec)
+    os.remove(receipt)
+    run(live_server()[0], rec, keep_record=True)
+    yes('a later unchanged run cannot turn a record-only snapshot into a live receipt',
+        B.completed and not B.failed and not os.path.exists(receipt))
     p = subprocess.run([sys.executable, SCRIPT], env=dict(env, DISCORD_RECORD_NOW='1'),
                        capture_output=True, text=True, encoding='utf-8')
     yes('  and never over a record already there',
