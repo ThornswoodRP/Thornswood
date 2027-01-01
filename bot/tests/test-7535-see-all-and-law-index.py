@@ -34,6 +34,8 @@ This proves:
      otherwise untouched, and the index is pinned; -Check says both steps;
      the audit differs before and not after; an index pinned already changes
      nothing; a refused pin or unpin is a failure that says what is pinned
+  I7 the live thread list wins over a stale cache. Ambiguous indexes and
+     unreadable lists stop the write. A pin change needs a fresh reading.
 
 bot.py and Apply-Discord.py are imported for real. Every guild, member,
 forum, post and message is a stand-in with invented names. Never connects
@@ -272,6 +274,7 @@ class Post(object):
         self.flags = types.SimpleNamespace(pinned=False)
         self.msgs = []
         self.forum = forum
+        self.parent_id = forum.id
 
     def history(self, limit=None, oldest_first=False):
         msgs = list(self.msgs)
@@ -319,8 +322,12 @@ class Said2(object):
 
 class Forum(object):
     def __init__(self, laws):
+        self.id = 100
         self.name = 'lawspeakers-saga'
-        self.guild = types.SimpleNamespace(me=types.SimpleNamespace(id=ME))
+        self.category = types.SimpleNamespace(name='In Character')
+        self.type = discord.ChannelType.forum
+        self.guild = types.SimpleNamespace(me=types.SimpleNamespace(id=ME),
+                                           active_threads=self.active_threads, channels=[self])
         self.available_tags = [Tag(t) for t in TAGS]
         self.threads = []
         self.archived = []
@@ -328,7 +335,11 @@ class Forum(object):
         self.refuse = None   # (post id, pinned): the edit Discord turns down
         for i, (name, tags, gone) in enumerate(laws):
             p = Post(500 + i, name, 77, tags, self)
+            p.archived = gone
             (self.archived if gone else self.threads).append(p)
+
+    async def active_threads(self):
+        return list(self.threads)
 
     def archived_threads(self, limit=None):
         posts = list(self.archived)
@@ -458,7 +469,9 @@ yes('I6 with the index already pinned a run changes nothing',
     forum.calls == [] and 'same' in out and B.failed == [] and made.flags.pinned)
 B.CHECK = True
 _, out = quiet(B.write_index(forum, TITLE, write=True))
-yes('I6 and -Check then names no pin', 'pin' not in out and 'same' in out)
+yes('I6 -Check confirms the existing pin without proposing a change',
+    'already pinned' in out and 'would pin' not in out and 'would unpin' not in out
+    and 'same' in out and forum.calls == [])
 B.CHECK = False
 
 # The live server on 24 Dec: the index is there, unpinned, beside the other.
@@ -493,6 +506,102 @@ _, out = quiet(B.write_index(forum, TITLE, write=True))
 yes('I6 an unpin refused is a failure, and the other post keeps its pin',
     len(B.failed) == 1 and 'could not be taken off "The Hierarchy of a Hold"' in B.failed[0]
     and law.flags.pinned and not index_of(forum).flags.pinned and 'unpinned' not in out)
+B.failed[:] = []
+
+# The cache misses the index, holds a deleted law and still shows a pin
+# which was moved. Discord lists an active post twice across the two reads.
+forum, stale = hand_pinned()
+index = Post(900, TITLE, ME, forum=forum)
+index.flags.pinned = True
+law = Post(501, 'Old laws', 77, ['Kingdom law'], forum)
+other = Post(902, TITLE, ME, forum=forum)
+other.parent_id = 202
+other.flags.pinned = True
+
+
+async def current_posts():
+    return [index, law, other]
+
+
+forum.guild.active_threads = current_posts
+forum.guild.channels.append(types.SimpleNamespace(id=202, name=forum.name,
+                                                 category=types.SimpleNamespace(name='Other')))
+forum.calls[:] = []
+yes('I7 the audit finds the live pin in this forum even with a stale cache', drift(forum) == [])
+quiet(B.write_index(forum, TITLE, write=True))
+yes('I7 only the real index changes, each law once and no other forum',
+    forum.calls == ['send'] and len(index.msgs) == 1 and stale.flags.pinned and other.flags.pinned
+    and index.msgs[0].content.count('<#501>') == 1 and '<#500>' not in index.msgs[0].content
+    and '<#902>' not in index.msgs[0].content and B.failed == [])
+
+forum, law = hand_pinned()
+index = Post(900, TITLE, ME, forum=forum)
+forum.threads.append(index)
+duplicate = Post(901, TITLE, ME, forum=forum)
+duplicate.archived = True
+forum.archived.append(duplicate)
+yes('I7 the audit names multiple indexes owned by the bot', '2 index posts' in ' '.join(drift(forum)))
+quiet(B.write_index(forum, TITLE, write=True))
+yes('I7 two bot indexes leave every post and pin alone',
+    forum.calls == [] and law.flags.pinned and len(B.failed) == 1 and '2 index posts' in B.failed[0])
+forum.archived.remove(duplicate)
+index.archived, index.flags.pinned, law.flags.pinned = True, True, False
+forum.threads.remove(index)
+forum.archived.append(index)
+yes('I7 an archived index is not a clean audit even if its flag says pinned',
+    'archived' in ' '.join(drift(forum)))
+
+forum, law = hand_pinned()
+second = Post(902, 'A second law', 77, forum=forum)
+second.flags.pinned = True
+forum.threads.append(second)
+quiet(B.write_index(forum, TITLE, write=True))
+yes('I7 conflicting pin flags leave both posts alone',
+    forum.calls == [] and law.flags.pinned and second.flags.pinned and len(B.failed) == 1
+    and '2 pinned posts' in B.failed[0] and '2 pinned posts' in ' '.join(drift(forum)))
+
+forum, law = hand_pinned()
+forum.guild.channels.append(types.SimpleNamespace(id=203, name=forum.name, category=forum.category))
+quiet(B.write_index(forum, TITLE, write=True))
+yes('I7 same-named channels in one category stop the write and the audit reports them',
+    forum.calls == [] and law.flags.pinned and len(B.failed) == 1
+    and 'same name' in B.failed[0] and 'same name' in ' '.join(drift(forum)))
+
+forum, law = hand_pinned()
+forum.type = discord.ChannelType.text
+quiet(B.write_index(forum, TITLE, write=True))
+yes('I7 a text channel with the right name cannot hold the laws index',
+    forum.calls == [] and len(B.failed) == 1 and 'not a forum' in ' '.join(drift(forum)))
+
+
+async def unavailable():
+    raise no_pin(403, 'Missing Permissions', 50013)
+
+
+forum, law = hand_pinned()
+forum.guild.active_threads = unavailable
+yes('I7 the audit reports a failed active list', '403' in ' '.join(drift(forum)))
+quiet(B.write_index(forum, TITLE, write=True))
+yes('I7 a failed active list never makes a second index or moves a pin',
+    forum.calls == [] and law.flags.pinned and len(B.failed) == 1 and '403' in B.failed[0])
+
+forum, law = hand_pinned()
+index = Post(900, TITLE, ME, forum=forum)
+forum.threads.append(index)
+
+
+async def unconfirmed(pinned=None):
+    # Even the edit's local object looks right. The next read disagrees.
+    index.flags.pinned = pinned
+    forum.threads[-1] = Post(index.id, TITLE, ME, forum=forum)
+    forum.calls.append('requested pin')
+
+
+index.edit = unconfirmed
+_, out = quiet(B.write_index(forum, TITLE, write=True))
+yes('I7 a successful edit without the pin on Discord cannot count as applied',
+    'requested pin' in forum.calls and len(B.failed) == 1
+    and 'pin' in B.failed[0] and 'wrote' not in out)
 B.failed[:] = []
 
 print('')

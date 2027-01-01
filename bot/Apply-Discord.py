@@ -2985,34 +2985,55 @@ def law_index_text(title, tags, threads, skip=None):
     return out
 
 
-async def _forum_threads(forum):
-    """Every post of a forum, open and archived, each once."""
-    seen = dict((t.id, t) for t in (getattr(forum, 'threads', None) or []))
-    async for t in forum.archived_threads(limit=None):
-        seen.setdefault(t.id, t)
-    return list(seen.values())
-
-
 def _pinned(thread):
     """Whether a forum post is pinned to the top of its forum."""
     return bool(getattr(getattr(thread, 'flags', None), 'pinned', False))
+
+
+class _IndexConflict(Exception):
+    """Discord did not identify a single safe pin change."""
+
+
+async def _index_state(forum, title, me_id):
+    """Read the forum from Discord. The gateway cache can miss the bot's
+       own post or keep an old pin. A post can appear on both lists."""
+    if forum.type != discord.ChannelType.forum:
+        raise _IndexConflict('this channel is not a forum')
+    category = getattr(forum.category, 'name', None)
+    if any(ch.id != forum.id and ch.name == forum.name
+           and getattr(ch.category, 'name', None) == category for ch in forum.guild.channels):
+        raise _IndexConflict('another channel has the same name in this category')
+    threads = {t.id: t async for t in forum.archived_threads(limit=None) if t.parent_id == forum.id}
+    for t in await open_threads(forum.guild, forum_id=forum.id):
+        threads[t.id] = t
+    mine = [t for t in threads.values() if t.owner_id == me_id and t.name == title]
+    if len(mine) > 1:
+        raise _IndexConflict('the bot has %d index posts called "%s"' % (len(mine), title))
+    pins = [t for t in threads.values() if _pinned(t)]
+    if len(pins) > 1:
+        raise _IndexConflict('Discord listed %d pinned posts in this forum' % len(pins))
+    return threads.values(), (mine[0] if mine else None), (pins[0] if pins else None)
 
 
 async def index_drift(forum, title, me_id):
     """For the audit: what is wrong with a forum's index post and its pin
        (#7535). Reads only."""
     try:
-        threads = await _forum_threads(forum)
-    except discord.HTTPException as e:
+        _, mine, pinned = await _index_state(forum, title, me_id)
+    except _IndexConflict as e:
+        return [str(e)]
+    except (discord.HTTPException, discord.InvalidData, OSError) as e:
         return ['its posts could not be listed (%s)' % refused(e)]
-    mine = next((t for t in threads if t.owner_id == me_id and t.name == title), None)
     out = []
     if mine is None:
         out.append('it has no index post "%s"; a build makes it' % title)
-    elif not _pinned(mine):
-        out.append('its index post is not pinned; a build pins it')
-    out += ['"%s" is pinned; the plan pins the index post' % t.name
-            for t in threads if t is not mine and _pinned(t)]
+    else:
+        if getattr(mine, 'archived', False):
+            out.append('its index post is archived')
+        if pinned is not mine:
+            out.append('its index post is not pinned; a build pins it')
+    if pinned is not None and pinned is not mine:
+        out.append('"%s" is pinned; the plan pins the index post' % pinned.name)
     return out
 
 
@@ -3046,11 +3067,7 @@ async def write_index(forum, title, write=None):
     doing = 'its posts could not be listed'
     after = 'the index is as it was until the next run that writes it'
     try:
-        threads = await _forum_threads(forum)
-        mine = next((t for t in threads if t.owner_id == me and t.name == title), None)
-        # The posts whose pin has to come off for the index to have it.
-        holders = ([] if mine is not None and _pinned(mine)
-                   else [t for t in threads if t is not mine and _pinned(t)])
+        threads, mine, pinned = await _index_state(forum, title, me)
         tags = [t.name for t in (getattr(forum, 'available_tags', None) or [])]
         chunks = law_index_text(
             title, tags,
@@ -3067,23 +3084,27 @@ async def write_index(forum, title, write=None):
                            or getattr(mine, 'archived', False)
                            or not _pinned(mine))
             say('would write' if differs else 'same', '#%s: its index post' % forum.name)
-            for t in holders:
-                say('would unpin', '#%s: "%s", which is kept' % (forum.name, t.name))
+            if pinned is not None and pinned is not mine:
+                say('would unpin', '#%s: "%s", which is kept' % (forum.name, pinned.name))
             if mine is None or not _pinned(mine):
                 say('would pin', '#%s: its index post' % forum.name)
+            else:
+                say('already pinned', '#%s: its index post' % forum.name)
             return
+        changed = False
         if mine is None:
             doing = 'the index post could not be made'
             made = await forum.create_thread(name=title, content=chunks[0],
                                              reason='Thornswood setup')
             mine, words = made.thread, [made.message]
+            changed = True
         else:
             doing = 'the index post could not be read'
             if getattr(mine, 'archived', False):
                 await mine.edit(archived=False)
+                changed = True
             words = [m async for m in mine.history(limit=None, oldest_first=True)
                      if m.author.id == me]
-        changed = False
         for i, c in enumerate(chunks):
             if i < len(words):
                 if (words[i].content or '') != c:
@@ -3103,19 +3124,28 @@ async def write_index(forum, title, write=None):
             changed = True
         if not _pinned(mine):
             after = 'the index is written but not pinned'
-            for t in holders:
-                doing = 'the pin could not be taken off "%s"' % t.name
-                await t.edit(pinned=False)
+            if pinned is not None:
+                doing = 'the pin could not be taken off "%s"' % pinned.name
+                await pinned.edit(pinned=False)
                 # Said at once, so the output has it whatever comes next.
-                say('unpinned', '#%s: "%s", which is kept' % (forum.name, t.name))
-            if holders:
-                after = ('the pin is already off %s, so nothing is pinned there until '
-                         'a run pins the index' % ', '.join('"%s"' % t.name for t in holders))
+                say('unpinned', '#%s: "%s", which is kept' % (forum.name, pinned.name))
+                after = ('the pin is already off "%s", so nothing is pinned there until '
+                         'a run pins the index' % pinned.name)
             doing = 'the index post could not be pinned'
             await mine.edit(pinned=True)
-            say('pinned', '#%s: its index post' % forum.name)
             changed = True
-    except discord.HTTPException as e:
+        if changed:
+            doing = 'the index pin could not be checked'
+            after = 'the pin has not been confirmed'
+            _, current, holder = await _index_state(forum, title, me)
+            if (current is None or current.id != mine.id or current is not holder
+                    or getattr(current, 'archived', False)):
+                raise _IndexConflict('Discord did not confirm the pin on the active index post')
+            say('pinned', '#%s: its index post' % forum.name)
+    except _IndexConflict as e:
+        failed.append('#%s: %s' % (forum.name, e))
+        return
+    except (discord.HTTPException, discord.InvalidData, OSError) as e:
         failed.append('#%s: %s (%s); %s' % (forum.name, doing, refused(e), after))
         return
     say('wrote' if changed else 'same', '#%s: its index post' % forum.name)
@@ -4447,7 +4477,10 @@ async def audit(guild):
     # A forum's index post, and the forum's one pin on it (#7535).
     print('\n  Index posts', flush=True)
     for ch, title in indexes:
-        for d in await index_drift(ch, title, getattr(me, 'id', None)):
+        differences = await index_drift(ch, title, getattr(me, 'id', None))
+        if not differences:
+            line('#%s, its index post is pinned' % ch.name)
+        for d in differences:
             off('#%s, %s' % (ch.name, d))
 
     # The sidebar's order (#3317, keep_order).
@@ -4610,15 +4643,19 @@ async def set_positions(guild, positions):
         reason='Thornswood setup, the order in the plan')
 
 
-async def open_threads(guild):
-    """{channel id: threads still open off it}, or None when Discord would
-       not list them. A channel -Prune deletes takes its threads with it, and
-       a ticket is a private thread, so one with any open is left (#3317)."""
+async def open_threads(guild, *, forum_id=None):
+    """The law index needs the posts of one forum and reports a read
+       failure itself (#7535). For channel removal, count the open threads
+       by parent and return None on failure so no tickets are lost (#3317)."""
     try:
         threads = await guild.active_threads()
     except discord.HTTPException as e:
+        if forum_id is not None:
+            raise
         say('note', 'the open threads could not be listed (%s)' % refused(e))
         return None
+    if forum_id is not None:
+        return [t for t in threads if t.parent_id == forum_id]
     out = {}
     for t in threads:
         out[t.parent_id] = out.get(t.parent_id, 0) + 1
@@ -5347,7 +5384,7 @@ async def apply_changes(guild):
              old.get('applied') or 'at a time it does not say'))
     changes = plan_changes(old, new)
     if not changes:
-        print('  The plan has not changed since then, so Discord is asked nothing.\n')
+        print('  The plan has not changed since then. The forum index is still checked.\n')
     else:
         print('  What the plan changed since then:')
         for c in changes:
