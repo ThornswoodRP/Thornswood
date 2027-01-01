@@ -91,6 +91,10 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.asks) }}
+    # download-artifact extracts a single match without an outer directory.
+    # Keep the worker's name inside each archive, even for one XML (#11234).
+    env:
+      REPORT_NAME: main-measured-${{ matrix.on }}-${{ matrix.commit }}
     steps:
       # Main first, with every commit and tree, as a share of the gate checks
       # out (build.yml); then the commit asked for, which this proves is one
@@ -134,12 +138,12 @@ jobs:
         env:
           MEASURE: ${{ matrix.groups }}
         run: |
-          & (Join-Path $env:RUNNER_TEMP 'Measure-Main.ps1') -Groups $env:MEASURE -Out (Join-Path $env:RUNNER_TEMP 'main-measured')
+          & (Join-Path $env:RUNNER_TEMP 'Measure-Main.ps1') -Groups $env:MEASURE -Out (Join-Path $env:RUNNER_TEMP 'main-measured' $env:REPORT_NAME)
           exit $LASTEXITCODE
       - name: Hand on what was measured
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: main-measured-${{ matrix.on }}-${{ matrix.commit }}
+          name: ${{ env.REPORT_NAME }}
           path: ${{ runner.temp }}/main-measured
           if-no-files-found: error
           retention-days: 1
@@ -172,6 +176,7 @@ jobs:
         with:
           pattern: main-measured-*
           path: ${{ runner.temp }}/measured
+          merge-multiple: true
       - name: Say whose each failure is
         env:
           GH_TOKEN: ${{ github.token }}
