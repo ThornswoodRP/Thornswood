@@ -245,6 +245,7 @@ try {
     Yes '  and a Release with none has none' ($null -eq (Get-VelopackFullOf -Release ([pscustomobject]@{ tag_name = 'x'; assets = @() }) -Channel dev))
     $wf = Get-MergeReleaseText
     Yes 'both the change comparison and the signed release include the packaged list' ([regex]::Matches($wf, '(?m)\$bot \+= Get-MergeReleaseTrialPlugins -Root \$env:RUNNER_TEMP').Count -eq 2)
+    Yes 'both carry the release rule for which creations the launcher can place' ([regex]::Matches($wf, '(?m)\$bot \+= ''scripts/mods/Check-CreationForms\.js''').Count -eq 2)
     Yes 'merge-release.yml takes the delta''s base from dev''s newest Release by its time, only when numbered below this one, and never by vpk download' (
         $wf -notmatch 'vpk download github' -and $wf -match 'Get-VelopackFullOf -Release \$on -Channel dev' -and $wf.Contains('$on = Get-MergeReleaseDevPackage -Releases $rels') -and
         $wf -match '\[version\]\$was\.Version -lt \[version\]\$env:VERSION' -and

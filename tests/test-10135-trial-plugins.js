@@ -3,7 +3,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { trialPlugins, MASTERS, FREE_CREATION } = require('../scripts/bot/Bot-Pass.js');
+const { trialPlugins, MASTERS } = require('../scripts/bot/Bot-Pass.js');
+const { FREE_CREATION } = require('../scripts/mods/Check-CreationForms.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trial-order-'));
 let passed = 0, failed = 0;
 function yes(what, ok) {
@@ -28,6 +29,7 @@ try {
   const plugins = path.join(profile, 'plugins.txt');
   fs.mkdirSync(api, { recursive: true });
   fs.mkdirSync(profile);
+  fs.copyFileSync(require.resolve('../scripts/mods/Check-CreationForms.js'), path.join(profile, 'Check-CreationForms.js'));
   const full = [...masters, fish, 'A.esm', 'B.esp'];
   const light = [pack, 'Flagged.esp', 'Last.esl'];
   // File locations in settings supply headers only. Their order is deliberately wrong.

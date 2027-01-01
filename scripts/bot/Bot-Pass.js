@@ -433,9 +433,8 @@ function readJson(file) {
 // its file would let build 1.3.274 through again. The resource pack is part
 // of the base game even when the list says nothing about it.
 const MASTERS = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'];
-const FREE_CREATION = ['ccBGSSSE001-Fish.esm', 'ccQDRSSE001-SurvivalMode.esl', 'ccBGSSSE037-Curios.esl', 'ccBGSSSE025-AdvDSGS.esm'];
-
 function trialPlugins(root, settings, folder) {
+  const { FREE_CREATION } = require(path.join(folder, 'Check-CreationForms.js'));
   const enabled = new Map();
   for (const raw of fs.readFileSync(path.join(folder, 'plugins.txt'), 'utf8').split(/\r?\n/)) {
     const line = raw.trim();
@@ -1350,5 +1349,5 @@ if (require.main === module) {
 }
 
 module.exports = { townsIn, stageIn, stageOf, pass, gitBlob, face, formOf, nameIn, ServerRun, doorKey, HOME,
-                   trialPlugins, MASTERS, FREE_CREATION,
+                   trialPlugins, MASTERS,
                    STABLES, FORGE, JAIL, INN, doorLineOf, packNames, claimOn, stablesIn, jailIn, cellOn, guardRole };

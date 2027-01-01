@@ -154,6 +154,7 @@ async function folder(name, settings) {
   fs.writeFileSync(path.join(root, 'private', 'merchant-ledger.initialized'), '1');
   const bot = path.join(TMP, name, 'bot');
   fs.mkdirSync(bot);
+  fs.copyFileSync(path.join(ROOT, 'scripts', 'mods', 'Check-CreationForms.js'), path.join(bot, 'Check-CreationForms.js'));
   fs.writeFileSync(path.join(bot, 'plugins.txt'), '*' + fish + '\n*Test.esp\n');
   const loadOrder = [fish, 'Test.esp'].map(n => {
     const file = path.join(TMP, name, n);
