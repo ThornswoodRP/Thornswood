@@ -2873,9 +2873,9 @@ namespace Thornswood
         static void FinishGameSession()
         {
             if (!playing) return;
-            StopChoiceWatch();
             playing = false;
             Voice.GameEnded();
+            StopChoiceWatch();
             MusicDecide();
             headerVideoDecide();
             GalleryDecide();
