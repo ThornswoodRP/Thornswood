@@ -216,7 +216,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [release/BuildStamp.ps1](release/BuildStamp.ps1) | What a server's gamemode is, written down beside it. |
 | [release/Check-Build.ps1](release/Check-Build.ps1) | The server does not check plugin names. It checks size and crc32 of every plugin it names, so the wrong version of a mod is the same to it as not having the mod. |
 | [release/Check-CollectionRecord.ps1](release/Check-CollectionRecord.ps1) | Holds records\collection.json, the collection as it should be, to the load order, each mod's page and the servers' order, from the repository alone (#5189). |
-| [release/Check-CollectionRevisions.ps1](release/Check-CollectionRevisions.ps1) | Holds Nexus's newest published collection revision, the record and both feeds to each other, and keeps one issue on the board for the rebuild while they part (#4068). |
+| [release/Check-CollectionRevisions.ps1](release/Check-CollectionRevisions.ps1) | Compares the newest published Nexus revisions, the record and the builds that Dev and Main run. |
 | [release/Check-ForkPrBody.ps1](release/Check-ForkPrBody.ps1) | The skymp fork's own check that a fork pull request says, for each open Thornswood issue it names, whether it finishes it (#8339). |
 | [release/Check-Records.ps1](release/Check-Records.ps1) | Holds the committed high-risk records to their shape and version, fail closed (#2180). |
 | [release/Check-ShipReady.ps1](release/Check-ShipReady.ps1) | Whether THIS machine can run a release, and what is missing if it cannot. |
@@ -297,7 +297,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [release/Release-Manifest.ps1](release/Release-Manifest.ps1) | The signed release manifest, phase B of docs\SIGNED-RELEASES.md (#2163). |
 | [release/Release-Name.ps1](release/Release-Name.ps1) | One name for each release, recorded in the feed and the store, and a git tag on the commit it was built from (#444). |
 | [release/Release-Stopped.ps1](release/Release-Stopped.ps1) | Keeps one issue on the board while the Dev release is stopped, and closes it when a release reaches Dev again. |
-| [release/ReleaseRevision.ps1](release/ReleaseRevision.ps1) | The collection revision a channel's servers run: the one in the signed manifest of the Release that channel is on (#5767). |
+| [release/ReleaseRevision.ps1](release/ReleaseRevision.ps1) | Read the signed manifest of the build the server runs (#5767, #11228). |
 | [release/Repair-Manifest.ps1](release/Repair-Manifest.ps1) | Takes packs with no download url back out of version.json and sends the fix. |
 | [release/RepoPlugins.ps1](release/RepoPlugins.ps1) | The plugins this repository builds and ships itself, in one list (#2486). |
 | [release/Rollback-Feed.ps1](release/Rollback-Feed.ps1) | Puts a channel's feed back to an earlier release, so every launcher on that channel moves its game files back to what that release installed, with no hand editing of version.json (#442). |

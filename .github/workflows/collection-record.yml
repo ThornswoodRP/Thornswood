@@ -62,6 +62,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      deployments: read
       issues: write
     # Install-NexusRevision downloads every mod of the collection (its
     # timeoutMinutes in nexus-verbs.json), and the draft and publish around it.

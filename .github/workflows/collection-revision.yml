@@ -1,6 +1,5 @@
-# Every hour: Nexus's newest published collection revision, the record and
-# both feeds held to each other, and the rebuild on the board while they
-# part (#4068).
+# Every hour compare Nexus, the record and the builds running on Dev and
+# Main. Keep a rebuild on the board while the revisions differ (#4068).
 #
 # WHY. Collection revision 5 was published on Nexus on 21 Oct, and on 27 Oct
 # both feeds still named revision 2: nothing compared them, so a launcher on
@@ -11,15 +10,13 @@
 # the Desk, whoever published the revision and however.
 #
 # WHAT IT DOES. scripts\release\Check-CollectionRevisions.ps1 -Issue reads the
-# four numbers (Nexus's public read, no key; the record in this checkout; each
-# feed on the site) and keeps one open issue, "Collection revision N is
-# published: rebuild dev, then main, on it", while any is behind, and closes
-# it once all four agree. A number it cannot read changes no issue and turns
-# the run red, so a check that could not look is never a quiet green.
+# public Nexus records, the record in this checkout and the manifest of
+# each channel's latest successful Deployment (#11228). Keep the rebuild
+# issue open until they agree. A failed read stops the run and leaves
+# issues alone.
 #
-# WHERE IT RUNS. On GitHub's Windows runner (#4983), like expire-claims.yml:
-# this is four reads and at most a few REST calls. The run's own token can
-# read and edit issues and nothing else.
+# WHERE IT RUNS. GitHub's Windows runner (#4983). The run's token can read
+# releases and Deployments and edit issues.
 name: Collection revision check
 on:
   schedule:
@@ -27,18 +24,18 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  deployments: read
   issues: write
 concurrency:
   group: collection-revision
   cancel-in-progress: false
 jobs:
   check:
-    name: Hold Nexus, the record and both feeds to one revision
+    name: Compare Nexus, the record and both deployed builds
     # Main only (#3550): a dispatch on a branch skips it, so only main's code
     # runs with this job's token.
     if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    # Four reads and a few calls to GitHub. Past this it is stuck, not slow.
     timeout-minutes: 5
     steps:
       # Every commit and tree, no old file contents: Nexus is asked with the
@@ -51,7 +48,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - name: Read the four revisions and keep the rebuild issue
+      - name: Read the revisions and keep the rebuild issue
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
