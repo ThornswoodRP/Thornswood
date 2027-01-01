@@ -114621,6 +114621,15 @@ module.exports = {
     return 0;
   }
 
+  // Only the public lists and their buttons respect /invisible. A hidden
+  // person is still online for staff, party membership and shared work.
+  function publiclyVisible(id) {
+    return memo('visible' + id, function () {
+      var tools = g.__thornswoodStaffTools;
+      return !(tools && tools.isInvisible && tools.isInvisible(id));
+    });
+  }
+
   /*
     Find somebody by what a person typed, or by the form id the crosshair gave.
 
@@ -114723,8 +114732,7 @@ module.exports = {
         var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
         if (look) { scar = look.scar; care = !!look.care; down = !!look.down; why = look.why; }
       } catch (eLook) { scar = ''; care = false; down = false; why = ''; }
-      var tools = g.__thornswoodStaffTools;
-      var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
+      var invisible = !publiclyVisible(id);
       /*
         And their fame (#8111): the titles and renown a tier 5 clear gave
         them, shown to anybody who looks at them, a stranger too.
@@ -114920,8 +114928,7 @@ module.exports = {
           p: spot.pos || [0, 0, 0],
           c: spot.cell
         };
-        var tools = g.__thornswoodStaffTools;
-        at[profileOf(id)].invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
+        at[profileOf(id)].invisible = !publiclyVisible(id);
       } catch (e) { }
     }
 
@@ -115248,7 +115255,7 @@ module.exports = {
     // Somebody who is no friend is a stranger, here or not (#7476).
     if (!s.friends[pid]) { return STRANGER; }
     var a = actorForProfile(pid);
-    if (a) { return nameOfPerson(a); }
+    if (a && publiclyVisible(a)) { return nameOfPerson(a); }
     var f = s.friends[pid];
     if (f && f.name) { return String(f.name); }
     var kept = [s.muted, s.textOff, s.namesOff];
@@ -115288,6 +115295,7 @@ module.exports = {
     if (hits.length > 1) { return { pid: 0, name: '', why: 'More than one friend by that name.' }; }
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
+    if (!publiclyVisible(target.actorId)) { return { pid: 0, name: '', why: 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
     // A typed name finds only somebody whose name you know: a stranger's
     // real name, or its first letters, gets the same answer as a name nobody
@@ -115309,7 +115317,7 @@ module.exports = {
     var s = stateOf(actorId);
     if (!s.friends[pid]) { return { actorId: 0, why: 'They are not on your friends list.' }; }
     var a = actorForProfile(pid);
-    if (!a) { return { actorId: 0, why: (knownName(s, pid) || 'That friend') + ' is not in the world right now.' }; }
+    if (!a || !publiclyVisible(a)) { return { actorId: 0, why: (knownName(s, pid) || 'That friend') + ' is not in the world right now.' }; }
     return { actorId: a, why: '' };
   }
 
@@ -115665,13 +115673,13 @@ module.exports = {
     ticks once, and a bonus for BEING together is a reason to travel together,
     which is the thing Blade and Patrick were both after.
   */
-  function partyNear(actorId) {
+  function partyNear(actorId, shown) {
     var pid = profileOf(actorId);
     var p = partyOf(pid);
     if (!p || p.members.length < 2) { return 0; }
     var n = 0;
     for (var i = 0; i < p.members.length; i++) {
-      if (p.members[i] === pid) { continue; }
+      if (p.members[i] === pid || (shown && !shown[p.members[i]])) { continue; }
       var them = actorForProfile(p.members[i]);
       if (them && together(actorId, them)) { n++; }
     }
@@ -116217,13 +116225,18 @@ module.exports = {
     var p = partyOf(mine);
     var here = {};
     var all = online();
-    for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
-
-    Object.keys(here).forEach(function (n) { delete seenLast[n]; });
     var visible = memo('visibleOnline', function () {
-      var tools = g.__thornswoodStaffTools;
-      return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
+      return all.filter(function (id) {
+        var pid = profileOf(id);
+        // Freeze the last public checkpoint even if no friend is looking
+        // yet. A hidden person's own tick must not refresh the time (#11048).
+        if (!publiclyVisible(id)) { lastSeen(pid); return false; }
+        delete seenLast[pid];
+        return true;
+      });
     });
+    for (var i = 0; i < visible.length; i++) { here[profileOf(visible[i])] = nameOfPerson(visible[i]); }
+    if (!here[mine]) { here[mine] = nameOfPerson(actorId); }
     var myWhere = whereIs(actorId);
     function distance(id) {
       var other = whereIs(id);
@@ -116274,7 +116287,7 @@ module.exports = {
           if(g.__thornswoodDisguise&&g.__thornswoodDisguise.worn(pid))tags.push('Disguised');
           if(silenced)tags.push('Muted');
           if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
-          return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
+          return {p:pid,name:nameOfPerson(id),me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
             tags:tags, account:info&&info.account||'', discordName:info&&info.discordName||'',
             down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced, spectate:watchable};
         }).filter(function (row) {return row.p>0;});
@@ -116310,7 +116323,8 @@ module.exports = {
         var mp2 = p.members[k];
         party.push({
           p: mp2, name: here[mp2] ? (mp2 === mine || sees(s, mp2) ? here[mp2] : STRANGER) : (s.friends[mp2] && s.friends[mp2].name) || STRANGER,
-          leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
+          leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine,
+          seen: !here[mp2] && s.friends[mp2] ? lastSeen(mp2) : 0
         });
       }
     }
@@ -116338,7 +116352,8 @@ module.exports = {
       if (!Object.prototype.hasOwnProperty.call(nearW, hex)) { continue; }
       var nr = nearW[hex] || {};
       var np = Number(nr.p) || 0;
-      if (!np) { continue; }
+      // A refresh from a button can arrive before the next nearby update.
+      if (!np || !here[np]) { continue; }
       near.push({
         id: hex, p: np, name: String(nr.n || 'somebody'),
         friend: !!nr.f,
@@ -116398,7 +116413,7 @@ module.exports = {
       staffOnline: staffOnline,
       staffAdmin: staffAdmin, staffPermissions:staffPermissions,
       hidden: hidden,
-      together: partyNear(actorId),
+      together: partyNear(actorId, here),
       bonus: Math.round(SOCIAL.partyBonus * 100), partyMost: SOCIAL.mostParty,
       namesAll: !!s.namesAll,
       strangersOff: !!s.strangersOff,

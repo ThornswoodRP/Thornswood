@@ -423,6 +423,19 @@
   function talkingMark(pid) {
     return ' <small class="talk" data-speaking="' + esc(pid) + '" hidden>● talking</small>';
   }
+
+  function awayText(ms) {
+    if (!ms) return 'Away';
+    var now = new Date(), then = new Date(ms);
+    // Calendar days, including the day the local clocks change.
+    function day(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+    var days = (day(now) - day(then)) / 86400000;
+    return 'Away · last seen ' + (days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago');
+  }
+
+  function awayMark(ms) {
+    return '<br><small>' + esc(awayText(ms)) + '</small>';
+  }
   function updateSpeaking() {
     if (!shown || !root) return;
     var voice = window.thornswoodVoice;
@@ -472,7 +485,7 @@
         var m = data.party[i];
         var whoId = m.p != null ? m.p : m.name;
         html += '<div class="row"><span class="dot' + (m.on ? ' on' : '') + '"></span>' +
-                '<span class="nm">' + esc(m.name) + (m.me ? ' (you)' : '') + talkingMark(m.p) + '</span>' +
+                '<span class="nm">' + esc(m.name) + (m.me ? ' (you)' : '') + (m.on ? talkingMark(m.p) : awayMark(m.seen)) + '</span>' +
                 (m.leader ? '<span class="tag p">Leader</span>' : '') +
                 (!m.me && m.on && window.thornswoodManeuvers && window.thornswoodManeuvers.canCover && window.thornswoodManeuvers.canCover()
                   ? '<span class="tools"><button data-do="cover" data-who="' + esc(whoId) + '">Cover</button></span>' : '') +
@@ -503,7 +516,7 @@
         var f = data.friends[j];
         var friendId = f.p != null ? f.p : f.name;
         html += '<div class="row"><span class="dot' + (f.on ? ' on' : '') + '"></span>' +
-                '<span class="nm">' + esc(f.name) + '</span>' +
+                '<span class="nm">' + esc(f.name) + (f.on ? '' : awayMark(f.seen)) + '</span>' +
                 (f.party ? '<span class="tag p">Party</span>' : '') +
                 (f.muted ? '<span class="tag m">Muted</span>' : '') +
                 (f.textOff ? '<span class="tag m">Text hidden</span>' : '') +
@@ -950,6 +963,7 @@
   window.thornswoodParty = {
     /* For the Esc menu's Online, Party and Friends pages: the social view as the server sent it, and the party's places and health. */
     view: function () { return data; },
+    awayText: awayText,
     members: function () { return members; },
     setMembers: function (m) {
       members = m || {};
