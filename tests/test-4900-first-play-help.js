@@ -21,7 +21,7 @@
     - that Play builds nothing any more.
 
   and fails unless Help and the join guide say nothing is built on the
-  person's computer, and say what the box says and where Fix is. A change to
+  person's computer, and follow the advice in the box (#10593). A change to
   the launcher's words fails here until the pages follow.
 
   Read only.
@@ -76,12 +76,19 @@ yes('ShellPlay.cs adds no promise about Fix to it (#10587)', !/notBuilt \+=/.tes
 yes('Scan\'s card says Fix asks thornswood.net for the covered body', /IssueKind\.Generated, f\.Problem, "Fix asks thornswood\.net for the covered one this release names\."/.test(upkeep));
 
 // ------------------------------------------------------------------- pages --
-function says(name, f) {
+function says(name, raw) {
+  const f = flat(raw);
   yes(name + ' says nothing is built on your computer', has(f, 'nothing is built on your computer'));
   yes(name + ' says the files come from thornswood.net once you are signed in with Discord', /from (https:\/\/)?thornswood\.net once\s+you are signed in with Discord/.test(f));
   yes(name + ' says what the box says, a body that is nude', has(f, 'a body in Thornswood\'s game folder is nude'));
   yes(name + ' says the game does not start then', /game does not start/i.test(f));
-  yes(name + ' sends people to Fix on Diagnostics', /Fix/.test(f) && /Diagnostics/.test(f));
+  // Other paragraphs describe repairs Fix really can make. Only check the
+  // instructions that follow this warning, up to the next paragraph.
+  const warning = raw.split(/\n\s*\n/).map(flat).find(p => nudeWords && has(p, nudeWords)) || '';
+  yes(name + ' directs the reader to the instructions for this warning',
+      /follow the instructions in the box/i.test(warning));
+  yes(name + ' gives no unconditional order to use Fix or promise it will restore the body',
+      !/\b(?:press|click|use|choose|select|then)\s+Fix\b|\bFix\b[^.]*\b(?:puts?|restores?|replaces?)\b/i.test(warning));
   yes(name + ' no longer tells of a build on the first Play', !/Building Thornswood's animation/.test(f) && !/takes a few minutes/.test(f));
 }
 
@@ -90,7 +97,7 @@ const help = read('site/data/help.md') || '';
 const install = section(help, 'Installing it the first time');
 const wrong = section(help, 'When something goes wrong');
 yes('Help has Installing it the first time and When something goes wrong', !!install && !!wrong);
-says('Help', flat((install || '') + '\n' + (wrong || '')));
+says('Help', (install || '') + '\n\n' + (wrong || ''));
 const fw = flat(wrong || '');
 yes('  and how to send it to staff if it stops again', /Build the report/.test(fw) && /\(\/report\)|ticket/.test(fw));
 
@@ -99,7 +106,7 @@ const join = read('site/data/site/join.md') || '';
 const step = section(join, '6. Press Play');
 yes('the join guide has 6. Press Play', !!step);
 const fs5 = flat(step || '');
-says('6. Press Play', fs5);
+says('6. Press Play', step || '');
 yes('  and points at Help for what to do', /\]\(\/help\)/.test(fs5));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
