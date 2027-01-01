@@ -32039,40 +32039,12 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
-  // TEMPORARY #9716: where a body is that somebody pressed and could not reach
-  if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
-  // END TEMPORARY #9716
   if (check.refusal) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
   if (!work) return 'This carcass is unavailable for now.';
   return work.open(actorId, refrId, baseDesc);
 }
-
-// TEMPORARY #9716: where a body is that somebody pressed and could not reach
-/**
- * Writes where the server has a body somebody pressed and was refused for
- * reach (#9716). A game only lets E be pressed on what is in front of the
- * person, so the person's place is where that game shows the body to within a
- * press, and the distance is how far the two places for it are apart. The
- * activity is what the server's runtime had the animal doing when it died:
- * wandering, fighting or running away.
- */
-function logBodyOutOfReach(actorId, refrId) {
-  try {
-    const person = mp.get(actorId, 'locationalData'), body = mp.get(refrId, 'locationalData');
-    const runtime = globalThis.__thornswoodNpcRuntime;
-    const status = runtime && runtime.getActorStatus ? runtime.getActorStatus(refrId) : null;
-    const place = at => at.pos.map(v => Math.round(v)).join(',') + ' in ' + at.cellOrWorldDesc;
-    log('carcass out of reach: body', Number(refrId).toString(16), 'at', place(body) + ',',
-        'pressed by', Number(actorId).toString(16), 'at', place(person) + ',',
-        Math.round(Math.hypot(...person.pos.map((v, i) => v - body.pos[i]))), 'apart, last activity',
-        status ? status.mode : 'unknown');
-  } catch (e) {
-    log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
-  }
-}
-// END TEMPORARY #9716
 
 /**
  * Whether this press, or a step of the carcass panel, may work this body now.
@@ -32113,7 +32085,7 @@ function huntGate(actorId, refrId, baseDesc) {
 
   if (!isCarcass(baseDesc)) return null;
   const body = HUNTS_BY_BASE[baseDesc];
-  if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.', outOfReach: true };
+  if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.' };
   if(!globalThis.__thornswoodResourceStock) return { refusal: 'This carcass is unavailable for now.' };
 
   const refusal = classGate(actorId, 'loot');
@@ -62599,29 +62571,6 @@ module.exports = {
   }
   // END ONE-TIME #10723
 
-  // ONE-TIME #10717: Main has not run it yet.
-  /*
-    THE CELLS LOCKED WHILE THEIR DOOR STOOD OPEN, once, at the first start
-    with this, and gone from the next release (#10717). Until 24 December the
-    server kept such a door as open and locked. Every game near it swung the
-    door it had just locked, several times a second, and one whose person
-    could pick the lock would have opened it for everybody. A lock shuts its
-    door now, so each of these is locked again.
-  */
-  function shutCellsOnce() {
-    if (steps.shutCells) { return; }
-    Object.keys(law.cells).forEach(function (cell) {
-      if (law.cells[cell] !== true) { return; }
-      cellDoors(cell).forEach(function (d) {
-        if (!lockedNow(d) || mp.get(idOf(d), 'isOpen') !== true) { return; }
-        if (turnLock(d, true)) { plog('law: cell door', d, 'was locked while it stood open, and is shut now'); }
-      });
-    });
-    steps.shutCells = Date.now();
-    if (!save(true)) { delete steps.shutCells; }
-  }
-  // END ONE-TIME #10717
-
   /*
     The container this press or look is about, and whether it may be
     claimed: { desc, cell, pos, why, house }, why '' when it may, house the
@@ -64599,7 +64548,7 @@ module.exports = {
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened, ownerOfPlace: ownerOfPlace, robbedFaction: robbedFaction,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; }, storageHouse: storageHouse,
-    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce, shutCellsOnce: shutCellsOnce,
+    emptiedAtStart: emptiedAtStart, claimRulesOnce: claimRulesOnce,
     // What people had in a city that fell (#10494), for the world events block.
     // And what the dead for good leave, for the Soul Cairn block.
     deadBefore: deadBefore, deathTakes: deathTakes, deathReturns: deathReturns, deathPackStays: deathPackStays, deadSettled: deadSettled, deadOnBook: deadOnBook,
@@ -144062,9 +144011,6 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     // ONE-TIME #10723: goes with claimRulesOnce, once Main has run it.
     property.claimRulesOnce();
     // END ONE-TIME #10723
-    // ONE-TIME #10717: goes with shutCellsOnce, once Main has run it.
-    property.shutCellsOnce();
-    // END ONE-TIME #10717
     // A cleared dungeon somebody holds has nothing fighting in it (dungeon-claims.ts).
     globalThis.__thornswoodDungeonClaims.settle();
   } catch (e) { log('property: the claims could not be settled at the start:', e); }
