@@ -35,10 +35,18 @@ yes('Gallery.Submit is in Gallery.cs', start >= 0);
 const end = start >= 0 ? gallery.indexOf('/// <summary>', start) : -1;
 const submit = start >= 0 ? gallery.slice(start, end > start ? end : undefined) : '';
 
-// The query's name: the expression after "&name=" + Uri.EscapeDataString(.
-const q = /"&name=" \+ Uri\.EscapeDataString\(([^)]*)\)/.exec(submit);
-yes('Submit sends a name in the query', !!q);
-const sentVar = q ? q[1].trim() : '';
+// The address is built by SubmitUrl since #4701. The query's name: the
+// expression after "&name=" + Uri.EscapeDataString( there, which is SubmitUrl's
+// first parameter, so what is sent is the first thing Submit hands it.
+const urlAt = gallery.indexOf('internal static string SubmitUrl(');
+const urlEnd = urlAt >= 0 ? gallery.indexOf('/// <summary>', urlAt) : -1;
+const submitUrl = urlAt >= 0 ? gallery.slice(urlAt, urlEnd > urlAt ? urlEnd : undefined) : '';
+const q = /"&name=" \+ Uri\.EscapeDataString\(([^)]*)\)/.exec(submitUrl);
+const first = /SubmitUrl\(string (\w+),/.exec(submitUrl);
+const handed = /= SubmitUrl\(([^,)]+),/.exec(submit);
+const through = !!q && !!first && !!handed && q[1].trim() === first[1];
+yes('Submit sends a name in the query', through);
+const sentVar = through ? handed[1].trim() : '';
 
 // What that name is made of: the variable's one assignment in Submit.
 function madeOf(v) {
@@ -58,7 +66,7 @@ yes('the extension comes from the path, lower case',
 yes('nothing in Submit takes the file\'s name (Path.GetFileName or GetFileNameWithoutExtension)',
   !/Path\.GetFileName(WithoutExtension)?\(path\)/.test(submit));
 yes('and the extension still goes through the allowed kinds before anything is sent',
-  submit.indexOf('ext') >= 0 && submit.indexOf('"&name="') > submit.indexOf('string ext'));
+  submit.indexOf('GalleryUpload.FileProblem(path)') >= 0 && submit.indexOf('= SubmitUrl(') > submit.indexOf('GalleryUpload.FileProblem(path)'));
 
 // The rule turns away what main sent: the picked file's whole name.
 yes('the rule turns away the file\'s own name, as main sent it', !onlyKind('Path.GetFileName(path)') && !onlyKind('offered'));
