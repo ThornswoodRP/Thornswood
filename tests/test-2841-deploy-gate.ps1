@@ -656,7 +656,18 @@ $gitExe = (Get-Command git -ErrorAction SilentlyContinue)
 if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundColor Yellow } else {
     $sm = Join-Path ([IO.Path]::GetTempPath()) ('tw-2841-sub-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     New-Item -ItemType Directory -Path $sm -Force | Out-Null
-    function SmGit([string]$dir) { $a = @('-c', 'protocol.file.allow=always', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'init.defaultBranch=main', '-C', $dir) + $args; $o = & git @a 2>&1; return [pscustomobject]@{ Code = $LASTEXITCODE; Out = @($o | ForEach-Object { [string]$_ }) } }
+    $moveTrace = $null
+    function SmGit([string]$dir) {
+        $a = @('-c', 'protocol.file.allow=always', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'init.defaultBranch=main', '-C', $dir) + $args
+        $o = & git @a 2>&1
+        $result = [pscustomobject]@{ Code = $LASTEXITCODE; Out = @($o | ForEach-Object { [string]$_ }) }
+        if ($null -ne $moveTrace) {
+            $where = [IO.Path]::GetRelativePath($sm, $dir)
+            $line = "      $where`: git $($args -join ' ') ended $($result.Code): $($result.Out -join ' | ')"
+            $moveTrace.Add($line.Replace($sm, '<scratch>').Replace($sm.Replace('\', '/'), '<scratch>'))
+        }
+        return $result
+    }
     try {
         $fork = Join-Path $sm 'fork'; $up = Join-Path $sm 'up'
         New-Item -ItemType Directory -Path $fork, $up -Force | Out-Null
@@ -685,13 +696,24 @@ if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundC
         # The fork moves (#5184): main's .gitmodules names its new address, and
         # sync points the fetched submodule there before it is moved.
         $moved = Join-Path $sm 'moved-fork'
+        # Read a missing ref in a scratch repo, then a real one. A later
+        # success must not lose the earlier command's exit code or output.
+        $moveTrace = [Collections.Generic.List[string]]::new()
+        $missingRef = SmGit $fork rev-parse --verify refs/heads/missing-5438
+        $presentRef = SmGit $fork rev-parse --verify HEAD
+        Yes '  the moved-fork log keeps the failed Git command and its output beside a later success' (
+            $missingRef.Code -ne 0 -and $presentRef.Code -eq 0 -and $missingRef.Out.Count -gt 0 -and
+            $moveTrace.Count -eq 2 -and
+            $moveTrace[0].Contains("rev-parse --verify refs/heads/missing-5438 ended $($missingRef.Code): $($missingRef.Out -join ' | ')") -and
+            $moveTrace[1].Contains("rev-parse --verify HEAD ended 0: $pinB"))
+        $moveTrace.Clear()
         # What the copy carried that git was holding, and what git was still
         # running then, for the failure lines below (#5438).
         $held = @(Get-ChildItem -LiteralPath $fork -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*.lock' -or $_.Name -eq 'gc.pid' } | ForEach-Object { $_.FullName.Substring($fork.Length) })
         $running = @(Get-Process git -ErrorAction SilentlyContinue).Count
         $copyNote = 'lock files ' + $(if ($held.Count) { $held -join ', ' } else { 'none' }) + '; git processes running ' + $running
         Copy-Item -LiteralPath $fork -Destination $moved -Recurse
-        Set-Content -LiteralPath (Join-Path $moved 'a.txt') -Value 'three'; $c3 = SmGit $moved commit -qam three
+        Set-Content -LiteralPath (Join-Path $moved 'a.txt') -Value 'three'; [void](SmGit $moved commit -qam three)
         $pinC = ((SmGit $moved rev-parse HEAD).Out -join '').Trim()
         [void](SmGit $up config -f .gitmodules submodule.engine/skymp.url $moved)
         [void](SmGit $up submodule sync -q); [void](SmGit (Join-Path $up 'engine/skymp') fetch -q origin); [void](SmGit (Join-Path $up 'engine/skymp') checkout -q $pinC)
@@ -703,15 +725,15 @@ if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundC
         $at = ((SmGit (Join-Path $gate 'engine/skymp') rev-parse HEAD).Out -join '').Trim()
         $movedOk = ($pinC -ne $pinB -and $sync.Code -eq 0 -and $r3.Code -eq 0 -and $url -eq $moved -and $at -eq $pinC)
         Yes '  a fork that moved is fetched from its new address, at the new pin' $movedOk
-        # It failed once on Windows (#5438) and said nothing of what it saw,
-        # so a failure prints each value the check folds into one line.
+        # Keep the five comparisons and show the commands in order, including
+        # setup and read results that the final values alone cannot explain.
         if (-not $movedOk) {
-            Write-Host ('      the moved fork''s commit: ' + $pinC + ' (the old pin ' + $pinB + '), its commit ended ' + $c3.Code + ': ' + ($c3.Out -join ' | '))
+            Write-Host ('      the moved fork''s commit: ' + $pinC + ' (the old pin ' + $pinB + ')')
             Write-Host ('      the copy: ' + $copyNote)
-            Write-Host ('      submodule sync ended ' + $sync.Code + ': ' + ($sync.Out -join ' | '))
-            Write-Host ('      submodule update ended ' + $r3.Code + ': ' + ($r3.Out -join ' | '))
-            Write-Host ('      the submodule''s origin: ' + $url + ' (wanted ' + $moved + '), at ' + $at + ' (wanted ' + $pinC + ')')
+            Write-Host ('      wanted origin: <scratch>/moved-fork; wanted HEAD: ' + $pinC)
+            foreach ($line in $moveTrace) { Write-Host $line }
         }
+        $moveTrace = $null
         $bare = Join-Path $sm 'gate2'
         [void](SmGit $sm clone -q --depth 1 --no-tags --branch main ('file://' + $up.Replace('\', '/')) $bare)
         $r2 = SmGit $bare submodule update --checkout --force --depth 1
