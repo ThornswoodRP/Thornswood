@@ -106,7 +106,7 @@ try {
     [IO.File]::WriteAllBytes($ini, (Bytes $c $true))
     $null = $apply.Invoke($null, @($cfg))
     Same 'C. a mark, a byte that is not UTF-8 and an unended last line: kept, and the added lines do not run into it' $ini (
-        Bytes ($c + "`r`nVoiceUrl = $url`r`nVoiceSocketUrl = $sock") $true)
+        Bytes ($c + "`r`nVoicePort = 7789`r`nVoiceUrl = $url`r`nVoiceSocketUrl = $sock") $true)
 
     # D. No file.
     [IO.File]::Delete($ini)
