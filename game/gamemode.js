@@ -24744,6 +24744,7 @@ const TOOLS = {
     accept: ['15498:Thornswood-Content.esp', '15499:Thornswood-Content.esp',
              '1549a:Thornswood-Content.esp'],
     name: 'crude fishing pole',
+    workName: 'fishing pole',
     where: 'A woodwright makes them from firewood, leather strips and tundra cotton.',
     broken: 'A woodwright can make you another. The master pole does not take dragon bone.',
     use: 'Press E on a set of fishing supplies by the water to cast.'
@@ -25051,7 +25052,7 @@ function toolGate(actorId, key) {
     it is how the FIRST tool of a starting class is placed. offerTool, the free
     replacement, had no caller after this and came out in #1038.
   */
-  return 'You need ' + aWord(tool.name) + ' in your pack for that. ' + tool.where;
+  return 'You need ' + aWord(tool.workName || tool.name) + ' in your pack for that. ' + tool.where;
 }
 
 /** The form ids that count as this tool, in accept order. */
@@ -25211,14 +25212,15 @@ function wearTool(actorId, key) {
   const D = globalThis.__thornswoodDurability;
   if (to && D && D.renameWorn) { D.renameWorn(actorId, entry.baseId, was, to); }
 
+  const name = tool.workName || tool.name;
   if (left > 0) {
     if (left === TOOL_WARN_AT) {
-      return 'Your ' + tool.name + ' is worn thin. It has a little work left in it.';
+      return 'Your ' + name + ' is worn thin. It has a little work left in it.';
     }
     return null;
   }
-  log(actorId.toString(16), 'broke a', tool.name, 'after', limit, 'uses');
-  return 'Your ' + tool.name + ' breaks. ' + tool.broken;
+  log(actorId.toString(16), 'broke a', name, 'after', limit, 'uses');
+  return 'Your ' + name + ' breaks. ' + tool.broken;
 }
 
 /**
