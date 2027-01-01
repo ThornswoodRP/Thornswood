@@ -833,7 +833,7 @@ Yes '  a queue rejection during push skips updating the pull request and other f
 $appStep = "(?m)^      - name: The pin robot's token\n        id: app\n        uses: actions/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.PIN_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.PIN_APP_KEY \}\}\n          permission-contents: write\n          permission-pull-requests: write\n"
 Yes '  open and push mint the pin robot''s token in the engine-pin environment, and use it to push and open (#5256)' (
     $open -match $appStep -and $push -match $appStep -and
-    $open -match '(?m)^    environment: engine-pin$' -and $push -match '(?m)^    environment: engine-pin$' -and
+    $open -match '(?m)^    environment:\r?\n      name: engine-pin\r?\n      deployment: false\r?$' -and $push -match '(?m)^    environment:\r?\n      name: engine-pin\r?\n      deployment: false\r?$' -and
     $open -match 'GH_TOKEN: \$\{\{ steps\.app\.outputs\.token \}\}' -and $push -match 'GH_TOKEN: \$\{\{ steps\.app\.outputs\.token \}\}' -and
     $open -match 'Open-EnginePinPr\.ps1' -and $look -notmatch 'Open-EnginePinPr')
 Yes '  open runs only when look says the branch is ready and has no pull request' ($open -match "(?m)^    needs: look\n    if: needs\.look\.outputs\.open == 'yes'$" -and $look -match '(?m)^      open: \$\{\{ steps\.look\.outputs\.open \}\}$')

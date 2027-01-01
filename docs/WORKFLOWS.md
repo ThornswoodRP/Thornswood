@@ -16,6 +16,8 @@ comments, the board, Releases and tags, packages, Deployments, artifacts and
 the Actions cache, the Security tab, Nexus, Discord. "Nothing" means a check
 whose only result is its own status and log.
 
+Jobs that need an environment for credentials or approval set `deployment: false` (#4194). [GitHub still applies branch restrictions and required reviews](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments#using-environments-without-deployments). Only an explicit Deployment request should tell the server to collect a build. A board update or signing job should leave the deployment history alone.
+
 ## On pull requests and the merge queue
 
 | Workflow | What starts it | What it does | What it writes |

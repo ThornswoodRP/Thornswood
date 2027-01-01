@@ -364,7 +364,7 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
       /--issues "\$ISSUE" \$\{SINCE:\+--since "\$SINCE"\} ;;/.test(board));
   yes('    and a label the board does not read is out of that line',
       /endsWith\(github\.event\.action, 'labeled'\) && !startsWith\(github\.event\.label\.name, 'claimed:'\) && !startsWith\(github\.event\.label\.name, 'order:'\) && github\.run_id \|\|/.test(board));
-  yes('  in the board environment, with the board App\'s token and only these permissions', /\n    environment: board\n/.test(board) &&
+  yes('  in the board environment, with the board App\'s token and only these permissions', /\n    environment:\n      name: board\n      deployment: false\n/.test(board) &&
       /client-id: \$\{\{ vars\.BOARD_APP_CLIENT_ID \}\}/.test(board) && /private-key: \$\{\{ secrets\.BOARD_APP_KEY \}\}/.test(board) &&
       /permission-organization-projects: write\n          permission-issues: write\n          permission-pull-requests: read\n/.test(board));
   yes('  and no other secret, and never the old BOARD_TOKEN secret', (code(board).match(/secrets\./g) || []).length === 1 && !/secrets\.BOARD_TOKEN/.test(board));
@@ -390,7 +390,7 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
     yes('the label workflow ' + gone + ' is gone', !fs.existsSync(path.join(REPO, '.github', 'workflows', gone)));
   }
   const dom = read('.github/workflows/done-on-merge.yml');
-  yes('done-on-merge.yml writes the test task and puts no board: label on', dom && !/board: Done|BOARD_TOKEN|environment: board/.test(code(dom)));
+  yes('done-on-merge.yml writes the test task and puts no board: label on', dom && !/board: Done|BOARD_TOKEN|environment:/.test(code(dom)));
   const wfs = fs.readdirSync(path.join(REPO, '.github', 'workflows')).filter(f => /\.ya?ml$/.test(f));
   const writers = wfs.filter(f => /updateProjectV2ItemFieldValue|addProjectV2ItemById|projectsV2\/[^/]+\/items/.test(read('.github/workflows/' + f)));
   yes('no other workflow writes the board (' + (writers.join(', ') || 'none') + ')', writers.length === 0);

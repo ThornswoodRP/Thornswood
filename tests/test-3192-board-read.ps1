@@ -75,7 +75,7 @@ $on = [regex]::Match($text, '(?ms)^on:\n(.*?)^\S').Groups[1].Value
 Yes 'it starts by hand (workflow_dispatch) and on nothing else' ($on -match '(?m)^\s+workflow_dispatch:\s*$' -and @([regex]::Matches($on, '(?m)^  [a-z_]+:')).Count -eq 1)
 Yes 'its own token is given no permissions' ($text -match '(?m)^permissions:\s*\{\}\s*$' -and @([regex]::Matches($text, '(?m)^\s+permissions:')).Count -eq 0)
 Yes 'the board App''s key comes from the "board" environment, which only main may use (#5185)' (
-    $text -match '(?m)^\s+environment:\s*board\s*$' -and $text -match [regex]::Escape('private-key: ${{ secrets.BOARD_APP_KEY }}') -and
+    $text -match '(?m)^    environment:\r?\n      name: board\r?\n      deployment: false\r?$' -and $text -match [regex]::Escape('private-key: ${{ secrets.BOARD_APP_KEY }}') -and
     $text -match [regex]::Escape('client-id: ${{ vars.BOARD_APP_CLIENT_ID }}') -and $text -match [regex]::Escape('BOARD_TOKEN: ${{ steps.app.outputs.token }}'))
 Yes '  its token may read the organization''s Projects and nothing else' (
     $text -match '(?m)^\s+permission-organization-projects:\s*read\s*$' -and @([regex]::Matches($text, '(?m)^\s+permission-')).Count -eq 1)

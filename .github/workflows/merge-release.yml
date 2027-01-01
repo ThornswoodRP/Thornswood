@@ -599,7 +599,9 @@ jobs:
     concurrency:
       group: merge-release
       cancel-in-progress: false
-    environment: release
+    environment:
+      name: release
+      deployment: false
     # The engine package (about 100 MB), dev's last release from the site and
     # the Velopack package are the slow parts; the box trying it, at most 40
     # more, and taking it, at most 20 (The box tried it and The box ran it,
@@ -1036,7 +1038,9 @@ jobs:
     concurrency:
       group: name-content
       cancel-in-progress: false
-    environment: engine-pin
+    environment:
+      name: engine-pin
+      deployment: false
     permissions:
       contents: read
     steps:

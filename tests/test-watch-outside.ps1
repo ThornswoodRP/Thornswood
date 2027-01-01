@@ -98,7 +98,7 @@ try {
     ($here -replace "`r`n", "`n") -match "(?m)^      - name: The watcher's token for the runners\n        id: app\n        if: \$\{\{ !inputs\.test \}\}\n        continue-on-error: true\n        uses: actions/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.WATCH_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.WATCH_APP_KEY \}\}\n          owner: \$\{\{ github\.repository_owner \}\}\n          repositories: Thornswood-Ops\n          permission-administration: read\n(?!          )")
   Yes '  on GitHub''s runners, off the box' ($here -match 'runs-on: ubuntu-latest' -and $here -notmatch 'self-hosted')
   Yes '  only while the variable WATCH_OUTSIDE says here, its switch' ($here -match "if: \$\{\{ vars\.WATCH_OUTSIDE == 'here' \}\}")
-  Yes '  its two secrets come from the watch environment, which only main may use' ($here -match '(?m)^\s+environment: watch\s*$')
+  Yes '  its two secrets come from the watch environment, which only main may use' ($here -match '(?m)^    environment:\r?\n      name: watch\r?\n      deployment: false\r?$')
   Yes '  it keeps its memory in the Actions cache, restored from the newest and saved under a new key' (
     $here -match 'actions/cache/restore@[0-9a-f]{40}' -and $here -match 'restore-keys: watch-outside-' -and $here -match 'actions/cache/save@[0-9a-f]{40}' -and $here -match 'key: watch-outside-\$\{\{ github\.run_id \}\}-')
   Yes '  it reads the repository and writes nothing to it' ($here -match "permissions:\s+contents: read" -and $here -notmatch 'contents: write')

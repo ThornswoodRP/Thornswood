@@ -72,7 +72,7 @@
 # only moves a launcher forward. The gate's Deploy-Release verb never puts a
 # tag on main.
 #
-# GitHub also lists a Deployment of its own for the waiting job. It names no
+# Before #10106 GitHub also listed a Deployment for the waiting job. It named no
 # Release and no run, so the agent never takes it for one to apply and writes
 # nothing on it (tools/DeployAgent/Agent.cs, ByPromotion).
 name: Promote to main
@@ -218,7 +218,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     # The Nexus key is the desk environment's, which only main may use.
-    environment: desk
+    environment:
+      name: desk
+      deployment: false
     permissions:
       contents: read
     steps:

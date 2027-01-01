@@ -40,7 +40,9 @@ jobs:
     name: Build, sign and publish the Nexus review build
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: windows-latest
-    environment: release
+    environment:
+      name: release
+      deployment: false
     timeout-minutes: 40
     permissions:
       contents: write

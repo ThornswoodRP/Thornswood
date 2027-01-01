@@ -117,7 +117,9 @@ jobs:
     needs: [test, test-windows]
     if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: windows-latest
-    environment: release
+    environment:
+      name: release
+      deployment: false
     timeout-minutes: 20
     permissions:
       contents: write

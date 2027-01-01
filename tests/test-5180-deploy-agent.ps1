@@ -279,7 +279,7 @@ $h = @{}; $want = ''
     Yes '  fetches CI''s build of the pin and puts its zip on the Release' ($gw.Contains('./scripts/release/Get-EngineArtifact.ps1 -NoPause') -and $gw.Contains('-ServerZip $env:SERVER_ZIP'))
     $aw = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\deploy-agent.yml'))
     foreach ($w in @(@{ N = 'deploy-agent.yml'; T = $aw }, @{ N = 'merge-release.yml'; T = $gw })) {
-        Yes ("$($w.N) signs through Sign-OnRunner.ps1 in the release environment") ($w.T.Contains('Sign-OnRunner.ps1') -and $w.T -match '(?m)^\s+environment: release\s*$')
+        Yes ("$($w.N) signs through Sign-OnRunner.ps1 in the release environment") ($w.T.Contains('Sign-OnRunner.ps1') -and $w.T -match '(?m)^    environment:\r?\n      name: release\r?\n      deployment: false\r?$')
     }
     Yes '  and deploy-agent.yml publishes from a draft, never as latest' ($aw.Contains('--draft') -and $aw.Contains('--draft=false') -and $aw.Contains('--latest=false'))
     Yes '  and so does merge-release.yml, whose draft the agent tries first (#10109)' ($gw -match '(?m)^\s+draft = \$true$' -and $gw.Contains('-F draft=false') -and $gw.Contains("make_latest = 'false'") -and $gw.Contains('-f make_latest=false') -and

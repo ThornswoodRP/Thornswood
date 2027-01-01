@@ -68,12 +68,46 @@ $record = [IO.File]::ReadAllText($recordPath) | ConvertFrom-Json
 foreach ($k in 'actions', 'workflow_token', 'sharing', 'fork_pull_requests', 'secrets', 'variables', 'environments') {
     Yes ("it has $k") ($null -ne $record.PSObject.Properties[$k])
 }
+# Include every job, even if it is the only user of a particular environment.
+# Main is a review gate, checked separately in test-5181-promote-main.ps1.
+# An environment used for access alone must not emit deployment_status (#4194).
 $named = @()
+$gates = @()
 foreach ($f in Get-ChildItem -LiteralPath (Join-Path $repo '.github/workflows') -Filter '*.yml') {
-    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName), "(?m)^\s+environment:\s*(?:\$\{\{.*?'([a-z-]+)'.*\}\}|([a-z-]+))\s*$")) {
-        $named += $(if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value })
+    $lines = [IO.File]::ReadAllLines($f.FullName)
+    $job = ''
+    for ($i = 0; $i -lt $lines.Length; $i++) {
+        if ($lines[$i] -cmatch '^  ([a-zA-Z0-9_-]+):\s*$') { $job = $Matches[1] }
+        if ($lines[$i] -cnotmatch '^    environment:') { continue }
+        $who = "$($f.BaseName)/$job"
+        $ok = $i + 2 -lt $lines.Length -and $lines[$i] -ceq '    environment:' -and
+              $lines[$i + 2] -ceq '      deployment: false' -and $lines[$i + 1] -cmatch '^      name: ([a-zA-Z0-9-]+)$'
+        Yes "$who uses its environment without creating a Deployment" $ok
+        if (-not $ok) { continue }
+        $name = $Matches[1]
+        if ($who -ceq 'promote-main/promote') { Yes 'the review gate still names Main' ($name -ceq 'Main'); continue }
+        $gates += "$who=$name"
+        $named += $name
     }
 }
+$expected = @(
+    'auto-merge/sweep=engine-pin'
+    'board-read/read=board'
+    'board/sync=board'
+    'collection-published/record=engine-pin'
+    'collection-record/publish=desk'
+    'deploy-agent/release=release'
+    'engine-pin/open=engine-pin'
+    'engine-pin/push=engine-pin'
+    'hotfix/release=release'
+    'merge-release/release=release'
+    'merge-release/name-content=engine-pin'
+    'nexus-review/build=release'
+    'nexus-run/run=desk'
+    'promote-main/collection=desk'
+    'watch-outside/watch=watch'
+)
+Yes 'every access job keeps its environment' (-not (Compare-Object $expected $gates -CaseSensitive))
 $named = @($named | Sort-Object -Unique)
 $recEnvs = @($record.environments.PSObject.Properties.Name | Sort-Object)
 Yes ("its environments are the ones the workflows name ($($named -join ', '))") (($recEnvs -join ',') -eq ($named -join ','))

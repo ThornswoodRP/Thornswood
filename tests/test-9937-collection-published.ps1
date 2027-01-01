@@ -68,7 +68,7 @@ Yes '3 the branch is pushed without force' ($code -notmatch 'push\s+(--force|-f)
 
 # 4. Tokens.
 Yes '4 the run''s own token reads only' ($code -match "(?m)^    permissions:\n      contents: read\n      actions: read\n    steps:$" -and -not @($code -split "`n" | Where-Object { $_ -match ':\s*write\s*$' -and $_ -notmatch '^\s+permission-(contents|pull-requests): write$' }).Count -and $code -match "(?m)^permissions:\n  contents: read$")
-Yes '4 the job is in the engine-pin environment, main only' ($code -match '(?m)^    environment: engine-pin$')
+Yes '4 the job is in the engine-pin environment, main only' ($code -match '(?m)^    environment:\r?\n      name: engine-pin\r?\n      deployment: false\r?$')
 $app = $code.IndexOf("- name: The pin robot's token")
 $make = $code.IndexOf('- name: Move the records to that revision and commit them')
 $push = $code.IndexOf('- name: Push it and open its pull request')

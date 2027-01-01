@@ -14,9 +14,9 @@
 # Deployment's own commit: the agent's file only says which step had which
 # result, so nothing read off the box's web port is written into an issue.
 #
-# Only a Deployment to Dev or Main (#5961). GitHub also makes a Deployment
-# for every job that names an environment, board.yml's board and
-# engine-pin.yml's engine-pin among them, and its success status carries
+# Only a Deployment to Dev or Main (#5961). Before #4194 GitHub made a Deployment
+# for each job that named an environment, board.yml's board and
+# engine-pin.yml's engine-pin among them, and its success status carried
 # that job's run as the log URL. Each of those started this job on a hosted
 # runner to check out, set up node and say no step names the environment:
 # 62 such jobs between 12:50 and 2:03 PM on 12 Nov, beside one Deployment to

@@ -63,7 +63,9 @@ jobs:
     # Main only (#3550), as the environment is.
     if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
-    environment: desk
+    environment:
+      name: desk
+      deployment: false
     # The longest verb's timeoutMinutes in nexus-verbs.json (Install-NexusRevision
     # downloads every mod of the collection), and the steps around it.
     timeout-minutes: 170

@@ -67,7 +67,9 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: engine-pin
+    environment:
+      name: engine-pin
+      deployment: false
     permissions:
       contents: read
       actions: read
