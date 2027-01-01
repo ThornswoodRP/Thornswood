@@ -199,7 +199,12 @@ try {
     Yes 'the report zip takes the crash log, not the snapshot' ($report.Success -and $diag -notmatch '\.dmp' -and $files -match '"crash-\*\.log"')
     # 7. kept until looked at (#2319)
     Yes 'the check in sends the sessions held and takes the site''s lookedAt only from an answer that carried it' ($discord -match 'string held = CrashDump\.HeldSessions\(\);' -and $discord -match '",\\"snapshots\\":\\"" \+ Escape\(held\)' -and $discord -match 'if \(st\.Ok && reply\.Contains\("\\"lookedAt\\""\)\) CrashDump\.NoteLookedAt\(Field\(reply, "lookedAt"\)\);')
-    Yes 'the captured session ID is used to remember its crash before the logs go up' ($discord -match 'CrashDump\.Remember\(want\[1\]\[1\], id\);' -and $discord.IndexOf('CrashDump.Remember(') -lt $discord.IndexOf('/api/play/logs", sb.ToString()'))
+    $remember = $discord.IndexOf('CrashDump.Remember(want[1][1], id);')
+    $save = $discord.IndexOf('SaveLogCopy(id, snapshot);')
+    Yes 'the captured session ID is used to remember its crash before saving and sending logs' (
+        $remember -ge 0 -and $save -gt $remember -and
+        $discord.IndexOf('SendSessionLogs(id, ticket,') -gt $save -and
+        $discord.IndexOf('PostJson(Site + "/api/play/logs",') -gt $save)
     Yes 'the person is told at the prompt that a kept snapshot waits for staff, two at most' ($shell -match 'Kept until staff mark this crash looked at, then deleted at the next Play\. Two are kept at most')
     # The setting itself has no paragraph under it (#9224); the log says it
     # the moment it is turned on, before any Play writes one.
