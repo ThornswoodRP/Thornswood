@@ -322,6 +322,19 @@ yes('J10 only its owner is sent a page', w.propertyDefinition('thornswoodStaffPe
   yes('K4 somebody who is not staff never reaches the site, and is sent nobody\'s record', asked.length === 0 && !(view(HULDA) || { data: {} }).data.rows);
   S.reportCall = reports;
 }
+{
+  const reports = S.reportCall;
+  const rows = Array.from({length: 25}, (_, i) => ({id: 'iclosed' + i, state: 'closed', targetProfile: 1000}));
+  rows.push({id: 'iolderopen', state: 'new', targetProfile: 1000}, {id: 'ioldertaken', state: 'taken', targetProfile: 1000});
+  S.reportCall = (_request, done) => done(true, {rows});
+  send(BRILL, { do: 'close' });
+  const reportsPage = await ask(BRILL, { do: 'open', page: 'reports', pick: {} });
+  yes('Reports keeps active rows after 25 closed rows from the site', reportsPage.data.rows.slice(-2).map(r => r.id).join(',') === 'iolderopen,ioldertaken');
+  const onlinePage = await ask(BRILL, { do: 'open', page: 'online', pick: {} });
+  yes('Online counts open and taken reports for the character, but not closed reports', onlinePage.data.more[1000].reports === 2);
+  send(BRILL, { do: 'close' });
+  S.reportCall = reports;
+}
 v = await ask(BRILL, { do: 'open', page: 'online', pick: { pid: 1000, look: 'inspect' } });
 yes('J6 how somebody is', v.data.look.pid === 1000 && v.data.look.cls === 'Gatherer' && v.data.look.prof === 'Alchemist');
 v = await ask(BRILL, { do: 'open', page: 'online', pick: { pid: 1000, look: 'pack' } });
