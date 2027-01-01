@@ -53,7 +53,7 @@ namespace Thornswood
                 string found = null, section = "";
                 foreach (IniLine l in IniFile.Read(IniPath).Lines)
                 {
-                    section = SectionOf(l) ?? section;
+                    section = IniFile.SectionOf(l) ?? section;
                     if (!Same(section, "Render") || !Same(IniFile.KeyOf(l), key)) continue;
                     found = l.Text.Substring(l.Text.IndexOf('=') + 1).Trim();
                 }
@@ -70,12 +70,6 @@ namespace Thornswood
         }
 
         static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
-
-        static string SectionOf(IniLine line)
-        {
-            string t = line.Text.Trim();
-            return t.StartsWith("[") && t.EndsWith("]") ? t.Substring(1, t.Length - 2).Trim() : null;
-        }
 
         /// <summary>The mode the ini says now: two flags of Display Tweaks', three modes to a person.</summary>
         public static string Mode
@@ -216,7 +210,7 @@ namespace Thornswood
                 if (!File.Exists(path)) return null;
                 IniFile file = IniFile.Read(path);
                 bool edited = false;
-                foreach (Line l in lines) edited |= Put(file, l);
+                foreach (Line l in lines) edited |= file.Put(l.Section, l.Key, l.Value);
                 if (edited) file.Write(path);
                 changed = edited;
                 return null;
@@ -225,43 +219,6 @@ namespace Thornswood
             {
                 return Failure.Say("Display.Write, writing " + path, ex, path);
             }
-        }
-
-        /// <summary>One line into its own section: over the live one, else over the commented one, else new under the section's name.</summary>
-        static bool Put(IniFile file, Line want)
-        {
-            var dead = new Regex("^\\s*[#;]\\s*" + Regex.Escape(want.Key) + "\\s*=", RegexOptions.IgnoreCase);
-            string text = want.Key + "=" + want.Value, section = "";
-            int head = -1, commented = -1;
-            bool live = false, edited = false;
-            for (int i = 0; i < file.Lines.Count; i++)
-            {
-                IniLine l = file.Lines[i];
-                string name = SectionOf(l);
-                if (name != null)
-                {
-                    section = name;
-                    if (head < 0 && Same(name, want.Section)) head = i;
-                    continue;
-                }
-                if (!Same(section, want.Section)) continue;
-                if (commented < 0 && dead.IsMatch(l.Text)) commented = i;
-                if (!Same(IniFile.KeyOf(l), want.Key)) continue;
-                // Every live one: the game would take the last.
-                live = true;
-                if (l.Text.Substring(l.Text.IndexOf('=') + 1).Trim() == want.Value) continue;
-                l.Text = text;
-                edited = true;
-            }
-            if (live) return edited;
-            if (commented >= 0) { file.Lines[commented].Text = text; return true; }
-            if (head < 0)
-            {
-                head = file.Lines.Count;
-                file.Insert(head, "[" + want.Section + "]");
-            }
-            file.Insert(head + 1, text);
-            return true;
         }
 
         // ---- what the screen is actually set to -------------------------------

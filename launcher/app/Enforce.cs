@@ -197,6 +197,7 @@ namespace Thornswood
         {
             int changed = 0;
             Said.Clear();
+            if (!Paths.Collection && SkipStartupMovie()) changed++;
             foreach (Rule r in Rules())
             {
                 if (r.Existing && !File.Exists(r.File)) continue;
@@ -205,6 +206,28 @@ namespace Thornswood
             }
 
             return changed;
+        }
+
+        // #7763. On a quick start Skyrim waits for its Bink logo behind the
+        // character picker before the first mouse read. This override belongs
+        // only in the redirected Thornswood profile. The scroll, animated menu
+        // and loading screen are all drawn by the browser.
+        static bool SkipStartupMovie()
+        {
+            string path = Path.Combine(Paths.MyGames, "SkyrimCustom.ini");
+            try
+            {
+                // The private folder itself must not point into another
+                // profile. Only the Saves folder underneath it is redirected.
+                var profile = new DirectoryInfo(Paths.MyGames);
+                if (!profile.Exists || (profile.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+                IniFile file = File.Exists(path) ? IniFile.Read(path) : new IniFile();
+                if (!file.Put("General", "sIntroSequence", "0")) return false;
+                file.Write(path);
+                return true;
+            }
+            catch (Exception ex) { Swallow.Note("Enforce.SkipStartupMovie, " + path, ex); }
+            return false;
         }
 
         /// <summary>
