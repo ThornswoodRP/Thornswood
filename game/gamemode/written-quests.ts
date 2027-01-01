@@ -123,12 +123,17 @@
       if (s.do === 'go' && (typeof s.cell !== 'string' || !s.cell || !point(s.pos))) { return n + 'choose the place from the list.'; }
       if (s.do === 'wait' && !whole(s.minutes, 1, 10080)) { return n + 'wait from 1 minute to 7 days.'; }
     }
-    if (!whole(q.gold, 0, 1000000)) { return 'Pay from 0 to 1,000,000 gold.'; }
+    var why = wrongReward(q);
+    if (why) { return why; }
+    if (!whole(q.hours, 0, 8760)) { return 'Again after 0 to 8,760 hours.'; }
+    return '';
+  }
+  function wrongReward(q) {
+    if (!plain(q) || !whole(q.gold, 0, 1000000)) { return 'Pay from 0 to 1,000,000 gold.'; }
     if (!Array.isArray(q.items) || q.items.length > REWARDS || !q.items.every(function (r) {
       return plain(r) && desc(r.item) && words(r.name, 80) && whole(r.count, 1, 1000); })) {
       return 'Choose up to ' + REWARDS + ' reward items from the list, 1 to 1,000 of each.';
     }
-    if (!whole(q.hours, 0, 8760)) { return 'Again after 0 to 8,760 hours.'; }
     return '';
   }
   function rewardKey(q) { return JSON.stringify([q.gold, q.items.map(function (r) { return [r.item, r.count]; })]); }
@@ -139,7 +144,8 @@
       rev    goes up by one with every save
       on     false: nobody new is offered it
       yes    the reward the Council said yes to (rewardKey), or ''
-      liveRev  the save whose reward everybody who holds it is paid
+      liveRev and liveReward  the last approved reward for existing takers
+      pendingLive  the current reward is for everyone once the Council approves it
   */
   function createBook(deps) {
     var store = { v: 1, next: 1, quests: {} }, broken = '';
@@ -150,7 +156,15 @@
         if (!plain(saved) || saved.v !== 1 || !whole(saved.next, 1, 1e9) || !plain(saved.quests)) { throw Error('it is not a quest book'); }
         Object.keys(saved.quests).forEach(function (id) {
           var q = saved.quests[id], why = /^w-[1-9][0-9]{0,8}$/.test(id) ? wrongShape(q) : 'its number';
-          if (why || q.id !== id || !whole(q.rev, 1, 1e9) || !whole(q.liveRev, 0, 1e9)) { throw Error(id + ': ' + why); }
+          if (why || q.id !== id || !whole(q.rev, 1, 1e9) || !whole(q.liveRev, 0, q.rev) ||
+              (q.liveReward !== undefined && (!q.liveRev || wrongReward(q.liveReward))) ||
+              (q.pendingLive !== undefined && typeof q.pendingLive !== 'boolean')) { throw Error(id + ': ' + why); }
+          // Old books kept only a revision. The current reward is provably
+          // that revision's reward only if there have been no later saves.
+          if (q.liveReward === undefined && q.liveRev && q.liveRev === q.rev) {
+            if (waits(q)) { q.pendingLive = true; q.liveRev = 0; }
+            else { keepLiveReward(q, q.rev); }
+          }
         });
         store = saved;
       }
@@ -171,6 +185,11 @@
       return q.items.reduce(function (sum, r) { return sum + deps.value(r.item) * r.count; }, q.gold);
     }
     function waits(q) { return worth(q) > COUNCIL_OVER && q.yes !== rewardKey(q); }
+    function keepLiveReward(q, rev) {
+      q.liveRev = rev;
+      q.liveReward = copy({ gold: q.gold, items: q.items });
+      delete q.pendingLive;
+    }
     function live(q) { return !broken && q.on !== false && !waits(q); }
     /* Saves a quest: a new one when it has no id. rev is the save it was opened at. */
     function save(draft, council, everyoneLive) {
@@ -187,8 +206,13 @@
       q.id = was ? was.id : 'w-' + next.next++;
       q.rev = was ? was.rev + 1 : 1;
       q.yes = council ? rewardKey(q) : was ? was.yes : '';
-      q.liveRev = was ? was.liveRev : 0;
-      if (was && everyoneLive && kindOf(q) === 'kill' && rewardKey(was) !== rewardKey(q)) { q.liveRev = q.rev; }
+      q.liveRev = was && was.liveReward ? was.liveRev : 0;
+      if (q.liveRev) { q.liveReward = was.liveReward; }
+      var changedReward = was && rewardKey(was) !== rewardKey(q);
+      if (was && kindOf(q) === 'kill' && (changedReward ? everyoneLive : was.pendingLive)) {
+        if (waits(q)) { q.pendingLive = true; }
+        else { keepLiveReward(q, q.rev); }
+      }
       next.quests[q.id] = q;
       why = write(next);
       return why ? { ok: false, why: why } : { ok: true, quest: q, was: was, waits: waits(q) };
@@ -207,7 +231,10 @@
       error: function () { return broken; },
       save: save, worth: worth, waits: waits, live: live,
       turn: function (id, rev, on) { return change(id, rev, function (q) { q.on = on; }); },
-      yes: function (id, rev) { return change(id, rev, function (q) { q.yes = rewardKey(q); }); },
+      yes: function (id, rev) { return change(id, rev, function (q) {
+        q.yes = rewardKey(q);
+        if (q.pendingLive) { keepLiveReward(q, q.rev + 1); }
+      }); },
       remove: function (id, rev) { return change(id, rev, function (q, next) { delete next.quests[id]; return false; }); }
     };
   }
@@ -274,7 +301,7 @@
     }
     function reward(id, open) {
       var now = book.get(id);
-      return now && now.liveRev > open.q.rev && !book.waits(now) ? now : open.q;
+      return now && now.liveReward && now.liveRev > open.q.rev ? now.liveReward : open.q;
     }
     function rewardWords(q) {
       var out = q.gold ? [q.gold + ' gold'] : [];

@@ -150,9 +150,9 @@ try {
       try { fs.unlinkSync(path.join(UP, name)); return { ok: true }; }
       catch (e) { return { ok: e.code === 'ENOENT', code: e.code }; }
     };
-    const fn = new Function('fs', 'path', 'console', 'putJson', 'deleteUpload', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEMPTS', 'SESSIONS', 'SLOGS',
+    const fn = new Function('fs', 'path', 'console', 'putJson', 'deleteUpload', 'freshGalleryReports', 'GALLERY_HOLD_DAYS', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEMPTS', 'SESSIONS', 'SLOGS',
       'TROUBLE_FILE', 'ROSTER', 'INBOX', 'PRAYERS', 'GPENDING', 'GALLERY', 'GREPORTS', 'UPMETA', 'SETTINGS', 'PCS', 'LOGOS', cut[1] + '\napplyDeletionRequests();');
-    fn(fs, path, { log: (l) => logged.push(l), error: (l) => logged.push(l) }, putJson, deleteUpload, D, UP,
+    fn(fs, path, { log: (l) => logged.push(l), error: (l) => logged.push(l) }, putJson, deleteUpload, rows => rows, 30, D, UP,
       path.join(D, 'linked.json'), path.join(D, 'rules-accepted.json'), path.join(D, 'signins.json'), path.join(D, 'sessions.json'),
       path.join(D, 'session-logs'), path.join(FB, 'trouble.json'), path.join(D, 'roster.json'), path.join(FB, 'inbox.json'), path.join(FB, 'prayers.json'),
       path.join(D, 'gallery-pending.json'), path.join(D, 'gallery.json'), path.join(D, 'gallery-reports.json'), path.join(UP, 'uploads.json'),
@@ -182,10 +182,10 @@ try {
         J(path.join(FB, 'inbox.json')).map((x) => x.kind).join(',') === 'report,ticket');
     yes('  their shrine prayer goes and the other prayer stays',
         J(path.join(FB, 'prayers.json')).map((x) => x.id).join(',') === 'yours');
-    yes('  their waiting and approved pictures go with the file; the reported one and the others stay',
+    yes('  their waiting and approved pictures go; the reported one is held off the gallery',
         J(path.join(D, 'gallery-pending.json')).length === 1 && !fs.existsSync(path.join(UP, 'mine.png')) && !fs.existsSync(path.join(UP, 'approved.png')) &&
-        J(path.join(D, 'gallery.json')).map((g) => g.name).join(',') === 'reported.png,yours2.png' && fs.existsSync(path.join(UP, 'reported.png')) &&
-        !J(path.join(UP, 'uploads.json'))['approved.png'] && !!J(path.join(UP, 'uploads.json'))['reported.png']);
+        J(path.join(D, 'gallery.json')).map((g) => g.name).join(',') === 'yours2.png' && fs.existsSync(path.join(UP, 'reported.png')) &&
+        !J(path.join(UP, 'uploads.json'))['approved.png'] && J(path.join(UP, 'uploads.json'))['reported.png'].deletionHold === true);
     yes('  staff\'s records are not touched', rd(path.join(D, 'bans.json')) === bans);
     yes('  the request is deleted, and the log says counts and never an id',
         !fs.existsSync(path.join(D, 'deletion-requests.json')) && /done, and the request is gone/.test(said) && !/111111111111111111|5001/.test(said));

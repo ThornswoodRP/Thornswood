@@ -170,6 +170,69 @@ if (social && trade) {
     yes('ordinary roster receives neither staff roster nor Discord account facts',other.staffOnline===null&&!JSON.stringify(other.online).includes('12345'));
   }
 
+  // #11048. Ordinary lists must agree even when a hidden friend changes
+  // character, is also muted and leads the party. The staff list is separate.
+  {
+    const w = world();
+    const a = w.person(0xff000021, 'Asta', 401), b = w.person(0xff000022, 'Kept', 402);
+    const c = w.person(0xff000023, 'Another', 403, 'far:X.esm');
+    w.soc.addFriend(a, b);
+    w.soc.toggleMute(a, 402, 'Kept');
+    w.soc.joinParty(402, 401);
+    w.soc.joinParty(402, 403);
+    w.store[b].appearance.name = 'Current';
+    let hiding = false, seen = w.clock.now - 30000;
+    w.g.__thornswoodStaffTools = { isInvisible: id => hiding && id === b };
+    w.g.__thornswoodCommandRoles = { staff: pid => pid === 403 };
+    w.mp.getActorsByProfileId = pid => pid === 402 ? [b] : [];
+    w.g.__thornswoodCharacter = { lastOn: id => id === b ? seen : 0 };
+    const member = v => v.party.find(m => m.p === 402);
+    const visible = w.soc.view(a);
+    yes('a visible friend uses the current name and counts as nearby',
+        visible.friends[0].on && visible.friends[0].name === 'Current' && member(visible).on && visible.together === 1);
+    w.soc.nearTick();
+    hiding = true;
+    const hiddenSince = seen;
+    yes('a refresh before the next nearby update also hides them',
+        !w.soc.view(c).near.some(r => r.p === 402) && !w.soc.view(a).near.some(r => r.p === 402));
+    w.soc.nearTick();
+    // A hidden member's own view cannot change the date another person sees.
+    w.soc.view(b);
+    seen += 30000;
+    const away = w.soc.view(a);
+    yes('the hidden friend keeps their old name and last seen on both lists',
+        [away.friends[0], member(away)].every(r => !r.on && r.name === 'Kept' && r.seen === hiddenSince));
+    yes('an old invite button and a mute switch behave as for a friend who left',
+        !w.soc.friendNow(a, 402).actorId && w.soc.resolveKnown(a, '402').name === 'Kept' &&
+        !w.soc.resolveKnown(a, 'Current').pid);
+    yes('the muted list also treats the hidden friend as away',
+        !away.hidden[0].on && away.hidden[0].name === 'Kept' && away.hidden[0].muted);
+    yes('no online, nearby or party count reveals the hidden member',
+        !away.online.some(r => r.p === 402) && !away.near.some(r => r.p === 402) && away.together === 0);
+    yes('the party, its leader and the actual work bonus are unchanged',
+        member(away).leader && w.soc.partyOf(402) === w.soc.partyOf(401) && w.soc.workBonus(a) > 1 && w.soc.isFriend(a, 402));
+    const own = w.soc.view(b), staff = w.soc.view(c);
+    yes('a hidden member sees themselves and only the staff list sees their real presence',
+        own.online[0].me && member(own).on && member(own).name === 'Current' && staff.staffOnline.some(r => r.p === 402 && r.name === 'Current') &&
+        !member(staff).on && member(staff).name === 'Stranger' && !member(staff).seen && !away.staffOnline);
+    w.g.__thornswoodStaffPermissions = { allows: (pid, key) => pid === 401 && key === 'online' };
+    yes('the roster follows explicit permissions independently of the public rows',
+        !w.soc.view(c).staffOnline && w.soc.view(a).staffOnline.some(r => r.p === 402 && r.name === 'Current') &&
+        !member(w.soc.view(a)).on);
+    seen += 60000;
+    yes('their own view and a play time checkpoint do not advance last seen while hidden',
+        w.soc.view(a).friends[0].seen === away.friends[0].seen && away.friends[0].seen !== 0);
+    hiding = false;
+    const back = w.soc.view(a);
+    yes('coming out of hiding restores current names and presence without a new invitation',
+        [back.friends[0], member(back), back.hidden[0]].every(r => r.on && r.name === 'Current') &&
+        back.together === 1 && w.soc.friendNow(a, 402).actorId === b);
+    w.gone(b);
+    const gone = w.soc.view(a);
+    yes('a later real departure uses the newer last seen',
+        gone.friends[0].seen === seen && member(gone).seen === seen);
+  }
+
   // #11220. Only read a potential teacher's full record once another
   // visible player is actually in range. A miss counts as a read too.
   {

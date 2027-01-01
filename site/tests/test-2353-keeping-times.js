@@ -300,7 +300,7 @@ async function sweep() {
       ['sweepInbox(now)', 'sweepStaffRecords(now)', 'sweepModLog(now)', 'sweepGalleryReports(now)', 'expirePending(now)']
         .every((c) => rs.indexOf(c) >= 0));
   yes('and marks the expired queue before the removed uploads prune, so the file goes in the same pass',
-      rs.indexOf('expirePending(now)') >= 0 && rs.indexOf('expirePending(now)') < rs.indexOf('pruneRemovedUploads(now)'));
+      rs.indexOf('expirePending(now)') >= 0 && rs.indexOf('expirePending(now)') < rs.indexOf('pruneRemovedUploads(now, liveGalleryReports)'));
   yes('every write to the inbox goes through the keeping time',
       (site.match(/putJson\(INBOX, trimInbox\(/g) || []).length === 5 && !/putJson\(INBOX, obj\)/.test(site));
   yes('and so does the hub\'s read of it', /inbox: w\.admin && staffPolicy\.allowed\('main', w, 'reports', Date\.now\(\), 'admin'\) \? reportInboxFor\(trimInbox\(jsonFile\(INBOX, \[\]\), Date\.now\(\)\),\s*w\.id\) : \[\]/.test(site));

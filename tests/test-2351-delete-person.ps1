@@ -434,8 +434,8 @@ const deleteUpload = (name) => {
   try { fs.unlinkSync(path.join(UP, name)); return { ok: true }; }
   catch (e) { return { ok: e.code === 'ENOENT', code: e.code }; }
 };
-new Function('fs', 'path', 'putJson', 'deleteUpload', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEMPTS', 'SESSIONS', 'SLOGS', 'TROUBLE_FILE', 'ROSTER', 'INBOX', 'PRAYERS',
-  'GPENDING', 'GALLERY', 'GREPORTS', 'UPMETA', 'SETTINGS', 'PCS', 'LOGOS', block + '\napplyDeletionRequests();')(fs, path, putJson, deleteUpload, D, UP,
+new Function('fs', 'path', 'putJson', 'deleteUpload', 'freshGalleryReports', 'GALLERY_HOLD_DAYS', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEMPTS', 'SESSIONS', 'SLOGS', 'TROUBLE_FILE', 'ROSTER', 'INBOX', 'PRAYERS',
+  'GPENDING', 'GALLERY', 'GREPORTS', 'UPMETA', 'SETTINGS', 'PCS', 'LOGOS', block + '\napplyDeletionRequests();')(fs, path, putJson, deleteUpload, rows => rows, 30, D, UP,
   path.join(D, 'linked.json'), path.join(D, 'rules-accepted.json'), path.join(D, 'signins.json'), path.join(D, 'sessions.json'),
   path.join(D, 'session-logs'), path.join(FB, 'trouble.json'), path.join(D, 'roster.json'), path.join(FB, 'inbox.json'), path.join(FB, 'prayers.json'),
   path.join(D, 'gallery-pending.json'), path.join(D, 'gallery.json'), path.join(D, 'gallery-reports.json'), path.join(UP, 'uploads.json'),
@@ -514,7 +514,7 @@ new Function('fs', 'path', 'putJson', 'deleteUpload', 'DATA', 'UP', 'LINKED', 'R
         @($gl | Where-Object { $_.name -eq '20261002-approved.png' }).Count -eq 0 -and -not (Test-Path (Join-Path $Site 'uploads\20261002-approved.png')) -and
         $null -eq $um.'20261002-approved.png')
     Yes '  the one a report is about stays, and so do the old one with no account and somebody else''s' (
-        (@($gl | ForEach-Object { $_.name }) -join ',') -eq '20260901-old.png,20261003-reported.png,20261004-yours.png' -and
+        (@($gl | ForEach-Object { $_.name }) -join ',') -eq '20260901-old.png,20261004-yours.png' -and
         (Test-Path (Join-Path $Site 'uploads\20261003-reported.png')) -and $null -ne $um.'20261003-reported.png' -and
         (Test-Path (Join-Path $Site 'uploads\20260901-old.png')) -and (Test-Path (Join-Path $Site 'uploads\20261004-yours.png')))
     Yes 'bans, notes, PK, gallery reports and the staff log are as they were' (

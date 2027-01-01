@@ -10,7 +10,7 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { copyKeptChat, dropKeptChat, freshBans,
-  freshGalleryReports, freshNotes, freshPk, isObjectLike, retentionSweep,
+  freshGalleryReports, freshNotes, freshPk, isObjectLike, readSlogSet, retentionSweep,
   sessionWindow, stalePending };
 
 const fs     = require('fs');
@@ -283,10 +283,12 @@ function sessionWindow(row, now) {
 }
 function readSlogSet(key) {
   try {
-    const f = slogFile(key);
-    if (!fs.existsSync(f)) return { there: false, set: null };
-    return { there: true, set: JSON.parse(fs.readFileSync(f, 'utf8')) };
-  } catch (e) { return { there: true, set: null, code: (e && e.code) || 'unreadable' }; }
+    return { there: true, set: JSON.parse(fs.readFileSync(slogFile(key), 'utf8').replace(/^\uFEFF/, '')) };
+  } catch (e) {
+    // An access error must never give permission to replace a saved set.
+    if (e.code === 'ENOENT') return { there: false, set: null };
+    return { there: true, set: null, code: e.code || e.name };
+  }
 }
 function keptChatCurrent(row, chat) {
   if (!isObjectLike(chat) || !Array.isArray(chat.lines)) return false;
@@ -412,9 +414,12 @@ function retentionSweep() {
   /* In this order, an object literal's own: the queue's expired submissions
      are marked removed before the prune, so their files go in this same pass
      (#2353). */
+  const galleryReports = jsonFile(GREPORTS, null);
+  const liveGalleryReports = Array.isArray(galleryReports)
+    ? new Set(freshGalleryReports(galleryReports, now).filter(isRecord).map(r => String(r.name))) : null;
   return { sessions, keptChat, sessionLogs: pruneSessionLogs(),
            trouble: sweepTrouble(now), pending: expirePending(now),
-           removedUploads: pruneRemovedUploads(now),
+           removedUploads: pruneRemovedUploads(now, liveGalleryReports),
            signIns: sweepSignIns(now), signOuts: sweepSignOuts(now), inbox: sweepInbox(now), prayers: sweepInbox(now, PRAYERS),
            staff: sweepStaffRecords(now), moderationLog: sweepModLog(now),
            galleryReports: sweepGalleryReports(now), ledger: sweepLedger(now),

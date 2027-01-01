@@ -321,7 +321,7 @@ function uploadRemoved(name) {
   and says so again, rather than going quiet.
 */
 const GALLERY_HOLD_DAYS = 30;
-function pruneRemovedUploads(now) {
+function pruneRemovedUploads(now, liveReports = null) {
   const at = Number(now) || Date.now();
   const meta = jsonFile(UPMETA, {});
   const out = { deleted: 0, held: 0, failed: [] };
@@ -329,7 +329,7 @@ function pruneRemovedUploads(now) {
   for (const name of Object.keys(meta)) {
     const m = meta[name];
     if (!m || !m.removed) continue;
-    if (Number(m.heldUntil) > at) { out.held++; continue; }
+    if (Number(m.heldUntil) > at && (!m.deletionHold || !liveReports || liveReports.has(name))) { out.held++; continue; }
     const gone = deleteUpload(name);
     if (gone.ok) { delete meta[name]; changed = true; out.deleted++; }
     else out.failed.push({ file: name, code: gone.code });

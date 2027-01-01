@@ -200,7 +200,8 @@ yes('"Test it on me" starts it unsaved', v.ok && v.tested && v.testing && v.rows
 v = quests(102, 'save', draft());
 yes('a Loremaster\'s quest is saved, live, with the names read again', v.ok && v.saved === 'w-1' && v.quest.steps[2].name === 'the Alchemist, Whiterun' && v.quest.steps[0].cell === '165b6:Skyrim.esm' && v.rows[0].state === 'on');
 yes('the editor shows who has it now', v.quest.holders[0].name === 'Imani Saadia' && v.quest.holders[0].step === '2 of 3');
-yes('and never the Council\'s mark', v.quest.yes === undefined && v.quest.liveRev === undefined);
+yes('and never the Council\'s mark or live reward metadata', v.quest.yes === undefined && v.quest.liveRev === undefined &&
+  v.quest.liveReward === undefined && v.quest.pendingLive === undefined);
 v = quests(102, 'save', Object.assign({}, v.quest, { id: '', rev: 0, name: 'A rich road', gold: 500, items: [{ item: THINGS[1].desc, count: 1 }] }));
 yes('one worth over 1,000 waits for the Council', v.ok && /waits for a Council yes/.test(v.said) && v.quest.waits && v.rows[1].state === 'waits');
 yes('a Loremaster\'s own yes is not the Council\'s', !quests(102, 'yes', ['w-2', 1]).ok);

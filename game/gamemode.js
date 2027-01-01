@@ -24744,6 +24744,7 @@ const TOOLS = {
     accept: ['15498:Thornswood-Content.esp', '15499:Thornswood-Content.esp',
              '1549a:Thornswood-Content.esp'],
     name: 'crude fishing pole',
+    workName: 'fishing pole',
     where: 'A woodwright makes them from firewood, leather strips and tundra cotton.',
     broken: 'A woodwright can make you another. The master pole does not take dragon bone.',
     use: 'Press E on a set of fishing supplies by the water to cast.'
@@ -25051,7 +25052,7 @@ function toolGate(actorId, key) {
     it is how the FIRST tool of a starting class is placed. offerTool, the free
     replacement, had no caller after this and came out in #1038.
   */
-  return 'You need ' + aWord(tool.name) + ' in your pack for that. ' + tool.where;
+  return 'You need ' + aWord(tool.workName || tool.name) + ' in your pack for that. ' + tool.where;
 }
 
 /** The form ids that count as this tool, in accept order. */
@@ -25211,14 +25212,15 @@ function wearTool(actorId, key) {
   const D = globalThis.__thornswoodDurability;
   if (to && D && D.renameWorn) { D.renameWorn(actorId, entry.baseId, was, to); }
 
+  const name = tool.workName || tool.name;
   if (left > 0) {
     if (left === TOOL_WARN_AT) {
-      return 'Your ' + tool.name + ' is worn thin. It has a little work left in it.';
+      return 'Your ' + name + ' is worn thin. It has a little work left in it.';
     }
     return null;
   }
-  log(actorId.toString(16), 'broke a', tool.name, 'after', limit, 'uses');
-  return 'Your ' + tool.name + ' breaks. ' + tool.broken;
+  log(actorId.toString(16), 'broke a', name, 'after', limit, 'uses');
+  return 'Your ' + name + ' breaks. ' + tool.broken;
 }
 
 /**
@@ -55882,7 +55884,7 @@ module.exports = {
     d.items.push(item);
     if (row.data.fee) funds[hold] = (Number(funds[hold]) || 0) + row.data.fee;
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
-                   what: what, count: n, forName: to });
+                   what: what, count: n, forName: to, forPid: item.forPid });
     plog(who, '(profile ' + profileId + ') left', n, what, 'for', to, 'in', hold + '\'s drop box');
     return 'You left ' + (n > 1 ? n + ' ' : '') + what + ' in the box for ' + to + '.';
   }
@@ -56012,7 +56014,7 @@ module.exports = {
     if (it.count <= 0) { d.items.splice(at, 1); }
     var who = characterName(actorId);
     boxLog(hold, { act: 'out', n: it.n, who: profileId, whoName: who, by: it.by, byName: it.name || '',
-                   what: it.what || '', count: n, forName: it.forName || '',
+                   what: it.what || '', count: n, forName: it.forName || '', forPid: Number(it.forPid) || 0,
                    note: back ? back + ' of it rent, owed again' : '' });
     if(!save(true)){
       dropbox[hold]=beforeBox;owing=beforeOwing;
@@ -56402,7 +56404,7 @@ module.exports = {
     var logWas = d.log.slice();
     d.items.push(item);
     boxLog(key, { act: 'in', n: item.n, who: 0, whoName: name, by: 0, byName: name,
-                  what: what, count: n, forName: to, note: 'Not collected from the ship' });
+                  what: what, count: n, forName: to, forPid: item.forPid, note: 'Not collected from the ship' });
     if (!save()) {
       d.items.splice(d.items.indexOf(item), 1);
       d.log = logWas;
@@ -58444,8 +58446,10 @@ module.exports = {
       Object.keys(notices).forEach(function (hold) {
         (notices[hold] || []).forEach(function (n, i) {
           if (!n || !n.letter || !n.delivered || !n.deliveredTo || !n.text) { return; }
+          // A deleted courier leaves "somebody". A letter collected in person has no courier (#11027).
+          var carried = n.taken || n.takenName === 'somebody';
           (keptLetters[n.deliveredTo] || (keptLetters[n.deliveredTo] = [])).push({
-            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '',
+            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: carried ? n.takenName || 'somebody' : '',
             byPid: Number(n.taken) || 0, at: n.delivered,
             parcel: n.parcel ? (Number(n.parcel.count) > 1 ? n.parcel.count + ' ' : '') + (n.parcel.what || 'a parcel') : '' });
         });
@@ -60672,7 +60676,7 @@ module.exports = {
                  entry: JSON.parse(JSON.stringify(p.entry)), forName: name, forPid: by, at: Date.now() };
     d.items.push(item);
     boxLog(hold, { act: 'in', n: item.n, who: by, whoName: name, by: by, byName: name,
-                   what: item.what, count: item.count, forName: name, note: 'a parcel taken down off the board' });
+                   what: item.what, count: item.count, forName: name, forPid: item.forPid, note: 'a parcel taken down off the board' });
     p.boxed = item.n;
     return item.n;
   }
@@ -64350,6 +64354,13 @@ module.exports = {
       var kept = law.cellIn[d].people.filter(function (p) { return !mine(p.pid); });
       if (kept.length !== law.cellIn[d].people.length) { law.cellIn[d].people = kept; c.cells++; lawChanged = true; }
     });
+    // Older box records only have the recipient's name. Link them by hold
+    // and item number to a return, a waiting item or a newer record. Two
+    // characters can have the same name (#11026).
+    var forDeleted = Object.create(null);
+    function addressedToDeleted(hold, row) {
+      return row.forPid ? mine(row.forPid) : row.forName && forDeleted[hold + ':' + row.n];
+    }
     var at = Date.now();
     for (var h in notices) {
       if (!has(notices, h) || !Array.isArray(notices[h])) { continue; }
@@ -64359,6 +64370,7 @@ module.exports = {
         if (!n || typeof n !== 'object') { continue; }
         var touched = false;
         if (mine(n.by)) {
+          if (n.parcel && n.parcel.boxed) { forDeleted[h + ':' + n.parcel.boxed] = true; }
           // A parcel of theirs still going into somebody's pack stays up until that lands (#4560).
           var going = !!n.parcel && !n.down && parcelBusy(h, i, n);
           if (!n.down && !going) { n.down = at; n.downBy = 0; c.posts++; }
@@ -64393,22 +64405,37 @@ module.exports = {
         if (touched) { c.lines++; reg = true; }
       }
     }
+    // A pending deposit can land after this save. Keep the pack receipt
+    // and the goods, but do not put the deleted recipient back.
+    debits.forEach(function (debit) {
+      if (!debit || debit.kind !== 'box-left' || !debit.data || !mine(debit.data.toPid)) { return; }
+      debit.data.toPid = 0; debit.data.to = 'somebody'; c.box++; reg = true;
+    });
     for (var bh in dropbox) {
       if (!has(dropbox, bh) || !dropbox[bh] || typeof dropbox[bh] !== 'object') { continue; }
       var d = dropbox[bh];
+      var record = Array.isArray(d.log) ? d.log : [];
+      record.forEach(function (row) {
+        if (row && row.n && mine(row.forPid)) { forDeleted[bh + ':' + row.n] = true; }
+      });
       var items = Array.isArray(d.items) ? d.items : [];
       for (var j = 0; j < items.length; j++) {
         var it = items[j];
         if (it && mine(it.by)) { it.by = 0; it.name = 'somebody'; delete it.rent; c.box++; reg = true; }
-        if (it && mine(it.forPid)) { it.forPid = 0; c.box++; reg = true; }
+        if (it && addressedToDeleted(bh, it)) {
+          if (it.n) { forDeleted[bh + ':' + it.n] = true; }
+          it.forPid = 0; it.forName = 'somebody'; c.box++; reg = true;
+        }
       }
-      var record = Array.isArray(d.log) ? d.log : [];
       for (var k = 0; k < record.length; k++) {
         var l = record[k];
         if (!l) { continue; }
         var named = false;
         if (mine(l.who)) { l.who = 0; l.whoName = 'somebody'; named = true; }
         if (mine(l.by)) { l.by = 0; l.byName = 'somebody'; named = true; }
+        if (addressedToDeleted(bh, l)) {
+          l.forPid = 0; l.forName = 'somebody'; named = true;
+        }
         if (named) { c.boxRecord++; reg = true; }
       }
     }
@@ -89973,9 +90000,9 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
   name the marker reference found (fork, #9059), and sends /mapfound with
   that marker's desc. The server takes it only
   when that desc is a map marker in its own load order (a REFR carrying
-  XMRK) and the character stands within FOUND_REACH of it now, so a line
-  typed by hand or a modified client can add only a marker its character is
-  at, never the whole map.
+  XMRK) and the character stands in the same world or cell within
+  FOUND_REACH of it now. A line typed by hand or a modified client can add
+  only a marker its character is at, never the whole map.
 
   AT ARRIVAL, SHOW_PROPERTY hands the owner's game every found desc under a
   new stamp, and its script puts each one back on the map with AddToMap,
@@ -90072,9 +90099,9 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
   }
 
   /*
-    Where the map marker with this id stands, [x, y, z], or null when the id
-    is not a map marker in this load order: a REFR with an XMRK field. Its
-    DATA field opens with the position, three floats.
+    Where the map marker with this id stands and which world or cell owns it.
+    A marker is a REFR with an XMRK field. Its DATA field opens with the
+    position, three floats. The engine gives its global parent id separately.
   */
   var markerMemo = {};
   function markerAt(id) {
@@ -90087,7 +90114,10 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
       var rec = found && found.record;
       if (rec && String(rec.type) === 'REFR' && fieldOf(rec, 'XMRK')) {
         var data = fieldOf(rec, 'DATA');
-        if (data && data.length >= 12) { at = [float32(data, 0), float32(data, 4), float32(data, 8)]; }
+        if (data && data.length >= 12) {
+          at = { pos: [float32(data, 0), float32(data, 4), float32(data, 8)],
+                 parentId: rec.parentCellOrWorldId };
+        }
       }
     } catch (e) { at = null; }
     markerMemo[id] = at;
@@ -90135,10 +90165,13 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
     if (!at) { return 'not a map marker'; }
     var desc = descOf(markerId);
     if (!desc) { return 'not a map marker'; }
-    var pos = null;
-    try { pos = mp.get(id, 'pos'); } catch (e) { pos = null; }
-    if (!Array.isArray(pos) || pos.length < 3) { return 'nowhere'; }
-    var dx = Number(pos[0]) - at[0], dy = Number(pos[1]) - at[1], dz = Number(pos[2]) - at[2];
+    var location = null;
+    try { location = mp.get(id, 'locationalData'); } catch (e) { location = null; }
+    var pos = location && location.pos;
+    var here = location && location.cellOrWorldDesc && idOfDesc(location.cellOrWorldDesc);
+    if (!here || !Array.isArray(pos) || pos.length < 3) { return 'nowhere'; }
+    if (!at.parentId || here !== at.parentId) { return 'wrong world or cell'; }
+    var dx = Number(pos[0]) - at.pos[0], dy = Number(pos[1]) - at.pos[1], dz = Number(pos[2]) - at.pos[2];
     if (!(dx * dx + dy * dy + dz * dz <= FOUND_REACH * FOUND_REACH)) {
       mlog(hex(id), 'said they found', desc, 'from too far away; not kept');
       return 'too far';
@@ -114621,6 +114654,15 @@ module.exports = {
     return 0;
   }
 
+  // Only the public lists and their buttons respect /invisible. A hidden
+  // person is still online for staff, party membership and shared work.
+  function publiclyVisible(id) {
+    return memo('visible' + id, function () {
+      var tools = g.__thornswoodStaffTools;
+      return !(tools && tools.isInvisible && tools.isInvisible(id));
+    });
+  }
+
   /*
     Find somebody by what a person typed, or by the form id the crosshair gave.
 
@@ -114723,8 +114765,7 @@ module.exports = {
         var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
         if (look) { scar = look.scar; care = !!look.care; down = !!look.down; why = look.why; }
       } catch (eLook) { scar = ''; care = false; down = false; why = ''; }
-      var tools = g.__thornswoodStaffTools;
-      var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
+      var invisible = !publiclyVisible(id);
       /*
         And their fame (#8111): the titles and renown a tier 5 clear gave
         them, shown to anybody who looks at them, a stranger too.
@@ -114920,8 +114961,7 @@ module.exports = {
           p: spot.pos || [0, 0, 0],
           c: spot.cell
         };
-        var tools = g.__thornswoodStaffTools;
-        at[profileOf(id)].invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
+        at[profileOf(id)].invisible = !publiclyVisible(id);
       } catch (e) { }
     }
 
@@ -115248,7 +115288,7 @@ module.exports = {
     // Somebody who is no friend is a stranger, here or not (#7476).
     if (!s.friends[pid]) { return STRANGER; }
     var a = actorForProfile(pid);
-    if (a) { return nameOfPerson(a); }
+    if (a && publiclyVisible(a)) { return nameOfPerson(a); }
     var f = s.friends[pid];
     if (f && f.name) { return String(f.name); }
     var kept = [s.muted, s.textOff, s.namesOff];
@@ -115288,6 +115328,7 @@ module.exports = {
     if (hits.length > 1) { return { pid: 0, name: '', why: 'More than one friend by that name.' }; }
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
+    if (!publiclyVisible(target.actorId)) { return { pid: 0, name: '', why: 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
     // A typed name finds only somebody whose name you know: a stranger's
     // real name, or its first letters, gets the same answer as a name nobody
@@ -115309,7 +115350,7 @@ module.exports = {
     var s = stateOf(actorId);
     if (!s.friends[pid]) { return { actorId: 0, why: 'They are not on your friends list.' }; }
     var a = actorForProfile(pid);
-    if (!a) { return { actorId: 0, why: (knownName(s, pid) || 'That friend') + ' is not in the world right now.' }; }
+    if (!a || !publiclyVisible(a)) { return { actorId: 0, why: (knownName(s, pid) || 'That friend') + ' is not in the world right now.' }; }
     return { actorId: a, why: '' };
   }
 
@@ -115665,13 +115706,13 @@ module.exports = {
     ticks once, and a bonus for BEING together is a reason to travel together,
     which is the thing Blade and Patrick were both after.
   */
-  function partyNear(actorId) {
+  function partyNear(actorId, shown) {
     var pid = profileOf(actorId);
     var p = partyOf(pid);
     if (!p || p.members.length < 2) { return 0; }
     var n = 0;
     for (var i = 0; i < p.members.length; i++) {
-      if (p.members[i] === pid) { continue; }
+      if (p.members[i] === pid || (shown && !shown[p.members[i]])) { continue; }
       var them = actorForProfile(p.members[i]);
       if (them && together(actorId, them)) { n++; }
     }
@@ -116217,13 +116258,18 @@ module.exports = {
     var p = partyOf(mine);
     var here = {};
     var all = online();
-    for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
-
-    Object.keys(here).forEach(function (n) { delete seenLast[n]; });
     var visible = memo('visibleOnline', function () {
-      var tools = g.__thornswoodStaffTools;
-      return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
+      return all.filter(function (id) {
+        var pid = profileOf(id);
+        // Freeze the last public checkpoint even if no friend is looking
+        // yet. A hidden person's own tick must not refresh the time (#11048).
+        if (!publiclyVisible(id)) { lastSeen(pid); return false; }
+        delete seenLast[pid];
+        return true;
+      });
     });
+    for (var i = 0; i < visible.length; i++) { here[profileOf(visible[i])] = nameOfPerson(visible[i]); }
+    if (!here[mine]) { here[mine] = nameOfPerson(actorId); }
     var myWhere = whereIs(actorId);
     function distance(id) {
       var other = whereIs(id);
@@ -116274,7 +116320,7 @@ module.exports = {
           if(g.__thornswoodDisguise&&g.__thornswoodDisguise.worn(pid))tags.push('Disguised');
           if(silenced)tags.push('Muted');
           if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
-          return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
+          return {p:pid,name:nameOfPerson(id),me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
             tags:tags, account:info&&info.account||'', discordName:info&&info.discordName||'',
             down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced, spectate:watchable};
         }).filter(function (row) {return row.p>0;});
@@ -116310,7 +116356,8 @@ module.exports = {
         var mp2 = p.members[k];
         party.push({
           p: mp2, name: here[mp2] ? (mp2 === mine || sees(s, mp2) ? here[mp2] : STRANGER) : (s.friends[mp2] && s.friends[mp2].name) || STRANGER,
-          leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
+          leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine,
+          seen: !here[mp2] && s.friends[mp2] ? lastSeen(mp2) : 0
         });
       }
     }
@@ -116338,7 +116385,8 @@ module.exports = {
       if (!Object.prototype.hasOwnProperty.call(nearW, hex)) { continue; }
       var nr = nearW[hex] || {};
       var np = Number(nr.p) || 0;
-      if (!np) { continue; }
+      // A refresh from a button can arrive before the next nearby update.
+      if (!np || !here[np]) { continue; }
       near.push({
         id: hex, p: np, name: String(nr.n || 'somebody'),
         friend: !!nr.f,
@@ -116398,7 +116446,7 @@ module.exports = {
       staffOnline: staffOnline,
       staffAdmin: staffAdmin, staffPermissions:staffPermissions,
       hidden: hidden,
-      together: partyNear(actorId),
+      together: partyNear(actorId, here),
       bonus: Math.round(SOCIAL.partyBonus * 100), partyMost: SOCIAL.mostParty,
       namesAll: !!s.namesAll,
       strangersOff: !!s.strangersOff,
@@ -141915,12 +141963,17 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       if (s.do === 'go' && (typeof s.cell !== 'string' || !s.cell || !point(s.pos))) { return n + 'choose the place from the list.'; }
       if (s.do === 'wait' && !whole(s.minutes, 1, 10080)) { return n + 'wait from 1 minute to 7 days.'; }
     }
-    if (!whole(q.gold, 0, 1000000)) { return 'Pay from 0 to 1,000,000 gold.'; }
+    var why = wrongReward(q);
+    if (why) { return why; }
+    if (!whole(q.hours, 0, 8760)) { return 'Again after 0 to 8,760 hours.'; }
+    return '';
+  }
+  function wrongReward(q) {
+    if (!plain(q) || !whole(q.gold, 0, 1000000)) { return 'Pay from 0 to 1,000,000 gold.'; }
     if (!Array.isArray(q.items) || q.items.length > REWARDS || !q.items.every(function (r) {
       return plain(r) && desc(r.item) && words(r.name, 80) && whole(r.count, 1, 1000); })) {
       return 'Choose up to ' + REWARDS + ' reward items from the list, 1 to 1,000 of each.';
     }
-    if (!whole(q.hours, 0, 8760)) { return 'Again after 0 to 8,760 hours.'; }
     return '';
   }
   function rewardKey(q) { return JSON.stringify([q.gold, q.items.map(function (r) { return [r.item, r.count]; })]); }
@@ -141931,7 +141984,8 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       rev    goes up by one with every save
       on     false: nobody new is offered it
       yes    the reward the Council said yes to (rewardKey), or ''
-      liveRev  the save whose reward everybody who holds it is paid
+      liveRev and liveReward  the last approved reward for existing takers
+      pendingLive  the current reward is for everyone once the Council approves it
   */
   function createBook(deps) {
     var store = { v: 1, next: 1, quests: {} }, broken = '';
@@ -141942,7 +141996,15 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         if (!plain(saved) || saved.v !== 1 || !whole(saved.next, 1, 1e9) || !plain(saved.quests)) { throw Error('it is not a quest book'); }
         Object.keys(saved.quests).forEach(function (id) {
           var q = saved.quests[id], why = /^w-[1-9][0-9]{0,8}$/.test(id) ? wrongShape(q) : 'its number';
-          if (why || q.id !== id || !whole(q.rev, 1, 1e9) || !whole(q.liveRev, 0, 1e9)) { throw Error(id + ': ' + why); }
+          if (why || q.id !== id || !whole(q.rev, 1, 1e9) || !whole(q.liveRev, 0, q.rev) ||
+              (q.liveReward !== undefined && (!q.liveRev || wrongReward(q.liveReward))) ||
+              (q.pendingLive !== undefined && typeof q.pendingLive !== 'boolean')) { throw Error(id + ': ' + why); }
+          // Old books kept only a revision. The current reward is provably
+          // that revision's reward only if there have been no later saves.
+          if (q.liveReward === undefined && q.liveRev && q.liveRev === q.rev) {
+            if (waits(q)) { q.pendingLive = true; q.liveRev = 0; }
+            else { keepLiveReward(q, q.rev); }
+          }
         });
         store = saved;
       }
@@ -141963,6 +142025,11 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       return q.items.reduce(function (sum, r) { return sum + deps.value(r.item) * r.count; }, q.gold);
     }
     function waits(q) { return worth(q) > COUNCIL_OVER && q.yes !== rewardKey(q); }
+    function keepLiveReward(q, rev) {
+      q.liveRev = rev;
+      q.liveReward = copy({ gold: q.gold, items: q.items });
+      delete q.pendingLive;
+    }
     function live(q) { return !broken && q.on !== false && !waits(q); }
     /* Saves a quest: a new one when it has no id. rev is the save it was opened at. */
     function save(draft, council, everyoneLive) {
@@ -141979,8 +142046,13 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       q.id = was ? was.id : 'w-' + next.next++;
       q.rev = was ? was.rev + 1 : 1;
       q.yes = council ? rewardKey(q) : was ? was.yes : '';
-      q.liveRev = was ? was.liveRev : 0;
-      if (was && everyoneLive && kindOf(q) === 'kill' && rewardKey(was) !== rewardKey(q)) { q.liveRev = q.rev; }
+      q.liveRev = was && was.liveReward ? was.liveRev : 0;
+      if (q.liveRev) { q.liveReward = was.liveReward; }
+      var changedReward = was && rewardKey(was) !== rewardKey(q);
+      if (was && kindOf(q) === 'kill' && (changedReward ? everyoneLive : was.pendingLive)) {
+        if (waits(q)) { q.pendingLive = true; }
+        else { keepLiveReward(q, q.rev); }
+      }
       next.quests[q.id] = q;
       why = write(next);
       return why ? { ok: false, why: why } : { ok: true, quest: q, was: was, waits: waits(q) };
@@ -141999,7 +142071,10 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       error: function () { return broken; },
       save: save, worth: worth, waits: waits, live: live,
       turn: function (id, rev, on) { return change(id, rev, function (q) { q.on = on; }); },
-      yes: function (id, rev) { return change(id, rev, function (q) { q.yes = rewardKey(q); }); },
+      yes: function (id, rev) { return change(id, rev, function (q) {
+        q.yes = rewardKey(q);
+        if (q.pendingLive) { keepLiveReward(q, q.rev + 1); }
+      }); },
       remove: function (id, rev) { return change(id, rev, function (q, next) { delete next.quests[id]; return false; }); }
     };
   }
@@ -142066,7 +142141,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     }
     function reward(id, open) {
       var now = book.get(id);
-      return now && now.liveRev > open.q.rev && !book.waits(now) ? now : open.q;
+      return now && now.liveReward && now.liveRev > open.q.rev ? now.liveReward : open.q;
     }
     function rewardWords(q) {
       var out = q.gold ? [q.gold + ' gold'] : [];
@@ -142876,7 +142951,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       var full = JSON.parse(JSON.stringify(own));
       full.own = true; full.gateKey = keyOf(own.gate); full.rank = own.gate.rank || ''; full.waits = w.book.waits(own);
       full.holders = w.holdersOf(id);
-      delete full.yes; delete full.liveRev;
+      delete full.yes; delete full.liveRev; delete full.liveReward; delete full.pendingLive;
       return full;
     }
     var q = jobs(), row = (q ? q.catalogue() : []).filter(function (r) { return r.id === id; })[0], delivery = row ? null : DELIVERIES.filter(function (r) { return r.id === id; })[0];

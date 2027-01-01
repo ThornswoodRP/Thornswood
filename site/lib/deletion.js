@@ -14,7 +14,8 @@ const fs     = require('fs');
 const path   = require('path');
 const { DATA } = require('./base');
 const { INBOX, PRAYERS, putJson, RULES_OK } = require('./store');
-const { deleteUpload, GALLERY, GPENDING, GREPORTS, UPMETA } = require('./uploads');
+const { deleteUpload, GALLERY, GALLERY_HOLD_DAYS, GPENDING, GREPORTS, UPMETA } = require('./uploads');
+const { freshGalleryReports } = require('./retention');
 const { LINKED } = require('./discord');
 const { ROSTER } = require('./roster');
 const { ATTEMPTS } = require('./signins');
@@ -107,6 +108,8 @@ function applyDeletionRequests() {
   const unlinks = new Set();
   const pictures = new Set();
   const now = Date.now();
+  const reported = new Set(freshGalleryReports(f.reports.v, now).filter(isObj).map(r => String(r.name)));
+  let hasPrivateHold = false;
 
   for (const person of people) {
     const id = String(person.discordId);
@@ -188,21 +191,27 @@ function applyDeletionRequests() {
     filter('pending', (x) => {
       if (!(isObj(x) && String(x.discordId || '') === id)) return true;
       const name = String(x.name || '');
-      if (ok(name)) {
+      if (ok(name) && !(reported.has(name) && isObj(f.umeta.v[name]) && String(f.umeta.v[name].discordId || '') === id)) {
         pictures.add(name);
         if (has(f.umeta.v, name)) { delete f.umeta.v[name]; f.umeta.dirty = true; }
       }
       return false;
     }, 'gallery submissions waiting for staff');
-    const reported = new Set(f.reports.v.filter(isObj).map((x) => String(x.name)));
     for (const name of Object.keys(f.umeta.v)) {
       const m = f.umeta.v[name];
       if (!isObj(m) || String(m.discordId || '') !== id || !ok(name)) continue;
-      if (reported.has(name) || (m.removed && Number(m.heldUntil) > now)) continue;
+      if (m.removed && !m.deletionHold && Number(m.heldUntil) > now) continue;
       const before = f.gallery.v.length;
       f.gallery.v = f.gallery.v.filter((g) => !(isObj(g) && String(g.name) === name));
       if (f.gallery.v.length !== before) { f.gallery.dirty = true; gone('approved gallery pictures', 1); }
       else gone('other gallery files they sent', 1);
+      if (reported.has(name) && (!m.deletionHold || Number(m.heldUntil) > now)) {
+        hasPrivateHold = true;
+        f.umeta.v[name] = { ...m, removed: Number(m.removed) || now, deletionHold: true,
+          heldUntil: m.deletionHold ? m.heldUntil : now + GALLERY_HOLD_DAYS * 86400000 };
+        f.umeta.dirty = true;
+        continue;
+      }
       pictures.add(name);
       delete f.umeta.v[name];
       f.umeta.dirty = true;
@@ -216,9 +225,15 @@ function applyDeletionRequests() {
     if (!result.ok) { say('a gallery file could not be deleted (' + result.code + '); the request waits for the next start'); return; }
     gone('gallery files', 1);
   }
-  let whole = true;
+  let whole = true, listsSaved = true;
   for (const k of Object.keys(f)) {
-    if (f[k].dirty && !putJson(f[k].p, f[k].v)) { say(path.basename(f[k].p) + ' could not be written'); whole = false; }
+    // A hold can be pruned only after the public and pending lists are saved.
+    if (k === 'umeta' && hasPrivateHold && !listsSaved) continue;
+    if (f[k].dirty && !putJson(f[k].p, f[k].v)) {
+      say(path.basename(f[k].p) + ' could not be written');
+      if (k === 'gallery' || k === 'pending') listsSaved = false;
+      whole = false;
+    }
   }
   for (const p of unlinks) {
     try { fs.unlinkSync(p); gone(path.dirname(p) === SLOGS ? 'launcher logs' : 'gallery files', 1); }
