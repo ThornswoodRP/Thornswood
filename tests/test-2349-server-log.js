@@ -133,10 +133,11 @@ try {
   const tornLog = path.join(torn, 'server.log');
   fs.writeFileSync(tornLog + '.3', mixed);
   const realWrite = fs.writeSync;
-  let calls = 0;
   let tornSaid = [];
-  fs.writeSync = function () {
-    if (++calls === 2) throw Object.assign(new Error('EIO: a stand-in'), { code: 'EIO' });
+  fs.writeSync = function (fd, buf, offset, count, at) {
+    if (at === 0 && buf.subarray(offset, offset + count).toString().startsWith(stamp(now - 29 * DAY))) {
+      throw Object.assign(new Error('EIO: a stand-in'), { code: 'EIO' });
+    }
     return realWrite.apply(fs, arguments);
   };
   try { tornSaid = W.sweep(tornLog, now); } finally { fs.writeSync = realWrite; }
@@ -144,6 +145,48 @@ try {
   yes('a cut that stops part way leaves no old line and loses no new one',
     left.indexOf('203.0.113.10') < 0 && left.indexOf('at old') < 0 && left.indexOf('203.0.113.11') >= 0 && left.indexOf('listening') >= 0);
   yes('  and is said', tornSaid.some((l) => /could not take the lines/.test(l) && l.indexOf('EIO') >= 0));
+
+  const oldPart = stamp(now - 35 * DAY) + 'expired\n';
+  const retained = stamp(now - 29 * DAY) + 'keep this line\n' + '    ' + 'x'.repeat(100) + '\n' + stamp(now - 2 * DAY) + 'keep this too\n';
+  const realTruncate = fs.ftruncateSync;
+  for (const point of ['during copy', 'before truncation']) {
+    const file = tornLog + '.3';
+    fs.writeFileSync(file, oldPart + retained);
+    const inode = fs.statSync(file, { bigint: true }).ino;
+    let hit = false, short = false, out;
+    const stop = () => { hit = true; throw Object.assign(new Error('EIO: interrupted ' + point), { code: 'EIO' }); };
+    fs.writeSync = function (fd, buf, offset, count, at) {
+      if (point === 'during copy' && at === 0 && buf.subarray(offset, offset + count).toString().startsWith(stamp(now - 29 * DAY))) {
+        short = true;
+        return realWrite.call(fs, fd, buf, offset, oldPart.length + 8, at);
+      }
+      if (short) stop();
+      return realWrite.apply(fs, arguments);
+    };
+    fs.ftruncateSync = function () { if (point === 'before truncation') stop(); return realTruncate.apply(fs, arguments); };
+    try { out = W.sweep(tornLog, now); } finally { fs.writeSync = realWrite; fs.ftruncateSync = realTruncate; }
+    yes('an interruption ' + point + ' is reached and reported', hit && out.some((l) => l.includes('EIO: interrupted')));
+    W.sweep(tornLog, now);
+    yes('after an interruption ' + point + ', the next sweep leaves exactly the retained bytes in the same file',
+      rd(file) === retained && fs.statSync(file, { bigint: true }).ino === inode);
+  }
+
+  // Interrupt the journal itself, before any retained bytes are moved.
+  for (const at of [1, Buffer.byteLength(oldPart + retained), Buffer.byteLength(oldPart + retained + retained)]) {
+    const file = tornLog + '.3';
+    fs.writeFileSync(file, oldPart + retained);
+    const inode = fs.statSync(file, { bigint: true }).ino;
+    let short = false, stopped = false;
+    fs.writeSync = function (fd, buf, offset, count, pos) {
+      if (short) { stopped = true; throw new Error('EIO: interrupted staging'); }
+      if (pos === at) { short = true; return realWrite.call(fs, fd, buf, offset, 3, pos); }
+      return realWrite.apply(fs, arguments);
+    };
+    try { W.sweep(tornLog, now); } finally { fs.writeSync = realWrite; }
+    W.sweep(tornLog, now);
+    yes('after a short journal write at byte ' + at + ', the cut leaves exactly the retained bytes in the same file',
+      stopped && rd(file) === retained && fs.statSync(file, { bigint: true }).ino === inode);
+  }
 
   // Another file put at the name between the look and the write is not
   // written over with the first one's lines.

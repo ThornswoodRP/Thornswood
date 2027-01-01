@@ -190,33 +190,89 @@ function cutPoint(buf, cutoff) {
 // All of buf, from a place in the file on: one write may take only a part.
 function writeAt(fd, buf, at) {
   let done = 0;
-  while (done < buf.length) done += fs.writeSync(fd, buf, done, buf.length - done, at + done);
+  while (done < buf.length) {
+    const n = fs.writeSync(fd, buf, done, buf.length - done, at + done);
+    if (n === 0) throw new Error('writing the cut made no progress');
+    done += n;
+  }
+}
+
+// The first byte marks a cut before the tail is ready. Both values are
+// outside UTF-8. The header fits inside even the shortest expired stamp.
+const CUT_PREP = 0xc0, CUT_STAGE = 0xc1;
+const CUT_HEADER = 17;
+const CUT_MAGIC = Buffer.from('\x00Thornswood log cut v1\x00');
+const CUT_FOOTER = CUT_MAGIC.length + 16;
+function cutTail(fd, size) {
+  if (size < CUT_FOOTER) return null;
+  const f = Buffer.alloc(CUT_FOOTER);
+  if (fs.readSync(fd, f, 0, f.length, size - f.length) !== f.length || !f.subarray(16).equals(CUT_MAGIC)) return null;
+  const end = f.readUInt32LE(0), cut = f.readUInt32LE(4);
+  const mtime = f.readDoubleLE(8);
+  if (cut < CUT_HEADER || cut >= end || end + (end - cut) + CUT_FOOTER !== size || !Number.isFinite(mtime)) return null;
+  return { end, cut, mtime };
 }
 
 /*
-  The lines before the window taken out of the file itself, never by putting
-  a new one in its place (#6219). An install gives the server's task its rule
-  on every log and then runs --roll as an administrator, so a new file was
-  the administrators', with no rule for the task, and the task could never
-  cut or delete it again.
-  The old lines are blanked first and the rest is then moved down over them,
-  front to back, so a stop part way leaves no old line on disk and loses none
-  of the others. What is written is worked out from what this one handle
-  reads, never from an earlier look, so another file put at the name since
-  then is not written over with this one's lines.
+  Preserve the file, its owner and its rules (#6219). A cut is committed by
+  truncation, not by writing the first fresh stamp. Before changing any
+  retained bytes, stage them past the old end on the same handle and write
+  a footer. The footer survives every front write and disappears only when
+  the file has its final length. No other file needs permissions or holds
+  any log lines.
+
+  Before the footer is ready, the front marker says whether the header is
+  incomplete (nothing appended yet) or gives the original range. In either
+  case the original retained bytes are still intact. Only process stops are
+  covered here, not loss of the filesystem's own writes.
 */
-function cutInPlace(file, cutoff) {
+function cutInPlace(file, cutoff, wasPending) {
   const fd = fs.openSync(file, 'r+');
   try {
     const st = fs.fstatSync(fd);
     const buf = fs.readFileSync(fd);
-    const cut = cutPoint(buf, cutoff).cut;
-    if (cut <= 0) throw new Error('it changed while it was being read');
-    writeAt(fd, Buffer.alloc(cut, 10), 0);
-    writeAt(fd, buf.subarray(cut), 0);
-    fs.ftruncateSync(fd, buf.length - cut);
-    fs.futimesSync(fd, st.atime, st.mtime);
+    let tail = cutTail(fd, st.size);
+    const prep = buf[0] === CUT_PREP, staging = buf[0] === CUT_STAGE;
+    if (!tail && !prep && !staging && wasPending) throw new Error('it changed while it was being read');
+    if (!tail) {
+      let end = buf.length, cut;
+      if (staging) {
+        const h = buf.toString('ascii', 1, CUT_HEADER);
+        end = parseInt(h.slice(0, 8), 16);
+        cut = parseInt(h.slice(8), 16);
+        if (!/^[0-9a-f]{16}$/.test(h) || cut < CUT_HEADER || cut >= end || end > buf.length) throw new Error('invalid log cut header');
+      } else {
+        cut = cutPoint(buf, cutoff).cut;
+        if (prep && cut < 0) return 'expired';
+        if (cut < CUT_HEADER) throw new Error('it changed while it was being read');
+        if (end > 0xffffffff) throw new Error('the log is too large to cut');
+        writeAt(fd, Buffer.from([CUT_PREP]), 0);
+        writeAt(fd, Buffer.from(pad(end.toString(16), 8) + pad(cut.toString(16), 8), 'ascii'), 1);
+        writeAt(fd, Buffer.from([CUT_STAGE]), 0);
+      }
+      const saved = buf.subarray(cut, end);
+      const footer = Buffer.alloc(CUT_FOOTER);
+      footer.writeUInt32LE(end, 0);
+      footer.writeUInt32LE(cut, 4);
+      footer.writeDoubleLE(st.mtimeMs, 8);
+      CUT_MAGIC.copy(footer, 16);
+      writeAt(fd, saved, end);
+      writeAt(fd, footer, end + saved.length);
+      tail = { end, cut, mtime: st.mtimeMs };
+      // The saved bytes are also the bytes just staged at the old end.
+      finishCut(fd, saved, tail, st.atime);
+    } else {
+      finishCut(fd, buf.subarray(tail.end, tail.end + tail.end - tail.cut), tail, st.atime);
+    }
+    return 'cut';
   } finally { fs.closeSync(fd); }
+}
+
+function finishCut(fd, saved, tail, atime) {
+  writeAt(fd, Buffer.alloc(tail.cut, 10), 0);
+  writeAt(fd, saved, 0);
+  fs.ftruncateSync(fd, saved.length);
+  fs.futimesSync(fd, atime, new Date(tail.mtime));
 }
 
 /*
@@ -225,15 +281,24 @@ function cutInPlace(file, cutoff) {
   caller says so.
 */
 function trimFile(file, cutoff) {
-  let st, buf;
+  let st, buf, pending;
   const rd = fs.openSync(file, 'r');
   try {
     st = fs.fstatSync(rd);
     const head = headOf(rd);
-    const first = firstStamp(head);
-    if (first !== null && first >= cutoff) return 'kept';
-    buf = (head.length < HEAD_BYTES) ? head : fs.readFileSync(rd);
+    pending = head[0] === CUT_PREP || head[0] === CUT_STAGE || !!cutTail(rd, st.size);
+    if (!pending) {
+      const first = firstStamp(head);
+      if (first !== null && first >= cutoff) return 'kept';
+      buf = (head.length < HEAD_BYTES) ? head : fs.readFileSync(rd);
+    }
   } finally { fs.closeSync(rd); }
+  if (pending) {
+    const result = cutInPlace(file, cutoff, true);
+    if (result !== 'expired') return result;
+    fs.unlinkSync(file);
+    return 'deleted';
+  }
   const { cut, stamped } = cutPoint(buf, cutoff);
   if (!stamped) {
     const made = st.birthtimeMs > 0 ? Math.min(st.birthtimeMs, st.mtimeMs) : st.mtimeMs;
