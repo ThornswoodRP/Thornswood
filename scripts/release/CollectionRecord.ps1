@@ -679,7 +679,9 @@ $script:CollectionRecordWhat = 'The Thornswood collection on Nexus as it should 
 <#
   The record a laid out revision makes: Install-NexusRevision.ps1 -Record
   -KeepPlugins wrote $Dir (layout.json, files.txt and the plugins themselves
-  under plugins\). Each plugin's facts are read from its own header, the
+  under plugins\), or -KeepFacts wrote headers.json, what each placed
+  plugin's header says, in place of the plugins (#11021). Each plugin's
+  facts are read from its own header, the
   plugins each file puts in Data from files.txt, the order and the rules from
   layout.json. Throws a sentence when something it needs is not there.
 #>
@@ -688,7 +690,12 @@ function New-CollectionRecordFromLayout([string]$Dir) {
     $filesPath = Join-Path $Dir 'files.txt'
     $pluginDir = Join-Path $Dir 'plugins'
     foreach ($p in @($layoutPath, $filesPath)) { if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { throw "$Dir has no $(Split-Path -Leaf $p): it is not the folder Install-NexusRevision.ps1 -Record wrote." } }
-    if (-not (Test-Path -LiteralPath $pluginDir -PathType Container)) { throw "$Dir has no plugins folder: lay the revision out with -KeepPlugins, so each plugin's header can be read." }
+    $headersPath = Join-Path $Dir 'headers.json'
+    $hasPlugins = Test-Path -LiteralPath $pluginDir -PathType Container
+    if (-not $hasPlugins -and -not (Test-Path -LiteralPath $headersPath -PathType Leaf)) { throw "$Dir has no plugins folder: lay the revision out with -KeepPlugins, so each plugin's header can be read." }
+    $said = @{}
+    if (-not $hasPlugins) { foreach ($h in @(([IO.File]::ReadAllText($headersPath) | ConvertFrom-Json).plugins)) { $said[([string]$h.name).ToLowerInvariant()] = $h } }
+    $shaOf = @{}
     $layout = ([IO.File]::ReadAllText($layoutPath) -replace ('^' + [char]0xFEFF), '') | ConvertFrom-Json
     $byFile = @{}
     foreach ($line in [IO.File]::ReadAllLines($filesPath)) {
@@ -699,6 +706,7 @@ function New-CollectionRecordFromLayout([string]$Dir) {
         $fid = [long]$c[2]
         if (-not $byFile.ContainsKey($fid)) { $byFile[$fid] = New-Object Collections.Generic.List[string] }
         $byFile[$fid].Add($Matches[1])
+        $shaOf[$Matches[1].ToLowerInvariant()] = $c[0]
     }
     $canon = @{}
     foreach ($p in @($layout.plugins)) { $canon[([string]$p.name).ToLowerInvariant()] = [string]$p.name }
@@ -724,9 +732,14 @@ function New-CollectionRecordFromLayout([string]$Dir) {
     $plugins = New-Object Collections.Generic.List[object]
     foreach ($p in @($layout.plugins)) {
         $n = [string]$p.name
-        $h = Read-PluginRuleHeader (Join-Path $pluginDir $n)
+        if ($hasPlugins) { $h = Read-PluginRuleHeader (Join-Path $pluginDir $n) }
+        else {
+            $row = $said[$n.ToLowerInvariant()]
+            if ($null -eq $row -or [string]$row.sha256 -cne [string]$shaOf[$n.ToLowerInvariant()]) { throw "$headersPath does not say what the header of the $n files.txt names says." }
+            $h = if ($row.header) { [pscustomobject]@{ Master = [bool]$row.master; Light = [bool]$row.light; Masters = [string[]]@($row.masters) } } else { $null }
+        }
         if ($null -eq $h) {
-            if (-not (Test-Path -LiteralPath (Join-Path $pluginDir $n) -PathType Leaf)) { throw "$pluginDir has no $n, so what its header says is not known." }
+            if ($hasPlugins -and -not (Test-Path -LiteralPath (Join-Path $pluginDir $n) -PathType Leaf)) { throw "$pluginDir has no $n, so what its header says is not known." }
             # A file with no TES4 header is placed by its name alone, as
             # Install-NexusRevision places it.
             $h = [pscustomobject]@{ Master = ($n -match '\.(esm|esl)$'); Light = ($n -match '\.esl$'); Masters = [string[]]@() }

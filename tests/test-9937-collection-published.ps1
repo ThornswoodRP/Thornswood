@@ -59,9 +59,9 @@ Yes '3 New-PublishedRecords.ps1 moves the records from the artifact folder' ($co
 Yes '3 records main already has open nothing' ($code.Contains('if (-not @(git status --porcelain).Count) {') -and $code.Contains("'changed=no'"))
 $list = [regex]::Match($code, "(?s)\`$records = @\((.*?)\n          \)").Groups[1].Value
 $held = @([regex]::Matches($list, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
-$moves = @('THIRD-PARTY.md', 'docs/COLLECTION-REVISIONS.md', 'records/collection-dropped.json', 'records/collection-modlist.wabbajack', 'records/collection-page.json',
+$moves = @('THIRD-PARTY.md', 'docs/COLLECTION-REVISIONS.md', 'records/collection-dropped.json', 'records/collection-facts.json', 'records/collection-modlist.wabbajack', 'records/collection-page.json',
     'records/collection-permissions.json', 'records/collection-plugins.json', 'records/collection-published.json', 'records/collection.json', 'records/load-order.json')
-Yes '3 the commit is held to the ten records that follow a publish' (($held -join ',') -ceq ($moves -join ',') -and $code.Contains('git diff --name-only HEAD~1 HEAD | Where-Object { $records -cnotcontains $_ }') -and $code.Contains('-or $other.Count) {'))
+Yes '3 the commit is held to the eleven records that follow a publish' (($held -join ',') -ceq ($moves -join ',') -and $code.Contains('git diff --name-only HEAD~1 HEAD | Where-Object { $records -cnotcontains $_ }') -and $code.Contains('-or $other.Count) {'))
 Yes '3 the pull request says when merging it publishes a waiting change' ($code.Contains('WAITING: ${{ steps.make.outputs.waiting }}') -and $code.Contains("if (`$env:WAITING -eq 'yes') { ""Merging this publishes on Nexus:"))
 Yes '3 on a branch named for the run' ($code.Contains('git switch -c "collection-published/run-$env:RUN"') -and $code.Contains('$branch = "collection-published/run-$env:RUN"'))
 Yes '3 the branch is pushed without force' ($code -notmatch 'push\s+(--force|-f)\b' -and $code -notmatch 'push origin \+')

@@ -27,6 +27,7 @@
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $Repo 'scripts/release/CollectionRecord.ps1')
+. (Join-Path $Repo 'scripts/release/LayoutFacts.ps1')
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond, [string]$detail = '') {
     if ($cond) { $script:pass++; Write-Host "PASS  $what" }
@@ -35,7 +36,7 @@ function Yes([string]$what, [bool]$cond, [string]$detail = '') {
 $shell = (Get-Process -Id $PID).Path
 $utf8 = New-Object Text.UTF8Encoding($false)
 $files = @('THIRD-PARTY.md', 'docs/COLLECTION-REVISIONS.md', 'records/collection-dropped.json', 'records/collection-modlist.wabbajack', 'records/collection-page.json',
-    'records/collection-permissions.json', 'records/collection-plugins.json', 'records/collection-published.json', 'records/collection.json', 'records/load-order.json')
+    'records/collection-permissions.json', 'records/collection-plugins.json', 'records/collection-published.json', 'records/collection.json', 'records/load-order.json', 'records/collection-facts.json')
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-9937-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
@@ -149,6 +150,23 @@ try {
     $b = Bytes $root
     $r = Move-Records $root $art
     Yes '3 the same artifact again changes nothing' ($r.Code -eq 0 -and (Bytes $root) -ceq $b) $r.Out
+
+    # What the lay-out measured (#11021) moves with them. The artifact above
+    # has none, as one from before #11021.
+    $factsAt = Join-Path $root 'records/collection-facts.json'
+    Yes '1 an artifact with no facts moves the records and leaves the facts as they were' ((Get-FileHash -LiteralPath $factsAt).Hash -eq (Get-FileHash -LiteralPath (Join-Path $Repo 'records/collection-facts.json')).Hash)
+    $root = New-Root 'facts'
+    $factsAt = Join-Path $root 'records/collection-facts.json'
+    $withFacts = New-Artifact 'with-facts' $n
+    $factsText = ConvertTo-LayoutFactsText ('a' * 64) @()
+    Put $withFacts 'collection-facts.json' $factsText
+    $r = Move-Records $root $withFacts
+    Yes '1 the facts are the artifact''s, byte for byte' ($r.Code -eq 0 -and [IO.File]::ReadAllText($factsAt) -ceq $factsText) $r.Out
+    $root = New-Root 'bad-facts'
+    $b = Bytes $root
+    Put $withFacts 'collection-facts.json' $factsText.Replace(('a' * 64), ('b' * 64))
+    $r = Move-Records $root $withFacts
+    Yes '4 facts that are not whole stop it, and nothing is written' ($r.Code -eq 1 -and $r.Out -match 'is not whole' -and (Bytes $root) -ceq $b) $r.Out
 
     # 2. A change merged after the publish.
     $root = New-Root 'waiting'

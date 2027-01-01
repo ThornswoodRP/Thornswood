@@ -264,6 +264,16 @@ folder here is named below, under the heading it belongs to.
   it to that revision and to `mo2.json`. It holds names, hashes and sizes,
   our own MO2 files, and the collection's own patches as deltas; no other
   author's file.
+- `collection-facts.json`: what the last publish's lay-out measured in each
+  mod's archive (#11021), so the next publish downloads only the archives of
+  the mods that changed. For each mod: its file id, its archive's md5, size,
+  xxHash64 and name, the sha256 of its collection entry, its installer, and
+  each file's sha256, size, xxHash64 and paths, with what each plugin's
+  header says and the names of its slider sets. It holds no file of a mod, no
+  part of one, no download address and no key. Written by
+  `Install-NexusRevision.ps1 -KeepFacts`; `scripts\release\LayoutFacts.ps1`
+  says when a mod's facts are used. It starts
+  empty, and the first publish after #11021 fills it.
 - `collection.json`: the collection as it should be (issue #5189): each
   Nexus file it installs with the plugins that file puts in Data, every
   plugin in the collection's order with its load-after rule and what its

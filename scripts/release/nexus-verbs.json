@@ -119,6 +119,7 @@
         "scripts/mods/Read-PexCalls.js",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
+        "scripts/release/LayoutFacts.ps1",
         "scripts/release/Nexus.ps1",
         "scripts/release/NexusLayout.cs",
         "scripts/release/SevenZip.ps1",

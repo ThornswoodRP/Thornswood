@@ -263,12 +263,16 @@ and which of them the Last plugin's recipe reads.
 2. the published revision and the record give the change; no change, and
    it stops with nothing written;
 3. `New-NexusRevision.ps1` drafts the next revision with all of it;
-4. `Install-NexusRevision.ps1` lays the draft out. It keeps each mod's
-   archive in its download cache on the runner, one folder per Nexus file
-   id (`%LOCALAPPDATA%\Thornswood\nexus-cache`, or
-   `~/.cache/thornswood/nexus-cache` off Windows). Once it has every archive
-   the draft lists, it takes the folders of other file ids out, so the cache
-   holds one revision's archives and no more;
+4. `Install-NexusRevision.ps1` lays the draft out. The runner starts empty,
+   so what the last publish measured in each mod's archive is kept in
+   `records/collection-facts.json` (names, sizes and hashes, no file of a
+   mod), and only the archives of the mods that changed are downloaded. A mod
+   is laid out in full when its file, its archive, its entry in the
+   collection (its installer choices are in it) or the lay-out scripts
+   changed, and always when the collection patches it, because its patch is
+   made from the archive's bytes. The log says how many mods were laid out
+   in full and why. A facts file that is not whole stops the run before
+   anything is drafted (`LayoutFacts.ps1`, #11021);
 5. the record that layout makes, read from each plugin's own header, is held
    to the merged record. Where they part the draft is discarded and the run
    stops, naming each difference;

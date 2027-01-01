@@ -19,7 +19,8 @@ says how. From Nexus to a release it goes like this:
    `scripts/mods/New-CollectionPluginRecord.ps1` from the revision's plugins),
    `collection-dropped.json`, `collection-permissions.json`,
    `collection-modlist.wabbajack` (the revision as the Wabbajack modlist the
-   launcher installs from, #6244), the record's
+   launcher installs from, #6244), `collection-facts.json` (what the
+   lay-out measured in each archive, for the next publish, #11021), the record's
    `revision`, and `load-order.json`, the order the servers run and every
    build reads. The `collection-record` artifact carries the new server
    `load-order.json`, computed from the verified layout and the prior server
