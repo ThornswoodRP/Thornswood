@@ -14,7 +14,7 @@ if ($play -notmatch 'Discord\.NewSession\(startedUtc\);\s*StartChoiceWatch\(\);'
     $shell -notmatch 'Discord\.ResumePendingSession\(\);\s*StartChoiceWatch\(\);' -or
     $shell -notmatch 'timer\.Stop\(\);\s*StopChoiceWatch\(\);\s*Swap\.Restore\(\);' -or
     $play -notmatch 'StopChoiceWatch\(\);\s*playing = false;' -or
-    $shell -notmatch 'playing = false;\s*Voice\.GameEnded\(\);\s*StopChoiceWatch\(\);' -or
+    $shell -notmatch '(?s)static void FinishGameSession\(\)\s*\{[^}]*StopChoiceWatch\(\);' -or
     $shell -notmatch '(?s)timer\.Tick \+= delegate.*?if \(Checks\.GameStillRunning\(\)\).*?PollChoice\(\);') {
     throw 'The choice watcher must follow the game session and keep the timer fallback.'
 }

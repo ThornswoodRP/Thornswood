@@ -2875,10 +2875,10 @@ namespace Thornswood
             if (!playing) return;
             playing = false;
             Voice.GameEnded();
-            StopChoiceWatch();
             MusicDecide();
             headerVideoDecide();
             GalleryDecide();
+            StopChoiceWatch();
             // The log upload can use an exception exit even if Crash Logger did not write a report.
             string exceptionExit = Checks.TakeSkyrimExceptionExit();
             if (exceptionExit.Length > 0) LogOnly(exceptionExit);
