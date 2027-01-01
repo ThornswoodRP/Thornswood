@@ -7829,8 +7829,10 @@
       Object.keys(notices).forEach(function (hold) {
         (notices[hold] || []).forEach(function (n, i) {
           if (!n || !n.letter || !n.delivered || !n.deliveredTo || !n.text) { return; }
+          // A deleted courier leaves "somebody". A letter collected in person has no courier (#11027).
+          var carried = n.taken || n.takenName === 'somebody';
           (keptLetters[n.deliveredTo] || (keptLetters[n.deliveredTo] = [])).push({
-            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '',
+            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: carried ? n.takenName || 'somebody' : '',
             byPid: Number(n.taken) || 0, at: n.delivered,
             parcel: n.parcel ? (Number(n.parcel.count) > 1 ? n.parcel.count + ' ' : '') + (n.parcel.what || 'a parcel') : '' });
         });

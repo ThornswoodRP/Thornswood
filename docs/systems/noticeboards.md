@@ -207,7 +207,9 @@ carry a letter for the character you are looking at. Anybody else is
 refused, the letter stays with the courier and nothing is paid, and the
 refusal names them only if the courier knows their name. The one handed
 it, and their inbox afterwards, name the courier only once the two are
-friends, and "a stranger" until then. The server
+friends, and "a stranger" until then. If the courier is later deleted,
+the kept letter says "Brought by somebody". A letter you collected at
+the drop box has no courier line (#11027). The server
 does not judge what the letter says. It checks the character. A
 letter for a character that ends is for nobody, since the profile
 comes back as a new character: its sender takes it down for the 15.
