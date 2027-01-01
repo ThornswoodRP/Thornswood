@@ -101,6 +101,17 @@ function Matching {
 $d = @(Compare-GitHubSettings $record (Matching))
 Yes ("readings that match the record: nothing ($($d -join '; '))") ($d.Count -eq 0)
 $r = Matching
+$r.Remove('sharing')
+$r.Remove('fork_pull_requests')
+$r.fork_approval = [pscustomobject]@{ approval_policy = 'first_time_contributors' }
+$lines = @(Format-Readings $r)
+Yes 'the public fork approval reading is shown separately from private permissions' (
+    $lines -contains 'read fork_approval: approval_policy=first_time_contributors' -and
+    -not ($lines -match '^read (sharing|fork_pull_requests):'))
+$d = @(Compare-GitHubSettings ([pscustomobject]@{ fork_approval = @{ approval_policy = 'all_external_contributors' }; environments = $record.environments; secrets = $record.secrets; variables = $record.variables }) $r)
+Yes 'a public approval policy difference is reported when the record specifies one' (
+    $d.Count -eq 1 -and $d[0] -match '^fork_approval\.approval_policy is first_time_contributors')
+$r = Matching
 $r.workflow_token = [pscustomobject]@{ default_workflow_permissions = 'write'; can_approve_pull_request_reviews = $record.workflow_token.can_approve_pull_request_reviews }
 $d = @(Compare-GitHubSettings $record $r)
 Yes 'a workflow token that writes by default: one line naming it' ($d.Count -eq 1 -and $d[0] -eq 'workflow_token.default_workflow_permissions is write, and the record says read')

@@ -22,7 +22,8 @@
       repository's environments the way anyone may read a public
       repository's;
     the Actions settings (on or off, which actions may run, the workflow
-      token's default, sharing, retention, fork pull requests) and the
+      token's default, retention, public fork approval or private sharing
+      and fork settings) and the
       runners: the box's GitHub App (scripts\vps\admin\admin.js, #3107),
       which holds administration;
     the names of the repository's and each environment's secrets and
@@ -129,14 +130,15 @@ function Test-ListedEnvironment($envReading) {
 }
 
 # Every way the readings differ from the record, one line each. readings is
-# what the run read: actions, workflow_token, sharing, fork_pull_requests
+# what the run read: actions, workflow_token, fork_approval for a public
+# repository or sharing and fork_pull_requests for a private repository
 # (objects as GitHub gave them), secrets and variables (names, or absent when
 # not read), and environments: name -> { listed, deploy_from, rules, secrets, variables },
 # each key absent when not read. A part the readings do not hold is not a
 # difference: the answer says it was not read.
 function Compare-GitHubSettings($record, $readings) {
     $out = New-Object System.Collections.Generic.List[string]
-    foreach ($part in 'actions', 'workflow_token', 'sharing', 'fork_pull_requests') {
+    foreach ($part in 'actions', 'workflow_token', 'sharing', 'fork_pull_requests', 'fork_approval') {
         $want = Get-Field $record $part
         $have = Get-Field $readings $part
         if ($null -eq $want -or $null -eq $have) { continue }
@@ -191,7 +193,7 @@ function Compare-GitHubSettings($record, $readings) {
 # does not name.
 function Format-Readings($readings) {
     $lines = New-Object System.Collections.Generic.List[string]
-    foreach ($part in 'actions', 'selected_actions', 'workflow_token', 'sharing', 'retention', 'fork_pull_requests') {
+    foreach ($part in 'actions', 'selected_actions', 'workflow_token', 'sharing', 'retention', 'fork_pull_requests', 'fork_approval') {
         $v = Get-Field $readings $part
         if ($null -eq $v) { continue }
         $lines.Add(('read {0}: {1}' -f $part, (@(Get-Names $v | ForEach-Object { $_ + '=' + (Format-Value (Get-Field $v $_)) }) -join '; ')))

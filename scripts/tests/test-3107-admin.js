@@ -429,6 +429,7 @@ const gh = {
     '/repos/ThornswoodRP/Thornswood/actions/permissions': { enabled: true, allowed_actions: 'all', sha_pinning_required: false },
     '/repos/ThornswoodRP/Thornswood/actions/permissions/workflow': { default_workflow_permissions: 'read', can_approve_pull_request_reviews: false },
     '/repos/ThornswoodRP/Thornswood/actions/permissions/access': { access_level: 'none' },
+    '/repos/ThornswoodRP/Thornswood/actions/permissions/fork-pr-contributor-approval': { approval_policy: 'first_time_contributors' },
     '/repos/ThornswoodRP/Thornswood/actions/permissions/artifact-and-log-retention': { days: 90, maximum_allowed_days: 400 },
     '/repos/ThornswoodRP/Thornswood/actions/permissions/fork-pr-workflows-private-repos': { run_workflows_from_fork_pull_requests: false, send_write_tokens_to_workflows: false, send_secrets_and_variables: false, require_approval_for_fork_pr_workflows: false },
   },
@@ -516,6 +517,9 @@ function standInNow(req, res) {
     }
     if (P === '/installation/repositories') return req.headers.authorization === 'Bearer ' + gh.repoToken ? send(200, { total_count: gh.installRepos.length, repositories: gh.installRepos.map(n => ({ full_name: n })) }) : send(401, { message: 'Bad credentials' });
     if (P.startsWith('/repos/ThornswoodRP/Thornswood/contents/') && !asRead() && req.headers.authorization !== 'Bearer ' + gh.settingsToken) return send(401, { message: 'Bad credentials' });
+    if (P === '/repos/ThornswoodRP/Thornswood' && req.method === 'GET' && req.headers.authorization === 'Bearer ' + gh.settingsToken) {
+      return send(200, { visibility: gh.visibility });
+    }
     if ((P === '/repos/ThornswoodRP/Thornswood' || P === '/repos/ThornswoodRP/Thornswood/topics') && !asAbout()) return send(401, { message: 'Bad credentials' });
     if (P.startsWith('/repos/ThornswoodRP/Thornswood-Ops/actions/') && !asInst()) return send(401, { message: 'Bad credentials' });
     if (P.startsWith('/repos/ThornswoodRP/Thornswood/actions/') || P.startsWith('/repos/ThornswoodRP/Thornswood/environments/')) { if (req.headers.authorization !== 'Bearer ' + gh.settingsToken) return send(401, { message: 'Bad credentials' }); }
@@ -628,6 +632,12 @@ function standInNow(req, res) {
     if (P === '/repos/ThornswoodRP/Thornswood/topics' && req.method === 'PUT') { gh.topics = body.names.slice(); return send(200, { names: gh.topics }); }
     if (P === '/repos/ThornswoodRP/Thornswood-Ops/actions/runners' && gh.runnersDown) return send(500, { message: 'Server Error' });
     if (P === '/repos/ThornswoodRP/Thornswood-Ops/actions/runners') return send(200, { total_count: gh.runners.length, runners: gh.runners });
+    // A settings read can receive one incomplete page among complete lists.
+    if (req.method === 'GET' && gh.settingPages && gh.settingPages[P]) {
+      const reply = gh.settingPages[P][Number(u.searchParams.get('page')) - 1];
+      if (!reply || u.searchParams.get('per_page') !== '100') return send(400, { message: 'unexpected page' });
+      return send(reply[0], reply[1]);
+    }
     // This repository's own runners, which the settings read lists.
     if (P === '/repos/ThornswoodRP/Thornswood/actions/runners') return send(200, { total_count: gh.runners.length, runners: gh.runners });
     if (req.method === 'GET' && gh.settings[P]) return send(200, gh.settings[P]);
@@ -1214,6 +1224,7 @@ function start(stateDir, ghPort, more) {
 
     // ---- settings (#3534): read only ----
     console.log('the settings read');
+    gh.visibility = 'private';
     gh.calls = [];
     r = await ask4(bearer(sign(good())), { what: 'settings' });
     const reads = () => gh.calls.filter(c => c.method !== 'GET' && !/access_tokens$/.test(c.path));
@@ -1242,6 +1253,109 @@ function start(stateDir, ghPort, more) {
       JSON.stringify(rd2.variables) === '["BUILD_RUNNER"]' && JSON.stringify(rd2.environments.board.secrets) === '["BOARD_TOKEN"]' && r.json.unread.length === 0);
     yes('  a variable\'s value never comes back, only its name', !r.text.includes('the value'));
     yes('  and still nothing but GETs', reads().length === 0);
+
+    // The public repository returns 422 on both private settings paths.
+    // The policy for pull requests from contributors is a different setting.
+    const forkPolicy = '/repos/ThornswoodRP/Thornswood/actions/permissions/fork-pr-contributor-approval';
+    const privateReads = () => gh.calls.filter(c => /permissions\/(access|fork-pr-workflows-private-repos)$/.test(c.path));
+    yes('private repositories keep both private settings checks', privateReads().length === 2 &&
+      !gh.calls.some(c => c.path === forkPolicy));
+    const forVisibility = async visibility => {
+      gh.visibility = visibility;
+      gh.calls = [];
+      return ask4(bearer(sign(good())), { what: 'settings' });
+    };
+    r = await forVisibility('public');
+    yes('public repositories read the contributor approval policy without calling private settings endpoints',
+      r.status === 200 && !r.json.unread.length && !privateReads().length && !reads().length &&
+      gh.calls.some(c => c.path === forkPolicy) && r.json.readings.fork_approval?.approval_policy === 'first_time_contributors' &&
+      !('sharing' in r.json.readings) && !('fork_pull_requests' in r.json.readings));
+    const policy = gh.settings[forkPolicy];
+    delete gh.settings[forkPolicy];
+    r = await forVisibility('public');
+    yes('a refused public fork policy stays unread and other settings are still checked',
+      r.status === 200 && r.json.unread.length === 1 && r.json.unread[0].startsWith('fork_approval:') &&
+      !('fork_approval' in r.json.readings) && r.json.readings.retention.days === 90 && !privateReads().length);
+    gh.settings[forkPolicy] = policy;
+    r = await forVisibility(undefined);
+    yes('missing repository visibility is reported without guessing a policy or losing other readings',
+      r.status === 200 && r.json.unread.length === 1 && r.json.unread[0].startsWith('visibility:') &&
+      !privateReads().length && !gh.calls.some(c => c.path === forkPolicy) && r.json.readings.actions.enabled);
+    gh.visibility = 'public';
+
+    // #3534. A partial list must not make a setting look deleted. Exercise
+    // the same read through the service and the GitHub stand-in.
+    const repoPath = '/repos/ThornswoodRP/Thornswood/';
+    const readPages = async pages => {
+      gh.calls = [];
+      gh.settingPages = pages;
+      try { return await ask4(bearer(sign(good())), { what: 'settings' }); }
+      finally { delete gh.settingPages; }
+    };
+    const vars = repoPath + 'actions/variables', secrets = repoPath + 'actions/secrets';
+    const boardVars = repoPath + 'environments/board/variables', boardSecrets = repoPath + 'environments/board/secrets';
+    const runnersPath = repoPath + 'actions/runners';
+    const first100 = Array.from({ length: 100 }, (_, i) => ({ name: 'TEST_' + i, value: 'private content' }));
+    const entry = { id: 11, name: 'worker', status: 'online', labels: [{ name: 'self-hosted' }] };
+    r = await readPages({
+      [vars]: [[200, { total_count: 101, variables: first100 }], [200, { total_count: 101, variables: [{ name: 'LAST' }] }]],
+      [secrets]: [[200, { total_count: 100, secrets: first100 }]],
+      [runnersPath]: [[200, { total_count: 2, runners: [entry, { ...entry, id: 12, labels: [] }] }]],
+    });
+    const complete = r.json.readings;
+    yes('a full page needs another only while more names are due', r.status === 200 && !r.json.unread.length &&
+      complete.variables.length === 101 && complete.variables[0] === 'LAST' && complete.secrets.length === 100 &&
+      gh.calls.filter(c => c.path.startsWith(secrets + '?')).length === 1 && !r.text.includes('private content'));
+    yes('runner ids distinguish like names, a label needs only a name, and an empty list is read',
+      complete.runners.length === 2 && complete.runners[0].labels[0] === 'self-hosted' && complete.runners[1].labels.length === 0 &&
+      JSON.stringify(complete.environments.board.variables) === '[]');
+
+    r = await readPages({
+      [vars]: [[200, { total_count: 1, variables: [] }]],
+      [boardSecrets]: [[200, { total_count: 0, secrets: [{ name: 'PARTIAL' }] }]],
+      [runnersPath]: [[200, { total_count: 1, runners: [{ ...entry, labels: [null] }] }]],
+    });
+    const partial = r.json.readings;
+    yes('short, overfull and malformed lists are unread while their companions are kept', r.status === 200 && r.json.ok &&
+      !('variables' in partial) && !('secrets' in partial.environments.board) && !('runners' in partial) &&
+      partial.secrets[0] === rd2.secrets[0] && partial.environments.board.variables.length === 0 &&
+      partial.environments.notices.secrets[0] === rd2.environments.notices.secrets[0] && !r.text.includes('PARTIAL') &&
+      r.json.unread.length === 3 && r.json.unread.some(l => /^variables: .*0 of 1/.test(l)) &&
+      r.json.unread.some(l => /^environment board secrets: .*1 of 0/.test(l)) && r.json.unread.some(l => /^runners:/.test(l)));
+
+    r = await readPages({
+      [vars]: [[200, { total_count: 101, variables: first100 }], [200, { total_count: 101, variables: [{ name: 'test_0' }] }]],
+      [secrets]: [[200, { total_count: 102, secrets: first100 }], [200, { total_count: 101, secrets: [{ name: 'LAST' }] }]],
+      [boardVars]: [[200, { total_count: 101, variables: first100 }], [503, { message: 'private content' }]],
+      [runnersPath]: [[200, { total_count: 2, runners: [entry, entry] }]],
+    });
+    yes('a repeated entry, a changed count or a refused page discards the whole affected list',
+      r.json.unread.length === 4 && !('variables' in r.json.readings) && !('secrets' in r.json.readings) &&
+      !('variables' in r.json.readings.environments.board) && !('runners' in r.json.readings) &&
+      r.json.unread.some(l => /^environment board variables: .*HTTP 503.*page 2/.test(l)) && !r.text.includes('private content'));
+
+    r = await readPages({
+      [vars]: [[200, { total_count: '0', variables: [] }]],
+      [secrets]: [[200, { secrets: [] }]],
+      [boardVars]: [[200, { total_count: 1, variables: [null] }]],
+      [boardSecrets]: [[200, { total_count: 1, secrets: [{ name: ' ' }] }]],
+      [runnersPath]: [[200, { total_count: 2001, runners: [] }]],
+    });
+    yes('missing or invalid totals, nameless rows and lists over the page limit cannot pass as readings',
+      r.json.unread.length === 5 && !('variables' in r.json.readings) && !('secrets' in r.json.readings) &&
+      !('runners' in r.json.readings) && !Object.keys(r.json.readings.environments.board).length &&
+      r.json.unread.some(l => /^runners: .*page limit/.test(l)) && reads().length === 0);
+    r = await readPages({
+      [vars]: [[200, { total_count: 1, variables: { name: 'private content' } }]],
+      [secrets]: [[200, { total_count: 101, secrets: first100.concat({ name: 'EXTRA' }) }]],
+      [boardVars]: [[200, { total_count: -1, variables: [] }]],
+      [boardSecrets]: [[200, { total_count: 1, secrets: [{ name: 42 }] }]],
+      [runnersPath]: [[200, { total_count: 1, runners: [{ ...entry, labels: 'linux' }] }]],
+    });
+    yes('wrong list types and oversized pages cannot leak values or stop other readings',
+      r.status === 200 && r.json.unread.length === 5 && r.json.readings.actions.enabled &&
+      r.json.readings.environments.notices.secrets[0] === rd2.environments.notices.secrets[0] &&
+      !r.text.includes('private content') && !svc.log().includes('private content'));
     gh.instPerms = { administration: 'write', contents: 'read', metadata: 'read' };
 
     // ---- 5. setup ----
