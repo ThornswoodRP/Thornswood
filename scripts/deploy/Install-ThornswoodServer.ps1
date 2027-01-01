@@ -1133,7 +1133,7 @@ function Get-ThornswoodFileHolders([string]$Path, $Procs) {
 # refused with error 5, when a file under it is open. Each is looked at the
 # moment it is refused.
 $ThornswoodMoveWhy = ''
-function Move-ThornswoodPath([string]$From, [string]$To) {
+function Move-ThornswoodPath([string]$From, [string]$To, $Trace = $null) {
   $script:ThornswoodMoveWhy = ''
   $folder = $false
   try {
@@ -1149,7 +1149,11 @@ function Move-ThornswoodPath([string]$From, [string]$To) {
   }
   $full = [IO.Path]::GetFullPath($From)
   $into = [IO.Path]::GetFullPath($To)
+  # The holder check below opens the folder again in this same process.
+  # Time just the move, before any such checks (#5211).
+  if ($Trace) { $Trace.MoveBeganUtc = [DateTime]::UtcNow }
   $err = [ThornswoodRename]::Move($full, $into)
+  if ($Trace) { $Trace.MoveEndedUtc = [DateTime]::UtcNow }
   if ($err -eq 0) { return $true }
   $step = [ThornswoodRename]::Step
   $what = if ($step -eq 'open') { 'the folder would not open to be renamed' } else { 'the folder opened, and the rename was refused' }
@@ -1167,16 +1171,10 @@ function Move-ThornswoodPath([string]$From, [string]$To) {
 # into. The same refusal named nothing on 22 Oct (#3262). Read through the
 # gate on the running server (Read-ServerHolders, 1 Nov), the folder itself is
 # open only in the cmd and the two nodes StopServer stops and waits for; the
-# task's launcher and conhost do not have it open. So what refused the rename
-# opened the folder during the install and let go within milliseconds, and no
-# look afterwards can name it. Windows can: its own trace of every open
-# (Microsoft-Windows-Kernel-File, Create events, which name the process
-# whatever it is, a protected one or the kernel's own included) and of every
-# process started and ended (Microsoft-Windows-Kernel-Process). These record
-# both from before the stop to just after the move, and when the move is
-# refused, say every open of the folder itself in that time: when, by which
-# process, and what it shares. It changes nothing: a trace session is read
-# only, stopped on every way out, and its file removed.
+# task's launcher and conhost do not have it open. Record Windows's
+# Kernel-File Create events and Kernel-Process starts and ends. Create
+# says who asked to open the folder and what sharing they requested.
+# It cannot say whether the open succeeded or how long it lasted.
 $ThornswoodTraceWhy = ''
 function Start-ThornswoodOpenTrace([string]$Name) {
   $script:ThornswoodTraceWhy = ''
@@ -1205,10 +1203,8 @@ function Stop-ThornswoodOpenTrace($Trace) {
   $Trace.Stopped = $true
 }
 
-# Every open of $Path itself in the trace, in time order, then every
-# process started or ended in the three seconds before this process's last
-# open of it (the refused one) and the second after; then removes the
-# trace's file.
+# Requests for the folder and processes starting or ending near the move.
+# A marker from Read-ServerHolders has no move to time.
 function Read-ThornswoodOpenTrace($Trace, [string]$Path) {
   if (-not $Trace) { return @('no trace was recorded: ' + $ThornswoodTraceWhy) }
   Stop-ThornswoodOpenTrace $Trace
@@ -1223,7 +1219,7 @@ function Read-ThornswoodOpenTrace($Trace, [string]$Path) {
     $opens = 0
     $procs = @()
     $found = @()
-    $anchor = $null
+    $timed = $Trace.ContainsKey('MoveBeganUtc') -and $Trace.ContainsKey('MoveEndedUtc')
     foreach ($e in $events) {
       if ([string]$e.ProviderName -eq 'Microsoft-Windows-Kernel-Process') {
         if ($e.Id -ne 1 -and $e.Id -ne 2) { continue }
@@ -1232,7 +1228,7 @@ function Read-ThornswoodOpenTrace($Trace, [string]$Path) {
         $id = 0
         if ($d['ProcessID']) { $id = [int]$d['ProcessID'] }
         if ($d['ImageName'] -and $id) { $names[$id] = Split-Path -Leaf $d['ImageName'] }
-        $procs += , @($e.TimeCreated, $id, $(if ($e.Id -eq 1) { 'started' } else { 'ended' }), $d['ParentProcessID'])
+        $procs += , @($e.TimeCreated.ToUniversalTime(), $id, $(if ($e.Id -eq 1) { 'started' } else { 'ended' }), $d['ParentProcessID'])
         continue
       }
       $opens++
@@ -1242,29 +1238,38 @@ function Read-ThornswoodOpenTrace($Trace, [string]$Path) {
       $d = @{}
       foreach ($x in @(([xml]$e.ToXml()).Event.EventData.Data)) { $d[[string]$x.Name] = [string]$x.'#text' }
       $raw = [string]$d['ShareAccess']
-      $share = -1
-      try { $share = if ($raw -like '0x*') { [Convert]::ToInt32($raw.Substring(2), 16) } else { [int]$raw } }
-      catch { $share = -1 <# not a number: the line below gives the field as Windows wrote it #> }
-      $shares = if ($share -lt 0) { 'shares ' + $raw } else {
-        'shares ' + $(@(@(1, 'read'), @(2, 'write'), @(4, 'delete')) | Where-Object { $share -band $_[0] } | ForEach-Object { $_[1] }) -join ', ' +
-        $(if (-not ($share -band 4)) { ' (NOT delete: a rename is refused while it is open)' } else { '' }) }
+      # Three bits, decimal or hex. A missing field would cast to zero,
+      # which means the request explicitly shared nothing.
+      $shares = 'sharing unknown'
+      if ($raw -match '^(?:0x)?0*([0-7])$') {
+        $share = [int]$Matches[1]
+        $flags = @(if ($share -band 1) { 'read' }
+                   if ($share -band 2) { 'write' }
+                   if ($share -band 4) { 'delete' }
+                   if (-not $share) { 'none' })
+        $shares = 'shares ' + ($flags -join ', ')
+        if (-not ($share -band 4)) { $shares += ' (no delete sharing)' }
+      }
       $id = [int]$e.ProcessId
-      if ($id -eq $PID) { $anchor = $e.TimeCreated }
-      $found += , @($e.TimeCreated, $id, ('opened ' + $d['FileName'] + ', ' + $shares + ', options ' + $d['CreateOptions'] + ', thread ' + $d['IssuingThreadId']))
+      $found += , @($e.TimeCreated.ToUniversalTime(), $id, ('requested an open of ' + $d['FileName'] + ', ' + $shares + ', options ' + $d['CreateOptions'] + ', thread ' + $d['IssuingThreadId']))
     }
-    if (-not $anchor -and $events.Count) { $anchor = $events[$events.Count - 1].TimeCreated }
-    foreach ($p in $procs) {
-      if ($anchor -and $p[0] -ge $anchor.AddSeconds(-3) -and $p[0] -le $anchor.AddSeconds(1)) {
-        $found += , @($p[0], $p[1], ($p[2] + $(if ($p[3]) { ', parent ' + $p[3] } else { '' })))
+    $summary = "the trace holds $opens open request(s) on the box, $($procs.Count) process start(s) and end(s). This process is $PID."
+    if ($events.Count) {
+      $summary += ' Events from ' + $events[0].TimeCreated.ToUniversalTime().ToString('o') + ' to ' + $events[-1].TimeCreated.ToUniversalTime().ToString('o') + '.'
+    }
+    if ($timed) {
+      $summary += ' The move attempt ran from ' + $Trace.MoveBeganUtc.ToString('o') + ' to ' + $Trace.MoveEndedUtc.ToString('o') + '.'
+      foreach ($p in $procs) {
+        if ($p[0] -ge $Trace.MoveBeganUtc.AddSeconds(-3) -and $p[0] -le $Trace.MoveEndedUtc.AddSeconds(1)) {
+          $found += , @($p[0], $p[1], ($p[2] + $(if ($p[3]) { ', parent ' + $p[3] } else { '' })))
+        }
       }
     }
-    $lines += ('the trace holds ' + $opens + ' open(s) on the box, ' + $procs.Count + ' process start(s) and end(s), from ' +
-      $(if ($events.Count) { $events[0].TimeCreated.ToString('h:mm:ss.fff tt') + ' to ' + $events[$events.Count - 1].TimeCreated.ToString('h:mm:ss.fff tt') } else { 'nothing' }) +
-      '; this process is ' + $PID + ', and its last open of the folder, the refused one, was at ' + $(if ($anchor) { $anchor.ToString('h:mm:ss.fff tt') } else { '(not in the trace)' }) + $namesWhy)
+    $lines += $summary + $namesWhy
     foreach ($f in @($found | Sort-Object { $_[0] })) {
       $id = [int]$f[1]
       $who = 'process ' + $id + ' ' + $(if ($names.ContainsKey($id)) { $names[$id] } elseif ($id -eq 4) { 'System' } else { '?' })
-      $lines += ('  ' + $f[0].ToString('h:mm:ss.fff tt') + '  ' + $who + ' ' + $f[2])
+      $lines += ('  ' + $f[0].ToString('o') + '  ' + $who + ' ' + $f[2])
     }
   } catch { $lines += ('the trace could not be read: ' + $_.Exception.Message) }
   finally { Remove-Item -LiteralPath $Trace.Etl -Force -EA SilentlyContinue }
@@ -1475,8 +1480,8 @@ function Get-ThornswoodHoldBy {
 
 # A folder rename on one volume, once (Move-ThornswoodPath above), saying why
 # when it is refused.
-function MoveDir([string]$from, [string]$to) {
-    if (Move-ThornswoodPath $from $to) { return $true }
+function MoveDir([string]$from, [string]$to, $Trace = $null) {
+    if (Move-ThornswoodPath $from $to $Trace) { return $true }
     Say ("could not move {0} to {1}: {2}" -f $from, $to, $ThornswoodMoveWhy) 'Red'
     return $false
 }
@@ -1913,10 +1918,8 @@ if ($TaskOnly) {
 }
 
 # ---- Windows's own record of who opens the server's folder (#5211) ----------
-# From here until the folder is moved: when the move is refused, every open
-# of the folder itself in that time is said, by which process and sharing
-# what, which no look taken after the refusal could name (StopAndMove.ps1,
-# Start-ThornswoodOpenTrace). Reads only; Finish stops it on every way out.
+# Record requests to open the folder from here through the move, including
+# the sharing requested. Finish stops the trace on every way out.
 if (Test-Path -LiteralPath $Root) {
     $script:openTrace = Start-ThornswoodOpenTrace ('thornswood-install-' + $PID)
     if (-not $script:openTrace) { Say ("Windows's open trace is not running, so a refused move can only say what holds the folder afterwards: " + $ThornswoodTraceWhy) 'DarkGray' }
@@ -2188,7 +2191,7 @@ if ($hadRoot) {
     }
     Say 'stopping the server' 'Cyan'
     StopServer $Root
-    $movedAside = MoveDir $Root $aside
+    $movedAside = MoveDir $Root $aside $script:openTrace
     Stop-ThornswoodOpenTrace $script:openTrace
     if (-not $movedAside) {
         # MoveDir has said what holds it. Start the old one again, and stop
@@ -2198,7 +2201,7 @@ if ($hadRoot) {
         if ($StartNow -and -not $NoTask) { Start-ScheduledTask -TaskName $TaskName; Say 'the old server was started again, as it was' 'Yellow' }
         # Read once the old server is starting again, since reading takes
         # seconds and nobody should wait on it.
-        Say ("what opened $Root itself from the stage to the refused move, from Windows's own trace (#5211):") 'Yellow'
+        Say ("Requests to open $Root from staging through the refused move (#5211). The trace cannot tell which requests succeeded or when handles closed.") 'Yellow'
         foreach ($l in @(Read-ThornswoodOpenTrace $script:openTrace $Root)) { Say ('  ' + $l) 'Yellow' }
         $script:openTrace = $null
         Finish 'INSTALL REFUSED' 1
