@@ -1203,6 +1203,37 @@ foreach ($scan in @(1,23,36)) {
   yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
   const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
   yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space or the cell the character is in/.test(away.st[0].note));
+  // Windhelm's docks gate (#8752, #9523). Its two leaves run along local Y.
+  // The arrival markers are on the -X side in the city and +X at the docks.
+  {
+    const route = JSON.parse(read(path.join('tests', 'real-client', 'gates-9520-9523.json'))).steps;
+    const steps = route.filter(s => s.task === 8752);
+    const sides = steps.filter(s => s.do === 'face' && !s.stay);
+    const inside = 'a17d3:Skyrim.esm', outside = 'a17d2:Skyrim.esm';
+    yes('Windhelm uses the two sides of the docks gate and no removed city plugin or second teleport',
+        !/WindhelmSSE\.esp/i.test(JSON.stringify(route)) && sides.length === 2 &&
+        sides[0].ref === inside && sides[1].ref === outside && steps.filter(s => s.do === 'page').length === 1 &&
+        /\/tp windhelm/.test(steps[0].js) && route.some(s => s.task === 9520));
+    [inside, outside].forEach(function (ref, i) {
+      const step = sides[i] || {};
+      const r = run([step, { do: 'end' }], { [ref]: gate(parseInt(ref, 16), 0, 0, { heading: 45 }) });
+      const localX = (r.at.x - r.at.y) / Math.SQRT2;
+      yes('  stands on the arrival side of ' + ref + ', across the gate leaves',
+          r.st[0] && r.st[0].ok && Math.abs(r.at.x + r.at.y) < 0.01 &&
+          Math.abs(Math.abs(localX) - step.out) < 0.01 && (i ? localX > 0 : localX < 0));
+      const leg = steps.slice(steps.indexOf(step) + 1, i ? steps.length : steps.indexOf(sides[1]));
+      const press = leg.findIndex(s => s.do === 'key' && s.code === 18);
+      const wait = leg[press + 1] || {}, landed = leg[press + 2] || {};
+      yes('  opens ' + ref + ' with E and must finish the trip',
+          press >= 0 && wait.for === 'menu' && wait.menu === 'Loading Menu' && wait.open && !wait.skip &&
+          landed.for === 'world' && !landed.skip);
+    });
+    const last = steps.slice(steps.indexOf(sides[1]) + 1);
+    const cameBack = last.findIndex(s => s.do === 'face' && s.ref === inside && s.stay);
+    yes('  confirms the city side after returning without moving the character',
+        cameBack > 0 && cameBack > last.findIndex(s => s.for === 'world') &&
+        last.slice(cameBack).some(s => s.do === 'refs' && s.refs.includes('f3c1f:Skyrim.esm') && s.refs.includes('383c2:Skyrim.esm')));
+  }
   // Indoors there is no world space, and the cell is the place: the creation
   // cellar's doors are stood before from inside the cellar.
   const cellarCell = { getFormID: function () { return 0x502a000; } };

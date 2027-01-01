@@ -206,6 +206,7 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}` | the character stands 100 units out from the carriage or ferry driver whose placed reference that is, on the side it was on, turned to him and looking level. He is named by his reference because a driver stands outside, where the nearest person is as likely a guard. A driver not loaded near the character, or one `thornswood-front.js` does not take for a driver (its `isRideDriverRef`, the rule E on a driver goes by), fails the step. |
 | `{"do":"wait","for":"crosshair","what":"driver"}` | a driver is under the crosshair. |
 | `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}` | the character stands `out` units (250 when not given) from that placed reference along its own facing, in front (`side` 1) or behind (-1), turned to it and looking level. The reference may be anywhere in the character's world space, not only loaded: a persistent one such as a town's gate is in memory before its cell loads, and the move loads it (#7480). The turn waits until the character stands within 64 units of the spot, and the note says where it stands: on 6 Dec a move that needed a loading screen, with the turn asked in the same update, left the character where it was. A move that does not land by the step's `timeout` fails the step with where the character stands. One in another world space fails the step. |
+| `{"do":"face","what":"ref","ref":"a17d2:Skyrim.esm","across":true,"out":100,"side":1}` | Stand on the reference's local X axis, to its right (`side` 1) or left (-1), and look at it. Windhelm's docks gate has its leaves along Y, so this puts the character in front of a leaf instead of against the jamb. |
 | `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","stay":true,"up":256}` | with `stay` the character does not move: it turns where it stands to look at that reference, `up` units above its spot (0 when not given), and the note says how far off it is and the heading and pitch it turned to. For a picture of something the character cannot be moved to (#7480). One in another world space fails the step. |
 | `{"do":"refs","refs":["a9d96:Skyrim.esm"],"label":"..."}` | what the game holds for each reference, what the console's `getdisabled` and `getopenstate` would say, since the console is switched off on Thornswood: disabled, open state (0 none, 1 open, 2 opening, 3 closed, 4 closing), 3D loaded, deleted, locked, base, spot, angle, scale, cell and distance, with what is under the crosshair and where the character stands, written as a `{"t":"refs",...}` line. Read on the first update in the world; it passes either way, and a reference not in the load order is a row that says so. With `"nodes":["DoorLeft"]` each reference whose 3D is loaded also gets those nodes of its model, read with the game's NetImmerse: whether the node is there, its scale, and its spot in the world and in its parent. `helgen-gate.json` is the Helgen gates (#7480): it reads from where `/tp helgen keep` puts the character, since the gates' 3D is loaded there. |
 | `{"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}` | as a refs step, and each row also gets the actor nearest the reference's spot raised `up` units, within `near` units: its id (one from ff000000 up is a copy this game spawned, not a placed reference), base, spot, how far off that spot, and what the game says it is doing: sit state (0 not sitting, 2 wants to sit, 3 sitting, 4 wants to stand), the furniture it uses, its AI package, its linked reference and whether its AI is on. A reference that is an actor gets those of its own as well. `driver-seat.json` reads Bjorlam's seat this way (#8934). After its last reading it presses E on him, as test task #4581 does, and says whether Skyrim's own Dialogue Menu opened, which it should not, before the fare panel. |
@@ -375,6 +376,20 @@ are unsupported and fail before any input is sent.
 
 PowerShell 7 must be available to run the harness regression test, including
 its fake Windows focus and input cases; missing PowerShell fails the test.
+
+## Windhelm from the docks
+
+In `gates-9520-9523.json`, the Solitude and Windhelm checks run as separate
+tasks. From the Grey Quarter, the Windhelm task uses E to leave for the docks,
+then uses E on the other side of the gate to enter the city. Both trips must
+load a new world. Check the arrival pictures on both sides. The final turn
+towards the city gate also checks that the character is in Windhelm. The
+last reference reading includes its market puddle and building.
+
+The old check used a gate removed with Capital Windhelm Expansion. The
+December crash (#8752) happened while the city loaded, during a puddle
+projection against that expansion's market roof. Its gate and roof are
+gone, so keep the route on the city and docks gates from Skyrim itself.
 
 ## A dance and a bedroll
 
