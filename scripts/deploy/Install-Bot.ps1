@@ -954,12 +954,12 @@ $settings = Invoke-ThornswoodSecretRemote -Target "$User@$Vps" -SshArgs $ssh -Se
 `$ErrorActionPreference = 'Stop'
 `$env:PATH = [Environment]::GetEnvironmentVariable('PATH','Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH','User')
 `$p = `$null
-if (-not `$ThornswoodSecret) { 'NOTHING ARRIVED on standard input. Nothing written.'; return }
+if (-not `$ThornswoodSecret) { 'SETTINGS NOT WRITTEN: nothing arrived on standard input. Nothing written.'; return }
 # The parse error is not said: its text would quote what arrived, the token.
 try { `$p = `$ThornswoodSecret | ConvertFrom-Json }
 catch { `$ThornswoodSecret = `$null; 'SETTINGS NOT WRITTEN: what arrived on standard input is not the JSON Install-Bot.ps1 sends. Nothing written.'; return }
 `$ThornswoodSecret = `$null
-if (-not `$p) { 'NOTHING ARRIVED on standard input. Nothing written.'; return }
+if (-not `$p) { 'SETTINGS NOT WRITTEN: no settings arrived. Nothing written.'; return }
 
 # The bot's own env file. Kept out of the repo and readable by this account only.
 `$f = '$rootWin\bot.env.json'
@@ -978,6 +978,28 @@ if ('$KeyMode' -eq 'new' -or -not `$env2['THORNSWOOD_KEY']) {
   `$env2['THORNSWOOD_KEY'] = `$p.key
   `$changed = `$true
 }
+# The same key into the site's config, so it accepts the bot and nobody else.
+# Never over a config.json that is there and does not parse: it is not empty,
+# it is unreadable, and writing a fresh one over it is how the whole Discord
+# setup, client secret and token included, went once already.
+`$c = Join-Path '$docsWin' 'config.json'
+try {
+  # Use the site's strict JSON rules. ConvertFrom-Json can unwrap a one-item
+  # array and accepts trailing commas. Keep unrelated values as JSON.
+  `$cfg = [System.Text.Json.Nodes.JsonObject]::new()
+  if (Test-Path -LiteralPath `$c) {
+    `$cfg = [System.Text.Json.Nodes.JsonNode]::Parse([IO.File]::ReadAllText(`$c))
+    if (`$cfg -isnot [System.Text.Json.Nodes.JsonObject]) { throw 'expected a JSON object' }
+  }
+  # Repairing the site's copy needs a restart even if the bot kept its key.
+  # Compare the exact JSON string, including case.
+  `$key = [System.Text.Json.Nodes.JsonValue]::Create([string]`$env2['THORNSWOOD_KEY'])
+  `$siteKeyChanged = -not [System.Text.Json.Nodes.JsonNode]::DeepEquals(`$cfg['botKey'], `$key)
+} catch {
+  'SITE CONFIG DOES NOT PARSE: ' + `$c + ' was left as it is, and neither the key nor the token went into it'
+  return
+}
+
 `$env2['JOIN_CHANNEL']    = '$JoinChannel'
 `$env2['TICKET_CHANNEL']  = '$TicketChannel'
 `$env2['TICKET_LOG']      = '$TicketLog'
@@ -1023,23 +1045,11 @@ if (-not [string]`$env2['UPPER_STAFF_ROLES']) {
   'WARNING: UPPER_STAFF_ROLES is empty. Faction Leader applications will be refused until it is set to the council: Owner, Co-Owner and each of the six leads, whose IDs Apply-Discord.ps1 -OnBox -Audit prints as the -UpperStaffRoles line.'
 }
 
-# The same key into the site's config, so it accepts the bot and nobody else.
-# Never over a config.json that is there and does not parse: it is not empty,
-# it is unreadable, and writing a fresh one over it is how the whole Discord
-# setup, client secret and token included, went once already.
-`$c = '$docsWin\config.json'
-`$cfg = @{}
-`$cfgOk = `$true
-if (Test-Path `$c) {
-  try { (Get-Content `$c -Raw | ConvertFrom-Json).PSObject.Properties |
-        ForEach-Object { `$cfg[`$_.Name] = `$_.Value } } catch { `$cfgOk = `$false }
-}
-if (`$cfgOk) {
-  `$cfg['botKey'] = `$env2['THORNSWOOD_KEY']
-  [IO.File]::WriteAllText(`$c, (`$cfg | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding(`$false)))
-} else {
-  `$changed = `$false
-  'SITE CONFIG DOES NOT PARSE: ' + `$c + ' was left as it is, and neither the key nor the token went into it'
+if (`$siteKeyChanged) {
+  `$cfg['botKey'] = `$key
+  `$options = [System.Text.Json.JsonSerializerOptions]::new()
+  `$options.WriteIndented = `$true
+  [IO.File]::WriteAllText(`$c, `$cfg.ToJsonString(`$options), [Text.UTF8Encoding]::new(`$false))
 }
 
 # The token, into both files or neither. Blank at the prompt keeps what is there.
@@ -1053,13 +1063,21 @@ Get-ThornswoodBotTokenState -BotEnv `$f -SiteConfig `$c
 
 # The site reads config.json once, when it starts, so a new key or token means
 # nothing to it until it restarts.
-if (`$changed -or `$tokenChanged) {
+if (`$changed -or `$siteKeyChanged -or `$tokenChanged) {
   if (`$changed) { 'site told about a NEW key' }
   Restart-ThornswoodSite -Root '$docsWin' -Task '$SiteTask'
 } else { 'key and token unchanged, the site does not need restarting' }
 "@)
 $payload = $null; $botKey = $null
-$settings | ForEach-Object { if ("$_" -like 'SITE CONFIG DOES NOT PARSE*') { Say "  $_" 'Red' } else { Say "  $_" } }
+# Refuse an unreadable site config before rotating the bot's copy or
+# swapping in new code (#6374). Neither a token nor a restart repairs it.
+$settings | ForEach-Object {
+  if ("$_" -like 'SITE CONFIG DOES NOT PARSE*') {
+    Say ("  FAILED    putting the key and the token into the site's config did not happen. The box said: " + "$_".Trim()) 'Red'
+    Die 'Repair the site config named above and run this again. The settings and running bot were left alone.'
+  }
+  Say "  $_"
+}
 # Before the swap: new code over settings that were not written is a bot whose
 # settings nobody chose (#2711).
 if (@($settings | Where-Object { "$_" -like 'SETTINGS NOT WRITTEN*' }).Count) {
@@ -1184,24 +1202,13 @@ $siteFailed = @()
 if (-not @($settings | Where-Object { "$_" -like 'key and token unchanged*' }).Count) {
   $siteFailed = @(Get-ThornswoodRestartFailed $settings @('site'))
 }
-# A site config that does not parse was left as it is (#6374), so the site
-# has neither the bot's key nor its token and turns the bot away: tickets and
-# role lookups fail. Starting the site again does not help; the file has to
-# parse, so the run ends 1 with a FAILED line naming it.
-$configBad = @($settings | Where-Object { "$_" -like 'SITE CONFIG DOES NOT PARSE*' } | ForEach-Object { 'FAILED    putting the key and the token into the site''s config did not happen. The box said: ' + "$_".Trim() })
 Write-Host ''
-if ($configBad.Count) {
-  foreach ($f in $configBad) { Say "  $f" 'Red' }
-  Say 'The site turns the bot away until its config.json parses and holds the' 'Yellow'
-  Say 'key and the token, so tickets and role lookups fail. Fix the file the' 'Yellow'
-  Say 'FAILED line names so it parses, then run this again.' 'Yellow'
-}
 if ($siteFailed.Count) {
   foreach ($f in $siteFailed) { Say "  $f" 'Red' }
   Say 'The site is not running with the new key or token, so tickets and role' 'Yellow'
   Say 'lookups fail until it is. Start it again with:' 'Yellow'
   Say '    .\scripts\deploy\Deploy-Docs.ps1' 'Green'
-} elseif (-not $configBad.Count) {
+} else {
   if ("$settings" -match 'site restarted') {
     Say 'The site was restarted, so it has the key and the token the bot has.' 'DarkGray'
   } else {
@@ -1217,6 +1224,5 @@ Write-Host ''
 Say 'Then check the panel channel above, and try joining with another account.' 'DarkGray'
 if ($verdict.Why) { Die $verdict.Why }
 if ($siteFailed.Count) { Die 'The bot is installed, but the site did not restart onto its key and token: the FAILED line above says why.' }
-if ($configBad.Count) { Die 'The bot is installed, but its key and token are not in the site''s config, which does not parse: the FAILED line above names it.' }
 Write-Host ''
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }
