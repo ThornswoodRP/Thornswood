@@ -439,6 +439,34 @@ yes('the bot\'s own messages and what is not carried yet keep nothing',
 yes('and the record says how far it kept, asking GitHub nothing',
     read()['posts'][str(back.id)]['kept_to'] == back.id + 3 * step and asks == [])
 
+print('Dev follow-ups leave the private conversation in Discord (#11278)')
+private = Thread(POST + 2 * 10 ** 13, 'PrivateName private title', 112, 'private first',
+                 tags=('In-Game', 'PrivateName'))
+dev = Forum('dev-test-findings', [private])
+save({'posts': {str(private.id): {'forum': dev.name, 'title': private.name, 'told': True,
+                                  'issues': {'8907': 'open'}, 'carried': private.id,
+                                  'first': bot.first_sig('private first', 0)}}})
+private.messages[0].content = 'PrivateName edited the first line'
+private.messages.append(msg(private.id + step, 'https://example.com/private Crash.log', person(112), files=1))
+start_count = len(comments[8907])
+got = carry([dev])
+note = comments[8907][-1]
+yes('an edit and reply notify the existing issue once, without copying staff text or links',
+    got == [8907] and len(comments[8907]) == start_count + 1 and carry([dev]) == []
+    and bot.carry_mark(private.id + step) in note and 'Dev' in note
+    and not any(s in note for s in ('PrivateName', 'example.com', 'Crash.log', 'edited')))
+rec = read()
+rec['posts'][str(private.id)]['issues'] = {'8907': 'closed:completed'}
+save(rec)
+private.messages.append(msg(private.id + 2 * step, 'PrivateName reports another issue', person(112)))
+got = carry([dev])
+yes('a follow-up after closure gets a new private-safe Dev issue and its own receipt',
+    len(got) == 1 and got[0] != 8907 and carry([dev]) == []
+    and bot.carry_mark(private.id + 2 * step) in board[got[0]]['body']
+    and 'PrivateName' not in str(board[got[0]])
+    and {l['name'] for l in board[got[0]]['labels']} ==
+        {'Tester report', 'triage', 'Dev Findings', 'area: In-game'})
+
 print('Pieces')
 yes('a carried mark holds no run of digits a Discord id could be',
     all(not re.search(r'\d{17}', bot.carry_mark(n)) for n in (1, 10 ** 18, POST)))

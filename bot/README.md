@@ -459,21 +459,27 @@ closed by anybody, so its row stays new.
 `bot\tests\test-10140-inbox-done.py` holds the bot's half and
 `site\tests\test-10140-inbox-done.js` the site's.
 
-**Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
-nothing read these two forums: every suggestion and finding posted there
-reached the board only when somebody copied it by hand, and no post was told
-what became of it. `watch_posts` (`bot_posts.py`) reads both every
+**Suggestions and test findings** (#8125, #11278). `watch_posts`
+(`bot_posts.py`) reads the three forums every
 `KNOWN_ISSUES_EVERY` seconds and files each new post once, oldest first, as
 an issue labelled `Suggestion` (#suggestions, `SUGGESTIONS_CHANNEL`) or
-`Tester report` (#test-findings), with `triage` and the `area:` label each of
+`Tester report` (#test-findings and #dev-test-findings), with `triage` and the `area:` label each of
 the post's forum tags names by its name (a tag called Launcher gives
 `area: Launcher`). A post whose tags name no area gets one from its title,
-by `area-label.yml`. The issue holds the post's words in a `<pre>` block, with
+by `area-label.yml`. For the two public forums the issue holds the post's words in a `<pre>` block, with
 Discord ids and email addresses left out, the forum and the post's title as
 the way back, and never who wrote it: a link to the post would be a run of
 Discord ids on a public board. The bot's own posts are not filed, and one
 person's posts are filed five an hour; more wait on the forum for the next
 hour.
+
+The private `#dev-test-findings` forum (`DEV_FINDINGS_CHANNEL`) also gets
+`Dev Findings`. Public issues use a fixed topic and a short receipt. Search
+the Dev forum for the issue number in the bot's answer to find the original.
+Titles, posts, replies, files and private links stay off GitHub. On edits and
+replies the bot points staff back to Discord. If every issue has closed,
+the next update gets a new issue with the same privacy rules. The two
+reports filed by hand before this change match by receipt even if renamed.
 
 The post is answered with its issue at once, and again whenever the issue's
 outcome changes: closed as done,
