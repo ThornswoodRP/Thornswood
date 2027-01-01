@@ -287,3 +287,4 @@ for(const row of rows) {
  assert.equal(w.take(row).ok,true);
 }
 console.log('PASS shared allowance, recovery, receipt-safe competition, lifecycle and property-capacity boundaries; staff reward revisions and leave timers');
+console.log('3 passed, 0 failed');

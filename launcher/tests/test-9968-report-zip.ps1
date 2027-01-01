@@ -13,6 +13,8 @@ namespace Thornswood
 {
     static class ReportZipTest
     {
+        static int passed;
+
         static void Put(ZipArchive zip, string name, string text)
         {
             using var writer = new StreamWriter(zip.CreateEntry(name).Open(), new UTF8Encoding(false));
@@ -36,6 +38,7 @@ namespace Thornswood
             string sent = SupportReport.FromZip(file, new Config { ServerAddress = "sample.invalid" });
             if (sent != expected) throw new InvalidOperationException(what);
             Console.WriteLine("PASS  " + what);
+            passed++;
         }
 
         public static void Main(string[] args)
@@ -61,6 +64,7 @@ namespace Thornswood
                   "A missing log adds nothing");
             File.Delete(file);
             Check(file, null, null, "", "Other entries cannot stand in for missing files");
+            Console.WriteLine(passed + " passed, 0 failed");
         }
     }
 }

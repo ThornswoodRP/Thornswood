@@ -90,3 +90,4 @@ for(const stage of ['draw','return','abandon']) {
  assert.equal(s.w.ctx.mp.onActivate(s.ids[0],500),false);assert.equal(s.w.ctx.mp.onActivate(s.ids[0],0),false);
 }
 console.log('PASS mammoth Master gate, exact Cook, shared native bodies, atomic normal goods, cap/extras/abandon and final source/conversation checks');
+console.log('1 passed, 0 failed');

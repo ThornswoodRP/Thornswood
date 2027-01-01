@@ -62,9 +62,9 @@ function complete(before, after) {
   return installed.find(m => m.tag === after.source.tag).on;
 }
 
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(what, f) {
-  try { f(); console.log('PASS  ' + what); } catch (e) { failed++; console.log('FAIL  ' + what + ': ' + e.message); }
+  try { f(); console.log('PASS  ' + what); passed++; } catch (e) { failed++; console.log('FAIL  ' + what + ': ' + e.message); }
 }
 function changes(what, was, now, swaps) {
   yes(what + ' gives the mod a new tag, and the others keep theirs', () => {
@@ -113,4 +113,5 @@ yes('two mods that already share a tag stop the run when one changes, because th
   assert.throws(() => applySwaps(c, [drop('37085', '800804', 'Embers Patch.esp'), masters]), /Embers XD has no unique existing reference tag/);
 });
 
-if (failed) { console.log(failed + ' check(s) failed'); process.exitCode = 1; }
+console.log(passed + ' passed, ' + failed + ' failed');
+if (failed) { process.exitCode = 1; }

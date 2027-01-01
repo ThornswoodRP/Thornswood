@@ -26,3 +26,4 @@ assert.ok(!/tspicks/.test(teleport) && !/tspicks/.test(chat), 'the gamemode take
 assert.ok(!/tspicks/.test(voice), 'the voice service lists no /tspicks among the plugin reports');
 
 console.log('PASS lockpicks that break are taken by the engine, and nothing else spends them');
+console.log('1 passed, 0 failed');

@@ -21,3 +21,4 @@ for(const id of [0,-1,NaN,Infinity,1.5,'1000'])assert.equal(policy.blocked(id),t
 mp.getDescFromId=()=> 'f:Skyrim.esm';desc='17006:Thornswood-Content.esp';assert.equal(policy.blocked(1000),true);
 assert.throws(()=>createQuestItemPolicy({}),/identity/);
 console.log('PASS seven bound quest tokens, ordinary identities, failed queries and immutable native policy');
+console.log('1 passed, 0 failed');

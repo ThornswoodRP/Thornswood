@@ -15,8 +15,8 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-let failed = 0;
-function yes(what, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (!ok) failed++; }
+let passed = 0, failed = 0;
+function yes(what, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + what); if (ok) passed++; else failed++; }
 
 const rec = JSON.parse(fs.readFileSync(path.join(root, 'records', 'github-repo-settings.json'), 'utf8'));
 const fork = (rec.repositories || []).find(r => r.repository === 'ThornswoodRP/skymp');
@@ -41,5 +41,5 @@ yes('the ruleset says why the Release note check is required (#7857)', why.inclu
 const readme = fs.readFileSync(path.join(root, 'engine', 'README.md'), 'utf8').replace(/\r\n/g, '\n').replace(/\s+/g, ' ');
 yes('engine/README.md says the fork\'s ruleset requires that check', readme.includes("The fork's ruleset requires that check (#7857)"));
 
-console.log(failed ? failed + ' failed' : 'all passed');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

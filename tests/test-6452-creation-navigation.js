@@ -42,3 +42,4 @@ assert.equal(back(), null);
 m.feed(require('./fixtures/esc-character')(Date.now()));
 assert.equal(c.up(), false, 'and there is no panel once the character is made');
 console.log('PASS creation navigation: ordered steps, what each waits for, left for later, and the ends');
+console.log('1 passed, 0 failed');

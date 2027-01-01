@@ -51,3 +51,4 @@ assert.throws(()=>ctx.createNpcMerchantPurses(api,{keep:[row(2)],merchantHistory
 assert.throws(()=>ctx.createNpcMerchantPurses(api,{keep:[row(2)],merchantHistory:[history[0]]},storage),/manifest|catalogue/i);
 assert.throws(()=>ctx.createNpcMerchantPurses(api,{keep:[row(2)],merchantHistory:[history[0],['2:Skyrim.esm','b:Skyrim.esm']]},storage),/manifest|catalogue/i);
 console.log('PASS retired merchant private state, actor-free pending recovery, receipts, metadata and active-only grants');
+console.log('1 passed, 0 failed');

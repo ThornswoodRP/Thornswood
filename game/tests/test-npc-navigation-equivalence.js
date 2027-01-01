@@ -519,3 +519,4 @@ if (process.argv[2] && process.argv[3]) {
     ' floor points, '+(crossMeshLinks-crossBefore)+' links between meshes, the same tiles, links, lookups and routes ('+(checks-before)+' checks)');
   assert.ok(crossMeshLinks > crossBefore, 'Installed navmeshes link across meshes');
 }
+console.log((process.argv[2] && process.argv[3] ? 2 : 1)+' passed, 0 failed');

@@ -54,3 +54,4 @@ function setup() {
  assert.ok(reads>=4);assert.equal(h.form(500).props.thornswoodQuests,undefined);
 }
 console.log('PASS appointed offers, work goes back only to its specialist, and final merchant ownership');
+console.log('1 passed, 0 failed');

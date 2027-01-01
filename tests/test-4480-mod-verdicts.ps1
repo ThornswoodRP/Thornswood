@@ -5,8 +5,9 @@ $mods = Join-Path $repo 'scripts/mods'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('tw-4480-' + [guid]::NewGuid().ToString('n'))
 $null = New-Item -ItemType Directory $tmp
 $fail = 0
+$pass = 0
 function Check($name, $ok) {
-    if ($ok) { Write-Host "PASS $name" } else { Write-Host "FAIL $name"; $script:fail++ }
+    if ($ok) { Write-Host "PASS $name"; $script:pass++ } else { Write-Host "FAIL $name"; $script:fail++ }
 }
 try {
     $log = Join-Path $tmp 'verdict.txt'
@@ -41,4 +42,5 @@ try {
     $out = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -File $fixture -Root $tmp 2>&1 | Out-String
     Check 'Fix-Icons still attempts the pause by default' ($out -match 'Read-Host.*NonInteractive|NonInteractive.*Read and Prompt')
 } finally { Remove-Item -LiteralPath $tmp -Recurse -Force }
+Write-Host "$pass passed, $fail failed"
 if ($fail) { exit 1 }

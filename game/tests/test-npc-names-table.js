@@ -14,8 +14,8 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..'), TOOL = path.join(ROOT, 'scripts', 'dev', 'Build-NpcNames.js');
-let failed = 0;
-function yes(what, ok) { if (!ok) { failed++; } console.log((ok ? 'PASS  ' : 'FAIL  ') + what); }
+let passed = 0, failed = 0;
+function yes(what, ok) { if (ok) { passed++; } else { failed++; } console.log((ok ? 'PASS  ' : 'FAIL  ') + what); }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'npc-names-'));
 const from = path.join(dir, 'population.json'), out = path.join(dir, 'NPC_NAMES.json');
@@ -35,5 +35,5 @@ const steps = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'mods', 'con
 const at = steps.findIndex(s => s.tool === 'scripts/dev/Build-NpcNames.js'), after = steps.findIndex(s => s.writes.indexOf('game/data/npc-population.json') >= 0);
 yes('B1 it runs after the catalogue is built, and needs no game', at > after && after >= 0 && steps[at].data === null && steps[at].plugins === null);
 
-console.log('\n' + (failed ? failed + ' failed' : 'all passed'));
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

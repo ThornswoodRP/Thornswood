@@ -1,4 +1,5 @@
 'use strict';
+const counted = require('../../tests/count-lines');
 
 // Run the service's own timer and socket with separate clocks. A system
 // clock change must neither drop a live peer nor keep a silent peer alive.
@@ -58,7 +59,8 @@ for (const jump of [0, 60000, -60000]) {
     run(jump);
     console.log('PASS  heartbeat deadlines and counters with wall clock adjustment of ' + jump + ' ms');
   } catch (e) {
-    console.error('FAIL  wall clock adjustment of ' + jump + ' ms: ' + e.message);
+    console.log('FAIL  wall clock adjustment of ' + jump + ' ms: ' + e.message);
     process.exitCode = 1;
   }
 }
+counted.end();

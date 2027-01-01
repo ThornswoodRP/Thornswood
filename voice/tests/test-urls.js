@@ -36,10 +36,10 @@ async function dialled(cfg) {
 const chat = fs.readFileSync(R + '/game/ui/thornswood-chat.js', 'utf8');
 const chatUrl = new Function('CFG', 'HOST', 'PORT', lift(chat, 'url') + '; return url;');
 
-let fail = 0;
+let pass = 0, fail = 0;
 function check(what, got, want) {
   const ok = got === want;
-  if (!ok) fail++;
+  if (!ok) fail++; else pass++;
   console.log('  ' + (ok ? 'ok   ' : 'FAIL ') + what.padEnd(40) + JSON.stringify(got) + (ok ? '' : '   want ' + JSON.stringify(want)));
 }
 
@@ -59,6 +59,6 @@ check('base with trailing slash', chatUrl({ base: 'https://thornswood.net/voice/
 check('dev base', chatUrl({ base: 'https://thornswood.net/voice-dev' }, 'x', 1)(), 'wss://thornswood.net/voice-dev/');
 check('plain http base: no address', chatUrl({ base: 'http://box/voice' }, 'x', 1)(), '');
 
-console.log('\n' + (fail ? fail + ' FAILED' : 'all agree with the C# side'));
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
 })().catch((e) => { console.log('FAIL the harness itself: ' + (e && e.stack || e)); process.exitCode = 1; });

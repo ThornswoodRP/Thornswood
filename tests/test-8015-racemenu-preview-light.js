@@ -145,6 +145,7 @@ async function main() {
   missing.event('RSM_Initialized');
   missing.event('RSM_ToggleLight', 1);
   assert.deepEqual(missing.actions, []);
-  console.log('RaceMenu light lifecycle, event validation, and cleanup passed');
+  console.log('PASS  RaceMenu light lifecycle, event validation, and cleanup');
+  console.log('1 passed, 0 failed');
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

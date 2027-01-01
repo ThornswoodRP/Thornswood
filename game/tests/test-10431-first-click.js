@@ -24,13 +24,13 @@ const world = require('../../tests/fixtures/world-panels');
 const who = require('../../tests/fixtures/esc-character');
 const staff = require('../../tests/fixtures/esc-staff');
 
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(what, ok, why) {
-  if (!ok) { failed++; }
+  if (ok) { passed++; } else { failed++; }
   console.log(((ok ? 'PASS  ' : 'FAIL  ') + what + (ok || !why ? '' : ' (' + why + ')')).replace(/[\r\n]+/g, ' '));
 }
 const exe = C.find();
-if (!exe) { console.log('SKIP  no Chrome on this machine (CHROME names one)'); return; }
+if (!exe) { console.log('SKIP  no Chrome on this machine (CHROME names one)'); console.log(passed + ' passed, ' + failed + ' failed'); process.exitCode = failed ? 1 : 0; return; }
 
 const now = Date.now(), panels = world(now), mine = who(now), making = who.creating(now);
 /* The same person a moment later: a coin spent, a walk, five more seconds. */
@@ -147,6 +147,6 @@ C.evaluate(exe, expression, 120000).then(function (r) {
   yes('D  every button shows that the arrow is on it, and that it is pressed', !dull.length, dull.slice(0, 6).map(function (k) { return k + ': ' + r.menus[k].dull.slice(0, 4).join(' / '); }).join(' | '));
   yes('E  the rows of tabs stay when nothing in them changed', r.sameTabs);
   yes('no script stopped', !r.errors.length, r.errors.slice(0, 3).join(' | '));
-  console.log(failed ? failed + ' failed' : 'all passed');
+  console.log(passed + ' passed, ' + failed + ' failed');
   process.exitCode = failed ? 1 : 0;
-}, function (e) { console.log('FAIL  the page did not run: ' + e.message); process.exitCode = 1; });
+}, function (e) { console.log('FAIL  the page did not run: ' + e.message); console.log(passed + ' passed, ' + (failed + 1) + ' failed'); process.exitCode = 1; });

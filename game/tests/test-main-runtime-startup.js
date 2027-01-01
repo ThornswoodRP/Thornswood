@@ -67,3 +67,4 @@ for (const channel of ['main', 'dev', undefined]) {
   assert.ok(logs.some(line => line.includes('does not match')));
 }
 console.log('PASS Main and Dev startup, separate private storage and catalogue refusal');
+console.log('1 passed, 0 failed');

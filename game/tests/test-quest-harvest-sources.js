@@ -89,3 +89,4 @@ assert.throws(()=>validateScarceHarvest(doc,bad),/source evidence/);
  assert.equal(sources.verify(10,native.id(doc.sources[0].reference)),false);
  console.log('PASS generated production harvest exports and actual native source validation');
 }
+console.log('2 passed, 0 failed');

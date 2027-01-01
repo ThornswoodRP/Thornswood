@@ -7,7 +7,8 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
-const { test } = require('node:test');
+const cases = [];
+const test = (name, run) => cases.push([name, run]);
 const vm = require('node:vm');
 const standInEngine = require('../../tests/stand-in-engine');
 
@@ -73,3 +74,14 @@ for (const failure of ['truncated response', 'stalled response', 'trickling resp
     }
   });
 }
+
+// The cases run one after another, then the count (#10531, tests\README.md).
+(async () => {
+  let passed = 0, failed = 0;
+  for (const [name, run] of cases) {
+    try { await run(); passed++; console.log('PASS  ' + name); }
+    catch (e) { failed++; console.log('FAIL  ' + name + ': ' + (e && e.message)); }
+  }
+  console.log(passed + ' passed, ' + failed + ' failed');
+  process.exitCode = failed ? 1 : 0;
+})();

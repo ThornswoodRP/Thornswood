@@ -27,9 +27,9 @@ function base() {
 const read = [{ path: 'McmRecorder.esp', md5: md5('1') }, { path: 'Scripts\\SKI_ConfigBase.pex', md5: md5('2') }];
 const masters = { masters: { 'QuickLootIE.esp': ['Skyrim.esm'] } };
 const rm = extra => Object.assign({ remove: true, modId: '61719', fileExpression: 'MCM Recorder-61719-1-0' }, extra);
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(what, f) {
-  try { f(); console.log('PASS  ' + what); } catch (e) { failed++; console.log('FAIL  ' + what + ': ' + e.message); }
+  try { f(); console.log('PASS  ' + what); passed++; } catch (e) { failed++; console.log('FAIL  ' + what + ': ' + e.message); }
 }
 
 yes('a mod with no file hashes is taken out with the files read from its archive, and its plugin comes off the list', () => {
@@ -69,5 +69,5 @@ yes('New-NexusRevision.ps1 reads the archive of a mod taken out that has no list
   assert.ok(ps.indexOf('function Get-EntryFiles(') >= 0 && ps.indexOf('function Get-EntryFiles(') < at, 'the function is defined before the loop uses it');
 });
 
-console.log(failed ? failed + ' failed' : 'all passed');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

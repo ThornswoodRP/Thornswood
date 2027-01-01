@@ -11,6 +11,7 @@ if ($entry.Count -ne 1 -or $entry[0].masters -notcontains 'SkyUI_SE.esp' -or $sk
     throw 'The collection must own MCMHelper.esp and record its SkyUI master'
 }
 Write-Host 'PASS the collection owns MCMHelper.esp and records its SkyUI master'
+$passed = 1
 
 $source = [IO.File]::ReadAllText((Join-Path $repo 'scripts/release/Go.ps1'))
 $start = $source.IndexOf('else { Note "$kept file(s)')
@@ -41,10 +42,11 @@ try {
     & $section
     foreach ($rel in $lists.Keys) {
         $path = Join-Path $root $rel
-        if ((Get-FileHash -LiteralPath $path).Hash -eq $hash[$rel]) { Write-Host "PASS Go preserves $rel" }
+        if ((Get-FileHash -LiteralPath $path).Hash -eq $hash[$rel]) { Write-Host "PASS Go preserves $rel"; $passed++ }
         else { Write-Host "FAIL Go rewrites $rel"; $failed++ }
     }
 } finally {
     if ([IO.Directory]::Exists($root)) { Remove-Item -LiteralPath $root -Recurse -Force }
 }
+Write-Host "$passed passed, $failed failed"
 if ($failed) { exit 1 }

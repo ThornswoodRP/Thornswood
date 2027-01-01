@@ -207,7 +207,7 @@ if (-not $canRun) {
         $a = Join-Path $work 'repo'
         Put (Join-Path $a 'tests/test-1-two.ps1') ("Write-Host 'PASS  the first thing'`nWrite-Host 'FAIL  the door opens for the holder'`nWrite-Host '      the holder has no key'`n" +
             "Write-Host 'PASS  the second thing'`nWrite-Host 'FAIL  the key is kept'`nexit 1`n")
-        Put (Join-Path $a 'tests/test-2-pass.ps1') ("Write-Host 'PASS  all good'`nexit 0`n")
+        Put (Join-Path $a 'tests/test-2-pass.ps1') ("Write-Host 'PASS  all good'`nWrite-Host '1 passed, 0 failed'`nexit 0`n")
         # #5752: a harness whose child dies, and prints what the child said
         # before its FAIL line. On Linux the child really dies, by .NET's own
         # fail fast, which shows nothing. On Windows it does not (#9002): a

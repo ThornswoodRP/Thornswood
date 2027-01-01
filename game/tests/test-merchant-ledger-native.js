@@ -90,3 +90,4 @@ for(const light of [false,true]) {
   }
 }
 console.log('PASS native ledger full/light override identity binding, light aliases, read-only APIs and inventory validation');
+console.log('1 passed, 0 failed');

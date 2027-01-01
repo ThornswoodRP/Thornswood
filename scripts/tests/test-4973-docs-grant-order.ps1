@@ -46,7 +46,7 @@ function Done {
 
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  the site task''s grants and their order happen only on Windows'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  the site task''s grants and their order happen only on Windows'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 . (Join-Path $Repo 'scripts\deploy\ServiceAccount.ps1')
 # Deploy-Docs also puts BoxFirewall.ps1's function in the setup script (#3896).
 . (Join-Path $Repo 'scripts\vps\BoxFirewall.ps1')

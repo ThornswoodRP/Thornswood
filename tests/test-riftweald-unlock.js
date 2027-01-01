@@ -16,3 +16,4 @@ assert.equal(result.status, 0, 'the exact Riftweald record controls must pass');
 assert.match(result.stderr, /Ran [1-9][0-9]* tests?/);
 assert.match(result.stderr, /\bOK\b/);
 console.log('PASS Riftweald unlock preserves the safe exit and rejects changed or protected records');
+console.log('1 passed, 0 failed');

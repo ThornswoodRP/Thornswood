@@ -49,9 +49,9 @@ const drop = { dropPlugin: true, modId: '37085', fileId: '800804', name: 'Embers
 const rmW = { remove: true, modId: '42990', fileExpression: 'CWE-42990' };
 const rmJ = { remove: true, modId: '6289', fileExpression: 'JK-6289' };
 const rmP = { remove: true, modId: '168629', fileExpression: 'JKP-168629' };
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(what, f) {
-  try { f(); console.log('PASS  ' + what); } catch (e) { failed++; console.log('FAIL  ' + what + ': ' + e.message); }
+  try { f(); console.log('PASS  ' + what); passed++; } catch (e) { failed++; console.log('FAIL  ' + what + ': ' + e.message); }
 }
 const names = c => c.plugins.map(p => p.name);
 
@@ -158,4 +158,5 @@ yes('a move that names a file the mod does not have is refused', () => {
   assert.throws(() => applySwaps(c, [Object.assign({ from: '1' }, moveCloth), masters]), /no entry for file 1 of Nexus mod 5063/);
 });
 
-if (failed) { console.log(failed + ' check(s) failed'); process.exitCode = 1; }
+console.log(passed + ' passed, ' + failed + ' failed');
+if (failed) { process.exitCode = 1; }

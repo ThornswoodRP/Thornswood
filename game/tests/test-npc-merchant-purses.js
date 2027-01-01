@@ -137,3 +137,4 @@ for(const boundary of ['native-return','save-lookup','guard-reentry']) {
   assert.equal(purse.prepare(1).purse,250,'dispatch cannot consult the supplied function apply property');
   assert.equal(reads,0);assert.equal(saves,1);
 }
+console.log('2 passed, 0 failed');

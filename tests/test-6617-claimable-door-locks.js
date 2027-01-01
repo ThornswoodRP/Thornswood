@@ -16,3 +16,4 @@ assert.equal(result.status, 0, 'the three exact claimable-door controls must pas
 assert.match(result.stderr, /Ran [1-9][0-9]* tests?/);
 assert.match(result.stderr, /\bOK\b/);
 console.log('PASS three XLOC-only overrides preserve ownership, native fields and unlocked exits');
+console.log('1 passed, 0 failed');

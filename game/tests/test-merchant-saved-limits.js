@@ -31,3 +31,4 @@ for(const boundary of ['bytes','native-bytes','count']) {
   assert.equal(JSON.stringify(Array.from(f.states)),before,'inspection never rewrites saved records');
 }
 console.log('PASS the saved-transfer check holds combined JS/native replacement limits without writes');
+console.log('1 passed, 0 failed');

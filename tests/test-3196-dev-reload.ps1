@@ -71,7 +71,7 @@ function Done {
   exit 0
 }
 
-if (-not (Get-Command node -EA SilentlyContinue)) { Write-Host 'NOT RUN  the stand-in engine is node, and node is not on this machine'; exit 0 }
+if (-not (Get-Command node -EA SilentlyContinue)) { Write-Host 'NOT RUN  the stand-in engine is node, and node is not on this machine'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $ps = Get-BoxPowerShell
 
 . (Join-Path $repo 'scripts\deploy\Swap.ps1')

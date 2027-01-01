@@ -107,3 +107,4 @@ for(const phase of ['debit','credit']) {
  assert.equal(f.calls.length,0);assert.equal(JSON.stringify(f.states.get(1)),before);
 }
 console.log('PASS merchant saved-transfer conservation, zero prices, metadata, and no transfer read without its terms');
+console.log('1 passed, 0 failed');

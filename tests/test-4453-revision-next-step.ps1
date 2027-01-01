@@ -2,6 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $fail = 0
+$pass = 0
 function Check-Next([string]$Script, [string]$Summary, [string]$Next) {
     $tokens = $null; $errors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $repo "scripts/release/$Script"), [ref]$tokens, [ref]$errors)
@@ -14,6 +15,7 @@ function Check-Next([string]$Script, [string]$Summary, [string]$Next) {
         ForEach-Object { $_.Extent.Text }) -join "`n"
     if ($tail -match $Next -and $tail -match '(?m)^exit 0$') {
         Write-Host "PASS $Script after $Summary"
+        $script:pass++
     } else {
         Write-Host "FAIL $Script after $Summary does not name its next step before success exit"
         $script:fail++
@@ -22,4 +24,5 @@ function Check-Next([string]$Script, [string]$Summary, [string]$Next) {
 Check-Next 'New-NexusRevision.ps1' 'is published: https://' '(?m)^Say ''  Next: update the collection records.*docs/COLLECTION-REVISIONS\.md.*''$'
 Check-Next 'Install-NexusRevision.ps1' 'nothing placed' '(?m)^Say ''  Next: for a draft, compare the layout with the collection record.*docs/COLLECTION-REVISIONS\.md.*''$'
 Check-Next 'Install-NexusRevision.ps1' 'linked from the unpacked archives' '(?m)^Say ''  Next: check a draft on Dev before publishing.*docs/COLLECTION-REVISIONS\.md.*''$'
+Write-Host "$pass passed, $fail failed"
 if ($fail) { exit 1 }

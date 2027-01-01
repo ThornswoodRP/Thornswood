@@ -12,6 +12,7 @@ if(!process.argv[2]||!process.argv[3]){
     if(b<0||e<=b){console.error('FAIL: gamemode.js section '+m+' missing');process.exitCode=1;}
   }
   if(!process.exitCode)console.log('SKIP: shared native check needs <built addon .node path> <installed record .json path> (node game/tests/test-npc-shared-native.js <addon> <installed.json>); gamemode sections present: NPC SERVER RUNTIME, NPC POPULATION POLICY, NPC POPULATION DATA');
+  if(!process.exitCode)console.log('0 passed, 0 failed, 1 skipped');
 } else {
 const addon = require(path.resolve(process.argv[2]));
 const installed = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
@@ -611,6 +612,7 @@ try {
   console.log(JSON.stringify({passed:true,population:baselineSummary,candidates,indexingMs,loadedForms:server.getLoadedFormCount(),
     loaded:loaded.size,controlled:controlled.size,unavailable:unavailable.size,peakRssMiB:peakRss/1048576,worst,
     reasons:lines.filter(line => line.includes('activity unavailable')).slice(0,30)}));
+  console.log('1 passed, 0 failed');
 } catch(error) {
   if(runtime) runtime.stop();
   console.error(JSON.stringify({passed:false,error:error.stack,loaded:loaded.size,controlled:controlled.size,

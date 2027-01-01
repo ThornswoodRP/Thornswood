@@ -40,7 +40,7 @@ function Yes([string]$what, [bool]$cond) {
     else { $script:fail++; Write-Host "FAIL  $what" -ForegroundColor Red }
 }
 $node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) { Write-Host 'NOT RUN  node is not on PATH, and the bridge client is node'; exit 0 }
+if (-not $node) { Write-Host 'NOT RUN  node is not on PATH, and the bridge client is node'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-4136-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $saved = $env:THORNSWOOD_BRIDGE_CLIENT

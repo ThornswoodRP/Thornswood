@@ -77,7 +77,7 @@ function Yes([string]$what, [bool]$cond) {
 
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  a verb''s turns through the gate broker happen only on Windows: its pipes carry an access list of Windows accounts'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  a verb''s turns through the gate broker happen only on Windows: its pipes carry an access list of Windows accounts'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 
 $pwsh = (Get-Process -Id $PID).Path
 $git = (Get-Command git -ErrorAction Stop).Source

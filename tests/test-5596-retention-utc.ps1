@@ -26,6 +26,7 @@ function Get-ChildItem {
     }
 }
 $failures = 0
+$passed = 0
 try {
     [void][IO.Directory]::CreateDirectory($packsDir)
     [void][IO.Directory]::CreateDirectory($BackupDir)
@@ -43,7 +44,7 @@ try {
         $entries = @(Get-ChildItem -LiteralPath $dir -Filter '*' -File)
         $localKeep = @($entries | Sort-Object LastWriteTime -Descending | Select-Object -First 2)
         if ($localKeep.FullName -contains $paths[2]) { throw 'Fixture did not reproduce the repeated-hour inversion' }
-        Write-Host "PASS $kind local-time comparison drops the newest copy"
+        Write-Host "PASS $kind local-time comparison drops the newest copy"; $passed++
         $blocks = @($ast.EndBlock.Statements | Where-Object {
             $_ -is [Management.Automation.Language.IfStatementAst] -and $_.Clauses[0].Item1.Extent.Text -eq ('$' + $kind)
         })
@@ -52,7 +53,7 @@ try {
         & ([scriptblock]::Create($blocks[0].Clauses[0].Item2.Extent.Text.Trim().TrimStart('{').TrimEnd('}')))
         $kept = @($paths | Where-Object { $_ -notin $found })
         if ($found.Count -eq 1 -and $found[0] -eq $paths[0] -and ($kept -join '|') -eq ($paths[1..2] -join '|') -and @($paths | Where-Object { [IO.File]::ReadAllText($_) -ne 'fixture' }).Count -eq 0) {
-            Write-Host "PASS $kind keep the newest two and list only the oldest, without changing any file"
+            Write-Host "PASS $kind keep the newest two and list only the oldest, without changing any file"; $passed++
         } else {
             Write-Host "FAIL $kind should list only $($paths[0]); got $($found -join ', ')"
             $failures++
@@ -61,4 +62,5 @@ try {
 } finally {
     if ([IO.Directory]::Exists($root)) { Remove-Item -LiteralPath $root -Recurse -Force }
 }
+Write-Host "$passed passed, $failures failed"
 if ($failures) { exit 1 }

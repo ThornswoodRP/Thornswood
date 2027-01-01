@@ -4,10 +4,10 @@ const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(label, value) {
   console.log((value ? 'PASS  ' : 'FAIL  ') + label);
-  if (!value) failed++;
+  if (value) passed++; else failed++;
 }
 const xaml = read('launcher/app/MainWindow.axaml');
 const bottom = xaml.slice(xaml.indexOf('<StackPanel DockPanel.Dock="Bottom"'));
@@ -30,5 +30,5 @@ yes('launcher/app/Door.cs puts Connect Discord on the box itself',
 const chars = read('launcher/app/ShellChars.cs');
 yes('a turn-away does not send someone to Play to find Discord',
   !/Door\.Explain\(st,\s*delegate\s*\{\s*ShowPage\(PagePlay\);\s*\}\)/.test(chars));
-console.log(`${failed} failed`);
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

@@ -45,3 +45,4 @@ for(const [name,gate,standing,expected] of cases) {
   }
   console.log('PASS '+name+': '+answer.text);
 }
+console.log(cases.length+' passed, 0 failed');

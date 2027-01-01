@@ -441,3 +441,4 @@ for(const gold of [2,0,-1,1.5]){
   assert.equal(f.states.get(1).purse,247,'the trader pays the whole price');
 }
 console.log('PASS a hold\'s tax comes out of the price and reaches its court once');
+console.log('3 passed, 0 failed');

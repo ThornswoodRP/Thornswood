@@ -36,3 +36,4 @@ for (const refs of [doorReferenceOverrides(manifest), declaredReferenceEdits(man
   assert.deepEqual([...refs], ['fcc:Update.esm']);
 }
 console.log('PASS the harnesses that count the last plugin\'s placed records count it');
+console.log('3 passed, 0 failed');

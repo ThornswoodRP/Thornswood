@@ -73,5 +73,6 @@ foreach ($u in $unrun) {
 Yes "every harness that reads THORNSWOOD_FORK_REQUIRED runs in a fork step of the nightly or the merge release ($($unrun.Count) unrun)" ($unrun.Count -eq 0)
 Yes "found fork harnesses to check ($($forkHarnesses.Count) found)" ($forkHarnesses.Count -ge 4)
 
+Write-Host "$script:pass passed, $script:fail failed"
 if ($script:fail -gt 0) { exit 1 }
 exit 0

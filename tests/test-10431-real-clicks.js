@@ -22,13 +22,13 @@ const C = require('./chrome-audio');
 const page = require('./fixtures/game-page');
 const who = require('./fixtures/esc-character');
 
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(what, ok, why) {
-  if (!ok) { failed++; }
+  if (ok) { passed++; } else { failed++; }
   console.log(((ok ? 'PASS  ' : 'FAIL  ') + what + (ok || !why ? '' : ' (' + why + ')')).replace(/[\r\n]+/g, ' '));
 }
 const exe = C.find();
-if (!exe) { console.log('SKIP  no Chrome on this machine (CHROME names one)'); return; }
+if (!exe) { console.log('SKIP  no Chrome on this machine (CHROME names one)'); console.log('0 passed, 0 failed'); return; }
 
 const plugin = fs.readFileSync(path.join(__dirname, '..', 'game', 'plugins', 'thornswood-test.js'), 'utf8');
 const list = JSON.parse(fs.readFileSync(path.join(__dirname, 'real-client', 'menu-clicks.json'), 'utf8')).steps;
@@ -132,6 +132,6 @@ C.evaluate(exe, expression, 120000).then(function (r) {
   yes('D  with something over the button the step fails and names it', /did not get onto ".+" at \d+,\d+ .*on "a lid"/.test(bad(r.covered)), bad(r.covered));
   yes('   and with no such button it says so', /no such thing to point at/.test(bad(r.none)), bad(r.none));
   yes('no script stopped', !r.errors.length, r.errors.slice(0, 3).join(' | '));
-  console.log(failed ? failed + ' failed' : 'all passed');
+  console.log(passed + ' passed, ' + failed + ' failed');
   process.exitCode = failed ? 1 : 0;
-}, function (e) { console.log('FAIL  the page did not run: ' + e.message); process.exitCode = 1; });
+}, function (e) { console.log('FAIL  the page did not run: ' + e.message); console.log(passed + ' passed, ' + (failed + 1) + ' failed'); process.exitCode = 1; });

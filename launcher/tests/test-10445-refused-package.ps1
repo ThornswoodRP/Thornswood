@@ -87,6 +87,7 @@ namespace Thornswood
             if (File.ReadAllText(old) != "keep" || Directory.GetFileSystemEntries(args[0]).Length != 1)
                 throw new Exception("The packages folder changed");
             Console.WriteLine("PASS  Only the refused package was deleted and the update is not ready");
+            Console.WriteLine("1 passed, 0 failed");
         }
     }
 }

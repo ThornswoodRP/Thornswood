@@ -327,11 +327,11 @@ function finish() {
   for (const ws of opened) { try { ws.close(); } catch (e) { } }
   // The service's asks to the stand-in site leave kept-alive connections open.
   if (siteServer) { siteServer.closeAllConnections(); siteServer.close(); }
-  console.log('');
-  console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
   // The service shares this process, so the harness stops it, and node ends
-  // once its listener, sockets and timers are closed (#6036).
+  // once its listener, sockets and timers are closed (#6036). The count comes
+  // after the stop, since the service logs its closing sockets as it stops.
   const rm = () => { if (svc) { try { fs.rmSync(svc.dir, { recursive: true, force: true }); } catch (e) { } } };
-  if (svc && svc.stop) svc.stop().then(rm); else rm();
+  const end = () => { rm(); console.log(''); console.log(pass + ' passed, ' + fail + ' failed'); };
+  if (svc && svc.stop) svc.stop().then(end); else end();
 }

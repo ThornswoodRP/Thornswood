@@ -243,3 +243,4 @@ console.log('PASS partial-abandon cooldown is atomic, tied to held work, validat
     body=invalid;assert.equal(targetIdentity(mp,10),null,'missing or malformed body revisions fail closed');
   }
 }
+console.log('3 passed, 0 failed');

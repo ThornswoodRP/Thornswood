@@ -2524,5 +2524,5 @@ test('With nobody near it stands on its round, and a point it cannot reach is pa
   cut.stop();
 });
 
-console.log(JSON.stringify({passed,failed}));
+console.log(passed+' passed, '+failed+' failed');
 process.exitCode = failed ? 1 : 0;

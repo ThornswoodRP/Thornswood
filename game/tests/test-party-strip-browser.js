@@ -23,7 +23,7 @@
 const path = require('path');
 const C = require('../../tests/chrome-audio');
 const browser = C.find();
-if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
+if (!browser) { console.log('SKIP no Chrome'); console.log('0 passed, 0 failed, 1 skipped'); process.exitCode = 0; return; }
 const page = (n) => C.fileUrl(path.join(__dirname, '../ui/thornswood-' + n + '.js'));
 const files = ['theme', 'party'].map(page);
 const voice = page('voice');

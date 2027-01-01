@@ -76,4 +76,5 @@ function tick(value) {
   tick(data);
   assert.deepEqual(actions.slice(-2), ['hide', 'delete']);
   console.log('PASS #10158 loaded room, late scale, shared blast, collision and departure');
+  console.log('1 passed, 0 failed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

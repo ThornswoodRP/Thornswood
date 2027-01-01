@@ -9,8 +9,8 @@
 const fs = require('fs');
 const path = require('path');
 const src = fs.readFileSync(path.resolve(__dirname, '../app/InstallSteps.cs'), 'utf8');
-let failed = 0;
-function yes(name, ok) { console.log((ok ? 'PASS  ' : 'FAIL  ') + name); if (!ok) failed++; }
+let passed = 0, failed = 0;
+function yes(name, ok) { console.log((ok ? 'PASS  ' : 'FAIL  ') + name); if (ok) passed++; else failed++; }
 const start = src.indexOf('void Checks(long targetExe)');
 const end = src.indexOf('Say($"Opening {InstallPlace.LauncherName} now.");', start);
 yes('Checks() and its last line are found', start >= 0 && end > start);
@@ -36,5 +36,5 @@ yes('#4571 with its own folder ticked, it says what is made from your game, and 
   own >= 0 && /makes the rest from your game: Thornswood-Last\.esp and the plugin order\./.test(said(own, other)) && /Nothing needs a press of Fix\./.test(said(own, other)));
 yes('#4571 and nowhere does it promise a build of the animation and body files, or a wait for one',
   !/Pandora|BodySlide|builds the animation|few minutes/.test(tail));
-console.log(failed + ' failed');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

@@ -13,6 +13,7 @@ Invoke-Expression $fn.Extent.Text
 $rootWin = Join-Path ([IO.Path]::GetTempPath()) ('ts-server-stage-' + [guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($rootWin) | Out-Null
 $stageName = '.stage-fixture'
+$passed = 0
 $send = [ordered]@{}
 $record = [IO.File]::ReadAllText((Join-Path $repo 'records\server-build.json')) | ConvertFrom-Json
 foreach ($file in $record.files.PSObject.Properties) { $send[$file.Name] = '' }
@@ -26,13 +27,13 @@ foreach ($relative in @($send.Keys) + @($tableSend.Keys)) {
     $target = Join-Path "$rootWin\$stageName" ($relative -replace '/', '\')
     [IO.File]::WriteAllText($target, 'staged')
     if (-not [IO.File]::Exists($target)) { throw "Native payload could not stage $relative" }
-    Write-Host "PASS staging supports $relative"
+    Write-Host "PASS staging supports $relative"; $passed++
 }
 foreach ($relative in '../outside.txt', 'data/../../outside.txt', 'C:\outside.txt') {
     $refused = $false
     try { $null = Get-StageDirectories "$rootWin\$stageName" @($relative) } catch { $refused = $true }
     if (-not $refused) { throw "Unsafe stage destination accepted: $relative" }
-    Write-Host "PASS rejects $relative"
+    Write-Host "PASS rejects $relative"; $passed++
 }
 # The box's own folders come out the same from any machine, a cloud session's
 # included: Windows paths, resolved by Windows' rules (#2989).
@@ -40,4 +41,5 @@ $boxStage = 'C:\Thornswood-Server\.stage-box'
 $got = @(Get-StageDirectories $boxStage @('gamemode.js', 'data/a.json', 'data\b.json', 'plugins/./x.esp', 'data/sub/../c.json'))
 $want = @($boxStage, ($boxStage + '\data'), ($boxStage + '\plugins'))
 if (($got -join '|') -ne ($want -join '|')) { throw "The box's stage folders came out as $($got -join ', ')" }
-Write-Host "PASS the box's stage folders are its own Windows paths on any machine"
+Write-Host "PASS the box's stage folders are its own Windows paths on any machine"; $passed++
+Write-Host "$passed passed, 0 failed"

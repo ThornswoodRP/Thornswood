@@ -120,3 +120,4 @@ try {
   assert.ok(path.resolve(temp).startsWith(path.resolve(os.tmpdir()) + path.sep + 'thornswood-6449-'));
   fs.rmSync(temp, { recursive: true, force: true });
 }
+console.log('4 passed, 0 failed');

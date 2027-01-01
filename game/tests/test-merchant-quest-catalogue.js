@@ -337,3 +337,4 @@ console.log('PASS ' + ids.size + ' authored quests, exact bindings and gates; ' 
 console.log('PASS explicit commission source authority and ' + refusals + ' malformed-source/permission/quantity/bundle refusals');
 console.log('PASS ' + classRefusals + ' class-allocation/source refusals and ' + classEligibility + ' cross-profession class eligibility cases');
 console.log('PASS ' + harvestRefusals + ' harvest provenance/allocation/permission/bundle refusals');
+console.log('4 passed, 0 failed');

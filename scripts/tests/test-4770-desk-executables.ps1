@@ -6,8 +6,10 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $src = [IO.File]::ReadAllText((Join-Path $repo 'scripts/release/Nexus-Run.ps1'))
 $workflow = [IO.File]::ReadAllText((Join-Path $repo '.github/workflows/nexus-run.yml'))
 $failed = 0
+$passed = 0
+$skipped = 0
 function Check($name, $ok) {
-    if ($ok) { Write-Host "PASS  $name" }
+    if ($ok) { $script:passed++; Write-Host "PASS  $name" }
     else { $script:failed++; Write-Host "FAIL  $name" }
 }
 function Check-Resolver($name, $source, $parts) {
@@ -33,7 +35,7 @@ function Check-DeskLaunch {
     $shell = [regex]::Match($step, '(?m)^        shell: (\S+) ([^\r\n]+)').Groups
     $body = [regex]::Match($step, '(?ms)^        run: \|\r?\n(.*)\z').Groups[1].Value -replace '(?m)^          ', ''
     Check 'the desk shell uses -Command for the extensionless runner file' ($shell[2].Value -match ' -Command ' -and $shell[2].Value -match 'ReadAllText')
-    if (-not $OnWindows) { Write-Host 'SKIP  Windows desk launch (Windows only)'; return }
+    if (-not $OnWindows) { Write-Host 'SKIP  Windows desk launch (Windows only)'; $script:skipped++; return }
     if (-not $shell[1].Success -or -not $body) { throw 'Could not read the desk launcher from the workflow.' }
     # Match the Actions runner: no suffix or wrapper prologue, UTF-8 without BOM.
     $workspace = Join-Path $scratch 'inert workspace'
@@ -88,5 +90,7 @@ try {
 } finally {
     if ([IO.Directory]::Exists($scratch)) { [IO.Directory]::Delete($scratch, $true) }
 }
+$tail = if ($skipped) { ", $skipped skipped" } else { '' }
+Write-Host "$passed passed, $failed failed$tail"
 if ($failed) { exit 1 }
 exit 0

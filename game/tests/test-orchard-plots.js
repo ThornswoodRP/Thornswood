@@ -50,3 +50,4 @@ for(const refusal of [false,null,'throw']) {
  assert.equal(p.compareWrite('0',null,{by:0,crop:'',at:0,ms:0,step:0}),false,'stale ordinary harvest cannot clear a replacement plot');
 }
 console.log('PASS durable plot-before-goods ordering, restart, reentrant sowing/harvest refusal, definite rollback and unknown retention');
+console.log('1 passed, 0 failed');

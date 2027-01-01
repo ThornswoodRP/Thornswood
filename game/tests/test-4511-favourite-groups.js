@@ -23,10 +23,10 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const FRONT = process.env.FRONT || path.join(ROOT, 'game', 'plugins', 'thornswood-front.js');
 const CR = String.fromCharCode(13);
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(what, ok) {
   console.log((ok ? 'PASS  ' : 'FAIL  ') + what);
-  if (!ok) { failed++; }
+  if (ok) { passed++; } else { failed++; }
 }
 
 const front = fs.readFileSync(FRONT, 'utf8').split(CR).join('');
@@ -238,5 +238,5 @@ yes('the engine calls it needs are declared by the fork', (function () {
   return /function getScriptVariable\(/.test(t) && /function setScriptVariable\(/.test(t);
 })());
 
-console.log(failed ? failed + ' failed' : 'all passed');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

@@ -5,19 +5,21 @@ $tokens = $null; $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($smoke, [ref]$tokens, [ref]$errors)
 if ($errors.Count) { throw ($errors -join "`n") }
 $check = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-SmokeFeedProblem' }, $true)
-if (-not $check) { Write-Host 'FAIL  the smoke check never checks its startup and poll request log'; exit 1 }
+if (-not $check) { Write-Host 'FAIL  the smoke check never checks its startup and poll request log'; Write-Host '0 passed, 1 failed'; exit 1 }
 . ([scriptblock]::Create($check.Extent.Text))
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $app = Join-Path $repo 'launcher/app'
 $guarded = '(?ms)^#if THORNSWOOD_SMOKE\r?\n.*?(?:^#else\r?\n(.*?))?^#endif[^\r\n]*'
 $fail = 0
+$pass = 0
+$skipped = 0
 foreach ($name in 'Http.cs', 'ReleaseNews.cs', 'ShellUpdate.cs', 'VeloUpdate.cs') {
     $source = Get-Content -LiteralPath (Join-Path $app $name) -Raw
     $ordinary = $source -replace $guarded, '$1'
     if ($ordinary -match 'THORNSWOOD_SMOKE_FEED_DIR|SmokeAnswer|SmokeFeed') {
         Write-Host "FAIL  $name still has fixture code in an ordinary build"
         $fail++
-    } else { Write-Host "PASS  $name leaves fixture code out of an ordinary build" }
+    } else { Write-Host "PASS  $name leaves fixture code out of an ordinary build"; $pass++ }
 }
 # The poll proves itself by reading the Deployments again, so in the start
 # check's build one read of them must serve less than the poll's gap there;
@@ -28,12 +30,12 @@ $pollGap = $null; $fresh = $null
 if ($shell -match 'LauncherPoll = TimeSpan\.FromMinutes\((\d+)\)' ) { $minutes = [int]$Matches[1]
     if ($shell -match '(?s)#if THORNSWOOD_SMOKE\s*Thread\.Sleep\(\(launcherCheckFailed \? LauncherMinGap : LauncherPoll\) / (\d+)\)') { $pollGap = $minutes * 60.0 / [int]$Matches[1] } }
 if ($velo -match '(?s)#if THORNSWOOD_SMOKE\s*static readonly TimeSpan DeployedFresh = TimeSpan\.FromSeconds\((\d+)\);') { $fresh = [double]$Matches[1] }
-if ($null -ne $pollGap -and $null -ne $fresh -and $fresh -lt $pollGap) { Write-Host "PASS  in the start check's build a Deployments read serves $fresh s, less than the poll's $pollGap s, so the poll reads them again" }
+if ($null -ne $pollGap -and $null -ne $fresh -and $fresh -lt $pollGap) { Write-Host "PASS  in the start check's build a Deployments read serves $fresh s, less than the poll's $pollGap s, so the poll reads them again"; $pass++ }
 else { Write-Host "FAIL  in the start check's build a Deployments read must serve less than the poll's gap (read serves [$fresh] s, poll every [$pollGap] s)"; $fail++ }
 $start = 'fixture startup deployments'
 $poll = 'fixture poll deployments'
 function Check($name, $got, $want) {
-    if ($got -eq $want) { Write-Host "PASS  $name" }
+    if ($got -eq $want) { Write-Host "PASS  $name"; $script:pass++ }
     else { Write-Host "FAIL  $name | got [$got], wanted [$want]"; $script:fail++ }
 }
 Check 'startup and poll both read the fixture' (Get-SmokeFeedProblem @($start, $poll)) $null
@@ -108,7 +110,8 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
         Remove-Item -LiteralPath $work -Recurse -Force
     }
 } else {
-    Write-Host 'SKIP  the compiled transport cases need the launcher .NET SDK'
+    Write-Host 'SKIP  the compiled transport cases need the launcher .NET SDK'; $skipped++
 }
+Write-Host ("$pass passed, $fail failed" + $(if ($skipped) { ", $skipped skipped" }))
 if ($fail) { exit 1 }
 exit 0

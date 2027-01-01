@@ -24,9 +24,10 @@ $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . (Join-Path (Join-Path $root 'tests') 'Launcher-Csc.ps1')
 $app = Join-Path $root 'launcher/app'
 $failed = 0
+$passed = 0
 function Yes([string]$name, [bool]$ok) {
     Write-Host (($(if ($ok) { 'PASS ' } else { 'FAIL ' })) + $name)
-    if (-not $ok) { $script:failed++ }
+    if ($ok) { $script:passed++ } else { $script:failed++ }
 }
 function Text([string]$rel) { [IO.File]::ReadAllText((Join-Path $root $rel)).Replace("`r`n", "`n") }
 
@@ -76,11 +77,11 @@ namespace Thornswood
     }
     public static class SignatureUnopenedTest
     {
-        static int failed;
+        static int failed, passed;
         static void Yes(string name, bool ok)
         {
             Console.WriteLine((ok ? "PASS " : "FAIL ") + name);
-            if (!ok) failed++;
+            if (ok) passed++; else failed++;
         }
         public static int Main(string[] args)
         {
@@ -104,7 +105,7 @@ namespace Thornswood
             Yes("2. the whole exception goes to launcher.log once", Swallow.Noted.Count == 1 && Swallow.Noted[0] is IOException);
             Yes("2. the sentence ends once", launcher.EndsWith(".", StringComparison.Ordinal) && !launcher.EndsWith("..", StringComparison.Ordinal));
 
-            Console.WriteLine(failed + " failed");
+            Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
     }
@@ -115,11 +116,15 @@ $result = 1
 try {
     New-Item -ItemType Directory -Path $work | Out-Null
     $exe = Build-LauncherCode -File (Join-Path $app 'Signature.cs'), (Join-Path $app 'SignatureSaid.cs'), (Join-Path $app 'Failure.cs') -Source $driver -Exe -Main 'Thornswood.SignatureUnopenedTest'
-    Invoke-LauncherExe $exe $work | ForEach-Object { Write-Host $_ }
+    $compiled = @(Invoke-LauncherExe $exe $work)
     $result = $LASTEXITCODE
+    $compiled | ForEach-Object { Write-Host $_ }
 } finally {
     if (Test-Path $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 }
-Write-Host ($failed.ToString() + ' failed before the compiled part')
+# The compiled part ends on its own count; the whole harness ends on both parts'.
+$part = [regex]::Match(($compiled -join "`n"), '(?m)^(\d+) passed, (\d+) failed')
+if ($part.Success) { $passed += [int]$part.Groups[1].Value; $failed += [int]$part.Groups[2].Value }
+Write-Host "$passed passed, $failed failed"
 if ($failed -gt 0) { exit 1 }
 exit $result

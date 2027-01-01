@@ -50,3 +50,4 @@ console.log('PASS exact three native mammoths, original placement/leash/ground, 
  row[3][0]+=10;w.records.get(id).record.fields[1].data.writeFloatLE(row[3][0],0);
  assert.throws(()=>createQuestMammothSources(w.mp,bad),/source evidence/,'matching modified population and native positions cannot move an original source');
 }
+console.log('1 passed, 0 failed');

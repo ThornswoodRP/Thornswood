@@ -80,4 +80,4 @@ let clock=Date.now();box.Date=class extends Date{static now(){return clock;}};
 call('time','view');let sent=views.length;clock+=6000;watch();yes('a page nothing changed on is not sent again',views.length===sent);
 winterCold=3;clock+=6000;watch();yes('a change somebody else made comes by itself',views.length===sent+1&&view().time.winterCold===3&&view().said==='');
 call('time','close');winterCold=4;clock+=6000;watch();yes('a closed page is sent nothing',views.length===sent+1);
-console.log(count+' passed');
+console.log(count+' passed, 0 failed');

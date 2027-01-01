@@ -8,9 +8,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { pluginOf, count, run } = require('../scripts/ops/CountClaimsByPlugin');
 
-let failed = 0;
+let passed = 0, failed = 0;
 function test(name, fn) {
-  try { fn(); console.log('PASS ' + name); }
+  try { fn(); console.log('PASS ' + name); passed++; }
   catch (e) { failed++; console.error('FAIL ' + name + '\n' + e.stack); }
 }
 
@@ -84,3 +84,4 @@ test('the gate runs it as a read with only a server name', () => {
 });
 
 if (failed) { console.error(failed + ' check(s) failed'); process.exitCode = 1; }
+console.log(passed + ' passed, ' + failed + ' failed');

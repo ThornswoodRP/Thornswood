@@ -18,8 +18,8 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-let failed = 0;
-function yes(what, ok) { console.log((ok ? 'PASS  ' : 'FAIL  ') + what); if (!ok) failed++; }
+let passed = 0, failed = 0;
+function yes(what, ok) { console.log((ok ? 'PASS  ' : 'FAIL  ') + what); if (ok) passed++; else failed++; }
 function text(rel) { return fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\n/g, '\n'); }
 
 // The paths under one event's "paths:" list, as written.
@@ -86,5 +86,5 @@ for (const f of [...reads].sort()) {
 yes('a change to the launcher elsewhere does not', !covered('launcher/app/MainWindow.cs'));
 yes('the push paths name Updater.cs itself, not a wider pattern', pathsOf(yml, 'push').includes('launcher/app/Updater.cs'));
 
-console.log(failed ? failed + ' failed' : 'all passed');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

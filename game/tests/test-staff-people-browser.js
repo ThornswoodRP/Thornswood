@@ -15,7 +15,7 @@ const C = require('../../tests/chrome-audio');
 const scripts = ['theme', 'icons', 'skills', 'party', 'journal', 'help', 'settings', 'dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths.slice(1)).map(C.fileUrl);
 const browser = C.find();
-if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
+if (!browser) { console.log('SKIP no Chrome'); console.log('0 passed, 0 failed, 1 skipped'); process.exitCode = 0; return; }
 
 const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   var lines = [], results = [], messages = [], at = 0, detail = null, shown = null, errors = [];
@@ -244,6 +244,6 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
 C.evaluate(browser, expression).then(function (results) {
   results.forEach(function (r) { console.log((r[1] ? 'PASS ' : 'FAIL ') + r[0]); });
   const bad = results.filter(r => !r[1]).length;
-  console.log(bad ? bad + ' failed' : 'all ' + results.length + ' passed');
+  console.log((results.length - bad) + ' passed, ' + bad + ' failed');
   process.exitCode = bad ? 1 : 0;
 }).catch(function (e) { console.log('FAIL the page did not run: ' + (e.stack || e)); process.exitCode = 1; });

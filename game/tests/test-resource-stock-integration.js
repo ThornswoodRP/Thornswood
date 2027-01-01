@@ -273,5 +273,5 @@ test('A failed hanging rack grant leaves it available to another hunter',() => {
   assert.equal(f.total(3),0);assert.equal(f.credits.length,0);
   f.api.failInventoryWrite=false;f.rack(4);assert.ok(f.total(4)>0);
 });
-console.log(JSON.stringify({passed,failed}));
+console.log(passed+' passed, '+failed+' failed');
 process.exitCode = failed ? 1 : 0;

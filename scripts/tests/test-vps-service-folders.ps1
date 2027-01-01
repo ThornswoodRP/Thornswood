@@ -25,7 +25,7 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 $repo = (Resolve-Path (Join-Path $Here '..\..')).Path
 $lockBox = Join-Path $repo 'scripts\vps\Lock-VpsFolders.ps1'
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  who may write the service folders is a Windows ACL that Lock-VpsFolders.ps1 sets, which only Windows has'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  who may write the service folders is a Windows ACL that Lock-VpsFolders.ps1 sets, which only Windows has'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $boxPs = Get-BoxPowerShell
 
 $script:pass = 0; $script:fail = 0

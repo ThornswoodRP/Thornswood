@@ -28,3 +28,4 @@ for(const change of [
  assert.deepEqual(entry,original,'validated views do not mutate persisted records');
 }
 console.log('PASS bounded native mammoth body receipts, exact two-item bundles, cap, duplicate refusal, return/extras and full abandon');
+console.log('1 passed, 0 failed');

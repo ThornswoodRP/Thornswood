@@ -12,8 +12,8 @@ namespace Thornswood {
  static class Paths { public static string LogFile; public static string ProfileDir; }
  static class Diag { public static string ReportDir; }
  public static class ClockCases {
-  static int failed;
-  static void Yes(string name,bool ok){Console.WriteLine((ok?"PASS ":"FAIL ")+name);if(!ok)failed++;}
+  static int passed,failed;
+  static void Yes(string name,bool ok){Console.WriteLine((ok?"PASS ":"FAIL ")+name);if(ok)passed++;else failed++;}
   public static int Main(){
    string dir=Path.Combine(Path.GetTempPath(),"thornswood-4949-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
    try {
@@ -36,7 +36,7 @@ namespace Thornswood {
     LocalKeep.Tidy(now.ToLocalTime());
     Yes("the retention diagnostic also uses the controlled UTC instant",File.ReadAllText(normal).StartsWith("2026-11-25T12:00:00Z  Kept to the last"));
    } finally {Directory.Delete(dir,true);}
-   Console.WriteLine(failed+" failed");return failed==0?0:1;
+   Console.WriteLine(passed+" passed, "+failed+" failed");return failed==0?0:1;
   }
  }
 }`;

@@ -10,9 +10,11 @@ $env:THORNSWOOD_SCRATCH_ROOT = Join-Path $tmp 'scratch'
 $entry = Join-Path $scripts 'Set-NexusDescription.ps1'
 $trace = Join-Path $tmp 'trace.jsonl'
 $pwsh = (Get-Process -Id $PID).Path
+$passed = 0
 function Check($ok, $what) {
     if (-not $ok) { throw "$what`: $($script:output -join ' ')" }
     Write-Host "PASS  $what"
+    $script:passed++
 }
 function Run([string[]]$argsForScript) {
     if (Test-Path -LiteralPath $trace) { Remove-Item -LiteralPath $trace }
@@ -73,3 +75,4 @@ function Invoke-NexusGraph($q, $vars, $what) {
     $env:THORNSWOOD_SCRATCH_ROOT = $scratchBefore
     Remove-Item -LiteralPath $tmp -Recurse -Force
 }
+Write-Host "$passed passed, 0 failed"

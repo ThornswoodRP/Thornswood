@@ -28,3 +28,4 @@ const roles=require('../../game/data/merchant-role-tables.json');
 for(const source of doc.sources)for(const table of Object.values(roles.tables))for(const direction of ['buy','sell','supply'])
  assert(!table[direction].includes(source.item),'a dedicated token cannot be ordinary merchant stock');
 console.log('PASS seven exact retrieval source/merchant/terms proofs, native file provenance and matching Content');
+console.log('1 passed, 0 failed');

@@ -6,6 +6,7 @@
   runs. Synthetic plugins through the real builder's own functions; no game
   files.
 */
+const counted = require('./count-lines');
 const assert = require('node:assert/strict');
 const cp = require('node:child_process');
 const fs = require('node:fs');
@@ -34,3 +35,4 @@ for (const refs of [doorReferenceOverrides(manifest), declaredReferenceEdits(man
   assert.deepEqual([...refs].sort(), ['a5e6a:Skyrim.esm', 'c6bad:Skyrim.esm']);
 }
 console.log('PASS the harnesses that count the last plugin\'s placed records count them');
+counted.end();

@@ -22,10 +22,10 @@ const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '..', '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(label, value) {
   console.log((value ? 'PASS  ' : 'FAIL  ') + label);
-  if (!value) failed++;
+  if (value) passed++; else failed++;
 }
 
 // The body of a C# method, from its signature to its matching brace.
@@ -83,5 +83,5 @@ yes('Forget deletes every one of Discord.AccountFiles', /AccountFiles\(Folder\)/
 for (const name of ['TicketName', 'NameName', 'AvatarName'])
   yes('  among them ' + name + ', the ' + { TicketName: 'sign-in', NameName: 'name', AvatarName: 'picture' }[name], files.indexOf(name) >= 0);
 
-console.log(`${failed} failed`);
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

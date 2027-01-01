@@ -27,3 +27,4 @@ for(const classKey of Object.keys(table.classes)) {
 }
 assert.equal(halves,14);assert.equal(table.schools.length,5);
 console.log('PASS all240 merchant/rank slots, every14 non-Mage mastered half, all5 Master schools and each Master class without a half');
+console.log('1 passed, 0 failed');

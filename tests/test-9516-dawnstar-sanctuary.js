@@ -16,9 +16,9 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const read = file => JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', file), 'utf8'));
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(label, ok, why) {
-  if (!ok) { failed++; }
+  if (ok) { passed++; } else { failed++; }
   console.log((ok ? 'PASS  ' : 'FAIL  ') + label + (ok || !why ? '' : ' (' + why + ')'));
 }
 
@@ -63,5 +63,5 @@ const twice = places.flatMap(p => ['takenOut', 'lockedOutside', 'opened'].flatMa
   Object.keys(p[key] || {}).filter(ref => owner.has(ref.toLowerCase())).map(ref => p.name + ' ' + ref + ' and ' + owner.get(ref.toLowerCase()))));
 yes('nothing the tier table switches is switched by the last plugin as well', twice.length === 0, twice.join('; '));
 
-console.log('\n' + (failed ? failed + ' failed' : 'all passed'));
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

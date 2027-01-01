@@ -36,10 +36,10 @@ const END = "// ==== end thornswood server menu: the engine's panels ====";
 const source = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8');
 const block = source.slice(source.indexOf(START), source.indexOf(END) + END.length);
 
-let failed = 0;
+let passed = 0, failed = 0;
 function check(name, ok) {
   console.log((ok ? 'PASS ' : 'FAIL ') + name);
-  if (!ok) { failed++; }
+  if (ok) { passed++; } else { failed++; }
 }
 
 const ADMIN = 11, STAFF = 22, NOBODY = 33;
@@ -289,5 +289,5 @@ function only(sent, type) { return sent.filter(function (s) { return s.packet.cu
   if (w) { w.done(); }
 }
 
-console.log(failed ? failed + ' failed' : 'all passed');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

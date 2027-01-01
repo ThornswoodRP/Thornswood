@@ -150,3 +150,4 @@ allows(masterGate, mage, true, 'source metadata captured, not coupled to later m
 allows({open: true}, null, true, 'explicit ungated legacy work remains open');
 assert.throws(() => createQuestEligibility({}), /quest.*metadata/i);
 console.log('PASS ' + checks + ' quest eligibility cases from the canonical rulebook');
+console.log('1 passed, 0 failed');

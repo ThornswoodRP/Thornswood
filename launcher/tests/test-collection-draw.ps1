@@ -57,3 +57,4 @@ namespace Thornswood {
 $assembly=Add-LauncherType -Source $harness.Replace('__METHODS__',$methods).Replace('__REVISIONPROBLEM__',$revisionProblem)
 [void]$assembly.GetType('Thornswood.CollectionDrawFixture').GetMethod('Run').Invoke($null,@())
 Write-Host 'PASS real collection methods: stale/ahead/unknown/current, default callers, threshold and absent URL; one observation per draw.'
+Write-Host '1 passed, 0 failed'

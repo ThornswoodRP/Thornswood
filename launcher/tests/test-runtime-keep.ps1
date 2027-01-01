@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 # (Data\Platform), so elsewhere its names do not line up with real folders.
 $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-runtime-keep-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($work)
+$passed = 0; $failed = 0; $skipped = 0
 try {
     $good = [Text.Encoding]::UTF8.GetBytes('recorded client')
     $hash = [Security.Cryptography.SHA256]::Create()
@@ -19,12 +20,17 @@ try {
     [IO.File]::WriteAllText($recordPath, $record)
     $app = [IO.Path]::Combine($Repo, 'launcher', 'app')
     $dll = Build-LauncherCode -Exe -Resource @{ 'client-build.json' = $recordPath } -File (Join-Path $app 'Keep.cs'), (Join-Path $app 'ClientRuntime.cs'), (Join-Path $app 'Failure.cs'), ([IO.Path]::Combine($Repo, 'tests', 'fixtures', 'RuntimeKeepTest.cs'))
-    Write-Host 'PASS Keep.cs, ClientRuntime.cs and the fixture build with the .NET SDK the launcher builds with'
+    Write-Host 'PASS Keep.cs, ClientRuntime.cs and the fixture build with the .NET SDK the launcher builds with'; $passed++
     if (-not $OnWindows) {
-        Write-Host 'SKIP the repair and Play sequence, run: Keep walks the game''s folders by Windows paths (Data\Platform), which only Windows has'
+        Write-Host 'SKIP the repair and Play sequence, run: Keep walks the game''s folders by Windows paths (Data\Platform), which only Windows has'; $skipped++
     } else {
-        Invoke-LauncherExe $dll $work | ForEach-Object { Write-Host $_ }
-        if ($LASTEXITCODE) { throw 'Runtime/Keep regression failed' }
+        $said = @(Invoke-LauncherExe $dll $work)
+        $code = $LASTEXITCODE
+        $said | ForEach-Object { Write-Host $_ }
+        # The fixture ends on "N checks, M failures"; the harness ends on its own count.
+        $part = [regex]::Match(($said -join "`n"), '(?m)^(\d+) checks, (\d+) failures')
+        if ($part.Success) { $passed += [int]$part.Groups[1].Value - [int]$part.Groups[2].Value; $failed += [int]$part.Groups[2].Value }
+        if ($code) { Write-Host "$passed passed, $failed failed"; throw 'Runtime/Keep regression failed' }
     }
 } finally {
     $target = [IO.Path]::GetFullPath($work)
@@ -34,3 +40,4 @@ try {
     if (-not $target.StartsWith($parent, [StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetFileName($target) -notlike 'thornswood-runtime-keep-*') { throw 'Unsafe fixture cleanup target' }
     Remove-Item -LiteralPath $target -Recurse -Force
 }
+Write-Host ("$passed passed, $failed failed" + $(if ($skipped) { ", $skipped skipped" }))

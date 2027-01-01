@@ -14,10 +14,10 @@ const chars = app('Chars');
 const checks = app('Checks');
 const capture = audio.slice(audio.indexOf('unsafe Func<int> CapturePackets'), audio.indexOf('unsafe int RenderAudio'));
 const playback = audio.slice(audio.indexOf('unsafe int RenderAudio'));
-let failed = 0;
+let passed = 0, failed = 0;
 function check(name, ok) {
   console.log((ok ? 'PASS ' : 'FAIL ') + name);
-  if (!ok) failed++;
+  if (ok) passed++; else failed++;
 }
 check('audio teardown wakes and joins both workers before releasing the stop handle',
   /stopping\.Set\(\);[\s\S]*?mic\?\.Join\(\);\s*speakers\?\.Join\(\);\s*stopping\.Dispose\(\);/.test(audio) &&
@@ -66,4 +66,5 @@ check('only the verified Skyrim process owns voice, independently of the window 
 check('a delayed token cannot be delivered into another session or after a character change',
   /if \(session == active && seq == configSeq && seq == tokenConfigSeq\) active\.Token\(token, why\);/.test(voice) &&
   /public void Configure\([\s\S]*?asking = false;\s*captionAllowed = false;\s*ResetCaptions\(\);\s*cfg =/.test(session));
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = Number(failed !== 0);

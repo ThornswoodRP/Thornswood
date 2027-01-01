@@ -164,3 +164,4 @@ test('the runtime bundle exposes the reviewed accounting implementation', () => 
   assert.equal(done.ok,true);assert.equal(done.gold,40);assert.deepEqual(clone(done.next.paid),[[T+1,40]]);
 });
 console.log('PASS ' + cases + ' scene accounting groups, malformed-state matrix, exhaustive sequences and runtime parity');
+console.log('1 passed, 0 failed');

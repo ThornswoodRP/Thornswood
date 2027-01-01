@@ -1,4 +1,5 @@
 'use strict';
+const count = require('../../tests/count-lines');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {createRequire}=require('node:module'),{prepareCommissions}=require('../../game/merchant-commissions');
 const policy=require('../../game/merchant-commission-state'),crypto=require('node:crypto');
@@ -265,3 +266,4 @@ console.log('PASS retired held work is listed at its trader and left without pay
  assert.match(unpriced,/Staff have set no reward for this work\./,'a commission with no reward says so: '+unpriced);
 }
 console.log('PASS a trader\'s first open logs what its work page held');
+count.end();

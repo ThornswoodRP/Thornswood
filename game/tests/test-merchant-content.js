@@ -153,3 +153,4 @@ assert quest and quest<={r.fid for r in made},'the quest records are among those
 `;
 const result=spawnSync('python',['-c',code],{cwd:root,encoding:'utf8'});assert.equal(result.status,0,result.stdout+result.stderr);
 console.log('PASS seven inert retrieval tokens, eight distinct longfin markers, dedicated non-skill ledger and exact placement union');
+console.log('1 passed, 0 failed');

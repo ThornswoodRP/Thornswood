@@ -151,3 +151,4 @@ for(const defect of ['none','reentry','identity']) {
  assert.match(ctx.farmActivate(500,8001,data.sources[1].base),/unavailable/,'missing register cannot fall through to a free harvest');
 }
 console.log('PASS actual Farmer standing/sown yields, exact Cook/rank, full-yield cap, extras/rest/abandon, source/claims/seasons/identity and atomic grant failures');
+console.log('1 passed, 0 failed');

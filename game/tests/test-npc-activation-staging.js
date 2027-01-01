@@ -64,6 +64,7 @@ for(const failAt of Array.from({length:8},(_,i)=>i+1)) {
   assert.throws(()=>old.commit(),/setServerMadeNpcPlacements/);
 }
 console.log('PASS staged population commit and owned runtime timer construction');
+console.log('1 passed, 0 failed');
 
 for(const boundary of ['spawnDelay','titleLookup','titleWrite','homeWrite','spawnPoint']) {
   let policy,revoked=false;const stale=[];

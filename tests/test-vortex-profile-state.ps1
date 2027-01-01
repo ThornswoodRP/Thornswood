@@ -75,5 +75,5 @@ try {
     if ($failures.Count) { throw ($failures -join "`n") }
     # The cases above loaded VortexProfileState.cs through LoadOrder.ps1's
     # own Add-Type in this pwsh, as Deploy-Gamemode and Ship load it (#5968).
-    Write-Host ($count.ToString()+' profile cases passed, with the file loaded by LoadOrder.ps1''s Add-Type')
+    Write-Host ($count.ToString()+' passed, 0 failed: the profile cases, with the file loaded by LoadOrder.ps1''s Add-Type')
 } finally {$env:APPDATA=$oldAppData}

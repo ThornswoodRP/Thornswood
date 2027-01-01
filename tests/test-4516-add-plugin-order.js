@@ -10,9 +10,9 @@ function add(name, after, facts = {}) {
   return { add: true, modId: 100, fileId: 101, version: '1', md5: '0'.repeat(32), fileSize: 1,
     logicalFilename: 'test.zip', name: 'Test', author: 'Test', category: 'Test', plugins: [{ name, after, ...facts }] };
 }
-let failed = 0;
+let passed = 0, failed = 0;
 function check(name, fn) {
-  try { fn(); console.log('PASS ' + name); }
+  try { fn(); console.log('PASS ' + name); passed++; }
   catch (e) { failed++; console.error('FAIL ' + name + ': ' + e.message); }
 }
 function refuse(c, row, reason, context = []) {
@@ -50,4 +50,5 @@ check('an add row cannot override a master flag recorded for the plugin', () => 
   refuse(fixture(), add('New.esp', ['base.esm'], { master: true }), /New\.esp.*master flag.*record/i,
     [{ masterFlags: { 'NEW.ESP': false } }]);
 });
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

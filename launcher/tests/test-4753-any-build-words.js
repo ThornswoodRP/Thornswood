@@ -18,10 +18,10 @@ const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(name, ok, why) {
   console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (ok || !why ? '' : ' | ' + why));
-  if (!ok) failed++;
+  if (ok) passed++; else failed++;
 }
 
 // The window's own code: its Steam row names the build it found.
@@ -46,5 +46,5 @@ yes('the join guide also says the Steam copy can stay on another build and Downg
   /Downgrade/.test(join) && /1\.6\.1170/.test(join) && !/must be on 1\.6\.1170/i.test(join));
 
 console.log('');
-console.log((failed ? 'FAIL' : 'PASS') + '  ' + (failed ? failed + ' check(s) failed' : 'every check passed'));
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

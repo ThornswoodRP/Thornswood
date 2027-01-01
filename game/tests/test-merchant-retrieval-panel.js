@@ -26,3 +26,4 @@ for(const state of ['available','open']) {
  else{assert(!/Clear the cave/.test(body));assert.match(body,/1 day after/);assert.match(body,/data-action="take"/);}
 }
 console.log('PASS a quest staff wrote shows its step, its gold and its items');
+console.log('2 passed, 0 failed');

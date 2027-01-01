@@ -54,3 +54,4 @@ for (const atomic of [false, true]) {
 }
 
 console.log('PASS ordinary rewards stay separate from worn, named and inherited gear');
+console.log('1 passed, 0 failed');

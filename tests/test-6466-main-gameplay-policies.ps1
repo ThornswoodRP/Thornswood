@@ -81,5 +81,5 @@ try {
     $ok=Test-ThornswoodGateRequest -Line "Stage-MainGameplayPolicies -Build $commit" -Verbs $verbs
     Yes 'gate requires an exact Main commit' ($ok.Ok -and $ok.Build -eq $commit -and -not (Test-ThornswoodGateRequest -Line 'Stage-MainGameplayPolicies' -Verbs $verbs).Ok)
     Yes 'gate accepts no arbitrary path or policy payload' (-not (Test-ThornswoodGateRequest -Line "Stage-MainGameplayPolicies -Build $commit -Root test" -Verbs $verbs).Ok)
-    Write-Host "$passed passed"
+    Write-Host "$passed passed, 0 failed"
 } finally { Remove-Item -LiteralPath $tmp -Recurse -Force }

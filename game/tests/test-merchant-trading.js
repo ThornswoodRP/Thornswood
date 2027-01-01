@@ -1,4 +1,5 @@
 'use strict';
+const count = require('../../tests/count-lines');
 const assert = require('node:assert/strict');
 const trading = require('../../game/merchant-trading.js');
 const standInEngine = require('../../tests/stand-in-engine');
@@ -987,3 +988,4 @@ finalCase('somebody who gives work and trades nothing has a panel of their work 
 });
 assert.deepEqual(finalFailures,[]);
 console.log('PASS merchant trading quotes, stock, depletion, supply, reach and native gate');
+count.end();

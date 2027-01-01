@@ -19,11 +19,11 @@ namespace Thornswood
     static class Diag { public static string ReportDir; }
     public static class LogWriterTest
     {
-        static int failed;
+        static int failed, passed;
         static void Yes(string name, bool ok)
         {
             Console.WriteLine((ok ? "PASS " : "FAIL ") + name);
-            if (!ok) failed++;
+            if (ok) passed++; else failed++;
         }
         public static int Main(string[] args)
         {
@@ -136,7 +136,7 @@ namespace Thornswood
             Diag.ReportDir = Path.Combine(dir, "Reports");
             LocalKeep.Tidy(now);
             Yes("age pruning covers both generations and retains recent records", !File.Exists(older) && File.ReadAllText(Paths.LogFile).StartsWith(keptLine));
-            Console.WriteLine(failed + " failed");
+            Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }
     }

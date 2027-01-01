@@ -8,4 +8,6 @@ const result = spawnSync(dotnet, [dll, '--audio-shutdown'], { encoding: 'utf8', 
 process.stdout.write(result.stdout || '');
 process.stderr.write(result.stderr || '');
 if (result.error) throw result.error;
+const lines = (result.stdout || '').split(/\r?\n/);
+console.log(lines.filter((l) => /^\s*PASS\b/.test(l)).length + ' passed, ' + lines.filter((l) => /^\s*FAIL\b/.test(l)).length + ' failed');
 process.exitCode = result.status === 0 ? 0 : 1;

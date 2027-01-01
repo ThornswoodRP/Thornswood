@@ -69,3 +69,4 @@ tick(90100);
 assert.equal(speed(17), 19);
 assert.equal(saved.get(17).readyAt, 180100);
 console.log('PASS Riekling speed, timing, cooldown, race isolation and reconnect');
+console.log('1 passed, 0 failed');

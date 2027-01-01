@@ -8,9 +8,9 @@ const professions = path.join(systems, 'professions');
 const lists = path.join(systems, 'lists');
 const read = file => fs.readFileSync(file, 'utf8').replace(/\r/g, '');
 const pages = fs.readdirSync(professions, { recursive: true }).filter(file => file.endsWith('.md'));
-let failed = 0;
+let passed = 0, failed = 0, skipped = 0;
 function check(ok, message) {
-  if (!ok) { failed++; console.log('FAIL ' + message); }
+  if (!ok) { failed++; console.log('FAIL ' + message); } else { passed++; }
 }
 
 // Deliberately reject duplicate catalogue totals even while they agree: a
@@ -81,6 +81,7 @@ if (fs.existsSync(lists)) {
   check(false, 'The generated books were not laid by the gate');
 } else {
   console.log('SKIP generated-book comparison: no content build in this checkout');
+  skipped++;
 }
-console.log(`${pages.length} profession and half pages read; ${failed} failures`);
+console.log(`${pages.length} profession and half pages read; ${passed} passed, ${failed} failed` + (skipped ? `, ${skipped} skipped` : ''));
 process.exitCode = failed ? 1 : 0;

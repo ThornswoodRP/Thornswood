@@ -21,6 +21,7 @@ namespace Thornswood
             Directory.CreateDirectory(plugins);
             string file = Path.Combine(plugins, "ThornswoodAudioOutput.txt");
 
+            int passed = 0;
             void Check(string expected, string step)
             {
                 if (!File.ReadAllBytes(file).AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(expected)))
@@ -28,6 +29,7 @@ namespace Thornswood
                 if (Directory.GetFileSystemEntries(plugins).Length != 1)
                     throw new InvalidDataException(step + ": staging file left behind");
                 Console.WriteLine("PASS  " + step);
+                passed++;
             }
 
             const string device = "{0.0.0.00000000}.{019521aa-a145-45db-bc07-e98399aef505}";
@@ -39,6 +41,7 @@ namespace Thornswood
             if (!OperatingSystem.IsWindows())
             {
                 Console.WriteLine("SKIP  Only Windows enforces delete sharing on rename");
+                Console.WriteLine(passed + " passed, 0 failed, 1 skipped");
                 return;
             }
             AudioOutput.PrepareGame(game, device);
@@ -53,6 +56,7 @@ namespace Thornswood
                 if (!refused) throw new InvalidOperationException("The locked write was not reported");
                 Check(device, "A refused replacement preserves the old choice and removes the staged file");
             }
+            Console.WriteLine(passed + " passed, 0 failed");
         }
     }
 }

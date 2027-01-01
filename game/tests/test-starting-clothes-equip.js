@@ -22,3 +22,4 @@ const begin=new Function('mp','faceMark','firstSeen','HALL','setChargen','log','
   {get:()=>null},()=>'',new Map(),{desc:'hall'},(id,state)=>{savedStage=state;actions.push('stage');},()=>{},()=>{},()=>false,()=>actions.push('clothes'),()=>savedStage);
 begin(1);assert.deepEqual(actions,['stage','clothes'],'persist the new creation stage, then put the shift in the pack');
 console.log('PASS creation stage persisted before the shift goes in the pack; no wear script left');
+console.log('1 passed, 0 failed');

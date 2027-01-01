@@ -8,6 +8,7 @@ if(!process.argv[2]||!process.argv[3]){
     if(b<0||e<=b){console.error('FAIL: gamemode.js section '+m+' missing');process.exitCode=1;}
   }
   if(!process.exitCode)console.log('SKIP: merchant native check needs <built addon .node path> <installed record .json path> (node game/tests/test-npc-merchant-native.js <addon> <installed.json>); gamemode sections present: NPC MERCHANT PURSES, NPC POPULATION POLICY, NPC POPULATION DATA');
+  if(!process.exitCode)console.log('0 passed, 0 failed, 1 skipped');
 } else {
 const addon=require(path.resolve(process.argv[2]));
 const installed=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
@@ -66,4 +67,5 @@ restored.shutdown();
 const target=fs.realpathSync(fixture);
 assert.equal(path.dirname(target),fs.realpathSync(require('node:os').tmpdir()));
 process.chdir(require('node:os').tmpdir());fs.rmSync(target,{recursive:true,force:true});
+console.log('1 passed, 0 failed');
 }

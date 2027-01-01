@@ -102,3 +102,4 @@ console.log('PASS pearl-bed actual fishing path: exact new offer, rank/pole, sha
  s.w.ctx.__thornswoodQuests=null;assert.match(s.fish(),/unavailable/);
  assert.equal(s.counts().normalGrants,0,'selected sources remain shut');
 }
+console.log('1 passed, 0 failed');

@@ -33,10 +33,13 @@ namespace Thornswood
             return true;
         }
 
+        static int passed;
+
         static void Check(bool ok, string what)
         {
             if (!ok) throw new Exception(what);
             Console.WriteLine("PASS  " + what);
+            passed++;
         }
 
         static void Main(string[] args)
@@ -68,6 +71,7 @@ namespace Thornswood
                 "Play continues after a refused write and records the exception");
             Check(Directory.Exists(flag) && Directory.GetFileSystemEntries(profile).Length == 1,
                 "The refusal leaves the directory in place and no extra marker");
+            Console.WriteLine(passed + " passed, 0 failed");
         }
     }
 }

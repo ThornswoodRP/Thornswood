@@ -60,4 +60,4 @@ test('router publishes its existing tier functions without overwriting door role
   assert.equal(g.__thornswoodCommandRoles.playtester,roles.isPlaytester);
   assert.equal(g.__thornswoodCommandRoles.admin,roles.isAdmin);
 });
-console.log(checks+' access checks passed');
+console.log(checks + ' passed, 0 failed');

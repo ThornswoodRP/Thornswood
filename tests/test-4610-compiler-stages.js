@@ -20,3 +20,4 @@ assert.equal(result.status, 0, 'actual source compiler-stage controls must pass'
 assert.match(result.stderr, /Ran [1-9][0-9]* tests?/);
 assert.match(result.stderr, /\bOK\b/);
 console.log('PASS actual Content/Last source controls preserve external ingredients and reject incomplete shells');
+console.log('1 passed, 0 failed');

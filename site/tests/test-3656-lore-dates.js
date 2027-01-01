@@ -61,4 +61,5 @@ assert.match(flatten(read('lore/accord.md')), /The Aldmeri Dominion never signed
 assert.match(flatten(read('docs/systems/thalmor.md')), /The Aldmeri Dominion never signed the White Harbour Accord/);
 assert.match(discord[0], /The Aldmeri Dominion never signed the Accord and has made no peace with Skyrim/);
 
-console.log('Public lore, succession, character guidance and the Accord agree.');
+console.log('PASS  Public lore, succession, character guidance and the Accord agree.');
+console.log('1 passed, 0 failed');

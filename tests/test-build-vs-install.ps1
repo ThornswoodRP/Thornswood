@@ -42,7 +42,7 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 $Here = Split-Path -Parent $Here
 $RepoDir = $Here
 . (Join-Path $PSScriptRoot 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  the launcher''s native publish is for win-x64 on Windows only, and it is installed over a Windows shortcut, so this runs only on Windows'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  the launcher''s native publish is for win-x64 on Windows only, and it is installed over a Windows shortcut, so this runs only on Windows'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 
 $script:pass = 0
 $script:fail = 0

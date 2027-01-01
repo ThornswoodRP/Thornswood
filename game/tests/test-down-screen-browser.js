@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../tests/chrome-audio');
 const browser = C.find();
-if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
+if (!browser) { console.log('SKIP no Chrome'); console.log('0 passed, 0 failed, 1 skipped'); process.exitCode = 0; return; }
 const front = fs.readFileSync(path.join(__dirname, '../plugins/thornswood-front.js'), 'utf8').split('\r').join('');
 const a = front.indexOf('  const GIVE_UP_MS = '), b = front.indexOf("  sp.on('update', guard('down screen'");
 const c = front.indexOf('  function giveUpPress(e) {'), d = front.indexOf('\n  }\n', c) + 4;

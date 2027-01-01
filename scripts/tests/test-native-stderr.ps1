@@ -22,7 +22,7 @@ $env:THORNSWOOD_HARNESS = '1'
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  the stand-in program is built with the .NET Framework csc, and what it proves is how Windows PowerShell 5.1 takes stderr, so this runs only on Windows'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  the stand-in program is built with the .NET Framework csc, and what it proves is how Windows PowerShell 5.1 takes stderr, so this runs only on Windows'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $Shell = (Get-Process -Id $PID).Path
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond) {

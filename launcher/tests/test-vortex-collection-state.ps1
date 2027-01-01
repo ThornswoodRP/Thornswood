@@ -116,7 +116,7 @@ $count=0
  $stopped=Held 'corrupt' @('MANIFEST-000002') { param($dir) try{$o=$false;$null=$T::CollectionRevision($dir,'7essxf',[ref]$o);'answered'}catch{'stopped'} }
  if($stopped -ne 'stopped'){throw 'A corrupt table read as held'}
  $count++;Write-Host 'PASS a corrupt table still stops while Vortex is open'
- Write-Host ($count.ToString()+' collection cases and the compile passed')
+ Write-Host ($count.ToString()+' passed, 0 failed: the collection cases and the compile')
 }finally{
  $env:APPDATA=$oldAppData
  if($ownScratch -and (Test-Path -LiteralPath $Scratch)){Remove-Item -LiteralPath $Scratch -Recurse -Force}

@@ -52,6 +52,7 @@ try {
  assert.equal(reopened.load().entries['1:Skyrim.esm'].pending.id,'retained');assert.equal(nativeWrites,1);
  assert.equal(fs.readFileSync(path.join(settings.privDir,'merchant-ledger.initialized'),'utf8'),'1','legacy marker is not migrated');
  console.log('PASS missing merchant world evidence refuses every writer and preserves legacy balances');
+ console.log('1 passed, 0 failed');
 } finally {
  assert.ok(root.startsWith(scratch+path.sep));fs.rmSync(root,{recursive:true,force:true});
 }

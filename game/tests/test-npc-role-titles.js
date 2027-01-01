@@ -73,3 +73,4 @@ for(const village of builtVillages) {
 }
 assert.equal(ctx.runtime.keep.filter(row=>row[13]!==undefined).length,87+builtVillages.length,'transport and sixty guild roles are named at initial admission');
 console.log('PASS descriptive NPC role titles use native names, correct instances and initial admission');
+console.log('1 passed, 0 failed');

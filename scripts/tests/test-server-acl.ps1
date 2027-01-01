@@ -46,7 +46,7 @@ $repo = (Resolve-Path (Join-Path $Here '..\..')).Path
 $installer = Join-Path $repo 'scripts\deploy\Install-ThornswoodServer.ps1'
 $lockBox = Join-Path $repo 'scripts\vps\Lock-VpsFolders.ps1'
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  who may read the server folders is a Windows ACL, read back with Get-Acl, so this runs only on Windows'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  who may read the server folders is a Windows ACL, read back with Get-Acl, so this runs only on Windows'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $ps = Get-BoxPowerShell
 
 $script:pass = 0; $script:fail = 0

@@ -28,3 +28,4 @@ try {
  fs.rmSync(parent,{recursive:true,force:true});
 }
 console.log('PASS private authoritative orchard storage, initialization evidence, corruption/missing-state refusal and unknown writes');
+console.log('1 passed, 0 failed');

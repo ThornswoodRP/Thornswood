@@ -102,6 +102,7 @@ for(const failure of ['trading','native','population','runtime',null]) {
   assert.match(logs.join('\n'),/ownership is revoked/);
 }
 console.log('PASS NPC merchant partial startup revocation and successful startup');
+console.log('1 passed, 0 failed');
 
 for(const failure of ['__thornswoodMerchantTrade','__thornswoodNpcRuntime',
     '__thornswoodNpcPopulation','__thornswoodNpcMerchants']) for(const error of [Error('old teardown failed'),undefined,null,0]) {

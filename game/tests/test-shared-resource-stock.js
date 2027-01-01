@@ -326,5 +326,5 @@ test('A part that is not one of the panel\'s is refused, and so is a stored one'
   refuses(() => f.stock.part(81,'skin',() => true));
 });
 
-console.log(JSON.stringify({passed,failed}));
+console.log(passed+' passed, '+failed+' failed');
 process.exitCode = failed ? 1 : 0;

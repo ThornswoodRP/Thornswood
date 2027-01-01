@@ -49,3 +49,4 @@ listeners.get('loadGame')();
 assert.equal(anim('WeaponDraw'), 'WeaponDraw', 'Loading invalidates the old menu lifetime');
 assert.equal(hook.errors.length, 0, 'The hook script never threw');
 console.log('PASS lockpicking holds local combat starts and releases only its own guard');
+console.log('1 passed, 0 failed');

@@ -75,7 +75,7 @@ async function record(ref, collection, revision, status = 200) {
 function install(build, installer = build) {
   setup = { name: 'Thornswood-Setup.exe', tag: 'main-' + installer, build };
 }
-let failures = 0;
+let passes = 0, failures = 0;
 function check(label, revision, slug) {
   const facts = downloadsFacts();
   const html = downloadsBody(facts);
@@ -88,6 +88,7 @@ function check(label, revision, slug) {
     assert.ok(!html.includes('example.invalid'));
     if (setup) assert.ok(html.includes('href="/file/Thornswood-Setup.exe"'));
     console.log('PASS  ' + label);
+    passes++;
   } catch (error) {
     failures++;
     console.log('FAIL  ' + label + ': ' + error.message.replace(/\n/g, '\n      '));
@@ -124,6 +125,7 @@ async function credits() {
   assert.equal(clientCommit('main'), a);
   assert.equal(clientCommit('dev'), null);
   console.log('PASS  the public client follows the reused installer, independently of Dev');
+  passes++;
   await answer('build-1.3.17', 200, { collectionRevision: 12 });
   await record(commit, 'shared', 12);
   await clientRecord(commit, b.slice(0, 8));
@@ -140,6 +142,7 @@ async function credits() {
   await pin(commit, b);
   assert.equal(clientCommit('dev'), null);
   console.log('PASS  a late reply cannot restore an installer the site no longer offers');
+  passes++;
 
   install('build-1.3.17', 'build-1.3.20');
   const next = 'build-1.3.20';
@@ -176,6 +179,7 @@ async function credits() {
   assert.equal(clientCommit('main'), a);
   assert.equal(requests.length + records.length, 0);
   console.log('PASS  installer credits recover only when both source records agree on the full pin');
+  passes++;
 }
 async function main() {
   check('cold start without a Main setup', 0);
@@ -242,6 +246,7 @@ async function main() {
     assert.equal(requests.length + records.length, 0);
   }
   await credits();
+  console.log(passes + ' passed, ' + failures + ' failed');
   process.exitCode = failures ? 1 : 0;
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

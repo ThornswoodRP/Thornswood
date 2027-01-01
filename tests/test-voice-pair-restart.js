@@ -25,4 +25,6 @@ try {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   if (swallowed) { process.stderr.write(swallowed); process.exitCode = 1; }
   if (result.status !== 0) process.exitCode = 1;
+  const checks = JSON.parse(result.stdout.trim().split(/\r?\n/).pop()).checks;
+  console.log(checks.filter((c) => c.ok).length + ' passed, ' + checks.filter((c) => !c.ok).length + ' failed');
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }

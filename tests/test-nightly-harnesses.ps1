@@ -139,11 +139,11 @@ function Ran([string]$said) {
 try {
     # ---- 1. the shares --------------------------------------------------------
     $a = Join-Path $work 'shares'
-    foreach ($n in 'a', 'b', 'c', 'd', 'e') { Put (Join-Path $a "tests\test-$n.js") "process.exitCode = 0;`n" }
-    Put (Join-Path $a 'tests\test-f.ps1') "exit 0`n"
+    foreach ($n in 'a', 'b', 'c', 'd', 'e') { Put (Join-Path $a "tests\test-$n.js") "console.log('0 passed, 0 failed');`nprocess.exitCode = 0;`n" }
+    Put (Join-Path $a 'tests\test-f.ps1') "Write-Host '0 passed, 0 failed'`nexit 0`n"
     Put (Join-Path $a 'tests\not-a-harness.js') "process.exitCode = 1;`n"
-    Put (Join-Path $a 'voice\tests\test-v.js') "process.exitCode = 0;`n"
-    Put (Join-Path $a 'launcher\tests\test-l.js') "process.exitCode = 0;`n"
+    Put (Join-Path $a 'voice\tests\test-v.js') "console.log('0 passed, 0 failed');`nprocess.exitCode = 0;`n"
+    Put (Join-Path $a 'launcher\tests\test-l.js') "console.log('0 passed, 0 failed');`nprocess.exitCode = 0;`n"
     Put (Join-Path $a 'launcher\tests\helper.js') "process.exitCode = 1;`n"
     $r1 = Run $a @('-Shard', '1', '-Of', '2')
     $r2 = Run $a @('-Shard', '2', '-Of', '2')
@@ -160,7 +160,7 @@ try {
 
     # ---- 2. what each kind of harness looks like ------------------------------
     $b = Join-Path $work 'kinds'
-    Put (Join-Path $b 'tests\test-1-pass.js') "console.log('PASS  one thing');`nprocess.exitCode = 0;`n"
+    Put (Join-Path $b 'tests\test-1-pass.js') "console.log('PASS  one thing');`nconsole.log('1 passed, 0 failed');`nprocess.exitCode = 0;`n"
     Put (Join-Path $b 'tests\test-2-fail.ps1') "Write-Host 'FAIL  one thing'`nexit 1`n"
     Put (Join-Path $b 'tests\test-3-hang.js') "// NIGHTLY CLOCK: 3 seconds. A stand-in that never ends.`nconsole.log('started');`nsetInterval(() => {}, 1000);`n"
     # It writes the id of what it leaves running outside the checkout, so
@@ -169,7 +169,7 @@ try {
     Put (Join-Path $b 'tests\test-4-leaves.js') ("const { spawn } = require('child_process');`n" +
         "const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });`n" +
         "require('fs').writeFileSync(" + ($leftPid | ConvertTo-Json) + ", String(c.pid));`n" +
-        "c.unref();`nconsole.log('left one running');`nprocess.exitCode = 0;`n")
+        "c.unref();`nconsole.log('left one running');`nconsole.log('0 passed, 0 failed');`nprocess.exitCode = 0;`n")
     $r = Run $b @()
     Yes "a share with a failure is red (exit $($r.Code))" ($r.Code -eq 1)
     Yes '  every harness is printed with its time and what it said' ($r.Said -match '(?m)^--- test-1-pass\.js  \([0-9.]+s[,)]' -and $r.Said -match 'PASS  one thing' -and $r.Said -match 'FAIL  one thing')
@@ -219,7 +219,7 @@ try {
     Put (Join-Path $lb 'tests\test-1-leaves.js') ("const { spawn } = require('child_process');`n" +
         "const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });`n" +
         "require('fs').writeFileSync(" + ($leftPid2 | ConvertTo-Json) + ", String(c.pid));`n" +
-        "c.unref();`nconsole.log('PASS  all it checks');`nprocess.exitCode = 0;`n")
+        "c.unref();`nconsole.log('PASS  all it checks');`nconsole.log('1 passed, 0 failed');`nprocess.exitCode = 0;`n")
     $r = Run $lb @()
     Yes "a share whose one harness passed but left a process running is red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'PASS  all it checks' -and $r.Said -match '(?m)^1 harness\(es\) failed: test-1-leaves\.js \(left node running\)\s*$')
 
@@ -229,9 +229,9 @@ try {
     # was a 10 s clock in 12 s, so a machine two seconds slow to start the
     # first found no room for that one either (#9880).
     $c = Join-Path $work 'budget'
-    Put (Join-Path $c 'tests\test-1-first.js') "// NIGHTLY CLOCK: 10 seconds`nprocess.exitCode = 0;`n"
-    Put (Join-Path $c 'tests\test-2-second.js') "// NIGHTLY CLOCK: 60 seconds`nprocess.exitCode = 0;`n"
-    Put (Join-Path $c 'tests\test-3-third.js') "// NIGHTLY CLOCK: 60 seconds`nprocess.exitCode = 0;`n"
+    Put (Join-Path $c 'tests\test-1-first.js') "// NIGHTLY CLOCK: 10 seconds`nconsole.log('0 passed, 0 failed');`nprocess.exitCode = 0;`n"
+    Put (Join-Path $c 'tests\test-2-second.js') "// NIGHTLY CLOCK: 60 seconds`nconsole.log('0 passed, 0 failed');`nprocess.exitCode = 0;`n"
+    Put (Join-Path $c 'tests\test-3-third.js') "// NIGHTLY CLOCK: 60 seconds`nconsole.log('0 passed, 0 failed');`nprocess.exitCode = 0;`n"
     $r = Run $c @('-BudgetSeconds', '60')
     Yes "with 60 s to run them in, the first (clock 10) runs and passes" ((@(Ran $r.Said) -join ',') -eq 'test-1-first.js')
     Yes '  the next two, whose 60 s would not fit after it, are not started' ($r.Said -match '::error file=.*?test-2-second\.js::not run, out of time' -and $r.Said -match '::error file=.*?test-3-third\.js::not run, out of time')
@@ -341,7 +341,7 @@ try {
     $rootAudit = Join-Path $work 'root-audit'
     $rootReport = Join-Path $work 'root-audit.xml'
     Put (Join-Path $rootAudit 'tests/test-root-audit.js') ("const fs = require('fs');`n" +
-        "fs.writeFileSync('stray-root.txt', 'x');`nconsole.log('PASS  fixture ran');`n")
+        "fs.writeFileSync('stray-root.txt', 'x');`nconsole.log('PASS  fixture ran');`nconsole.log('1 passed, 0 failed');`n")
     $result = Run $rootAudit @('-Report', $rootReport)
     Yes 'a root change fails the share even when its harnesses pass' (
         $result.Code -eq 1 -and $result.Said -match 'PASS  fixture ran' -and
@@ -366,7 +366,7 @@ try {
         return "// NIGHTLY CLOCK: 100 seconds`n" + $mk + "const up=__dirname,me=path.join(dir,'$n'),met=path.join(up,'met');fs.writeFileSync(me,'');" +
             "const want=Number(fs.readFileSync(path.join(up,'meet.txt'),'utf8'));" +
             "const t=setInterval(()=>{const n=fs.readdirSync(dir).length;const over=fs.existsSync(met);if(!over&&n<want)return;" +
-            "if(!over){fs.writeFileSync(met,'');console.log('MET '+n);}clearInterval(t);fs.unlinkSync(me);process.exitCode=0;},20);`n"
+            "if(!over){fs.writeFileSync(met,'');console.log('MET '+n);}clearInterval(t);fs.unlinkSync(me);console.log('0 passed, 0 failed');process.exitCode=0;},20);`n"
     }
     # How many are to meet in the next run: 1 is none but itself.
     function Meet([string]$root, [int]$many) {
@@ -376,9 +376,9 @@ try {
     function Met([string]$said) { return [int][regex]::Match($said, '(?m)^MET (\d+)').Groups[1].Value }
     foreach ($n in 'a', 'b', 'c', 'd', 'e', 'f') { Put (Join-Path $d "tests\test-$n.js") (Meets $n) }
     Put (Join-Path $d 'tests\test-0-alone.js') ("// RUNS ALONE: a stand-in that fails when another runs beside it.`n" + $mk +
-        "const n=fs.readdirSync(dir).length;setTimeout(()=>{const m=fs.readdirSync(dir).length;console.log('ALONE SAW '+(n+m));process.exitCode = n+m?1:0;},700);`n")
+        "const n=fs.readdirSync(dir).length;setTimeout(()=>{const m=fs.readdirSync(dir).length;console.log('ALONE SAW '+(n+m));console.log('0 passed, 0 failed');process.exitCode = n+m?1:0;},700);`n")
     Put (Join-Path $d 'tests\test-g-children.js') ("const {execFileSync}=require('child_process');" +
-        "for(let i=0;i<3;i++)execFileSync(process.execPath,['-e','let x=0;for(let j=0;j<3e7;j++)x+=j']);process.exitCode = 0;`n")
+        "for(let i=0;i<3;i++)execFileSync(process.execPath,['-e','let x=0;for(let j=0;j<3e7;j++)x+=j']);console.log('0 passed, 0 failed');process.exitCode = 0;`n")
     # The machine the throttle sees is a file here (-BusyFrom): idle first.
     $busy = Join-Path $work 'busy.txt'
     [IO.File]::WriteAllText($busy, '0')
@@ -428,7 +428,7 @@ try {
     foreach ($p in 'tests\test-0-off.js', 'voice\tests\test-0-off.js') {
         $mkHere = $(if ($p.StartsWith('voice')) { $mk.Replace("path.join(__dirname,'..','marks')", "path.join(__dirname,'..','..','marks')") } else { $mk })
         Put (Join-Path $x $p) ($mkHere + "const n=fs.readdirSync(dir).length;const me=path.join(dir,'off-'+path.basename(path.dirname(__dirname)));fs.writeFileSync(me,'');" +
-            "setTimeout(()=>{const m=fs.readdirSync(dir).length-1;fs.unlinkSync(me);console.log('OFF SAW '+(n+m));process.exitCode = n+m?1:0;},700);`n")
+            "setTimeout(()=>{const m=fs.readdirSync(dir).length-1;fs.unlinkSync(me);console.log('OFF SAW '+(n+m));console.log('0 passed, 0 failed');process.exitCode = n+m?1:0;},700);`n")
     }
     Put (Join-Path $x 'tests\gate-excluded.txt') "# name  reason`ntest-0-off.js  a stand-in off the gate`nvoice/tests/test-0-off.js  another, beside its product`n"
     $r = Run $x @('-Throttle', '3', '-BusyFrom', $busy)
@@ -445,8 +445,8 @@ try {
 
     # ---- 8. the start log (-StartLog, #3114) --------------------------------
     $s = Join-Path $work 'startlog'
-    Put (Join-Path $s 'tests\test-1-ok.js') "console.log('PASS  fine');`nprocess.exitCode = 0;`n"
-    Put (Join-Path $s 'tests\test-2-skip.js') "console.log('  ok   one');`nconsole.log('SKIP  not here');`nconsole.log('SKIP  not here');`nconsole.log('  NOT RUN  that either');`nprocess.exitCode = 0;`n"
+    Put (Join-Path $s 'tests\test-1-ok.js') "console.log('PASS  fine');`nconsole.log('1 passed, 0 failed');`nprocess.exitCode = 0;`n"
+    Put (Join-Path $s 'tests\test-2-skip.js') "console.log('  ok   one');`nconsole.log('SKIP  not here');`nconsole.log('SKIP  not here');`nconsole.log('  NOT RUN  that either');`nconsole.log('1 passed, 0 failed');`nprocess.exitCode = 0;`n"
     Put (Join-Path $s 'tests\test-3-red.ps1') "Write-Host 'FAIL  no'`nexit 3`n"
     $log = Join-Path $work 'starts.jsonl'
     $t0 = [DateTime]::UtcNow.AddSeconds(-1)
@@ -471,7 +471,7 @@ try {
     # The budget proves the clock: with 400 s, a 600 s clock does not fit
     # and the harness is not started, where a 300 s one does and runs.
     $hv = Join-Path $work 'heavy'
-    Put (Join-Path $hv 'tests\test-2914-nexus-scripts.ps1') "Write-Host 'PASS  stand-in'`nexit 0`n"
+    Put (Join-Path $hv 'tests\test-2914-nexus-scripts.ps1') "Write-Host 'PASS  stand-in'`nWrite-Host '1 passed, 0 failed'`nexit 0`n"
     $runnerWas = $env:RUNNER_NAME
     try {
         foreach ($name in 'thornswood-pr-one', 'thornswood-vps-2', 'GitHub Actions 7', '') {
@@ -528,8 +528,8 @@ try {
         Put (Join-Path $c 'tests\test-in.js') ("const fs = require('fs');`n" +
             "console.log('reads ' + fs.readlinkSync('/proc/self/fd/0'));`n" +
             "console.log('bytes ' + fs.readFileSync(0).length);`n" +
-            "console.log('pid ' + process.pid);`nprocess.exitCode = 0;`n")
-        Put (Join-Path $c 'tests\test-in.ps1') ("Write-Host ('reads ' + (Get-Item -LiteralPath '/proc/self/fd/0').LinkTarget)`nexit 0`n")
+            "console.log('pid ' + process.pid);`nconsole.log('0 passed, 0 failed');`nprocess.exitCode = 0;`n")
+        Put (Join-Path $c 'tests\test-in.ps1') ("Write-Host ('reads ' + (Get-Item -LiteralPath '/proc/self/fd/0').LinkTarget)`nWrite-Host '0 passed, 0 failed'`nexit 0`n")
         $log = Join-Path $work 'input-start.log'
         $r = Run $c @('-StartLog', $log)
         $reads = @([regex]::Matches($r.Said, '(?m)^reads (.*)$') | ForEach-Object { $_.Groups[1].Value.Trim() })
@@ -539,6 +539,36 @@ try {
         $starts = @(Get-Content -LiteralPath $log | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.name -eq 'test-in.js' -and $_.pid })
         Yes ('  the process the start log names is the harness itself (' + $said + ' and ' + (@($starts.pid) -join ',') + ')') ($said -and $starts.Count -eq 1 -and [string]$starts[0].pid -eq $said)
     }
+
+    # ---- 12. to its own end (#10531) ------------------------------------------
+    # On 28 Dec 2026 test-10428-relay-launcher.ps1 ran 4 of its 33 checks,
+    # exited 0 with no count, and the Windows gate was green. A harness ends
+    # on its count, so one that exits 0 on any other last line stopped short.
+    $e = Join-Path $work 'ends'
+    Put (Join-Path $e 'tests\test-1-short.js') "console.log('PASS  the first of two');`nreturn;`nconsole.log('PASS  the second');`nconsole.log('2 passed, 0 failed');`n"
+    Put (Join-Path $e 'tests\test-2-short.ps1') "Write-Host 'PASS  the first of two'`nexit 0`nWrite-Host 'PASS  the second'`nWrite-Host '2 passed, 0 failed'`n"
+    Put (Join-Path $e 'tests\test-3-says-failed.js') "console.log('FAIL  one');`nconsole.log('0 passed, 1 failed');`nprocess.exitCode = 0;`n"
+    Put (Join-Path $e 'tests\test-4-whole.js') "console.log('PASS  one');`nconsole.log('PASS  two');`nconsole.log('');`nconsole.log('2 passed, 0 failed, 1 skipped');`nconsole.error('(node:1) a warning after the end');`nprocess.exitCode = 0;`n"
+    Put (Join-Path $e 'tests\test-5-silent.js') "process.exitCode = 0;`n"
+    Put (Join-Path $e 'tests\test-6-named.js') "console.log('PASS  one');`nconsole.log('PASS  test-6-named: 1 passed, 0 failed');`n"
+    Put (Join-Path $e 'tests\test-7-logs-after.js') "console.log('PASS  one');`nconsole.log('1 passed, 0 failed');`nsetTimeout(() => console.log('[a module] its own line, from a timer'), 10);`n"
+    Put (Join-Path $e 'tests\test-8-check-after.js') "console.log('PASS  one');`nconsole.log('1 passed, 0 failed');`nconsole.log('PASS  a check its count left out');`n"
+    $endReport = Join-Path $work 'ends.xml'
+    $r = Run $e @('-Report', $endReport)
+    Yes "a share where harnesses exit 0 short of their count is red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -notmatch 'every harness passed')
+    Yes '  a node one that stops part way is named, with the line it ended on' ($r.Said -match '::error file=[^\r\n]*?test-1-short\.js::harness exited 0 before its count line, the last it prints: it ended on "PASS  the first of two"')
+    Yes '  and so is a pwsh one' ($r.Said -match '::error file=[^\r\n]*?test-2-short\.ps1::harness exited 0 before its count line, the last it prints: it ended on "PASS  the first of two"')
+    Yes '  one whose count says a check failed has not passed though it exited 0' ($r.Said -match '::error file=[^\r\n]*?test-3-says-failed\.js::harness exited 0 though its count says 1 failed')
+    Yes '  one that prints nothing is short of its count too' ($r.Said -match '::error file=[^\r\n]*?test-5-silent\.js::harness exited 0 before its count line, the last it prints: it ended on nothing')
+    Yes '  a count its name leads is a count' ($r.Said -notmatch 'test-6-named\.js::harness')
+    Yes '  one whose loaded module logs a line after its count passes, as the site does from its timers' ($r.Said -notmatch 'test-7-logs-after\.js::harness' -and $r.Said -match 'its own line, from a timer')
+    Yes '  one with a check after its count is short of it' ($r.Said -match '::error file=[^\r\n]*?test-8-check-after\.js::harness exited 0 with a check after its count line: "PASS  a check its count left out"')
+    Yes '  one that ends on its count passes, whatever it wrote to its errors after' ($r.Said -notmatch 'test-4-whole\.js::harness' -and $r.Said -match '\(node:1\) a warning after the end')
+    Yes '  the summary names the five, as short of their count' ($r.Said -match '(?m)^5 harness\(es\) failed: test-1-short\.js \(exit 0 short of its count\), test-2-short\.ps1 \(exit 0 short of its count\), test-3-says-failed\.js \(exit 0 short of its count\), test-5-silent\.js \(exit 0 short of its count\), test-8-check-after\.js \(exit 0 short of its count\)\s*$')
+    $xml = $(if (Test-Path -LiteralPath $endReport) { [IO.File]::ReadAllText($endReport) } else { '' })
+    Yes '  and the report holds each as a failing check' ($xml -match 'the harness exited 0 before its count line' -and $xml -match 'the harness exited 0 though its count says 1 failed' -and ([regex]::Matches($xml, '<failure')).Count -ge 6)
+    $readme = [IO.File]::ReadAllText((Join-Path $repo 'tests\README.md'))
+    Yes '  tests\README.md gives every harness that rule' ($readme -match 'Every harness ends on its count')
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }

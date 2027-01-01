@@ -97,3 +97,4 @@ for(const mode of ['source-lost-at-commit','merchant-replaced-at-return']) {
  }
 }
 console.log('PASS seven retrieval panels, atomic pickup/return/abandon, exact dispatch destination, conversations and failed/replaced writes');
+console.log('1 passed, 0 failed');

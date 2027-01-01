@@ -26,3 +26,4 @@ value={...defaults};api=boot(mp);assert.equal(api.view(7).revision,1);assert.equ
 assert.equal(api.save(7,'Staff',1,{playerToNpc:100,sneakAttack:100}).ok,true);assert.deepEqual(value,defaults);assert.equal(JSON.parse(persisted).revision,2);
 persisted='{';api=boot(mp);assert.ok(api.view(7).error);assert.equal(api.save(7,'Staff',0,{npcToPlayer:40}).ok,false);assert.equal(persisted,'{');
 console.log('PASS native capability, authorization, bounds, stale revision, rollback, reload, reset and corrupt data');
+console.log('1 passed, 0 failed');

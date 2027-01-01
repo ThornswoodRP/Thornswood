@@ -43,10 +43,13 @@ namespace Thornswood
     }
     static class PrepareTest
     {
+        static int passed;
+
         static void Check(bool okay, string what)
         {
             if (!okay) throw new InvalidOperationException(what);
             Console.WriteLine("PASS  " + what);
+            passed++;
         }
 
         public static void Main(string[] args)
@@ -101,6 +104,7 @@ namespace Thornswood
             Check(Directory.GetDirectories(Path.GetDirectoryName(Files.SaveDir), "Saves-before-*").Length == 1 &&
                   File.ReadAllText(Path.Combine(backup, "mine.ess")) == "my save" &&
                   File.ReadAllText(Path.Combine(own, "mine.ess")) == "another save", "A second Play preserves both sets");
+            Console.WriteLine(passed + " passed, 0 failed");
         }
     }
 }
@@ -108,7 +112,7 @@ namespace Thornswood
 $app = Join-Path (Split-Path -Parent $PSScriptRoot) app
 $real = @('Chars.cs', 'WholeFile.cs', 'Junction.cs') | ForEach-Object { Join-Path $app $_ }
 $dll = Build-LauncherCode -Exe -Main 'Thornswood.PrepareTest' -Source $driver -File $real
-if (-not $OnWindows) { Write-Host 'SKIP  the Saves folder link uses a Windows junction'; exit 0 }
+if (-not $OnWindows) { Write-Host 'SKIP  the Saves folder link uses a Windows junction'; Write-Host '0 passed, 0 failed, 1 skipped'; exit 0 }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('tw-chars-9970-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($work)
 try {

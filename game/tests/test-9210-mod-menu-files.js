@@ -21,10 +21,10 @@ const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
-let failed = 0;
+let passed = 0, failed = 0;
 function yes(what, ok) {
   console.log((ok ? 'PASS  ' : 'FAIL  ') + what);
-  if (!ok) { failed++; }
+  if (ok) { passed++; } else { failed++; }
 }
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join('');
 // Code only: comments and strings say what used to be.
@@ -87,5 +87,5 @@ yes('  nor in QuickLoot\'s folder', /if \(\$rel\.StartsWith\('Data\\SKSE\\Plugin
 yes('QuickLoot\'s DLL settings, which are Thornswood\'s, sit beside that folder and stay',
     fs.existsSync(path.join(ROOT, 'game', 'ours', 'Data', 'SKSE', 'Plugins', 'QuickLootIE.json')));
 
-console.log(failed ? failed + ' failed' : 'all passed');
+console.log(passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;
