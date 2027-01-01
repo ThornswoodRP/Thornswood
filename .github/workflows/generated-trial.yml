@@ -1,0 +1,66 @@
+# Tries the build of Thornswood's animation, body and outfit files on GitHub's
+# Windows runner (#10582). It ships nothing and writes nothing anywhere.
+#
+# WHY. A Ship built these files, and releases no longer come from one, so the
+# newest releases do not list them. Patrick decided on 28 Dec 2026 that
+# GitHub's Windows machine may build them, starting with a trial. The two
+# tools open a window even from a command line, and nobody has seen them do it
+# there. scripts/mods/Measure-GeneratedBuild.ps1 says what it tries and what
+# it says.
+#
+# WHAT COMES BACK. The log, and only the log: how many files were built, each
+# one's sha256, what the covered-body check says, what each tool's windows
+# said, and the file names of two mods. No built file leaves the runner: there
+# is no artifact, no cache and no Release here, and the token only reads.
+# tests/test-10582-generated-trial.ps1 fails when a step that could send one
+# is added.
+#
+# THE KEY. NEXUS_API_KEY of the "desk" environment, which only main may use,
+# as in nexus-run.yml. It is in the environment of the download step alone.
+# The mods' own programs run in the next step, which stops if it finds a key.
+#
+# A RED RUN is an answer too: a tool did not finish, and the log says what it
+# said. Running it again changes nothing.
+#
+# Every action here is named by a full length commit SHA with its tag in the
+# comment, for the reason build.yml gives.
+name: Generated files trial
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+# Not nexus-run.yml's group: this only downloads, and a run waiting there
+# would take the place of a collection publish that waits.
+concurrency:
+  group: generated-trial
+  cancel-in-progress: false
+jobs:
+  trial:
+    name: Build on GitHub's Windows runner, counts only
+    # Main only (#3550), as the environment is.
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    environment: desk
+    # Five runs of a tool, which Build-Generated.ps1 stops at 30 minutes each,
+    # and the download.
+    timeout-minutes: 170
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the mods the build reads
+        shell: pwsh -NoProfile -NonInteractive -Command ". '{0}'"
+        env:
+          THORNSWOOD_NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}
+        run: ./scripts/mods/Measure-GeneratedBuild.ps1 -Fetch -Work (Join-Path $env:RUNNER_TEMP 'generated-trial'); exit $LASTEXITCODE
+
+      - name: Build, count and check
+        shell: pwsh -NoProfile -NonInteractive -Command ". '{0}'"
+        run: ./scripts/mods/Measure-GeneratedBuild.ps1 -Build -Work (Join-Path $env:RUNNER_TEMP 'generated-trial'); exit $LASTEXITCODE
+
+      - name: Leave nothing behind
+        if: always()
+        shell: pwsh -NoProfile -NonInteractive -Command ". '{0}'"
+        run: Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'generated-trial') -Recurse -Force -ErrorAction SilentlyContinue

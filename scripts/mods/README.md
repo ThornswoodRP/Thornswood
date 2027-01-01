@@ -46,6 +46,7 @@ The records of Thornswood-Content.esp are in [content_records](content_records/R
 | [List-SalvagedRecords.py](List-SalvagedRecords.py) | Writes content-salvaged.json tracking records remade from the salvaged plugin (#2553). |
 | [LoadOrder.ps1](LoadOrder.ps1) | The load order as the game counts it, and how to put a plugin list into the server's order. |
 | [Make-LastPlugin.py](Make-LastPlugin.py) | Makes Thornswood-Last.esp from its recipe on the box or client (#2791). |
+| [Measure-GeneratedBuild.ps1](Measure-GeneratedBuild.ps1) | Tries the build of Thornswood's animation, body and outfit files on GitHub's Windows runner, and says only counts and checksums (#10582). |
 | [New-CollectionPluginRecord.ps1](New-CollectionPluginRecord.ps1) | Writes records\collection-plugins.json with size and sha256 for collection plugins (#2019). |
 | [New-ScriptPack.py](New-ScriptPack.py) | Packs Papyrus scripts for the box in two parts: the game's own pinned archives (--base) and a collection revision's mods (--collection), #3105, #9908. |
 | [OnBox.ps1](OnBox.ps1) | Helper scripts sent to the box by Run-OnBox.ps1 (#2899). |
