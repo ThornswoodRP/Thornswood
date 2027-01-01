@@ -285,10 +285,7 @@ function cutInPlace(file, cutoff, wasPending, record) {
         if (!/^[0-9a-f]{16}$/.test(h) || cut < CUT_HEADER || cut >= end || end > buf.length) throw new Error('invalid log cut header');
       } else {
         cut = cutPoint(buf, cutoff).cut;
-        if (prep && cut < 0) {
-          if (record) fs.unlinkSync(record.name);
-          return 'expired';
-        }
+        if (prep && cut < 0) return 'expired';
         if (cut < CUT_HEADER) throw new Error('it changed while it was being read');
         if (end > 0xffffffff) throw new Error('the log is too large to cut');
         rememberTime();
@@ -296,22 +293,30 @@ function cutInPlace(file, cutoff, wasPending, record) {
         writeAt(fd, Buffer.from(pad(end.toString(16), 8) + pad(cut.toString(16), 8), 'ascii'), 1);
         writeAt(fd, Buffer.from([CUT_STAGE]), 0);
       }
-      rememberTime();
       const saved = buf.subarray(cut, end);
+      // The saved offset locates intact bytes; it does not set today's window.
+      const skip = staging ? cutPoint(saved, cutoff).cut : 0;
+      if (skip < 0) return 'expired';
+      rememberTime();
       const footer = Buffer.alloc(CUT_FOOTER);
       footer.writeUInt32LE(end, 0);
       footer.writeUInt32LE(cut, 4);
       footer.writeDoubleLE(record.at, 8);
       CUT_MAGIC.copy(footer, 16);
+      // Keep staging the original range so a second stop can use the same
+      // header or footer. Apply the new cutoff only to the front copy.
       writeAt(fd, saved, end);
       writeAt(fd, footer, end + saved.length);
-      finishCut(fd, saved, cut);
+      finishCut(fd, saved.subarray(skip), cut + skip);
     } else if (tail) {
-      finishCut(fd, buf.subarray(tail.end, tail.end + tail.end - tail.cut), tail.cut);
+      const saved = buf.subarray(tail.end, tail.end + tail.end - tail.cut);
+      const skip = cutPoint(saved, cutoff).cut;
+      if (skip < 0) return 'expired';
+      finishCut(fd, saved.subarray(skip), tail.cut + skip);
     }
     if (result === 'cut') fs.futimesSync(fd, st.atime, new Date(record ? record.at : tail.mtime));
   } finally { fs.closeSync(fd); }
-  if (record) fs.unlinkSync(record.name);
+  if (record && result !== 'expired') fs.unlinkSync(record.name);
   return result;
 }
 
@@ -343,6 +348,7 @@ function trimFile(file, cutoff, record) {
     const result = cutInPlace(file, cutoff, pending, record);
     if (result !== 'expired') return result;
     fs.unlinkSync(file);
+    if (record) fs.unlinkSync(record.name);
     return 'deleted';
   }
   const { cut, stamped } = cutPoint(buf, cutoff);

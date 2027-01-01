@@ -224,6 +224,46 @@ try {
       stopped && Math.abs(fs.statSync(file).mtimeMs - written.getTime()) < 2000);
   }
 
+  // A stopped cut must use the recovery sweep's window, not the window
+  // when staging began. Exercise both sources of intact retained bytes.
+  for (const point of ['during staging', 'before truncation']) {
+    for (const advance of [DAY + 1000, 29 * DAY]) {
+      fs.writeFileSync(clockFile, oldPart + retained);
+      fs.chmodSync(clockFile, 0o640);
+      const savedTime = new Date(Math.floor(written.getTime() / 1000) * 1000);
+      fs.utimesSync(clockFile, savedTime, savedTime);
+      const original = fs.statSync(clockFile, { bigint: true });
+      let stopped = false;
+      const stop = () => { stopped = true; throw new Error('EIO: retention clock fixture'); };
+      fs.writeSync = function (fd, buf, offset, count, pos) {
+        if (point === 'during staging' && pos === Buffer.byteLength(oldPart + retained)) {
+          realWrite.call(fs, fd, buf, offset, 3, pos);
+          stop();
+        }
+        return realWrite.apply(fs, arguments);
+      };
+      fs.ftruncateSync = function () {
+        if (point === 'before truncation') stop();
+        return realTruncate.apply(fs, arguments);
+      };
+      try { W.sweep(tornLog, now); } finally { fs.writeSync = realWrite; fs.ftruncateSync = realTruncate; }
+      yes('the clock fixture stops ' + point + ' before advancing ' + advance + ' ms', stopped);
+      const recovered = W.sweep(tornLog, now + advance);
+      if (advance > DAY + 1000) {
+        yes('the first recovery sweep deletes the fully expired log and its time link after stopping ' + point,
+          fs.readdirSync(torn).length === 0 && recovered.some((l) => /1 rolled log deleted, 0 cut/.test(l)));
+      } else {
+        const after = fs.statSync(clockFile, { bigint: true });
+        yes('the first recovery sweep keeps exactly the bytes still inside the window after stopping ' + point,
+          fs.readFileSync(clockFile).equals(Buffer.from(stamp(now - 2 * DAY) + 'keep this too\n')) &&
+          fs.readdirSync(torn).length === 1);
+        yes('recovery after stopping ' + point + ' keeps the file, owner, permissions and saved time',
+          after.ino === original.ino && after.dev === original.dev && after.uid === original.uid &&
+          after.gid === original.gid && after.mode === original.mode && after.mtimeMs === original.mtimeMs);
+      }
+    }
+  }
+
   // Another file put at the name between the look and the write is not
   // written over with the first one's lines.
   const swap = path.join(tmp, 'swap');
