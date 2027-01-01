@@ -19,7 +19,9 @@
        looking after that environment: the 9 Nov case;
     4. several Deployments end 0 only when every one is done, 1 when any fails;
     5. both workflows run it on the Deployments they make;
-    6. the agent's success line names main on main, not dev (9 Nov).
+    6. the agent's success line names main on main, not dev (9 Nov);
+    7. the queue reports how the wait ended, and only a successful build
+       reaches the draft check, even after GitHub marks it inactive (#11034).
 #>
 [CmdletBinding()]
 param()
@@ -51,6 +53,18 @@ function gh {
     $m = [regex]::Match($url, 'deployments/(\d+)/statuses')
     if (-not $m.Success) { $global:LASTEXITCODE = 1; return }
     $id = [long]$m.Groups[1].Value
+    if ($id -eq 42) {
+        # The queue reads the newest statuses together, newest first.
+        $global:LASTEXITCODE = 0
+        if ($global:TwHistory[0] -eq 'bad JSON') { return 'private response was not JSON' }
+        if ($global:TwHistory[0] -eq 'API error') {
+            $global:LASTEXITCODE = 1
+            Write-Error -ErrorAction Continue 'gh: private response text'
+            return '{"message":"private response body"}'
+        }
+        $limit = if ($url -match 'per_page=(\d+)') { [int]$Matches[1] } else { 30 }
+        return (ConvertTo-Json -Compress -InputObject @($global:TwHistory | Select-Object -First $limit))
+    }
     $n = [int]$global:TwAsks[[int]$id]; $global:TwAsks[[int]$id] = $n + 1
     $list = $global:TwPlan[[int]$id]
     $a = $list[[Math]::Min($n, $list.Count - 1)]
@@ -58,9 +72,9 @@ function gh {
     if ($null -eq $a) { return '[]' }
     return (ConvertTo-Json -Compress -InputObject @([ordered]@{ state = $a[0]; description = $a[1]; creator = @{ login = 'thornswood-box-admin[bot]' } }))
 }
-function Run([long[]]$ids, [int]$minutes = 1, [switch]$Tried) {
+function Run([long[]]$ids, [int]$minutes = 1, [switch]$Tried, [switch]$Queued) {
     $global:TwAsks = @{}
-    $out = & $Wait -Repo 'ThornswoodRP/Thornswood' -Id $ids -Minutes $minutes -EverySeconds 0 -Tried:$Tried *>&1 | ForEach-Object { "$_" }
+    $out = & $Wait -Repo 'ThornswoodRP/Thornswood' -Id $ids -Minutes $minutes -EverySeconds 0 -Tried:$Tried -Queued:$Queued *>&1 | ForEach-Object { "$_" }
     return @{ Code = $LASTEXITCODE; Text = ($out -join "`n") }
 }
 
@@ -89,6 +103,17 @@ $global:TwPlan[7] = @(,@('in_progress', 'building'))
 $r = Run @(7) 0
 Yes '   one the box began and had not ended says it had not finished it' ($r.Code -eq 1 -and $r.Text -match 'deployment 7 has only "in_progress" \(building\) after 0 minutes: the box had not finished it\.')
 
+# The last read can be the first one with a result. Use it, even at the deadline.
+$global:TwPlan[8] = @(@('in_progress', 'building'), @('inactive', 'the queue let go of the merge'))
+$r = Run @(8) 0 -Queued
+Yes 'a drop on the last read is still a drop' ($r.Code -eq 2 -and $r.Text -match 'deployment 8: inactive .*the queue let go' -and $r.Text -notmatch 'had not finished')
+$global:TwPlan[9] = @($null, @('success', 'built the queued merge'))
+$r = Run @(9) 0 -Queued
+Yes 'the last read can confirm a successful build' ($r.Code -eq 0 -and $r.Text -match 'deployment 9: success')
+$global:TwPlan[10] = @(@('in_progress', 'building'), @('failure', 'the builder stopped'))
+$r = Run @(10) 0 -Queued
+Yes 'a failed build on the last read keeps its reason' ($r.Code -eq 1 -and $r.Text -match 'deployment 10: failure .*the builder stopped' -and $r.Text -notmatch 'had not finished')
+
 # queue-content.yml's Step says these words in refused.txt, which the merge
 # group's pick stops with: every stream, so Write-Host's lines are in it, and
 # "failed" only for a Deployment that failed (#9130: a wait that ran out was
@@ -110,6 +135,61 @@ $said = Refused { Write-Host '::error::deployment 42 has no status at all after 
 Yes '7. a wait that ran out before the box began says so in refused.txt, with the wait''s own words' ([string]$said -match ': the box had not started the box''s build \(Deployment 42\) when the wait for it ended\. deployment 42 has no status at all after 50 minutes' -and [string]$said -notmatch 'failed\.')
 $said = Refused { Write-Host '::error::deployment 42: failure by thornswood-box-admin[bot]: not built: Build-Content ended with exit 1'; $global:LASTEXITCODE = 1 }
 Yes '   and a Deployment that failed is said to have failed, with the agent''s words' ([string]$said -match ': the box''s build \(Deployment 42\) failed\. deployment 42: failure by thornswood-box-admin\[bot\]: not built')
+
+# #11034. Run the workflow's wait and take together. A script file keeps
+# Step's exit local to the fixture. The stand-in draft is deliberately absent.
+$tail = [regex]::Match($qc, '(?ms)^ +if \(\$asked\) \{.*?^ +Step ''taking the build''[^\r\n]+').Value
+$tail = $tail.Replace('./scripts/release/Wait-Deployment.ps1', '& $Wait').Replace('$env:GITHUB_REPOSITORY', "'ThornswoodRP/Thornswood'")
+$tail = $tail.Replace('./scripts/release/Get-ContentBuild.ps1', 'TakeDraft').Replace('-Minutes 50', '-Minutes 0')
+if (!$tail.Contains('TakeDraft') -or !$tail.Contains('& $Wait')) { throw 'The queue wait or draft step changed' }
+$driver = Join-Path $stepOut 'queue.ps1'
+Set-Content -LiteralPath $driver -Value @($stepText, '$asked = 42', $tail)
+function TakeDraft {
+    $global:TwTakes++
+    Write-Host 'STOP. there is no whole draft to take'
+    $global:LASTEXITCODE = 1
+}
+function Status([string]$state, [string]$description) {
+    @{ state = $state; description = $description; creator = @{ login = 'thornswood-box-admin[bot]' } }
+}
+function QueueResult {
+    $global:TwHistory = @($args)
+    $global:TwTakes = 0
+    $refusal = Join-Path $stepOut 'refused.txt'
+    Remove-Item -LiteralPath $refusal -Force -ErrorAction SilentlyContinue
+    try { $lines = & $driver *>&1 | ForEach-Object { "$_" } }
+    catch { $lines = "$_" }
+    $why = [string](Get-Content -LiteralPath $refusal -Raw -ErrorAction SilentlyContinue)
+    return @{ Took = $global:TwTakes; Why = $why; Log = $lines -join "`n" }
+}
+foreach ($reason in @('not built: the merge queue no longer holds 9657569e8b70, so its merge group waits on nothing',
+                      'the merge queue let go of ad0c251 after the build started. Kept b78a5fb549a1 on the box')) {
+    $result = QueueResult (Status inactive $reason)
+    Yes "   the gate gets the agent's reason without asking for a draft ($reason)" (
+        $result.Took -eq 0 -and $result.Why.Contains($reason) -and $result.Why -match 'deployment 42' -and
+        ($result.Log + $result.Why) -notmatch 'applied instead|failed\.|no whole draft|never tried')
+}
+$built = Status success 'built the queued merge'
+$auto = Status inactive ''
+$result = QueueResult $auto $built
+Yes '   a blank auto-inactivation after success still requires the draft' (
+    $result.Took -eq 1 -and $result.Why -match 'no whole draft' -and $result.Log -match 'deployment 42: success')
+$result = QueueResult (Status inactive 'the queue let go of this merge') $built
+Yes '   an explicit release still wins over an older success' ($result.Took -eq 0 -and $result.Why.Contains('the queue let go of this merge'))
+$result = QueueResult $built
+Yes '   a current success still fails the gate on a missing draft' ($result.Took -eq 1 -and $result.Why -match 'taking the build failed.*no whole draft')
+$result = QueueResult $auto
+Yes '   a blank inactive without a success does not authorize a take' ($result.Took -eq 0 -and $result.Why -match 'inactive')
+$result = QueueResult (Status failure 'not built: Build-Content ended with exit 1') $built
+Yes '   an actual failure stays a failure even with an earlier success' ($result.Took -eq 0 -and $result.Why -match 'failed\. deployment 42: failure.*not built')
+$result = QueueResult $auto (Status error 'not built: the input is missing')
+Yes '   a blank inactive cannot hide an earlier error' ($result.Took -eq 0 -and $result.Why -match 'deployment 42: error.*input is missing')
+foreach ($fault in 'API error', 'bad JSON') {
+    $result = QueueResult $fault
+    Yes "   a failed status read refuses the build without copying the response ($fault)" (
+        $result.Took -eq 0 -and $result.Why -match 'deployment 42' -and $result.Why -notmatch 'failed\.' -and
+        ($result.Log + $result.Why) -notmatch 'private response')
+}
 Remove-Item -LiteralPath $stepOut -Recurse -Force -ErrorAction SilentlyContinue
 
 $global:TwPlan[5] = @($null, @('success', 'site build-1.3.4'))

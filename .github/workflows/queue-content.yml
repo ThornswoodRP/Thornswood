@@ -80,13 +80,17 @@ jobs:
           # Wait-Deployment.ps1's) reach refused.txt too (#9130: 2>&1 alone
           # dropped them, and a wait that ran out read as a failed build).
           # A build is said to have failed only when its Deployment did.
+          # An inactive merge has no draft to fetch. Pass its reason on
+          # in the same artifact instead of replacing it with a lookup error.
           function Step([string]$What, [scriptblock]$Run) {
             $log = @(& $Run *>&1 | ForEach-Object { "$_" })
             $code = $LASTEXITCODE
             $log | ForEach-Object { Write-Host $_ }
             if ($code -ne 0) {
               $why = @($log | Where-Object { $_ -match '^STOP\. |deployment \d+' } | ForEach-Object { $_ -replace '^::error::', '' } | Select-Object -Unique) -join ' '
-              $said = if ($log -match 'has no status at all after') { "the box had not started $What when the wait for it ended" }
+              $said = if ($code -eq 2 -and $log -match '^deployment \d+: inactive ') { "the queued build is inactive" }
+                      elseif ($log -match '^::error::deployment \d+: could not read the status') { "the build status is unavailable" }
+                      elseif ($log -match 'has no status at all after') { "the box had not started $What when the wait for it ended" }
                       elseif ($log -match ' has only "') { "the box had not finished $What when the wait for it ended" }
                       else { "$What failed" }
               Set-Content -LiteralPath (Join-Path $env:OUT 'refused.txt') -Value ("No content build of the queued merge $($env:QUEUED): $said. $why")
@@ -97,7 +101,7 @@ jobs:
           Step 'finding its build or asking the box for it' { ./scripts/release/Get-ContentBuild.ps1 -Server dev -Repo $merge -Commit $env:QUEUED -Queued $env:QUEUED -Ask -Output $said }
           $asked = @(Get-Content -LiteralPath $said | Where-Object { $_ -like 'asked=*' } | ForEach-Object { $_.Substring(6) }) | Select-Object -First 1
           if ($asked) {
-            Step "the box's build (Deployment $asked)" { ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$asked) -Minutes 50 }
+            Step "the box's build (Deployment $asked)" { ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$asked) -Queued -Minutes 50 }
           }
           Step 'taking the build' { ./scripts/release/Get-ContentBuild.ps1 -Server dev -Repo $merge -Commit $env:QUEUED -Queued $env:QUEUED -Take -Keep $env:OUT -Output '' }
       # Read by the merge group's pick, minutes later, and by nothing after it.
