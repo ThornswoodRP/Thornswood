@@ -9,7 +9,7 @@
 //     marker reference the engine names (markerRefId), and sends /mapfound
 //     with its desc. The server keeps it on the character only when it is a
 //     map marker in its load order (a REFR with XMRK) and the character
-//     stands within FOUND_REACH of it now.
+//     stands in its world within FOUND_REACH of it now.
 //   * At arrival the owner's game is shown every kept marker, once per stamp,
 //     through AddToMap.
 //
@@ -64,8 +64,11 @@ const WHITERUN = 0x16e2a;     // a map marker
 const RIVERWOOD = 0x16e2b;    // another, far from Whiterun
 const CHAIR = 0x5000;         // a reference that is no map marker
 const RECORDS = {};
-RECORDS[WHITERUN] = refr(20000, -10000, -2000, true);
-RECORDS[RIVERWOOD] = refr(-60000, -80000, 1000, true);
+const TAMRIEL = '3c:Skyrim.esm';
+const SOLSTHEIM = '800:Dragonborn.esm';
+const INTERIOR = 'abc:Skyrim.esm';
+RECORDS[WHITERUN] = { ...refr(20000, -10000, -2000, true), parentCellOrWorldId: 0x3c };
+RECORDS[RIVERWOOD] = { ...refr(-60000, -80000, 1000, true), parentCellOrWorldId: 0x3c };
 RECORDS[CHAIR] = refr(20010, -10010, -2000, false);
 
 const PERSON = 0xff000a01, NPC = 0xff000a02;
@@ -73,6 +76,7 @@ function descOf(n) { return n >= 0xff000000 ? (n - 0xff000000).toString(16) : n.
 function idOf(d) {
   d = String(d);
   if (d.indexOf(':') === -1) { return 0xff000000 + parseInt(d, 16); }
+  if (d === SOLSTHEIM) { return 0x04000800; }
   return d.split(':')[1] === 'Skyrim.esm' ? parseInt(d.split(':')[0], 16) : 0;
 }
 
@@ -83,6 +87,9 @@ function server(store, where) {
     get: function (id, prop) {
       if (prop === 'profileId') { return id === NPC ? 0 : 7; }
       if (prop === 'pos') { return where.pos; }
+      if (id === PERSON && prop === 'locationalData') {
+        return { cellOrWorldDesc: where.cell, pos: where.pos };
+      }
       if(id===0x5010&&prop==='locationalData')return {cellOrWorldDesc:'3c:Skyrim.esm',pos:[10,20,30]};
       if(id===0x5010&&prop==='isDisabled')return false;
       if(id===0x5011&&prop==='isDisabled')return true;
@@ -114,7 +121,7 @@ function server(store, where) {
 }
 
 const store = {};
-const where = { pos: [20500, -10300, -2000] };   // by Whiterun's marker
+const where = { cell: TAMRIEL, pos: [20500, -10300, -2000] };   // by Whiterun's marker
 let s = server(store, where);
 let map=s.location('abc:Skyrim.esm',[9000,7000,12]);
 yes('destination map moves an interior coordinate to its verified exterior entrance',map.world==='3c:Skyrim.esm'&&map.entrance==='Inn'&&map.pos.join(',')==='10,20,30'&&map.landmarks[0].name==='Riften');
@@ -133,6 +140,21 @@ yes('what the map is shown goes to its owner only',
     s.made.thornswoodMapMarkersShow && s.made.thornswoodMapMarkersShow.isVisibleByOwner && !s.made.thornswoodMapMarkersShow.isVisibleByNeighbors);
 
 // ------------------------------------------------------------ what is kept --
+const other = { cell: SOLSTHEIM, pos: [20000, -10000, -2000] };
+const fresh = server({}, other);
+const marker = descOf(WHITERUN);
+yes('matching coordinates in Solstheim do not keep a Tamriel marker',
+    fresh.M.found(PERSON, marker) === 'wrong world or cell' && !fresh.store[PERSON]);
+other.cell = INTERIOR;
+yes('matching coordinates indoors do not keep an exterior marker',
+    fresh.M.found(PERSON, marker) === 'wrong world or cell' && !fresh.store[PERSON]);
+other.cell = undefined;
+yes('coordinates without a known location do not keep a marker',
+    fresh.M.found(PERSON, marker) === 'nowhere' && !fresh.store[PERSON]);
+other.cell = TAMRIEL;
+other.pos = where.pos;
+yes('the same report keeps the marker when the character is nearby in its own world',
+    fresh.M.found(PERSON, marker) === 'kept' && Object.keys(fresh.M.read(PERSON).found).join() === marker);
 yes('A1 a map marker the character stands by is kept', s.M.found(PERSON, descOf(WHITERUN)) === 'kept');
 yes('A2 and it is on the character', Object.keys(s.M.read(PERSON).found).join() === descOf(WHITERUN));
 yes('A3 the same one again is already known, and kept once', s.M.found(PERSON, descOf(WHITERUN)) === 'known' &&

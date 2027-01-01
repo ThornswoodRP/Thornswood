@@ -89973,9 +89973,9 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
   name the marker reference found (fork, #9059), and sends /mapfound with
   that marker's desc. The server takes it only
   when that desc is a map marker in its own load order (a REFR carrying
-  XMRK) and the character stands within FOUND_REACH of it now, so a line
-  typed by hand or a modified client can add only a marker its character is
-  at, never the whole map.
+  XMRK) and the character stands in the same world or cell within
+  FOUND_REACH of it now. A line typed by hand or a modified client can add
+  only a marker its character is at, never the whole map.
 
   AT ARRIVAL, SHOW_PROPERTY hands the owner's game every found desc under a
   new stamp, and its script puts each one back on the map with AddToMap,
@@ -90072,9 +90072,9 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
   }
 
   /*
-    Where the map marker with this id stands, [x, y, z], or null when the id
-    is not a map marker in this load order: a REFR with an XMRK field. Its
-    DATA field opens with the position, three floats.
+    Where the map marker with this id stands and which world or cell owns it.
+    A marker is a REFR with an XMRK field. Its DATA field opens with the
+    position, three floats. The engine gives its global parent id separately.
   */
   var markerMemo = {};
   function markerAt(id) {
@@ -90087,7 +90087,10 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
       var rec = found && found.record;
       if (rec && String(rec.type) === 'REFR' && fieldOf(rec, 'XMRK')) {
         var data = fieldOf(rec, 'DATA');
-        if (data && data.length >= 12) { at = [float32(data, 0), float32(data, 4), float32(data, 8)]; }
+        if (data && data.length >= 12) {
+          at = { pos: [float32(data, 0), float32(data, 4), float32(data, 8)],
+                 parentId: rec.parentCellOrWorldId };
+        }
       }
     } catch (e) { at = null; }
     markerMemo[id] = at;
@@ -90135,10 +90138,13 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
     if (!at) { return 'not a map marker'; }
     var desc = descOf(markerId);
     if (!desc) { return 'not a map marker'; }
-    var pos = null;
-    try { pos = mp.get(id, 'pos'); } catch (e) { pos = null; }
-    if (!Array.isArray(pos) || pos.length < 3) { return 'nowhere'; }
-    var dx = Number(pos[0]) - at[0], dy = Number(pos[1]) - at[1], dz = Number(pos[2]) - at[2];
+    var location = null;
+    try { location = mp.get(id, 'locationalData'); } catch (e) { location = null; }
+    var pos = location && location.pos;
+    var here = location && location.cellOrWorldDesc && idOfDesc(location.cellOrWorldDesc);
+    if (!here || !Array.isArray(pos) || pos.length < 3) { return 'nowhere'; }
+    if (!at.parentId || here !== at.parentId) { return 'wrong world or cell'; }
+    var dx = Number(pos[0]) - at.pos[0], dy = Number(pos[1]) - at.pos[1], dz = Number(pos[2]) - at.pos[2];
     if (!(dx * dx + dy * dy + dz * dz <= FOUND_REACH * FOUND_REACH)) {
       mlog(hex(id), 'said they found', desc, 'from too far away; not kept');
       return 'too far';
