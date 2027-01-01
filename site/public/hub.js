@@ -873,12 +873,12 @@ function forMins(m) {
   return n < 60 ? n + ' min' : Math.floor(n / 60) + ' h ' + (n % 60) + ' min';
 }
 function sessionAt(s) { return s.start || s.end || 0; }
-/* No end means the game has not closed, or the closing word never reached
-   the site. It is said to be playing only while that is likely: the
-   person's newest session, begun within the last day. */
+/* A missing end stays visible under No end sent. A crash tells us play
+   stopped, even when we have no time to put in the Stopped column. */
 function sessionOpen(s) { return !s.end; }
 function sessionPlaying(s) {
-  return sessionOpen(s) && s.newest !== false && !!s.start && Date.now() - s.start < 86400000;
+  return sessionOpen(s) && s.newest !== false && !!s.start && Date.now() - s.start < 86400000 &&
+    sessionProblem(s) !== 'crash';
 }
 /* How long a session was, in minutes: so far, for one still going, and none
    for one whose end was never sent. */
@@ -1198,18 +1198,33 @@ function sessionWhere(s) {
   if (s.profile) return s.channel === 'dev' ? 'Dev' : 'Main';
   return s.channel === 'dev' ? 'Dev Launcher' : s.channel === 'main' ? 'Main Launcher' : 'Launcher';
 }
-function sessionPills(s) {
-  return (s.troubleAt === 'bad' ? ' <span class="pill bug">' + (s.troubleFile === 'crash.log' ? 'crash' : 'issue') + '</span>' : '') +
-    (s.troubleAt === 'warn' ? ' <span class="pill report">would not play</span>' : '') +
+/* #9556. The launcher reports an abnormal exit independently of the log
+   upload. Only a crash file lets staff mark a snapshot as looked at. */
+function sessionProblem(s) {
+  if (s.why === 'crash' || s.exceptionExit || s.troubleFile === 'crash.log') return 'crash';
+  if (s.troubleAt === 'warn') return 'warn';
+  return s.troubleAt === 'bad' || s.trouble ? 'issue' : '';
+}
+function sessionEvidence(s) {
+  return s.trouble || (sessionProblem(s) === 'crash' ? 'The launcher reported a crash.' : '');
+}
+function problemPill(s) {
+  var problem = sessionProblem(s);
+  if (problem === 'warn') return ' <span class="pill report">would not play</span>';
+  return problem ? ' <span class="pill bug">' + problem + '</span>' : '';
+}
+function sessionPills(s, omitHeld) {
+  return problemPill(s) +
     (s.troubleFile === 'crash.log' && s.looked ? ' <span class="pill help">looked at</span>' : '') +
-    (s.keep ? ' <span class="pill">held</span>' : '');
+    (!omitHeld && s.keep ? ' <span class="pill">held</span>' : '');
 }
 /* The same in words, on a line under the session: what went wrong, and who
    holds its logs past the year. */
 function sessionTold(s) {
-  if (!s.trouble && !s.keep) return '';
+  var why = sessionEvidence(s);
+  if (!why && !s.keep) return '';
   return '<tr class="more told"><td colspan="' + SESSION_HEADS.length + '" data-label="">' +
-    (s.trouble ? sessionPills({ troubleAt: s.troubleAt, troubleFile: s.troubleFile, looked: s.looked }) + ' ' + esc(s.trouble) + ' ' : '') +
+    (why ? sessionPills(s, true) + ' ' + esc(why) + ' ' : '') +
     (s.keep ? sessionPills({ keep: true }) + (s.keptBy ? ' by ' + esc(s.keptBy) : '') : '') + '</td></tr>';
 }
 var SESSION_HEADS = [['Character'], ['Build'], ['Where'], ['Started'], ['Stopped'], ['For', 'n'], ['']];
@@ -1241,10 +1256,11 @@ var SESSION_SHOW = [['all','All'],['now','Playing now'],['any','With issues'],['
 /* Does this session match what is being asked for? */
 function sessionMatches(s, q, show, chan) {
   if (show === 'now'   && !sessionPlaying(s))     return false;
-  if (show === 'bad'   && s.troubleAt !== 'bad')  return false;
-  if (show === 'warn'  && s.troubleAt !== 'warn') return false;
-  if (show === 'any'   && !s.trouble)             return false;
-  if (show === 'clean' && s.trouble)              return false;
+  var problem = sessionProblem(s);
+  if (show === 'bad'   && problem !== 'crash') return false;
+  if (show === 'warn'  && problem !== 'warn')  return false;
+  if (show === 'any'   && !problem)            return false;
+  if (show === 'clean' && problem)             return false;
   if (show === 'open'  && (sessionPlaying(s) || !sessionOpen(s))) return false;
   if (show === 'kept'  && !s.keep)                return false;
   if (show === 'unlooked' && !(s.troubleFile === 'crash.log' && !s.looked)) return false;
@@ -1254,7 +1270,7 @@ function sessionMatches(s, q, show, chan) {
   if (q) {
     var hay = [
       s.session, s.name, s.who, s.chars, s.profile, (s.profiles || []).join(' '), s.version, s.channel,
-      s.trouble, s.troubleLine, s.troubleFile,
+      sessionEvidence(s), problem === 'crash' ? 'crash' : '', s.troubleLine, s.troubleFile,
       s.start ? whenUtc(s.start) + ' ' + sessionTime(s.start) : '',
       s.end ? whenUtc(s.end) + ' ' + sessionTime(s.end) : ''
     ].join(' ').toLowerCase();
@@ -1284,7 +1300,7 @@ function sessionPeople(rows) {
       all: all[s.who].n, rows: [], mins: 0, wrong: 0, last: s });
     p.rows.push(s);
     p.mins += sessionMins(s);
-    if (s.trouble) p.wrong++;
+    if (sessionProblem(s)) p.wrong++;
     if (sessionSeen(s) > sessionSeen(p.last)) p.last = s;
   });
   var last = function (a, b) {
@@ -1299,10 +1315,13 @@ function sessionPeople(rows) {
 /* What went wrong over a person's sessions, counted by the words each one's
    own mark says. */
 function sessionWrongs(rows) {
-  var n = function (is) { return rows.filter(is).length; };
-  var crash = n(function (s) { return s.troubleAt === 'bad' && s.troubleFile === 'crash.log'; });
-  var issue = n(function (s) { return s.troubleAt === 'bad' && s.troubleFile !== 'crash.log'; });
-  var warn = n(function (s) { return s.troubleAt === 'warn'; });
+  var crash = 0, issue = 0, warn = 0;
+  rows.forEach(function (s) {
+    var problem = sessionProblem(s);
+    if (problem === 'crash') crash++;
+    if (problem === 'issue') issue++;
+    if (problem === 'warn') warn++;
+  });
   return [crash && crash + (crash === 1 ? ' crash' : ' crashes'), issue && issue + (issue === 1 ? ' issue' : ' issues'),
     warn && warn + ' would not play'].filter(Boolean).join(', ');
 }
@@ -1441,8 +1460,9 @@ function logTabs() {
    a session: held past the year, and its crash looked at (#2319). */
 function logTop() {
   var row = sessionOf(LOGAT.sid), d = LOGAT.d || {}, out = '';
-  if (row && row.trouble) {
-    out += '<div class="issues"><div>' + sessionPills({ troubleAt: row.troubleAt, troubleFile: row.troubleFile }) + ' <b>' + esc(row.trouble) + '</b>' +
+  var why = row && sessionEvidence(row);
+  if (why) {
+    out += '<div class="issues"><div>' + problemPill(row) + ' <b>' + esc(why) + '</b>' +
       (row.troubleFile ? ' <span class="dim">' + esc(row.troubleFile) + '</span>' : '') + '</div>' +
       (row.troubleLine ? '<code>' + esc(row.troubleLine) + '</code>' : '') + '</div>';
   }

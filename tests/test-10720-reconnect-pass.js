@@ -72,15 +72,22 @@ const T0 = 1790000000000;
 const ACTOR = 0xff000a01;
 const CHOICE = 'Data/Platform/thornswood-choice.txt';
 const PASS = 'Data/Platform/thornswood-pass.txt';
+const PASS_KEY = 'Data/Platform/thornswood-pass-key.txt';
+const sign = (key, text) => b64u(crypto.createHmac('sha256', key).update(text).digest());
+function keyFile(raw) {
+  const id = raw.split('.')[2];
+  return id + ' ' + sign(KEY, 'jpk1.' + id);
+}
 
 function world() {
-  const w = { now: T0, files: {}, conn: null, seq: 0, storage: {}, told: [], logged: [], asks: 0 };
+  const w = { now: T0, files: {}, conn: null, seq: 0, storage: {}, relayed: [], told: [], logged: [], asks: 0 };
   const clock = { now: () => w.now };
 
   // ---- the game server
   const mp = standInEngine({
     getServerSettings: () => ({ privDir: PRIV, thornswoodServer: 'dev', thornswoodRequirePass: true }),
     getUserByActor: (a) => (a === ACTOR && w.conn ? w.conn.user : -1),
+    isConnected: (u) => !!w.conn && w.conn.user === u,
     getUserGuid: (u) => (w.conn && w.conn.user === u ? w.conn.guid : ''),
     get: () => [], kick: () => {}
   });
@@ -88,8 +95,10 @@ function world() {
     setTimeout: () => 1, setInterval: () => 1, clearInterval: () => {}, mp };
   vm.createContext(sbox);
   vm.runInContext(PARTS.server, sbox, { filename: 'gamemode.js (join pass)' });
+  sbox.__thornswoodStaff = { restraintAdmission: (pid) => pid === 700 };
+  w.login = mp.onThornswoodLogin;
   w.jp = sbox.__thornswoodJoinPass;
-  w.sweep = () => w.jp.sweep(w.now, w.conn ? [{ actorId: ACTOR, profileId: 700 }] : [], (p, t) => w.told.push(t));
+  w.sweep = () => w.jp.sweep(w.now, w.conn && !w.atMenu ? [{ actorId: ACTOR, profileId: 700 }] : [], (p, t) => w.told.push(t));
 
   // ---- the front plugin
   const on = { tick: [], update: [] };
@@ -99,10 +108,12 @@ function world() {
     require: () => ({ writeFileSync: (p, v) => { w.files[p] = String(v); } }),
     sp: { storage: w.storage, on: (e, fn) => on[e].push(fn), readFileInBackground: (p, cb) => reads.push([p, cb]) },
     guard: (n, fn) => fn, log: () => {}, say: () => {},
-    tellServer: (line) => { w.jp.take(700, line.split(' ')[1], w.now); }
+    tellServer: (line) => { w.relayed.push(line); w.jp.take(700, line.split(' ')[1], w.now); }
   };
   vm.createContext(fbox);
   vm.runInContext([PARTS.reader, PARTS.profile, PARTS.storage, PARTS.pass].join('\n'), fbox, { filename: 'thornswood-front.js (join pass)' });
+
+  w.select = (id) => { fbox.PROFILE = id; };
 
   // ---- the launcher
   const l = { chose: '', due: Infinity, back: 0 };
@@ -120,13 +131,68 @@ function world() {
       const landed = reads; reads = [];
       for (const [p, cb] of landed) { cb(w.files[p] || ''); }
       on.tick.forEach((fn) => fn());
-      if (w.conn) { on.update.forEach((fn) => fn()); }
+      if (w.conn && !w.atMenu) { on.update.forEach((fn) => fn()); }
       if ((w.now - T0) % 5000 === 0) { w.sweep(); }
     }
   };
   // How long until what they do counts, in ms.
   w.wait = () => { const from = w.now; do { w.step(100); } while (w.jp.held(700, w.now) && w.now - from < 200000); return w.now - from; };
   return w;
+}
+
+// #11259. A cold start has no world updates until the login is proved.
+// Disk callbacks and the client's challenge handler still run on ticks.
+{
+  const w = world();
+  w.atMenu = true;
+  w.pick(); w.step(500); w.open('g-menu');
+  const challenge = { userId: 1, profileId: 700, nonce: 'connection-at-the-menu-aaaa' };
+  yes('the server waits for proof before loading a world', w.login(challenge) === -1);
+  w.step(3500);
+  const raw = w.files[PASS];
+  yes('a pass without a key cannot answer the challenge', !w.storage.thornswoodJoinPass);
+  const other = mint(701, w.now);
+  w.files[PASS_KEY] = keyFile(other);
+  w.step(1000);
+  yes('a key from a different write is never paired with the pass', !w.storage.thornswoodJoinPass);
+  w.files[PASS] = other;
+  w.step(1000);
+  yes('the previous character cannot answer for this one', !w.storage.thornswoodJoinPass);
+  w.files[PASS] = raw;
+  w.files[PASS_KEY] = keyFile(raw);
+  w.step(1000);
+  const pair = w.storage.thornswoodJoinPass;
+  yes('a matching pair reaches the client before the first world update',
+    pair && pair.pass === raw && pair.key === keyFile(raw).split(' ')[1]);
+  const admitted = pair && w.login({ ...challenge, proof: { pass: pair.pass, mac: sign(pair.key, 'jlp1.' + challenge.nonce) } });
+  yes('the server admits the chosen character on that proof', admitted === 700);
+  yes('nothing used the in-world relay at the menu', w.relayed.length === 0);
+  w.atMenu = admitted !== 700;
+  w.step(500);
+  yes('the first world update delivers the pass once', w.relayed.length === 1 && w.relayed[0] === '/joinpass ' + raw);
+  w.lose(); w.step(500); w.atMenu = true; w.open('g-next'); w.step(1000);
+  yes('reconnecting waits for a fresh pair', !w.storage.thornswoodJoinPass);
+  w.step(3000);
+  const next = w.files[PASS];
+  w.files[PASS_KEY] = keyFile(next);
+  w.step(1000);
+  yes('a reconnect also receives its own pass before updates resume',
+    next !== raw && w.storage.thornswoodJoinPass && w.storage.thornswoodJoinPass.pass === next && w.relayed.length === 1);
+}
+
+// The launcher can also finish before the connection, as in the report.
+{
+  const w = world();
+  w.atMenu = true;
+  w.pick(); w.step(3100);
+  const raw = w.files[PASS];
+  w.files[PASS_KEY] = keyFile(raw);
+  w.open('g-pass-first'); w.step(800);
+  yes('a pass already on disk is available on menu ticks without a second request',
+    w.asks === 1 && w.storage.thornswoodJoinPass && w.storage.thornswoodJoinPass.pass === raw);
+  w.select(701);
+  w.atMenu = false; w.step(1000);
+  yes('the relay checks the character again after the menu', w.relayed.length === 0);
 }
 
 // ---- entering the world, as it was

@@ -46,6 +46,11 @@ words takes it away.
 Delete takes the journal and all its pages, after a question that
 names it.
 
+If a new journal, a new name, a share or a Delete could not be saved,
+the chat says so and the page shows the journals as they are kept. A
+friend is told of a share only once it is saved
+([#11155](https://github.com/ThornswoodRP/Thornswood/issues/11155)).
+
 ## Who else can read it
 
 Nobody, until you share. You share with a friend, or with an office

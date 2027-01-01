@@ -8,8 +8,9 @@ import os
 import re
 
 from bot_base import DATA_DIR
-from bot_core import log
+from bot_core import _state_read, _state_write, log
 from bot_joins import _joins_read, _joins_write, queue_legacy_welcomes
+from bot_rules_gate import CARRIED
 from bot_tickets import _open_tickets, _open_tickets_write
 
 
@@ -24,7 +25,11 @@ from bot_tickets import _open_tickets, _open_tickets_write
 #
 # and this takes it out before the bot connects, so no click can write one of
 # these files back while it goes: their join number (the last number given out
-# stays in joins.json, so nobody is handed theirs again) and their open ticket.
+# stays in joins.json, so nobody is handed theirs again), their open ticket,
+# and their place in rules-carried.json, the reactions carried over when the
+# rules message was sent again (#10998): left there, the bot kept their id and
+# gave them Member again if they came back, with a fresh record that they had
+# accepted the rules, though their answer was deleted.
 # A file that is there and will not parse, or a write that does not take,
 # leaves the request for the next start, and is said; running it again finds
 # what is already gone gone. The log says counts and never an id.
@@ -32,8 +37,8 @@ DELETION_REQUESTS = os.path.join(DATA_DIR, 'deletion-requests.json')
 
 
 def apply_deletion_requests():
-    """Takes every request in deletion-requests.json out of joins.json and
-       open-tickets.json, then deletes it. Returns the line it logged, or
+    """Takes every request in deletion-requests.json out of joins.json,
+       open-tickets.json and rules-carried.json, then deletes it. Returns the line it logged, or
        None when there was no request."""
     def said(m):
         line = 'deletion requests: ' + m
@@ -53,6 +58,9 @@ def apply_deletion_requests():
     try:
         joins = _joins_read()
         tickets = _open_tickets()
+        carried = _state_read(CARRIED)
+        if carried is None:
+            raise ValueError('rules-carried.json will not read')
     except (OSError, ValueError) as e:
         return said('the records could not be read (%s), so nothing was removed and the request waits for the next start' % type(e).__name__)
     numbers = marks = 0
@@ -73,15 +81,25 @@ def apply_deletion_requests():
     gone = [k for k in tickets if k.split(':')[-1] in ids]
     for k in gone:
         del tickets[k]
+    reactions = 0
+    for guild, kept in list(carried.items()):
+        if not isinstance(kept, list):
+            continue
+        left = [i for i in kept if str(i) not in ids]
+        reactions += len(kept) - len(left)
+        carried[guild] = left
     try:
         if numbers or marks:
             _joins_write(joins)
         if gone:
             _open_tickets_write(tickets)
+        if reactions:
+            _state_write(CARRIED, carried)
         queue_legacy_welcomes(ids)
     except (OSError, ValueError) as e:
         return said('a record could not be written (%s), so the request waits for the next start' % type(e).__name__)
-    what = '%d person(s): join numbers %d, open tickets %d' % (len(ids), numbers, len(gone))
+    what = '%d person(s): join numbers %d, open tickets %d, carried reactions %d' % (
+        len(ids), numbers, len(gone), reactions)
     try:
         os.remove(DELETION_REQUESTS)
     except OSError as e:

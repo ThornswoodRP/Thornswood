@@ -84,16 +84,50 @@ try {
         devCollection = [pscustomobject]@{ revision = 6 }
         parts = [pscustomobject]@{ modlist = @([pscustomobject]@{ name = 'collection-modlist.wabbajack'; sha256 = $sha }) }
     }
-    # gh, made up: the runner's four reads and nothing else.
+    # A stand-in for a release with its own Dev package.
+    $manifest.parts | Add-Member NoteProperty velopack @([pscustomobject]@{name='Thornswood-1.3.268-dev-full.nupkg'; sha256=('c' * 64)})
+    function BuildRelease($m) {
+        $assets = @(foreach ($file in 'manifest.json','manifest.cat') { [pscustomobject]@{ name=$file; state='uploaded'; id=7 } })
+        foreach ($pkg in $m.parts.velopack) {
+            $assets += [pscustomobject]@{ name=$pkg.name; state='uploaded'; digest=('sha256:' + $pkg.sha256) }
+        }
+        [pscustomobject]@{ tag_name=$m.tag; name="Release $($m.tag)"; target_commitish=$m.commit; draft=$false; immutable=$true; assets=$assets }
+    }
+    $script:releases = @(BuildRelease $manifest)
+    $script:manifests = @{ $manifest.tag = $manifest }
+    $script:refuseSignature = ''; $script:badCatalog = ''; $script:asked = @()
+    $script:games = @{}
+    function Get-PublishSignRefusal($Path, $ExpectedSigner) {
+        if (-not $ExpectedSigner -or [IO.File]::ReadAllText($Path) -ceq $script:refuseSignature) { 'bad signer' }
+    }
+    function Test-FileCatalog($Path, $CatalogFilePath) {
+        $tag = [IO.File]::ReadAllText($CatalogFilePath)
+        $m = [IO.File]::ReadAllText((Join-Path $Path 'manifest.json')) | ConvertFrom-Json
+        if ($tag -ceq $script:badCatalog -or $tag -cne $m.tag) { 'ValidationFailed' } else { 'Valid' }
+    }
+    # GitHub only answers these reads. No network, signer or game required.
     $script:state = 'success'
     function gh {
         $global:LASTEXITCODE = 0
         $path = [string]$args[1]
+        if ($args[0] -eq 'release' -and $path -eq 'download') {
+            $t = $args[2]
+            $dir = $args[[array]::IndexOf($args, '-D') + 1]
+            if ($args -ccontains 'game-files.json') {
+                Put $dir 'game-files.json' $script:games[$t]
+                return
+            }
+            $script:asked += $t
+            if (-not $script:manifests.ContainsKey($t) -or $args -cnotcontains 'manifest.cat' -or $args -cnotcontains 'manifest.json') { throw "unexpected download of $t" }
+            Put $dir 'manifest.cat' $t
+            Put $dir 'manifest.json' ($script:manifests[$t] | ConvertTo-Json -Depth 7)
+            return
+        }
         if ($path -like '*/statuses?per_page=1') { return ('[{"state":"' + $script:state + '"}]') }
         if ($path -like '*/deployments/42') { return ($dep | ConvertTo-Json -Depth 5) }
         if ($path -like '*/deployments?environment=Dev&per_page=1') { return ('[' + ($dep | ConvertTo-Json -Depth 5) + ']') }
-        if ($path -like '*/releases/tags/build-1.3.268') { return '{"draft":false,"tag_name":"build-1.3.268","assets":[{"id":7,"name":"manifest.json","state":"uploaded"}]}' }
-        if ($path -like '*/releases/assets/7') { return ($manifest | ConvertTo-Json -Depth 5) }
+        if ($path -match '/releases/tags/(.+)$') { $t = $Matches[1]; return ($script:releases | Where-Object tag_name -ceq $t | ConvertTo-Json -Depth 7) }
+        if ($path -eq "repos/$repo/releases?per_page=100&page=1") { return (ConvertTo-Json -InputObject $script:releases -Depth 7) }
         throw "a read nobody expected: $path"
     }
     $pin = Get-RealClientPin $repo (Get-RealClientDeployment $repo '42')
@@ -154,6 +188,111 @@ try {
     $said = ''
     try { $said = Get-RealClientLauncher $dev $main $machine $pin } catch { $said = $_.Exception.Message }
     Yes 'M6 put right, it passes again' ($said -ceq (Join-Path $dev 'Launcher/current/Thornswood.exe')) $said
+
+    # #11187. .361 changed the server. The package is on .360, and only
+    # game-files.json got a new stamp. Keep the two builds distinct.
+    $dep.payload.release = 'build-1.3.361'
+    $dep.sha = 'f4a43e12878b2e0badf4767c6958cff1af1de576'
+    $target = [pscustomobject]@{
+        schema=1; repo=$repo; tag=$dep.payload.release; commit=$dep.sha; version='1.3.361'
+        launcherVersion='2026.1229.1847'; collectionRevision=18
+        parts=[pscustomobject]@{
+            launcher=@(
+                [pscustomobject]@{name='Thornswood.exe'; sha256=('1' * 64)}
+                [pscustomobject]@{name='libSkiaSharp.dll'; sha256=('2' * 64)}
+            )
+            game=@(
+                [pscustomobject]@{name='game.zip'; sha256=('3' * 64)}
+                [pscustomobject]@{name='game-files.json'; sha256=('4' * 64)}
+            )
+            modlist=@([pscustomobject]@{name='collection-modlist.wabbajack'; sha256=$sha})
+        }
+    }
+    $source = $target | ConvertTo-Json -Depth 7 | ConvertFrom-Json
+    $source.tag='build-1.3.360'; $source.version='1.3.360'; $source.commit='385005780d4680c9124bbdb9384ce7cb9a11d1fb'
+    function GameList($build, [string]$locked = 'a') {
+        $list = [ordered]@{schema=1;channel='dev';commit=$build.commit;files=@([ordered]@{path='A';sha256=('3' * 64)})
+            gone=@();locked=@([ordered]@{path='B';sha256=($locked * 64)})} | ConvertTo-Json -Depth 5 -Compress
+        $script:games[$build.tag] = $list
+        Put $scratch 'game-files.json' $list
+        $build.parts.game[1].sha256 = (Get-FileHash -LiteralPath (Join-Path $scratch 'game-files.json')).Hash.ToLowerInvariant()
+    }
+    GameList $target
+    GameList $source
+    [array]::Reverse($source.parts.launcher)
+    $full = 'Thornswood-1.3.360-dev-full.nupkg'
+    $source.parts | Add-Member NoteProperty velopack @([pscustomobject]@{name=$full; sha256=('6' * 64)})
+    $published = BuildRelease $source
+    $current = BuildRelease $target
+    $future = $published.PSObject.Copy(); $future.tag_name='build-1.3.362'
+    $draft = $published.PSObject.Copy(); $draft.tag_name='build-1.3.359'; $draft.draft=$true
+    $script:releases = @($future,$draft,$published,$current)
+    $script:manifests = @{ $target.tag=$target; $source.tag=$source }
+    $script:asked = @()
+    function ReadPin { Get-RealClientPin $repo $dep }
+    $carried = ReadPin
+    Yes 'C1 .361 pins .360 only for its full Dev package, keeping the live version, revision and modlist' (
+        $carried.Tag -ceq $target.tag -and $carried.Version -ceq $target.version -and $carried.PackageTag -ceq $source.tag -and
+        $carried.PackageVersion -ceq $source.version -and $carried.Package -ceq $full -and $carried.PackageHash -ceq ('6' * 64) -and
+        $carried.Revision -eq 18 -and $carried.ModlistHash -ceq $sha) ($carried | ConvertTo-Json -Compress)
+    Yes 'C2 only the published target and preceding package were downloaded' (($script:asked -join ',') -ceq 'build-1.3.361,build-1.3.360')
+    Put $dev 'Launcher/current/sq.version' ($sq.Replace('268','360'))
+    $said = ''
+    try { $said = Get-RealClientLauncher $dev $main $machine $carried } catch { $said = $_.Exception.Message }
+    Yes 'C3 .360 is the required launcher for .361' ($said -ceq (Join-Path $dev 'Launcher/current/Thornswood.exe')) $said
+    Put $dev 'Launcher/current/sq.version' ($sq.Replace('268','361'))
+    Refuses 'C4 a launcher stamped with the server number instead is refused' { Get-RealClientLauncher $dev $main $machine $carried } 'not the Dev launcher'
+    $script:refuseSignature = $target.tag
+    Refuses 'C5 the target must be signed' { ReadPin } 'bad signer'
+    $script:refuseSignature = $source.tag
+    Refuses 'C6 the package source must be signed' { ReadPin } 'bad signer'
+    $script:refuseSignature = ''; $script:badCatalog = $source.tag
+    Refuses 'C7 a catalog for other manifest bytes is refused' { ReadPin } 'catalog'
+    $script:badCatalog = ''
+    $source.parts.launcher[0].sha256 = '7' * 64
+    Refuses 'C8 even a changed library with the same launcher number is refused' { ReadPin } 'launcher'
+    $source.parts.launcher[0].sha256 = '2' * 64
+    $source.parts.game[0].sha256 = '8' * 64
+    Refuses 'C9 different game files are refused' { ReadPin } 'game.zip'
+    $source.parts.game[0].sha256 = '3' * 64
+    $source.parts.modlist[0].sha256 = '9' * 64
+    Refuses 'C10 a package for another collection list is refused' { ReadPin } 'modlist'
+    $source.parts.modlist[0].sha256 = $sha
+    $source.collectionRevision = 17
+    Refuses 'C11 a different collection revision is refused' { ReadPin } 'revision'
+    $source.collectionRevision = 18
+    $source.commit = 'f' * 40
+    Refuses 'C12 the signed package source must name the published commit' { ReadPin } 'commit'
+    $source.commit = $published.target_commitish
+    $published.assets[-1].digest = 'sha256:' + ('7' * 64)
+    Refuses 'C13 a substituted package is refused' { ReadPin } 'package'
+    $published.assets[-1].digest = 'sha256:' + ('6' * 64)
+    $published.name = 'Hotfix build-1.3.360 on build-1.3.358'
+    Refuses 'C14 a hotfix cannot provide a regular build with its package' { ReadPin } 'no full Dev'
+    $published.name = "Release $($source.tag)"
+    $source.parts.velopack += $source.parts.velopack[0]
+    Refuses 'C15 duplicate full packages cannot be disambiguated' { ReadPin } 'package'
+    $source.parts.velopack = @($source.parts.velopack[0])
+    $script:games[$source.tag] += ' '
+    Refuses 'C17 an inventory with a bad hash is refused' { ReadPin } 'game-files.json'
+    GameList $source 'b'
+    Refuses 'C18 identical game archives cannot hide a different locked outfit' { ReadPin } 'game-files.json'
+    GameList $source
+    $source.parts.launcher += $source.parts.launcher[0]
+    Refuses 'C19 a repeated library makes the list ambiguous' { ReadPin } 'launcher'
+    $source.parts.launcher = @($source.parts.launcher[0],$source.parts.launcher[1])
+    $source.launcherVersion = '2026.1229.1848'
+    Refuses 'C20 different launcher source versions are refused' { ReadPin } 'launcher'
+    $source.launcherVersion = $target.launcherVersion
+    $published.immutable = $false
+    Refuses 'C21 a mutable release is refused' { ReadPin } 'published'
+    $published.immutable = $true
+    $source.parts.velopack[0].name = $full.Replace('-dev-', '-main-')
+    Refuses 'C22 a Main package cannot stand in for a Dev package' { ReadPin } 'package'
+    $source.parts.velopack[0].name = $full
+    Yes 'C23 after restoring the original records the runner accepts .360 again' ((ReadPin).PackageTag -ceq $source.tag)
+    $target.parts | Add-Member NoteProperty velopack @([pscustomobject]@{name='Thornswood-1.3.361-dev-delta.nupkg'; sha256=('c' * 64)})
+    Refuses 'C16 a broken package on the target does not fall back' { ReadPin } 'package'
 
     Yes 'S1 Main''s folder, its Vortex record and the shared launcher home are byte for byte as they were' ((Get-Picture) -ceq $before)
 } finally { Remove-Item -LiteralPath $scratch -Recurse -Force }

@@ -47,6 +47,7 @@ const SECRET = crypto.randomBytes(32).toString('hex');
 const ADMIN_D = '222222222', MINE_D = '333333333', OTHER_D = '444444444';
 const id = (c) => c.repeat(32);
 const CRASH_A = id('a'), CRASH_B = id('b'), QUIET = id('c'), OTHERS = id('d');
+const REPORTED = id('e'), EXCEPTION = id('f'), SCRIPT = id('7');
 
 function sign(v) { return crypto.createHmac('sha256', SECRET).update(String(v)).digest('hex').slice(0, 32); }
 function ticketFor(d) {
@@ -81,6 +82,11 @@ function scratch() {
     Object.assign({ session: CRASH_B, who: MINE_D, profile: 2002, start: now - 5000000, end: now - 4000000, channel: 'dev',
                     looked: true, lookedBy: 'Staff', lookedAt: now - 3000000 }, crash),
     { session: QUIET, who: MINE_D, profile: 2002, start: now - 3000000, end: now - 2000000, channel: 'dev', troubleRules: 3 },
+    { session: REPORTED, who: MINE_D, start: 0, end: now - 2000, why: 'crash' },
+    { session: EXCEPTION, who: MINE_D, end: now - 3000, why: 'quit', troubleAt: 'bad', troubleFile: 'launcher.log',
+      troubleLine: 'Skyrim ended with Windows exception 0xC0000005.' },
+    { session: SCRIPT, who: MINE_D, end: now - 4000, why: 'quit', troubleAt: 'bad', troubleFile: 'launcher.log',
+      troubleLine: 'TypeError: script error' },
     Object.assign({ session: OTHERS, who: OTHER_D, profile: 3003, start: now - 3000000, end: now - 2000000, channel: 'dev',
                     looked: true, lookedBy: 'Staff', lookedAt: now - 1000000 }, crash)
   ], null, 2));
@@ -148,6 +154,22 @@ function request(port, method, where, headers, body) {
     yes('a session that did not crash cannot be marked', r.status === 400 && r.j && r.j.error === 'not a crash' && !rowOf(QUIET).looked);
     r = await mark(CRASH_A, OTHER_D, false);
     yes('a session is found by its id and the account it belongs to', r.status === 404 && rowOf(CRASH_A).looked === true);
+
+    // #9556. A missing file does not erase an exception or authorize disposal
+    // of a snapshot. Older launchers sent quit even after an exception.
+    const staff = await request(port, 'GET', '/api/all', A);
+    const history = staff.j && staff.j.sessions || [];
+    const shown = sid => history.find(s => s.session === sid);
+    yes('the site preserves an exit with neither start nor crash file',
+        shown(REPORTED)?.why === 'crash' && !shown(REPORTED).troubleFile);
+    yes('the site passes on verified launcher exceptions and leaves the recorded exit alone',
+        shown(EXCEPTION)?.exceptionExit === true && rowOf(EXCEPTION).why === 'quit' && !rowOf(EXCEPTION).exceptionExit);
+    yes('other red log lines do not become crash reports', shown(SCRIPT) && !shown(SCRIPT).exceptionExit);
+    for (const sid of [REPORTED, EXCEPTION]) {
+      r = await mark(sid, MINE_D, true);
+      yes('staff cannot mark a missing crash file as looked at (' + sid[0] + ')',
+          r.status === 400 && !rowOf(sid).looked);
+    }
 
     console.log('\nthe sessions page:');
     const crash = { session: CRASH_A, who: MINE_D, name: 'Mine', profile: 2002, channel: 'dev', start: 1000, end: 2000,

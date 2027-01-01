@@ -50,26 +50,27 @@ and tells #staff-updates when a date is two weeks off or less, or when a
 token has no end date written. A pull request that starts using a token adds
 it there; one that stops takes it out.
 
-**Who gets into the game.** No password decides it. `Deploy-Gamemode.ps1`
-writes `offlineMode` true into `server-settings.json` on every deploy, and in
-offline mode SkyMP lets a client connect as whatever profile id it names (the
-fork's `docs\docs_server_configuration_reference.md`, under offlineMode). The
-launcher's Discord check at Play stops people using our launcher, not a stock
-SkyMP client. What the server has of its own is the door and the join pass in
-`gamemode.js`. The door compares each connection's profile id with
-`private\allowed.json`, which it refreshes from the site every five minutes,
-and turns somebody away only when that file says `"enforce": true`. Until
-`Set-Door.ps1 -Enforce` sets that, it writes WOULD TURN AWAY in
-`private\door.log` and lets them stay. Even enforcing, it checks a number the
-client chose, so it keeps out somebody who does not know a listed profile id
-and not somebody who does. Beside the door, the server checks a join pass for
-every game in the world: the launcher gets one from the site (`/api/play/pass`),
-signed with the shared `passKey`, and sends it over the command relay. The server
-checks the signature, expiry, server, profile id and Discord account, ends a
-game that has no valid pass after three minutes, and ends a second game from an
-account already in the world. What the join pass does not check: it travels over
-the command relay rather than the game connection itself, so it does not stop a
-client from entering the world for up to three minutes before being ended.
+**Who gets into the game.** `Deploy-Gamemode.ps1` writes `offlineMode`
+true to `server-settings.json`. On Main and Dev the engine asks the
+gamemode for permission before handing over a character (#4122). The
+launcher gets a signed join pass and a key for that pass from the site
+over HTTPS at `/api/play/pass`. Each connection gets its own challenge.
+The server checks the answer, the pass signature, the server and the
+expiry. It checks staff restraints against the profile on the signed pass.
+Only that profile can enter. A pass issued just to keep an existing game
+running through an update cannot start another game.
+
+A bad answer returns you to character selection. If no answer arrives
+within three minutes, the server refuses that connection too. You stay
+out of the world while waiting. The command relay still checks the
+session and the one-game limit for each Discord account. A rehearsal
+with `thornswoodRequirePass` explicitly set to
+`false` skips the challenge requirement. Leave it on for both servers.
+
+The door separately checks `private\allowed.json`, refreshed from the
+site every five minutes. Until `Set-Door.ps1 -Enforce` writes
+`"enforce": true`, it records WOULD TURN AWAY in `private\door.log`.
+That setting does not turn off the login check.
 
 **Old launchers.** A launcher older than 1.0.197 read the join password out of
 `version.json` rather than asking the site. `Publish-Update.ps1` takes it out

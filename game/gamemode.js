@@ -33,7 +33,7 @@ const STAFF_DATA = {
 "dungeon-camps.json":{
   "issue": 9587,
   "decided": "Patrick, 27 Dec 2026, on the designer's 16 outdoor camps: \"when you walk a certain distance to it than it bring up the same door menu popup, you can than choose the tier, this only comes up like the dungeons if the camp is active otherwise the camp is empty\"; active, inactive and cooldown are the dungeons', there are no copies, and a second party that comes while people are fighting fights at the same tier and shares the same loot. The easiest tier's enemies stand at an active camp, and a higher tier brings more and makes all of them tougher.",
-  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
+  "about": "The outdoor camps that offer a pick of tiers (game/gamemode/dungeon-camps.ts; docs/systems/dungeon-loot.md, Outdoor camps). ask, leave and inside are distances in game units (70 to a metre): within ask of the nearest enemy's spot along either axis the panel opens, past leave a person has left and is asked again when they come back, and within inside of a spot they are in the camp. A person sees an NPC two of the engine's 4,096 unit squares off at most, so ask is past that and nobody sees a tier's enemies appear. leash is how far an enemy goes from its spot. kinds: what a kind is called, boss, what one is called that guards an end chest (the guild's work there says it), and the NPCs it is, taken in turn. A camp: at is its middle, chests its containers that pay (end, the end chest, or chest), out what Skyrim stood there, which its own enemies replace (scripts/dev/Build-NpcPopulation.py), made, where Skyrim has no chest there, the one Thornswood-Content.esp places (its cell, spot and turn in degrees), wants how many of each kind each tier has and its boss, and reach, seeds and bossAt where the spots were looked for. spots is written by scripts/dev/Place-CampEnemies.py, which gives everybody a spot on Skyrim's own navmesh: change wants and run it, never spots by hand. front is where staff are put when they teleport to the camp: just past ask, so the panel opens as they walk up; the same script writes it. A spot's key is what the server's register and saves know its enemy by.",
   "ask": 8400,
   "leave": 14000,
   "inside": 2400,
@@ -60,6 +60,7 @@ const STAFF_DATA = {
     },
     "bandit-chief": {
       "word": "bandits",
+      "boss": "a bandit chief",
       "base": [
         "3dee2:Skyrim.esm"
       ]
@@ -86,12 +87,14 @@ const STAFF_DATA = {
     },
     "draugr-overlord": {
       "word": "draugr",
+      "boss": "a draugr overlord",
       "base": [
         "ddd57:Skyrim.esm"
       ]
     },
     "ghost": {
       "word": "ghosts",
+      "boss": "a ghost",
       "base": [
         "9cb62:Skyrim.esm",
         "9cb62:Skyrim.esm",
@@ -100,6 +103,7 @@ const STAFF_DATA = {
     },
     "necromancer": {
       "word": "necromancers",
+      "boss": "a necromancer",
       "base": [
         "551b0:Skyrim.esm",
         "551b8:Skyrim.esm",
@@ -134,12 +138,14 @@ const STAFF_DATA = {
     },
     "bear": {
       "word": "bears",
+      "boss": "a bear",
       "base": [
         "23a8a:Skyrim.esm"
       ]
     },
     "snow-bear": {
       "word": "snow bears",
+      "boss": "a snow bear",
       "base": [
         "23a8c:Skyrim.esm"
       ]
@@ -152,6 +158,7 @@ const STAFF_DATA = {
     },
     "frost-troll": {
       "word": "frost trolls",
+      "boss": "a frost troll",
       "base": [
         "23abb:Skyrim.esm"
       ]
@@ -170,12 +177,14 @@ const STAFF_DATA = {
     },
     "wispmother": {
       "word": "a wispmother",
+      "boss": "a wispmother",
       "base": [
         "23abd:Skyrim.esm"
       ]
     },
     "giant": {
       "word": "giants",
+      "boss": "a giant",
       "base": [
         "30437:Skyrim.esm",
         "30438:Skyrim.esm"
@@ -215,6 +224,7 @@ const STAFF_DATA = {
     },
     "spriggan-matron": {
       "word": "spriggans",
+      "boss": "a spriggan matron",
       "base": [
         "f3905:Skyrim.esm"
       ]
@@ -458,7 +468,7 @@ const STAFF_DATA = {
     {
       "id": "yorgrim-overlook",
       "name": "Yorgrim Overlook",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "barrow",
       "at": [94400, 53300, -3546],
       "reach": 2200,
@@ -486,7 +496,7 @@ const STAFF_DATA = {
     {
       "id": "stonehill-bluff",
       "name": "Stonehill Bluff",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [17300, 43900, -1700],
       "reach": 3300,
@@ -506,7 +516,7 @@ const STAFF_DATA = {
     {
       "id": "red-road-pass",
       "name": "Red Road Pass",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "bandit",
       "at": [21305, 80094, -10229],
       "reach": 2200,
@@ -534,7 +544,7 @@ const STAFF_DATA = {
     {
       "id": "windward-ruins",
       "name": "Windward Ruins",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "bandit",
       "at": [19350, 93300, -11843],
       "reach": 2200,
@@ -562,7 +572,7 @@ const STAFF_DATA = {
     {
       "id": "helas-folly",
       "name": "Hela's Folly",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [51458, 122100, -13911],
       "reach": 4400,
@@ -603,7 +613,7 @@ const STAFF_DATA = {
     {
       "id": "tumble-arch-pass",
       "name": "Tumble Arch Pass",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [67430, 30700, -7100],
       "reach": 2800,
@@ -635,7 +645,7 @@ const STAFF_DATA = {
     {
       "id": "blizzard-rest",
       "name": "Blizzard Rest",
-      "hold": "The Pale",
+      "hold": "the Pale",
       "theme": "den",
       "at": [38921, 38885, -8581],
       "reach": 2800,
@@ -6900,7 +6910,7 @@ const STAFF_DATA = {
   ]
 },
 "dungeon-work.json":{
-  "about": "The guild's work in the tier 3 and 4 dungeons (#10510). One row is one work, done once for each account. id never changes once it is on a server: it is what a character's record keeps. place and tier are a row of dungeon-tiers.json. role is the guild trader who gives it, in the place's own hold unless hold names another. story is what they say of it, one to three sentences; game/gamemode/custom-quests.ts adds what to do, what guards the end chest, and where to return, and pays the tier's pay unless gold says another. With nothing more the work is to beat what guards the end chest and open it. kills asks for that many of anything there instead, and for the end chest as well with chest. fetch names the guild token that lies in the end chest: satchel, ledger, signet, locket, case, dispatch or seal. room names the one room of the place whose end chest counts, for a place with another end chest that nothing guards. after names the work that has to be finished first, whose tier door stays shut until it is. Every tier 3 and 4 needs a row (game/tests/test-1621-quest-state.js), here or in custom-quests.ts.",
+  "about": "The guild's work in the tier 3 and 4 dungeons (#10510). One row is one work, done once for each account. id never changes once it is on a server: it is what a character's record keeps. place and tier are a row of dungeon-tiers.json, or of dungeon-camps.json for an outdoor camp. role is the guild trader who gives it, in the place's own hold unless hold names another. story is what they say of it, one to three sentences; game/gamemode/custom-quests.ts adds what to do, what guards the end chest, and where to return, and pays the tier's pay unless gold says another. With nothing more the work is to beat what guards the end chest and open it. kills asks for that many of anything there instead, and for the end chest as well with chest. fetch names the guild token that lies in the end chest: satchel, ledger, signet, locket, case, dispatch or seal. room names the one room of the place whose end chest counts, for a place with another end chest that nothing guards. after names the work that has to be finished first, whose tier door stays shut until it is; a camp has no door, so its work takes none. Every tier 3 and 4 needs a row (game/tests/test-1621-quest-state.js), here or in custom-quests.ts.",
   "pay": { "3": 60, "4": 150 },
   "work": [
     {"id": "d-serpent-3", "place": "Serpent's Bluff Redoubt", "tier": 3, "role": "Alchemist", "name": "Feathers from the redoubt", "story": "A hagraven has settled in the redoubt with warlocks who keep her fed, and the herb pickers will not work the tundra below it while she lives."},
@@ -6984,7 +6994,21 @@ const STAFF_DATA = {
     {"id": "d-knifepoint-4", "place": "Knifepoint Ridge", "tier": 4, "role": "Smith", "name": "The priest of the Ridge", "story": "Those left at Knifepoint Ridge are the ones who killed the rest. A priest of Boethiah has chosen them, and the way they went in is known now.", "after": "d-knifepoint-3"},
     {"id": "d-moss-mother-3", "place": "Moss Mother Cavern", "tier": 3, "role": "Woodworker", "name": "Bears in the wood", "story": "The bears of Moss Mother Cavern have learned what time the woodcutters eat.", "kills": 3},
     {"id": "d-moss-mother-4", "place": "Moss Mother Cavern", "tier": 4, "role": "Woodworker", "name": "The camp in the cavern", "story": "The woodcutters kept their pay in a chest in Moss Mother Cavern until the biggest bears in the hold moved in on top of it."},
-    {"id": "d-ancestor-4", "place": "Ancestor Glade", "tier": 4, "role": "Enchanter", "name": "The earth mother", "story": "The spriggans of Ancestor Glade have an earth mother with them. Nobody who has gone in for the moths has come out."}
+    {"id": "d-ancestor-4", "place": "Ancestor Glade", "tier": 4, "role": "Enchanter", "name": "The earth mother", "story": "The spriggans of Ancestor Glade have an earth mother with them. Nobody who has gone in for the moths has come out."},
+    {"id": "d-hamvir-3", "place": "Hamvir's Rest", "tier": 3, "role": "Woodworker", "name": "Webs over the graves", "story": "Spiders have spun over the old graves at Hamvir's Rest, and the dead get up whenever a strand is cut. The timber carts go the long way round it now.", "kills": 8},
+    {"id": "d-hamvir-4", "place": "Hamvir's Rest", "tier": 4, "role": "Smith", "name": "Who wakes the graves", "story": "Necromancers have come to Hamvir's Rest for the dead who are buried there. They robbed a guild runner on the way and took the signet the runner carried.", "fetch": "signet"},
+    {"id": "d-robbers-gorge-3", "place": "Robber's Gorge", "tier": 3, "role": "Tailor", "name": "The toll at the gorge", "story": "The bandits of Robber's Gorge stop every cart on the road below them. The last one carried the guild's cloth and the ledger it was written down in.", "fetch": "ledger"},
+    {"id": "d-eldersblood-3", "place": "Eldersblood Peak", "tier": 3, "role": "Cook", "name": "The top of the peak", "story": "Frost trolls have settled on Eldersblood Peak with ice wolves and spiders below them. The hunters who sell the guild its goat meat have stopped going up."},
+    {"id": "d-skyborn-3", "place": "Skyborn Altar", "tier": 3, "role": "Alchemist", "name": "Lights at the altar", "story": "Lights dance at Skyborn Altar after dark. The herb pickers who follow them up the mountain do not come down again."},
+    {"id": "d-skyborn-4", "place": "Skyborn Altar", "tier": 4, "role": "Enchanter", "name": "The mage on the mountain", "story": "There are more wisps at Skyborn Altar than anybody has counted before. A mage of the guild went up to learn what draws them, and all we ask for now is the locket the mage wore.", "fetch": "locket"},
+    {"id": "d-talking-stone-3", "place": "Talking Stone Camp", "tier": 3, "role": "Woodworker", "name": "Giants at the stones", "story": "Giants have brought their herd to Talking Stone Camp. The mammoths strip the bark from every tree they pass, and the woodcutters will not go near them."},
+    {"id": "d-stonehill-3", "place": "Stonehill Bluff", "tier": 3, "role": "Cook", "name": "The drover's satchel", "story": "The giants on Stonehill Bluff took four cows from a guild drover. The drover went up to ask for them back, and left without the cows or the satchel.", "fetch": "satchel"},
+    {"id": "d-hela-3", "place": "Hela's Folly", "tier": 3, "role": "Tailor", "name": "Cloth from the wreck", "story": "Hela's Folly was wrecked with the guild's cloth aboard. Bandits are picking over what is left of it, and horkers have settled all round them."},
+    {"id": "d-hela-4", "place": "Hela's Folly", "tier": 4, "role": "Smith", "name": "The captain's case", "story": "The captain of Hela's Folly carried a sealed case for the guild. The bandits at the wreck have a stronger chief now, and there are too many slaughterfish in the water for our divers.", "fetch": "case"},
+    {"id": "d-tumble-arch-3", "place": "Tumble Arch Pass", "tier": 3, "role": "Woodworker", "name": "The pass is shut", "story": "Snow bears and sabre cats have the run of Tumble Arch Pass, and ice wolves follow whoever gets by them. No timber has come through since.", "kills": 8},
+    {"id": "d-blizzard-3", "place": "Blizzard Rest", "tier": 3, "role": "Alchemist", "name": "Bad neighbors", "story": "The giants at Blizzard Rest used to let the guild's gatherers pass. The last two came back running, and the one before them did not come back."},
+    {"id": "d-falkreath-tower-3", "place": "Falkreath Watchtower", "tier": 3, "role": "Enchanter", "name": "The watch goes on", "story": "The dead of Falkreath Watchtower are standing watch again, bones and ghosts together. A necromancer has set them to it."},
+    {"id": "d-evergreen-3", "place": "Evergreen Grove", "tier": 3, "role": "Cook", "name": "A matron in the grove", "story": "Nobody gathers in Evergreen Grove any more. The spriggans there have a matron with them now, and they come at anybody who breaks a twig."}
   ]
 },
 "event-stories.json":{
@@ -24720,6 +24744,7 @@ const TOOLS = {
     accept: ['15498:Thornswood-Content.esp', '15499:Thornswood-Content.esp',
              '1549a:Thornswood-Content.esp'],
     name: 'crude fishing pole',
+    workName: 'fishing pole',
     where: 'A woodwright makes them from firewood, leather strips and tundra cotton.',
     broken: 'A woodwright can make you another. The master pole does not take dragon bone.',
     use: 'Press E on a set of fishing supplies by the water to cast.'
@@ -25027,7 +25052,7 @@ function toolGate(actorId, key) {
     it is how the FIRST tool of a starting class is placed. offerTool, the free
     replacement, had no caller after this and came out in #1038.
   */
-  return 'You need ' + aWord(tool.name) + ' in your pack for that. ' + tool.where;
+  return 'You need ' + aWord(tool.workName || tool.name) + ' in your pack for that. ' + tool.where;
 }
 
 /** The form ids that count as this tool, in accept order. */
@@ -25187,14 +25212,15 @@ function wearTool(actorId, key) {
   const D = globalThis.__thornswoodDurability;
   if (to && D && D.renameWorn) { D.renameWorn(actorId, entry.baseId, was, to); }
 
+  const name = tool.workName || tool.name;
   if (left > 0) {
     if (left === TOOL_WARN_AT) {
-      return 'Your ' + tool.name + ' is worn thin. It has a little work left in it.';
+      return 'Your ' + name + ' is worn thin. It has a little work left in it.';
     }
     return null;
   }
-  log(actorId.toString(16), 'broke a', tool.name, 'after', limit, 'uses');
-  return 'Your ' + tool.name + ' breaks. ' + tool.broken;
+  log(actorId.toString(16), 'broke a', name, 'after', limit, 'uses');
+  return 'Your ' + name + ' breaks. ' + tool.broken;
 }
 
 /**
@@ -40752,14 +40778,9 @@ log('gamemode loaded:',
   game makes by itself (#10720), and renews it every minute.
   Kept on globalThis, so a hot reload keeps every binding; a restart loses
   them, and then a pass can be shown again only within ISSUED_MS of its
-  issue. Measured on 5 Oct: the pass never travels on the game's own port.
-  It goes launcher to site over https, through a file, and over the relay's
-  socket, which is wss through Caddy whenever the voice address is https; a
-  launcher with no https voice address gets no join token, and with the hold
-  on the relay refuses it. What the gamemode cannot do is tie that socket to
-  the game connection: both only name the profile. Binding the pass into the
-  game login itself, checked before the engine hands over the character, is a
-  fork change, written out on #1320.
+  issue. The engine also asks the game for a proof at login. This checks
+  admission to the world before a character exists. It does not use up the
+  pass the relay needs to prove the session or take its seat (#4122).
 
   ONE DISCORD ACCOUNT, ONE SEAT (#2887). Patrick, 20 Oct, on both servers,
   dev included: a second game from an account already in the world is told
@@ -40847,6 +40868,7 @@ log('gamemode loaded:',
   if (!g.__thornswoodPassSeen) { g.__thornswoodPassSeen = { passes: {}, online: {}, said: {} }; }
   var seen = g.__thornswoodPassSeen;
   if (!seen.used) { seen.used = {}; }
+  if (!seen.logins) { seen.logins = {}; }
   if (!seen.serial) { seen.serial = 0; }
   // behind: profile -> when a keep pass that proves nothing came from it (#10247);
   // release: the stamp of the release this server runs, and when it was first seen.
@@ -41135,6 +41157,7 @@ log('gamemode loaded:',
     text) says a line. Returns the profiles judged to have no pass this sweep.
   */
   function sweep(now, online, tell) {
+    sweepLogins(now);
     var here = {};
     var judged = [];
     for (var i = 0; i < online.length; i++) {
@@ -41246,35 +41269,21 @@ log('gamemode loaded:',
   function trusts(pid, now) { return !requiring() || proven(pid, now); }
 
   /*
-    THE LOGIN PROVES THE PASS ON ITS OWN CONNECTION (#1320), watched only.
-
-    The pass reaches this block over the relay's socket, which names a profile
-    and nothing else, so this block cannot tie a pass to the game connection
-    that holds the character. The fork's login (skymp5-server,
-    thornswoodLogin.ts) can: with mp.onThornswoodLogin set, it sends every
-    offline login a fresh nonce, and a client of that engine answers with the
-    pass and HMAC-SHA256 of "jlp1." + nonce under the pass's own key. The site
-    gives the launcher that key over https beside the pass (passLoginKey in
-    site/server.js: HMAC-SHA256 of "jpk1." and the pass's mac, keyed on
-    passKey), so it never travels on the game's port, and a pass and mac seen
-    on the wire prove nothing on another connection, whose nonce is another.
-
-    WATCHED ONLY, ON PURPOSE. A launcher and an engine that answer are not on
-    everybody's machine yet, and a client that does not know the challenge
-    never answers. So the login hands over the profile asked for, exactly as
-    before, and the proof, when one comes, is checked and logged: good, or
-    why not. Nothing is refused here. Waiting for a good proof, and handing
-    over the pass's profile rather than the one asked for, is the next step,
-    once main's launcher and engine carry all of it and these lines show a
-    good proof for every login; it is written out on #1320.
-
-    loginProof(e, now) is what that step will ask: { ok, p } or { why }.
+    THE LOGIN PROVES THE PASS ON ITS OWN CONNECTION (#1320, #4122).
+    The fork's thornswoodLogin.ts gives each login its own nonce. The site
+    gives the launcher the key for the pass over HTTPS. Only the signed pass
+    and its proof for that nonce travel on the game connection. Use the
+    verified profile for staff restraints and character selection. The
+    isolated bot and restore copies explicitly turn the pass hold off.
   */
   function loginProof(e, now) {
     var key = passKey(now);
     if (!e || !e.proof) { return { why: 'no proof' }; }
     var r = readPass(e.proof.pass, key, now, serverName());
     if (!r.ok) { return { why: r.why, p: r.p }; }
+    // A keep pass only extends an already proven game across a release
+    // (#10247). A fresh challenge is always a new connection.
+    if (r.keep) { return { why: 'a pass to continue an earlier game', p: r.p }; }
     var own = b64u(crypto.createHmac('sha256', key).update('jpk1.' + r.id).digest());
     var want = Buffer.from(b64u(crypto.createHmac('sha256', own).update('jlp1.' + String(e.nonce)).digest()));
     var got = Buffer.from(String(e.proof.mac || ''));
@@ -41287,23 +41296,81 @@ log('gamemode loaded:',
     return { ok: true, p: r.p };
   }
 
-  function onLogin(e) {
-    var now = Date.now();
-    var asked = Number(e && e.profileId) || 0;
+  // The engine calls this hook before there is an actor. Only it can match an
+  // answer to its own challenge. Keep just the outstanding challenges across
+  // reloads and expire them even when onlinePlayers is empty (#4122).
+  function admitProfile(pid) {
     var staff = g.__thornswoodStaff;
-    if (!staff || typeof staff.restraintAdmission !== 'function' || !staff.restraintAdmission(asked)) {
-      console.log('[thornswood] login of profile ' + asked + ' refused: staff restraint authority is unavailable or movement awaits staff resolution');
+    try {
+      if (staff && typeof staff.restraintAdmission === 'function' && staff.restraintAdmission(pid)) {
+        return pid;
+      }
+    } catch (err) {
+      console.log('[thornswood] login of profile ' + pid + ' refused: the staff restraint check failed');
       return 0;
     }
-    if (!e || !e.proof) {
-      console.log('[thornswood] login of profile ' + asked + ' on user ' + (e && e.userId) +
-                  ' challenged; handed over as asked (watching, #1320)');
-      return asked;
+    console.log('[thornswood] login of profile ' + pid + ' refused: staff restraint authority is unavailable or movement awaits staff resolution');
+    return 0;
+  }
+
+  function sweepLogins(now) {
+    for (var key of Object.keys(seen.logins)) {
+      var user = Number(key);
+      var pending = seen.logins[key];
+      try {
+        // Slots can be reused before the next sweep. No profile broadcast
+        // here: the owner of the number a client asked for may be elsewhere.
+        if (!mp.isConnected(user) || mp.getUserGuid(user) !== pending.guid) {
+          delete seen.logins[key];
+        } else if (pending.closeAt) {
+          if (now >= pending.closeAt) {
+            mp.kick(user);
+            delete seen.logins[key];
+          }
+        } else if (now >= pending.until) {
+          // The engine sends this packet itself when the hook returns 0.
+          // For a missing answer there is no second hook, so do it here.
+          pending.closeAt = now + SWEEP_MS;
+          console.log('[thornswood] login on user ' + user + ' ended without a proof');
+          mp.sendCustomPacket(user, JSON.stringify({ customPacketType: 'thornswoodLoginRefused' }));
+        }
+      } catch (err) {
+        if (fresh('login sweep ' + user, now)) {
+          console.log('[thornswood] could not check or end the pending login on user ' + user + ', trying again at the next sweep');
+        }
+      }
     }
-    var v = loginProof(e, now);
-    console.log('[thornswood] login proof from profile ' + asked + ' on user ' + e.userId + ': ' +
-                (v.ok ? (v.why ? 'good, but ' + v.why : 'good') : v.why) + ' (watching, nothing refused)');
-    return -1;
+  }
+
+  function onLogin(e) {
+    if (!e || !Number.isSafeInteger(e.userId) || e.userId < 0) { return 0; }
+    var user = e.userId;
+    var now = Date.now();
+    var asked = Number(e.profileId) || 0;
+    if (!e.proof) {
+      // Only a fresh engine login replaces a previous occupant of this slot.
+      delete seen.logins[user];
+      if (!requiring()) { return admitProfile(asked); }
+      var guid = mp.getUserGuid(user);
+      if (!guid || !e.nonce) { return 0; }
+      seen.logins[user] = { nonce: e.nonce, guid: guid, until: now + GRACE_MS, closeAt: 0 };
+      console.log('[thornswood] login of profile ' + asked + ' on user ' + user + ' challenged, waiting for proof');
+      return -1;
+    }
+    var pending = seen.logins[user];
+    if (!pending || pending.closeAt || pending.nonce !== e.nonce || mp.getUserGuid(user) !== pending.guid) {
+      return -1;
+    }
+
+    // The normal client closes on the refusal packet. Close a lingering
+    // connection on the next sweep as well, including if admission throws.
+    pending.closeAt = now + SWEEP_MS;
+    var v = now < pending.until ? loginProof(e, now) : { why: 'the login timed out' };
+    console.log('[thornswood] login proof from profile ' + asked + ' on user ' + user + ': ' +
+                (v.ok ? (v.why ? 'good, using profile ' + v.p : 'good') : v.why));
+    if (!v.ok || !Number.isSafeInteger(v.p) || !admitProfile(v.p)) { return 0; }
+    delete seen.logins[user];
+    return v.p;
   }
   // Set again on every load, so a hot reload's hook is this one. An engine
   // older than the fork's login challenge never calls it.
@@ -46840,8 +46907,9 @@ log('gamemode loaded:',
     embassy   the embassy and remnant rolls (the embassy block)
     dungeon   the character on each dungeon chest's reservation (dungeon loot)
     cargo     the character on every line and hand out of the trade ships'
-              manifest, every piece kept where it was (the trade ships
-              block, #511)
+              manifest, every piece kept where it was, and their loads onto a
+              ship or cart still waiting on a pack save, settled or struck
+              off (the trade ships block, #511, #10995)
     stalls    every market stall the character kept ends, and what was on
               it goes to the hold's drop box with no name on it (the market
               stalls block, #3160)
@@ -59153,7 +59221,7 @@ module.exports = {
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -70840,7 +70908,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var room = lower(end[0]);
     var c = { id: camp.id, room: room, end: end[0], theme: camp.theme, spots: camp.spots, tiers: tiers, front: camp.front,
       // The same shape a dungeon of dungeon-tiers.json has, for the blocks that read one.
-      place: { name: camp.name, hold: camp.hold, tiers: tiers, cells: [room], copies: {}, enemies: {}, words: enemies, camp: true } };
+      place: { name: camp.name, hold: camp.hold, tiers: tiers, cells: [room], copies: {}, enemies: {}, words: enemies, camp: true, chest: end[0] } };
     byRoom[room] = c;
     byId[camp.id] = c;
     refs.forEach(function (r) { roomOfChestRef[lower(r)] = room; });
@@ -71153,6 +71221,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     DOC: DOC, MARK: MARK, look: look,
     rooms: function () { return Object.keys(ready); },
     has: function (room) { return !!campAt(room); },
+    places: function () { return DOC.camps.map(function (c) { return byId[c.id].place; }); },
     /* A camp's id in dungeon-camps.json by its room, and its room by its id. */
     idOf: function (room) { var c = campAt(room); return c ? c.id : ''; },
     roomNamed: function (id) { return byId[id] ? byId[id].room : ''; },
@@ -76251,7 +76320,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       var p = camps.placeOf(room), only = {};
       only[room] = true;
       var at = camps.frontOf(only).pos;
-      return { name: p.name, hold: p.hold.replace(/^The /, 'the '), cells: p.cells, tiers: p.tiers, camp: { x: at[0], y: at[1] } };
+      return { name: p.name, hold: p.hold, cells: p.cells, tiers: p.tiers, camp: { x: at[0], y: at[1] } };
     }).filter(goesIn);
   }
   /*
@@ -78017,14 +78086,55 @@ return module.exports;
   }
 
   function release(who) {
-    var none = { loaders: 0, recipients: 0, receivers: 0 };
+    var none = { loaders: 0, recipients: 0, receivers: 0, loads: 0 };
     if (unreadable || !reg) { return { counts: none, saved: false }; }
+    var loadsGone = letGoLoads(who);
+    if (loadsGone < 0) { return { counts: none, saved: false }; }
     var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
     var c = reg.ships.release(next.state, who);
+    c.loads = loadsGone;
     if (!c.loaders && !c.recipients && !c.receivers) { return { counts: c, saved: true }; }
     return { counts: c, saved: commit(next) };
   }
-  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('cargo', release); }
+  /*
+    A LOAD OF THEIRS STILL WAITING ON ITS PACK SAVE (#10995). The loads book
+    below holds a load onto a ship or cart until the engine says the pack it
+    came out of was saved. A row is only ever settled by its own character,
+    so once that character is deleted nothing could settle it, and the ship
+    or cart it names refused to leave for good. The release settles each row
+    of theirs the way the settle tick does, while the character's record is
+    still there (the part "saves" goes last), so a load whose save landed
+    goes aboard and one whose pack kept it is undone. A row neither can say
+    goes with the pack it came out of, which is deleted with them: it is
+    struck off, and the manifest never had it. Answers how many rows were
+    theirs, or -1 when that cannot be done yet, so the part runs again.
+  */
+  function letGoLoads(who) {
+    if (loads.bad) { return 0; }
+    function theirs(row) {
+      if (!row || !row.human) { return false; }
+      var id = 0;
+      try { id = mp.getIdFromDesc(String(row.human.desc)) >>> 0; } catch (e) { id = 0; }
+      var pid = Number(row.human.profileId) || 0;
+      return (!!id && who.actor(id) === true) || (pid > 0 && who.profile(pid) === true);
+    }
+    var mine = loads.rows.filter(theirs);
+    if (!mine.length) { return 0; }
+    // A row of a kind whose block has not said yet how it lands (the carts
+    // start after the ships) cannot be settled now, so the part runs again
+    // on the list's next turn rather than strike off a load that landed.
+    if (mine.some(function (row) { return !Object.prototype.hasOwnProperty.call(loadLanders, row.kind); })) { return -1; }
+    mine.forEach(function (row) {
+      try { loadPacks.settleRow(row); } catch (e) { slog('settling a released load:', (e && e.message) || e); }
+    });
+    var left = loads.rows.filter(theirs);
+    if (left.length) {
+      var before = loads.rows;
+      loads.rows = before.filter(function (r) { return left.indexOf(r) < 0; });
+      if (!keepLoads()) { loads.rows = before; return -1; }
+    }
+    return mine.length;
+  }
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
@@ -78276,7 +78386,7 @@ return module.exports;
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -78357,6 +78467,9 @@ return module.exports;
   var loadLanders = {};
   var loadPacks = packFirst(mp, function () { return loads.rows; }, keepLoads, loadLanders, tellLoad,
                             'thornswoodCargoDebit', commitLoad, require('crypto').randomUUID, admitLoad);
+  // The cargo part is let go once the loads book is read, since the release
+  // settles a deleted character's waiting loads too (#10995).
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('cargo', release); }
   if (g.__thornswoodCargoPackTimer) { try { clearInterval(g.__thornswoodCargoPackTimer); } catch (e) { slog('the old load timer would not stop:', e); } }
   g.__thornswoodCargoPackTimer = setInterval(function () {
     try { loadPacks.settle(); } catch (e) { slog('settling loads:', (e && e.message) || e); }
@@ -80022,7 +80135,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -81238,7 +81351,7 @@ return module.exports;
         act('undo')(cart, out.out);
         throw new Error('It could not be put in your pack, so it stays on the cart.');
       }
-      try { act('finish')(cart, out.out, receipt('credit')); } catch (eFinish) {
+      try { act('finish')(cart, out.out, receipt(how === 'taken' ? 'credit:take' : 'credit')); } catch (eFinish) {
         clog('handed', JSON.stringify(out.entry), 'from', cart, 'to', String((Number(actorId) >>> 0).toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the carts\' book could not be written. Tell staff with /helpme.');
@@ -81306,6 +81419,24 @@ return module.exports;
       return cart;
     }
 
+    /*
+      WHICH NOTICE THIS IS, for the relay, which says nothing at or below a
+      number it was already told in a stream (#8797). The register's own count
+      cannot number it: a wipe starts it again at 0, and an older register put
+      back uses the same numbers a second time (#11120). A take's receipt can.
+      It names the server run that made it, and a register is only ever
+      changed for another between runs, and its n only goes up within a run,
+      through a gamemode reload too (receipt above). It stays with the take,
+      so asking again after a restart, or from a copy put back, is the same
+      notice. A take from before #11120 has a receipt with no "take" in it,
+      and keeps the name and number the relay may already know it by.
+    */
+    function noticeOf(cart, seq) {
+      var out = reg.state.holds[cart].outs.filter(function (o) { return o.seq === seq; })[0];
+      var made = /^cart-credit:take:(.+):([0-9]+)$/.exec(out.receipt);
+      return made ? { stream: 'cart-raid:' + cart + ':' + made[1], seq: Number(made[2]) } : { stream: 'cart-raid:' + cart, seq: seq };
+    }
+
     // The relay remembers accepted notices by stream and sequence (#8797).
     // Send oldest first, one take per notice, so a new raid cannot change the
     // key of a notice whose reply was lost. Never step over a pending take.
@@ -81324,7 +81455,7 @@ return module.exports;
             : live && live.seq === take.seq
               ? 'Somebody takes ' + take.count + ' ' + H.itemName(take.entry) + ' from your cart.'
               : TRADE_CARTS.awayLine(reg, cart, [take], H.itemName);
-          var result = await sayTargeted(driverId, text, { stream: 'cart-raid:' + cart, seq: take.seq });
+          var result = await sayTargeted(driverId, text, noticeOf(cart, take.seq));
           if (result !== 'accepted') { break; }
           // The same take and recipient still identify the notice if the
           // cart docked while the relay was writing.
@@ -83450,6 +83581,14 @@ return module.exports;
     return false;
   }
 
+  // Only the nearby list passes a map (#11220). Offers, answers and work
+  // always read the current record, even just after the list was drawn.
+  function apprenticeshipState(actorId, records) {
+    if (!records) { return readState(actorId); }
+    if (!records.has(actorId)) { records.set(actorId, readState(actorId)); }
+    return records.get(actorId);
+  }
+
   /*
     The Master to hand the rules when work in a half is counted, or null.
 
@@ -83458,10 +83597,10 @@ return module.exports;
     at the threshold again. Ranks already earned are in the person's own
     record and are not touched.
   */
-  function masterFor(actorId, s, key) {
+  function masterFor(actorId, s, key, records) {
     var rec = (s && s.masters && P.has(s.masters, key)) ? s.masters[key] : null;
     if (!rec || !rec.id || rec.id === actorId) { return null; }
-    var ms = readState(rec.id);
+    var ms = apprenticeshipState(rec.id, records);
     if (!ms || P.rankOf(ms, key) !== 'master' || !lists(ms, actorId, key)) { return null; }
     return ms;
   }
@@ -83520,7 +83659,7 @@ return module.exports;
     A record of a Master that no longer stands (ended on their side, or the
     character gone) is not in the way of a new one.
   */
-  function arrange(learnerId, ls, ms, half, who) {
+  function arrange(learnerId, ls, ms, half, who, records) {
     if (isClass(half)) {
       var c = P.teachClass(ls, ms, half, who);
       c.kind = 'class';
@@ -83531,7 +83670,7 @@ return module.exports;
     var r;
     if (own || (sister && sister === half)) {
       var s = ls;
-      if (s && s.masters && P.has(s.masters, half) && !masterFor(learnerId, s, half)) {
+      if (s && s.masters && P.has(s.masters, half) && !masterFor(learnerId, s, half, records)) {
         s = P.clone(s);
         delete s.masters[half];
       }
@@ -83548,24 +83687,24 @@ return module.exports;
     THE LOOK PROMPT'S ROW (#1634). The social block builds the near list
     every pass and asks these two, so the prompt offers a Master "Take on as
     apprentice" for exactly the people arrange lets them offer to, with the
-    halves it could be. masterRecord is asked once per person per pass, and
-    somebody who is a Master of nothing costs that one read and no more.
+    halves it could be. masterRecord is asked only when somebody is in
+    reach, once per person per pass even if they have no mastery (#11220).
     takeOnMark is asked for each person near a Master and answers
     [{ h: half, k: 'sister' | 'outside' | 'class' }], or null when there is none. The
     list decides only what is drawn: offerIt asks all of it again when the
     line arrives.
   */
-  function masterRecord(actorId) {
-    var ms = readState(actorId);
+  function masterRecord(actorId, records) {
+    var ms = apprenticeshipState(actorId, records);
     return (ms && mastered(ms).length) ? ms : null;
   }
-  function takeOnMark(ms, learnerId) {
-    var ls = readState(learnerId);
+  function takeOnMark(ms, learnerId, records) {
+    var ls = apprenticeshipState(learnerId, records);
     if (!ms || !ls || !(ls.prof || ls.cls)) { return null; }
     var mine = mastered(ms);
     var out = [];
     for (var i = 0; i < mine.length; i++) {
-      var r = arrange(learnerId, ls, ms, mine[i], null);
+      var r = arrange(learnerId, ls, ms, mine[i], null, records);
       if (r.ok) { out.push({ h: mine[i], k: r.kind }); }
     }
     return out.length ? out : null;
@@ -89836,9 +89975,9 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
   name the marker reference found (fork, #9059), and sends /mapfound with
   that marker's desc. The server takes it only
   when that desc is a map marker in its own load order (a REFR carrying
-  XMRK) and the character stands within FOUND_REACH of it now, so a line
-  typed by hand or a modified client can add only a marker its character is
-  at, never the whole map.
+  XMRK) and the character stands in the same world or cell within
+  FOUND_REACH of it now. A line typed by hand or a modified client can add
+  only a marker its character is at, never the whole map.
 
   AT ARRIVAL, SHOW_PROPERTY hands the owner's game every found desc under a
   new stamp, and its script puts each one back on the map with AddToMap,
@@ -89935,9 +90074,9 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
   }
 
   /*
-    Where the map marker with this id stands, [x, y, z], or null when the id
-    is not a map marker in this load order: a REFR with an XMRK field. Its
-    DATA field opens with the position, three floats.
+    Where the map marker with this id stands and which world or cell owns it.
+    A marker is a REFR with an XMRK field. Its DATA field opens with the
+    position, three floats. The engine gives its global parent id separately.
   */
   var markerMemo = {};
   function markerAt(id) {
@@ -89950,7 +90089,10 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
       var rec = found && found.record;
       if (rec && String(rec.type) === 'REFR' && fieldOf(rec, 'XMRK')) {
         var data = fieldOf(rec, 'DATA');
-        if (data && data.length >= 12) { at = [float32(data, 0), float32(data, 4), float32(data, 8)]; }
+        if (data && data.length >= 12) {
+          at = { pos: [float32(data, 0), float32(data, 4), float32(data, 8)],
+                 parentId: rec.parentCellOrWorldId };
+        }
       }
     } catch (e) { at = null; }
     markerMemo[id] = at;
@@ -89998,10 +90140,13 @@ mp.onSpellHealed = guard('onSpellHealed', function (targetId, casterId, spellId,
     if (!at) { return 'not a map marker'; }
     var desc = descOf(markerId);
     if (!desc) { return 'not a map marker'; }
-    var pos = null;
-    try { pos = mp.get(id, 'pos'); } catch (e) { pos = null; }
-    if (!Array.isArray(pos) || pos.length < 3) { return 'nowhere'; }
-    var dx = Number(pos[0]) - at[0], dy = Number(pos[1]) - at[1], dz = Number(pos[2]) - at[2];
+    var location = null;
+    try { location = mp.get(id, 'locationalData'); } catch (e) { location = null; }
+    var pos = location && location.pos;
+    var here = location && location.cellOrWorldDesc && idOfDesc(location.cellOrWorldDesc);
+    if (!here || !Array.isArray(pos) || pos.length < 3) { return 'nowhere'; }
+    if (!at.parentId || here !== at.parentId) { return 'wrong world or cell'; }
+    var dx = Number(pos[0]) - at.pos[0], dy = Number(pos[1]) - at.pos[1], dz = Number(pos[2]) - at.pos[2];
     if (!(dx * dx + dy * dy + dz * dz <= FOUND_REACH * FOUND_REACH)) {
       mlog(hex(id), 'said they found', desc, 'from too far away; not kept');
       return 'too far';
@@ -96259,7 +96404,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
     if((verb==='pin'||verb==='unpin')&&parts.length===4&&typeof soc.pinJournal==='function')return soc.pinJournal(actorId,parts[2],parts[3],verb==='unpin');
 
     if (verb === 'drop') {
-      return soc.dropJournal(actorId, String(parts[2] || '')) ? 'Thrown away.' : 'No such journal.';
+      return soc.dropJournal(actorId, String(parts[2] || '')) || 'Thrown away.';
     }
 
     if (verb === 'page') {
@@ -96299,9 +96444,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (!b3) { return 'No such journal.'; }
       var want = parts.slice(3).join(' ').trim();
       if (!want) { return 'Call it what?'; }
-      b3.title = want.slice(0, 60);
-      soc.write(actorId, s3);
-      return '';
+      return soc.titleJournal(actorId, b3.id, want);
     }
 
     if (verb === 'leave') { return soc.leaveJournal(actorId, Number(parts[2]), String(parts[3] || '')); }
@@ -96319,14 +96462,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
 
       if (verb === 'unshare') {
         if (parts.length === 5) { return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, parts[4]); }
-        if (pid2 === '-') { book.shared = {}; }
-        else {
-          for (var p = 0; p < book.pages.length; p++) {
-            if (book.pages[p].id === pid2) { book.pages[p].shared = {}; }
-          }
-        }
-        soc.write(actorId, s2);
-        return 'Not shared any more.';
+        return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, '') || 'Not shared any more.';
       }
 
       if(verb==='shareaccess') {
@@ -96938,6 +97074,11 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       var mine = soc.profileOf(actorId);
       var rest = parts.slice(1).join(' ').trim();
 
+      function socialSave(result, refusal) {
+        if (result === null) { toProfile(profileId, refusal); }
+        soc.push(actorId);
+      }
+
       // An unqualified answer takes the newest offer. A prompt supplies its
       // own ID and an expired or repeated answer cannot take another offer.
       if (word === '/yes' || word === '/no' || word === '/request-answer-v1') {
@@ -97140,8 +97281,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (word === '/mute' && rest.indexOf('text ') === 0) {
         var textWho = soc.resolveKnown(actorId, rest.slice(5).trim());
         if (!textWho.pid) { toProfile(profileId, textWho.why); return true; }
-        soc.toggleText(actorId, textWho.pid, textWho.name);
-        soc.push(actorId);
+        socialSave(soc.toggleText(actorId, textWho.pid, textWho.name), 'The text mute change could not be saved.');
         return true;
       }
       if (word === '/hidename' && (rest === '' || rest === 'list')) {
@@ -97156,15 +97296,13 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         return true;
       }
       if (word === '/hidename' && rest === 'all') {
-        soc.toggleNamesAll(actorId);
-        soc.push(actorId);
+        socialSave(soc.toggleNamesAll(actorId), 'The change to hidden names could not be saved.');
         return true;
       }
       if (word === '/hidename') {
         var nameWho = soc.resolveKnown(actorId, rest);
         if (!nameWho.pid) { toProfile(profileId, nameWho.why); return true; }
-        soc.toggleName(actorId, nameWho.pid, nameWho.name);
-        soc.push(actorId);
+        socialSave(soc.toggleName(actorId, nameWho.pid, nameWho.name), 'The change to hidden names could not be saved.');
         return true;
       }
       /*
@@ -97176,8 +97314,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (word === '/captions') {
         var capM = /^(share|see) (on|off)$/.exec(rest);
         if (!capM) { toProfile(profileId, 'Use the switches on Voice, on Settings in the Esc menu.'); return true; }
-        soc.setCaptions(actorId, capM[1], capM[2] === 'on');
-        soc.push(actorId);
+        socialSave(soc.setCaptions(actorId, capM[1], capM[2] === 'on'), 'The change to Voice as words could not be saved.');
         return true;
       }
       /*
@@ -97203,13 +97340,12 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         // Mute all strangers on Online in the Esc menu: the state its button names.
         var strangers = /^strangers (on|off)$/.exec(rest);
         if (strangers) {
-          soc.setStrangersOff(actorId, strangers[1] === 'on');
-          soc.push(actorId); return true;
+          socialSave(soc.setStrangersOff(actorId, strangers[1] === 'on'), 'The change to muting strangers could not be saved.');
+          return true;
         }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
-        soc.toggleMute(actorId, muteWho.pid, muteWho.name);
-        soc.push(actorId);
+        socialSave(soc.toggleMute(actorId, muteWho.pid, muteWho.name), 'The voice mute change could not be saved.');
         return true;
       }
 
@@ -97220,8 +97356,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
         var gonePid = Number(rest.slice(7));
         var sfp = soc.stateOf(actorId);
         if (!sfp.friends[gonePid]) { toProfile(profileId, 'They are not on your friends list.'); return true; }
-        soc.dropFriend(actorId, gonePid);
-        soc.push(actorId);
+        socialSave(soc.dropFriend(actorId, gonePid), 'Removing the friend could not be saved.');
         return true;
       }
 
@@ -97229,18 +97364,15 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       if (word === '/friend' && rest.indexOf('remove ') === 0) {
         var gone = rest.slice(7).trim().toLowerCase();
         var sf = soc.stateOf(actorId);
-        var dropped = '';
         for (var fk in sf.friends) {
           if (!Object.prototype.hasOwnProperty.call(sf.friends, fk)) { continue; }
           var fname = String((sf.friends[fk] && sf.friends[fk].name) || '');
           if (fname.toLowerCase() === gone || fname.toLowerCase().indexOf(gone) === 0) {
-            soc.dropFriend(actorId, Number(fk));
-            dropped = fname;
-            break;
+            socialSave(soc.dropFriend(actorId, Number(fk)), 'Removing the friend could not be saved.');
+            return true;
           }
         }
-        if (!dropped) { toProfile(profileId, 'Nobody on your list by that name.'); }
-        soc.push(actorId);
+        toProfile(profileId, 'Nobody on your list by that name.');
         return true;
       }
 
@@ -97320,8 +97452,7 @@ const PLAYER_WORDS = ['/help', '/stuck', '/helpme', '/report',
       // Not a friend in a disguise (#10549): they are asked like any stranger,
       // or the ask would take them off the list and give them away.
       if (word === '/friend' && soc.isFriend(actorId, theirPid) && soc.knowsName(actorId, them)) {
-        soc.dropFriend(actorId, theirPid);
-        soc.push(actorId);
+        socialSave(soc.dropFriend(actorId, theirPid), 'Removing the friend could not be saved.');
         return true;
       }
 
@@ -104425,7 +104556,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (line) { tell(rows[i].human.profileId, line); }
       }
     }
-    return { begin: begin, settle: settle, ready: ready };
+    return { begin: begin, settle: settle, settleRow: settleOne, ready: ready };
   }
   // -- pack first (#4901), end --
 
@@ -114315,10 +114446,12 @@ module.exports = {
     });
   }
 
+  // null means there is no record; undefined means it could not be read.
   function readNow(actorId) {
-    var v = null;
-    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { v = null; }
-    if (!v || typeof v !== 'object') { return null; }
+    var v;
+    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { return undefined; }
+    if (v === null || v === undefined) { return null; }
+    if (typeof v !== 'object' || Array.isArray(v)) { return undefined; }
     /*
       Rebuilt field by field rather than handed back, the same as the needs
       block. That one learned the hard way that this is also where fields get
@@ -114363,7 +114496,8 @@ module.exports = {
 
   function stateOf(actorId) {
     var s = read(actorId);
-    if (!s) { s = fresh(); write(actorId, s); }
+    if (s === undefined) { throw new Error('The social record could not be read.'); }
+    if (s === null) { s = fresh(); write(actorId, s); }
     return s;
   }
 
@@ -114619,8 +114753,10 @@ module.exports = {
     var props = g.__thornswoodProperty;
     var letters = (props && props.lettersCarried) ? props.lettersCarried() : null;
     // And whether it offers a Master "Take on as apprentice" (#1634). See
-    // takeOnMark in the character block.
+    // takeOnMark in the character block. Share only the records this pass
+    // needs, whether someone is a Master, a learner or both (#11220).
     var ch = g.__thornswoodCharacter;
+    var apprenticeships = new Map();
     // And the spells they could teach them, for Teach a spell in the Esc
     // menu (#10541). See teachMark in magic-for-others.ts.
     var forOthers = g.__thornswoodMagicForOthers;
@@ -114637,7 +114773,7 @@ module.exports = {
       var dyeing = -1;   // asked once, and only with somebody near
       var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
-      var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
+      var teacher = null;   // #11220: read only for a visible person in reach
       var mage = null;   // asked once, and only with somebody near
       var w = {};
       for (var b = 0; b < at.length; b++) {
@@ -114674,7 +114810,8 @@ module.exports = {
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
         // a: the halves this Master could take them on in (#1634).
-        var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
+        if (teacher === null) { teacher = (ch && ch.masterRecord && ch.masterRecord(me.id, apprenticeships)) || false; }
+        var canTake = teacher ? ch.takeOnMark(teacher, them.id, apprenticeships) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
         // ts: the spells you could teach them (#10541).
         if (forOthers) {
@@ -114950,7 +115087,7 @@ module.exports = {
     if (!s.friends[pid]) { return false; }
     delete s.friends[pid];
     endShares(s, function (k) { return String(k) === String(pid); });
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     knownPass();
     return true;
   }
@@ -115049,11 +115186,12 @@ module.exports = {
     }
     return out;
   }
+  // The switches answer their saved setting, or null when the write fails.
   function toggleMute(actorId, pid, name) {
     var s = stateOf(actorId);
     var on = !s.muted[pid];
     if (on) { s.muted[pid] = name || true; } else { delete s.muted[pid]; }
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return on;
   }
@@ -115061,7 +115199,7 @@ module.exports = {
   function setStrangersOff(actorId, on) {
     var s = stateOf(actorId);
     s.strangersOff = !!on;
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return s.strangersOff;
   }
@@ -115071,7 +115209,7 @@ module.exports = {
     if (!s.textOff) { s.textOff = {}; }
     var on = !s.textOff[pid];
     if (on) { s.textOff[pid] = name || true; } else { delete s.textOff[pid]; }
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return on;
   }
@@ -115081,15 +115219,13 @@ module.exports = {
     if (!s.namesOff) { s.namesOff = {}; }
     var on = !s.namesOff[pid];
     if (on) { s.namesOff[pid] = name || true; } else { delete s.namesOff[pid]; }
-    write(actorId, s);
-    return on;
+    return write(actorId, s) ? on : null;
   }
 
   function toggleNamesAll(actorId) {
     var s = stateOf(actorId);
     s.namesAll = !s.namesAll;
-    write(actorId, s);
-    return !!s.namesAll;
+    return write(actorId, s) ? s.namesAll : null;
   }
 
   /*
@@ -115106,8 +115242,7 @@ module.exports = {
   function setCaptions(actorId, which, on) {
     var s = stateOf(actorId);
     if (which === 'share') { s.captionShare = !!on; } else { s.captionSee = !!on; }
-    write(actorId, s);
-    return !!on;
+    return write(actorId, s) ? !!on : null;
   }
 
   /*
@@ -115162,6 +115297,11 @@ module.exports = {
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
+    // A typed name finds only somebody whose name you know: a stranger's
+    // real name, or its first letters, gets the same answer as a name nobody
+    // has (#11045). The form id the look prompt sends still finds anyone.
+    var byForm = parseInt(want, 16) === target.actorId;
+    if (!byForm && !knowsName(actorId, target.actorId)) { return { pid: 0, name: '', why: 'Nobody here by that name.' }; }
     return { pid: profileOf(target.actorId), name: nameSeenBy(actorId, target.actorId), why: '' };
   }
 
@@ -115614,8 +115754,21 @@ module.exports = {
       pages: [], shared: {}, at: Date.now()
     };
     s.journals.push(j);
-    write(actorId, s);
+    if (!write(actorId, s)) { return { why: changeRefused(actorId, 'new', 'The new journal could not be saved.') }; }
     return { journal: j, why: '' };
+  }
+
+  /*
+    A CHANGE THE RECORD DID NOT TAKE (#11155). The person is told, in words
+    that hold whether or not the engine applied it before it failed, and the
+    menu is told too, with the journals as they are: it had already drawn the
+    new name or access, and was waiting for the new journal, and nothing in
+    the journals themselves moves when a save is refused.
+  */
+  var refusedChanges = {};
+  function changeRefused(actorId, what, why) {
+    refusedChanges[actorId] = { at: saveSeqNow(), what: what };
+    return why;
   }
 
   function findJournal(s, id) {
@@ -115715,6 +115868,10 @@ module.exports = {
       else if (status === 'saved') { resultState.uncertain = false; resultState.confirmedDigest = digest; }
       resultState.result = {journalId:journalId,pageId:page.id,title:page.title,text:body,status:status};
       resultState.seq = saveSeqNow();
+      if (pageId === '') {
+        resultState.result.newPage = true;
+        resultState.result.seq = resultState.seq;
+      }
     }
     if (!ok || status === 'uncertain') return status === 'uncertain'
       ? 'The page save could not be confirmed. Keep the unsaved draft and check it before trying again.'
@@ -115740,16 +115897,18 @@ module.exports = {
     return remove?'Map pin removed.':'Your present location is pinned to the page.';
   }
 
+  function titleJournal(actorId, journalId, title) {
+    var s = stateOf(actorId), book = findJournal(s, journalId);
+    if (!book) { return 'No such journal.'; }
+    book.title = title.slice(0, 60);
+    return write(actorId, s) ? '' : changeRefused(actorId, 'title', 'The new name could not be saved.');
+  }
+
   function dropJournal(actorId, journalId) {
-    var s = stateOf(actorId);
-    for (var i = 0; i < s.journals.length; i++) {
-      if (s.journals[i].id === journalId) {
-        s.journals.splice(i, 1);
-        write(actorId, s);
-        return true;
-      }
-    }
-    return false;
+    var s = stateOf(actorId), book = findJournal(s, journalId);
+    if (!book) { return 'No such journal.'; }
+    s.journals.splice(s.journals.indexOf(book), 1);
+    return write(actorId, s) ? '' : changeRefused(actorId, 'drop', 'Throwing the journal away could not be saved.');
   }
 
   function pushJournalSave(actorId) {
@@ -115879,13 +116038,14 @@ module.exports = {
     return '';
   }
 
-  /* One person's or one office's share taken away, of the journal or of one page. */
+  /* One person's or one office's share taken away, of the journal or of one page. With nobody named, every share of it. */
   function takeShare(actorId,journalId,pageId,who) {
     var s=stateOf(actorId),book=findJournal(s,journalId);
     var held=book&&(pageId?book.pages.find(function(p){return p.id===pageId;}):book);
     if(!held)return 'No such journal.';
-    if(held.shared)delete held.shared[who];
-    return write(actorId,s)?'':'The share could not be taken away.';
+    if(!who)held.shared={};
+    else if(held.shared)delete held.shared[who];
+    return write(actorId,s)?'':changeRefused(actorId,'share','Taking the share away could not be saved.');
   }
   /* Somebody it is shared with puts it down: their own shares end, never an office's. */
   function leaveJournal(actorId,ownerPid,journalId) {
@@ -115920,8 +116080,7 @@ module.exports = {
       if (!found.shared) { found.shared = {}; }
       found.shared[pid] = access;
     }
-    write(actorId, s);
-    return '';
+    return write(actorId, s) ? '' : changeRefused(actorId, 'share', 'The share could not be saved.');
   }
 
   /*
@@ -116018,7 +116177,8 @@ module.exports = {
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
     var save = journalSaveState(actorId, false);
-    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
+    var refused = refusedChanges[actorId];
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0, refused ? refused.at : 0,
       SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var offices=journalOffices(mine), officeKeys=offices.map(function(o){return 'office:'+o.id;});
     parts.push(officeKeys.join(','));
@@ -116041,7 +116201,8 @@ module.exports = {
       offices: officesNow(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
-      journalSave: save ? save.result : null
+      journalSave: save ? save.result : null,
+      refused: refusedChanges[actorId] || null
     };
   }
 
@@ -116466,6 +116627,7 @@ module.exports = {
         delete panelWas[sentActor];
         delete journalsWas[sentActor];
         delete commandsWas[sentActor];
+        delete refusedChanges[sentActor];
       }
     }
     for (var i = 0; i < all.length; i++) {
@@ -116630,7 +116792,7 @@ module.exports = {
     disbandParty: disbandParty,
     confirmPartyAction: confirmPartyAction,
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
-    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
+    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, titleJournal: titleJournal, dropJournal: dropJournal,
     share: share, takeShare: takeShare, leaveJournal: leaveJournal, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY, NEAR_PROPERTY: NEAR_PROPERTY,
@@ -128471,10 +128633,12 @@ function createNpcNavigation(api, now, report, ready, kept) {
     const bank={cell,ids,meshes:new Map(),tiles:cellTiles.get(cell),remaining:ids.length,ready:!ids.length,waiting:[]};
     banks.set(key,bank);
     for(const id of ids) {
+      // Only an unfinished mesh needs a job. sharedMeshes already records
+      // success. A null entry remembers a rejected record without its job.
       let entry=meshEntries.get(id);
-      if(!entry) {entry={id,cell,banks:[],complete:false};meshEntries.set(id,entry);meshWork.push(entry);}
-      if(entry.complete) finishMesh(bank,id);
-      else entry.banks.push(bank);
+      if(sharedMeshes.has(id) || entry===null) {finishMesh(bank,id);continue;}
+      if(!entry) {entry={id,cell,banks:[]};meshEntries.set(id,entry);meshWork.push(entry);}
+      entry.banks.push(bank);
     }
     return bank;
   }
@@ -128552,10 +128716,12 @@ function createNpcNavigation(api, now, report, ready, kept) {
         }
       }
       if(!done) {meshWork.unshift(job);return;}
-    } catch(e) { report('NPC mesh '+id.toString(16)+' rejected: '+e); }
-    job.complete=true;job.work=null;job.mesh=null;
+      meshEntries.delete(id);
+    } catch(e) {
+      meshEntries.set(id,null);
+      report('NPC mesh '+id.toString(16)+' rejected: '+e);
+    }
     for(const bank of job.banks) finishMesh(bank,id);
-    job.banks=[];
   }
   // The triangle this load uses for one the previous load handed over.
   function nodeAt(node) {
@@ -128734,12 +128900,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
   const tile=(cell,p)=>cell+':'+Math.floor(p[0]/512)+':'+Math.floor(p[1]/512);
+  function leaveTile(a) {
+    const occupants=a && a.tile && npcTiles.get(a.tile);
+    if(!occupants) return;
+    occupants.delete(a.id);
+    if(!occupants.size) npcTiles.delete(a.tile);
+  }
   function indexActor(a) {
     const key=tile(a.cell,a.pos);
     if (a.tile===key) return;
-    if (a.tile && npcTiles.has(a.tile)) {
-      const old=npcTiles.get(a.tile); old.delete(a.id); if(!old.size) npcTiles.delete(a.tile);
-    }
+    leaveTile(a);
     if(!npcTiles.has(key)) npcTiles.set(key,new Set());
     npcTiles.get(key).add(a.id); a.tile=key;
   }
@@ -128927,7 +129097,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       Number.isFinite(s.meleeReach) && s.meleeReach>=0 && Number.isFinite(s.meleeAllowance) &&
       s.meleeAllowance>=16 && s.meleeAllowance<=96;
   }
-  function walkable(n,s) { return npcWalkable(n.flags,s) && npcSwimRoom(n.points,s); }
+  function walkable(n,s) { return npcWalkable(n.flags,s) && (!s.swims || npcSwimRoom(n.points,s)); }
   // The engine's state knows a race can swim, not that it cannot walk; the
   // catalogue does (policy.swims), and where it was placed bounds its depth.
   function swimming(s,policy) {
@@ -129157,12 +129327,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // A walker found off its navmesh (placed above or below it, or moved there)
   // is put down onto it where it stands, as the game drops a placed actor
   // onto the floor.
-  function setDown(a,s) {
-    if(s.swims) return;
-    const floor=npcSurface(a.node,a.pos);
+  function setDown(a,points,rot) {
+    const floor=npcSurfaceOf(points,a.pos);
     if(floor===null || Math.abs(a.pos[2]-floor)<=1) return;
     const pos=[a.pos[0],a.pos[1],floor];
-    nativeCall('updateNpcMovement',a.id,pos,s.rot,0);
+    nativeCall('updateNpcMovement',a.id,pos,rot,0);
     a.pos=pos;a.path=[];
   }
   // Where an actor stands over a navmesh point: its lift above the floor, and
@@ -129355,7 +129524,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function passable(a,n) {
     let known=nodeGates.get(n);
     if(!known || known.bank!==a.bank) {
-      known={bank:a.bank,gates:gatesOf(a.bank,a.pos).filter(g=>covers(g,n.points))};
+      const gates=gatesOf(a.bank,a.pos);
+      // The mesh keeps each visited triangle alive. One empty list for the bank is enough.
+      if(!gates.length) return true;
+      known={bank:a.bank,gates:gates.filter(g=>covers(g,n.points))};
       nodeGates.set(n,known);
     }
     return !known.gates.some(gateShut);
@@ -130124,7 +130296,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       a.cell=s.cellOrWorld;a.bank=bank;a.node=node;a.pos=s.pos.slice();
       a.lift=liftOf(s,node,s.pos);a.path=[];a.target=0;indexActor(a);
     }
-    setDown(a,s);
+    // Reuse this step's three corners for the destination if the actor stays
+    // on this triangle. Keeping them on the node would retain them between steps.
+    const startNode=a.node,startPoints=s.swims ? null : startNode.points;
+    if(startPoints) setDown(a,startPoints,s.rot);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
     const shotAt=a.mode==='combat' ? a.target : 0;
@@ -130459,16 +130634,27 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(owner && owner.cellOrWorld===a.cell && distance(pos,owner.pos)<=FOLLOW_CLOSE) a.path=[];
     // Overlapping floors can contain the same point. Retain the current
     // triangle or a verified neighbor instead of selecting an unrelated one.
-    const options=[a.node,...a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh)).map(l=>l.node)];
-    const node=options.find(n=>walkable(n,s) && npcSurface(n,pos)!==null &&
-      (s.swims || Math.abs(pos[2]-npcSurface(n,pos)-a.lift)<2));
-    // A swimmer keeps its height over the bed, never above its depth.
-    if(node && s.swims) pos[2]=Math.min(npcSurface(node,pos)+a.lift,s.swimTop);
+    const links=a.node.links;
+    let node;
+    for(let i=-1;i<links.length;i++) {
+      const n=i<0 ? a.node : links[i].node;
+      if(i>=0 && !a.bank.meshes.has(n.mesh)) continue;
+      if(!npcWalkable(n.flags,s)) continue;
+      const points=n===startNode && startPoints ? startPoints : n.points;
+      if(!npcSwimRoom(points,s)) continue;
+      const height=npcSurfaceOf(points,pos);
+      if(height===null) continue;
+      // A swimmer keeps its height over the bed, never above its depth.
+      if(s.swims) pos[2]=Math.min(height+a.lift,s.swimTop);
+      else if(!(Math.abs(pos[2]-height-a.lift)<2)) continue;
+      node=n;
+      break;
+    }
     // Only a fight, what comes of one or the walk back after it leaves the
     // home circle (#8985, #10552).
     if(!(a.command || a.mode!=='ambient' && a.mode!=='follow' ? withinCell(a,pos) : withinHome(a,pos)))
       throw new Error('Movement would leave the home leash');
-    if(!node || (node!==a.node && !a.node.links.some(l=>l.node===node))) {
+    if(!node || (node!==a.node && !links.some(l=>l.node===node))) {
       throw new Error('Movement crossed an unverified navigation edge');
     }
     const delta=pos.map((v,j)=>v-a.pos[j]);
@@ -130503,7 +130689,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(!a) return;
     try {update(a,longest);} catch(e) {
       reject(id,e);actors.delete(id);
-      if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+      leaveTile(a);
     }
   }
   function backgroundPass() {
@@ -130562,6 +130748,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // ownership is done again, because the engine kept it.
   const resuming=[];
   if(carry) {
+    // Older handovers could keep the empty sets of NPCs that left (#11201).
+    for(const [key,occupants] of npcTiles) if(!occupants.size) npcTiles.delete(key);
     const again=id=>{if(!preparing.includes(id)) preparing.push(id);};
     for(const [id,a] of actors) {
       const node=navigation.nodeAt(a.node);
@@ -130569,7 +130757,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // on the navmesh from its next step, as one taken on now does (#6474).
       if(node) {a.node=node;if(a.state) a.lift=liftOf(a.state,node,a.pos);continue;}
       actors.delete(id);
-      if(a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+      leaveTile(a);
       again(id);
     }
     for(const [id,h] of held) {
@@ -130611,8 +130799,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // Takes an actor out of everything that would step it, set it down or
   // prepare it, and keeps what is known about it.
   function idle(id) {
-    const a=actors.get(id);
-    if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
+    leaveTile(actors.get(id));
     actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);hiding.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;
@@ -139663,7 +139850,8 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   /*
     GUILD WORK FOR EVERY OTHER TIER 3 AND 4 DUNGEON (#10510). Each row of
     game/data/dungeon-work.json is one work: its place and tier in
-    dungeon-tiers.json, the trader who gives it (role, in the place's own hold
+    dungeon-tiers.json, or in dungeon-camps.json for an outdoor camp (#9587),
+    the trader who gives it (role, in the place's own hold
     unless hold says another), and what they say of it (story). The rest is
     built here from the tier table, so it cannot disagree with the place: what
     to do there, what guards the end chest, the pay of its tier and the town
@@ -139689,6 +139877,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         tiers: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
           ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
           : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, '')),
+        camps: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-camps.json']
+          ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-camps.json']))
+          : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-camps.json'), 'utf8').replace(/^\uFEFF/, '')),
         traders: typeof STAFF_DATA !== 'undefined' && STAFF_DATA['merchant-traders.json']
           ? JSON.parse(JSON.stringify(STAFF_DATA['merchant-traders.json']))
           : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'merchant-traders.json'), 'utf8').replace(/^\uFEFF/, ''))
@@ -139700,14 +139891,16 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     const names={};
     lessons.concat(tables.work.work).forEach(function(row){names[row.id]=row.name;});
     return tables.work.work.map(function(row){
-      const place=tables.tiers.places.find(function(p){return p.name===row.place;});
+      const camp=tables.camps.camps.find(function(c){return c.name===row.place;});
+      const place=camp || tables.tiers.places.find(function(p){return p.name===row.place;});
       const hold=row.hold || place && place.hold;
       const ref=Object.keys(tables.traders.byRef).find(function(r){const t=tables.traders.byRef[r];return t.hold===hold && t.role===row.role;});
-      if(!place || !ref || row.fetch && !FETCH[row.fetch]) {
-        console.log('[quests] no such place, trader or token for ' + row.id + '; it is not offered');
+      if(!place || !ref || row.fetch && !FETCH[row.fetch] || camp && row.after) {
+        console.log('[quests] no such place, trader or token for ' + row.id + ', or a camp with work before it; it is not offered');
         return null;
       }
-      const town=tables.traders.byRef[ref].locationName, boss=(place.bosses || {})[row.tier];
+      const town=tables.traders.byRef[ref].locationName, guard=camp && (camp.wants[row.tier] || {}).boss;
+      const boss=camp ? guard && {word:tables.camps.kinds[guard].boss} : (place.bosses || {})[row.tier];
       const giver='the '+row.role+(/College$/.test(town) ? ' at ' : ' in ')+town;
       const open=boss ? 'defeat what guards its end chest, '+boss.word+', and open the chest' : 'open its end chest';
       const task=(row.kills ? (row.chest ? ', defeat ' : ' and defeat ')+row.kills+' of the enemies there'+(row.chest ? ', then '+open : '') :
@@ -139719,7 +139912,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       return {id:row.id, kind:'lesson', name:row.name, gate:{open:true},
         who:row.after ? 'Open to anyone who has finished '+names[row.after] : 'Open to anyone',
         role:row.role, merchantRef:ref, place:row.place+', tier '+row.tier, gold:row.gold || tables.work.pay[row.tier],
-        check:row.story+' Go into '+(/^(Shrine|Wreck|Temple) /.test(row.place) ? 'the ' : '')+row.place+' at tier '+row.tier+(row.tier>3 ? ' with your party' : '')+task+' Return to '+giver+'.',
+        check:row.story+(camp ? ' Go to ' : ' Go into ')+(/^(Shrine|Wreck|Temple) /.test(row.place) ? 'the ' : '')+row.place+' at tier '+row.tier+(row.tier>3 ? ' with your party' : '')+task+' Return to '+giver+'.',
         delve:delve};
     }).filter(Boolean);
   }
@@ -141414,6 +141607,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     killer holds such work.
   - WHAT IS FETCHED (#10510). A delve with fetch puts that guild token in the
     pack as the end chest opens (tokenFound there), to be handed over.
+  - AN OUTDOOR CAMP (#9587, dungeon-camps.ts) is one room, named by its end
+    chest, whose tier is the one it runs at now. Its work counts only while
+    that is the work's own tier, and an enemy is the camp's wherever it falls.
   - THE DOOR. A delve with after (work that must be finished first) is not
     offered before that work, and at tier 4 its tier stays shut at the
     place's door until the account has finished it (doorRefusal, asked by the
@@ -141442,13 +141638,16 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     has them where the tier is the place's own (lowest) one. Kill work with no
     tier (the Golden Claw) counts in every tier. A row whose place, tier or
     room the tier table does not have is not bound, and the guild does not
-    offer it. doors are the place's front doors, for the map mark.
+    offer it. doors are the place's front doors, for the map mark; a camp's is
+    its end chest.
   */
   var ROWS = {};
   var BY_ROOM = {};
   var KILL_ROOMS = {};
   var KILL_ANY = false;
+  function camps() { return g.__thornswoodDungeonCamps || null; }
   function roomsIn(place, tier, named) {
+    if (place.camp) { return place.cells.slice(); }
     var own = (place.cells || []).filter(function (c) { return !named || lower(c) === lower(named); });
     if (Number((place.tiers || [])[0]) === tier) { return own.map(lower); }
     var cells = ((place.copies || {})[tier] || {}).cells || {};
@@ -141458,7 +141657,8 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     var quests = g.__thornswoodQuests;
     var loot = g.__thornswoodDungeonLoot;
     var rows = (quests && typeof quests.delves === 'function') ? quests.delves() : [];
-    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES.slice() : [];
+    if (camps()) { places = places.concat(camps().places()); }
     rows.forEach(function (row) {
       var d = row.delve;
       var place = places.filter(function (p) { return p && p.name === d.place; })[0];
@@ -141471,7 +141671,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       }
       ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: d.tier || 0, room: rooms[0], rooms: rooms,
         kills: d.kills || 0, after: d.after || '', from: d.from || '', fetch: d.fetch || '',
-        cells: place.cells || [], doors: Object.keys(place.waysIn || {}) };
+        cells: place.cells || [], doors: place.camp ? [place.chest] : Object.keys(place.waysIn || {}), camp: !!place.camp };
       if (d.kills) { KILL_ANY = true; }
       rooms.forEach(function (room) {
         if (d.kills) { (KILL_ROOMS[room] = KILL_ROOMS[room] || []).push(row.id); }
@@ -141479,6 +141679,11 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       });
     });
   })();
+
+  /* Whether the room runs at the work's tier now: a camp's changes, a dungeon's rooms are one tier's each. */
+  function runsAt(id, room) {
+    return !ROWS[id].camp || camps().tier(room) === ROWS[id].tier;
+  }
 
   function nameOf(id) { return bound(id) ? ROWS[id].name : id; }
 
@@ -141509,7 +141714,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     marked for the one who opened it.
   */
   function endChest(actorId, cell) {
-    var ids = BY_ROOM[lower(cell)] || [];
+    var ids = (BY_ROOM[lower(cell)] || []).filter(function (id) { return runsAt(id, cell); });
     var quests = g.__thornswoodQuests, written = g.__thornswoodWrittenQuests;
     if (!ids.length || !quests || typeof quests.holdsOpen !== 'function') { return []; }
     var near = written && typeof written.near === 'function' ? written.near(actorId, actorId) : [actorId];
@@ -141551,9 +141756,9 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
   function slainIn(victimId) {
     if (!KILL_ANY) { return []; }
     var cell = '';
-    try { cell = lower(mp.get(victimId, 'worldOrCellDesc')); }
+    try { cell = lower(camps() && camps().roomOfActor(victimId) || mp.get(victimId, 'worldOrCellDesc')); }
     catch (e) { qlog('could not read where', Number(victimId).toString(16), 'died:', e); return []; }
-    return (KILL_ROOMS[cell] || []).slice();
+    return (KILL_ROOMS[cell] || []).filter(function (id) { return runsAt(id, cell); });
   }
 
   /*
@@ -141718,12 +141923,17 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       if (s.do === 'go' && (typeof s.cell !== 'string' || !s.cell || !point(s.pos))) { return n + 'choose the place from the list.'; }
       if (s.do === 'wait' && !whole(s.minutes, 1, 10080)) { return n + 'wait from 1 minute to 7 days.'; }
     }
-    if (!whole(q.gold, 0, 1000000)) { return 'Pay from 0 to 1,000,000 gold.'; }
+    var why = wrongReward(q);
+    if (why) { return why; }
+    if (!whole(q.hours, 0, 8760)) { return 'Again after 0 to 8,760 hours.'; }
+    return '';
+  }
+  function wrongReward(q) {
+    if (!plain(q) || !whole(q.gold, 0, 1000000)) { return 'Pay from 0 to 1,000,000 gold.'; }
     if (!Array.isArray(q.items) || q.items.length > REWARDS || !q.items.every(function (r) {
       return plain(r) && desc(r.item) && words(r.name, 80) && whole(r.count, 1, 1000); })) {
       return 'Choose up to ' + REWARDS + ' reward items from the list, 1 to 1,000 of each.';
     }
-    if (!whole(q.hours, 0, 8760)) { return 'Again after 0 to 8,760 hours.'; }
     return '';
   }
   function rewardKey(q) { return JSON.stringify([q.gold, q.items.map(function (r) { return [r.item, r.count]; })]); }
@@ -141734,7 +141944,8 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       rev    goes up by one with every save
       on     false: nobody new is offered it
       yes    the reward the Council said yes to (rewardKey), or ''
-      liveRev  the save whose reward everybody who holds it is paid
+      liveRev and liveReward  the last approved reward for existing takers
+      pendingLive  the current reward is for everyone once the Council approves it
   */
   function createBook(deps) {
     var store = { v: 1, next: 1, quests: {} }, broken = '';
@@ -141745,7 +141956,15 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
         if (!plain(saved) || saved.v !== 1 || !whole(saved.next, 1, 1e9) || !plain(saved.quests)) { throw Error('it is not a quest book'); }
         Object.keys(saved.quests).forEach(function (id) {
           var q = saved.quests[id], why = /^w-[1-9][0-9]{0,8}$/.test(id) ? wrongShape(q) : 'its number';
-          if (why || q.id !== id || !whole(q.rev, 1, 1e9) || !whole(q.liveRev, 0, 1e9)) { throw Error(id + ': ' + why); }
+          if (why || q.id !== id || !whole(q.rev, 1, 1e9) || !whole(q.liveRev, 0, q.rev) ||
+              (q.liveReward !== undefined && (!q.liveRev || wrongReward(q.liveReward))) ||
+              (q.pendingLive !== undefined && typeof q.pendingLive !== 'boolean')) { throw Error(id + ': ' + why); }
+          // Old books kept only a revision. The current reward is provably
+          // that revision's reward only if there have been no later saves.
+          if (q.liveReward === undefined && q.liveRev && q.liveRev === q.rev) {
+            if (waits(q)) { q.pendingLive = true; q.liveRev = 0; }
+            else { keepLiveReward(q, q.rev); }
+          }
         });
         store = saved;
       }
@@ -141766,6 +141985,11 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       return q.items.reduce(function (sum, r) { return sum + deps.value(r.item) * r.count; }, q.gold);
     }
     function waits(q) { return worth(q) > COUNCIL_OVER && q.yes !== rewardKey(q); }
+    function keepLiveReward(q, rev) {
+      q.liveRev = rev;
+      q.liveReward = copy({ gold: q.gold, items: q.items });
+      delete q.pendingLive;
+    }
     function live(q) { return !broken && q.on !== false && !waits(q); }
     /* Saves a quest: a new one when it has no id. rev is the save it was opened at. */
     function save(draft, council, everyoneLive) {
@@ -141782,8 +142006,13 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       q.id = was ? was.id : 'w-' + next.next++;
       q.rev = was ? was.rev + 1 : 1;
       q.yes = council ? rewardKey(q) : was ? was.yes : '';
-      q.liveRev = was ? was.liveRev : 0;
-      if (was && everyoneLive && kindOf(q) === 'kill' && rewardKey(was) !== rewardKey(q)) { q.liveRev = q.rev; }
+      q.liveRev = was && was.liveReward ? was.liveRev : 0;
+      if (q.liveRev) { q.liveReward = was.liveReward; }
+      var changedReward = was && rewardKey(was) !== rewardKey(q);
+      if (was && kindOf(q) === 'kill' && (changedReward ? everyoneLive : was.pendingLive)) {
+        if (waits(q)) { q.pendingLive = true; }
+        else { keepLiveReward(q, q.rev); }
+      }
       next.quests[q.id] = q;
       why = write(next);
       return why ? { ok: false, why: why } : { ok: true, quest: q, was: was, waits: waits(q) };
@@ -141802,7 +142031,10 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       error: function () { return broken; },
       save: save, worth: worth, waits: waits, live: live,
       turn: function (id, rev, on) { return change(id, rev, function (q) { q.on = on; }); },
-      yes: function (id, rev) { return change(id, rev, function (q) { q.yes = rewardKey(q); }); },
+      yes: function (id, rev) { return change(id, rev, function (q) {
+        q.yes = rewardKey(q);
+        if (q.pendingLive) { keepLiveReward(q, q.rev + 1); }
+      }); },
       remove: function (id, rev) { return change(id, rev, function (q, next) { delete next.quests[id]; return false; }); }
     };
   }
@@ -141869,7 +142101,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
     }
     function reward(id, open) {
       var now = book.get(id);
-      return now && now.liveRev > open.q.rev && !book.waits(now) ? now : open.q;
+      return now && now.liveReward && now.liveRev > open.q.rev ? now.liveReward : open.q;
     }
     function rewardWords(q) {
       var out = q.gold ? [q.gold + ' gold'] : [];
@@ -142679,7 +142911,7 @@ mp.onWardHit = guard('onWardHit', function (holderId, casterId, spellId, stopped
       var full = JSON.parse(JSON.stringify(own));
       full.own = true; full.gateKey = keyOf(own.gate); full.rank = own.gate.rank || ''; full.waits = w.book.waits(own);
       full.holders = w.holdersOf(id);
-      delete full.yes; delete full.liveRev;
+      delete full.yes; delete full.liveRev; delete full.liveReward; delete full.pendingLive;
       return full;
     }
     var q = jobs(), row = (q ? q.catalogue() : []).filter(function (r) { return r.id === id; })[0], delivery = row ? null : DELIVERIES.filter(function (r) { return r.id === id; })[0];

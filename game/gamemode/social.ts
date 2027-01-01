@@ -151,10 +151,12 @@
     });
   }
 
+  // null means there is no record; undefined means it could not be read.
   function readNow(actorId) {
-    var v = null;
-    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { v = null; }
-    if (!v || typeof v !== 'object') { return null; }
+    var v;
+    try { v = mp.get(actorId, SOCIAL_PROPERTY); } catch (e) { return undefined; }
+    if (v === null || v === undefined) { return null; }
+    if (typeof v !== 'object' || Array.isArray(v)) { return undefined; }
     /*
       Rebuilt field by field rather than handed back, the same as the needs
       block. That one learned the hard way that this is also where fields get
@@ -199,7 +201,8 @@
 
   function stateOf(actorId) {
     var s = read(actorId);
-    if (!s) { s = fresh(); write(actorId, s); }
+    if (s === undefined) { throw new Error('The social record could not be read.'); }
+    if (s === null) { s = fresh(); write(actorId, s); }
     return s;
   }
 
@@ -455,8 +458,10 @@
     var props = g.__thornswoodProperty;
     var letters = (props && props.lettersCarried) ? props.lettersCarried() : null;
     // And whether it offers a Master "Take on as apprentice" (#1634). See
-    // takeOnMark in the character block.
+    // takeOnMark in the character block. Share only the records this pass
+    // needs, whether someone is a Master, a learner or both (#11220).
     var ch = g.__thornswoodCharacter;
+    var apprenticeships = new Map();
     // And the spells they could teach them, for Teach a spell in the Esc
     // menu (#10541). See teachMark in magic-for-others.ts.
     var forOthers = g.__thornswoodMagicForOthers;
@@ -473,7 +478,7 @@
       var dyeing = -1;   // asked once, and only with somebody near
       var cuffing = -1;  // the same, and only with somebody free near
       var party = partyOf(me.pid);
-      var teacher = (ch && ch.masterRecord) ? ch.masterRecord(me.id) : null;
+      var teacher = null;   // #11220: read only for a visible person in reach
       var mage = null;   // asked once, and only with somebody near
       var w = {};
       for (var b = 0; b < at.length; b++) {
@@ -510,7 +515,8 @@
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
         // a: the halves this Master could take them on in (#1634).
-        var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
+        if (teacher === null) { teacher = (ch && ch.masterRecord && ch.masterRecord(me.id, apprenticeships)) || false; }
+        var canTake = teacher ? ch.takeOnMark(teacher, them.id, apprenticeships) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
         // ts: the spells you could teach them (#10541).
         if (forOthers) {
@@ -786,7 +792,7 @@
     if (!s.friends[pid]) { return false; }
     delete s.friends[pid];
     endShares(s, function (k) { return String(k) === String(pid); });
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     knownPass();
     return true;
   }
@@ -885,11 +891,12 @@
     }
     return out;
   }
+  // The switches answer their saved setting, or null when the write fails.
   function toggleMute(actorId, pid, name) {
     var s = stateOf(actorId);
     var on = !s.muted[pid];
     if (on) { s.muted[pid] = name || true; } else { delete s.muted[pid]; }
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return on;
   }
@@ -897,7 +904,7 @@
   function setStrangersOff(actorId, on) {
     var s = stateOf(actorId);
     s.strangersOff = !!on;
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return s.strangersOff;
   }
@@ -907,7 +914,7 @@
     if (!s.textOff) { s.textOff = {}; }
     var on = !s.textOff[pid];
     if (on) { s.textOff[pid] = name || true; } else { delete s.textOff[pid]; }
-    write(actorId, s);
+    if (!write(actorId, s)) { return null; }
     pushMutes();
     return on;
   }
@@ -917,15 +924,13 @@
     if (!s.namesOff) { s.namesOff = {}; }
     var on = !s.namesOff[pid];
     if (on) { s.namesOff[pid] = name || true; } else { delete s.namesOff[pid]; }
-    write(actorId, s);
-    return on;
+    return write(actorId, s) ? on : null;
   }
 
   function toggleNamesAll(actorId) {
     var s = stateOf(actorId);
     s.namesAll = !s.namesAll;
-    write(actorId, s);
-    return !!s.namesAll;
+    return write(actorId, s) ? s.namesAll : null;
   }
 
   /*
@@ -942,8 +947,7 @@
   function setCaptions(actorId, which, on) {
     var s = stateOf(actorId);
     if (which === 'share') { s.captionShare = !!on; } else { s.captionSee = !!on; }
-    write(actorId, s);
-    return !!on;
+    return write(actorId, s) ? !!on : null;
   }
 
   /*
@@ -998,6 +1002,11 @@
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
+    // A typed name finds only somebody whose name you know: a stranger's
+    // real name, or its first letters, gets the same answer as a name nobody
+    // has (#11045). The form id the look prompt sends still finds anyone.
+    var byForm = parseInt(want, 16) === target.actorId;
+    if (!byForm && !knowsName(actorId, target.actorId)) { return { pid: 0, name: '', why: 'Nobody here by that name.' }; }
     return { pid: profileOf(target.actorId), name: nameSeenBy(actorId, target.actorId), why: '' };
   }
 
@@ -1450,8 +1459,21 @@
       pages: [], shared: {}, at: Date.now()
     };
     s.journals.push(j);
-    write(actorId, s);
+    if (!write(actorId, s)) { return { why: changeRefused(actorId, 'new', 'The new journal could not be saved.') }; }
     return { journal: j, why: '' };
+  }
+
+  /*
+    A CHANGE THE RECORD DID NOT TAKE (#11155). The person is told, in words
+    that hold whether or not the engine applied it before it failed, and the
+    menu is told too, with the journals as they are: it had already drawn the
+    new name or access, and was waiting for the new journal, and nothing in
+    the journals themselves moves when a save is refused.
+  */
+  var refusedChanges = {};
+  function changeRefused(actorId, what, why) {
+    refusedChanges[actorId] = { at: saveSeqNow(), what: what };
+    return why;
   }
 
   function findJournal(s, id) {
@@ -1551,6 +1573,10 @@
       else if (status === 'saved') { resultState.uncertain = false; resultState.confirmedDigest = digest; }
       resultState.result = {journalId:journalId,pageId:page.id,title:page.title,text:body,status:status};
       resultState.seq = saveSeqNow();
+      if (pageId === '') {
+        resultState.result.newPage = true;
+        resultState.result.seq = resultState.seq;
+      }
     }
     if (!ok || status === 'uncertain') return status === 'uncertain'
       ? 'The page save could not be confirmed. Keep the unsaved draft and check it before trying again.'
@@ -1576,16 +1602,18 @@
     return remove?'Map pin removed.':'Your present location is pinned to the page.';
   }
 
+  function titleJournal(actorId, journalId, title) {
+    var s = stateOf(actorId), book = findJournal(s, journalId);
+    if (!book) { return 'No such journal.'; }
+    book.title = title.slice(0, 60);
+    return write(actorId, s) ? '' : changeRefused(actorId, 'title', 'The new name could not be saved.');
+  }
+
   function dropJournal(actorId, journalId) {
-    var s = stateOf(actorId);
-    for (var i = 0; i < s.journals.length; i++) {
-      if (s.journals[i].id === journalId) {
-        s.journals.splice(i, 1);
-        write(actorId, s);
-        return true;
-      }
-    }
-    return false;
+    var s = stateOf(actorId), book = findJournal(s, journalId);
+    if (!book) { return 'No such journal.'; }
+    s.journals.splice(s.journals.indexOf(book), 1);
+    return write(actorId, s) ? '' : changeRefused(actorId, 'drop', 'Throwing the journal away could not be saved.');
   }
 
   function pushJournalSave(actorId) {
@@ -1715,13 +1743,14 @@
     return '';
   }
 
-  /* One person's or one office's share taken away, of the journal or of one page. */
+  /* One person's or one office's share taken away, of the journal or of one page. With nobody named, every share of it. */
   function takeShare(actorId,journalId,pageId,who) {
     var s=stateOf(actorId),book=findJournal(s,journalId);
     var held=book&&(pageId?book.pages.find(function(p){return p.id===pageId;}):book);
     if(!held)return 'No such journal.';
-    if(held.shared)delete held.shared[who];
-    return write(actorId,s)?'':'The share could not be taken away.';
+    if(!who)held.shared={};
+    else if(held.shared)delete held.shared[who];
+    return write(actorId,s)?'':changeRefused(actorId,'share','Taking the share away could not be saved.');
   }
   /* Somebody it is shared with puts it down: their own shares end, never an office's. */
   function leaveJournal(actorId,ownerPid,journalId) {
@@ -1756,8 +1785,7 @@
       if (!found.shared) { found.shared = {}; }
       found.shared[pid] = access;
     }
-    write(actorId, s);
-    return '';
+    return write(actorId, s) ? '' : changeRefused(actorId, 'share', 'The share could not be saved.');
   }
 
   /*
@@ -1854,7 +1882,8 @@
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
     var save = journalSaveState(actorId, false);
-    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0,
+    var refused = refusedChanges[actorId];
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0, refused ? refused.at : 0,
       SOCIAL.mostJournals,SOCIAL.mostPages,SOCIAL.pageChars];
     var offices=journalOffices(mine), officeKeys=offices.map(function(o){return 'office:'+o.id;});
     parts.push(officeKeys.join(','));
@@ -1877,7 +1906,8 @@
       offices: officesNow(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
-      journalSave: save ? save.result : null
+      journalSave: save ? save.result : null,
+      refused: refusedChanges[actorId] || null
     };
   }
 
@@ -2302,6 +2332,7 @@
         delete panelWas[sentActor];
         delete journalsWas[sentActor];
         delete commandsWas[sentActor];
+        delete refusedChanges[sentActor];
       }
     }
     for (var i = 0; i < all.length; i++) {
@@ -2466,7 +2497,7 @@
     disbandParty: disbandParty,
     confirmPartyAction: confirmPartyAction,
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
-    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
+    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, titleJournal: titleJournal, dropJournal: dropJournal,
     share: share, takeShare: takeShare, leaveJournal: leaveJournal, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY, NEAR_PROPERTY: NEAR_PROPERTY,

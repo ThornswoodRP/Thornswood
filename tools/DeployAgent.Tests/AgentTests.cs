@@ -203,6 +203,12 @@ sealed class FakeGitHub : HttpMessageHandler
         var body = Encoding.UTF8.GetString(raw);
         var p = r.RequestUri.AbsolutePath;
         var q = System.Web.HttpUtility.ParseQueryString(r.RequestUri.Query);
+        IEnumerable<JsonObject> Page(IEnumerable<JsonObject> rows)
+        {
+            var size = int.Parse(q["per_page"] ?? "30");
+            var page = int.Parse(q["page"] ?? "1");
+            return rows.Skip((page - 1) * size).Take(size);
+        }
         if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments" && BeforeDeployments is { } before) await before(q["environment"] ?? "");
         lock (gate)
         {
@@ -235,7 +241,7 @@ sealed class FakeGitHub : HttpMessageHandler
             {
                 atPassStart = true;
                 var env = q["environment"];
-                return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Take(int.Parse(q["per_page"] ?? "30")).Select(d => d.DeepClone()).ToArray()).ToJsonString());
+                return Json(HttpStatusCode.OK, new JsonArray(Page(Deps.Where(d => (string)d["environment"]! == env)).Select(d => d.DeepClone()).ToArray()).ToJsonString());
             }
             if (p.StartsWith(dp) && p.EndsWith("/statuses"))
             {
@@ -246,7 +252,7 @@ sealed class FakeGitHub : HttpMessageHandler
                     l.Insert(0, JsonNode.Parse(body)!.AsObject());
                     return Json(HttpStatusCode.Created, "{}");
                 }
-                return Json(HttpStatusCode.OK, new JsonArray(l.Select(s => (JsonNode)new JsonObject { ["state"] = s["state"]!.DeepClone(), ["description"] = s["description"]!.DeepClone() }).ToArray()).ToJsonString());
+                return Json(HttpStatusCode.OK, new JsonArray(Page(l).Select(s => (JsonNode)new JsonObject { ["state"] = s["state"]!.DeepClone(), ["description"] = s["description"]!.DeepClone() }).ToArray()).ToJsonString());
             }
             if (p.StartsWith("/repos/O/R/releases/tags/"))
             {
@@ -761,6 +767,84 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal("in_progress,success", string.Join(",", gh.States(id)));
         Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
         Assert.Contains(said, l => l.Contains("approved by EvilPatrick06 in run 55"));
+    }
+
+    [Theory]
+    [InlineData(129, 0, true)]
+    [InlineData(0, 100, true)]
+    [InlineData(200, 120, true)]
+    [InlineData(199, 99, false)]
+    public async Task APreviousRunCountsAcrossDeploymentAndStatusPages(int newer, int laterStates, bool ran)
+    {
+        var (a, gh, s, _) = MakeMain();
+        GamemodeRelease(gh, "build-1", "// rollback\n");
+        var id = Promoted(gh, "build-1", 55, devRan: ran);
+        var dev = gh.StatusesById.Single().Value;
+        for (int i = 0; i < laterStates; i++)
+            dev.Insert(0, new JsonObject { ["state"] = "inactive", ["description"] = "superseded" });
+        for (int i = 0; i < newer; i++)
+        {
+            var other = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-10\"}");
+            gh.StatusesById[other] = [new JsonObject { ["state"] = "success", ["description"] = "other build" }];
+        }
+        await a.Pass("main", default);
+        Assert.Equal(ran ? "success" : "failure", (string)gh.Last(id)!["state"]!);
+        Assert.Equal(ran ? "// rollback\n" : "// old gamemode\r\n", s.Read("gamemode.js"));
+        if (!ran) Assert.Contains("dev has not run build-1", (string)gh.Last(id)!["description"]!);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    public async Task FailedRollbackNamesTheReleaseAndHowThatServerRecovers(bool main, bool swap, bool longTag)
+    {
+        Agent a;
+        FakeGitHub gh;
+        FakeServer s;
+        if (main) (a, gh, s, _) = MakeMain();
+        else (a, gh, s, _, _) = Make();
+        var tag = longTag ? "build-" + new string('x', 80) : "build-1.3.389";
+        if (swap)
+        {
+            var (oldFiles, oldRec) = Build(ForkA);
+            Install(s, oldFiles, oldRec);
+            var (newFiles, newRec) = Build(ForkB);
+            PinRelease(gh, tag, "// new gamemode\n", newFiles, newRec);
+            ((FakeControl)made!.Control).OnStart = () => throw new ControlException("the task is refused");
+        }
+        else
+        {
+            s.WriteGamemode("BROKEN old gamemode\n");
+            GamemodeRelease(gh, tag, "BROKEN new gamemode\n");
+        }
+        var id = main ? Promoted(gh, tag, 55) : gh.AddDeployment("Dev", Commit, $"{{\"release\":\"{tag}\"}}");
+        await a.Pass(main ? "main" : "dev", default);
+        HasStates(gh, s, id, "in_progress,error");
+        var status = (string)gh.Last(id)!["description"]!;
+        var log = s.Read(Path.Join("data", $"deploy-{id}.log"));
+        Assert.Contains(swap ? "the previous server build is back and does not answer either" : "the old gamemode did not take either", log);
+        Assert.Contains("ERROR: " + status, log);
+        Assert.Contains(tag, log);
+        Assert.Contains(longTag ? "tag in log" : tag, status);
+        Assert.Contains(main ? "Main" : "Dev", status);
+        Assert.Contains(swap ? "server build rollback failed" : "gamemode rollback failed", status);
+        Assert.Equal(!main, Noted(s));
+        if (main)
+        {
+            Assert.Contains("promote-main.yml", status);
+            Assert.Contains("last successful Main tag", status);
+            Assert.Contains("Patrick's approval", status);
+            Assert.DoesNotContain("Dev", status, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("-PutBack", log);
+        }
+        else
+        {
+            Assert.Contains("agent retries", status);
+            Assert.DoesNotContain("promote-main.yml", status);
+        }
     }
 
     [Theory]
@@ -2640,6 +2724,8 @@ public sealed partial class AgentTests : IDisposable
         var id = Promoted(gh, "build-3", 55, devRan: false);
         var t = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
         gh.StatusesById[t] = new() { new JsonObject { ["state"] = tried, ["description"] = "x" } };
+        for (int i = 0; i < 100; i++)
+            gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-4\"}");
         await a.Pass("main", default);
         Assert.Equal(want, string.Join(",", gh.States(id)));
         if (tried == "success") Assert.Contains(said, l => l.Contains("build-3, a hotfix, passed on a copy of the live server"));

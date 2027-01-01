@@ -221,6 +221,8 @@
     K.whenLeave(function () {
       if (!request(line)) return;
       what.list = list;
+      var prior = facts() && facts().journalSave;
+      what.saveSeq = prior && prior.seq || 0;
       wanted = what;
     }, true);
   }
@@ -438,10 +440,25 @@
     Array.prototype.forEach.call(arguments, function (part) { d.appendChild(Array.isArray(part) ? K.box('col', part) : part); });
     return d;
   }
+  /* A change the server could not save (#11155). A new journal that is not coming is waited for no more. */
+  var refusedAt = 0;
+  function changeRefused() {
+    var no = facts().refused;
+    if (!no || no.at === refusedAt) return false;
+    refusedAt = no.at;
+    if (no.what === 'new' && wanted && !wanted.book) wanted = null;
+    return true;
+  }
   function view() {
     var j = facts();
     if (!j) { K.show(K.none('Waiting for the server.')); return; }
     answered();
+    // New page has no page id when sent, so it is not an edit in answered().
+    var reply = j.journalSave;
+    if (wanted && wanted.book && reply && reply.newPage && reply.status === 'refused' &&
+        reply.journalId === wanted.book && reply.title === 'New page' && reply.text === '' &&
+        reply.seq > wanted.saveSeq) wanted = null;
+    var undone = changeRefused();
     var all = books();
     if (wanted) {
       var from = wanted.list === list ? all : books(wanted.list);
@@ -503,7 +520,7 @@
     foot();
     if (shareShown) {
       var again = JSON.stringify([book.key, ((shareOf === 'book' || !page ? book.shared : page.shared) || {}), j.offices, window.thornswoodJournal.friends().map(function (f) { return f.p; })]);
-      if (again !== shareShown) drawShare();
+      if (undone || again !== shareShown) drawShare();
     }
   }
 
@@ -535,7 +552,7 @@
     drawnFrom: function (t) {
       if (t.source !== 'journal') return null;
       var j = facts();
-      return {data: j && [j.journals, j.shared, j.offices, j.limits, j.journalSave, window.thornswoodJournal.friends()]};
+      return {data: j && [j.journals, j.shared, j.offices, j.limits, j.journalSave, j.refused, window.thornswoodJournal.friends()]};
     },
     chosen: function (t) { if (t.source === 'journal') net('/party refresh'); return false; },
     opened: function (t) { if (t && t.source === 'journal') net('/party refresh'); return false; },

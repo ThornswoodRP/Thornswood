@@ -102,6 +102,9 @@ function Update-NightlyIssue {
     if ($Result -eq 'failure') {
         $line = "The nightly checks failed on ${Day}: $Run. The failed step says which check; the last lines of each harness job name every harness that failed or did not get to run."
         if ($Failed -and $Failed.Trim()) {
+            # A test can quote another machine's profile, even with escaped
+            # separators. Keep the rest of the path in both board posts (#11247).
+            $Failed = $Failed -replace '(?i)\b[a-z]:[\\/]+users[\\/]+(?!(?:public|default)(?:[\\/]|$))[^\\/:*?"<>|\r\n]+', '%USERPROFILE%'
             $line += "`n`nThe tests that failed, each with its FAIL lines and the command that runs it alone from the repository's root:`n`n" + $Failed.Trim()
         }
         if ($open.Count) {

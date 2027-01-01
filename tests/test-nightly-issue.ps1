@@ -122,13 +122,36 @@ Yes "  and says what it did ($said)" ($said -match 'added to #905' -and $said -m
 # ---- 2. none open, then two failed nights -------------------------------------
 Reset-Fake
 for ($n = 1; $n -le 120; $n++) { [void](Add-FakeIssue ($n + 300) "something else $n") }
-$said = Update-NightlyIssue -Result failure -Run $run -Day '2026-10-01'
+# A failure and its last lines can quote the runner's profile in different
+# forms. Exercise both GitHub writes, including what the plain check sees.
+$report = @(
+    '### tests/test-report.js'
+    ('FAIL  missing D:\' + 'Users\Fixture User\AppData\Local\Temp\table.json')
+    ('at e:\\' + 'uSeRs\\Fixture.Agent-1\\src\\report.js:12')
+    ('from Z:/' + 'Users/FixtureOther/work/start.js and C:\Users\Public\shared.txt')
+    'node tests/test-report.js'
+) -join "`n"
+$said = Update-NightlyIssue -Result failure -Run $run -Day '2026-10-01' -Failed $report
 $mine = @($script:Issues | Where-Object { $_.title -eq 'Nightly checks failed' })
 Yes "with none open, a failed night opens one ($said)" ($mine.Count -eq 1 -and $said -match '^opened #')
 Yes '  whose body says the nightly closes it by itself' ($mine[0].comments[0] -match 'closes this by itself')
-$said = Update-NightlyIssue -Result failure -Run ($run + '2') -Day '2026-10-02'
+$said = Update-NightlyIssue -Result failure -Run ($run + '2') -Day '2026-10-02' -Failed $report
 $mine = @($script:Issues | Where-Object { $_.title -eq 'Nightly checks failed' })
 Yes "a second failed night adds to it, never a second issue ($said)" ($mine.Count -eq 1 -and $mine[0].comments.Count -eq 2 -and $mine[0].state -eq 'open')
+foreach ($i in 0, 1) {
+    $text = $mine[0].comments[$i]
+    $where = ('issue', 'comment')[$i]
+    $violations = @(& {
+        . (Join-Path $repo 'scripts\dev\Nightly-PlainIssues.ps1')
+        Test-Plain -Text $text -Team $false
+    })
+    Yes "  the $where passes the board check and has no account names (#11247)" (
+        $violations.Count -eq 0 -and $text -notmatch 'Fixture|\bUser\b|Agent-1')
+    Yes "  the $where keeps the failure, filenames, public folder and rerun command" (
+        $text.Contains('FAIL  missing ') -and $text.Contains('\AppData\Local\Temp\table.json') -and
+        $text.Contains('\\src\\report.js:12') -and $text.Contains('/work/start.js') -and
+        $text.Contains('C:\Users\Public\shared.txt') -and $text.Contains('node tests/test-report.js'))
+}
 
 # ---- 3. a green night ------------------------------------------------------------
 $said = Update-NightlyIssue -Result success -Run ($run + '3') -Day '2026-10-03'

@@ -14,7 +14,7 @@
   line of standard input then, and is hidden at a keyboard. Twelve prompts in
   eleven scripts asked on their own until #4346.
 
-  HOW. Every .ps1 and .psm1 in the repository outside node_modules and .git is
+  HOW. Every .ps1 and .psm1 git tracks in the repository is
   parsed, and each command in it is read: a Read-Host with -AsSecureString or
   -MaskInput, or a Get-Credential, anywhere but inside Read-ThornswoodSecret
   in Send-Secret.ps1, is named with its file and line. The same scan then runs
@@ -25,6 +25,7 @@
 param()
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $PSScriptRoot 'Tracked-Paths.ps1')
 
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
@@ -34,9 +35,10 @@ function Yes([string]$what, [bool]$cond) {
 # The hidden prompts in the scripts under $root, as 'path:line  text', with
 # the one in Read-ThornswoodSecret left out.
 function Find-HiddenPrompts([string]$root) {
-    $skip = '[\\/](node_modules|\.git)[\\/]'
-    $files = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force -Include '*.ps1', '*.psm1' -ErrorAction SilentlyContinue |
-               Where-Object { $_.FullName.Substring($root.Length) -notmatch $skip })
+    # The ones git tracks: a walk went into temp, where other harnesses make
+    # and remove scratch (#11163).
+    $tracked = @(Get-TrackedPaths $root @('*.ps1', '*.psm1'))
+    $files = @($tracked | ForEach-Object { Get-Item -Force -LiteralPath (Join-Path $root $_) })
     $found = New-Object System.Collections.Generic.List[string]
     foreach ($f in $files) {
         $errs = $null
@@ -76,7 +78,7 @@ foreach ($n in 'Set-DevNews.ps1', 'Set-DiscordLogin.ps1', 'Rotate-BotToken.ps1',
 # ---- planted
 $plant = Join-Path ([IO.Path]::GetTempPath()) ('ts-4346-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 try {
-    $null = New-Item -ItemType Directory -Force -Path (Join-Path $plant 'scripts\vps'), (Join-Path $plant 'node_modules\x')
+    $null = New-Item -ItemType Directory -Force -Path (Join-Path $plant 'scripts\vps'), (Join-Path $plant 'temp\x')
     $shapes = [ordered]@{
         'a.ps1' = '$ss = Read-Host ''  Paste it'' -AsSecureString'
         'b.ps1' = '$p = Read-Host -AsSecureString ''x'''
@@ -87,13 +89,17 @@ try {
     foreach ($k in $shapes.Keys) { [IO.File]::WriteAllText((Join-Path $plant $k), $shapes[$k]) }
     [IO.File]::WriteAllText((Join-Path $plant 'fine.ps1'), ". (Join-Path `$PSScriptRoot 'scripts\vps\Send-Secret.ps1')`n`$t = Read-ThornswoodSecret '  Paste it'`n`$n = Read-Host 'Your name'")
     [IO.File]::WriteAllText((Join-Path $plant 'scripts\vps\Send-Secret.ps1'), "function Read-ThornswoodSecret([string]`$Prompt) { Read-Host `$Prompt -AsSecureString }`nfunction Other { Read-Host 'x' -AsSecureString }")
-    [IO.File]::WriteAllText((Join-Path $plant 'node_modules\x\vendor.ps1'), 'Read-Host ''x'' -AsSecureString')
+    & git -C $plant init -q
+    if ($LASTEXITCODE -ne 0) { throw "git init in the planted folder said $LASTEXITCODE" }
+    & git -C $plant add -A
+    if ($LASTEXITCODE -ne 0) { throw "git add in the planted folder said $LASTEXITCODE" }
+    [IO.File]::WriteAllText((Join-Path $plant 'temp\x\scratch.ps1'), 'Read-Host ''x'' -AsSecureString')
     $got = @(Find-HiddenPrompts $plant)
     foreach ($k in $shapes.Keys) { Yes ("the scan catches $k  " + $shapes[$k]) (@($got | Where-Object { $_ -like ($k + ':*') }).Count -eq 1) }
     Yes 'it passes a script that asks through the reader and reads a name in the open' (@($got | Where-Object { $_ -like 'fine.ps1:*' }).Count -eq 0)
     Yes 'in Send-Secret.ps1 it passes Read-ThornswoodSecret, and catches any other function there' (
         @($got | Where-Object { $_ -like 'scripts/vps/Send-Secret.ps1:1 *' }).Count -eq 0 -and @($got | Where-Object { $_ -like 'scripts/vps/Send-Secret.ps1:2 *' }).Count -eq 1)
-    Yes 'and it does not read node_modules' (@($got | Where-Object { $_ -like 'node_modules/*' }).Count -eq 0)
+    Yes 'and it does not read a file git does not track, such as scratch in temp (#11163)' (@($got | Where-Object { $_ -like 'temp/*' }).Count -eq 0)
 } finally {
     Remove-Item -LiteralPath $plant -Recurse -Force -ErrorAction SilentlyContinue
 }

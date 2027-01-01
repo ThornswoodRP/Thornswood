@@ -216,6 +216,69 @@ yes('a session with nothing wrong renders no issues block', issuesHtml({}) === '
   The risk here is a filter that hides something quietly. Every check below is
   about the page showing what it claims to show.
 */
+/* #9556. Windows can report the exit before a single log arrives. The
+   reason, the log evidence and permission to mark a snapshot are distinct. */
+const exits = [
+  mk({ session:'alone', who:'20', why:'crash', end:NOW - 5 * HOUR, start:0 }),
+  mk({ session:'exception', who:'20', why:'crash', start:NOW - 7 * HOUR, end:NOW - 6 * HOUR,
+    trouble:'the Skyrim process exited with a Windows exception', troubleAt:'bad',
+    troubleFile:'launcher.log', troubleLine:'Skyrim ended with Windows exception 0xC0000005' }),
+  mk({ session:'both', who:'21', why:'crash', trouble:'the game crashed', troubleAt:'bad', troubleFile:'crash.log' }),
+  mk({ session:'warning', who:'22', why:'crash', trouble:'the update did not install', troubleAt:'warn' }),
+  mk({ session:'other', who:'23', why:'quit', trouble:'a script threw', troubleAt:'bad', troubleFile:'client.log' }),
+  mk({ session:'legacy', who:'26', why:'quit', exceptionExit:true, troubleFile:'launcher.log',
+    troubleAt:'bad', trouble:'the Skyrim process exited with a Windows exception' }),
+  mk({ session:'exit', who:'24', why:'quit' }),
+  mk({ session:'patch', who:'25', why:'update' })
+];
+const xh = await load({ data:{ sessions:exits }, answer:(at) => at.startsWith('/api/session-logs')
+  ? { status:200, body:{ session:'alone', client:{}, server:[], chat:[] } } : undefined });
+const xCard = (id) => xh.one('[data-person="' + id + '"]');
+yes('a reported crash with no start or logs appears on the closed card',
+    xCard(20).querySelector('.pill')?.textContent.trim() === 'crash');
+yes('the report and exception together count as one crash, with no second issue',
+    /2 crashes/.test(xCard(20).textContent) && !/issue/.test(xCard(20).textContent));
+yes('the crash file and crash end do not double the count',
+    xCard(21).querySelector('.wrongs')?.textContent.trim() === '1 crash');
+yes('a warning cannot demote a known crash or count it twice',
+    xCard(22).querySelector('.wrongs')?.textContent.trim() === '1 crash' && !/would not play/.test(xCard(22).textContent));
+xh.pick('#ssort','wrong');
+yes('a missing report still counts in Most gone wrong', xh.all('[data-person]')[0].dataset.person === '20');
+open(xh, '20');
+yes('staff see why a crash is listed without a file and keep the launcher evidence',
+    /launcher reported a crash/i.test(xh.text('sessionlist')) && /Windows exception/.test(xh.text('sessionlist')));
+xh.press('[data-logs="alone"]'); await xh.settle();
+yes('Logs explains the crash without offering a snapshot review',
+    /launcher reported a crash/i.test(xh.text('logtop')) && !xh.id('loglooked'));
+xh.press('[data-close]');
+const xFilter = (mode) => exits.filter(s => sessionMatches(s,'',mode,'all')).map(s => s.session).join();
+yes('crashes include the reported exits, without calling a script error a crash',
+    xFilter('bad') === 'alone,exception,both,warning,legacy');
+yes('the warning still has its text but the crash takes priority', xFilter('warn') === '');
+yes('Nothing wrong excludes every reported crash', xFilter('clean') === 'exit,patch');
+yes('With issues includes each event once', xFilter('any') === 'alone,exception,both,warning,other,legacy');
+yes('Crashes not looked at still requires a real crash file', xFilter('unlooked') === 'both');
+yes('search finds both a reported crash and the older exception without a crash file',
+    sessionMatches(exits[0], 'crash', 'all', 'main') && sessionMatches(exits[5], 'crash', 'all', 'main'));
+
+// A retry can deliver the evidence even when the end never arrived.
+// It settles whether the game is running, not when it stopped.
+const noEnd = [
+  mk({ session:'file', who:'31', end:0, minutes:0, troubleAt:'bad', troubleFile:'crash.log' }),
+  mk({ session:'windows', who:'32', end:0, minutes:7, troubleAt:'bad', troubleFile:'launcher.log', exceptionExit:true }),
+  mk({ session:'reported', who:'33', end:0, minutes:0, why:'crash' }),
+  mk({ session:'script', who:'34', end:0, minutes:0, troubleAt:'bad', troubleFile:'launcher.log', trouble:'a script threw' })
+];
+const missing = await load({ data:{ sessions:noEnd } });
+const showing = mode => {
+  missing.pick('#sshow', mode);
+  return missing.all('[data-person]').map(p => p.dataset.person).sort().join();
+};
+yes('a known crash without an end never appears live, but an unrelated error does', showing('now') === '34');
+yes('those crashes stay under Crashed and No end sent', showing('bad') === '31,32,33' && showing('open') === '31,32,33');
+yes('a missing end does not add live minutes to a crashed game',
+    missing.win.sessionMins(noEnd[0]) === 0 && missing.win.sessionMins(noEnd[1]) === 7);
+
 const crashed = mk({ trouble:'the game crashed', troubleAt:'bad', troubleFile:'crash.log', troubleLine:'Uncaught TypeError: boom' });
 const wonting = mk({ trouble:'an update did not install', troubleAt:'warn' });
 const clean   = mk({});

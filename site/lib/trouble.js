@@ -16,7 +16,7 @@ const path   = require('path');
 const { FOR_BOT } = require('./base');
 const { jsonFile, putJson } = require('./store');
 const { putSessions, retentionSay, sessionKey, sessionRows, SESSIONS_DAYS,
-  slogFile } = require('./sessions');
+  SKYRIM_EXIT, slogFile } = require('./sessions');
 
 /*
   Did this session go wrong, and how badly?
@@ -189,7 +189,6 @@ function crashOf(logs) {
 
 /* Red before yellow. Keep the crash report first, then a Windows exception
    exit observed by the launcher, then other red lines and load order. */
-const SKYRIM_EXIT = [['Skyrim ended with Windows exception 0x', 'the Skyrim process exited with a Windows exception']];
 function readTrouble(logs, serverLines, profile) {
   const mine = {};
   for (const name of Object.keys(logs || {})) mine[name] = thisSessionOf(name, logs[name]);

@@ -343,6 +343,13 @@ load says "Shared NPC runtime carried on from the previous gamemode load"
 with its counts. `game/tests/test-3296-npc-handover.js` holds all of it. A
 server restart still loads the cast from the saved world, as above.
 
+Only unfinished reads need a navigation job (#9718). When two areas use
+the same mesh, the second area can reuse the first area's finished mesh.
+A rejected record leaves its ID so another area won't repeat the failed
+read. When a walker stays on the same triangle, the server reads its three
+corners once to check the floor under both positions. It discards those
+coordinates at the end of the step.
+
 ## Dungeon tiers and returns
 
 Fixed cave and dungeon tiers scale maximum health and outgoing weapon or spell

@@ -34,6 +34,9 @@
     I  Tier 4 needs three: a party of two is refused, and may join once three
        are fighting.
     J  A restart makes nobody twice, and keeps the tier a fight runs at.
+    Q  The guild's work there (#10510): each tier's is its own, kills and the
+       end chest count only while the camp runs at it, the map marks the camp,
+       and the work says so while the camp is quiet.
     K  Staff, Content, Dungeons: all sixteen camps by name, hold and tiers,
        with who is at each and how many of its chests are opened. An admin
        closes one, which empties it and takes the panel down, and opens it
@@ -320,6 +323,50 @@ yes('J3 the fight runs at its tier still', C().tier(endOf(REST)) === 4 && same(o
 yes('J4 they are of the population, a camp\'s, and staff may clear them', w.box().__thornswoodNpcPopulation.staffKillable(idOfSpot(REST, REST.spots[0])) === true);
 yes('J5 staff see the camps by name, hold and tiers', R().staffRows().rows.some(function (r) { return r.name === 'Hamvir\'s Rest' && r.tiers.join() === '1,2,3,4' && r.active; }));
 
+// ----------------------------------------------------------------- Q --
+// The site says which characters are one account's, and the trade window which trader is spoken to: both are test-1621's.
+w.box().__thornswoodAccountProfiles = function (pid) { return [pid]; };
+w.box().__thornswoodMerchantTrade.questAdmission = function () { return function () { return true; }; };
+const Q = w.box().__thornswoodQuests, SIGNET = w.idOf('17002:Thornswood-Content.esp');
+const traderOf = function (id) { return w.idOf(Q.delves().find(function (r) { return r.id === id; }).merchantRef); };
+const work = function (a, id) { return Q.describe(a, traderOf(id)).find(function (o) { return o.id === id; }) || {}; };
+const act = function (a, verb, id) { return Q.act(a, verb, id, null, traderOf(id)); };
+const GRAVES = 'd-hamvir-4', WEBS = 'd-hamvir-3';
+yes('Q1 the guild offers the work of each tier of Hamvir\'s Rest, and says what guards the chest (' + work(CID, GRAVES).check + ')',
+    work(CID, GRAVES).canTake && work(DOT, WEBS).canTake && /Go to Hamvir's Rest at tier 4 with your party, defeat what guards its end chest, a draugr overlord, and open the chest\. The Guild Signet is in it/.test(work(CID, GRAVES).check));
+yes('Q2 Cid and Eve take tier 4\'s, and Dot takes tier 3\'s', act(CID, 'take', GRAVES).ok && act(EVE, 'take', GRAVES).ok && act(DOT, 'take', WEBS).ok);
+const mark = Q.activeView(CID).find(function (r) { return r.id === GRAVES; });
+yes('Q3 the map marks the camp (' + mark.position + ')', mark.position.join() === w.row(w.idOf(endOf(REST))).pos.join());
+[CID, DOT, EVE].forEach(function (a) { go(a, byEnd(REST)); });
+on(REST).forEach(function (s) { w.die(idOfSpot(REST, s), DOT, null); });
+yes('Q4 twenty dead at tier 4 are none of tier 3\'s work (' + work(DOT, WEBS).kills + ')', work(DOT, WEBS).kills === 0 && !work(DOT, WEBS).canReturn);
+w.box().__thornswoodSocial.partyOf = function (pid) { const m = [CID, DOT, EVE].map(pidOf); return m.indexOf(Number(pid)) >= 0 ? { leader: m[0], members: m } : null; };
+chest(endOf(REST), CID);
+w.run(5000);
+yes('Q5 the end chest gives Cid the Guild Signet, and Eve of the same party beside them (' + w.count(CID, SIGNET) + ', ' + w.count(EVE, SIGNET) + ')', w.count(CID, SIGNET) === 1 && w.count(EVE, SIGNET) === 1 && work(CID, GRAVES).canReturn);
+yes('Q6 and Dot, whose work is tier 3\'s, nothing', w.count(DOT, SIGNET) === 0 && !work(DOT, WEBS).canReturn);
+yes('Q7 cleared, the camp is quiet, and the work Dot holds says it waits', !R().isActive(endOf(REST)) && /Hamvir's Rest is quiet now/.test(work(DOT, WEBS).check));
+yes('Q8 but not the work Cid has done', !/quiet now/.test(work(CID, GRAVES).check));
+// The stand-in lacks records of some of what the chest paid, and the turn-in checks the whole pack. One it has stays as it is: the merchants read theirs again at a restart.
+w.row(CID).inventory.entries.forEach(function (e) {
+  const has = w.mp().lookupEspmRecordById(e.baseId);
+  if (!has || !has.record) { w.record(w.mp().getDescFromId(e.baseId), 'MISC', {}); }
+});
+const purse = w.count(CID, GOLD), paid = act(CID, 'return', GRAVES);
+yes('Q9 turned in: the signet goes and 150 gold comes (' + JSON.stringify(paid) + ')', paid.ok && w.count(CID, SIGNET) === 0 && w.count(CID, GOLD) === purse + 150);
+w.box().__thornswoodSocial.partyOf = realParty;
+[ANN, CID, DOT, EVE].forEach(function (a) { go(a, FAR); });
+w.run(20000);
+R().staffTurn(endOf(REST).toLowerCase(), true);
+go(DOT, west(REST, 118 * 70));
+yes('Q10 active again, it says so no more', !/quiet now/.test(work(DOT, WEBS).check) && tiers(DOT) === '1,2,3,4');
+w.say(DOT, '/dungeon tier 3');
+w.run(200);
+w.say(DOT, '/dungeon enter');
+w.run(200);
+on(REST).slice(0, 8).forEach(function (s) { w.die(idOfSpot(REST, s), DOT, null); });
+yes('Q11 eight dead at tier 3 are the work done (' + work(DOT, WEBS).kills + ')', C().tier(endOf(REST)) === 3 && work(DOT, WEBS).kills === 8 && work(DOT, WEBS).canReturn);
+
 // ----------------------------------------------------------------- K --
 for (let m = 0; m < 60 && R().staffRows().finding; m++) { w.run(MIN); }
 ALL.forEach(function (a) { go(a, FAR); });
@@ -390,7 +437,7 @@ ask('/staffworld dungeons view');
 yes('K9 Open All opens every camp, each with its first tier there (' + answer.said + ' ' + [opened(), standing()] + ')', opened() === 16 && standing() === 16);
 // Traders and boards tell of what is active (Patrick, 27 Dec 2026), a camp too.
 const RUM = function () { return w.box().__thornswoodDungeonRumours; };
-const TOWN = { Hjaalmarch: 'morthal', 'The Pale': 'dawnstar', Falkreath: 'falkreath', Whiterun: 'whiterun' };
+const TOWN = { Hjaalmarch: 'morthal', 'the Pale': 'dawnstar', Falkreath: 'falkreath', Whiterun: 'whiterun' };
 const paper = function (c) { return RUM().trouble(TOWN[c.hold]).find(function (r) { return r.name === c.name; }); };
 const untold = DOC.camps.filter(function (c) { const r = paper(c); return !r || / hold$/.test(r.where) || r.tiers.join() !== Object.keys(c.wants).sort().join() || r.omen; });
 yes('K9b each hold\'s board names its camps, where they are and their tiers (' + untold.map(function (c) { return c.name + ' ' + JSON.stringify(paper(c)); }).join('; ') + ')', untold.length === 0);
@@ -407,6 +454,9 @@ yes('K10 Close All closes and empties them (' + [opened(), standing()] + ')', op
 ask('/staffworld dungeons shut ' + wire(gorge));
 yes('K11 a camp is shut down (' + answer.said + ')', answer.ok && rowOf(GORGE).shut === true);
 w.run(COOLDOWN + 5 * MIN);
+const ASK_GORGE = Q.delves().find(function (r) { return r.delve.place === GORGE.name; });
+const gorgeWork = function () { return w.box().__thornswoodQuests.describe(DOT, traderOf(ASK_GORGE.id)).find(function (o) { return o.id === ASK_GORGE.id; }); };
+yes('K11b and its work is not given, and says why (' + gorgeWork().check.slice(-60) + ')', gorgeWork().state === 'unavailable' && /is closed for now/.test(gorgeWork().check));
 yes('K12 and stays empty whoever is at it, its cooldown over', on(GORGE).length === 0 && !R().isActive(gorge));
 go(ANN, west(GORGE, 100 * 70));
 yes('K13 with no panel', !panel(ANN).open);
