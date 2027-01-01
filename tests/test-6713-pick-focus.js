@@ -105,7 +105,7 @@ function world() {
     Date: { now: () => G.now },
     Math, JSON, Number, String, Object, Array, Error,
     require: (m) => (m === 'fs'
-      ? { writeFileSync: () => { }, unlinkSync: () => { } }
+      ? { writeFileSync: () => { G.writes = (G.writes || 0) + 1; }, unlinkSync: () => { } }
       : require(m)),
     log: function () { G.lines.push(Array.prototype.join.call(arguments, ' ')); },
     say: function (s) { G.lines.push(String(s)); },
@@ -123,6 +123,13 @@ function world() {
   return G;
 }
 
+{
+  const G = world();
+  G.menuChose(123); G.menuChose(123);
+  yes('a repeated choice writes only one request for a join pass', G.writes === 1);
+  G.menuChose(234);
+  yes('a different character still needs a new pass', G.writes === 2);
+}
 // 1. The pick said again, every two seconds, while a panel holds the keyboard.
 for (const who of ['settings', 'help', 'skills']) {
   const G = world();

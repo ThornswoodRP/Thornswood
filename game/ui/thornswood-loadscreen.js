@@ -33,10 +33,10 @@
   hint twice running. Over the hint, what staff last announced, when they did
   within the hour.
 
-  WHEN. Up when the load starts, down when it ends. Not while the character
-  choice is up: that page already shows the painting, and it is how
-  somebody picks, so a load under it (the game's own at the main menu) stays
-  under it. If the choice goes while the load is still on, this comes up then.
+  A character pick starts the same screen immediately, even before the first
+  game tick. The preview can finish its own load during that wait. Only the
+  chosen character arriving (or returning to the choice) ends the join.
+  Ordinary loads still follow the native menu, underneath any visible choice.
 
   THE RECORD. 'load:up' and 'load:down' to thornswood-front.js, with this
   page's own clock and how far the loop played, because they are sent during
@@ -50,8 +50,10 @@
 
   var ID = 'ts-load';
   var root = null, elHint = null, elStaff = null, vid = null;
-  var up = false, waiting = false, upAt = 0, playedFrom = 0, lastHint = '', menuMusicStopped = false;
+  var up = false, waiting = false, upAt = 0, playedFrom = 0, lastHint = '', stoppedMenu = null;
   var staffLine = '', staffAt = 0;
+  var joining = false, spawning = false, arrivalTimer = 0;
+  var nativeLoad = window.skyrimPlatformLoading === true;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'load:' + what); } catch (e) { }
@@ -172,7 +174,7 @@
   function show() {
     mount();
     if (up) { return; }
-    if (choiceUp()) { waiting = true; return; }
+    if (!joining && choiceUp()) { waiting = true; return; }
     waiting = false;
     up = true;
     upAt = Date.now();
@@ -194,18 +196,18 @@
   function stopMenuMusic() {
     // The menu theme carries through the first load into the world, then
     // belongs to the menu no longer. Later loading screens stay quiet.
-    if (!menuMusicStopped && window.thornswoodSelect && window.thornswoodSelect.stopMusic) {
+    if (stoppedMenu !== window.thornswoodSelect && window.thornswoodSelect && window.thornswoodSelect.stopMusic) {
       window.thornswoodSelect.stopMusic();
-      menuMusicStopped = true;
+      stoppedMenu = window.thornswoodSelect;
     }
   }
 
-  function hide() {
+  function hide(keepMusic) {
     waiting = false;
     if (!up) { return; }
     up = false;
     if (root) { root.className = ''; }
-    stopMenuMusic();
+    if (!keepMusic) stopMenuMusic();
     var played = 0;
     if (vid) {
       played = vid.currentTime - playedFrom;
@@ -216,8 +218,31 @@
     tell('down at ' + now + ', up ' + (now - upAt) + ' ms, the loop played ' + played.toFixed(2) + ' s');
   }
 
+  function begin() {
+    if (joining) return;
+    joining = true;
+    spawning = false;
+    show();
+  }
+
+  function finish(cancelled) {
+    if (!joining) return;
+    if (arrivalTimer) clearTimeout(arrivalTimer);
+    arrivalTimer = 0;
+    joining = spawning = false;
+    if (cancelled || !nativeLoad) hide(cancelled);
+  }
+
+  function failed() {
+    if (!joining) return;
+    finish(true);
+    tell('failed');
+  }
+
   function onLoading(loading) {
-    if (loading) { show(); } else { hide(); }
+    nativeLoad = loading;
+    if (loading) show();
+    else if (!joining) hide();
   }
 
   window.addEventListener('skyrimPlatform:loading', function (e) {
@@ -238,10 +263,27 @@
   function start() {
     mount();
     watchChoice();
+    var select = window.thornswoodSelect;
+    if (select && select.isJoining && select.isJoining()) begin();
     if (window.skyrimPlatformLoading === true) { show(); }
   }
 
   window.thornswoodLoadscreen = {
+    begin: begin,
+    accepted: function () {
+      // Give the server its full three minutes to explain a missing pass
+      // (#11261) before recovering from a missing owner message.
+      if (joining && !spawning && !arrivalTimer) arrivalTimer = setTimeout(failed, 210000);
+    },
+    spawning: function () {
+      if (!joining) return;
+      spawning = true;
+      if (arrivalTimer) clearTimeout(arrivalTimer);
+      arrivalTimer = 0;
+    },
+    arrived: function () { finish(false); },
+    failed: failed,
+    cancel: function () { finish(true); },
     // Handed over by the announcement's owner script (staff-world.ts).
     staff: function (text) {
       staffLine = typeof text === 'string' ? text : '';

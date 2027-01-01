@@ -448,6 +448,18 @@ function game(priorDenial) {
 
 const SENTENCE = 'Thornswood is full: 25 people are in the world, the most it holds at once.';
 
+for (const here of [false, true]) {
+  const G = game();
+  G.box.globalThis.__thornswoodInWorld = here;
+  G.box.T.joinFailed = true;
+  G.tick();
+  yes('a failed join only quits the world from an update, in world ' + here, !G.quit);
+  G.update(); G.tick(); G.update();
+  yes('a failed join offers a retry once, in world ' + here,
+    G.net.destroyed === 1 && G.quit === Number(here) && !G.box.T.joinFailed &&
+    G.box.menuPhase === 0 && G.box.menuAgain && G.box.menuAgain.ended.includes('try again'));
+}
+
 {
   // A refused login before the first load (#11261). After 90 seconds
   // watchChoice has given up tracking the pick. The server's timeout is
@@ -459,6 +471,7 @@ const SENTENCE = 'Thornswood is full: 25 people are in the world, the most it ho
   G.tick();
   yes('unset engine storage does not show a refusal', G.box.menuAgain === null);
   G.now += 180000;
+  G.box.T.joinFailed = true; // A concurrent failure must not replace the specific reason.
   G.box.sp.storage.thornswoodConnectionDenied = { at: G.now, error: 'Pick your character again.' };
   G.net.up = false; // NetworkingService closes it on the next tick.
   G.tick();
