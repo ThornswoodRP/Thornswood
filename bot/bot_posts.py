@@ -169,7 +169,7 @@ def post_labels(forum, label, tags, areas):
 
 
 def dev_issue(title, mark, follow_up=False):
-    """Dev thread names can contain player names and links. Only publish
+    """Dev thread titles can contain names and links. Only publish
        fixed topic words and an opaque receipt, including after closure."""
     topic = 'playtest'
     for words, subject in (
@@ -188,7 +188,7 @@ def dev_issue(title, mark, follow_up=False):
     subject = 'Dev %s on %s (%s)' % (kind, topic, mark[:8])
     body = ('A tester reported a problem on Dev. Staff can find the original in Dev Test Findings '
             'by searching for this issue number in the reply. Add the steps and expected result '
-            'here without player names, private links, files or logs.\n\n'
+            'here without names, private links, files or logs.\n\n'
             'Done when: the problem is fixed, or the team has said on this issue why it stays.\n')
     return subject, body + (_carry_line(mark) if follow_up else _mark_line(mark))
 

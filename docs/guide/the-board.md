@@ -206,7 +206,7 @@ with `triage` and either `Suggestion` or `Tester report`. It answers on the
 post with the issue number and again when the issue closes. Private Dev
 reports also get `Dev Findings`. Search #dev-test-findings for the issue
 number to read the post, then summarize the problem on the board without
-player names, private links, attachments or logs (`bot\README.md`, Testing).
+names, private links, attachments or logs (`bot\README.md`, Testing).
 
 To sort one, read it, put on the right `area:` label if it has none or the
 wrong one, and take `triage` off. `area: triage` is for issues the team
