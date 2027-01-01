@@ -301,6 +301,9 @@ once in the log.
   member writes `Checked: passed`, which takes the post down, and a red
   cross files the finding and writes `Checked: failed` naming it, both with
   who, when and the post's replies. The same holds in `#dev-test-tasks`.
+  The bot reads every page. If the replies run over 6,000 characters, both
+  copies show the newest replies in order and count the earlier ones left
+  in the Discord post. Empty replies have their own count (#11018).
   Each mark is written once (`test-marks.json` in the data folder), and
   each time the bot connects it writes the marks made while it was away.
 - `#dev-test-tasks`, in Staff and seen only by staff (Patrick, 12 Oct): one
