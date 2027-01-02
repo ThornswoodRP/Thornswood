@@ -258,6 +258,9 @@ async function launcherHalf() {
   yes('the first heartbeat past the opening deadline cancels the dial before retrying',
       canceled() && !stalled.asks() && retired.length === 1 && retired[0].reason === 'open_timeout' &&
       retired[0].ageMs === 75000 && retired[0].pingQueued === 0 && retired[0].queued === 0);
+  yes('a socket that never opened reports no heartbeat events',
+      retired.length === 1 && retired[0].pingWritten === 0 && retired[0].pingQueuedAgeMs === null &&
+      retired[0].pingWriteAgeMs === null && retired[0].pongReadAgeMs === null);
   await stalled.advance(2500);
   yes('a stalled handshake retries once after backoff with a fresh token',
       stalled.asks() === 1 && stalled.dials().length === 2 && /^fresh-/.test(stalled.last().protocols[1]));
@@ -340,10 +343,34 @@ async function launcherHalf() {
       reports.length === 1 && reports[0].reason === 'receive' &&
       reports[0].error === 'ConnectionClosedPrematurely' && reports[0].sendState === 'complete' &&
       reports[0].unwritten === 0 && reports[0].pingQueued === 1 && reports[0].peer === 58 &&
+      reports[0].pingWritten === 1 && reports[0].pingWriteAgeMs === 0 && reports[0].pongReadAgeMs === null &&
       !JSON.stringify(reports).includes('private-join-token'));
   await dropped.advance(2500);
   yes('an interrupted read retires the socket at once and reconnects with a fresh token',
       dropped.closed(peer) && dropped.dials().length === 2 && /^fresh-/.test(dropped.last().protocols[1]));
+
+  // #6494. Other messages and a later blocked ping must leave the last
+  // successful ping write and the last received pong visible on their own.
+  const ages = await launcher();
+  await ages.configure('private-token');
+  const active = ages.last().n;
+  await ages.admit(active, 59);
+  await ages.advance(25500);
+  await ages.send({do:'say', n:active, msg:{t:'pong'}});
+  await ages.advance(14000);
+  await ages.send({do:'mode', mode:'yell'});
+  await ages.send({do:'send-outcome', n:active, answer:'pending'});
+  await ages.advance(22500);
+  await ages.send({do:'say', n:active, msg:{t:'pos', who:[]}});
+  await ages.advance(3000);
+  await ages.send({do:'interrupt-read', n:active});
+  const lastBeat = ages.host('debug').filter(s=>s.startsWith('{"event":"voice_socket_closed"'))
+    .map(JSON.parse).find(s=>s.peer===59);
+  yes('a queued native ping is distinct from a successful write and from the latest voice message',
+      !!lastBeat && lastBeat.pingQueued === 2 && lastBeat.pingWritten === 1 && lastBeat.pongRx === 1 &&
+      lastBeat.pingQueuedAgeMs === 15000 && lastBeat.pingWriteAgeMs === 40000 &&
+      lastBeat.pongReadAgeMs === 39500 && lastBeat.rxAgeMs === 3000 && lastBeat.txAgeMs === 25500 &&
+      lastBeat.sendState === 'pending' && !JSON.stringify(lastBeat).includes('private-token'));
 
   /*
     #519. Joined, and then nothing: the socket has gone half open. The
