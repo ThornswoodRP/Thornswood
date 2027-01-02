@@ -56,7 +56,7 @@ fs.writeFileSync(path.join(PRIV, 'door.json'), JSON.stringify({ passKey: KEY }))
 const logged = [];
 const box = {
   console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
-  require: require, Buffer: Buffer,
+  require: require('./fixtures/release-stamp')('1.3.21'), Buffer: Buffer,
   Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
   setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { },
   mp: standInEngine({
@@ -69,9 +69,9 @@ vm.runInContext(src.slice(a, b), box, { filename: 'gamemode.js (join pass)' });
 const jp = box.__thornswoodJoinPass;
 
 const now = Date.now();
-const minted = bot.mintPass(KEY, { p: 4242, s: 'bot', v: '9.9.9', d: 'bot-4242', i: now, x: now + 600000 });
+const minted = bot.mintPass(KEY, { p: 4242, s: 'bot', v: '1.3.21', d: 'bot-4242', i: now, x: now + 600000 });
 const read = jp.readPass(minted, KEY, now, 'bot');
-yes('a pass the bot signs is one the gamemode reads: profile, launcher, account', read.ok === true && read.p === 4242 && read.v === '9.9.9' && read.d === 'bot-4242');
+yes('a pass the bot signs is one the gamemode reads: profile, launcher, account', read.ok === true && read.p === 4242 && read.v === '1.3.21' && read.d === 'bot-4242');
 yes('a pass signed with another key is refused', jp.readPass(bot.mintPass('another key', { p: 4242, s: 'bot', i: now, x: now + 600000 }), KEY, now, 'bot').ok !== true);
 yes('a pass for another server is refused', jp.readPass(bot.mintPass(KEY, { p: 4242, s: 'dev', i: now, x: now + 600000 }), KEY, now, 'bot').ok !== true);
 
@@ -155,7 +155,7 @@ const GOOD = {
   const b1 = new bot.Bot(e, { port: 7801, password: 'pw' });
   await b1.connect(1000);
   yes('the bot connects with the server\'s own password', b1.state === 'connected' && e.sent[0].port === 7801 && e.sent[0].password === 'pw');
-  const p1 = bot.mintPass(KEY, { p: 4242, s: 'bot', v: '9.9.9', d: 'bot-4242', i: now, x: now + 600000 });
+  const p1 = bot.mintPass(KEY, { p: 4242, s: 'bot', v: '1.3.21', d: 'bot-4242', i: now, x: now + 600000 });
   const got = await b1.login(4242, { pass: p1, loginKey: bot.passLoginKey(KEY, p1) }, 1000);
   const loginSent = JSON.parse(e.sent[1].contentJsonDump);
   yes('the login is skymp5-client\'s: loginWithSkympIo with the profile id', e.sent[1].t === 1 && loginSent.customPacketType === 'loginWithSkympIo' && loginSent.gameData.profileId === 4242);

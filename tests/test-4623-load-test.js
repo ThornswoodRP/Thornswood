@@ -154,7 +154,7 @@ function botChecks() {
   const sig = crypto.createHmac('sha256', 'k'.repeat(64)).update('jp1.' + parts[1]).digest('base64url');
   yes('the login challenge is answered once, with a pass signed by the load copy\'s key for its profile and server, and a Discord id of its own',
     proof && proof.customPacketType === 'thornswoodLoginProof' && parts[0] === 'jp1' && parts[2] === sig && body.p === 1900000123 && body.s === 'dev' &&
-    body.d === 'load-1900000123' && body.x > Date.now() + 3600000);
+    body.d === 'load-1900000123' && body.v === server.LOAD_LAUNCHER && body.x > Date.now() + 3600000);
   const lk = crypto.createHmac('sha256', 'k'.repeat(64)).update('jpk1.' + parts[2]).digest('base64url');
   yes('its mac is the launcher\'s: HMAC of jlp1.<nonce> under the pass\'s login key', proof && proof.mac === crypto.createHmac('sha256', lk).update('jlp1.nonce-1').digest('base64url'));
   c.sent.splice(1, 1);
@@ -562,6 +562,9 @@ async function boxChecks() {
       st.thornswoodSite === undefined && st.discordWebhook === undefined && st.password === undefined && st.thornswoodLoadOrderRefuse === undefined);
     yes('its own ports, seats, a dev name, the pass held, and a pass key of its own', st.port === 7797 && st.thornswoodVoicePort === 7799 && st.maxPlayers === 50 &&
       st.thornswoodServer === 'dev' && st.thornswoodRequirePass === true && /^[0-9a-f]{64}$/.test(JSON.parse(fs.readFileSync(path.join(out, 'private', 'door.json'), 'utf8')).passKey));
+    const stamp = JSON.parse(fs.readFileSync(path.join(out, 'thornswood-build.json'), 'utf8'));
+    yes('the separate load server has the same package as its bot passes',
+      stamp.launcherVersion === server.LOAD_LAUNCHER && /^1\.3\.\d{1,5}$/.test(stamp.launcherVersion));
     yes('the server\'s program and gamemode are copied, its gamemode tables too, and not its world', fs.existsSync(path.join(out, 'dist_back', 'skymp5-server.js')) && fs.existsSync(path.join(out, 'gamemode.js')) &&
       fs.existsSync(path.join(out, 'gamemode-tables', 'ADMIN_ITEMS.json')) &&
       !fs.existsSync(path.join(out, 'world')) && /^[0-9a-f]{64}$/.test(r.engine));
@@ -620,7 +623,7 @@ async function boxChecks() {
     const gone = url(odd).replace(/:\d+\//, ':1/');
     yes('one that does not answer stops it', /could not be read .*nobody can say it is empty/.test(await someoneOn([gone])));
     // Load-Box.ps1, the box's half, stops before it lays anything out.
-    const ps = require('child_process').spawnSync(process.platform === 'win32' ? 'where' : 'which', ['pwsh']);
+    const ps = require('child_process').spawnSync(process.platform === 'win32' ? 'where' : 'which', ['pwsh'], { windowsHide: true });
     if (ps.status !== 0) {
       console.log('SKIP  Load-Box.ps1 under pwsh: there is no pwsh here');
     } else {
@@ -629,7 +632,7 @@ async function boxChecks() {
         const box = path.join(BOT, 'Load-Box.ps1');
         // Not spawnSync: the stand-in servers it asks are in this process.
         const runBox = (extra) => new Promise((ok) => {
-          require('child_process').execFile('pwsh', ['-NoProfile', '-File', box, '-Out', path.join(t2, 'out'), '-ServersRoot', t2].concat(extra), { encoding: 'utf8' },
+          require('child_process').execFile('pwsh', ['-NoProfile', '-File', box, '-Out', path.join(t2, 'out'), '-ServersRoot', t2].concat(extra), { encoding: 'utf8', windowsHide: true },
             (e, stdout) => ok({ status: e ? e.code : 0, stdout: String(stdout) }));
         });
         let r = await runBox(['-Watch', url(empty)]);
@@ -701,7 +704,8 @@ async function voiceChecks() {
     const body = parts.length === 3 ? JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8')) : {};
     yes('the gamemode\'s command queue holds "/joinpass <pass>" under the bot\'s own profile, its pass signed for that profile and server',
       cmds.length === 1 && /^\/joinpass jp1\./.test(c.text) && Number(c.profileId) === 1900000777 &&
-      parts[2] === crypto.createHmac('sha256', 'p'.repeat(64)).update('jp1.' + parts[1]).digest('base64url') && body.p === 1900000777 && body.s === 'dev');
+      parts[2] === crypto.createHmac('sha256', 'p'.repeat(64)).update('jp1.' + parts[1]).digest('base64url') &&
+      body.p === 1900000777 && body.s === 'dev' && body.v === server.LOAD_LAUNCHER);
     yes('what the socket carried is counted both ways', b.wsUp > 0 && b.wsDown > 0);
     b.advance(Date.now() + 61000);
     let again = [];

@@ -322,7 +322,9 @@ function world(opts) {
     makePass in site/server.js does.
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
-  const files = Object.assign({ 'private/door.json': Object.assign({ passKey: PASS_KEY }, opts.site ? { site: 'https://site.invalid', key: 'door-key' } : {}) },
+  const launcherVersion = '1.3.21';
+  const files = Object.assign({ 'thornswood-build.json': { launcherVersion },
+    'private/door.json': Object.assign({ passKey: PASS_KEY }, opts.site ? { site: 'https://site.invalid', key: 'door-key' } : {}) },
     STARTS_NPCS ? alphaLedgerFiles() : {}, opts.omens ? {} : drawnOmens(opts.start || STARTS_AT), opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
@@ -1836,7 +1838,7 @@ function world(opts) {
   function passFor(pid) {
     let server = 'main';
     try { server = String(JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')).thornswoodServer || '').trim().toLowerCase() || 'main'; } catch (e) { }
-    return mintPass(PASS_KEY, { p: pid, s: server, v: '9.9.9', d: 'discord-' + pid, i: clock, x: clock + 600000 });
+    return mintPass(PASS_KEY, { p: pid, s: server, v: launcherVersion, d: 'discord-' + pid, i: clock, x: clock + 600000 });
   }
   function sendPass(actorId) {
     const row = store.get(actorId >>> 0);

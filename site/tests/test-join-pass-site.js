@@ -235,7 +235,8 @@ async function main() {
 
   r = await ask({ body: { ticket: '111', profileId: 700, version: '1.1.101' }, linked: MINE });
   yes('a launcher from before Velopack is told where to install its replacement',
-      r.code === 403 && r.obj.why === 'update' && !r.obj.pass && /thornswood\.net\/downloads/.test(r.obj.message));
+      r.code === 403 && r.obj.why === 'update' && !r.obj.pass &&
+      r.obj.message.includes('Install it once from thornswood.net/downloads, then press Play again.'));
 
   r = await ask({ body: { ticket: '111', profileId: 700, channel: 'dev', version: '1.1.102.2' }, linked: MINE,
                   standing: { '111': { dev: true, devBuild: true } } });

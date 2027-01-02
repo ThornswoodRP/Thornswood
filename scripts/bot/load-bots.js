@@ -112,6 +112,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { Bot, MSG, loadAddon, mintPass, passLoginKey } = require('./bot.js');
+const { LOAD_LAUNCHER } = require('./New-LoadServer.js');
 const { face } = require('./Bot-Pass.js');
 
 const MOVE_MS = 130;           // SendInputsService.sendMovement's sendMovementRateMs
@@ -515,7 +516,7 @@ class LoadBot extends Bot {
 
   // A new pass, as the site signs one every minute, sent the front plugin's way.
   sendPass(now) {
-    const pass = mintPass(this.passKey, { p: Number(this.profileId), s: this.server, v: 'load-test', d: 'load-' + this.profileId, i: now, x: now + 600000 });
+    const pass = mintPass(this.passKey, { p: Number(this.profileId), s: this.server, v: LOAD_LAUNCHER, d: 'load-' + this.profileId, i: now, x: now + 600000 });
     this.wsSend({ t: 'chat', text: '/joinpass ' + pass });
     this.passSentAt = now;
   }
@@ -641,7 +642,7 @@ class LoadBot extends Bot {
     if (this.step === 'connecting' && this.state === 'connected') {
       if (this.passKey) {
         const at = Date.now();
-        const pass = mintPass(this.passKey, { p: Number(this.profileId), s: this.server, v: 'load-test', d: 'load-' + this.profileId, i: at, x: at + 4 * 3600000 });
+        const pass = mintPass(this.passKey, { p: Number(this.profileId), s: this.server, v: LOAD_LAUNCHER, d: 'load-' + this.profileId, i: at, x: at + 4 * 3600000 });
         this.pass = { pass, loginKey: passLoginKey(this.passKey, pass) };
       }
       this.sendCustom({ customPacketType: 'loginWithSkympIo', gameData: { profileId: Number(this.profileId) } });

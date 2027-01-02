@@ -70,6 +70,14 @@ const https = require('https');
 const path = require('path');
 
 const REPO = path.resolve(__dirname, '..', '..');
+// A load copy has its own synthetic launcher and its own pass key. Keep
+// version checks on for the copy without copying a real server's identity.
+const LOAD_LAUNCHER = '1.3.0';
+function writeLoadIdentity(out) {
+  fs.mkdirSync(path.join(out, 'private'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'private', 'door.json'), JSON.stringify({ passKey: crypto.randomBytes(32).toString('hex') }) + '\n');
+  fs.writeFileSync(path.join(out, 'thornswood-build.json'), JSON.stringify({ launcherVersion: LOAD_LAUNCHER }) + '\n');
+}
 const SE_DATA = 'https://gitlab.com/pospelov/se-data/-/raw/main/';
 const MASTERS = {
   'Skyrim.esm': '9ec6b3818bbd002487bdc4104add07f814cc067e70c79ea2d164108a6c960f04',
@@ -239,8 +247,7 @@ async function build(o) {
 
   const settings = runnerSettings({ order, seats, port: Number(o.port) || 7777, npcs, shape });
   fs.writeFileSync(path.join(out, 'server-settings.json'), JSON.stringify(settings, null, 2) + '\n');
-  fs.mkdirSync(path.join(out, 'private'), { recursive: true });
-  fs.writeFileSync(path.join(out, 'private', 'door.json'), JSON.stringify({ passKey: crypto.randomBytes(32).toString('hex') }) + '\n');
+  writeLoadIdentity(out);
   console.log('the load server is in ' + out + ': fork ' + commit + ', ' + shape + ', ' + seats + ' seats, ' + order.length + ' plugins, engine NPCs ' + (npcs ? 'on' : 'off'));
   return { out, commit, settings };
 }
@@ -390,8 +397,7 @@ function fromInstalled(o) {
   const scripts = path.join(dataDir, 'scripts');
   if (!fs.existsSync(scripts)) { throw new Error(from + ' has no ' + scripts + ', which the engine reads the Papyrus scripts from'); }
   copyTree(scripts, path.join(out, 'data', 'scripts'));
-  fs.mkdirSync(path.join(out, 'private'), { recursive: true });
-  fs.writeFileSync(path.join(out, 'private', 'door.json'), JSON.stringify({ passKey: crypto.randomBytes(32).toString('hex') }) + '\n');
+  writeLoadIdentity(out);
   for (const name of LEDGER) { fs.copyFileSync(path.join(theirPrivate, name), path.join(out, 'private', name)); }
   // The price lists, copied like the ledger, so the copy's traders quote
   // what the server's quote. A server nobody has submitted a list to has no
@@ -429,4 +435,4 @@ if (require.main === module) {
   main().then((c) => { process.exitCode = c; }, (e) => { console.log('NEW LOAD SERVER FAILED: ' + (e && e.message || e)); process.exitCode = 1; });
 }
 
-module.exports = { runnerSettings, build, copyGame, fromInstalled, startPoints, checkMaster, MASTERS, WHITERUN, TRADERS_ROOM, GAMEPLAY_KEYS };
+module.exports = { runnerSettings, build, copyGame, fromInstalled, startPoints, checkMaster, MASTERS, WHITERUN, TRADERS_ROOM, GAMEPLAY_KEYS, LOAD_LAUNCHER };
