@@ -280,6 +280,37 @@ reported the scripted keyboard down and up. The result records menu state
 and whether the game named the Inventory action. The Windows input receipt
 and the following inventory open or close check are reported separately.
 
+For #6721, a traced key immediately followed by an open wait for
+`InventoryMenu` or `ContainerMenu` also writes one `inventory-timing` line.
+The clock starts at the request to Windows. Compare `inputMs` (Skyrim's
+key down), `openMs` (the menu event), `visibleMs` (the first world update
+where SkyUI reports a visible menu with positive opacity), `dataMs` (the
+first such update with entries loaded) and `populatedMs` (the first with
+a visible list and at least one item after filtering). These observations come
+from the movie itself. They do not time the monitor or read the names or
+contents of items. An unseen event stays `null`. An empty container can
+quite properly have no populated time.
+
+The inventory wait in `dev-release.json` allows up to seven seconds after
+opening for a first item before requesting the picture. The next I still
+has to close the pack. The observation ends on close, a load, a repeated
+open, a failed step, the end of the run or after fifteen seconds. Check
+`updates` and `longestGapMs` for a pause even if the menu opened. A gap
+of a second or more merits checking against the other game logs.
+
+For a character switch, compare a fresh character, the same character
+reopened and another existing character selected after logout. Use only
+the agreed test slots. To measure storage separately, face a known
+stocked container and use these two steps in a local test list before
+the picture and close. No item transfer is needed.
+
+```json
+[
+  {"do":"key","code":18,"inventoryTrace":true},
+  {"do":"wait","for":"menu","menu":"ContainerMenu","open":true,"observeItemsMs":7000,"timeout":15000}
+]
+```
+
 `camera-smoke.json` is a separate opt-in, local-only observation for the high
 view report (#6593). It is never part of the normal release run. Use matching
 runner/plugin bytes and an authorized test character. Run-RealClient selects
