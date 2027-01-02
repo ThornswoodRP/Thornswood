@@ -18,7 +18,7 @@
   the only way to find every run where a rare failure happened, such as
   test-2308's case a (#5463), was to open each failed share's log.
 
-  What it reads, for each -Workflow and each day from -Since to today: the
+  For each -Workflow and each UTC day from -Since through today, it reads the
   runs that ended in failure that day, then each run's newest jobs, then the
   annotations of each failed job whose name says it runs harnesses ("Gate
   harnesses", "Test harnesses" or "Bot harnesses"). A day is asked on its
@@ -63,7 +63,7 @@ if (-not $want -or $want -notmatch '(^|/)test-[^/]+$') { Die "-Harness $Harness 
 if ($want -notmatch '/') { $want = 'tests/' + $want }
 $paths = if ($want -match '\.(ps1|js)$') { @($want) } else { @(($want + '.ps1'), ($want + '.js')) }
 
-$today = [DateTime]::UtcNow.Date
+$today = (Get-Date -AsUTC).Date
 $from = $Since.Date
 if ($from -gt $today) { Die "-Since $($Since.ToString('yyyy-MM-dd')) is after today" }
 

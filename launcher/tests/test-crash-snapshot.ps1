@@ -80,7 +80,12 @@ namespace Thornswood
     {
 __OWNGAME__
     }
-    static class Paths { public static string Game = ""; public static string LiveMyGames = ""; public static string ProfileDir = ""; }
+    static class Paths
+    {
+        public static string Game = "", LiveMyGames = "", ProfileDir = "";
+        public static string MyGames => LiveMyGames;
+        public static bool Collection => false;
+    }
     // The same line as Files.cs; the text check below holds the two together.
     static class Files { public static string SkseLogDir { get { return Path.Combine(Paths.LiveMyGames, "SKSE"); } } }
     static class Swallow { public static void Note(string where, Exception e) { Console.WriteLine("SWALLOW=" + where + ": " + e.Message); } }
@@ -156,7 +161,10 @@ try {
     $driver = $driver.Replace('__OWNGAME__', $region.Groups[1].Value.TrimEnd() + "`n" + $block.Groups[1].Value.TrimEnd())
 
     $exe = $null
-    try { $exe = Build-LauncherCode -Exe -Main 'Thornswood.CrashSnapshotTest' -Source $driver -File (Join-Path $app 'CrashDump.cs'), (Join-Path $app 'Enforce.cs'), (Join-Path $app 'Failure.cs') }
+    try {
+        $files = 'CrashDump.cs', 'Enforce.cs', 'Failure.cs', 'IniFile.cs', 'WholeFile.cs' | ForEach-Object { Join-Path $app $_ }
+        $exe = Build-LauncherCode -Exe -Main 'Thornswood.CrashSnapshotTest' -Source $driver -File $files
+    }
     catch { ($_.Exception.Message -split "`n") | ForEach-Object { Write-Host "      $_" } }
     Yes 'CrashDump.cs and Enforce.cs build with the .NET SDK the launcher builds with' ($null -ne $exe)
     if (-not $exe) { Done }
@@ -199,7 +207,12 @@ try {
     Yes 'the report zip takes the crash log, not the snapshot' ($report.Success -and $diag -notmatch '\.dmp' -and $files -match '"crash-\*\.log"')
     # 7. kept until looked at (#2319)
     Yes 'the check in sends the sessions held and takes the site''s lookedAt only from an answer that carried it' ($discord -match 'string held = CrashDump\.HeldSessions\(\);' -and $discord -match '",\\"snapshots\\":\\"" \+ Escape\(held\)' -and $discord -match 'if \(st\.Ok && reply\.Contains\("\\"lookedAt\\""\)\) CrashDump\.NoteLookedAt\(Field\(reply, "lookedAt"\)\);')
-    Yes 'the captured session ID is used to remember its crash before the logs go up' ($discord -match 'CrashDump\.Remember\(want\[1\]\[1\], id\);' -and $discord.IndexOf('CrashDump.Remember(') -lt $discord.IndexOf('/api/play/logs", sb.ToString()'))
+    $remember = $discord.IndexOf('CrashDump.Remember(want[1][1], id);')
+    $save = $discord.IndexOf('SaveLogCopy(id, snapshot);')
+    Yes 'the captured session ID is used to remember its crash before saving and sending logs' (
+        $remember -ge 0 -and $save -gt $remember -and
+        $discord.IndexOf('SendSessionLogs(id, ticket,') -gt $save -and
+        $discord.IndexOf('PostJson(Site + "/api/play/logs",') -gt $save)
     Yes 'the person is told at the prompt that a kept snapshot waits for staff, two at most' ($shell -match 'Kept until staff mark this crash looked at, then deleted at the next Play\. Two are kept at most')
     # The setting itself has no paragraph under it (#9224); the log says it
     # the moment it is turned on, before any Play writes one.

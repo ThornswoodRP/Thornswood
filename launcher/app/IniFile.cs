@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Thornswood
 {
@@ -77,6 +79,51 @@ namespace Thornswood
             if (t.StartsWith(";") || t.StartsWith("#") || t.StartsWith("[")) return null;
             int eq = t.IndexOf('=');
             return eq <= 0 ? null : t.Substring(0, eq).Trim();
+        }
+
+        static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+
+        public static string SectionOf(IniLine line)
+        {
+            string t = line.Text.Trim();
+            return t.StartsWith("[") && t.EndsWith("]") ? t.Substring(1, t.Length - 2).Trim() : null;
+        }
+
+        /// <summary>One line into its own section: over the live one, else over the commented one, else new under the section's name.</summary>
+        public bool Put(string sectionName, string key, string value)
+        {
+            var dead = new Regex("^\\s*[#;]\\s*" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
+            string text = key + "=" + value, section = "";
+            int head = -1, commented = -1;
+            bool live = false, edited = false;
+            for (int i = 0; i < Lines.Count; i++)
+            {
+                IniLine l = Lines[i];
+                string name = SectionOf(l);
+                if (name != null)
+                {
+                    section = name;
+                    if (head < 0 && Same(name, sectionName)) head = i;
+                    continue;
+                }
+                if (!Same(section, sectionName)) continue;
+                if (commented < 0 && dead.IsMatch(l.Text)) commented = i;
+                if (!Same(KeyOf(l), key)) continue;
+                // Every live one: the game would take the last.
+                live = true;
+                if (l.Text.Substring(l.Text.IndexOf('=') + 1).Trim() == value) continue;
+                l.Text = text;
+                edited = true;
+            }
+            if (live) return edited;
+            if (commented >= 0) { Lines[commented].Text = text; return true; }
+            if (head < 0)
+            {
+                head = Lines.Count;
+                Insert(head, "[" + sectionName + "]");
+            }
+            Insert(head + 1, text);
+            return true;
         }
 
         public void Write(string path)

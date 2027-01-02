@@ -19,7 +19,7 @@ namespace Thornswood
     // The person picks their character at the game's own main menu, which our
     // plugin draws from a file this class writes
     // (Data\Platform\thornswood-characters.json) and answers with one line in
-    // Data\Platform\thornswood-choice.txt, which Shell polls while the game
+    // Data\Platform\thornswood-choice.txt, which Shell watches while the game
     // runs. The client settings carry chooseAtMenu = true and the id played
     // last, so the client waits at the menu rather than connecting as anybody.
     //
@@ -62,7 +62,7 @@ namespace Thornswood
         {
             get { return Path.Combine(Paths.Game, "Data\\Platform\\thornswood-characters.json"); }
         }
-        static string ChoiceFile
+        internal static string ChoiceFile
         {
             get { return Path.Combine(Paths.Game, "Data\\Platform\\thornswood-choice.txt"); }
         }
@@ -321,7 +321,9 @@ namespace Thornswood
         /// file or nothing worth reading in it yet. The plugin writes one line,
         /// "profileId unixMs", when the person picks at the menu. The voice
         /// session checks the timestamp against its Skyrim process start.
-        /// A read that lands mid write can be completed on the next tick.
+        /// File creation can arrive before the write finishes. All three
+        /// game writers end the record with a newline. Wait for it so a
+        /// partial id or timestamp can never start a join.
         /// </summary>
         public static int ReadChoice(out long pickedAt)
         {
@@ -329,13 +331,15 @@ namespace Thornswood
             try
             {
                 if (!File.Exists(ChoiceFile)) return 0;
-                string text = File.ReadAllText(ChoiceFile).Trim();
-                if (text.Length == 0) return 0;
-                string[] p = text.Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                int id;
-                if (p.Length == 0 || !int.TryParse(p[0], out id)) return 0;
-                if (p.Length == 2) long.TryParse(p[1], out pickedAt);
-                return id > 0 ? id : 0;
+                using var file = File.Open(ChoiceFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(file);
+                string text = reader.ReadToEnd();
+                if (!text.EndsWith("\n", StringComparison.Ordinal)) return 0;
+                string[] p = text.TrimEnd('\r', '\n').Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length != 2 || !int.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out int id) || id <= 0 ||
+                    !long.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out long stamp) || stamp <= 0) return 0;
+                pickedAt = stamp;
+                return id;
             }
             catch { return 0; }
         }

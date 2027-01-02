@@ -11,7 +11,8 @@
     2. How far people and NPCs are drawn is one number for everybody,
        fLODFadeOutMultActors = Enforce.ActorFade, written into SkyrimPrefs.ini
        before every Play and held in the game by the front plugin, whose
-       ACTOR_FADE must be the same number.
+       ACTOR_FADE must be the same number. Skip the native logo only in
+       Thornswood's own profile (#7763), with the other settings intact.
     3. The menu music browser is closed, not paused, while the game runs.
     4. Voice keeps full quality: every voice panner is HRTF, none cheaper,
        in the launcher's own voice mix, the one voice client (#7002).
@@ -65,7 +66,11 @@ namespace Thornswood963
     {
 __OWNGAME__
     }
-    static class Paths { public static string Game = ""; public static string LiveMyGames = ""; public static string LogFile = ""; }
+    static class Paths
+    {
+        public static string Game = "", MyGames = "", LiveMyGames = "", LogFile = "";
+        public static bool Collection;
+    }
     static class Swallow { public static int Count; public static void Note(string where, Exception e) { Count++; } }
     static class LauncherLog { public static void Line(string text) { } }
     class Config { public bool AutoJoin = true; public string ServerPort = "7777"; public string ServerAddress = ""; }
@@ -90,7 +95,12 @@ __OWNGAME__
     {
         public static bool RefusedWrite(string file, bool existing) { return Enforce.RefusedWrite(file, existing); }
         public static int Notes() { return Swallow.Count; }
-        public static void SetGame(string game, string myGames) { Paths.Game = game; Paths.LiveMyGames = myGames; }
+        public static void SetGame(string game, string myGames, bool collection = false)
+        {
+            Paths.Game = game;
+            Paths.LiveMyGames = Paths.MyGames = myGames;
+            Paths.Collection = collection;
+        }
         public static int RunEnforce() { return Enforce.Apply(); }
         public static bool SetToggle(string file, bool add)
         {
@@ -158,7 +168,7 @@ if (-not ($region.Success -and $block.Success)) { Write-Host ""; Write-Host "$($
 $stubs = $stubs.Replace('__OWNGAME__', $region.Groups[1].Value.TrimEnd() + "`n" + $block.Groups[1].Value.TrimEnd())
 $sources = @($stubs)
 $usings = New-Object 'Collections.Generic.SortedSet[string]'
-foreach ($f in 'Enforce.cs', 'AutoJoin.cs', 'Hold.cs', 'Watched.cs', 'ChannelWait.cs', 'Failure.cs', 'WholeFile.cs') {
+foreach ($f in 'Enforce.cs', 'AutoJoin.cs', 'Hold.cs', 'Watched.cs', 'ChannelWait.cs', 'Failure.cs', 'WholeFile.cs', 'IniFile.cs') {
     $cs = Get-Content -LiteralPath (Join-Path $app $f) -Raw
     # One compile of several files: their usings go to the top, once each.
     foreach ($u in [regex]::Matches($cs, '(?m)^using [\w.]+;\s*$')) { $null = $usings.Add($u.Value.Trim()) }
@@ -213,13 +223,46 @@ try {
     $pf = Get-Content -LiteralPath $prefs -Raw
     Yes "draw distance: fLODFadeOutMultActors=$fade in SkyrimPrefs.ini, in Skyrim's own key=value style" ($pf -match "(?m)^fLODFadeOutMultActors=$fade\r?$")
     Yes 'draw distance: under [LOD], nothing else in the file moved' ($pf -match "\[LOD\]\r?\nfLODFadeOutMultObjects=5\r?\nfLODFadeOutMultActors=$fade\r?\nfLODFadeOutMultItems=10" -and $pf -match 'fShadowDistance=3000')
-    # Five: the three here and SKSE Menu Framework's two (#9209), written into
-    # a file of its own when it is not there. Open Animation Replacer's two
-    # went with that mod (#9569).
-    Yes "the first Play changed the three values here and the mod settings window's two ($changed)" ($changed -eq 5)
+    # Three here, SKSE Menu Framework's two (#9209) and the logo override (#7763).
+    Yes "the first Play changed six settings ($changed)" ($changed -eq 6)
+    $custom = Join-Path $myGames 'SkyrimCustom.ini'
+    $skipLogo = "[General]`r`nsIntroSequence=0`r`n"
+    Yes 'a fresh private profile skips the movie behind the character choice' ((Get-Content -LiteralPath $custom -Raw -ErrorAction SilentlyContinue) -ceq $skipLogo)
     $smf = Get-Content -LiteralPath (Join-Path $plugins 'SKSEMenuFramework.ini') -Raw
     Yes 'SKSE Menu Framework: no key or gamepad button opens its window (#9209)' ($smf -match '(?m)^\[General\]\r?$' -and $smf -match '(?m)^ToggleMode = OFF\r?$' -and $smf -match '(?m)^ToggleModeGamePad = OFF\r?$')
     Yes 'a second Play changes nothing' ($Api::RunEnforce() -eq 0)
+
+    # #7763. The private profile can start with a copy of somebody's INIs.
+    # Exercise the actual setting, including a duplicate, another section and
+    # non-UTF8 bytes. A hard link must never write through to their other copy.
+    $source = Join-Path $tmp 'regular-skyrim.ini'
+    $before = "[Other]`nsIntroSequence=elsewhere.bik`n[geNERal]`n; caf$([char]0xE9)`nsIntroSequence=BGS_Logo.bik`n SINTROSEQUENCE = old.bik`nend=yes"
+    $after = $before.Replace('BGS_Logo.bik', '0').Replace(' SINTROSEQUENCE = old.bik', 'sIntroSequence=0')
+    [IO.File]::WriteAllText($source, $before, [Text.Encoding]::Latin1)
+    if (Test-Path -LiteralPath $custom) { Remove-Item -LiteralPath $custom }
+    $null = New-Item -ItemType HardLink -Path $custom -Target $source
+    Yes 'only the private General movie settings change, including the last duplicate' ($Api::RunEnforce() -eq 1 -and [IO.File]::ReadAllText($custom, [Text.Encoding]::Latin1) -ceq $after)
+    Yes 'the regular profile keeps every byte' ([IO.File]::ReadAllText($source, [Text.Encoding]::Latin1) -ceq $before)
+    Yes 'the next Play keeps the private override as it is' ($Api::RunEnforce() -eq 0)
+
+    # A busy file cannot leave a partial setting or stop the rest of Play.
+    $busy = [IO.File]::Open($custom, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+    $notes = $Api::Notes()
+    try { Yes 'a busy profile is reported once without claiming an edit' ($Api::RunEnforce() -eq 0 -and $Api::Notes() -eq $notes + 1) }
+    finally { $busy.Dispose() }
+    Yes 'the profile stays intact when it cannot be read' ([IO.File]::ReadAllText($custom, [Text.Encoding]::Latin1) -ceq $after)
+
+    [IO.File]::WriteAllText($custom, '')
+    $Api::SetGame($game, $myGames, $true)
+    Yes 'the legacy shared profile gets no movie setting' ($Api::RunEnforce() -eq 0 -and (Get-Item -LiteralPath $custom).Length -eq 0)
+    $alias = Join-Path $tmp 'linked-profile'
+    $null = New-Item -ItemType Junction -Path $alias -Target $myGames
+    try {
+        $Api::SetGame($game, $alias)
+        Yes 'a redirected private folder does not change the other profile' ($Api::RunEnforce() -eq 0 -and (Get-Item -LiteralPath $custom).Length -eq 0)
+    } finally { [IO.Directory]::Delete($alias) }
+    $Api::SetGame($game, $myGames)
+    Yes 'an empty private override also gets the setting' ($Api::RunEnforce() -eq 1 -and [IO.File]::ReadAllText($custom) -ceq $skipLogo)
 
     # #10795. A deployment can still have two names for the same INI.
     # Refuse the private copy while leaving the shared file writable.

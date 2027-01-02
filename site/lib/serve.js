@@ -1320,7 +1320,7 @@ async function handle(req, res) {
     holds has no account to ban, and says so. minutes 0 is for good. pk kills
     the character for good (see PK): it is kept, played on only in the Soul
     Cairn (#7475). Staff
-    may do any of these to staff; the game refuses only doing it to yourself.
+    may moderate other staff, but cannot ban or PK a character on their own account.
     unpk (/unpk) undoes a PK made by mistake, for the admin role only (see
     PK); the character is found by findDead, and o.why is required.
   */
@@ -1401,10 +1401,14 @@ async function handle(req, res) {
     const visible=row=>!!row&&row.from===serverSource&&(row.kind==='help'||(row.kind==='report'&&Number(row.aboutProfileId)>0&&accountOf(row.aboutProfileId)&&reportVisibleTo(row,staffId)));
     const act=String(o.act||'view'), id=String(o.id||'');
     if(!['view','detail','claim','close','reply'].includes(act))return sendJson(res,400,{error:'unknown action'});
+    const allowedRows=list.filter(visible);
+    // Look up the requested report before limiting closed history, with the
+    // same realm and staff visibility rules as the queue.
+    const selected=act==='view'?null:allowedRows.find(row=>row.id===id);
+    if(act!=='view'&&!selected)return sendJson(res,404,{error:'report unavailable'});
     let reply=null;
-    if(act!=='view'&&act!=='detail') {
-      const row=list.find(r=>r.id===id&&visible(r));
-      if(!row)return sendJson(res,404,{error:'report unavailable'});
+    if(selected&&act!=='detail') {
+      const row=selected;
       if(row.state==='closed')return sendJson(res,409,{error:'report closed'});
       if(row.claimedById&&row.claimedById!==staffId&&!permission.admin)return sendJson(res,409,{error:'another staff member has this report'});
       const currentRevision=Number(row.revision)||0;
@@ -1421,8 +1425,17 @@ async function handle(req, res) {
       if(!putJson(INBOX,list))return sendJson(res,500,{error:'report could not be saved'});
       modLog({did:'gameReport'+act,byId:staffId,byName:permission.name||'Staff',whoName:row.id});
     }
-    const rows=list.filter(visible).slice(0,25).map(row=>({id:row.id,kind:row.kind,state:row.state||'new',at:row.at,
-      name:row.by,profile:row.profileId,title:row.title,target:row.about||'',targetProfile:row.aboutProfileId||0,cell:row.cell||'',pos:row.pos||[],targetPlace:row.targetPlace||null,nearbyChat:row.id===id?(row.nearbyChat||[]).slice(-20):[],claimedBy:row.claimedBy||'',owned:row.claimedById===staffId,revision:Number(row.revision)||0,replies:row.id===id?(row.replies||[]).slice(-20):[]}));
+    const isClosed=row=>row.state==='closed'||row.state==='not doing this';
+    // A requested closed report takes one of the history slots. Active
+    // reports never use those slots, including when an old report is closed.
+    let closedSlots=selected&&isClosed(selected)?24:25;
+    const rows=allowedRows.filter(row=> {
+      if(row===selected||!isClosed(row))return true;
+      if(!closedSlots)return false;
+      closedSlots--;
+      return true;
+    }).map(row=>({id:row.id,kind:row.kind,state:row.state||'new',at:row.at,
+      name:row.by,profile:row.profileId,title:row.title,target:row.about||'',targetProfile:row.aboutProfileId||0,cell:row.cell||'',pos:row.pos||[],targetPlace:row.targetPlace||null,nearbyChat:row===selected?(row.nearbyChat||[]).slice(-20):[],claimedBy:row.claimedBy||'',owned:row.claimedById===staffId,revision:Number(row.revision)||0,replies:row===selected?(row.replies||[]).slice(-20):[]}));
     return sendJson(res,200,{ok:true,rows,reply});
   }
 
@@ -1484,10 +1497,12 @@ async function handle(req, res) {
     if (!staffPolicy.allowed(staffGame[1]?'dev':'main',st,staffGame[2]==='note'?'record':'ban',Date.now())) return sendJson(res, 403, { error: 'that Discord account holds no staff role' });
     const byName = String(o.byName || st.name || '').slice(0, 60);
     const name = String(o.name || '').slice(0, 60);
-    const key = recordKey(pid);
-    const account = accountOf(pid);
-    const now = Date.now();
     const what = staffGame[2];
+    const account = accountOf(pid);
+    if (account === byId && (what === 'ban' || what === 'banaccount' || what === 'pk')) {
+      return sendJson(res, 400, { error: 'that is your own account' });
+    }
+    const now = Date.now();
 
     if (what === 'ban' || what === 'banaccount') {
       const why = String(o.why || '').trim().slice(0, 500);
@@ -1536,7 +1551,7 @@ async function handle(req, res) {
     }
     const text = String(o.text || '').trim().slice(0, 1000);
     if (!text) return sendJson(res, 400, { error: 'a note says something' });
-    if (!putNote(key, { at: now, by: byName, byId, text, profileId: pid, name, from })) {
+    if (!putNote(account || ('p:' + pid), { at: now, by: byName, byId, text, profileId: pid, name, from })) {
       return sendJson(res, 500, { error: 'could not save' });
     }
     return sendJson(res, 200, { ok: true });
@@ -3109,7 +3124,8 @@ async function handle(req, res) {
     const st = await standingCached(t.d);
     if (st.banned) return sendJson(res, 403, { ok: false, why: 'banned' });
 
-    const rows = sessionRows();
+    const rows = sessionRows(null);
+    if (rows === null) return sendJson(res, 500, { ok: false, why: 'could not save' });
     const at = findSession(rows, key, t.d);
     const now = Date.now();
 
@@ -3210,7 +3226,10 @@ async function handle(req, res) {
     /* Only for a session this account actually has a row for. Without this
        anybody linked could write a log set against any id they invented, and
        the folder would fill with sets belonging to no session. */
-    const rows = sessionRows();
+    // #11076. A confirmed 404 retires the launcher's saved copy. A failed
+    // read cannot say whether the account has this session.
+    const rows = sessionRows(null);
+    if (rows === null) return sendJson(res, 503, { ok: false, why: 'sessions unavailable' });
     const at = findSession(rows, key, t.d);
     if (at < 0) return sendJson(res, 404, { ok: false, why: 'no such session' });
 

@@ -3134,7 +3134,9 @@
   // This gate never reports a catch or asks the server to grant an item.
   function createLocalTorchbugGate() {
     let classKey = null, baseId = 0, resolved = false, profileId = null;
-    const tracked = new Map();
+    // Native wrappers expire between frames. Remember only the IDs whose
+    // activation flags we set, never a wrapper from an earlier event.
+    const owned = new Set();
     function matches(ref) {
       if (!ref) return false;
       if (!resolved) {
@@ -3143,37 +3145,41 @@
         resolved = true;
       }
       const base = ref.getBaseObject();
-      return !!baseId && !!base && base.getFormID() === baseId;
+      return !!baseId && !!base && base.getFormID() === baseId && base.getType() === 24;
     }
-    function release(row) {
-      if (!row.owned) return;
-      if (row.ref.isActivationBlocked()) row.ref.blockActivation(false);
-      row.owned = row.ref.isActivationBlocked();
-      if (row.owned) say('torchbug gate: could not restore its activation block');
+    function current(id) {
+      const form = sp.Game.getFormEx(id);
+      const ref = form && sp.ObjectReference.from(form);
+      return ref && ref.getFormID() === id && matches(ref) ? ref : null;
+    }
+    function release(ref) {
+      if (!ref.isActivationBlocked()) return;
+      ref.blockActivation(false);
+      if (ref.isActivationBlocked()) say('torchbug gate: could not restore its activation block');
     }
     function eachOwned(action) {
-      tracked.forEach((row, id) => {
+      owned.forEach(id => {
         try {
-          const ref = sp.ObjectReference.from(sp.Game.getFormEx(id));
-          if (!ref || !matches(ref)) { tracked.delete(id); return; }
-          row.ref = ref;
-          action(row, id);
+          const ref = current(id);
+          if (!ref || !ref.isActivationBlocked()) { owned.delete(id); return; }
+          action(ref);
         } catch (error) {
-          tracked.delete(id);
+          owned.delete(id);
           say('torchbug gate: discarded an unavailable local reference: ' + error);
         }
       });
     }
     function observe(ref) {
-      if (!matches(ref)) return false;
+      if (!ref) return false;
       const id = ref.getFormID();
-      let row = tracked.get(id);
+      if (!matches(ref)) { owned.delete(id); return false; }
       if (classKey === 'gatherer') {
-        if (row) { release(row); if (!row.owned) tracked.delete(id); }
+        if (owned.delete(id)) release(ref);
       }
       else if (!ref.isActivationBlocked()) {
+        owned.delete(id);
         ref.blockActivation(true);
-        if (ref.isActivationBlocked()) tracked.set(id, { ref: ref, owned: true });
+        if (ref.isActivationBlocked()) owned.add(id);
         else say('torchbug gate: could not block the local insect');
       }
       return true;
@@ -3194,7 +3200,7 @@
       const next = typeof value === 'string' ? value : null;
       if (next === classKey) return;
       classKey = next;
-      eachOwned(row => observe(row.ref));
+      eachOwned(observe);
       scanHere();
     }
     function selectProfile(id) {
@@ -3206,14 +3212,17 @@
       sp.once('update', guard('torchbug profile', scanHere));
     }
     function beforeLoad() {
-      eachOwned(row => release(row));
-      tracked.clear(); classKey = null; baseId = 0; resolved = false;
+      eachOwned(release);
+      owned.clear(); classKey = null; baseId = 0; resolved = false;
     }
-    function loaded() { tracked.clear(); classKey = null; baseId = 0; resolved = false; scanHere(); }
-    function unload(ref) {
-      if (!ref) return;
-      const row = tracked.get(ref.getFormID());
-      if (row) { release(row); tracked.delete(ref.getFormID()); }
+    function loaded() { owned.clear(); classKey = null; baseId = 0; resolved = false; scanHere(); }
+    function unload(form) {
+      const id = form.getFormID();
+      // A temporary ID can be reused. Forget it before any native cleanup,
+      // even when the form has already gone or changed type.
+      if (!owned.delete(id)) return;
+      const live = current(id);
+      if (live && matches(sp.ObjectReference.from(form))) release(live);
     }
     function activate(ref) {
       if (!observe(ref)) return false;
@@ -3312,8 +3321,8 @@
   T.localCritterClass = guard('torchbug class', value => localTorchbugs.setClass(value));
   sp.on('objectLoaded', guard('torchbug loaded', e => {
     if (!e || !e.object) return;
-    const ref = sp.ObjectReference.from(e.object);
-    if (e.isLoaded) localTorchbugs.observe(ref); else localTorchbugs.unload(ref);
+    if (e.isLoaded) localTorchbugs.observe(sp.ObjectReference.from(e.object));
+    else localTorchbugs.unload(e.object);
   }));
   sp.on('cellFullyLoaded', guard('torchbug cell', e => { if (e && e.cell) localTorchbugs.scan(e.cell); }));
   sp.once('update', guard('torchbug start', () => localTorchbugs.scanHere()));
@@ -10521,9 +10530,8 @@
       closeGame('the character choice page');
       return;
     }
-    // The character choice page reports in plain lines: ready, alive, the
-    // first mouse move, the music, the pick. Every one is a pulse for the
-    // silence watch above; the alive beats are not written down, the rest are.
+    // Each choice message keeps the page alive. Keep the confirmation
+    // trail for character deletion (#7099) without tracing cursor movement.
     if (what.indexOf('select:') === 0) {
       menuBeatAt = Date.now();
       // The page mounted after our first tick or reloaded while choosing.
@@ -10531,9 +10539,9 @@
       // Their turn in line, and a minute to press Join now: the taskbar
       // button flashes until the game is in front.
       if (what === 'select:line: our turn' && sp.win32 && typeof sp.win32.flashWindow === 'function') { sp.win32.flashWindow(); }
-      // TEMPORARY #10410: where the cursor is as the choice comes up
-      if (what.indexOf('select:alive') !== 0) { log('choice page:', what.slice(7)); }
-      // END TEMPORARY #10410
+      if (/^select:(asked to forget, by |the ask to forget was )/.test(what)) {
+        log('choice page:', what.slice(7));
+      }
       return;
     }
     // The loading screen (#3130) says when it went up and down by the page's

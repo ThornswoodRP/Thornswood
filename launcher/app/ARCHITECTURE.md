@@ -712,7 +712,23 @@ last answer to `Profile\door.txt`; when the site cannot be reached, or
 answers that it could not ask Discord, a yes in that file less than 72 hours
 old still lets the person in. Discord.cs also
 sends both ends of every session and its logs (`/api/play/start`, `/end`,
-`/logs`), remembering an unsent set in `Profile\logs-pending.txt`.
+`/logs`). `Profile\logs-pending.txt` identifies the running session, its
+account by a per-session hash, and its start time by the file's time.
+The launcher also keeps these in memory so the same account can still
+send its report if the marker write fails. An adopted game with no
+known owner cannot create a session row. For older markers with just
+the session id, only the site's account check on the logs can establish
+ownership. A missing row for today's account leaves those copies pending.
+Before another Play can replace the logs, the launcher saves the scrubbed files and
+local checks together in `Profile\logs-retry-<session>.dat`. Windows
+protects each copy for the current user. It holds no ticket. At the next
+start with no game running, the launcher retries with a current ticket
+for the same Discord account. Play waits only for local capture. A
+storage receipt, a set already kept, or a known owner's missing session
+retires that copy. On capture and recovery the launcher limits retries
+to eight slots for seven days, each at most 1 MiB before encryption.
+A locked file counts against that limit. If the marker cannot be removed,
+an empty slot prevents capturing new logs under the retired id.
 
 **Chars, AutoJoin and Roster** (Chars.cs, AutoJoin.cs, Roster.cs). Characters.
 There is no class called Creation: the person picks or makes a character at
@@ -914,13 +930,23 @@ Play is never held on it.
 **The settings Play writes every time.** Enforce.cs (
 `SKSEMenuFramework.ini`'s
 keyboard and gamepad toggles off, so no mod settings window opens (#9209); `SkyrimPlatform.ini`'s
-log level and text window; the actor draw distance in `SkyrimPrefs.ini`), ThornIni.cs
+log level and text window, the actor draw distance in `SkyrimPrefs.ini`
+and the startup movie setting in `SkyrimCustom.ini`), ThornIni.cs
 (`Thornswood.ini` from the template when missing), Mics.cs (the microphone
 name and voice address in `Thornswood.ini`), Display.cs
 (`SSEDisplayTweaks.ini`, `SkyrimPrefs.ini`, SkyUI's `config.txt`). Key binds,
 the field of view, the chat fade and the needs bars are written in the game,
-by Settings in thornswood-front.js (#3126), not by the launcher. All in Game except `SkyrimPrefs.ini`,
-which is in `Profile\MyGames`. CrashDump.cs (#2626, replacing #1191's rule) writes Crash Logger's
+by Settings in thornswood-front.js (#3126). The two Skyrim INIs are in
+`Profile\MyGames`. The other files are in Game.
+
+On a fast start Skyrim can finish loading the data and still wait several
+seconds for the logo movie before it reads the mouse (#7763). The launcher
+sets `sIntroSequence=0` under `[General]` in Thornswood's own
+`SkyrimCustom.ini`. This overrides the movie setting copied from Skyrim.ini.
+The movie stays on disk. The character scroll runs in the browser and both
+the animated menu and the loading screen play `thornswood-menu.webm`.
+
+CrashDump.cs (#2626, replacing #1191's rule) writes Crash Logger's
 own `Crash Log Write Minidump` in `CrashLogger.ini` to match Settings, Crash
 snapshots (`Config.CrashSnapshots`): on by default; people can turn it off in Settings.
 The snapshot it turns on is the game's whole memory, which measured 9.2 GB
@@ -1135,7 +1161,7 @@ cleared at once.
 | 12 | `ShellPlay.cs:265 Verify.Run` | Off the window's thread, awaited. Reads the plugin list, the server's manifest and the plugins' bytes. Any problem that would get the person refused: the Diagnostics page (Scan and Fix) opens with a message saying what to do, and Play stops. | nothing |
 | 13 | `ShellPlay.cs:347 Verify.DeployPersonal` | `<Root>\Your Mods` copied into `Game\Data`, never a plugin. | those files in `Game\Data` |
 | 14 | `ShellPlay.cs WriteDisplay` | The Display card's choices out of config.json into the game's files (`Display.cs Write`), every line they need together, because Display Tweaks reads most of its lines in some modes only (#10481). The mode is always written as its own Fullscreen and Borderless lines: commented out, as the collection ships them, Display Tweaks takes Skyrim's bFull Screen instead, and the game ran in exclusive full screen while the launcher said borderless (#5946). A size nobody picked follows the screen. | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, `Profile\MyGames\SkyrimPrefs.ini`, each only when it changes |
-| 15 | `ShellPlay.cs:369 Enforce.Apply` | Settings a mod rewrites on the way out, put back; no key opens the mod settings window (#9209); SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963). Then `ShellPlay.cs:373 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). Then `ModMenuFiles.TakeOut`, in Thornswood's own folder only: a person's saved mod menu values out, so every mod runs on Thornswood's (#9210). | `Game\Data\SKSE\Plugins\OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted; `Game\Data\MCM\Settings\*.ini` and `Game\Data\SKSE\Plugins\QuickLootIE\DefaultConfig.json` deleted |
+| 15 | `ShellPlay.cs:369 Enforce.Apply` | Settings a mod rewrites on the way out, put back; no key opens the mod settings window (#9209); SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963), and the logo movie off in the private profile (#7763). Then `ShellPlay.cs:373 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). Then `ModMenuFiles.TakeOut`, in Thornswood's own folder only: a person's saved mod menu values out, so every mod runs on Thornswood's (#9210). | `Game\Data\SKSE\Plugins\OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`, `Profile\MyGames\SkyrimCustom.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted; `Game\Data\MCM\Settings\*.ini` and `Game\Data\SKSE\Plugins\QuickLootIE\DefaultConfig.json` deleted |
 | 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the address the server's name looks up to now (`Reach.Lookup`, off the window's thread, #8908) with the name beside it, the port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
 | 17 | `ShellPlay.cs:410 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
 | 18 | `ShellPlay.cs:413 Mics.Apply` | The voice port and the voice address, for the game's overlay; an old `MicrophoneName` line is taken out (#4667). | `Thornswood.ini` |
@@ -1172,8 +1198,9 @@ box.
 Written or rewritten, when anything needed changing:
 
 - `Profile`: `door.txt`, `Characters\saves`,
-  `MyGames\Saves` (a junction), `MyGames\SkyrimPrefs.ini`, `Parked\` and
-  `parked.txt`, `swap.json`, `logs-pending.txt`, `played.flag`, `stats.txt`,
+  `MyGames\Saves` (a junction), `MyGames\SkyrimPrefs.ini`, `MyGames\SkyrimCustom.ini`, `Parked\` and
+  `parked.txt`, `swap.json`, `logs-pending.txt`, `logs-retry-<session>.dat`,
+  `played.flag`, `stats.txt`,
   `launcher.log`, and with a local server `server.pid` and
   `server.log`.
 - `Game\Data\Platform`: `Plugins\skymp5-client-settings.txt`, any kept file
@@ -1197,11 +1224,17 @@ empty stand-ins where parked plugins were.
 
 ### While the game runs
 
-`Shell.cs:2515 timer.Tick` keeps going. `Shell.cs:2541 PollChoice` reads
-`Game\Data\Platform\thornswood-choice.txt`, which the menu plugin writes when
-the person picks (`Chars.cs:310 ReadChoice()`); a new id is told to the
-site, which keeps the list (`Chars.cs:336 Chose()`), handed to voice and
-checked in. The same tick keeps a join pass for the character picked
+`ShellChars.StartChoiceWatch` watches only `Game\Data\Platform\thornswood-choice.txt`
+while the game runs, including when this launcher takes over a running session.
+A create, write or rename posts one pending read to the window thread. The
+two-second timer still calls `PollChoice` there if notifications are missed
+or unavailable. Both paths check the game process. `Chars.ReadChoice` waits
+for the complete line with the profile id, pick time in milliseconds and
+newline. Only a different id or pick time starts another join. Stopping the
+watch invalidates pending reads, including at a failed start or launcher exit.
+
+A new id is told to the site, which keeps the list (`Chars.Chose`), handed to
+voice and checked in. The timer keeps a join pass for the character picked
 (`JoinPass.cs:82 Tick()`, #937): fetched from the site at every pick, the same
 character picked again too, and every minute after (a pass proves one session, #1320), and left in `Game\Data\Platform\thornswood-pass.txt`
 for the front plugin to hand the game server, which ends a session without
@@ -1221,8 +1254,10 @@ The first tick that finds no game runs, in order:
 `Shell.cs:2565 Swap.Restore` (Windows' folders back, `swap.json` gone),
 `Shell.cs:2567 Keep.Unpark` (parked plugins home, or into `Profile\Isolated`
 when their launcher has already written a new copy),
-`Stats.StoppedPlaying`, `Discord.SessionEndBody` and a background capture
-of that session's log files. Play waits for the capture. On a pool thread,
+`Stats.StoppedPlaying`, then `Discord.CaptureSessionEnd` on a pool thread.
+The same capture that selects this game's crash file also sets its end
+reason. Either that file, even if empty, or a Windows exception marks a
+crash. Play waits for this local capture. On a pool thread,
 `Chars.AddPlaytime` records the character's time, `Discord.SessionEnd`
 records the captured end, and the log upload sends its captured payload,
 `Shell.cs:2618 CrashDump.AfterSession`

@@ -89,7 +89,7 @@
         can.push(K.press('Make leader', function () { net('/party lead ' + m.p); }));
         if (intent) can.push(K.twice('Remove', 'Press again to remove', function () { net('/party-action-v1 kick ' + intent.id + ' ' + intent.version + ' ' + m.p); }));
       }
-      return [name, m.on ? here.w || '' : K.none('away'), m.on && typeof here.h === 'number' ? [K.meter(here.h, 'health'), here.h] : '', can];
+      return [name, m.on ? here.w || '' : K.none(window.thornswoodParty.awayText(m.seen)), m.on && typeof here.h === 'number' ? [K.meter(here.h, 'health'), here.h] : '', can];
     });
     var last = [K.twice('Leave', 'Press again to leave', function () { net('/party leave'); })];
     if (lead && intent) last.push(K.twice('Disband', 'Press again to disband', function () { net('/party-action-v1 disband ' + intent.id + ' ' + intent.version); }));

@@ -691,6 +691,44 @@ if (beat) {
   mp.get = online;
   const idle = fs.readFileSync(logFile, 'utf8').slice(had).split('\n').filter(function (l) { return / server: \d+s, 0 on, /.test(l); });
   yes('with nobody on, ten beats write it once (' + (threw || idle.length) + ')', !threw && idle.length === 1);
+  // TEMPORARY #9718: one reading per reported interval and no new Council fields.
+  {
+    const readForms = mp.getLoadedFormCount, original = sandbox.process;
+    const mib = 1048576;
+    let samples = 0, counts = 0;
+    try {
+      sandbox.process = Object.create(original);
+      sandbox.process.memoryUsage = function () {
+        samples++;
+        return {rss:256*mib, heapUsed:7.5*mib, heapTotal:24*mib, external:9*mib, arrayBuffers:3*mib};
+      };
+      mp.getLoadedFormCount = function () { counts++; return 12345; };
+      mp.get = function (id,k) { return k === 'onlinePlayers' ? [] : online.apply(mp,arguments); };
+      const mark = fs.readFileSync(logFile, 'utf8').length;
+      for (let i = 0; i < 10; i++) beat.beat();
+      const report = fs.readFileSync(logFile, 'utf8').slice(mark);
+      yes('one sample for the idle interval includes the heap and the buffers within external memory',
+        samples === 1 && counts === 1 && report.includes('256 MB; costliest:') &&
+        report.includes('heap 7.5/24.0 MiB, external 9.0 MiB (buffers 3.0 MiB), forms 12345'));
+      yes('the Council sample still has the same fields and RSS',
+        Object.keys(sandbox.__thornswoodHealthSample).sort().join(',') === 'at,busy,cpu,gameMode,loop,online,rssMB,seconds' &&
+        sandbox.__thornswoodHealthSample.rssMB === 256);
+      mp.get = online;
+      mp.getLoadedFormCount = function () { throw new Error('form count unavailable'); };
+      sandbox.process.memoryUsage = () => ({rss:128*mib,heapUsed:0,heapTotal:13*mib});
+      const next = fs.readFileSync(logFile, 'utf8').length;
+      beat.beat();
+      const partial = fs.readFileSync(logFile, 'utf8').slice(next);
+      yes('missing readings never hide the minute line or carry old values',
+        partial.includes('128 MB; costliest:') &&
+        partial.includes('heap 0.0/13.0 MiB, external ? MiB (buffers ? MiB), forms ?'));
+    } finally {
+      sandbox.process = original;
+      mp.get = online;
+      mp.getLoadedFormCount = readForms;
+    }
+  }
+  // END TEMPORARY #9718
   const handler = vm.runInContext("guard('answers', function (a) { return a * 2; })", sandbox);
   yes('guard still hands back what the handler returns', handler(21) === 42);
   const thrower = vm.runInContext("guard('throws', function () { throw new Error('x'); })", sandbox);

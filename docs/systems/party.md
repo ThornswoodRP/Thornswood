@@ -31,6 +31,11 @@ them. While the leader is away, somebody who is on has the lead, and the
 leader has it back when they return. Whoever is not back in ten minutes
 has left. So has somebody who comes back as another character.
 
+Someone using `/invisible` also looks away to the rest of the party.
+They stay in the party and keep the lead if they have it. Their position
+and health disappear, and the count of people with you leaves them out.
+The usual rules for sharing work still apply.
+
 A party comes through a restart of the server the same way: everybody's
 ten minutes start when it is back up. A tier 4 dungeon asks for a party of
 three at its door and a Legend for four, and a restart in the middle of one does not break it up.

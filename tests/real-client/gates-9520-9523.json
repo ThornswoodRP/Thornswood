@@ -1,5 +1,5 @@
 {
-  "about": "#9520 and #9523, two of Salty's reports (#9171). #9520: a young tree in the road just outside Solitude's front gate; the box's listers find three young pines Update.esm places outside it (fcc, fc8, fcb) and cannot tell which the picture shows, so this goes out by the gate as a person does and takes a picture on arriving and one turned to each pine. #9523: a gate in Windhelm's Grey Quarter leads into the far, low-detail world; the listers find two gates there that lead out to Tamriel (Capital Windhelm's 311316 and the docks gate a17d3), so this goes through each with a picture of the gate and one on arriving. Joins the world as madena-facing.json does.",
+  "about": "Outside Solitude, picture the road and the three young pines (#9520). In Windhelm, take the Grey Quarter gate down to the docks (#9523), then walk back through it and check that the city loads (#8752). Record the market references after returning.",
   "steps": [
     {
       "do": "page",
@@ -158,7 +158,8 @@
       "do": "page",
       "timeout": 30000,
       "why": "to solitude with /tp, once",
-      "js": "(function(){if(window.__tsGateSol){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp solitude',{quiet:true});window.__tsGateSol=1;return 'sent';})()"
+      "js": "(function(){if(window.__tsGateSol){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp solitude',{quiet:true});window.__tsGateSol=1;return 'sent';})()",
+      "task": 9520
     },
     {
       "do": "wait",
@@ -167,18 +168,21 @@
       "open": true,
       "timeout": 30000,
       "skip": 1,
-      "why": "the trip; a trip in the same world space has no loading screen"
+      "why": "the trip; a trip in the same world space has no loading screen",
+      "task": 9520
     },
     {
       "do": "wait",
       "for": "world",
-      "timeout": 120000
+      "timeout": 120000,
+      "task": 9520
     },
     {
       "do": "wait",
       "for": "time",
       "ms": 5000,
-      "why": "the town's cells load"
+      "why": "the town's cells load",
+      "task": 9520
     },
     {
       "do": "face",
@@ -187,22 +191,26 @@
       "out": 150,
       "side": -1,
       "why": "Solitude's front gate from inside the city (#9520); its own facing points out, and the city is behind it",
-      "timeout": 60000
+      "timeout": 60000,
+      "task": 9520
     },
     {
       "do": "wait",
       "for": "time",
       "ms": 2000,
-      "why": "the camera settles"
+      "why": "the camera settles",
+      "task": 9520
     },
     {
       "do": "shot",
-      "name": "solitude-gate-door"
+      "name": "solitude-gate-door",
+      "task": 9520
     },
     {
       "do": "key",
       "code": 18,
-      "why": "E opens the gate the character is looking at"
+      "why": "E opens the gate the character is looking at",
+      "task": 9520
     },
     {
       "do": "wait",
@@ -211,22 +219,26 @@
       "open": true,
       "timeout": 30000,
       "skip": 1,
-      "why": "a gate to another world space has a loading screen"
+      "why": "a gate to another world space has a loading screen",
+      "task": 9520
     },
     {
       "do": "wait",
       "for": "world",
-      "timeout": 120000
+      "timeout": 120000,
+      "task": 9520
     },
     {
       "do": "wait",
       "for": "time",
       "ms": 8000,
-      "why": "the cells round the arrival load"
+      "why": "the cells round the arrival load",
+      "task": 9520
     },
     {
       "do": "shot",
-      "name": "solitude-gate-arrived"
+      "name": "solitude-gate-arrived",
+      "task": 9520
     },
     {
       "do": "refs",
@@ -238,7 +250,8 @@
         "10c6:Update.esm",
         "68863:Skyrim.esm"
       ],
-      "label": "the young trees outside the gate and the road"
+      "label": "the young trees outside the gate and the road",
+      "task": 9520
     },
     {
       "do": "face",
@@ -246,17 +259,20 @@
       "ref": "fcc:Update.esm",
       "stay": true,
       "up": 60,
-      "why": "turned where the character stands to it"
+      "why": "turned where the character stands to it",
+      "task": 9520
     },
     {
       "do": "wait",
       "for": "time",
       "ms": 2000,
-      "why": "the camera settles"
+      "why": "the camera settles",
+      "task": 9520
     },
     {
       "do": "shot",
-      "name": "pine-fcc"
+      "name": "pine-fcc",
+      "task": 9520
     },
     {
       "do": "face",
@@ -264,17 +280,20 @@
       "ref": "fc8:Update.esm",
       "stay": true,
       "up": 60,
-      "why": "turned where the character stands to it"
+      "why": "turned where the character stands to it",
+      "task": 9520
     },
     {
       "do": "wait",
       "for": "time",
       "ms": 2000,
-      "why": "the camera settles"
+      "why": "the camera settles",
+      "task": 9520
     },
     {
       "do": "shot",
-      "name": "pine-fc8"
+      "name": "pine-fc8",
+      "task": 9520
     },
     {
       "do": "face",
@@ -282,23 +301,27 @@
       "ref": "fcb:Update.esm",
       "stay": true,
       "up": 60,
-      "why": "turned where the character stands to it"
+      "why": "turned where the character stands to it",
+      "task": 9520
     },
     {
       "do": "wait",
       "for": "time",
       "ms": 2000,
-      "why": "the camera settles"
+      "why": "the camera settles",
+      "task": 9520
     },
     {
       "do": "shot",
-      "name": "pine-fcb"
+      "name": "pine-fcb",
+      "task": 9520
     },
     {
       "do": "page",
       "timeout": 30000,
       "why": "to windhelm with /tp, once",
-      "js": "(function(){if(window.__tsGateWh){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp windhelm',{quiet:true});window.__tsGateWh=1;return 'sent';})()"
+      "js": "(function(){if(window.__tsGateWh){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp windhelm',{quiet:true});window.__tsGateWh=1;return 'sent';})()",
+      "task": 8752
     },
     {
       "do": "wait",
@@ -307,125 +330,50 @@
       "open": true,
       "timeout": 30000,
       "skip": 1,
-      "why": "the trip; a trip in the same world space has no loading screen"
+      "why": "the trip; a trip in the same world space has no loading screen",
+      "task": 8752
     },
     {
       "do": "wait",
       "for": "world",
-      "timeout": 120000
+      "timeout": 120000,
+      "task": 8752
     },
     {
       "do": "wait",
       "for": "time",
       "ms": 5000,
-      "why": "the town's cells load"
-    },
-    {
-      "do": "face",
-      "what": "ref",
-      "ref": "311316:WindhelmSSE.esp",
-      "out": 150,
-      "side": -1,
-      "why": "Capital Windhelm's gate at the Grey Quarter (#9523), from inside the city",
-      "timeout": 60000
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 2000,
-      "why": "the camera settles"
-    },
-    {
-      "do": "shot",
-      "name": "grey-quarter-gate-door"
-    },
-    {
-      "do": "key",
-      "code": 18,
-      "why": "E opens the gate the character is looking at"
-    },
-    {
-      "do": "wait",
-      "for": "menu",
-      "menu": "Loading Menu",
-      "open": true,
-      "timeout": 30000,
-      "skip": 1,
-      "why": "a gate to another world space has a loading screen"
-    },
-    {
-      "do": "wait",
-      "for": "world",
-      "timeout": 120000
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 8000,
-      "why": "the cells round the arrival load"
-    },
-    {
-      "do": "shot",
-      "name": "grey-quarter-gate-arrived"
-    },
-    {
-      "do": "refs",
-      "refs": [
-        "ddb6a:WindhelmSSE.esp",
-        "be092:WindhelmSSE.esp",
-        "172b5d:WindhelmSSE.esp"
-      ],
-      "label": "where the Grey Quarter gate put the character"
-    },
-    {
-      "do": "page",
-      "timeout": 30000,
-      "why": "to windhelm with /tp, once",
-      "js": "(function(){if(window.__tsGateWh2){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp windhelm',{quiet:true});window.__tsGateWh2=1;return 'sent';})()"
-    },
-    {
-      "do": "wait",
-      "for": "menu",
-      "menu": "Loading Menu",
-      "open": true,
-      "timeout": 30000,
-      "skip": 1,
-      "why": "the trip; a trip in the same world space has no loading screen"
-    },
-    {
-      "do": "wait",
-      "for": "world",
-      "timeout": 120000
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 5000,
-      "why": "the town's cells load"
+      "why": "the town's cells load",
+      "task": 8752
     },
     {
       "do": "face",
       "what": "ref",
       "ref": "a17d3:Skyrim.esm",
-      "out": 150,
+      "out": 100,
       "side": -1,
-      "why": "Windhelm's gate down to the docks (#9523), from inside the city",
-      "timeout": 60000
+      "why": "The city side of the docks gate is on its negative X side (#9523)",
+      "timeout": 60000,
+      "across": true,
+      "task": 8752
     },
     {
       "do": "wait",
       "for": "time",
       "ms": 2000,
-      "why": "the camera settles"
+      "why": "the camera settles",
+      "task": 8752
     },
     {
       "do": "shot",
-      "name": "docks-gate-door"
+      "name": "docks-gate-door",
+      "task": 8752
     },
     {
       "do": "key",
       "code": 18,
-      "why": "E opens the gate the character is looking at"
+      "why": "E opens the gate the character is looking at",
+      "task": 8752
     },
     {
       "do": "wait",
@@ -433,30 +381,109 @@
       "menu": "Loading Menu",
       "open": true,
       "timeout": 30000,
-      "skip": 1,
-      "why": "a gate to another world space has a loading screen"
+      "why": "The gate must take the character between the city and the docks",
+      "task": 8752
     },
     {
       "do": "wait",
       "for": "world",
-      "timeout": 120000
+      "timeout": 120000,
+      "task": 8752
     },
     {
       "do": "wait",
       "for": "time",
       "ms": 8000,
-      "why": "the cells round the arrival load"
+      "why": "the cells round the arrival load",
+      "task": 8752
     },
     {
       "do": "shot",
-      "name": "docks-gate-arrived"
+      "name": "docks-gate-arrived",
+      "task": 8752
     },
     {
       "do": "refs",
       "refs": [
         "a17d2:Skyrim.esm"
       ],
-      "label": "where the docks gate put the character"
+      "label": "where the docks gate put the character",
+      "task": 8752
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "a17d2:Skyrim.esm",
+      "out": 100,
+      "side": 1,
+      "why": "Return through the gate from its positive X side at the docks (#8752)",
+      "timeout": 60000,
+      "across": true,
+      "task": 8752
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2000,
+      "why": "the camera settles",
+      "task": 8752
+    },
+    {
+      "do": "shot",
+      "name": "windhelm-return-gate",
+      "task": 8752
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E opens the gate the character is looking at",
+      "task": 8752
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 30000,
+      "why": "The gate must take the character between the city and the docks",
+      "task": 8752
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000,
+      "task": 8752
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 8000,
+      "why": "the cells round the arrival load",
+      "task": 8752
+    },
+    {
+      "do": "shot",
+      "name": "windhelm-return-arrived",
+      "task": 8752
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "a17d3:Skyrim.esm",
+      "stay": true,
+      "up": 100,
+      "why": "The city gate must be in the same world as the character after entering Windhelm",
+      "task": 8752
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "a17d3:Skyrim.esm",
+        "f3c1f:Skyrim.esm",
+        "383c2:Skyrim.esm"
+      ],
+      "label": "the city gate and the market puddle and building after Windhelm loads",
+      "task": 8752
     },
     {
       "do": "end"

@@ -654,10 +654,6 @@ function walkedOff(why) {
   play(STOP);
 }
 let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0, bardStopsAt = 0;
-// TEMPORARY #9548: how long an emote from the wheel plays
-// The wheel emote being measured, from watchStart until watchEnd.
-let emoteWatch = null;
-// END TEMPORARY #9548
 const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
 function showBard(next, stopsAt) {
   if (bardEvent === next) return;
@@ -684,50 +680,6 @@ function readAnswer() {
   inFlight.bardStops = Number(parts[3]) || 0;
   inFlight.leaves = Number(parts[4]) || 0;
 }
-
-// TEMPORARY #9548: how long an emote from the wheel plays
-/*
-  HOW LONG AN EMOTE PLAYS, MEASURED (#9548). The clip ends inside the graph.
-  The game gives no send hook for that transition.
-  For twenty seconds after a wheel emote starts, every change of the graph
-  variables below is a line in this log with its time from the start, so a
-  session that dances says which of them marks the end. No line is written
-  while nothing changes.
-*/
-const WATCH_MS = 20000;
-const WATCH_BOOLS = ['bForceIdleStop', 'bAnimationDriven', 'bIsInMT', 'bIsSynced', 'IsAttacking'];
-const WATCH_INTS = ['currentDefaultState', 'iState'];
-function watchRead() {
-  const pc = player();
-  if (!pc) { return null; }
-  const out = {};
-  WATCH_BOOLS.forEach((n) => { try { out[n] = pc.getAnimationVariableBool(n) ? 'yes' : 'no'; } catch (e) { out[n] = 'unknown'; } });
-  WATCH_INTS.forEach((n) => { try { out[n] = String(pc.getAnimationVariableInt(n)); } catch (e) { out[n] = 'unknown'; } });
-  return out;
-}
-function watchStart(event) {
-  const now = watchRead();
-  if (!now) { return null; }
-  log('watching', event + ':', Object.keys(now).map((k) => k + ' ' + now[k]).join(', '));
-  return { event: event, at: Date.now(), last: now };
-}
-function watchTick() {
-  if (!emoteWatch) { return; }
-  const ms = Date.now() - emoteWatch.at;
-  if (ms > WATCH_MS) { watchEnd('twenty seconds'); return; }
-  const now = watchRead();
-  if (!now) { return; }
-  const changed = Object.keys(now).filter((k) => now[k] !== emoteWatch.last[k]);
-  if (!changed.length) { return; }
-  log(emoteWatch.event, ms + 'ms:', changed.map((k) => k + ' ' + emoteWatch.last[k] + ' to ' + now[k]).join(', '));
-  emoteWatch.last = now;
-}
-function watchEnd(why, when) {
-  if (!emoteWatch) { return; }
-  log('stopped watching', emoteWatch.event, 'after', ((when || Date.now()) - emoteWatch.at) + 'ms,', why);
-  emoteWatch = null;
-}
-// END TEMPORARY #9548
 
 function play(event, name, consumed) {
   if (typeof event !== 'string' || !event.length) { return; }
@@ -775,9 +727,6 @@ function drain() {
       if (inFlight.event === 'IdleCiceroDance1' && inFlight.name && !inFlight.consumed && !queued.length && T.ready) {
         dance = { event: inFlight.event, name: inFlight.name, at: Date.now(), activity: inFlight.activity, active: false };
       }
-      // TEMPORARY #9548: how long an emote from the wheel plays
-      if (!inFlight.repeatDance) { emoteWatch = inFlight.name ? watchStart(inFlight.event) : null; }
-      // END TEMPORARY #9548
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
       if (inFlight.repeatDance) { emoteOn = false; }
@@ -822,9 +771,6 @@ function drain() {
   if (!request.resetDone) {
     try {
       showBard('');
-      // TEMPORARY #9548: how long an emote from the wheel plays
-      watchEnd('stopped');
-      // END TEMPORARY #9548
       sp.Debug.sendAnimationEvent(pc, STOP);
       if (event === STOP) { return; }
       request.resetDone = true;
@@ -921,25 +867,6 @@ try {
 } catch (e) {
   log('could not watch emote idles:', e);
 }
-// TEMPORARY #9548: how long an emote from the wheel plays
-try {
-  // Another idle, a jump or an attack took the measured emote's place
-  // (#9548). Told a frame later, on this thread (#9057): time is when the
-  // game played it, and what it played before the watch began is not this.
-  sp.hooks.sendAnimationEvent.add({
-    enter: () => { },
-    leave: (ctx) => {
-      if (!emoteWatch || !ctx.animationSucceeded || ctx.time < emoteWatch.at) { return; }
-      const name = String(ctx.animEventName || '');
-      if (/^(idle|attack|jump|sprint|block|ragdoll)/i.test(name) && name.toLowerCase() !== emoteWatch.event.toLowerCase()) {
-        watchEnd('the game played ' + name, ctx.time);
-      }
-    }
-  }, 0x14, 0x14);
-} catch (e) {
-  log('could not watch what ends a measured emote:', e);
-}
-// END TEMPORARY #9548
 
 /*
   TALKING WHILE SPEAKING (#9078). While somebody speaks on voice, the people
@@ -1202,7 +1129,6 @@ sp.on('update', guard('hold', () => {
   drain();
   // Something took the body out of the bard's playing since it started.
   if (bardEvent && (sp.hooksStorage.get('tw.bardStops') || 0) > bardStopsAt) { showBard(''); }
-  watchTick();
   talkStep(Date.now());
   if (bardEvent && Date.now() >= bardCheckAt) {
     bardCheckAt = Date.now() + 250;
