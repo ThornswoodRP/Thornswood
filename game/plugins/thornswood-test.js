@@ -131,11 +131,66 @@ const menuClosedAt = {};
 // The menus that hide the world, and when one of them last opened or closed.
 const WORLD_MENUS = ['Loading Menu', 'Main Menu', 'Fader Menu'];
 let worldMenuAt = 0;
+// TEMPORARY #6721: distinguish a late key, invisible menu and missing items
+const MENU_TRACE_MS = 15000;
+let packTrace = null;
+function startPackTrace(now, key, nextStep) {
+  if (!key || !nextStep || nextStep.do !== 'wait' || nextStep.for !== 'menu' ||
+      nextStep.open === false || !['InventoryMenu', 'ContainerMenu'].includes(nextStep.menu) ||
+      openMenus[nextStep.menu]) return;
+  finishPackTrace('interrupted', now);
+  packTrace = { i: key.i, start: now, until: now + MENU_TRACE_MS, menu: nextStep.menu,
+    inputMs: null, openMs: null, visibleMs: null, dataMs: null, populatedMs: null,
+    updates: 0, last: now, gap: 0 };
+}
+function finishPackTrace(result, now) {
+  const p = packTrace;
+  if (!p) return;
+  packTrace = null;
+  write({ t: 'inventory-timing', i: p.i, menu: p.menu, result: result, elapsedMs: now - p.start,
+    inputMs: p.inputMs, openMs: p.openMs, visibleMs: p.visibleMs, dataMs: p.dataMs, populatedMs: p.populatedMs,
+    updates: p.updates, longestGapMs: Math.max(p.gap, now - p.last) });
+}
+function samplePackTrace(now) {
+  const p = packTrace;
+  if (!p) return;
+  if (now >= p.until) { finishPackTrace('timeout', now); return; }
+  p.gap = Math.max(p.gap, now - p.last);
+  p.last = now;
+  p.updates++;
+  if (p.openMs === null || p.populatedMs !== null) return;
+  // SkyUI keeps the raw entries separately from the filtered list.
+  // A loaded pack can still have no visible rows.
+  const root = '_root.Menu_mc.';
+  const panel = root + 'inventoryLists.';
+  const list = panel + 'itemList.';
+  function visible(path) {
+    return sp.Ui.getBool(p.menu, path + '_visible') === true && sp.Ui.getFloat(p.menu, path + '_alpha') > 0;
+  }
+  try {
+    if (!visible(root) || (p.menu === 'InventoryMenu' && sp.Ui.getBool(p.menu, root + '_bMenuClosing') === true)) return;
+    if (p.visibleMs === null) p.visibleMs = now - p.start;
+    const rows = sp.Ui.getFloat(p.menu, list + '_entryList.length');
+    if (!Number.isSafeInteger(rows) || rows <= 0) return;
+    if (p.dataMs === null) p.dataMs = now - p.start;
+    if (!visible(panel) || !visible(list)) return;
+    const count = sp.Ui.getFloat(p.menu, list + 'itemCount');
+    if (Number.isSafeInteger(count) && count > 0) p.populatedMs = now - p.start;
+  } catch (e) { /* The movie is not ready. Leave missing times as null. */ }
+}
+// END TEMPORARY #6721
 sp.on('menuOpen', function (e) {
   const name = String((e && e.name) || '');
   openMenus[name] = true;
   menuOpenedAt[name] = Date.now();
   if (WORLD_MENUS.indexOf(name) >= 0) { worldMenuAt = menuOpenedAt[name]; }
+  if (packTrace) {
+    const now = menuOpenedAt[name];
+    if (now >= packTrace.until) finishPackTrace('timeout', now);
+    else if (WORLD_MENUS.includes(name) || (name === packTrace.menu && packTrace.openMs !== null)) {
+      finishPackTrace('interrupted', now);
+    } else if (name === packTrace.menu) packTrace.openMs = now - packTrace.start;
+  }
   write({ t: 'menu', name: name, open: true });
 });
 sp.on('menuClose', function (e) {
@@ -143,6 +198,9 @@ sp.on('menuClose', function (e) {
   delete openMenus[name];
   menuClosedAt[name] = Date.now();
   if (WORLD_MENUS.indexOf(name) >= 0) { worldMenuAt = menuClosedAt[name]; }
+  if (packTrace && name === packTrace.menu) {
+    finishPackTrace(menuClosedAt[name] >= packTrace.until ? 'timeout' : 'closed', menuClosedAt[name]);
+  }
   write({ t: 'menu', name: name, open: false });
 });
 
@@ -1438,6 +1496,7 @@ sp.on('update', function () {
   // a door did nothing).
   inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'] && !openMenus['Fader Menu'];
   inWorldAt = lastUpdateAt;
+  if (inWorld && packTrace) samplePackTrace(lastUpdateAt);
   try { cellName = cell ? String(cell.getName() || '') : ''; } catch (e) { cellName = ''; log('could not read the cell name:', e); }
   crosshairBed = '';
   crosshairSeat = '';
@@ -1912,11 +1971,16 @@ if (steps.some(s => s && s.cameraTrace === true)) {
 // Only explicitly traced script steps can log their own requested key.
 if (steps.some(s => s && s.do === 'key' && s.inventoryTrace === true)) {
   sp.on('buttonEvent', function (e) {
-    if (finished || failing || !inventoryKey || Date.now() > inventoryKey.until ||
+    if (finished || failing || !inventoryKey ||
         !e || e.device !== 0 || e.code !== inventoryKey.code || e.isRepeating || e.isHeld) return;
+    // A stalled first opening can outlast the usual five-second receipt window.
+    const opening = packTrace && packTrace.i === inventoryKey.i;
+    const now = Date.now();
+    if (now > (opening ? packTrace.until : inventoryKey.until)) return;
     const phase = e.isDown && !e.isUp ? 'down' : e.isUp && !e.isDown ? 'up' : '';
     if (!phase || inventoryKey[phase]) return;
     inventoryKey[phase] = true;
+    if (phase === 'down' && opening) packTrace.inputMs = now - packTrace.start;
     const action = e.userEventName === 'Quick Inventory' ? 'inventory' : e.userEventName ? 'other' : 'none';
     write({ t: 'inventory-key', i: inventoryKey.i, phase: phase, action: action,
       inventoryOpen: !!openMenus['InventoryMenu'] });
@@ -1929,6 +1993,7 @@ function pass(note) {
   next();
 }
 function fail(note) {
+  finishPackTrace('failed', Date.now());
   write({ t: 'step', i: at, do: steps[at].do, ok: false, ms: Date.now() - stepAt, note: note || '' });
   log('step', at, 'failed:', note);
   failNote = String(note || '');
@@ -1959,6 +2024,7 @@ function taskOf(i) {
 function next() {
   const task = taskOf(at);
   at++;
+  if (task && taskOf(at) !== task) finishPackTrace('ended', Date.now());
   if (task && taskOf(at) !== task && failedTasks.indexOf(task) < 0) { write({ t: 'task', task: task, ok: true }); }
   prevAt = stepAt;
   stepAt = Date.now();
@@ -2002,6 +2068,7 @@ function tasksNote() {
   return failedTasks.length ? 'test task(s) failed: ' + failedTasks.map(function (t) { return '#' + t; }).join(', ') : '';
 }
 function end(ok, note) {
+  finishPackTrace('ended', Date.now());
   finished = true;
   write({ t: 'done', ok: ok, passed: passed, steps: steps.length, note: note || '' });
   log('run', runId, ok ? 'passed' : 'failed', passed + '/' + steps.length);
@@ -2165,6 +2232,7 @@ prevAt = stepAt;
 sp.on('tick', function () {
   if (finished) { return; }
   const now = Date.now();
+  if (packTrace && now >= packTrace.until) finishPackTrace('timeout', now);
 
   if (failing) {
     if (acked(waitingAsk) || now - stepAt > TIMEOUT) {
@@ -2215,6 +2283,10 @@ sp.on('tick', function () {
         const want = s.open !== false;
         const name = String(s.menu);
         const since = want ? menuOpenedAt[name] : menuClosedAt[name];
+        // Keep the menu open for the observation without treating a
+        // genuinely empty pack or box as a failed open.
+        if (want && packTrace && packTrace.menu === name && openMenus[name] &&
+            packTrace.populatedMs === null && now - since < Number(s.observeItemsMs) && !late) return;
         if (!!openMenus[name] === want) { pass(); return; }
         if (since !== undefined && since >= prevAt) { pass(want ? 'it opened and closed again before this tick' : 'it closed and opened again before this tick'); return; }
       } else if (s.for === 'world') {
@@ -2508,6 +2580,7 @@ sp.on('tick', function () {
           inventoryKey = s.inventoryTrace === true
             ? { i: at, code: Number(s.code), until: now + INVENTORY_TRACE_MS, down: false, up: false }
             : null;
+          startPackTrace(now, inventoryKey, steps[at + 1]);
         }
         // A held key, or keys held together, go as { code, hold, with }.
         const held = s.do === 'key' && (Number(s.hold) > 0 || Array.isArray(s.with));

@@ -464,6 +464,7 @@
       "for": "menu",
       "menu": "InventoryMenu",
       "open": true,
+      "observeItemsMs": 7000,
       "timeout": 15000,
       "task": 7008
     },
