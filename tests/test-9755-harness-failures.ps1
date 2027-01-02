@@ -46,6 +46,12 @@ $work = & (Join-Path $repo 'scripts/release/Get-ScratchDir.ps1') ('test-9755-' +
 if (-not (Test-Path -LiteralPath $work)) { $null = New-Item -ItemType Directory -Path $work }
 try {
     $standIn = @'
+# Keep the two days the same in every child, even across midnight (#11295).
+function Get-Date {
+    param([switch]$AsUTC)
+    if (-not $AsUTC) { throw 'The failure search needs the UTC day' }
+    [datetime]::new(2027, 1, 1, 23, 59, 59, [DateTimeKind]::Utc)
+}
 function gh {
     $a = @($args | ForEach-Object { [string]$_ })
     $p = @($a | Where-Object { $_ -match '^repos/' }) | Select-Object -First 1
@@ -60,8 +66,8 @@ function gh {
     Set-Content -LiteralPath (Join-Path $work 'gh.ps1') -Value $standIn
 
     $slug = 'x/y'
-    $d1 = [DateTime]::UtcNow.Date.AddDays(-1).ToString('yyyy-MM-dd')
-    $d2 = [DateTime]::UtcNow.Date.ToString('yyyy-MM-dd')
+    $d1 = '2026-12-31'
+    $d2 = '2027-01-01'
     function RunsPath([string]$wf, [string]$d, [int]$page = 1) { "repos/$slug/actions/workflows/$wf/runs?status=failure&created=$d&per_page=100&page=$page" }
     function JobsPath([long]$id) { "repos/$slug/actions/runs/$id/jobs?filter=latest&per_page=100&page=1" }
     function NotesPath([long]$id) { "repos/$slug/check-runs/$id/annotations?per_page=100&page=1" }
@@ -113,6 +119,8 @@ function gh {
 
     $r = Invoke-Find @('-Harness', 'test-2308-content-before-ship', '-Since', $d1, '-Repo', $slug)
     Yes 'a read over two days ends 0' ($r.Code -eq 0)
+    Yes '  the search stops at the last day prepared, even when the runner has moved on' (
+        @($r.Calls | Where-Object { $_ -match '[?&]created=([^&]+)' -and $Matches[1] -notin $d1, $d2 }).Count -eq 0)
     Yes '  it asks each day on its own, for each workflow' (
         ($r.Calls -contains (RunsPath 'build-pr.yml' $d1)) -and ($r.Calls -contains (RunsPath 'build-pr.yml' $d2 1)) -and
         ($r.Calls -contains (RunsPath 'build.yml' $d1)) -and ($r.Calls -contains (RunsPath 'build.yml' $d2)))
@@ -138,7 +146,7 @@ function gh {
 
     $r = Invoke-Find @('-Harness', 'Release-Name.ps1', '-Since', $d1, '-Repo', $slug)
     Yes 'a name that is no harness stops with why, and reads nothing' ($r.Code -eq 1 -and $r.Text -match 'STOP\. -Harness Release-Name\.ps1 names no harness' -and $r.Calls.Count -eq 0)
-    $r = Invoke-Find @('-Harness', 'test-x.ps1', '-Since', [DateTime]::UtcNow.Date.AddDays(2).ToString('yyyy-MM-dd'), '-Repo', $slug)
+    $r = Invoke-Find @('-Harness', 'test-x.ps1', '-Since', '2027-01-02', '-Repo', $slug)
     Yes 'a date after today stops with why, and reads nothing' ($r.Code -eq 1 -and $r.Text -match 'STOP\. -Since .+ is after today' -and $r.Calls.Count -eq 0)
     $r = Invoke-Find @('-Harness', 'test-2308-content-before-ship', '-Since', $d1, '-Repo', $slug) 'check-runs/101/'
     Yes 'a refused read stops with what GitHub said' ($r.Code -eq 1 -and $r.Text -match 'STOP\. GitHub answered GET repos/x/y/check-runs/101/annotations\S* with: gh: Resource not accessible by integration \(HTTP 403\)')
