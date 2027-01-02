@@ -1231,8 +1231,9 @@
     try { return Number(mp.get(id, 'profileId')) > 0; } catch (e) { return false; }
   }
 
-  /* A cast, heard from onPapyrusEvent:OnSpellCast: a healing spell on yourself. */
+  /* A cast, heard from onPapyrusEvent:OnSpellCast: a healing or curing spell on yourself. */
   function cast(casterId, spell) {
+    if (cureFromSpell(casterId, spell)) { return; }
     var s = spellRank(spell);
     if (!s || !s.self || !personal(casterId)) { return; }
     if (g.__thornswoodRisen && g.__thornswoodRisen.burnt(casterId)) { return; }
@@ -1445,6 +1446,34 @@
   }
 
   // --------------------------------------------------------- the cures --
+
+  /* Rilm's Cure is a self cast. The engine can remove disease spells, but
+     only this block can clear the sickness kept in the character record. */
+  function cureFromSpell(actorId, spell) {
+    var desc = (spell && typeof spell === 'object') ? String(spell.desc || '') : String(spell || '');
+    var plugin = 'Odin - Skyrim Magic Overhaul.esp';
+    var tomes = g.__thornswoodTomes;
+    if (!desc.endsWith(':' + plugin) || !tomes) { return false; }
+    var cure = tomes.tomeSpell(idOf('261206:' + plugin));
+    if (!cure || desc !== cure.desc) { return false; }
+    if (!personal(actorId)) { return true; }
+
+    var rec = read(actorId);
+    var now = Date.now();
+    var shown = false;
+    var expired = rec.ills.filter(function (ill) {
+      if (runOut(ill, now)) { return true; }
+      if (stageOf(ill, now) !== 'caught') { shown = true; }
+      return false;
+    });
+    if (expired.length === rec.ills.length) { return true; }
+    rec.ills = expired;
+    if (write(actorId, rec)) {
+      redraw(actorId);
+      if (shown) { tell(actorId, "Rilm's Cure clears your sickness."); }
+    }
+    return true;
+  }
 
   /* The one furthest along, then the oldest. Answers it, or null. */
   function cureOne(rec, now) {
