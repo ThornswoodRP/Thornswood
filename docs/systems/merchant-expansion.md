@@ -113,6 +113,13 @@ derivation and source-evidence regressions before its broader harnesses.
 An item every recipe for which is cut stays public when a seam on the ore
 table (`game/data/ores.json`) gives it, as Gold Ore does (#4862).
 
+When a collection removes a plugin, keep its decisions in `cut-items.json`.
+Record the local IDs of its withdrawn recipes under the plugin name in
+`game/data/merchant-retired-recipes.json` (#10822). A build skips a cut only
+when the plugin is absent from that build's order and the recorded plugin
+and recipe ID agree. A restored plugin has to resolve its recipes again.
+Guild rewards and goods used by public recipes always need item records.
+
 ## Quests
 
 Every NPC has Novice, Advanced, Expert and Master work. Both the trade and

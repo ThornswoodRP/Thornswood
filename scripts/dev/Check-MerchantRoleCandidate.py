@@ -92,7 +92,8 @@ def candidate_check(current, manifest, commit, retained_code):
         data, source_hashes = current.input_bundle()
         if source_hashes != catalogue['sources']:
             raise ValueError('Role evidence inputs changed; require a new content build')
-        tables, evidence = current.derive(*data, copy.deepcopy(catalogue['records']), active=current.active_of(catalogue))
+        tables, evidence = current.derive(*data, copy.deepcopy(catalogue['records']),
+                                          rewards=current.built_rewards(catalogue), active=current.active_of(catalogue))
         counts = {role: {direction: len(ids) for direction, ids in table.items()} for role, table in tables.items()}
         candidate = dict(catalogue, tables=tables, evidence=evidence, counts=counts)
         path = scratch / 'merchant-role-tables.json'
@@ -210,13 +211,18 @@ def mark_cuts(recipes, cuts):
     who owns it again."""
     rows = recipes['recipes']
     for item in cuts['items']:
+        # derive() checks every identity and decision below, including
+        # absent plugins. Only apply a valid recipe mark to this copy.
+        if not isinstance(item, dict) or not isinstance(item.get('id'), str):
+            raise ValueError('Invalid cut reference')
         row = rows.get(item['id'])
         if row is None:
             continue
-        if item['disposition'] == 'cut':
+        disposition = item.get('disposition')
+        if disposition == 'cut':
             row['book'] = 'cut'
-        elif item['disposition'] in CUT_ROLLS:
-            row['roll'] = CUT_ROLLS[item['disposition']]
+        elif isinstance(disposition, str) and disposition in CUT_ROLLS:
+            row['roll'] = CUT_ROLLS[disposition]
 
 
 def pr_sources(roles, manifest, commit):
@@ -244,10 +250,11 @@ def pr_sources(roles, manifest, commit):
             raw = (ROOT / rel).read_bytes()
         data.append(json.loads(raw.decode('utf-8')))
     cut_rel, recipes_rel = 'game/data/cut-items.json', 'game/data/recipes.json'
-    if cut_rel in changed and recipes_rel not in changed:
-        mark_cuts(data[roles.INPUTS.index(recipes_rel)], data[roles.INPUTS.index(cut_rel)])
     try:
-        roles.derive(*data, copy.deepcopy(catalogue['records']), active=roles.active_of(catalogue))
+        if cut_rel in changed and recipes_rel not in changed:
+            mark_cuts(data[roles.INPUTS.index(recipes_rel)], data[roles.INPUTS.index(cut_rel)])
+        roles.derive(*data, copy.deepcopy(catalogue['records']),
+                     rewards=roles.built_rewards(catalogue), active=roles.active_of(catalogue))
     except ValueError as error:
         raise ValueError('This change to ' + ', '.join(changed) +
                          ' breaks the merchant role tables the content build makes: ' + str(error)) from None

@@ -68,7 +68,7 @@ function sandbox(ores) {
   fs.writeFileSync(path.join(root, 'game', 'data', 'cut-kept.json'), JSON.stringify({ ids: [] }, null, 2) + '\n');
   fs.writeFileSync(path.join(root, 'docs', 'systems', 'cut-items.md'), 'old\n');
   if (ores) { fs.writeFileSync(path.join(root, 'game', 'data', 'ores.json'), JSON.stringify(ores)); }
-  const r = cp.spawnSync(process.execPath, [path.join(root, 'scripts', 'dev', 'Write-CutItems.js')], { encoding: 'utf8', timeout: 120000 });
+  const r = cp.spawnSync(process.execPath, [path.join(root, 'scripts', 'dev', 'Write-CutItems.js')], { encoding: 'utf8', timeout: 120000, windowsHide: true });
   const after = JSON.parse(fs.readFileSync(path.join(root, 'game', 'data', 'cut-items.json'), 'utf8'));
   return { code: r.status, out: String(r.stdout || '') + String(r.stderr || ''), cut: after.items.some(function (i) { return i.id === RING; }),
            md: fs.readFileSync(path.join(root, 'docs', 'systems', 'cut-items.md'), 'utf8') };
@@ -107,8 +107,10 @@ try {
 
   // ================================================================== R
   const builder = read('scripts/dev/Build-MerchantRoleTables.py');
+  const inputs = /^INPUTS\s*=\s*\(([^)]*)\)/m.exec(builder);
   yes('R1 the role builder takes the ore table as an input and counts mined ore as public',
-      /ORES = 'game\/data\/ores\.json'/.test(builder) && /INPUTS = \([^)]*ORES\)/.test(builder) && /public_outputs\.update\(mined\(ores\)\)/.test(builder));
+      /ORES = 'game\/data\/ores\.json'/.test(builder) && inputs &&
+      inputs[1].split(',').some(name => name.trim() === 'ORES') && /public_outputs\.update\(mined\(ores\)\)/.test(builder));
   const chain = JSON.parse(read('scripts/mods/content-tables.json'));
   const steps = chain.steps || chain.chain || [];
   const step = function (tool) { return steps.filter(function (s) { return s.tool === tool; })[0] || {}; };

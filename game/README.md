@@ -138,6 +138,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `merchant-commission-activation.json` | by hand |
 | `merchant-quests.json` | by hand |
 | `merchant-ranked-quests.json` | by hand |
+| `merchant-retired-recipes.json` | by hand when a collection retires cut recipes |
 | `merchant-roster.json` | by hand |
 | `merchant-scarce-fishing.json` | by hand |
 | `mod-settings.json` | by hand |

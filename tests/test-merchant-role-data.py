@@ -20,6 +20,10 @@ def derive(*inputs, **options):
     return roles.derive(*inputs, active={'skyrim.esm'}, **options)
 
 
+def cut(reference):
+    return {'id': reference, 'plugin': reference.split(':')[1], 'fires': True, 'disposition': 'cut'}
+
+
 def fixture():
     def desc(n):
         return '%x:Skyrim.esm' % n
@@ -44,7 +48,7 @@ def fixture():
     items = {'saltPile': desc(42), 'chickenEgg': desc(43), 'honeycomb': desc(44)}
     cuts = {'items': [], 'rieklingKept': ['Riekling Fur Armour']}
     ores = {'ores': {}}
-    return recipes, harvests, hunts, items, cuts, ores, records
+    return recipes, harvests, hunts, items, cuts, ores, roles.load(ROOT / roles.RETIRED), records
 
 
 class RoleDataTests(unittest.TestCase):
@@ -61,7 +65,7 @@ class RoleDataTests(unittest.TestCase):
 
     def test_woodworker_collections_require_woodworking_stock(self):
         f = fixture()
-        rows, records = f[0]['recipes'], f[6]
+        rows, records = f[0]['recipes'], f[-1]
         # A public Smith output used by a Woodworker is still Smith stock.
         rows['60:Skyrim.esm'] = dict(rows['50:Skyrim.esm'], out='46:Skyrim.esm', type='MISC', name='Iron Ingot')
         rows['50:Skyrim.esm']['inputItems'].append({'item': '46:Skyrim.esm', 'type': 'MISC'})
@@ -104,7 +108,7 @@ class RoleDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Riekling'):
             derive(*f)
         row['race'] = ''
-        f[6][row['out']]['flags'] = 4
+        f[-1][row['out']]['flags'] = 4
         with self.assertRaisesRegex(ValueError, 'nonplayable'):
             derive(*f)
 
@@ -113,11 +117,11 @@ class RoleDataTests(unittest.TestCase):
             f = fixture()
             row = f[0]['recipes']['50:Skyrim.esm']
             if change == 'deleted':
-                f[6][row['out']]['flags'] = 32
+                f[-1][row['out']]['flags'] = 32
             elif change == 'missing':
-                del f[6][row['out']]
+                del f[-1][row['out']]
             elif change == 'type':
-                f[6][row['out']]['type'] = 'WEAP'
+                f[-1][row['out']]['type'] = 'WEAP'
             else:
                 row['out'] = 'f:Skyrim.esm'
             with self.subTest(change=change), self.assertRaises(ValueError):
@@ -127,7 +131,7 @@ class RoleDataTests(unittest.TestCase):
         f = fixture()
         original = f[0]['recipes']['50:Skyrim.esm']
         f[0]['refused']['60:Skyrim.esm'] = {'out': original['out']}
-        f[4]['items'] = [{'id': '60:Skyrim.esm', 'disposition': 'cut'}]
+        f[4]['items'] = [cut('60:Skyrim.esm')]
         self.assertIn(original['out'], derive(*f)[0]['Smith']['buy'])
         f[0]['refused']['60:Skyrim.esm']['out'] = '1a:Skyrim.esm'
         with self.assertRaisesRegex(ValueError, 'excluded'):
@@ -138,7 +142,7 @@ class RoleDataTests(unittest.TestCase):
         # while the public Gold Ingot smelt asks for it; a gold seam gives it.
         f = fixture()
         f[0]['refused']['60:Skyrim.esm'] = {'out': '1a:Skyrim.esm'}
-        f[4]['items'] = [{'id': '60:Skyrim.esm', 'disposition': 'cut'}]
+        f[4]['items'] = [cut('60:Skyrim.esm')]
         f[5]['ores'] = {'2b:Skyrim.esm': {'ore': '1a:Skyrim.esm', 'name': 'Gold Ore', 'rank': 'expert',
                                           'yield': [[0, 0], [0, 0], [1, 2], [1, 2]]}}
         self.assertIn('1a:Skyrim.esm', derive(*f)[0]['Smith']['buy'])
@@ -146,7 +150,7 @@ class RoleDataTests(unittest.TestCase):
     def test_an_item_neither_made_nor_mined_stays_excluded(self):
         f = fixture()
         f[0]['refused']['60:Skyrim.esm'] = {'out': '1a:Skyrim.esm'}
-        f[4]['items'] = [{'id': '60:Skyrim.esm', 'disposition': 'cut'}]
+        f[4]['items'] = [cut('60:Skyrim.esm')]
         for ores in ({'ores': {}},
                      {'ores': {'2b:Skyrim.esm': {'ore': '1b:Skyrim.esm', 'yield': [[1, 2]]}}},
                      {'ores': {'2b:Skyrim.esm': {'ore': '1a:Skyrim.esm', 'yield': [[0, 0], [0, 0]]}}},
@@ -158,12 +162,15 @@ class RoleDataTests(unittest.TestCase):
                     derive(*f)
 
     def test_a_catalogue_is_checked_by_the_inputs_it_was_built_from(self):
-        inputs = ['recipes', 'harvests', 'hunts', 'items', 'cuts', {'ores': {}}]
+        inputs = ['recipes', 'harvests', 'hunts', 'items', 'cuts', {'ores': {}}, fixture()[-2]]
         hashes = {name: str(index) * 64 for index, name in enumerate(roles.INPUTS)}
-        old = {name: digest for name, digest in hashes.items() if name != roles.ORES}
+        old = {name: digest for name, digest in hashes.items() if name not in (roles.ORES, roles.RETIRED)}
         data, held = roles.pinned(old, inputs, hashes)
-        self.assertEqual((data[:5], data[5], held), (inputs[:5], None, old))
+        self.assertEqual((data, held), (inputs[:5] + [None, inputs[-1]], old))
+        prior = {name: digest for name, digest in hashes.items() if name != roles.RETIRED}
+        self.assertEqual(roles.pinned(prior, inputs, hashes), (inputs, prior))
         self.assertEqual(roles.pinned(hashes, inputs, hashes), (inputs, hashes))
+        self.assertFalse(roles.source_hashes_match({**hashes, roles.RETIRED: 'stale'}, hashes))
         self.assertFalse(roles.source_hashes_match({**old, roles.INPUTS[0]: 'stale'}, roles.pinned(old, inputs, hashes)[1]))
 
     def test_faction_roll_is_not_public_and_input_is_unchanged(self):
@@ -177,7 +184,7 @@ class RoleDataTests(unittest.TestCase):
     def test_kept_unowned_smelt_is_a_canonical_source_but_tempering_is_not(self):
         f = fixture()
         f[0]['refused']['60:Skyrim.esm'] = {'out': '1a:Skyrim.esm'}
-        f[4]['items'] = [{'id': '60:Skyrim.esm', 'disposition': 'cut'}]
+        f[4]['items'] = [cut('60:Skyrim.esm')]
         f[0]['unowned']['61:Skyrim.esm'] = {'out': '1a:Skyrim.esm', 'benchName': 'CraftingSmelter'}
         self.assertIn('1a:Skyrim.esm', derive(*f)[0]['Smith']['buy'])
         f[0]['unowned']['61:Skyrim.esm']['benchName'] = 'CraftingSmithingSharpeningWheel'
@@ -198,7 +205,7 @@ class RoleDataTests(unittest.TestCase):
     def test_direct_item_cut_and_explicitly_cut_public_producer_refuse(self):
         for reference in ('10:Skyrim.esm', '50:Skyrim.esm'):
             f = fixture()
-            f[4]['items'] = [{'id': reference, 'disposition': 'cut'}]
+            f[4]['items'] = [cut(reference)]
             with self.subTest(reference=reference), self.assertRaises(ValueError):
                 derive(*f)
 
@@ -278,15 +285,58 @@ class RoleDataTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'disappeared|evidence changed'):
                     roles.validate_provenance(payload)
 
+    def test_retired_cuts_match_the_recorded_recipes_and_keep_the_same_tables(self):
+        f = fixture()
+        order = [{'name': 'Skyrim.esm', 'sha256': 'source'}]
+        archived = roles.retired_recipes(f[-2])
+        cuts = roles.load(ROOT / 'game/data/cut-items.json')['items']
+        f[4]['items'] = [row for row in cuts if row['id'] in archived]
+        self.assertEqual(len(archived), 281)
+        self.assertEqual({row['id'] for row in f[4]['items']}, archived)
+        with mock.patch.object(roles, 'reader', return_value=None), \
+                mock.patch.object(roles, 'source_order', return_value=order), \
+                mock.patch.object(roles, 'GUILD_REWARDS', {}), \
+                mock.patch.object(roles, 'plugin_records', return_value=(f[-1], 'source')):
+            built = roles.generate(f[:-1], ROOT, {})
+            self.assertTrue(archived.isdisjoint(built['records']))
+            self.assertEqual((built['tables'], built['evidence']), derive(*fixture()))
+            self.assertEqual(derive(*f[:-1], built['records']), derive(*fixture()))
+            f[4]['items'] = [cut('abcdef:ZIA_Complete Pack.esp')]
+            with self.assertRaisesRegex(ValueError, 'Unresolved cut'):
+                roles.generate(f[:-1], ROOT, {})
+
+    def test_a_retired_recipe_cannot_replace_a_live_good_or_reward(self):
+        f = fixture()
+        reference = '37664:ZIA_Complete Pack.esp'
+        f[4]['items'] = [cut(reference)]
+        with self.assertRaisesRegex(ValueError, 'Missing merchant plugin order'):
+            roles.derive(*f, active=set())
+        with self.assertRaisesRegex(ValueError, 'Unresolved item record'):
+            derive(*f, {reference: ('Smith', 'q-fixture')})
+        f[0]['recipes']['50:Skyrim.esm']['inputItems'][0]['item'] = reference
+        with self.assertRaisesRegex(ValueError, 'Unresolved item record'):
+            derive(*f)
+
+    def test_invalid_history_or_duplicate_cuts_stop_the_build(self):
+        row = cut('37664:ZIA_Complete Pack.esp')
+        for ids in ('37664', ['37664', '37664'], ['xyz'], [], [42]):
+            with self.subTest(ids=ids), self.assertRaises(ValueError):
+                roles.retired_recipes({'version': 1, 'recipes': {row['plugin']: ids}})
+        f = fixture()
+        for rows in (None, [None], [row, row]):
+            f[4]['items'] = rows
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                derive(*f)
+
     def test_generation_retains_nonselected_direct_cut_evidence(self):
         f = fixture()
-        f[4]['items'] = [{'id': '3f:Skyrim.esm', 'disposition': 'cut'}]
+        f[4]['items'] = [cut('3f:Skyrim.esm')]
         order = [{'name': 'Skyrim.esm', 'sha256': 'source'}]
         with mock.patch.object(roles, 'reader', return_value=None), \
                 mock.patch.object(roles, 'source_order', return_value=order), \
                 mock.patch.object(roles, 'GUILD_REWARDS', {'5a:Skyrim.esm': ('Smith', 'q-fixture')}), \
-                mock.patch.object(roles, 'plugin_records', return_value=(f[6], 'source')):
-            payload = roles.generate(f[:6], ROOT, {})
+                mock.patch.object(roles, 'plugin_records', return_value=(f[-1], 'source')):
+            payload = roles.generate(f[:-1], ROOT, {})
         self.assertIn('3f:Skyrim.esm', payload['records'])
         self.assertTrue(all('3f:Skyrim.esm' not in ids for table in payload['tables'].values() for ids in table.values()))
 
@@ -305,7 +355,7 @@ class RoleDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Unresolved item record'):
             derive(*fixture(), {'100:Skyrim.esm': ('Smith', 'q-fixture')})
         f = fixture()
-        f[4]['items'] = [{'id': '5a:Skyrim.esm', 'disposition': 'cut'}]
+        f[4]['items'] = [cut('5a:Skyrim.esm')]
         with self.assertRaisesRegex(ValueError, 'excluded item'):
             derive(*f, {'5a:Skyrim.esm': ('Smith', 'q-fixture')})
 
@@ -327,12 +377,12 @@ class RoleDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'guild rewards differ'):
             roles.built_rewards({'guildRewards': {}})
         f = fixture()
-        f[6]['39647:Skyrim.esm'] = {'type': 'MISC', 'flags': 0, 'edid': 'MS13GoldenClaw', 'winner': 'Skyrim.esm'}
+        f[-1]['39647:Skyrim.esm'] = {'type': 'MISC', 'flags': 0, 'edid': 'MS13GoldenClaw', 'winner': 'Skyrim.esm'}
         order = [{'name': 'Skyrim.esm', 'sha256': 'source'}]
         with mock.patch.object(roles, 'reader', return_value=None), \
                 mock.patch.object(roles, 'source_order', return_value=order), \
-                mock.patch.object(roles, 'plugin_records', return_value=(f[6], 'source')):
-            payload = roles.generate(f[:6], ROOT, {})
+                mock.patch.object(roles, 'plugin_records', return_value=(f[-1], 'source')):
+            payload = roles.generate(f[:-1], ROOT, {})
         self.assertEqual(payload['guildRewards'], roles.rewards_of(roles.GUILD_REWARDS))
         self.assertIn('39647:Skyrim.esm', payload['records'])
         self.assertIn('39647:Skyrim.esm', payload['tables']['Smith']['sell'])

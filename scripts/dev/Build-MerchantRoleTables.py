@@ -14,8 +14,9 @@ import struct
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'game/data/merchant-role-tables.json'
 ORES = 'game/data/ores.json'
+RETIRED = 'game/data/merchant-retired-recipes.json'
 INPUTS = ('game/data/recipes.json', 'game/data/harvests.json', 'game/data/hunts.json',
-          'game/data/items.json', 'game/data/cut-items.json', ORES)
+          'game/data/items.json', 'game/data/cut-items.json', ORES, RETIRED)
 ROLES = ('Smith', 'Woodworker', 'Tailor', 'Enchanter', 'Cook', 'Alchemist')
 ITEM_TYPES = ('ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'MISC', 'SCRL', 'SLGM', 'WEAP')
 SOUL_GEMS = {('SoulGem' + size + suffix).lower() for size in
@@ -64,11 +65,14 @@ def pinned(stored, inputs, hashes):
     A catalogue built before the ore table was an input (#4862) names no hash
     for it, and was derived as if nothing were mined. It is checked that way,
     every other input held to its hash as before. The next content build pins
-    the ore table like the rest.
+    the ore table like the rest. Older builds also predate a digest for
+    retired recipes. Check their cuts against the same history, including
+    revision 7 catalogues that have already dropped those plugins.
     """
-    if ORES in stored:
-        return inputs, hashes
-    return [*inputs[:-1], None], {name: digest for name, digest in hashes.items() if name != ORES}
+    if ORES not in stored:
+        inputs = [None if name == ORES else value for name, value in zip(INPUTS, inputs)]
+    return inputs, {name: digest for name, digest in hashes.items()
+                    if name not in (ORES, RETIRED) or name in stored}
 
 
 def source_hashes_match(stored, current):
@@ -138,17 +142,50 @@ def record_of(records, desc, expected=None):
     return row
 
 
-def cut_rows(cuts, active):
-    """The cut rows of plugins the load order has (#10822).
+def retired_recipes(history):
+    """The exact recipes withdrawn with a plugin, across collection revisions."""
+    if (not isinstance(history, dict) or type(history.get('version')) is not int or history['version'] != 1 or
+            not isinstance(history.get('recipes'), dict) or not history['recipes']):
+        raise ValueError('Invalid retired recipe history')
+    retired = set()
+    for plugin, ids in history['recipes'].items():
+        if not isinstance(ids, list) or not ids or not all(isinstance(local, str) for local in ids):
+            raise ValueError('Invalid retired recipe list for ' + plugin)
+        for local in ids:
+            reference = local + ':' + plugin
+            plugin_of(reference)
+            if reference in retired:
+                raise ValueError('Duplicate retired recipe: ' + reference)
+            retired.add(reference)
+    return retired
 
-    game/data/cut-items.json keeps every decision made, also for a plugin the
-    collection has since dropped (records/collection-dropped.json), so the
-    decision is there if the plugin comes back. A row of a plugin the load
-    order does not have names a record nothing can hand out, so it is neither
-    looked up nor excluded. A row of a plugin the order has is held to its
-    record as before.
-    """
-    return [row for row in cuts['items'] if plugin_of(row['id']).lower() in active]
+
+def cut_rows(cuts, active, history):
+    """Skip only a recorded recipe whose plugin is absent from this build (#10822)."""
+    if not active:
+        raise ValueError('Missing merchant plugin order')
+    if not isinstance(cuts, dict) or not isinstance(cuts.get('items'), list):
+        raise ValueError('Invalid merchant cut list')
+    retired = retired_recipes(history)
+    current = []
+    seen = set()
+    for row in cuts['items']:
+        reference = row.get('id') if isinstance(row, dict) else None
+        plugin = plugin_of(reference)
+        # Older cuts of active recipes can have a blank plugin field. They
+        # must still resolve, and can never serve as evidence of retirement.
+        if row.get('plugin') not in ('', plugin):
+            raise ValueError('Cut reference disagrees with its recorded plugin: ' + reference)
+        if row.get('disposition') not in ('cut', 'embassy', 'thalmor') or type(row.get('fires')) is not bool:
+            raise ValueError('Invalid cut decision: ' + reference)
+        if reference in seen:
+            raise ValueError('Duplicate cut reference: ' + reference)
+        seen.add(reference)
+        if plugin.lower() in active:
+            current.append(row)
+        elif reference not in retired or row['plugin'] != plugin or row['disposition'] != 'cut':
+            raise ValueError('Unresolved cut outside the active order: ' + reference)
+    return current
 
 
 def active_of(catalogue):
@@ -156,9 +193,9 @@ def active_of(catalogue):
     return {source['name'].lower() for source in catalogue['loadOrder']}
 
 
-def derive(recipes, harvests, hunts, items, cuts, ores, records, rewards=None, *, active):
+def derive(recipes, harvests, hunts, items, cuts, ores, history, records, rewards=None, *, active):
     owned = recipes['recipes']
-    cuts = {**cuts, 'items': cut_rows(cuts, active)}
+    cuts = {**cuts, 'items': cut_rows(cuts, active, history)}
     rows = {key: row for key, row in owned.items() if public(row)}
     cut_references = {row['id'] for row in cuts['items']}
     if set(rows) & cut_references:
@@ -182,8 +219,6 @@ def derive(recipes, harvests, hunts, items, cuts, ores, records, rewards=None, *
         else:
             record_of(records, reference)
             item = reference
-        if cut['disposition'] not in ('cut', 'embassy', 'thalmor'):
-            raise ValueError('Unknown excluded item disposition: ' + reference)
         if producer and item in public_outputs:
             if cut['disposition'] != 'cut':
                 raise ValueError('Conflicting public and faction item policy: ' + item)
@@ -332,11 +367,11 @@ def generate(inputs, data, input_hashes):
                                         None if own.is_file() else source['sha256'])
         proof.append({'name': name, 'sha256': actual, 'repository': own.is_file()})
         records.update(parsed)
-    recipes, harvests, hunts, items, cuts, _ = inputs
+    recipes, harvests, hunts, items, cuts, _, history = inputs
     needed = {item for item, _ in resources(harvests, hunts, items)}
     recipe_index = {**recipes.get('refused', {}), **recipes.get('unowned', {}), **recipes['recipes']}
     active = {source['name'].lower() for source in order}
-    needed.update(row['id'] for row in cut_rows(cuts, active) if row['id'] not in recipe_index)
+    needed.update(row['id'] for row in cut_rows(cuts, active, history) if row['id'] not in recipe_index)
     for row in recipes['recipes'].values():
         if public(row):
             needed.add(row['out'])
