@@ -431,6 +431,29 @@ function recordApi(meshes, cells) {
     }
   }));
 }
+// #9718: a visited triangle keeps its initial storage even when all three
+// edges can be crossed. The last pair share every edge with the same
+// neighbour, so only the first such edge belongs in each cached route.
+{
+  const fan = grid([0,0,0],3,3,32,() => 0,() => 0);
+  const pair = {vertices:[[0,0,0],[32,0,0],[0,32,0]],triangles:[[0,1,2],[0,2,1]],
+    flags:[],externals:[],extra:Buffer.alloc(0)};
+  const records = new Map([[1,{bytes:encode(fan)}],[2,{bytes:encode(pair)}]]);
+  const api = recordApi(records,new Map([[60,[1,2]]]))();
+  const nav = context.createNpcNavigation(api,() => 0,assert.fail,() => {});
+  nav.ensureBank(60,[0,0,0]);
+  while(nav.pending()) nav.work();
+  for(const [id,index,edges] of [[1,8,[0,1,2]],[1,2,[1,2]],[1,0,[1]],[2,0,[0]]]) {
+    const node = context.npcTriangleAt(nav.meshes.get(id),index);
+    Object.preventExtensions(node);
+    const links = node.links;
+    assert.deepEqual(Array.from(links, l => l.edge),edges);
+    assert.equal(node.links,links,'Repeated walks reuse the same links');
+    assert.equal(new Set(links.map(l => l.node)).size,links.length);
+    for(const link of links) assert.equal(link.source,node);
+  }
+  console.log('PASS navigation stores the cache fields up front and links each neighbour once');
+}
 const meshes = generated();
 const cells = new Map([[60,[0x1000,0x1001,0x1002,0x1003,0x1004,0x3000,0x3001,0x3002,0x9999]],[70,[0x2000]],[71,[0x2000]],[72,[]]]);
 const points = [];

@@ -22,6 +22,24 @@ const npcTriangle = {
 const npcPortal = {
   get middle() {const p=this.source.points,e=this.edge;return p[e].map((v,j)=>(v+p[(e+1)%3][j])/2);}
 };
+// A route leaves its triangles and links in the mesh until the next load.
+// Give each object all its fields when it is made so visiting a triangle
+// does not allocate a second store for the cached links (#9718).
+function NpcTriangle(mesh,index) {
+  this.mesh=mesh.id;
+  this.index=index;
+  this.geometry=mesh.geometry;
+  this.cachedLinks=null;
+  this.linksVersion=0;
+  this.linksComplete=false;
+}
+NpcTriangle.prototype=npcTriangle;
+function NpcPortal(node,source,edge) {
+  this.node=node;
+  this.source=source;
+  this.edge=edge;
+}
+NpcPortal.prototype=npcPortal;
 function* npcReadMeshWork(id, lookup, linksFor) {
   const field = lookup.record.fields.find(f=>f.type === 'NVNM');
   if (!field) throw new Error('Missing NVNM geometry');
@@ -87,7 +105,7 @@ function npcTriangleAt(mesh, index) {
   if (!(index>=0 && index<mesh.count)) return undefined;
   let node = mesh.nodes.get(index);
   if (!node) {
-    node = Object.assign(Object.create(npcTriangle),{mesh:mesh.id,index,geometry:mesh.geometry});
+    node = new NpcTriangle(mesh,index);
     mesh.nodes.set(index,node);
   }
   return node;
@@ -300,10 +318,12 @@ function createNpcNavigation(api, now, report, ready, kept) {
   // cast was being prepared. Each triangle's corners are read once here.
   function nodeLinks(n) {
     if(n.cachedLinks && (n.linksComplete || n.linksVersion===geometryVersion)) return n.cachedLinks;
-    const links=[],mesh=sharedMeshes.get(n.mesh);
-    if(!mesh) return links;
+    const mesh=sharedMeshes.get(n.mesh);
+    if(!mesh) return [];
     const points=n.points,edges=n.edges,flags=n.flags;
-    let complete=true;
+    // A triangle has only three edges. Pushing onto an empty array leaves
+    // spare slots in every cached list. Build it at its final length (#9718).
+    let first,second,third,complete=true;
     for(let e=0;e<3;e++) {
       const external=!!(flags&(1<<e));
       const edge=edges[e];
@@ -325,8 +345,13 @@ function createNpcNavigation(api, now, report, ready, kept) {
       const reciprocal=oext ? olink && olink.type===0 && olink.mesh===n.mesh && olink.index===n.index :
         other.mesh===n.mesh && otherEdge===n.index;
       if(!reciprocal) continue;
-      if(!links.some(l=>l.node===other)) links.push(Object.assign(Object.create(npcPortal),{node:other,source:n,edge:e}));
+      if((first && first.node===other) || (second && second.node===other)) continue;
+      const link=new NpcPortal(other,n,e);
+      if(!first) first=link;
+      else if(!second) second=link;
+      else third=link;
     }
+    const links=third ? [first,second,third] : second ? [first,second] : first ? [first] : [];
     n.linksVersion=geometryVersion;n.linksComplete=complete;n.cachedLinks=links;return links;
   }
   // One slice of mesh work, inside the same cost, insertion and time budget.
