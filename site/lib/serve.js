@@ -277,7 +277,7 @@ async function launcherLetIn(t, server, said, by) {
   if (nativeTag(server, said)) {
     const on = await within(launcherStanding(server, said), by - Date.now(), () => ({ is: 'unknown' }));
     if (on.is === 'unknown') return { refuse: [503, { ok: false, why: 'releases', message:
-      'Thornswood could not check with GitHub which launcher the server needs just now. Try again in a minute.' }] };
+      'Thornswood could not confirm which launcher the server needs just now. Try again in a minute.' }] };
     // The number the channel is on is a published one, so only another number
     // is looked up by itself: an older one keeps its session, and one that was
     // never published is told so. That look is held to one in NATIVE_ASK_MS
@@ -3850,16 +3850,14 @@ async function handle(req, res) {
     every four minutes while the game runs. Every no names what to do, because
     the launcher shows the message as it stands.
 
-    REFUSED, NOT GUESSED, whenever this cannot be sure: no key, a feed it cannot
-    read, a launcher version that is not a version, or Discord not answering
+    REFUSED, NOT GUESSED, whenever this cannot be sure: no key, an unreadable
+    server version, a launcher version that is not a version, or Discord not answering
     (the hand written admin list aside, as at /api/play/join). A refusal here
     means that session is ended by the game server, which is the point.
 
-    THE VERSION IS THE LAUNCHER'S OWN WORD, checked against what the channel
-    published: a Velopack number only when its Release is out on GitHub with
-    the channel's Velopack feed on it (nativePublished, #4825), and a launcher
-    from before Velopack only while the channel has no Velopack setup program
-    out, inside the update feed's minLauncher to launcherVersion as before.
+    THE VERSION IS THE LAUNCHER'S OWN WORD, checked against the package this
+    server has installed (#11289). A new login requires that exact version.
+    The old update feed never grants a pass.
     A LAUNCHER BEHIND ITS CHANNEL (#10247) gets a pass marked keep: the game
     server lets it go on proving the session it already proved, so a release
     puts nobody out of the world, and starts no session on it. The answer

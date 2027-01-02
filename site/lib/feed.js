@@ -733,11 +733,10 @@ async function releaseNotes() {
    New-MergeReleaseNames; from 1 to 8 Nov 2026 the numbers were
    <yyyy>.<M*100+d>.<n> on build-<yyyyMMdd>.<n>), and promote-main.yml puts
    main's package of the same number on main-build-1.3.<n>. The launcher says
-   that number at Play (Updater.Version), and a channel lets it in when its
-   Release is out on GitHub with that channel's Velopack feed on it,
-   releases.dev.json or releases.main.json, since that is the only way a
-   launcher reaches the number. Published is not enough to start playing: the
-   number has to be the one the channel is on (launcherStanding below). The
+   that number at Play (Updater.Version). A previously published launcher
+   with that channel's Velopack feed, releases.dev.json or releases.main.json,
+   can renew an existing session. A new session requires the exact package
+   the server is on (launcherStanding below). The
    update feed's launcherVersion and minLauncher never authorize a join.
    A launcher from before Velopack needs to be installed again from Downloads.
 
@@ -746,8 +745,7 @@ async function releaseNotes() {
    asked again only RELEASE_LOOK_MS later, and a number nobody has asked about
    yet is asked at most once every NATIVE_ASK_MS, which keeps the site inside
    GitHub's sixty unsigned calls an hour even when a linked account sends a
-   new number at every Play. The launcher can only be on a number after its
-   Release is published, so the first Play on a new number finds it. */
+   new number at every Play. */
 const NATIVE_ASK_MS = 90 * 1000;
 const nativeSeen = {};   // '<channel> <number>' -> { ok: true } once found; { at } while not
 let nativeAskedAt = 0;
@@ -799,106 +797,90 @@ async function carriesLauncher(channel, tag) {
   return { yes: r.tag_name === tag && !r.draft && Array.isArray(r.assets) &&
     r.assets.some((a) => a && a.name === 'releases.' + channel + '.json' && a.state === 'uploaded') };
 }
-/* THE LAUNCHER A CHANNEL IS ON (#10247). A launcher reads its update once and
-   can stay open while its server moves to the next build, so a number the
-   channel published some time ago says nothing about the files the server
-   runs now. The one it needs is the newest published Release at or below the
-   build its newest successful Deployment names that carries the channel's
-   Velopack feed: the rule the launcher's own update check goes by
-   (VeloUpdate.cs ChannelSource, #6210), so nobody is ever sent to an update
-   that is not there. A build that changed only the site or the bot makes no
-   Deployment to Dev or Main, and one that carries no launcher leaves the
-   channel on the launcher before it.
+/* THE LAUNCHER A CHANNEL IS ON (#10247, #11289). A launcher can stay open
+   while a new server goes in. Read the package number beside this server's
+   log, including for a rollback or a server-only release. Both channels can
+   run the same Dev-built stamp. Do not choose the folder by stamp.channel.
 
-   Kept LIST_SIGNED_MS, and asked again sooner when a launcher says another
-   number than the one held, since the server may just have moved: then
-   anything older than ON_ASK_MS is asked again. That is shorter than a
-   launcher takes to fetch its update and start the game, so one on the new
-   build is never refused on an answer from before the move, and nobody can
-   spend the site's calls by sending numbers. A look costs one call, and when
-   the Deployment names another build, one more for its success and one for
-   that build's own Release, which is published before its Deployment is made.
-   Somebody entering the world waits on this look for their join pass, so it
-   reads only those. It used to read the whole Release list, every page of it
-   with every file's record: on 28 Dec 2026 that was 525 Releases and 25 MB,
-   eleven seconds, longer than the ten the pass has (PLAY_ANSWER_MS), so the
-   first person in after each release or site restart got no pass until the
-   launcher asked again a minute later (#10712). */
-const ON_ASK_MS = 10 * 1000;
-const channelOn = { main: { build: '', tag: '', at: 0, busy: null }, dev: { build: '', tag: '', at: 0, busy: null } };
-async function lookChannelOn(channel) {
-  const on = await deployedBuild(SETUP_ENVIRONMENTS[channel]);
-  if (on.why) return { why: on.why };
-  if (!on.tag) return { why: 'no Deployment to ' + SETUP_ENVIRONMENTS[channel] + ' has succeeded' };
-  if (on.tag === channelOn[channel].build) return { build: on.tag, tag: channelOn[channel].tag };
-  const ahead = channel === 'main' ? 'main-' : '';
-  const own = await carriesLauncher(channel, ahead + on.tag);
-  if (own.why) return { why: own.why };
-  if (own.yes) return { build: on.tag, tag: ahead + on.tag };
-  // That build carries no launcher, so the channel is on the one before it:
-  // the Releases below it by their tags' names, newest first, to the first
-  // that does. A few builds in a row at most go without one.
-  const names = await releaseGitHub('/git/matching-refs/tags/' + ahead + 'build-');
-  if (names.status !== 200 || !Array.isArray(names.body)) return { why: names.why || 'the tags of ' + channel + ' did not read' };
-  const top = buildOrder(on.tag);
-  const below = names.body.map((x) => String((x && x.ref) || '').replace(/^refs\/tags\//, ''))
-    .filter((t) => SETUP_KINDS[channel].tag.test(t) && t !== ahead + on.tag && buildAtOrBelow(t.slice(ahead.length), top))
-    .sort((a, b) => buildAtOrBelow(a.slice(ahead.length), buildOrder(b.slice(ahead.length))) ? 1 : -1);
-  for (const tag of below) {
-    const r = await carriesLauncher(channel, tag);
-    if (r.why) return { why: r.why };
-    if (r.yes) return { build: on.tag, tag };
+   During the first rollout the site and Dev update while Main is still on
+   a signed release with an explicit empty launcherVersion. Its deployment
+   record names a build, not a launcher. For that format only, verify the
+   exact stamp against that build and identify the launcher by its published
+   executable digest. Never use GitHub's newest successful Deployment for
+   admission. It can be one swap behind. */
+function installedPackage(channel) {
+  const { SERVER_LOGS, DEPLOYS_DIR } = require('./serverlogs');
+  let bytes, stamp;
+  try {
+    bytes = fs.readFileSync(path.join(path.dirname(SERVER_LOGS[channel]), 'thornswood-build.json'));
+    stamp = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+  } catch (e) { return null; }
+  if (!stamp || typeof stamp.launcherVersion !== 'string') return null;
+  if (/^1\.3\.[0-9]{1,5}$/.test(stamp.launcherVersion)) return { need: stamp.launcherVersion };
+  if (stamp.launcherVersion !== '' || typeof stamp.commit !== 'string' || !/^[a-f0-9]{9,40}$/.test(stamp.commit)) return null;
+  const part = channel === 'dev' ? 'thornswood-server-dev' : 'thornswood-server';
+  const record = readJsonQuiet(path.join(DEPLOYS_DIR, part + '.json'));
+  if (!record || record.part !== part || record.component !== 'gamemode' ||
+      typeof record.name !== 'string' || !/^build-1\.3\.[0-9]{1,5}$/.test(record.name) ||
+      typeof record.commit !== 'string' || !/^[a-f0-9]{40}$/.test(record.commit) || !record.commit.startsWith(stamp.commit)) return null;
+  const digest = 'sha256:' + require('crypto').createHash('sha256').update(bytes).digest('hex');
+  return { tag: record.name, digest };
+}
+async function releaseDigests(tag) {
+  const got = await releaseGitHub('/releases/tags/' + encodeURIComponent(tag));
+  if (got.status === 404) return Object.create(null);
+  const r = got.body;
+  if (got.status !== 200 || !r || r.tag_name !== tag || r.draft || !Array.isArray(r.assets)) throw new Error('Could not read ' + tag);
+  const files = Object.create(null);
+  for (const a of r.assets) {
+    if (a && a.state === 'uploaded' && typeof a.digest === 'string' && /^sha256:[a-f0-9]{64}$/.test(a.digest)) files[a.name] = a.digest;
   }
-  return { why: 'no Release up to ' + on.tag + ' carries a launcher for ' + channel };
+  return files;
 }
-function askChannelOn(channel) {
-  const c = channelOn[channel];
-  if (c.busy) return c.busy;
-  c.busy = lookChannelOn(channel).catch((e) => ({ why: String((e && e.message) || e) })).then((v) => {
-    c.busy = null;
-    if (v.why) { console.error('[thornswood-docs] the launcher ' + channel + ' is on: ' + v.why); return false; }
-    if (v.tag !== c.tag) console.log('[thornswood-docs] ' + channel + ' is on launcher ' + v.tag + ' (its server runs ' + v.build + ')');
-    c.build = v.build;
-    c.tag = v.tag;
-    c.at = Date.now();
-    return true;
-  });
-  return c.busy;
+async function firstPackage(channel, local) {
+  const files = await releaseDigests(local.tag);
+  const exe = files['Thornswood.exe'];
+  if (!exe || files['thornswood-build.json'] !== local.digest) return '';
+  const prefix = channel === 'main' ? 'main-' : '';
+  const feed = 'releases.' + channel + '.json';
+  const own = prefix ? await releaseDigests(prefix + local.tag) : files;
+  if (own[feed]) return local.tag.slice('build-'.length);
+  // A server-only build carries an unchanged launcher from an earlier
+  // package. The nearest published package must carry exactly that file.
+  const names = await releaseGitHub('/git/matching-refs/tags/' + prefix + 'build-');
+  if (names.status !== 200 || !Array.isArray(names.body)) return '';
+  const top = buildOrder(local.tag);
+  const tags = names.body.map(x => String((x && x.ref) || '').replace(/^refs\/tags\//, ''))
+    .filter(t => SETUP_KINDS[channel].tag.test(t) && t !== prefix + local.tag && buildAtOrBelow(t.slice(prefix.length), top))
+    .sort((a, b) => buildAtOrBelow(a.slice(prefix.length), buildOrder(b.slice(prefix.length))) ? 1 : -1);
+  for (const tag of tags) {
+    const published = await releaseDigests(tag);
+    if (!published[feed]) continue;
+    const build = tag.slice(prefix.length);
+    const carried = prefix ? await releaseDigests(build) : published;
+    return carried['Thornswood.exe'] === exe ? build.slice('build-'.length) : '';
+  }
+  return '';
 }
-// The site already reads each server's log. The signed Release puts the
-// exact package number beside it before the gamemode loads (#11289). The
-// same stamp goes to both channels, so use the server folder, not the
-// stamp's channel. A server-only Release can carry an earlier package.
-function installedStanding(channel, said) {
-  const { SERVER_LOGS } = require('./serverlogs');
-  const stamp = readJsonQuiet(path.join(path.dirname(SERVER_LOGS[channel]), 'thornswood-build.json'));
-  const need = stamp && stamp.launcherVersion;
-  if (!need) return null;
-  if (typeof need !== 'string' || !/^1\.3\.[0-9]{1,5}$/.test(need)) return { is: 'unknown' };
-  // A launcher we saw installed can keep an existing session through a
-  // swap even if GitHub is unavailable when the next renewal arrives.
+// Keep only the immutable answer for this exact installed stamp. A network
+// failure can be retried. A changed stamp never shares an in-flight lookup.
+const oldPackages = new Map();
+async function launcherStanding(channel, said) {
+  const local = installedPackage(channel);
+  if (!local) return { is: 'unknown' };
+  let need = local.need;
+  if (!need) {
+    const key = channel + ' ' + local.tag + ' ' + local.digest;
+    if (!oldPackages.has(key)) oldPackages.set(key, firstPackage(channel, local).catch(() => ''));
+    need = await oldPackages.get(key);
+    if (!need) oldPackages.delete(key);
+    const after = installedPackage(channel);
+    if (after && after.need) need = after.need;
+    else if (!after || after.tag !== local.tag || after.digest !== local.digest) return { is: 'unknown' };
+  }
+  if (!need || !/^1\.3\.[0-9]{1,5}$/.test(need)) return { is: 'unknown' };
   nativeSeen[channel + ' ' + need] = { ok: true };
   return need === said ? { is: 'on' } : { is: 'off', need };
-}
-// How a Velopack launcher number stands to its channel, as { is, need }: 'on',
-// 'off' with the number it needs, or 'unknown' when GitHub could not say. With
-// GitHub not answering, the number last known to be right is still let in and
-// any other is unknown, never refused: the server may have moved to it.
-async function launcherStanding(channel, said) {
-  const installed = installedStanding(channel, said);
-  if (installed) return installed;
-  // A separate site or one awaiting its first stamped Release has no package stamp.
-  // A swap during either GitHub request still wins over that answer.
-  const tag = nativeTag(channel, said);
-  const c = channelOn[channel];
-  const keep = githubSigned ? LIST_SIGNED_MS : RELEASE_LOOK_MS;
-  let known = !!c.at && Date.now() - c.at < keep;
-  if (!known) known = await askChannelOn(channel);
-  if (known && c.tag !== tag && Date.now() - c.at >= (githubSigned ? ON_ASK_MS : NATIVE_ASK_MS)) known = await askChannelOn(channel);
-  const changed = installedStanding(channel, said);
-  if (changed) return changed;
-  if (c.tag && c.tag === tag) return { is: 'on' };
-  return known ? { is: 'off', need: c.tag.replace(/^(?:main-)?build-/, '') } : { is: 'unknown' };
 }
 /* THE SERVERS' COLLECTION (#5767, #7877). The Main collection number and
    the commit that names it come from the deployed build's signed manifest.

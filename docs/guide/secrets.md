@@ -63,7 +63,13 @@ server-only release can reuse the same package. A manual gamemode deploy
 keeps the installed number. Deploy a signed release first if there is no
 number to carry. The site reads each server's stamp beside its log. That
 lets it see a change or rollback before GitHub reports it. A missing or
-unreadable number blocks new game logins until the stamp is restored.
+unreadable stamp blocks new game logins until the stamp is restored.
+While Main awaits its first release with a package number, the site can
+identify a signed stamp with an empty launcher field. It checks the
+installed commit against the local deployment record and the stamp's
+bytes against that release. For a server-only release the launcher must
+match the published package's executable byte for byte. The site never
+uses a cached channel version to fill in a missing number.
 The server checks staff restraints against the profile on the signed pass.
 Only that profile can enter. A pass issued just to keep an existing game
 running through an update cannot start another game.

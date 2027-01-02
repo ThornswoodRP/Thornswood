@@ -387,7 +387,8 @@ async function main() {
   yes('  and is told which launcher the server is on and what to do', r.obj.behind === '1.3.2' && /1\.3\.2/.test(r.obj.message) &&
       /let the launcher update/.test(r.obj.message));
   r = await ask(Object.assign({}, OLD, { on: 'down' }));
-  yes('when the site cannot tell, no pass and a 503 that says to try again', r.code === 503 && !r.obj.pass && /Try again in a minute/.test(r.obj.message));
+  yes('a server version check can fail locally, so a 503 asks to retry without blaming GitHub',
+      r.code === 503 && !r.obj.pass && /Try again in a minute/.test(r.obj.message) && !r.obj.message.includes('GitHub'));
   r = await ask(Object.assign({}, OLD, { on: '1.3.2', standing: { '111': { banned: true } } }));
   yes('  and every other refusal still holds for one behind', r.code === 403 && r.obj.why === 'banned');
   r = await ask(Object.assign({}, OLD, { on: '1.3.2', p: '/api/play/locked', route: LOCKED,
