@@ -80,7 +80,12 @@ namespace Thornswood
     {
 __OWNGAME__
     }
-    static class Paths { public static string Game = ""; public static string LiveMyGames = ""; public static string ProfileDir = ""; }
+    static class Paths
+    {
+        public static string Game = "", LiveMyGames = "", ProfileDir = "";
+        public static string MyGames => LiveMyGames;
+        public static bool Collection => false;
+    }
     // The same line as Files.cs; the text check below holds the two together.
     static class Files { public static string SkseLogDir { get { return Path.Combine(Paths.LiveMyGames, "SKSE"); } } }
     static class Swallow { public static void Note(string where, Exception e) { Console.WriteLine("SWALLOW=" + where + ": " + e.Message); } }
@@ -156,7 +161,10 @@ try {
     $driver = $driver.Replace('__OWNGAME__', $region.Groups[1].Value.TrimEnd() + "`n" + $block.Groups[1].Value.TrimEnd())
 
     $exe = $null
-    try { $exe = Build-LauncherCode -Exe -Main 'Thornswood.CrashSnapshotTest' -Source $driver -File (Join-Path $app 'CrashDump.cs'), (Join-Path $app 'Enforce.cs'), (Join-Path $app 'Failure.cs') }
+    try {
+        $files = 'CrashDump.cs', 'Enforce.cs', 'Failure.cs', 'IniFile.cs', 'WholeFile.cs' | ForEach-Object { Join-Path $app $_ }
+        $exe = Build-LauncherCode -Exe -Main 'Thornswood.CrashSnapshotTest' -Source $driver -File $files
+    }
     catch { ($_.Exception.Message -split "`n") | ForEach-Object { Write-Host "      $_" } }
     Yes 'CrashDump.cs and Enforce.cs build with the .NET SDK the launcher builds with' ($null -ne $exe)
     if (-not $exe) { Done }

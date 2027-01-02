@@ -930,13 +930,23 @@ Play is never held on it.
 **The settings Play writes every time.** Enforce.cs (
 `SKSEMenuFramework.ini`'s
 keyboard and gamepad toggles off, so no mod settings window opens (#9209); `SkyrimPlatform.ini`'s
-log level and text window; the actor draw distance in `SkyrimPrefs.ini`), ThornIni.cs
+log level and text window, the actor draw distance in `SkyrimPrefs.ini`
+and the startup movie setting in `SkyrimCustom.ini`), ThornIni.cs
 (`Thornswood.ini` from the template when missing), Mics.cs (the microphone
 name and voice address in `Thornswood.ini`), Display.cs
 (`SSEDisplayTweaks.ini`, `SkyrimPrefs.ini`, SkyUI's `config.txt`). Key binds,
 the field of view, the chat fade and the needs bars are written in the game,
-by Settings in thornswood-front.js (#3126), not by the launcher. All in Game except `SkyrimPrefs.ini`,
-which is in `Profile\MyGames`. CrashDump.cs (#2626, replacing #1191's rule) writes Crash Logger's
+by Settings in thornswood-front.js (#3126). The two Skyrim INIs are in
+`Profile\MyGames`. The other files are in Game.
+
+On a fast start Skyrim can finish loading the data and still wait several
+seconds for the logo movie before it reads the mouse (#7763). The launcher
+sets `sIntroSequence=0` under `[General]` in Thornswood's own
+`SkyrimCustom.ini`. This overrides the movie setting copied from Skyrim.ini.
+The movie stays on disk. The character scroll runs in the browser and both
+the animated menu and the loading screen play `thornswood-menu.webm`.
+
+CrashDump.cs (#2626, replacing #1191's rule) writes Crash Logger's
 own `Crash Log Write Minidump` in `CrashLogger.ini` to match Settings, Crash
 snapshots (`Config.CrashSnapshots`): on by default; people can turn it off in Settings.
 The snapshot it turns on is the game's whole memory, which measured 9.2 GB
@@ -1151,7 +1161,7 @@ cleared at once.
 | 12 | `ShellPlay.cs:265 Verify.Run` | Off the window's thread, awaited. Reads the plugin list, the server's manifest and the plugins' bytes. Any problem that would get the person refused: the Diagnostics page (Scan and Fix) opens with a message saying what to do, and Play stops. | nothing |
 | 13 | `ShellPlay.cs:347 Verify.DeployPersonal` | `<Root>\Your Mods` copied into `Game\Data`, never a plugin. | those files in `Game\Data` |
 | 14 | `ShellPlay.cs WriteDisplay` | The Display card's choices out of config.json into the game's files (`Display.cs Write`), every line they need together, because Display Tweaks reads most of its lines in some modes only (#10481). The mode is always written as its own Fullscreen and Borderless lines: commented out, as the collection ships them, Display Tweaks takes Skyrim's bFull Screen instead, and the game ran in exclusive full screen while the launcher said borderless (#5946). A size nobody picked follows the screen. | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, `Profile\MyGames\SkyrimPrefs.ini`, each only when it changes |
-| 15 | `ShellPlay.cs:369 Enforce.Apply` | Settings a mod rewrites on the way out, put back; no key opens the mod settings window (#9209); SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963). Then `ShellPlay.cs:373 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). Then `ModMenuFiles.TakeOut`, in Thornswood's own folder only: a person's saved mod menu values out, so every mod runs on Thornswood's (#9210). | `Game\Data\SKSE\Plugins\OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted; `Game\Data\MCM\Settings\*.ini` and `Game\Data\SKSE\Plugins\QuickLootIE\DefaultConfig.json` deleted |
+| 15 | `ShellPlay.cs:369 Enforce.Apply` | Settings a mod rewrites on the way out, put back; no key opens the mod settings window (#9209); SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963), and the logo movie off in the private profile (#7763). Then `ShellPlay.cs:373 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). Then `ModMenuFiles.TakeOut`, in Thornswood's own folder only: a person's saved mod menu values out, so every mod runs on Thornswood's (#9210). | `Game\Data\SKSE\Plugins\OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`, `Profile\MyGames\SkyrimCustom.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted; `Game\Data\MCM\Settings\*.ini` and `Game\Data\SKSE\Plugins\QuickLootIE\DefaultConfig.json` deleted |
 | 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the address the server's name looks up to now (`Reach.Lookup`, off the window's thread, #8908) with the name beside it, the port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
 | 17 | `ShellPlay.cs:410 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
 | 18 | `ShellPlay.cs:413 Mics.Apply` | The voice port and the voice address, for the game's overlay; an old `MicrophoneName` line is taken out (#4667). | `Thornswood.ini` |
@@ -1188,7 +1198,7 @@ box.
 Written or rewritten, when anything needed changing:
 
 - `Profile`: `door.txt`, `Characters\saves`,
-  `MyGames\Saves` (a junction), `MyGames\SkyrimPrefs.ini`, `Parked\` and
+  `MyGames\Saves` (a junction), `MyGames\SkyrimPrefs.ini`, `MyGames\SkyrimCustom.ini`, `Parked\` and
   `parked.txt`, `swap.json`, `logs-pending.txt`, `logs-retry-<session>.dat`,
   `played.flag`, `stats.txt`,
   `launcher.log`, and with a local server `server.pid` and
