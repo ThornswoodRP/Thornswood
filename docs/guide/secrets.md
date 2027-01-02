@@ -74,7 +74,11 @@ The server checks staff restraints against the profile on the signed pass.
 Only that profile can enter. A pass issued just to keep an existing game
 running through an update cannot start another game.
 
-A bad answer returns you to character selection. If no answer arrives
+A bad answer returns you to character selection. If a release changes
+the required launcher while the list is open, close Skyrim, update the
+launcher and press Play again. If the server cannot read its installed
+version, try again in a minute. Picking a different character cannot
+resolve either problem. If no answer arrives
 within three minutes, the server refuses that connection too. You stay
 out of the world while waiting. The command relay still checks the
 session and the one-game limit for each Discord account. A rehearsal

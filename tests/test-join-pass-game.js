@@ -531,26 +531,46 @@ door(null);
   const swap = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
   const challenged = begin(swap, good);
   swap.stamp = { commit: 'two', launcherVersion: '1.3.22' };
+  const previous = { ...good };
   yes('a swap during login rejects the previous launcher before handing over a character',
-      challenged === -1 && answer(swap, good) === 0);
+      challenged === -1 && answer(swap, previous) === 0);
+  yes('the old launcher needs an update, not another character pick', previous.refusal === 'update');
+  const wrongProof = { ...good, proof: { pass: p, mac: 'invalid' } };
+  yes('a bad answer is not a launcher diagnosis even during an update',
+      begin(swap, wrongProof) === -1 && answer(swap, wrongProof) === 0 && !wrongProof.refusal);
   swap.stamp = { commit: 'one', launcherVersion: '1.3.21' };
-  yes('rollback admits the restored package on a fresh challenge', begin(swap, good) === -1 && answer(swap, good) === 700);
+  yes('rollback admits the restored package on a fresh challenge without a stale reason',
+      begin(swap, good) === -1 && answer(swap, good) === 700 && !good.refusal);
   swap.stamp = { commit: 'three', launcherVersion: '1.3.21' };
   yes('a new server build with the same launcher accepts the same package', begin(swap, good) === -1 && answer(swap, good) === 700);
   for (const stamp of [null, '{', {}, { launcherVersion: '' }, { launcherVersion: 'not a version' }]) {
     const cold = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
     cold.stamp = stamp;
-    yes('a fresh login needs a valid package stamp even on a cold start (' + JSON.stringify(stamp) + ')',
-        begin(cold, good) === -1 && answer(cold, good) === 0 && !cold.jp.take(700, p, now).ok);
+    const undecided = { ...good, proof: null };
+    yes('a cold server without the launcher version refuses before waiting for a pass (' + JSON.stringify(stamp) + ')',
+        answer(cold, undecided) === 0 && undecided.refusal === 'version-unavailable' && !cold.jp.take(700, p, now).ok);
+    yes('a late answer cannot revive a login denied before the wait', answer(cold, good) === -1);
   }
   const warm = swap.box.__thornswoodPassSeen.release;
   const when = warm.at;
   delete warm.launcher;
   yes('a reload with only the old text restores the number without moving the release time',
       swap.jp.loginProof(good, now + 60000).ok && warm.launcher === '1.3.21' && warm.at === when);
+  const lost = { ...good };
+  const started = begin(swap, lost);
   swap.stamp = null;
   yes('a warm cache cannot approve a fresh connection if the stamp disappears',
-      begin(swap, good) === -1 && answer(swap, good) === 0);
+      started === -1 && answer(swap, lost) === 0 && lost.refusal === 'version-unavailable');
+  const interrupted = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  begin(interrupted, good);
+  interrupted.stamp = null;
+  interrupted.sweep(now + 6000);
+  yes('a missing stamp while the launcher is waiting returns the retry message on the next sweep',
+      JSON.stringify(interrupted.packets) ===
+      JSON.stringify([[7, { customPacketType: 'thornswoodLoginRefused', reason: 'version-unavailable' }]]) &&
+      !interrupted.kicked.length && answer(interrupted, good) === -1);
+  interrupted.sweep(now + 12000);
+  yes('that login closes without a second message', interrupted.packets.length === 1 && interrupted.kicked.join() === '7');
   const admitted = [];
   r.box.__thornswoodStaff.restraintAdmission = id => { admitted.push(id); return id === 700; };
   yes('staff admission uses only the profile from the pass', begin(r, theirs) === -1 &&
@@ -635,10 +655,12 @@ door(null);
   const newGame = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
   yes('a pass limited to keeping a running game cannot admit a new game',
       begin(newGame, keepOnly) === -1 && answer(newGame, keepOnly) === 0);
+  yes('a renewal from the earlier build says to update', keepOnly.refusal === 'update');
   const invalid = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
   for (const item of [old, forged, mint({ p: 700, s: 'main', i: now, x: now + 600000 })]) {
     const e = { ...good, proof: { pass: item, mac: macOf(ownKey(item), N1) } };
-    yes('a refused pass never gives out a profile', begin(invalid, e) === -1 && answer(invalid, e) === 0);
+    yes('a refused pass gives out neither a profile nor an update prompt',
+        begin(invalid, e) === -1 && answer(invalid, e) === 0 && !e.refusal);
   }
   // Run the pinned engine's two calls into the real hook as well. Some
   // hosted checks lay down only the gamemode and skip the engine checkout.
@@ -668,7 +690,7 @@ door(null);
     login.proof(7, fresh.proof);
     const refusals = () => game.packets.filter(x => x[1].customPacketType === 'thornswoodLoginRefused');
     yes('a refused connection gets one refusal and no character',
-        handed.length === 1 && refusals().length === 1 && refusals()[0][0] === 7);
+        handed.length === 1 && refusals().length === 1 && refusals()[0][0] === 7 && !refusals()[0][1].reason);
     login.disconnect(7);
     game.guid = 'new-occupant';
     login.login(7, 700);
@@ -678,6 +700,30 @@ door(null);
     game.sweep(Date.now() + game.jp.grace + 7000);
     yes('the engine and gamemode together expire an unanswered login before spawn',
         handed.length === 1 && refusals().length === 2 && game.kicked.join() === '7');
+    for (const [stamp, reason] of [[{ launcherVersion: '1.3.22' }, 'update'], [null, 'version-unavailable']]) {
+      login.disconnect(7);
+      nonces.push(N1);
+      game.guid = 'next-' + reason;
+      const start = refusals().length;
+      login.login(7, 700);
+      game.stamp = stamp;
+      login.proof(7, good.proof);
+      login.proof(7, good.proof);
+      yes('only the new connection gets one ' + reason + ' message and no spawn',
+          handed.length === 1 && JSON.stringify(refusals().slice(start)) ===
+          JSON.stringify([[7, { customPacketType: 'thornswoodLoginRefused', reason }]]));
+    }
+    login.disconnect(7);
+    const before = refusals().length;
+    nonces.push(N2);
+    game.guid = 'cold-start';
+    login.login(7, 700);
+    yes('a missing stamp returns the retry instruction without waiting three minutes',
+        refusals().length === before + 1 && refusals()[before][1].reason === 'version-unavailable');
+    game.stamp = { launcherVersion: '1.3.21' };
+    login.proof(7, fresh.proof);
+    yes('a late answer after the stamp comes back can neither spawn nor send a second refusal',
+        handed.length === 1 && refusals().length === before + 1);
   }
   yes('neither the pass nor the key is ever written to the log',
       !r.logged.some(function (s) { return s.indexOf('jp1.') >= 0 || s.indexOf(ownKey(p)) >= 0; }));

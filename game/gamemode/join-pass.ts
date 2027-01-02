@@ -257,10 +257,13 @@
   // Read the small local stamp at the decision, including after a challenge.
   // A background read started before a swap must never put its old answer
   // back. A rehearsal explicitly switches off the join check.
+  function requiredLauncher(now) {
+    try { return noteRelease(String(fs.readFileSync(STAMP, 'utf8')), now); }
+    catch (e) { noStamp(e, now); return ''; }
+  }
   function launcherStanding(version, now) {
     if (!requiring()) { return 'on'; }
-    var current;
-    try { current = noteRelease(String(fs.readFileSync(STAMP, 'utf8')), now); } catch (e) { noStamp(e, now); }
+    var current = requiredLauncher(now);
     return !current ? 'unknown' : current === version ? 'on' : 'off';
   }
 
@@ -570,15 +573,19 @@
     if (!e || !e.proof) { return { why: 'no proof' }; }
     var r = readPass(e.proof.pass, key, now, serverName());
     if (!r.ok) { return { why: r.why, p: r.p }; }
-    // A keep pass only extends an already proven game across a release
-    // (#10247). A fresh challenge is always a new connection.
-    if (r.keep) { return { why: 'a pass to continue an earlier game', p: r.p }; }
-    if (launcherStanding(r.v, now) !== 'on') { return { why: 'the current launcher version was not confirmed', p: r.p }; }
     var own = b64u(crypto.createHmac('sha256', key).update('jpk1.' + r.id).digest());
     var want = Buffer.from(b64u(crypto.createHmac('sha256', own).update('jlp1.' + String(e.nonce)).digest()));
     var got = Buffer.from(String(e.proof.mac || ''));
     if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) {
       return { why: 'a mac that does not check out for this connection', p: r.p };
+    }
+    // Only a valid answer can say anything about this launcher's version.
+    // A renewal only extends an existing game across a release (#10247).
+    if (r.keep) { return { why: 'a pass to continue an earlier game', p: r.p, refusal: 'update' }; }
+    var standing = launcherStanding(r.v, now);
+    if (standing !== 'on') {
+      return { why: 'the current launcher version was not confirmed', p: r.p,
+               refusal: standing === 'off' ? 'update' : 'version-unavailable' };
     }
     if (r.p !== Number(e.profileId)) {
       return { ok: true, p: r.p, why: 'a pass for profile ' + r.p + ', logged in as ' + e.profileId };
@@ -604,6 +611,9 @@
   }
 
   function sweepLogins(now) {
+    // One read for all outstanding challenges. If the version disappears,
+    // the site may be unable to issue any pass for the launcher to send.
+    var available;
     for (var key of Object.keys(seen.logins)) {
       var user = Number(key);
       var pending = seen.logins[key];
@@ -617,12 +627,15 @@
             mp.kick(user);
             delete seen.logins[key];
           }
-        } else if (now >= pending.until) {
+        } else {
+          if (available === undefined) { available = !!requiredLauncher(now); }
+          if (available && now < pending.until) { continue; }
           // The engine sends this packet itself when the hook returns 0.
           // For a missing answer there is no second hook, so do it here.
           pending.closeAt = now + SWEEP_MS;
           console.log('[thornswood] login on user ' + user + ' ended without a proof');
-          mp.sendCustomPacket(user, JSON.stringify({ customPacketType: 'thornswoodLoginRefused' }));
+          mp.sendCustomPacket(user, JSON.stringify({ customPacketType: 'thornswoodLoginRefused',
+                              reason: available ? undefined : 'version-unavailable' }));
         }
       } catch (err) {
         if (fresh('login sweep ' + user, now)) {
@@ -644,6 +657,11 @@
       var guid = mp.getUserGuid(user);
       if (!guid || !e.nonce) { return 0; }
       seen.logins[user] = { nonce: e.nonce, guid: guid, until: now + GRACE_MS, closeAt: 0 };
+      if (!requiredLauncher(now)) {
+        seen.logins[user].closeAt = now + SWEEP_MS;
+        e.refusal = 'version-unavailable';
+        return 0;
+      }
       console.log('[thornswood] login of profile ' + asked + ' on user ' + user + ' challenged, waiting for proof');
       return -1;
     }
@@ -658,12 +676,16 @@
     var v = now < pending.until ? loginProof(e, now) : { why: 'the login timed out' };
     console.log('[thornswood] login proof from profile ' + asked + ' on user ' + user + ': ' +
                 (v.ok ? (v.why ? 'good, using profile ' + v.p : 'good') : v.why));
-    if (!v.ok || !Number.isSafeInteger(v.p) || !admitProfile(v.p)) { return 0; }
+    if (!v.ok) {
+      // Only this challenge gets the reason. The log text stays on the server.
+      if (v.refusal) { e.refusal = v.refusal; }
+      return 0;
+    }
+    if (!Number.isSafeInteger(v.p) || !admitProfile(v.p)) { return 0; }
     delete seen.logins[user];
     return v.p;
   }
-  // Set again on every load, so a hot reload's hook is this one. An engine
-  // older than the fork's login challenge never calls it.
+  // Set again on every load, so a hot reload's hook is this one.
   mp.onThornswoodLogin = onLogin;
 
   g.__thornswoodJoinPass = { take: take, sweep: sweep, readPass: readPass,
