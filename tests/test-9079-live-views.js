@@ -608,19 +608,23 @@ function ask(method, where, headers, bodyText) {
     res.end(JSON.stringify({ speakers: [{ profileId: 2002, name: 'Bjorn Iron-Hand', mode: 'shout', silenced: false }] }));
   });
   await new Promise((ok) => voice.listen(0, '127.0.0.1', ok));
-  // And a port where nothing answers, for the dev server's.
-  const nobody = http.createServer();
+  // Keep the Dev port until the site exits (#11308). If it is freed here,
+  // the site itself can take it and answer the voice request with a 404.
+  const refused = [];
+  const nobody = http.createServer((req) => {
+    refused.push(req.method + ' ' + req.url);
+    req.socket.destroy();
+  });
   await new Promise((ok) => nobody.listen(0, '127.0.0.1', ok));
-  const NOBODY_PORT = nobody.address().port;
-  await new Promise((ok) => nobody.close(ok));
 
   const srv = spawn(process.execPath, ['-r', path.join(sdir, 'stub.js'), 'server.js'], {
+    windowsHide: true,
     cwd: sdir,
     env: Object.assign({}, process.env, {
       THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
       THORNSWOOD_CHAT_DIR: path.join(sdir, 'chat'), THORNSWOOD_SERVER_LOG: LOG,
       THORNSWOOD_DEV_SERVER_LOG: path.join(sdir, 'no-such-dev.log'),
-      THORNSWOOD_VOICE_PORT_MAIN: String(voice.address().port), THORNSWOOD_VOICE_PORT_DEV: String(NOBODY_PORT),
+      THORNSWOOD_VOICE_PORT_MAIN: String(voice.address().port), THORNSWOOD_VOICE_PORT_DEV: String(nobody.address().port),
       TS_STUB_GUILD: GUILD, TS_STUB_OWNER: OWNER_ID, TS_STUB_LORE: LORE_ID, TS_STUB_TESTER: TESTER_ID
     })
   });
@@ -683,6 +687,8 @@ function ask(method, where, headers, bodyText) {
     r = await ask('GET', '/api/staff/live?server=main&log=' + next, { cookie: cookieFor(OWNER_ID, 'Owner') });
     yes('C a log that rolled since is read from the top of the new one', r.status === 200 && r.json.log.lines.join('|') === 'rolled');
     r = await ask('GET', '/api/staff/live?server=dev', { cookie: cookieFor(OWNER_ID, 'Owner') });
+    yes('C the Dev speakers request reaches the endpoint that drops the connection',
+        refused.includes('GET /speakers'));
     yes('C a server with no log and no voice service says so, rather than showing nothing',
         r.status === 200 && r.json.log.ok === false && /no server log/.test(r.json.log.why) &&
         r.json.speakersOk === false && /could not be asked/.test(r.json.speakersWhy) && r.json.at === 0);
@@ -778,6 +784,7 @@ function ask(method, where, headers, bodyText) {
   } finally {
     if (srv.exitCode === null && srv.signalCode === null) { await new Promise((ok) => { srv.once('exit', ok); srv.kill(); }); }
     await new Promise((ok) => voice.close(ok));
+    await new Promise((ok) => nobody.close(ok));
     fs.rmSync(sdir, { recursive: true, force: true });
   }
   console.log('');
