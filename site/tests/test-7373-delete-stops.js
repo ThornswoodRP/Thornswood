@@ -170,19 +170,24 @@ function picture(withReport) {
         cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_DOCS_LOCAL: '1', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1' }
       });
       child.stderr.resume();
-      port = (await siteFiles.listening(child)).port;
+      const ready = await siteFiles.saying(child, out => /ready: bans, pk, linked, sessions and signins read/.test(out), 'retention pass');
+      port = siteFiles.saidPort(ready);
     }
-    const mine = 'deleted.png', theirs = 'kept.png', held = 'reported.png';
+    const mine = 'deleted.png', theirs = 'kept.png', held = 'reported.png', expired = 'expired.png', aging = 'aging.png';
     const other = '222222222222222222';
     const copies = n => ['small/' + n + '.w800.webp', 'small/' + n + '.w1600.jpg'];
     const allFiles = n => [n, ...copies(n)];
     fs.mkdirSync(path.join(dir, 'uploads', 'small'), { recursive: true });
-    for (const n of [mine, theirs, held]) {
+    for (const n of [mine, theirs, held, expired, aging]) {
       for (const file of allFiles(n)) fs.writeFileSync(path.join(dir, 'uploads', file), file);
     }
-    write('data/gallery.json', [mine, theirs, held].map(name => ({name, at: Date.now()})));
-    write('data/gallery-reports.json', [{name: held, discordId: other, at: Date.now()}]);
-    write('uploads/uploads.json', {[mine]: {discordId: staff}, [theirs]: {discordId: other}, [held]: {discordId: staff}});
+    write('data/gallery.json', [mine, theirs, held, expired, aging].map(name => ({name, url: '/shot/' + name, at: Date.now()})));
+    const day = 86400000, now = Date.now();
+    const agingReport = {id: 'aging', name: aging, discordId: other, at: now};
+    write('data/gallery-reports.json', [{id: 'held', name: held, discordId: other, at: now}, agingReport,
+      {id: 'expired', name: expired, discordId: other, at: now - 366 * day}]);
+    write('uploads/uploads.json', Object.fromEntries([mine, theirs, held, expired, aging].map(n =>
+      [n, {discordId: n === theirs ? other : staff}])));
     const request = path.join(dir, 'data', 'deletion-requests.json');
     write('data/deletion-requests.json', {people: [{discordId: staff, profiles: []}]});
     refuse({unlink: [path.basename(copies(mine)[1])]});
@@ -193,8 +198,57 @@ function picture(withReport) {
     await restart();
     yes('account deletion takes the original and both small copies, and finishes the request',
       allFiles(mine).every(file => !fileThere(file)) && !fs.existsSync(request) && !onList(mine));
-    yes('the other account and the reported picture keep their originals, copies and notes',
-      [theirs, held].every(n => allFiles(n).every(fileThere) && onList(n) && read('uploads/uploads.json', {})[n]));
+    const shotStatus = async n => (await fetch('http://127.0.0.1:' + port + '/shot/' + n)).status;
+    yes('another account keeps its public picture and copies', allFiles(theirs).every(fileThere) && await shotStatus(theirs) === 200);
+    yes('live reports keep evidence on disk but off the public gallery',
+      [held, aging].every(n => allFiles(n).every(fileThere) && !names('data/gallery.json').includes(n) && read('uploads/uploads.json', {})[n]?.removed) &&
+      await shotStatus(held) === 404);
+    yes('a report already past its keeping time does not hold the picture',
+      allFiles(expired).every(file => !fileThere(file)) && !read('uploads/uploads.json', {})[expired]);
+    const origin = 'http://127.0.0.1:' + port;
+    const dismissed = await fetch(origin + '/api/gallery/report/dismiss', {method: 'POST',
+      headers: {origin, cookie: cookie(staff), 'content-type': 'application/json'}, body: JSON.stringify({id: 'held'})});
+    const reportWasDismissed = dismissed.status === 200 && (await dismissed.json()).removed === 1 &&
+      !read('data/gallery-reports.json', []).some(row => row.id === 'held');
+    write('data/gallery-reports.json', read('data/gallery-reports.json', []).map(row =>
+      row.id === agingReport.id ? {...row, at: now - 366 * day} : row));
+    await restart();
+    yes('dismissing a report releases its evidence on the retention pass', reportWasDismissed &&
+      allFiles(held).every(file => !fileThere(file)) && !read('uploads/uploads.json', {})[held]);
+    yes('report expiry releases its evidence and account note on the retention pass',
+      allFiles(aging).every(file => !fileThere(file)) && !read('uploads/uploads.json', {})[aging] && !onList(aging));
+    for (const refused of [null, 'gallery.json', 'gallery-pending.json']) {
+      const n = 'held-again.png';
+      const note = () => read('uploads/uploads.json', {})[n];
+      for (const file of allFiles(n)) fs.writeFileSync(path.join(dir, 'uploads', file), file);
+      write('data/gallery.json', refused ? [{name: n, url: '/shot/' + n}] : []);
+      write('data/gallery-pending.json', refused ? [{name: n, discordId: staff, at: now}] : []);
+      write('data/gallery-reports.json', [{id: 'held-again', name: n, discordId: other, at: now}]);
+      const deadline = now + 2 * day;
+      write('uploads/uploads.json', {[n]: {discordId: staff, ...(!refused && {removed: now - day, heldUntil: deadline})}});
+      write('data/deletion-requests.json', {people: [{discordId: staff, profiles: []}]});
+      refuse(refused ? {save: [refused]} : {});
+      await restart();
+      const label = refused || 'already removed';
+      const home = 'http://127.0.0.1:' + port;
+      const listing = await (await fetch(home + '/api/gallery')).json();
+      yes(label + ': file and copies stay private, and a prior hold keeps its deadline',
+        allFiles(n).every(fileThere) && note()?.deletionHold && (refused || note().heldUntil === deadline) &&
+        await shotStatus(n) === 404 && Array.isArray(listing.gallery) && !listing.gallery.some(row => row.name === n));
+      yes(label + ': request waits exactly when a list cannot save', fs.existsSync(request) === !!refused);
+      const result = await fetch(home + '/api/gallery/report/dismiss', {method: 'POST',
+        headers: {origin: home, cookie: cookie(staff), 'content-type': 'application/json'}, body: JSON.stringify({id: 'held-again'})});
+      yes(label + ': staff dismiss the live report', result.status === 200 && (await result.json()).removed === 1);
+      if (refused) {
+        await restart();
+        yes(label + ': the request and hidden ownership note survive another failed list save after dismissal',
+          fs.existsSync(request) && !!note() && await shotStatus(n) === 404);
+      }
+      refuse();
+      await restart();
+      yes(label + ': dismissal and saved lists leave no files, note, list entry or request',
+        allFiles(n).every(file => !fileThere(file)) && !note() && !onList(n) && !fs.existsSync(request));
+    }
   } catch (e) {
     yes('the harness ran (' + (e && e.message) + ')', false, e && e.stack);
   } finally {

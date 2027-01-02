@@ -34,7 +34,8 @@ function publicJson(file, fallback) {
   return value;
 }
 function galleryPage(offset, limit, order) {
-  const raw = publicJson(GALLERY, []), shots = Array.isArray(raw) ? raw.slice() : [];
+  const raw = publicJson(GALLERY, []), notes = jsonFile(UPMETA, {});
+  const shots = Array.isArray(raw) ? raw.filter(row => !notes?.[row.name]?.removed) : [];
   if (order === 'newest' || order === 'oldest') {
     const direction = order === 'newest' ? -1 : 1;
     shots.sort((a, b) => direction * ((Number(a.at) || raw.indexOf(a) + 1) - (Number(b.at) || raw.indexOf(b) + 1)));
@@ -369,5 +370,5 @@ Object.assign(module.exports, { loginBackoff });
 
 // From modules loaded after this one, taken once this one is whole, so a
 // module that needs this one back finds all of it.
-const { GALLERY } = require('./uploads');
+const { GALLERY, UPMETA } = require('./uploads');
 const { post } = require('./discord');

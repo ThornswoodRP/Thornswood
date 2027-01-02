@@ -1698,7 +1698,7 @@ async function handle(req, res) {
     // cased and a name may not be: the same file on the box's Windows, and
     // none at all on a copy of the site on Linux.
     const wide = url.searchParams.get('w');
-    const file = !item ? ''
+    const file = !item || uploadRemoved(String(item.name)) ? ''
       : wide === null ? path.join(UP, String(item.name))
       : srcsetWidths(item.srcset).indexOf(Number(wide)) >= 0 ? smallCopy(item.name, Number(wide)) : '';
     if (!file || !file.startsWith(UP + path.sep) || !isFile(file)) {

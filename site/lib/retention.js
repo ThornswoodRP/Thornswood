@@ -414,9 +414,12 @@ function retentionSweep() {
   /* In this order, an object literal's own: the queue's expired submissions
      are marked removed before the prune, so their files go in this same pass
      (#2353). */
+  const galleryReports = jsonFile(GREPORTS, null);
+  const liveGalleryReports = Array.isArray(galleryReports)
+    ? new Set(freshGalleryReports(galleryReports, now).filter(isRecord).map(r => String(r.name))) : null;
   return { sessions, keptChat, sessionLogs: pruneSessionLogs(),
            trouble: sweepTrouble(now), pending: expirePending(now),
-           removedUploads: pruneRemovedUploads(now),
+           removedUploads: pruneRemovedUploads(now, liveGalleryReports),
            signIns: sweepSignIns(now), signOuts: sweepSignOuts(now), inbox: sweepInbox(now), prayers: sweepInbox(now, PRAYERS),
            staff: sweepStaffRecords(now), moderationLog: sweepModLog(now),
            galleryReports: sweepGalleryReports(now), ledger: sweepLedger(now),
