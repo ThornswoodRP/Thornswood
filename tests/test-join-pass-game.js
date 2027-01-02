@@ -44,7 +44,7 @@ function b64u(buf) {
 }
 /* The site's makePass, written out again here from the format note. */
 function mint(o, key) {
-  const body = b64u(JSON.stringify({ p: o.p, s: o.s, v: o.v || '1.1.102', d: o.d || '111', i: o.i, x: o.x, ...(o.k ? { k: o.k } : {}) }));
+  const body = b64u(JSON.stringify({ p: o.p, s: o.s, v: o.v || '1.3.21', d: o.d || '111', i: o.i, x: o.x, ...(o.k ? { k: o.k } : {}) }));
   return 'jp1.' + body + '.' + b64u(crypto.createHmac('sha256', key || KEY).update('jp1.' + body).digest());
 }
 
@@ -62,12 +62,17 @@ function door(doc) {
 
 function rig(settings) {
   const r = { told: [], logged: [], kicked: [], timers: [], online: [], packets: [], guid: 'connection' };
+  r.stamp = { commit: 'one', launcherVersion: '1.3.21' };
   const box = {
     // This harness isolates login proof from the separately tested durable
     // staff authority. #4488's real staff+login tests cover unavailable books.
     __thornswoodStaff: { restraintAdmission: function () { return true; } },
     console: { log: function () { r.logged.push(Array.prototype.join.call(arguments, ' ')); } },
-    require: require, Buffer: Buffer,
+    require: name => name === 'fs' ? { ...fs, readFileSync(file, ...args) {
+      if (file !== 'thornswood-build.json') return fs.readFileSync(file, ...args);
+      if (!r.stamp) throw new Error('no server stamp');
+      return typeof r.stamp === 'string' ? r.stamp : JSON.stringify(r.stamp);
+    } } : require(name), Buffer: Buffer,
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn) { r.interval = fn; return 1; },
@@ -124,7 +129,7 @@ function online(r, list) { r.online = list.map(function (x) { return { actorId: 
   r.fire();
   yes('and that session is never ended or told anything', r.kicked.length === 0 && r.told.length === 0);
   yes('the log names the launcher, never the pass',
-      r.logged.some(function (s) { return /join pass for profile 700, launcher 1\.1\.102/.test(s); }) &&
+      r.logged.some(function (s) { return /join pass for profile 700, launcher 1\.3\.21/.test(s); }) &&
       !r.logged.some(function (s) { return s.indexOf('jp1.') >= 0; }));
 }
 
@@ -162,7 +167,7 @@ refusedCase('a pass signed with another key', function (r) {
 });
 refusedCase('a pass whose body was edited and signature kept', function (r) {
   const good = mint({ p: 701, s: 'dev', i: T0, x: T0 + 600000 }).split('.');
-  const body = b64u(JSON.stringify({ p: 700, s: 'dev', v: '1.1.102', d: '111', i: T0, x: T0 + 600000 }));
+  const body = b64u(JSON.stringify({ p: 700, s: 'dev', v: '1.3.21', d: '111', i: T0, x: T0 + 600000 }));
   return r.jp.take(700, 'jp1.' + body + '.' + good[2], T0 + 1000);
 });
 refusedCase('a pass for another profile sent by this one', function (r) {
@@ -244,7 +249,7 @@ refusedCase('a pass for the right profile sent under the wrong one', function (r
   const at = function (t, k) { return mint({ p: 700, s: 'dev', i: t, x: t + 600000, k: k }); };
   const begin = function () {
     const r = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
-    r.jp.noteRelease('one', T0 - 1000);
+    r.jp.noteRelease(JSON.stringify(r.stamp), T0 - 1000);
     r.box.__thornswoodPassSeen.release.at = T0 - 1000;
     online(r, [[0xff000a01, 700]]);
     return r;
@@ -271,7 +276,9 @@ refusedCase('a pass for the right profile sent under the wrong one', function (r
   r.sweep(T0);
   r.jp.take(700, at(T0 + 1000), T0 + 1000);
   r.sweep(T0 + 5000);
-  r.jp.noteRelease('two', T0 + 60000);
+  r.stamp = { commit: 'two', launcherVersion: '1.3.22' };
+  got = r.jp.take(700, at(T0 + 59000), T0 + 60000);
+  yes('a delayed ordinary renewal still proves the same established session after a swap', got.ok);
   got = r.jp.take(700, at(T0 + 120000, 1), T0 + 120000);
   r.sweep(T0 + 125000);
   r.fire();
@@ -279,15 +286,19 @@ refusedCase('a pass for the right profile sent under the wrong one', function (r
       r.kicked.length === 0 && r.told.length === 0);
 
   r = begin();
-  r.jp.noteRelease('two', T0);
+  r.stamp = { commit: 'two', launcherVersion: '1.3.22' };
   r.sweep(T0 + 10000);
-  r.jp.take(700, at(T0 + 11000), T0 + 11000);
+  got = r.jp.take(700, at(T0 - 1000), T0 + 11000);
+  yes('a pass issued before the swap cannot prove a new session', !got.ok && !r.jp.shown(700, T0 + 11000));
   r.sweep(T0 + 15000);
-  yes('one who joined after the release went in, before the site knew, is let in at first', r.jp.shown(700, T0 + 15000));
-  got = r.jp.take(700, at(T0 + 70000, 1), T0 + 70000);
-  r.sweep(T0 + 75000);
   r.fire();
-  yes('  and ended with the same line once the site knows', !got.ok && r.kicked.length === 1 && r.told[0] === '700: ' + r.jp.behindSentence);
+  yes('  the relay gives the same update notice without waiting for the site', r.kicked.length === 1 && r.told[0] === '700: ' + r.jp.behindSentence);
+
+  r = begin();
+  const menu = r.jp.take(700, at(T0), T0);
+  r.stamp = { commit: 'two', launcherVersion: '1.3.22' };
+  r.sweep(T0 + 1000);
+  yes('a pass accepted at the menu before a swap cannot bind to a later session', menu.ok && !r.jp.shown(700, T0 + 1000));
 
   r = begin();
   r.online = [];
@@ -517,6 +528,29 @@ door(null);
   yes('a good proof for another profile than the one asked for names the pass\'s profile', v.ok === true && v.p === 700 && /logged in as 816507994/.test(v.why));
   const begin = (rig, e) => rig.box.mp.onThornswoodLogin({ ...e, proof: null });
   const answer = (rig, e) => rig.box.mp.onThornswoodLogin(e);
+  const swap = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+  const challenged = begin(swap, good);
+  swap.stamp = { commit: 'two', launcherVersion: '1.3.22' };
+  yes('a swap during login rejects the previous launcher before handing over a character',
+      challenged === -1 && answer(swap, good) === 0);
+  swap.stamp = { commit: 'one', launcherVersion: '1.3.21' };
+  yes('rollback admits the restored package on a fresh challenge', begin(swap, good) === -1 && answer(swap, good) === 700);
+  swap.stamp = { commit: 'three', launcherVersion: '1.3.21' };
+  yes('a new server build with the same launcher accepts the same package', begin(swap, good) === -1 && answer(swap, good) === 700);
+  for (const stamp of [null, '{', {}, { launcherVersion: '' }, { launcherVersion: 'not a version' }]) {
+    const cold = rig({ thornswoodServer: 'dev', thornswoodRequirePass: true });
+    cold.stamp = stamp;
+    yes('a fresh login needs a valid package stamp even on a cold start (' + JSON.stringify(stamp) + ')',
+        begin(cold, good) === -1 && answer(cold, good) === 0 && !cold.jp.take(700, p, now).ok);
+  }
+  const warm = swap.box.__thornswoodPassSeen.release;
+  const when = warm.at;
+  delete warm.launcher;
+  yes('a reload with only the old text restores the number without moving the release time',
+      swap.jp.loginProof(good, now + 60000).ok && warm.launcher === '1.3.21' && warm.at === when);
+  swap.stamp = null;
+  yes('a warm cache cannot approve a fresh connection if the stamp disappears',
+      begin(swap, good) === -1 && answer(swap, good) === 0);
   const admitted = [];
   r.box.__thornswoodStaff.restraintAdmission = id => { admitted.push(id); return id === 700; };
   yes('staff admission uses only the profile from the pass', begin(r, theirs) === -1 &&

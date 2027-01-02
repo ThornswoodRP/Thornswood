@@ -12,7 +12,7 @@
         "commit":                the repo's short commit when it was stamped,
         "gamemodeMatchesCommit": false when gamemode.js had edits not in it,
         "gamemodeSha256":        the gamemode.js this describes,
-        "launcherVersion":       '' because a gamemode deploy builds no launcher,
+        "launcherVersion":       the package in this Release, '' for a gamemode-only deploy,
         "feedVersion":           what that channel's version.json offers,
         "stampedUtc":            when the stamp was made
       }
@@ -134,9 +134,16 @@ function Save-ThornswoodBuildStamp {
     [Parameter(Mandatory = $true)][string]$RepoDir,
     [Parameter(Mandatory = $true)][string]$Path,
     [string]$FeedDir,
-    $Artifact
+    $Artifact,
+    [string]$LauncherFileVersion
   )
   $stamp = New-ThornswoodBuildStamp -Gamemode $Gamemode -Channel $Channel -RepoDir $RepoDir -FeedDir $FeedDir -Artifact $Artifact
+  if ($PSBoundParameters.ContainsKey('LauncherFileVersion')) {
+    # Build-Launcher checks the fourth zero on the signed package's exe.
+    # Updater.BuiltVersion sends the first three numbers to the site.
+    if ($LauncherFileVersion -notmatch '^(1\.3\.[0-9]{1,5})\.0$') { throw 'The release launcher has no valid package version.' }
+    $stamp.launcherVersion = $Matches[1]
+  }
   [IO.File]::WriteAllText($Path, ($stamp | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
   return $stamp
 }

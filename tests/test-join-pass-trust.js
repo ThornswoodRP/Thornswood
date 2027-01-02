@@ -83,7 +83,7 @@ function b64u(buf) {
   return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function mint(o) {
-  const body = b64u(JSON.stringify({ p: o.p, s: o.s || 'dev', v: '1.1.102', d: '111', i: o.i, x: o.x }));
+  const body = b64u(JSON.stringify({ p: o.p, s: o.s || 'dev', v: '1.3.21', d: '111', i: o.i, x: o.x }));
   return 'jp1.' + body + '.' + b64u(crypto.createHmac('sha256', KEY).update('jp1.' + body).digest());
 }
 const PRIV = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-pass-trust-'));
@@ -99,7 +99,7 @@ function rig(requirePass) {
   const r = { told: [], logged: [], online: [] };
   const box = {
     console: { log: function () { r.logged.push(Array.prototype.join.call(arguments, ' ')); } },
-    require: require, Buffer: Buffer,
+    require: require('./fixtures/release-stamp')('1.3.21'), Buffer: Buffer,
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { },
     mp: standInEngine({

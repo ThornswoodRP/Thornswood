@@ -36,6 +36,8 @@ if ($block) {
     Yes 'an explicit release version passes through to the compiler' ((& $select) -ceq $Version -and $builder.Contains('"-p:Version=$Version"'))
 }
 . (Join-Path $release 'BuildStamp.ps1')
+. (Join-Path $release 'Read-JsonFile.ps1')
+. (Join-Path $repo 'scripts/deploy/ServerBuild.ps1')
 $tmp = [IO.Directory]::CreateTempSubdirectory('tw-version-callers-').FullName
 try {
     [IO.File]::WriteAllText((Join-Path $tmp 'version.json'), '{"launcherVersion":"1.3.73"}')
@@ -44,11 +46,36 @@ try {
     Yes 'the stamp keeps separately observed feed metadata' ($stamp.feedVersion -ceq '1.3.73')
     $summary = Format-ThornswoodBuildStamp $stamp
     Yes 'the deploy summary labels the feed number without implying a launcher build' ($summary -match ', feed 1\.3\.73, gamemode ' -and $summary -notmatch ', launcher ')
+    $out = Join-Path $tmp 'thornswood-build.json'
+    $params = @{ Gamemode = $PSCommandPath; Channel = 'dev'; RepoDir = $repo; FeedDir = $tmp; Artifact = @{ Short = 'fixture' }; Path = $out }
+    $null = Save-ThornswoodBuildStamp @params -LauncherFileVersion '1.3.72.0'
+    $installed = Get-Content -LiteralPath $out -Raw | ConvertFrom-Json
+    Yes 'a carried launcher supplies the running package number independently of the feed' ($installed.launcherVersion -ceq '1.3.72' -and $installed.feedVersion -ceq '1.3.73')
+    $stage = [IO.Directory]::CreateDirectory((Join-Path $tmp 'stage')).FullName
+    $stageFile = Join-Path $stage 'thornswood-build.json'
+    [IO.File]::WriteAllText($stageFile, '{"launcherVersion":"","commit":"next"}')
+    Copy-ThornswoodInstalledLauncher $tmp $stage
+    $manual = Get-Content -LiteralPath $stageFile -Raw | ConvertFrom-Json
+    Yes 'manual staging preserves the installed package and the new gamemode identity' ($manual.launcherVersion -ceq '1.3.72' -and $manual.commit -ceq 'next')
+    [IO.File]::WriteAllText($stageFile, '{"launcherVersion":"1.3.74"}')
+    Copy-ThornswoodInstalledLauncher $tmp $stage
+    Yes 'a staged release keeps its own package' ((Get-Content -LiteralPath $stageFile -Raw | ConvertFrom-Json).launcherVersion -ceq '1.3.74')
+    [IO.File]::WriteAllText($stageFile, '{"launcherVersion":""}')
+    [IO.File]::WriteAllText($out, '{"launcherVersion":""}')
+    $refused = $false
+    try { Copy-ThornswoodInstalledLauncher $tmp $stage } catch { $refused = $true }
+    Yes 'manual staging stops before a swap if it cannot identify the installed launcher' $refused
+    foreach ($bad in '', '0.0.0.0', '2026.1125.2359', '1.3.72.1') {
+        $rejected = $false
+        try { $null = Save-ThornswoodBuildStamp @params -LauncherFileVersion $bad } catch { $rejected = $true }
+        Yes "a release stamp refuses the invalid launcher file version '$bad'" $rejected
+    }
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force
 }
 . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
 $workflow = Get-MergeReleaseText
+Yes 'the signed release stamps the exe selected by the build or carry step' ($workflow.Contains("Join-Path `$env:LAUNCHER_DIR 'Thornswood.exe')).VersionInfo.FileVersion") -and $workflow.Contains('-Path $stamp -LauncherFileVersion $fileVersion'))
 Yes 'the merge workflow still compares the source identifier' ($workflow.Contains('Test-MergeReleaseVelopack -LauncherVersion $ver') -and $workflow.Contains('$ver = Get-LauncherVersion -RepoDir .'))
 Yes 'the merge workflow builds with the allocated package number' ($workflow.Contains('VERSION: ${{ steps.names.outputs.velopack }}') -and $workflow.Contains('-NoSign -NoPause -Version $env:VERSION'))
 Write-Host "$pass passed, $fail failed"

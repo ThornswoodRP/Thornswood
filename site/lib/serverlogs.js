@@ -365,4 +365,4 @@ function sessionRow(t, o, key) {
   };
 }
 
-Object.assign(module.exports, { DEPLOYS_DIR });
+Object.assign(module.exports, { DEPLOYS_DIR, SERVER_LOGS });

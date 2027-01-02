@@ -73,8 +73,9 @@
   has not proved itself, is told to update and ended at the next sweep. When
   a release went in is when thornswood-build.json beside gamemode.js changed,
   which every release that reaches the server writes, also one that leaves
-  the gamemode alone. It is read again before a keep pass is judged: the box
-  writes it before the channel moves, so before any pass can be marked.
+  the gamemode alone. The stamp names the package the Release carries,
+  which can stay the same when only the server changes. Check it again at
+  admission because a pass can span a swap or rollback (#11289).
 
   THE SERVER'S OWN FAILURES REFUSE TOO, decided on purpose (the standing rule
   is that refusing is the secure side, #937): no passKey in door.json, a relay
@@ -233,23 +234,42 @@
 
   /* The stamp of the release this server runs, as just read (#10247). */
   function noteRelease(text, now) {
-    if (text === seen.release.text) { return; }
-    // The first read after a start only names the release that started.
-    if (seen.release.text !== null) { seen.release.at = now; }
+    if (text === seen.release.text && seen.release.launcher) { return seen.release.launcher; }
+    var stamp;
+    try { stamp = JSON.parse(text.replace(/^\uFEFF/, '')); }
+    catch (err) { noStamp(err, now); return ''; }
+    if (!stamp || typeof stamp.launcherVersion !== 'string' || !/^1\.3\.[0-9]{1,5}$/.test(stamp.launcherVersion)) {
+      noStamp('missing or invalid launcher version', now);
+      return '';
+    }
+    // A hot reload can leave the same text without the parsed number.
+    if (seen.release.text !== null && seen.release.text !== text) { seen.release.at = now; }
     seen.release.text = text;
+    seen.release.launcher = stamp.launcherVersion;
+    return stamp.launcherVersion;
   }
   function noStamp(e, now) {
     if (fresh('no stamp', now)) {
-      console.log('[thornswood] ' + STAMP + ' did not read, so the release this server runs counts as the one it started on: ' + e);
+      console.log('[thornswood] ' + STAMP + ' has no readable launcher version, so new logins must wait: ' + e);
     }
   }
 
+  // Read the small local stamp at the decision, including after a challenge.
+  // A background read started before a swap must never put its old answer
+  // back. A rehearsal explicitly switches off the join check.
+  function launcherStanding(version, now) {
+    if (!requiring()) { return 'on'; }
+    var current;
+    try { current = noteRelease(String(fs.readFileSync(STAMP, 'utf8')), now); } catch (e) { noStamp(e, now); }
+    return !current ? 'unknown' : current === version ? 'on' : 'off';
+  }
+
   /* Whether a keep pass may go on proving the session profileId is in. */
-  function keeps(profileId, now) {
-    try { noteRelease(String(fs.readFileSync(STAMP, 'utf8')), now); } catch (e) { noStamp(e, now); }
+  function keeps(profileId, pass, standing) {
     var e = seen.online[profileId];
     var had = seen.passes[profileId];
-    return !!(e && had && had.s === e.sid && e.joined < seen.release.at);
+    return !!(e && had && had.s === e.sid && had.v === pass.v &&
+              (e.joined < seen.release.at || (standing === 'unknown' && !pass.keep)));
   }
 
   /*
@@ -313,6 +333,7 @@
     // close enough before it and nothing else has used it.
     var menu = seen.passes[pid];
     if (menu && !menu.s && menu.i >= now - ISSUED_MS && !(seen.used[menu.id] && seen.used[menu.id].s)) {
+      if (launcherStanding(menu.v, now) !== 'on') { delete seen.passes[pid]; return e; }
       menu.s = e.sid;
       seen.used[menu.id] = { s: e.sid, x: menu.x };
     }
@@ -356,7 +377,8 @@
       // yet, so this pass is for the session about to start (#10720).
       else if (rec.conn && !connNow) { over(profileId); }
     }
-    if (r.ok && r.keep && !keeps(profileId, now)) {
+    var standing = r.ok ? launcherStanding(r.v, now) : '';
+    if (r.ok && (standing !== 'on' || r.keep) && !keeps(profileId, r, standing)) {
       seen.behind[profileId] = now;
       delete seen.passes[profileId];
       if (seen.online[profileId]) { seen.online[profileId].judged = false; }
@@ -551,6 +573,7 @@
     // A keep pass only extends an already proven game across a release
     // (#10247). A fresh challenge is always a new connection.
     if (r.keep) { return { why: 'a pass to continue an earlier game', p: r.p }; }
+    if (launcherStanding(r.v, now) !== 'on') { return { why: 'the current launcher version was not confirmed', p: r.p }; }
     var own = b64u(crypto.createHmac('sha256', key).update('jpk1.' + r.id).digest());
     var want = Buffer.from(b64u(crypto.createHmac('sha256', own).update('jlp1.' + String(e.nonce)).digest()));
     var got = Buffer.from(String(e.proof.mac || ''));
@@ -670,9 +693,6 @@
 
   if (g.__thornswoodPassTimer) { clearInterval(g.__thornswoodPassTimer); }
   g.__thornswoodPassTimer = setInterval(function () {
-    fs.readFile(STAMP, 'utf8', function (e, text) {
-      if (e) { noStamp(e, Date.now()); } else { noteRelease(String(text), Date.now()); }
-    });
     try {
       var list = [];
       var online = mp.get(0, 'onlinePlayers') || [];

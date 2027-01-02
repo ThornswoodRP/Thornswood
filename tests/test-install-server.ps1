@@ -627,6 +627,7 @@ function Payload {
     else { Put (Join-Path $dir 'gamemode-tables\WAY_OUT.json') '{}' }
     if ($StampFor) {
         Put (Join-Path $dir 'thornswood-build.json') (([ordered]@{ channel = $StampFor; commit = 'harness'; gamemodeMatchesCommit = $true
+                                                                  launcherVersion = '1.3.242'
                                                                   gamemodeSha256 = (Sha (Join-Path $dir 'gamemode.js')) }) | ConvertTo-Json)
     }
     if (-not $Js) { $Js = $stubJs }
@@ -1364,6 +1365,8 @@ try {
         $code = PublishStore $v3.Record @{ ServerBuild = $v3.Zip }
         $failed = $script:fail
         Yes 'Publish-Server -FromStore -ServerBuild sends the build to the store and puts it on: exit 0, answering' ($code -eq 0 -and (WaitUp $D))
+        Yes '  the server-only publish kept the installed launcher version' (
+            (Rec (Join-Path $devRoot 'thornswood-build.json')).launcherVersion -ceq '1.3.242')
         Yes '  the build in the store by name, as it was made' (
             (Test-Path -LiteralPath (Join-Path $deploys ('server\' + $v3.Name))) -and (Sha (Join-Path $deploys ('server\' + $v3.Name))) -eq (Sha $v3.Zip))
         Yes '  the server runs it: the binary, and the record beside it' (

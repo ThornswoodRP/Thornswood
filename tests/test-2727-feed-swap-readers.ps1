@@ -14,7 +14,7 @@
   there. Measured 19 Oct on the box (Windows Server 2022) with 6 swappers
   and 6 readers for 10 s a run: the POSIX rename left 363 to 4791 opens of
   about 300k finding nothing, MoveFileEx 801 to 4127, a replacing hard link
-  up to 1487; One showed it too, less often. site\server.js opens the feed
+  up to 1487; One showed it too, less often. site\server.js opened the feed
   for every launcher's check, every /watch tick and every join pass, so a
   request that landed in a Ship's swap found no feed.
 
@@ -29,7 +29,7 @@
        the other store files still use is FileRenameInfoEx with POSIX
        semantics, and every read in the box's script shares delete.
        site\server.js reads the feed only through feedFile, the newest
-       generation, in the feed route, the watch and the join pass. Credits
+       generation, in the feed route and the watch. Join passes, credits
        and the most-online fallback must work without the feed.
     2. In this shell, PowerShell 7, which the VPS runs the store's script
        with since #5356: a reader holding a file open with share-delete does
@@ -98,9 +98,10 @@ Yes '...and every read of a store file in the box''s script shares delete' (
 # The site is server.js over its modules in site\lib since #5357.
 . (Join-Path $PSScriptRoot 'SiteFiles.ps1')
 $server = (Get-SiteSource (Join-Path $Repo 'site')) -replace "`r`n", "`n"
-Yes 'site\server.js: the feed route, the watch and the join pass read the newest generation (feedFile)' (
-    $server -match "const file = feedFile\(feedVer\[1\]\);" -and $server -match 'const file = feedFile\(channel\);' -and
-    $server -match 'const file = feedFile\(dir\);')
+Yes 'site\server.js: the feed route and the watch read the newest generation (feedFile)' (
+    $server -match "const file = feedFile\(feedVer\[1\]\);" -and $server -match 'const file = feedFile\(channel\);')
+Yes 'join passes use the installed launcher rather than a feed generation (#11289)' (
+    $server.Contains('launcherStanding(server, said)') -and $server -notmatch 'feedLaunchers\(')
 Yes 'credits and the seat count have their own records, without a feed' (
     $server.Contains("public: clientCommit('main'), dev: clientCommit('dev')") -and
     $server.Contains("path.join(ROOT, 'data', 'site', 'most-online.json')") -and

@@ -1,5 +1,5 @@
 /*
-  Launcher tickets and join passes, launcher versions, and the plain pages
+  Launcher tickets and join passes, and the plain pages
   for a sign in that went wrong.
 */
 
@@ -8,15 +8,13 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket,
+module.exports = { errorPage, getWithToken, handCode, makePass, makeTicket,
   makeVideoCode, notAllowedPage, notFoundPage, passLoginKey, plainPage, readTicket,
-  readVideoCode, takeHandCode, versionCompare, versionParts, wantsHtml };
+  readVideoCode, takeHandCode, wantsHtml };
 
 const https  = require('https');
-const fs     = require('fs');
 const crypto = require('crypto');
 const { cfg, notAcceptedYet } = require('./config');
-const { feedFile } = require('./feed');
 const { sameSecret, sign } = require('./auth');
 const { boundDiscord, readDiscordBody } = require('./discord');
 
@@ -173,49 +171,6 @@ function makePass(key, o) {
 function passLoginKey(key, pass) {
   const mac = String(pass || '').split('.')[2] || '';
   return b64u(crypto.createHmac('sha256', key).update('jpk1.' + mac).digest());
-}
-
-/* Digits and dots, an optional leading v, nine digits a part at most: the
-   same rule FeedNotice.IsVersion keeps in the launcher. Null for anything else. */
-function versionParts(v) {
-  const t = String(v == null ? '' : v).trim().replace(/^v/i, '');
-  if (!/^\d{1,9}(\.\d{1,9})*$/.test(t)) return null;
-  return t.split('.').map(Number);
-}
-
-function versionCompare(a, b) {
-  const n = Math.max(a.length, b.length);
-  for (let i = 0; i < n; i++) {
-    const x = a[i] || 0, y = b[i] || 0;
-    if (x !== y) return x < y ? -1 : 1;
-  }
-  return 0;
-}
-
-/* Which launchers a channel lets into the game: from minLauncher (Publish-Update
-   writes it as the launcher it published) up to launcherVersion, both read from
-   this site's own copy of the feed. With no minLauncher the floor is the current
-   launcher. Null when the feed cannot be read, which refuses the pass. Read again
-   only when the file changes. */
-const feedLaunchersSeen = {};
-function feedLaunchers(server) {
-  const dir = server === 'dev' ? 'feed-dev' : 'feed';
-  const file = feedFile(dir);
-  if (!file) return null;
-  let st;
-  try { st = fs.statSync(file); } catch (e) { return null; }
-  const hit = feedLaunchersSeen[dir];
-  if (hit && hit.mtime === st.mtimeMs && hit.size === st.size) return hit.v;
-  let doc = null;
-  try { doc = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')); } catch (e) { doc = null; }
-  let v = null;
-  if (doc && versionParts(doc.launcherVersion)) {
-    const current = String(doc.launcherVersion).trim().replace(/^v/i, '');
-    const min = versionParts(doc.minLauncher) ? String(doc.minLauncher).trim().replace(/^v/i, '') : current;
-    v = { current: current, min: min };
-  }
-  feedLaunchersSeen[dir] = { mtime: st.mtimeMs, size: st.size, v: v };
-  return v;
 }
 
 function getWithToken(url, token) {

@@ -140,9 +140,9 @@ const chars = require('./characters');
 const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
-const { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, makeVideoCode, notAllowedPage,
-  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, readVideoCode, takeHandCode, versionCompare,
-  versionParts, wantsHtml } = require('./passes');
+const { errorPage, getWithToken, handCode, makePass, makeTicket, makeVideoCode, notAllowedPage,
+  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, readVideoCode, takeHandCode,
+  wantsHtml } = require('./passes');
 
 // ------------------------------------------------------------------ serve --
 /*
@@ -264,25 +264,20 @@ process.on('uncaughtException', (e) => {
   t is a ticket readTicket accepted, server 'main' or 'dev', said the
   version the launcher gave, by when the answer is due.
 
-  THE VERSION IS THE LAUNCHER'S OWN WORD, checked against what the channel
-  published: a Velopack number only when its Release is out on GitHub with
-  the channel's Velopack feed on it (nativePublished, #4825), and a launcher
-  from before Velopack only while the channel has no Velopack setup program
-  out, inside the update feed's minLauncher to launcherVersion as before.
-  A published number that is not the one the channel is on now
-  (launcherStanding, #10247) comes back as behind, the number it needs: the
-  locked files are refused to it, and its pass only keeps a session that is
-  already in the world. THE ACCOUNT is one in the Thornswood Discord, not
+  The launcher reports its own version. Play and locked downloads require the
+  Velopack package installed for this channel (launcherStanding, #11289).
+  Neither an old update feed nor missing setup files can authorize a launcher.
+  A previously published package (#10247) can only renew an existing session.
+  It receives the required version in behind and cannot download locked files.
+  THE ACCOUNT is one in the Thornswood Discord, not
   banned, with a role that plays, and on dev one of the dev build's roles.
 */
 async function launcherLetIn(t, server, said, by) {
-  const have = versionParts(said);
-  const setup = newestSetup(server);
   let behind = '';
   if (nativeTag(server, said)) {
     const on = await within(launcherStanding(server, said), by - Date.now(), () => ({ is: 'unknown' }));
     if (on.is === 'unknown') return { refuse: [503, { ok: false, why: 'releases', message:
-      'Thornswood could not check with GitHub which launcher the server needs just now. Try again in a minute.' }] };
+      'Thornswood could not confirm which launcher the server needs just now. Try again in a minute.' }] };
     // The number the channel is on is a published one, so only another number
     // is looked up by itself: an older one keeps its session, and one that was
     // never published is told so. That look is held to one in NATIVE_ASK_MS
@@ -297,24 +292,10 @@ async function launcherLetIn(t, server, said, by) {
         'Install the launcher from thornswood.net/downloads, then press Play again.' }] };
       behind = on.need;
     }
-  } else if (setup) {
+  } else {
     return { refuse: [403, { ok: false, why: 'update', message:
       'Thornswood has a new launcher, and this one (' + (said || 'too old to say') + ') cannot update itself to it. ' +
       'Install it once from thornswood.net/downloads, then press Play again.' }] };
-  } else {
-    const feed = feedLaunchers(server);
-    if (!feed) return { refuse: [503, { ok: false, why: 'feed', message:
-      'Thornswood could not read its own update feed just now. Try again in a minute.' }] };
-    if (!have || versionCompare(have, versionParts(feed.min)) < 0) {
-      return { refuse: [403, { ok: false, why: 'update', need: feed.min, message:
-        'This launcher is ' + (said || 'too old to say') + ' and Thornswood needs ' + feed.min +
-        ' or newer. Update the launcher, then press Play again.' }] };
-    }
-    if (versionCompare(have, versionParts(feed.current)) > 0) {
-      return { refuse: [403, { ok: false, why: 'unknown launcher', need: feed.current, message:
-        'This launcher says it is ' + said + ', which Thornswood never published. ' +
-        'Install the launcher from thornswood.net, then press Play again.' }] };
-    }
   }
 
   const st = await within(standingCached(t.d), by - Date.now(), () => standingLate(t.d));
@@ -3869,16 +3850,14 @@ async function handle(req, res) {
     every four minutes while the game runs. Every no names what to do, because
     the launcher shows the message as it stands.
 
-    REFUSED, NOT GUESSED, whenever this cannot be sure: no key, a feed it cannot
-    read, a launcher version that is not a version, or Discord not answering
+    REFUSED, NOT GUESSED, whenever this cannot be sure: no key, an unreadable
+    server version, a launcher version that is not a version, or Discord not answering
     (the hand written admin list aside, as at /api/play/join). A refusal here
     means that session is ended by the game server, which is the point.
 
-    THE VERSION IS THE LAUNCHER'S OWN WORD, checked against what the channel
-    published: a Velopack number only when its Release is out on GitHub with
-    the channel's Velopack feed on it (nativePublished, #4825), and a launcher
-    from before Velopack only while the channel has no Velopack setup program
-    out, inside the update feed's minLauncher to launcherVersion as before.
+    THE VERSION IS THE LAUNCHER'S OWN WORD, checked against the package this
+    server has installed (#11289). A new login requires that exact version.
+    The old update feed never grants a pass.
     A LAUNCHER BEHIND ITS CHANNEL (#10247) gets a pass marked keep: the game
     server lets it go on proving the session it already proved, so a release
     puts nobody out of the world, and starts no session on it. The answer

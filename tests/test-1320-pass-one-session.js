@@ -46,7 +46,7 @@ function b64u(buf) {
 }
 /* The site's makePass, written out again from the format note. */
 function mint(o) {
-  const body = b64u(JSON.stringify({ p: o.p, s: o.s || 'dev', v: o.v || '1.1.102', d: '111', i: o.i, x: o.x }));
+  const body = b64u(JSON.stringify({ p: o.p, s: o.s || 'dev', v: o.v || '1.3.21', d: '111', i: o.i, x: o.x }));
   return 'jp1.' + body + '.' + b64u(crypto.createHmac('sha256', KEY).update('jp1.' + body).digest());
 }
 
@@ -84,7 +84,7 @@ function rig(opts) {
   }
   const box = opts.box || {};
   box.console = { log: function () { r.logged.push(Array.prototype.join.call(arguments, ' ')); } };
-  box.require = require; box.Buffer = Buffer;
+  box.require = require('./fixtures/release-stamp')('1.3.21'); box.Buffer = Buffer;
   box.Date = Date; box.Math = Math; box.Number = Number; box.String = String; box.Array = Array; box.Object = Object; box.JSON = JSON;
   box.setTimeout = function (fn) { r.timers.push(fn); return r.timers.length; };
   box.setInterval = function () { return 1; };
@@ -292,7 +292,7 @@ function swapped(guids, user2, guid2) {
   // A box whose sessions were made by the block before #1320, then hot reloaded.
   const box = {};
   vm.createContext(box);
-  box.__thornswoodPassSeen = { passes: { 700: { at: T0, x: T0 + 600000, v: '1.1.102', d: '111' } },
+  box.__thornswoodPassSeen = { passes: { 700: { at: T0, x: T0 + 600000, v: '1.3.21', d: '111' } },
                                 online: { 700: { joined: T0 - 1000, judged: true, actorId: A1 },
                                           701: { joined: T0 - 1000, judged: false, actorId: A2 } }, said: {} };
   const r = rig({ box: box });

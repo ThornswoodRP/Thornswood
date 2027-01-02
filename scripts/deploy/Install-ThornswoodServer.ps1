@@ -1942,6 +1942,8 @@ if (-not $PutBack) {
     New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
     Expand-Archive -LiteralPath $Zip -DestinationPath $stageDir -Force
     Say "unpacked to $stageDir" 'Cyan'
+    try { Copy-ThornswoodInstalledLauncher $Root $stageDir }
+    catch { Refuse @('the launcher version could not be carried: ' + $_.Exception.Message) }
     # -FromStore (#459, the header): the record's build out of the store, into
     # the stage, before what the payload brought into data is listed, so the
     # compiled Papyrus counts as shipped. Onto a running server only.

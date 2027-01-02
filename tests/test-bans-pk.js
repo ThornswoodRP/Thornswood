@@ -114,10 +114,7 @@ fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
   botKey: KEY, admins: [STAFF_D, STAFF2_D], secret: SECRET, passKey: PASSKEY,
   gameCheckPort: 1, onlineFile: path.join(dir, 'online.json')
 }, null, 2));
-// The launcher feed the join pass holds a launcher's version to, as its first
-// write-once generation (#2727).
-fs.mkdirSync(path.join(dir, 'feed', 'version'), { recursive: true });
-fs.writeFileSync(path.join(dir, 'feed', 'version', '00000001.json'), JSON.stringify({ launcherVersion: '1.1.200', minLauncher: '1.1.200' }));
+fs.writeFileSync(path.join(dir, 'thornswood-build.json'), JSON.stringify({ launcherVersion: '1.3.200' }));
 const DATA = path.join(dir, 'data');
 fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify({
   [STAFF_D]: { id: STAFF_D, name: 'Aela', profiles: [1001], chars: [{ id: 1001, slot: 1 }] },
@@ -358,7 +355,7 @@ async function adminRoleOnly() {
   };
   let port2 = 0;
   const site2 = spawn(process.execPath, ['-r', path.join(d2, 'stub.js'), path.join(d2, 'server.js')], {
-    cwd: d2, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: d2, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
     env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
                                           TS_STUB_GUILD: GUILD, TS_STUB_IDS: JSON.stringify(ids) })
   });
@@ -408,8 +405,9 @@ async function adminRoleOnly() {
 (async function main() {
   let port = 0;
   const site = spawn(process.execPath, [path.join(dir, 'server.js')], {
-    cwd: dir, stdio: ['ignore', 'pipe', 'pipe'],
-    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1' })
+    cwd: dir, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
+      THORNSWOOD_SERVER_LOG: path.join(dir, 'server.log') })
   });
   try {
     yes('the scratch site starts', await siteFiles.listening(site).then((r) => (port = r.port, r)).then(() => true));
@@ -417,7 +415,7 @@ async function adminRoleOnly() {
     const game = (what, body) => request(port, 'POST', '/api/staff/game/' + what, K, body);
     const allowed = () => request(port, 'GET', '/api/allowed', K);
     const passFor = (d, pid) => request(port, 'POST', '/api/play/pass', {},
-      { ticket: ticketFor(d), profileId: pid, channel: 'main', version: '1.1.200' });
+      { ticket: ticketFor(d), profileId: pid, channel: 'main', version: '1.3.200' });
     const join = (d, pid) => request(port, 'POST', '/api/play/join', {}, { ticket: ticketFor(d), profileId: pid });
     const roster = (d) => request(port, 'POST', '/api/play/roster', {}, { ticket: ticketFor(d), channel: 'main' });
     const by = { byProfileId: 1001, byName: 'Aela' };

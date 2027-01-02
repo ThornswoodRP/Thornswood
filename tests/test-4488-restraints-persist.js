@@ -54,6 +54,7 @@ function boot(w, prior) {
       const decoy = '{"version":1,"revision":0,"frozen":{},"silenced":{}}';
       return args[0] ? decoy : Buffer.from(decoy);
     }
+    if (file === 'thornswood-build.json') return JSON.stringify({ launcherVersion: '1.3.21' });
     if (file === 'server-settings.json') {
       const text = JSON.stringify({ privDir: w.dir });
       return args[0] ? text : Buffer.from(text);
@@ -142,7 +143,7 @@ function boot(w, prior) {
     const nonce = crypto.randomBytes(24).toString('base64url');
     const login = { userId: pid === PID ? 1 : 2, profileId: claimed, nonce };
     assert.equal(box.mp.onThornswoodLogin({ ...login, proof: null }), -1, 'wait for the proof');
-    const pass = mintPass(w.passKey, { p: pid, s: 'main', v: '9.9.9', d: 'discord-' + pid, i: w.now, x: w.now + 600000 });
+    const pass = mintPass(w.passKey, { p: pid, s: 'main', v: '1.3.21', d: 'discord-' + pid, i: w.now, x: w.now + 600000 });
     const mac = loginMac(passLoginKey(w.passKey, pass), nonce);
     const answer = { ...login, proof: { pass, mac } };
     assert.equal(box.__thornswoodJoinPass.loginProof(answer, w.now).ok, true, 'valid proof before the restraint check');
