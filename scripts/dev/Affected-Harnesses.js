@@ -391,11 +391,15 @@ function select(opts) {
       }
     }
   }
+  // The old trace cannot list a newly added case. Select its owner even
+  // when the earlier run did not enumerate the folder (#11156).
+  const cases = caseOwners(changes, opts.headFiles, opts.textOf);
   for (const n of gate) {
     const h = entryOf(map, n);
     if (!h) { out.run.push(n); out.why[n] = 'not in the read map (new to the gate)'; continue; }
     if (h.always) { out.run.push(n); out.why[n] = 'always: ' + h.always; continue; }
-    let hit = null;
+    const ownCase = cases.get(n.includes('/') ? n : 'tests/' + n);
+    let hit = ownCase ? 'its case file ' + ownCase + ' changed' : null;
     for (const r of h.reads) {
       const l = lower(r);
       if (touched.has(l)) { hit = 'reads ' + r; break; }
@@ -968,6 +972,71 @@ function platforms(windowsStarts, linuxStarts, commit) {
   return { format: 1, commit: commit || '', linux: all.filter(h => h.linux).length, windows: all.filter(h => !h.linux).length, harnesses: harnesses };
 }
 /*
+  WHOSE CASE FILES CHANGED (#11156): each harness that is the only test code
+  to name the folder of a changed file, with that file. The folder lies under
+  a tests folder (launcher/tests/voice-page, tests/fixtures/8986), so a
+  helper beside the harnesses, such as tests/Launcher-Csc.ps1, is in none. A
+  file deeper than the folder that is named belongs to that folder. One that
+  two harnesses name, or a helper does, is shared and is nobody's own.
+
+  The code says it and not the map: the map cannot clear every harness, and
+  a check that reads the whole tree is in it as a reader of every folder.
+  Compare the path from the test's folder or the repository root. Two
+  products can both have a folder named turn. Read test code just once
+  even if many cases changed in the same folder.
+*/
+function readTestCode(file) {
+  try { return fs.readFileSync(path.join(REPO, file), 'utf8'); }
+  catch (e) { if (e.code === 'ENOENT') { return ''; } throw e; }
+}
+function caseOwners(changes, headFiles, textOf = readTestCode) {
+  const out = new Map(), folders = new Map(), cases = [];
+  for (const { path: file } of changes) {
+    const test = /^((?:[^/]+\/)?tests)\/.+\/[^/]+$/.exec(file);
+    if (!test) { continue; }
+    const dirs = [];
+    for (let d = path.posix.dirname(file); d !== test[1]; d = path.posix.dirname(d)) {
+      const key = lower(d);
+      if (!folders.has(key)) { folders.set(key, new Set()); }
+      dirs.push(folders.get(key));
+    }
+    cases.push({ file, dirs });
+  }
+  if (!cases.length) { return out; }
+  const names = [...new Set([...folders.keys()].map(d => path.posix.basename(d)))];
+  function record(from, target) {
+    for (let d = lower(target); d.includes('/'); d = path.posix.dirname(d)) {
+      const readers = folders.get(d);
+      if (readers && !lower(from).startsWith(d + '/')) { readers.add(from); }
+    }
+  }
+  for (const p of headFiles) {
+    if (!CODE.test(p) || !/^(?:[^/]+\/)?tests\//.test(p)) { continue; }
+    const text = textOf(p);
+    const folded = lower(text);
+    if (!names.some(n => folded.includes(n))) { continue; }
+    const code = /\.(c|m)?js$/i.test(p) ? text.replace(/^[ \t]*\/\*[\s\S]*?\*\/|^[ \t]*\/\/.*$/gm, '') : text.replace(/<#[\s\S]*?#>|^[ \t]*#.*$/gm, '');
+    const dir = path.posix.dirname(p);
+    // Join parts in path.join, Combine and nested Join-Path calls.
+    // The Python fixture loader takes a module name before its path.
+    const joined = code.replace(/\bmodule\(\s*['"][^'"\n]+['"]\s*,/g, 'module(').replace(/['"]\s*[),]\s*['"]/g, '/');
+    for (const match of joined.matchAll(/['"]([\w.\\/-]+)['"]/g)) {
+      const part = lower(match[1]).replace(/\\/g, '/').replace(/^\/+/, '');
+      record(p, path.posix.join(dir, part));
+      if (part.includes('tests/')) { record(p, path.posix.normalize(part)); }
+    }
+  }
+  for (const { file, dirs } of cases) {
+    for (const readers of dirs) {
+      if (!readers.size) { continue; }
+      const [reader] = readers;
+      if (readers.size === 1 && /^test-/.test(path.posix.basename(reader)) && !out.has(reader)) { out.set(reader, file); }
+      break;
+    }
+  }
+  return out;
+}
+/*
   A VERDICT IS ABOUT ONE FILE (#10718). It says what the harness's own file
   did on Linux the night it was measured. A change to that file can add a
   check only Windows can run, which says SKIP on a Linux share, and the
@@ -979,18 +1048,24 @@ function platforms(windowsStarts, linuxStarts, commit) {
   hold the verdicts to that, so one that is kept is always about the file in
   its map's own tree.
 
-  Only the harness's own file counts here, not the code it loads: a changed
-  helper is held another way (measuredSkips below).
+  Its own case files count as its own file (#11156): #11147 changed only
+  launcher/tests/turn-permission-refresh/TurnPermissionCases.cs, for a loss
+  on Windows, and the harness that compiles it ran on Linux alone and passed.
+  Which files are its own, caseOwners says. Other code it loads does not
+  count here: a changed helper is held another way (measuredSkips below).
 
-  base: the tree of the file's commit; head: the tree to hold it to.
+  base: the tree of the file's commit; head: the tree to hold it to, which
+  is the checkout's; textOf: a file of it as text, for a harness to stand in.
 */
-function heldPlatforms(plat, base, head) {
+function heldPlatforms(plat, base, head, textOf) {
   const harnesses = {}, changed = [];
+  const cases = caseOwners(changesBetween(base, head), head.keys(), textOf);
   for (const [name, h] of Object.entries(plat.harnesses)) {
     const file = name.indexOf('/') >= 0 ? name : 'tests/' + name;
     const was = base.get(file);
-    if (!h.linux || (was !== undefined && was === head.get(file))) { harnesses[name] = h; continue; }
-    harnesses[name] = { linux: false, why: 'its file is not the one its Linux run was measured on' };
+    const same = was !== undefined && was === head.get(file);
+    if (!h.linux || (same && !cases.has(file))) { harnesses[name] = h; continue; }
+    harnesses[name] = { linux: false, why: (same ? 'its case file ' + cases.get(file) : 'its file') + ' is not the one its Linux run was measured on' };
     changed.push(name);
   }
   const all = Object.values(harnesses);

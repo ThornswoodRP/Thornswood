@@ -361,6 +361,34 @@ exit 0
     $onWin = @(if ($p) { foreach ($x in @($p.shares)) { foreach ($n in @($x)) { [string]$n } } }) | Sort-Object
     Yes ('  so the next pull request that reaches it runs it on Windows too (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and [int]$p.linux.of -eq 0 -and ($onWin -join ' ') -eq 'test-a.js test-c.js')
 
+    # #11156: a change to test-a.js's own case file, in a folder only it
+    # names, sends it to Windows the same way, though its file is the one
+    # that was measured and the case file skips nothing.
+    $null = GitOk -C $sr reset -q --hard $base
+    $null = New-Item -ItemType Directory -Force -Path (Join-Path $sr 'tests/a-cases')
+    Set-Content -LiteralPath (Join-Path $sr 'tests/a-cases/Cases.cs') -Value '// as measured'
+    Set-Content -LiteralPath (Join-Path $sr 'tests/test-a.js') -Value "const cases = 'a-cases/Cases.cs';"
+    $null = GitOk -C $sr add -A
+    $null = GitOk -C $sr commit -q -m 'a harness with a case file'
+    $cbase = ((GitOk -C $sr rev-parse HEAD) -join '').Trim()
+    $ownCases = Join-Path $scratch 'case-map'
+    $null = New-Item -ItemType Directory -Path $ownCases
+    $caseTraces = Join-Path $scratch 'case.traces.jsonl.gz'
+    # A stale trace never saw the case. Selection still has to include it.
+    [IO.File]::WriteAllBytes($caseTraces, (Gzip $traces))
+    $null = & node (Join-Path $dev 'Affected-Harnesses.js') build $caseTraces (Join-Path $ownCases ($key + '.map.json')) $cbase
+    $null = & node (Join-Path $dev 'Affected-Harnesses.js') tree HEAD (Join-Path $ownCases ($key + '.tree.gz'))
+    Set-Content -LiteralPath (Join-Path $ownCases 'latest.json') -Value ('{"key":"' + $key + '","commit":"' + $cbase + '","read":"2026-10-22T14:00:00Z","harnesses":3}')
+    Set-Content -LiteralPath (Join-Path $ownCases ($key + '.platforms.json')) -Value ([IO.File]::ReadAllText($pfile).Replace($base, $cbase))
+    $env:STUB_MAP = $ownCases
+    Set-Content -LiteralPath (Join-Path $sr 'tests/a-cases/Cases.cs') -Value '// another way on Windows'
+    $null = GitOk -C $sr commit -q -am 'change only the case file'
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '5', '-LinuxShares', '3')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    $onWin = @(if ($p) { foreach ($x in @($p.shares)) { foreach ($n in @($x)) { [string]$n } } }) | Sort-Object
+    Yes ('a harness whose own case file the change edits runs on Windows (#11156) (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and [int]$p.linux.of -eq 0 -and ($onWin -join ' ') -eq 'test-a.js test-c.js' -and
+        $r.Text -match 'Windows: test-a\.js: its case file tests/a-cases/Cases\.cs is not the one its Linux run was measured on')
+
     # #10734: a verdict does not cover the helpers a harness loads, so a
     # Linux share holds a harness that loads a changed one to the SKIP lines
     # its measured run said. The real Nightly-Harnesses.ps1 runs here, on a

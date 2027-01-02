@@ -39,7 +39,12 @@ trace starts with a probe on every processor that must come back whole.
 A harness's Linux verdict is about its own file as the gate map measured it
 (#10718). A pull request or queue run that has another version of that file
 runs the harness on Windows, and the queue's map drops the verdict, until
-gate-map.yml measures the new file.
+gate-map.yml measures the new file. Its own case files count as that file
+(#11156). The picker looks for a folder under a tests folder that only the
+harness names, such as `launcher/tests/turn-permission-refresh`. It resolves
+paths from the harness's folder and the repository root, so two products
+can each have a case folder of the same name. It selects the harness even
+when the measured run never listed a newly added file.
 A changed test helper does not drop the verdicts of the harnesses that load
 it, since about 100 load `tests/Launcher-Csc.ps1` alone (#10734). The map's
 platforms file keeps the SKIP and NOT RUN lines each verdict was measured
