@@ -271,10 +271,30 @@ function joining(list) {
 }
 {
   const p = joining();
-  p.fire(p.doc.body, 'mousemove', ''); p.pick(2); p.key('Escape'); p.api.keys(true);
-  yes('Escape cancels a pick before the front arrives', !p.screen.isUp() && p.api.isOpen() && !p.seats());
+  p.fire(p.doc.body, 'mousemove', ''); p.key('Enter'); p.key('Delete');
+  yes('the mouse alone gives neither Play nor Forget the keyboard', !p.screen.isUp() && !p.seats() &&
+      !/\bon\b/.test(p.doc.querySelector('.forgetbox').className));
+  p.pick(2); p.key('Escape');
+  yes('the early Escape waits for a keyboard answer', p.screen.isUp() && !p.seats());
+  p.api.keys(true);
+  yes('Escape cancels a pick before the front sends it', !p.screen.isUp() && p.api.isOpen() && !p.seats());
   p.pick(1);
   yes('a fresh choice after cancellation uses its own slot', p.seats() === 'select:want 11');
+}
+{
+  const p = joining();
+  p.pick(2); p.key('Escape'); p.api.keys(true);
+  yes('Escape needs no mouse move before a confirmed cancellation', !p.screen.isUp() && !p.seats());
+}
+{
+  const p = joining();
+  p.fire(p.doc.body, 'mousemove', ''); p.pick(2); p.key('Escape'); p.api.keys(false); p.api.keys(true);
+  yes('an Escape from another window cannot cancel the click', p.screen.isUp() && p.seats() === 'select:want 22');
+}
+{
+  const p = joining();
+  p.pick(2); p.key('Escape'); p.expire(); p.pick(1); p.api.keys(true);
+  yes('cancelling a timed out pick cannot cancel a new one', p.screen.isUp() && p.seats() === 'select:want 11');
 }
 {
   const p = joining();

@@ -365,11 +365,16 @@
   var LOADING_WORDS = 'The game is still loading.';
   var frontIn = LIST.front === true;
   var early = 0;         // the character picked before the front was in, or 0
+  var earlyEscape = false;
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
     if (!sent && elStatus.textContent === LOADING_WORDS) status('');
     tell('the front is in, so the slots can be picked');
+    // Before the first tick, only a click can choose a slot. Escape can
+    // withdraw that click once the game confirms it has the keyboard.
+    if (early && earlyEscape && keysHere) { cancelLoading(); draw(); return; }
+    earlyEscape = false;
     var id = early;
     early = 0;
     var i = id ? slots().findIndex(function (e) { return e.id === id; }) : -1;
@@ -430,7 +435,7 @@
     if (!introPhase) return false;
     ev.preventDefault();
     if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return true;
-    if (!keysSaidAt || !keysCount()) {
+    if (!keysCount()) {
       strayKey('the keys are going to another window, not the game');
       return true;
     }
@@ -866,6 +871,7 @@
   }
   function cancelLoading(resume) {
     early = 0;
+    earlyEscape = false;
     stopEarlyTimer();
     if (root.className === 'joining') root.className = '';
     var screen = window.thornswoodLoadscreen;
@@ -1197,16 +1203,12 @@
     is swallowed. Nothing on this page needs one: a click plays a character, a
     click opens the scroll, a click presses Continue.
 
-    A client too old to have win32, or a game with no front plugin, never
-    calls keys at all. Then the keys work from the first mouse move on this
-    page, which is the game handing the browser the mouse and so is somebody
-    at the game, and is what they did before this.
+    A pointer moving across the page does not give the game the keyboard.
   */
   var keysHere = false;
   var keysSaidAt = 0;
   var strayAt = 0;
   function keysCount() {
-    if (!keysSaidAt) return moved;
     return keysHere && (Date.now() - keysSaidAt) < 5000;
   }
 
@@ -1243,9 +1245,9 @@
     }, KEY_ASK_MS);
   }
   function keysSay(on, ask) {
-    frontHere();
     keysHere = !!on;
     keysSaidAt = Date.now();
+    frontHere();
     if (!heldKeys.length) return;
     if (!keysHere) {
       heldKeys = [];
@@ -1273,7 +1275,7 @@
     if (root.className === 'gone') return;
     if (root.className === 'joining') {
       ev.preventDefault();
-      if (ev.key === 'Escape' && early && keysCount()) { cancelLoading(); draw(); }
+      if (ev.key === 'Escape' && early && !ev.repeat) earlyEscape = true;
       return;
     }
     if (introKey(ev)) return;
@@ -1285,7 +1287,7 @@
       return;
     }
     if (asking && document.activeElement === forgetInput && ev.key !== 'Enter' && ev.key !== 'Escape') return;
-    if (keysSaidAt && (heldKeys.length || !keysFresh())) {
+    if (heldKeys.length || !keysFresh()) {
       if (keyActs(ev.key)) ev.preventDefault();
       holdKey(ev.key);
       return;
@@ -1385,9 +1387,6 @@
   }
 
   // ------------------------------------------------------------ heartbeat --
-  // The first mouse move still releases the key guard on an older client.
-  var moved = false;
-  window.addEventListener('mousemove', function () { moved = true; }, { capture: true, once: true });
   // Every two seconds while the choice is up. The plugin reloads the page
   // after six seconds without one, which is how a page that dies under the
   // mouse comes back instead of leaving a blank menu.
