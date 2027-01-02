@@ -329,7 +329,7 @@ function pruneRemovedUploads(now, liveReports = null) {
   for (const name of Object.keys(meta)) {
     const m = meta[name];
     if (!m || !m.removed) continue;
-    if (Number(m.heldUntil) > at && (!m.deletionHold || !liveReports || liveReports.has(name))) { out.held++; continue; }
+    if (m.deletionHoldPending || (Number(m.heldUntil) > at && (!m.deletionHold || !liveReports || liveReports.has(name)))) { out.held++; continue; }
     const gone = deleteUpload(name);
     if (gone.ok) { delete meta[name]; changed = true; out.deleted++; }
     else out.failed.push({ file: name, code: gone.code });

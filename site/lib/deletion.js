@@ -109,7 +109,8 @@ function applyDeletionRequests() {
   const pictures = new Set();
   const now = Date.now();
   const reported = new Set(freshGalleryReports(f.reports.v, now).filter(isObj).map(r => String(r.name)));
-  let hasPrivateHold = false;
+  const holdNotes = new Map();
+  const originalMeta = { ...f.umeta.v };
 
   for (const person of people) {
     const id = String(person.discordId);
@@ -200,15 +201,17 @@ function applyDeletionRequests() {
     for (const name of Object.keys(f.umeta.v)) {
       const m = f.umeta.v[name];
       if (!isObj(m) || String(m.discordId || '') !== id || !ok(name)) continue;
-      if (m.removed && !m.deletionHold && Number(m.heldUntil) > now) continue;
+      const deadline = m.removed && Number(m.heldUntil) > 0 ? Number(m.heldUntil) : now + GALLERY_HOLD_DAYS * 86400000;
+      if (m.removed && !m.deletionHold && Number(m.heldUntil) > now && !reported.has(name)) continue;
       const before = f.gallery.v.length;
       f.gallery.v = f.gallery.v.filter((g) => !(isObj(g) && String(g.name) === name));
       if (f.gallery.v.length !== before) { f.gallery.dirty = true; gone('approved gallery pictures', 1); }
       else gone('other gallery files they sent', 1);
-      if (reported.has(name) && (!m.deletionHold || Number(m.heldUntil) > now)) {
-        hasPrivateHold = true;
-        f.umeta.v[name] = { ...m, removed: Number(m.removed) || now, deletionHold: true,
-          heldUntil: m.deletionHold ? m.heldUntil : now + GALLERY_HOLD_DAYS * 86400000 };
+      if (reported.has(name) && deadline > now) {
+        const held = { ...m, removed: Number(m.removed) || now, deletionHold: true, heldUntil: deadline };
+        delete held.deletionHoldPending;
+        holdNotes.set(name, { ...held, deletionHoldPending: true });
+        f.umeta.v[name] = held;
         f.umeta.dirty = true;
         continue;
       }
@@ -218,6 +221,13 @@ function applyDeletionRequests() {
     }
   }
 
+  // Hide the evidence before changing either list. Until both lists save,
+  // the removal mark blocks reads and keeps the retention sweep from
+  // dropping the ownership record that the unfinished request still needs.
+  if (holdNotes.size && !putJson(UPMETA, { ...originalMeta, ...Object.fromEntries(holdNotes) })) {
+    say('gallery holds could not be saved; the request waits for the next start');
+    return;
+  }
   // Keep the ownership records until every picture and its small copies
   // are gone, so a refused delete is still discoverable at the next start.
   for (const name of pictures) {
@@ -228,7 +238,7 @@ function applyDeletionRequests() {
   let whole = true, listsSaved = true;
   for (const k of Object.keys(f)) {
     // A hold can be pruned only after the public and pending lists are saved.
-    if (k === 'umeta' && hasPrivateHold && !listsSaved) continue;
+    if (k === 'umeta' && !listsSaved) continue;
     if (f[k].dirty && !putJson(f[k].p, f[k].v)) {
       say(path.basename(f[k].p) + ' could not be written');
       if (k === 'gallery' || k === 'pending') listsSaved = false;

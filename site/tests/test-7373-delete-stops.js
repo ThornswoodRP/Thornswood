@@ -217,6 +217,38 @@ function picture(withReport) {
       allFiles(held).every(file => !fileThere(file)) && !read('uploads/uploads.json', {})[held]);
     yes('report expiry releases its evidence and account note on the retention pass',
       allFiles(aging).every(file => !fileThere(file)) && !read('uploads/uploads.json', {})[aging] && !onList(aging));
+    for (const refused of [null, 'gallery.json', 'gallery-pending.json']) {
+      const n = 'held-again.png';
+      const note = () => read('uploads/uploads.json', {})[n];
+      for (const file of allFiles(n)) fs.writeFileSync(path.join(dir, 'uploads', file), file);
+      write('data/gallery.json', refused ? [{name: n, url: '/shot/' + n}] : []);
+      write('data/gallery-pending.json', refused ? [{name: n, discordId: staff, at: now}] : []);
+      write('data/gallery-reports.json', [{id: 'held-again', name: n, discordId: other, at: now}]);
+      const deadline = now + 2 * day;
+      write('uploads/uploads.json', {[n]: {discordId: staff, ...(!refused && {removed: now - day, heldUntil: deadline})}});
+      write('data/deletion-requests.json', {people: [{discordId: staff, profiles: []}]});
+      refuse(refused ? {save: [refused]} : {});
+      await restart();
+      const label = refused || 'already removed';
+      const home = 'http://127.0.0.1:' + port;
+      const listing = await (await fetch(home + '/api/gallery')).json();
+      yes(label + ': file and copies stay private, and a prior hold keeps its deadline',
+        allFiles(n).every(fileThere) && note()?.deletionHold && (refused || note().heldUntil === deadline) &&
+        await shotStatus(n) === 404 && Array.isArray(listing.gallery) && !listing.gallery.some(row => row.name === n));
+      yes(label + ': request waits exactly when a list cannot save', fs.existsSync(request) === !!refused);
+      const result = await fetch(home + '/api/gallery/report/dismiss', {method: 'POST',
+        headers: {origin: home, cookie: cookie(staff), 'content-type': 'application/json'}, body: JSON.stringify({id: 'held-again'})});
+      yes(label + ': staff dismiss the live report', result.status === 200 && (await result.json()).removed === 1);
+      if (refused) {
+        await restart();
+        yes(label + ': the request and hidden ownership note survive another failed list save after dismissal',
+          fs.existsSync(request) && !!note() && await shotStatus(n) === 404);
+      }
+      refuse();
+      await restart();
+      yes(label + ': dismissal and saved lists leave no files, note, list entry or request',
+        allFiles(n).every(file => !fileThere(file)) && !note() && !onList(n) && !fs.existsSync(request));
+    }
   } catch (e) {
     yes('the harness ran (' + (e && e.message) + ')', false, e && e.stack);
   } finally {
