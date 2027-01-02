@@ -79,7 +79,7 @@
     });
     list.sort(function (a, b) { return Number(!!b.me) - Number(!!a.me) || (show === 'near' ? a.nearest - b.nearest : 0); });
     return list.map(function (p) {
-      var name = [p.friend || p.me || p.away ? p.name : el('span', 'dim', p.name)], talk = el('span', 'talk', 'talking');
+      var name = [p.friend || p.me || p.away ? p.name : el('span', 'dim', p.name)];
       if (p.me) name.push(K.dot('gold', 'you'));
       if (p.friend) name.push(K.dot('ok', 'friend'));
       if (p.party && !p.me) name.push(K.dot('gold', 'party'));
@@ -92,8 +92,11 @@
       if (p.away) name.push(K.dot('', 'away'));
       // Their titles and renown from a tier 5 clear (#8111).
       if (p.near && p.near.fame) name.push(K.dot('gold', p.near.fame));
-      talk.hidden = true; talk.setAttribute('data-talk', p.p);
-      name.push(talk);
+      if (!p.away) {
+        var talk = el('span', 'talk', 'talking');
+        talk.hidden = true; talk.setAttribute('data-talk', p.p);
+        name.push(talk);
+      }
       return [name, el('span', 'dim', p.p), p.me ? '' : buttons(v, p, p.near)];
     });
   }

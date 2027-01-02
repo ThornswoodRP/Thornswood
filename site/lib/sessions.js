@@ -17,7 +17,7 @@ const path   = require('path');
 const crypto = require('crypto');
 const { DATA } = require('./base');
 const { writeWhole } = require('./whole');
-const { jsonFile, putJson } = require('./store');
+const { putJson } = require('./store');
 
 /* Who played, when they started, when they stopped, and on which build.
  *
@@ -67,20 +67,21 @@ function freshSessions(rows, now) {
     return true;
   });
 }
-function sessionRows() {
-  const list = jsonFile(SESSIONS, []);
-  return freshSessions(list, Date.now());
+// A missing file is an empty list. When a file cannot be read, pages can
+// still show no rows. Callers that would discard evidence or write the list
+// back ask for null instead, from the same read that supplied the rows.
+function sessionRows(unreadable = []) {
+  const { doc, broken } = heldNow(SESSIONS);
+  return broken ? unreadable : freshSessions(doc, Date.now());
 }
 function putSessions(rows) {
   return putJson(SESSIONS, freshSessions(rows, Date.now()));
 }
 /* The timer's half for the rows. Writes only when something aged out, and a
    write that fails is said, the count and never what the rows hold (#2354).
-   A file that is there and cannot be read is left alone: jsonFile answers []
-   for it, and an empty list never writes over anything. */
+   An unreadable list has no rows to age and is left alone. */
 function sweepSessions(now) {
-  const raw = jsonFile(SESSIONS, []);
-  const rows = Array.isArray(raw) ? raw : [];
+  const { doc: rows } = heldNow(SESSIONS);
   const kept = freshSessions(rows, now);
   const out = { rows: rows.length, kept: kept.length, written: false };
   if (kept.length === rows.length) return out;
@@ -275,10 +276,10 @@ function slogTrim(s, cap) {
 }
 
 /* Written once. Returns 'saved', 'already', 'nothing' (no log in it worth
-   keeping) or 'failed' (it could not be written, and that has been said). */
+   keeping) or 'failed' (an existing set was unreadable or the write failed). */
 function putSessionLogs(key, who, logs) {
   try {
-    if (!fs.existsSync(SLOGS)) fs.mkdirSync(SLOGS, { recursive: true });
+    fs.mkdirSync(SLOGS, { recursive: true });
     const file = slogFile(key);
 
     /* Write once. A second set for the same session is not written over the
@@ -295,25 +296,38 @@ function putSessionLogs(key, who, logs) {
        and dropped, so a replay of a set that had gone bad left no trace. A
        set that will not read is never written over: it is the evidence. */
     let keptChat = null;
-    let first = null;
-    const there = fs.existsSync(file);
+    const { there, set: first, code } = readSlogSet(key);
     if (there) {
-      try { first = JSON.parse(fs.readFileSync(file, 'utf8')) || null; }
-      catch (e) {
-        console.error('[thornswood-docs] session-logs ' + JSON.stringify({ event: 'set-unreadable', session: key, code: e.code || e.name }));
+      // #11076. A 409 tells the launcher to discard its copy. Check the
+      // stored report itself, including names older launchers once sent.
+      const matches = isObjectLike(first) && first.session === key && first.who === String(who) && isObjectLike(first.logs);
+      const texts = matches ? Object.values(first.logs) : [];
+      const chatOnly = matches && first.chatOnly === true && first.bytes === 0 && !texts.length &&
+        isObjectLike(first.sha256) && !Object.keys(first.sha256).length &&
+        isObjectLike(first.chat) && Array.isArray(first.chat.lines) && first.chat.lines.every(isObjectLike);
+      const received = matches && (first.chatOnly === undefined || first.chatOnly === false) &&
+        texts.length > 0 && texts.every((v) => typeof v === 'string' && v.trim()) &&
+        (first.bytes === undefined || first.bytes === texts.reduce((n, v) => n + v.length, 0)) &&
+        // Older sets may have no hashes. When present, they must account
+        // for every saved file, even if damage left its length unchanged.
+        (first.sha256 === undefined || (isObjectLike(first.sha256) &&
+          Object.keys(first.sha256).length === texts.length &&
+          Object.entries(first.logs).every(([name, text]) =>
+            first.sha256[name] === crypto.createHash('sha256').update(text, 'utf8').digest('hex'))));
+      if (!received && !chatOnly) {
+        console.error('[thornswood-docs] session-logs ' + JSON.stringify({ event: 'set-unreadable', session: key, code: code || 'invalid-set' }));
+        return 'failed';
       }
-      if (first && first.chatOnly && isObjectLike(first.chat)) keptChat = first.chat;
-    }
-    if (there && !keptChat) {
-      if (first && typeof first === 'object') {
+      if (received) {
         first.resent = (Number(first.resent) || 0) + 1;
         first.resentAt = Date.now();
         try { writeSlogSet(file, first); }
         catch (e) {
           console.error('[thornswood-docs] session-logs ' + JSON.stringify({ event: 'resend-unmarked', session: key, code: e.code || e.name }));
         }
+        return 'already';
       }
-      return 'already';
+      keptChat = first.chat;
     }
 
     const keep = {};
@@ -389,7 +403,9 @@ function pruneSessionLogs() {
     return out;
   }
   const cutoff = Date.now() - SLOG_DAYS * 86400000;
-  const held = new Set(sessionRows().filter(r => r && r.keep).map(r => String(r.session)));
+  const rows = sessionRows(null);
+  if (rows === null) return out; // We cannot tell which sets staff kept.
+  const held = new Set(rows.filter(r => r && r.keep).map(r => String(r.session)));
   for (const f of names) {
     if (!f.endsWith('.json')) continue;
     const key = f.slice(0, -5);
@@ -421,4 +437,5 @@ Object.assign(module.exports, { SESSIONS, SESSIONS_DAYS, SKYRIM_EXIT, SLOG_ALL, 
 
 // From modules loaded after this one, taken once this one is whole, so a
 // module that needs this one back finds all of it.
-const { isObjectLike } = require('./retention');
+const { isObjectLike, readSlogSet } = require('./retention');
+const { heldNow } = require('./staff');

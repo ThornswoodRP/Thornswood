@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -22,8 +23,8 @@ namespace Thornswood
         // BuildChars drew two slot cards under Play, each with its own Play or
         // Make a character button and a Delete. The person picks at the game's
         // own main menu now, from a list Chars.Prepare writes into
-        // Data\Platform, and the plugin writes the answer to a file the two
-        // second tick reads. Nothing here draws a character any more.
+        // Data\Platform, and the plugin writes the answer to a file the
+        // launcher watches. Nothing here draws a character any more.
 
         // A Discord check is out and the game starts on its answer. Only
         // btnPlay was ever switched off while it was, and the slot cards sat
@@ -259,12 +260,78 @@ namespace Thornswood
             return true;
         }
 
+        // #11282. The two-second timer still covers a missed notification,
+        // a watcher error or a platform folder that is not there yet. Watch
+        // only the choice file, never the pass written in response to it.
+        sealed class ChoiceWatch : IDisposable
+        {
+            readonly FileSystemWatcher watcher;
+            int posted, stopped;
+
+            public ChoiceWatch(string file)
+            {
+                watcher = new FileSystemWatcher(Path.GetDirectoryName(file), Path.GetFileName(file));
+                try
+                {
+                    watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
+                    watcher.Created += Wake;
+                    watcher.Changed += Wake;
+                    watcher.Renamed += Wake;
+                    watcher.Error += Wake;
+                    watcher.EnableRaisingEvents = true;
+                }
+                catch { Dispose(); throw; }
+            }
+
+            void Wake(object sender, EventArgs args)
+            {
+                if (Volatile.Read(ref stopped) != 0 || Interlocked.Exchange(ref posted, 1) != 0) return;
+                try
+                {
+                    Dispatcher.UIThread.Post(delegate
+                    {
+                        // A write during this read must be able to post again.
+                        Interlocked.Exchange(ref posted, 0);
+                        if (Volatile.Read(ref stopped) == 0 && playing && !quitting && Checks.GameStillRunning())
+                            PollChoice();
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Interlocked.Exchange(ref posted, 0);
+                    Swallow.Note("ShellChars, posting a character choice", ex);
+                }
+            }
+
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref stopped, 1) == 0) watcher.Dispose();
+            }
+        }
+
+        static ChoiceWatch choiceWatch;
+
+        static void StartChoiceWatch()
+        {
+            StopChoiceWatch();
+            try { choiceWatch = new ChoiceWatch(Chars.ChoiceFile); }
+            catch (Exception ex) { Swallow.Note("ShellChars, watching the character choice", ex); }
+        }
+
+        static void StopChoiceWatch()
+        {
+            try { choiceWatch?.Dispose(); }
+            catch (Exception ex) { Swallow.Note("ShellChars, stopping the character choice watch", ex); }
+            choiceWatch = null;
+        }
+
         /// <summary>
         /// Who the person picked at the game's menu, while the game runs.
         ///
         /// The plugin writes Data\Platform\thornswood-choice.txt when they
-        /// pick, and the two second tick reads it. Each new id is written down
-        /// (Chars.Chose), voice and the site are told, a join pass is fetched
+        /// pick. Both the watcher and the timer run this on the window thread.
+        /// Each new id is written down (Chars.Chose), voice and the site
+        /// are told, a join pass is fetched
         /// for it (JoinPass, #937), and the id is kept for the play time count
         /// at close. The settings file is never touched
         /// here: a write to it hot reloads every plugin under the running game.

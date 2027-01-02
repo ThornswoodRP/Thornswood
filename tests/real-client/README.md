@@ -381,10 +381,10 @@ its fake Windows focus and input cases; missing PowerShell fails the test.
 `dance-bedroll.json` reads two tester reports in the game on Dev. Each is a
 task of its own, so one failing does not stop the other. The dance (#9548)
 puts the weapon away, turns to third person with F, opens the wheel with G and
-clicks Dance in its list as a person does. It takes pictures from one to
-twenty-one seconds. For twenty seconds after a wheel emote starts,
-`thornswood-emotes.js` logs every change of the graph variables it watches, so
-its log under `game\` says which one marks the end of the dance.
+clicks Dance in its list as a person does. The first clip lasts about six
+seconds. Compare the pictures at 1 and 4 seconds with those at 8, 14 and
+21 seconds. The character should keep dancing through the later pictures
+without another click.
 
 For the bedroll (#9514), the character goes to Iron-Breaker Mine in Dawnstar
 with `/tp`, faces the bedroll and presses E to lie down and again to get up.

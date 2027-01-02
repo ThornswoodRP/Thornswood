@@ -12,10 +12,13 @@ Refuse. Nobody types a command to ask or to answer. The offer stands
 for 45 seconds. Both sides are written. A list with one name in it is
 not a friendship.
 
-People, Friends lists them by the name they are online under, and says
-when the others were last on. While a friend is away, the list shows the
-name they had when you became friends. Who asks to be your friend is
-beside the list, with Accept and No. Remove asks for a second press.
+People, Friends shows each friend's current name while they are on.
+When a friend is away or uses `/invisible`, Friends and Party both show
+**Away**, the name you knew when you became friends and, when available,
+the day they were last seen. Time spent hidden does not update that day.
+
+Requests to be your friend appear beside the list, with Accept and No.
+Remove asks for a second press.
 Removing a friend also stops sharing your journal and pages with them.
 
 People, Online is everybody who is on, with their number. A friend shows
