@@ -189,6 +189,51 @@ namespace Thornswood
             return l;
         }
 
+        // Neither private override may follow a junction into another
+        // profile. Only the Saves folder underneath MyGames is redirected.
+        static bool PrivateProfile()
+        {
+            if (Paths.Collection) return false;
+            var profile = new DirectoryInfo(Paths.MyGames);
+            return profile.Exists && (profile.Attributes & FileAttributes.ReparsePoint) == 0;
+        }
+
+        // #9494. The Ultra preset can leave distant terrain on top of
+        // Whiterun's roads after a move from the open world. Use the
+        // documented 57000 distance only for the affected 60000 setting.
+        // https://dyndolod.info/Messages/fBlockLevel0Distance-Set-To-60000
+        static bool FixTerrainDistance()
+        {
+            string path = Path.Combine(Paths.MyGames, "SkyrimPrefs.ini");
+            try
+            {
+                if (!PrivateProfile() || !File.Exists(path)) return false;
+                IniFile prefs = IniFile.Read(path);
+                bool terrain = false, changed = false;
+                foreach (IniLine line in prefs.Lines)
+                {
+                    if (line.Text.TrimStart().StartsWith("["))
+                        terrain = string.Equals(IniFile.SectionOf(line), "TerrainManager", StringComparison.OrdinalIgnoreCase);
+                    if (!terrain || !string.Equals(IniFile.KeyOf(line), "fBlockLevel0Distance", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    // Keep indentation, decimal places, comments and the file's encoding.
+                    string adjusted = Regex.Replace(line.Text,
+                        @"^([^=]*=\s*)60000(?=(?:\.0*)?\s*(?:[;#].*)?$)", "${1}57000");
+                    if (adjusted == line.Text) continue;
+                    line.Text = adjusted;
+                    changed = true;
+                }
+                if (!changed) return false;
+                MakeItOurs(path);
+                prefs.Write(path);
+                Said.Add("Changed the distant scenery setting from 60000 to 57000 to keep Whiterun's streets clear after travel.");
+                return true;
+            }
+            catch (Exception ex) { Swallow.Note("Enforce.FixTerrainDistance, " + path, ex); }
+            return false;
+        }
+
         /// <summary>
         /// Writes every rule. Returns how many values it had to change, so a
         /// launch that changed nothing can stay quiet.
@@ -197,7 +242,7 @@ namespace Thornswood
         {
             int changed = 0;
             Said.Clear();
-            if (!Paths.Collection && SkipStartupMovie()) changed++;
+            if (SkipStartupMovie()) changed++;
             foreach (Rule r in Rules())
             {
                 if (r.Existing && !File.Exists(r.File)) continue;
@@ -205,6 +250,7 @@ namespace Thornswood
                 else if (SetOrAdd(r.File, r.Section, r.Key, r.Value, r.Sep)) changed++;
             }
 
+            if (FixTerrainDistance()) changed++;
             return changed;
         }
 
@@ -217,10 +263,7 @@ namespace Thornswood
             string path = Path.Combine(Paths.MyGames, "SkyrimCustom.ini");
             try
             {
-                // The private folder itself must not point into another
-                // profile. Only the Saves folder underneath it is redirected.
-                var profile = new DirectoryInfo(Paths.MyGames);
-                if (!profile.Exists || (profile.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+                if (!PrivateProfile()) return false;
                 IniFile file = File.Exists(path) ? IniFile.Read(path) : new IniFile();
                 if (!file.Put("General", "sIntroSequence", "0")) return false;
                 file.Write(path);

@@ -2,7 +2,7 @@
 /*
   test-9494-cell-water.js
 
-  #9494: a tester's picture from Solitude on Main showed what looks like
+  #9494: a tester's picture from Whiterun on Main showed what looks like
   water lying over the streets. Where the water stands in a town and where
   its ground lies are measured on the box by scripts/dev/List-CellWater.py,
   through the deploy gate's List-GameData verb (-Lister CellWater).

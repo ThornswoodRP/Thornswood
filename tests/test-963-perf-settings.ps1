@@ -11,8 +11,9 @@
     2. How far people and NPCs are drawn is one number for everybody,
        fLODFadeOutMultActors = Enforce.ActorFade, written into SkyrimPrefs.ini
        before every Play and held in the game by the front plugin, whose
-       ACTOR_FADE must be the same number. Skip the native logo only in
-       Thornswood's own profile (#7763), with the other settings intact.
+       ACTOR_FADE must be the same number. Only in Thornswood's profile,
+       skip the native logo (#7763) and change the Ultra distance that
+       leaves distant scenery over Whiterun's streets (#9494).
     3. The menu music browser is closed, not paused, while the game runs.
     4. Voice keeps full quality: every voice panner is HRTF, none cheaper,
        in the launcher's own voice mix, the one voice client (#7002).
@@ -301,6 +302,57 @@ try {
     [IO.File]::WriteAllText($prefs, "[Display]`r`nfGamma=1.0000`r`n[LOD]`r`nfLODFadeOutMultItems=10`r`n")
     $null = $Api::RunEnforce()
     Yes 'draw distance: a file without the line gets it, under [LOD]' ((Get-Content -LiteralPath $prefs -Raw) -match "\[LOD\]\r?\nfLODFadeOutMultActors=$fade")
+    # #9494. The Ultra preset left the distant model showing through the
+    # Whiterun street. Change only that value in the launcher's own profile.
+    $terrain = "[LOD]`r`nfLODFadeOutMultActors=$fade`r`n[TerrainManager]`r`nfBlockLevel1Distance=90000.0000`r`nfBlockLevel0Distance=60000.0000`r`nfBlockMaximumDistance=250000.0000`r`n"
+    [IO.File]::WriteAllText($prefs, $terrain)
+    $changed = $Api::RunEnforce()
+    Yes 'Whiterun: only the Ultra distance tied to stuck scenery changes' ($changed -eq 1 -and [IO.File]::ReadAllText($prefs) -ceq $terrain.Replace('60000.0000', '57000.0000'))
+    Yes 'Whiterun: Play again leaves the corrected profile alone' ($Api::RunEnforce() -eq 0)
+    $mixed = "[LOD]`nfLODFadeOutMultActors=$fade`n[TerrainManager]`r`n;fBlockLevel0Distance=60000`n  fblocklevel0distance = 60000  ; caf$([char]233)`n[Other]`nfBlockLevel0Distance=60000.0000"
+    $marked = New-Object Text.UTF8Encoding($true)
+    [IO.File]::WriteAllText($prefs, $mixed, $marked)
+    $null = $Api::RunEnforce()
+    $expected = $mixed.Replace('= 60000  ;', '= 57000  ;')
+    Yes 'Whiterun: section, comments, whitespace, mixed line ends and BOM survive' ([IO.File]::ReadAllText($prefs) -ceq $expected -and [IO.File]::ReadAllBytes($prefs)[0] -eq 239)
+    foreach ($other in '15000.0000', '35000', '60000.25', '160000', '60000oops', '57000') {
+        $custom = $terrain.Replace('60000.0000', $other)
+        [IO.File]::WriteAllText($prefs, $custom)
+        Yes "Whiterun: leave distance $other as found" ($Api::RunEnforce() -eq 0 -and [IO.File]::ReadAllText($prefs) -ceq $custom)
+    }
+    $missing = "[LOD]`nfLODFadeOutMultActors=$fade`n[TerrainManager]`nfBlockLevel1Distance=60000"
+    [IO.File]::WriteAllText($prefs, $missing)
+    Yes 'Whiterun: no setting added when the file has none' ($Api::RunEnforce() -eq 0 -and [IO.File]::ReadAllText($prefs) -ceq $missing)
+    [IO.File]::WriteAllText($prefs, $terrain)
+    $original = Join-Path $tmp 'SteamPrefs.ini'
+    New-Item -ItemType HardLink -Path $original -Target $prefs | Out-Null
+    $null = $Api::RunEnforce()
+    Yes 'Whiterun: a shared hard link is split before adjusting the Thornswood copy' ([IO.File]::ReadAllText($original) -ceq $terrain -and [IO.File]::ReadAllText($prefs) -ceq $terrain.Replace('60000.0000', '57000.0000'))
+    [IO.File]::WriteAllText($prefs, $terrain)
+    $Api::SetGame($game, $myGames, $true)
+    try {
+        Yes 'Whiterun: no distance change in the shared Steam profile' ($Api::RunEnforce() -eq 0 -and [IO.File]::ReadAllText($prefs) -ceq $terrain)
+    } finally { $Api::SetGame($game, $myGames) }
+    # As for the movie, a linked folder could lead to another profile.
+    $null = New-Item -ItemType Junction -Path $alias -Target $myGames
+    try {
+        $Api::SetGame($game, $alias)
+        Yes 'Whiterun: a redirected folder leaves the other profile distance alone' ($Api::RunEnforce() -eq 0 -and [IO.File]::ReadAllText($prefs) -ceq $terrain)
+    } finally {
+        $Api::SetGame($game, $myGames)
+        [IO.Directory]::Delete($alias)
+    }
+    # Both changes can be needed on the very first Play of an Ultra profile.
+    [IO.File]::WriteAllText($prefs, $terrain)
+    $moviePath = Join-Path $myGames 'SkyrimCustom.ini'
+    [IO.File]::WriteAllText($moviePath, "[General]`nsIntroSequence=BGS_Logo.bik")
+    Yes 'Whiterun: first Play applies the private movie and Ultra settings together' ($Api::RunEnforce() -eq 2 -and
+        [IO.File]::ReadAllText($moviePath) -ceq "[General]`nsIntroSequence=0" -and
+        [IO.File]::ReadAllText($prefs) -ceq $terrain.Replace('60000.0000', '57000.0000'))
+    $duplicate = $terrain + "[ TerrainManager ]`nfBlockLevel0Distance = 60000 # Ultra`n[Other]`nfBlockLevel0Distance=60000"
+    [IO.File]::WriteAllText($prefs, $duplicate)
+    Yes 'Whiterun: each matching terrain section changes without affecting the next section' ($Api::RunEnforce() -eq 1 -and
+        [IO.File]::ReadAllText($prefs) -ceq $duplicate.Replace('60000.0000', '57000.0000').Replace('60000 # Ultra', '57000 # Ultra'))
     # No file at all is Skyrim's to make, and SkyrimPlatform's likewise.
     Remove-Item -LiteralPath $prefs, $spIni
     $null = $Api::RunEnforce()
