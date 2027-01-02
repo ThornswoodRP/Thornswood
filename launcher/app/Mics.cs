@@ -201,6 +201,7 @@ namespace Thornswood
                 // and turned a byte that was not UTF-8 into U+FFFD at every Play.
                 IniFile file = IniFile.Read(ini);
                 List<IniLine> lines = file.Lines;
+                bool portDone = false;
                 bool vurlDone = false;
                 bool vsocketDone = false;
                 for (int i = lines.Count - 1; i >= 0; i--)
@@ -216,6 +217,7 @@ namespace Thornswood
                     else if (port.Length > 0 && key.Equals("VoicePort", StringComparison.OrdinalIgnoreCase))
                     {
                         lines[i].Text = "VoicePort = " + port;
+                        portDone = true;
                     }
                     else if (key.Equals("VoiceUrl", StringComparison.OrdinalIgnoreCase))
                     {
@@ -231,9 +233,9 @@ namespace Thornswood
                         vsocketDone = true;
                     }
                 }
-                // The shipped template has never carried VoiceUrl, so on every
-                // machine there is no line to rewrite and it has to be added or the
-                // game would never learn about Caddy at all.
+                // Write all three even in an existing file missing a key. Without
+                // a port, chat reads Main's 7778 and rejects the Dev socket (#6494).
+                if (!portDone && port.Length > 0) file.Insert(lines.Count, "VoicePort = " + port);
                 if (!vurlDone && vurl.Length > 0) file.Insert(lines.Count, "VoiceUrl = " + vurl);
                 if (!vsocketDone && vsocket.Length > 0) file.Insert(lines.Count, "VoiceSocketUrl = " + vsocket);
 

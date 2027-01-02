@@ -64,7 +64,7 @@ namespace Thornswood
         static int tokensDelay, minted;
         static string tokensPrefix = "fresh-", tokensWhy = "";
         // Every dial fails, as on a network that is down.
-        static volatile bool dialsFail;
+        static volatile string dialAnswer;
 
         public static void Emit(Action<Utf8JsonWriter> write)
         {
@@ -173,7 +173,7 @@ namespace Thornswood
                     tokensWhy = Str(c, "why");
                     if (Str(c, "prefix").Length > 0) tokensPrefix = Str(c, "prefix");
                     break;
-                case "dials": dialsFail = Str(c, "answer") == "fail"; break;
+                case "dials": dialAnswer = Str(c, "answer"); break;
                 case "admit": Sock(c).Admit(); break;
                 case "refuse": Sock(c).Refuse(); break;
                 case "say": Sock(c).Say(c.GetProperty("msg").GetRawText()); break;
@@ -283,8 +283,15 @@ namespace Thornswood
                 foreach (string p in protocols) w.WriteStringValue(p);
                 w.WriteEndArray();
             });
-            stop.Register(delegate { s.Dialling.TrySetCanceled(); });
-            if (dialsFail) s.Refuse();
+            string answer = dialAnswer;
+            stop.Register(delegate
+            {
+                if (s.Dialling.Task.IsCompleted) return;
+                Emit(w => { w.WriteString("ev", "dial-canceled"); w.WriteNumber("n", n); });
+                // A successful upgrade may already be on its way when Stop runs.
+                if (answer != "late") s.Dialling.TrySetCanceled();
+            });
+            if (answer == "fail") s.Refuse();
             return s.Dialling.Task;
         }
 

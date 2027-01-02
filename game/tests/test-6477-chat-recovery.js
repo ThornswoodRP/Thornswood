@@ -91,6 +91,37 @@ for(const jump of [60000,-60000]) {
     assert.equal(s.pongRx,1);
   });
 }
+check('a stalled chat handshake retires before a fresh attempt and cannot take it over', () => {
+  const p=page(), old=p.sockets[0];
+  const lateOpen=old.onopen, lateMessage=old.onmessage;
+  p.adjustWall(3600000);
+  p.advance(70000);
+  assert.equal(old.readyState,0);
+  assert.deepEqual(old.sent,[]);
+  assert.deepEqual(p.asks,[]);
+  p.advance(5000); // first heartbeat past the opening deadline
+  assert.equal(old.readyState,2);
+  assert.deepEqual(p.asks,[]);
+  const summary=JSON.parse(p.reports[0][1].slice(17));
+  assert.equal(summary.reason,'open_timeout');
+  assert.equal(summary.ageMs,75000);
+  assert.equal(summary.pingTx,0);
+  p.advance(1000);
+  assert.deepEqual(p.asks,['token? 7']);
+  p.window.thornswoodNet.setToken('initial');
+  assert.equal(p.sockets.length,1);
+  p.window.thornswoodNet.setToken('fresh-session');
+  const current=p.sockets[1]; current.admit();
+  lateOpen({});
+  lateMessage({data:JSON.stringify({t:'welcome',peer:99})});
+  old.finishClose();
+  p.advance(25000);
+  assert.deepEqual(old.sent,[]);
+  assert.deepEqual(current.sent.map(m=>m.t),['join','ping']);
+  assert.equal(p.window.thornswoodNet.peer(),2);
+  assert.equal(p.reports.length,1);
+  assert.equal(p.asks.length,1);
+});
 check('an open socket needs its welcome even if other messages arrive', () => {
   const p=page(), socket=p.sockets[0];
   p.advance(30000); socket.open();

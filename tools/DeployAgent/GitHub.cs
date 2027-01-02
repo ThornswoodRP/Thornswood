@@ -2,6 +2,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -132,9 +133,12 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return JsonSerializer.Deserialize<T>(text) ?? throw new InvalidDataException($"{method} {path}: the answer is empty");
     }
 
+    string DeploymentPath(string env) => $"{RepoPath}/deployments?environment={Uri.EscapeDataString(env)}";
+    string StatusPath(long id) => $"{RepoPath}/deployments/{id}/statuses";
+
     /// <summary>The newest Deployments to one environment, newest first.</summary>
     public Task<List<Deployment>> Deployments(string env, int n, CancellationToken ct) =>
-        Call<List<Deployment>>(HttpMethod.Get, $"{RepoPath}/deployments?environment={Uri.EscapeDataString(env)}&per_page={n}", null, ct);
+        Call<List<Deployment>>(HttpMethod.Get, $"{DeploymentPath(env)}&per_page={n}", null, ct);
 
     /// <summary>Makes a Deployment of a ref to one environment, shaped the
     /// way merge-release.yml makes a Release's: task deploy, nothing merged,
@@ -150,7 +154,26 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         }, ct);
 
     public Task<List<DeploymentStatus>> Statuses(long id, CancellationToken ct) =>
-        Call<List<DeploymentStatus>>(HttpMethod.Get, $"{RepoPath}/deployments/{id}/statuses?per_page=10", null, ct);
+        Call<List<DeploymentStatus>>(HttpMethod.Get, $"{StatusPath(id)}?per_page=10", null, ct);
+
+    // A rollback can name any earlier build. Only the approval check needs the
+    // history. Ordinary polling still asks for just the newest records.
+    public IAsyncEnumerable<Deployment> DeploymentHistory(string env, CancellationToken ct) =>
+        History<Deployment>($"{DeploymentPath(env)}&", ct);
+
+    public IAsyncEnumerable<DeploymentStatus> StatusHistory(long id, CancellationToken ct) =>
+        History<DeploymentStatus>($"{StatusPath(id)}?", ct);
+
+    async IAsyncEnumerable<T> History<T>(string path, [EnumeratorCancellation] CancellationToken ct)
+    {
+        const int size = 100;
+        for (var page = 1; ; page++)
+        {
+            var rows = await Call<List<T>>(HttpMethod.Get, $"{path}per_page={size}&page={page}", null, ct);
+            foreach (var row in rows) yield return row;
+            if (rows.Count < size) yield break;
+        }
+    }
 
     /// <summary>Puts a status on a Deployment. GitHub keeps 140 characters of
     /// the description, so the line is cut there and the whole story is in the

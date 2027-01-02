@@ -712,7 +712,23 @@ last answer to `Profile\door.txt`; when the site cannot be reached, or
 answers that it could not ask Discord, a yes in that file less than 72 hours
 old still lets the person in. Discord.cs also
 sends both ends of every session and its logs (`/api/play/start`, `/end`,
-`/logs`), remembering an unsent set in `Profile\logs-pending.txt`.
+`/logs`). `Profile\logs-pending.txt` identifies the running session, its
+account by a per-session hash, and its start time by the file's time.
+The launcher also keeps these in memory so the same account can still
+send its report if the marker write fails. An adopted game with no
+known owner cannot create a session row. For older markers with just
+the session id, only the site's account check on the logs can establish
+ownership. A missing row for today's account leaves those copies pending.
+Before another Play can replace the logs, the launcher saves the scrubbed files and
+local checks together in `Profile\logs-retry-<session>.dat`. Windows
+protects each copy for the current user. It holds no ticket. At the next
+start with no game running, the launcher retries with a current ticket
+for the same Discord account. Play waits only for local capture. A
+storage receipt, a set already kept, or a known owner's missing session
+retires that copy. On capture and recovery the launcher limits retries
+to eight slots for seven days, each at most 1 MiB before encryption.
+A locked file counts against that limit. If the marker cannot be removed,
+an empty slot prevents capturing new logs under the retired id.
 
 **Chars, AutoJoin and Roster** (Chars.cs, AutoJoin.cs, Roster.cs). Characters.
 There is no class called Creation: the person picks or makes a character at
@@ -1173,7 +1189,8 @@ Written or rewritten, when anything needed changing:
 
 - `Profile`: `door.txt`, `Characters\saves`,
   `MyGames\Saves` (a junction), `MyGames\SkyrimPrefs.ini`, `Parked\` and
-  `parked.txt`, `swap.json`, `logs-pending.txt`, `played.flag`, `stats.txt`,
+  `parked.txt`, `swap.json`, `logs-pending.txt`, `logs-retry-<session>.dat`,
+  `played.flag`, `stats.txt`,
   `launcher.log`, and with a local server `server.pid` and
   `server.log`.
 - `Game\Data\Platform`: `Plugins\skymp5-client-settings.txt`, any kept file
@@ -1221,8 +1238,10 @@ The first tick that finds no game runs, in order:
 `Shell.cs:2565 Swap.Restore` (Windows' folders back, `swap.json` gone),
 `Shell.cs:2567 Keep.Unpark` (parked plugins home, or into `Profile\Isolated`
 when their launcher has already written a new copy),
-`Stats.StoppedPlaying`, `Discord.SessionEndBody` and a background capture
-of that session's log files. Play waits for the capture. On a pool thread,
+`Stats.StoppedPlaying`, then `Discord.CaptureSessionEnd` on a pool thread.
+The same capture that selects this game's crash file also sets its end
+reason. Either that file, even if empty, or a Windows exception marks a
+crash. Play waits for this local capture. On a pool thread,
 `Chars.AddPlaytime` records the character's time, `Discord.SessionEnd`
 records the captured end, and the log upload sends its captured payload,
 `Shell.cs:2618 CrashDump.AfterSession`

@@ -51,10 +51,12 @@ try {
  $pt.GetField('Game').SetValue($null,$work)
  $ini=[IO.Path]::Combine($work,'Data\SKSE\Plugins\Thornswood.ini')
  [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($ini))
- [IO.File]::WriteAllText($ini,"[Voice]`nMicrophoneName = old`nVoicePort = 7789`nVoiceUrl = https://thornswood.net/voice-dev`n")
+ # Without an active port the chat overlay reads 7778 and rejects the Dev socket (#6494).
+ [IO.File]::WriteAllText($ini,"[Voice]`nMicrophoneName = old`n; VoicePort = 7778`nVoiceUrl = https://thornswood.net/voice-dev`n")
  $null=$mt.GetMethod('Apply').Invoke($null,@($cfg))
  $text=[IO.File]::ReadAllText($ini)
  Yes 'Play adds the direct socket to an older INI' ($text -match ('(?m)^VoiceSocketUrl = '+[regex]::Escape($direct)+'\r?$'))
+ Yes 'Play adds the missing Dev port without changing the comment' ($text -match '(?m)^VoicePort = 7789\r?$' -and $text -match '(?m)^; VoicePort = 7778\r?$')
  Yes 'the INI HTTPS base remains the original auth route' ($text -match '(?m)^VoiceUrl = https://thornswood.net/voice-dev\r?$')
  $null=$mt.GetMethod('Apply').Invoke($null,@($cfg))
  Yes 'repeated Play rewrites one socket key without duplicating it' (([regex]::Matches([IO.File]::ReadAllText($ini),'(?m)^VoiceSocketUrl\s*=')).Count -eq 1)
@@ -62,11 +64,13 @@ try {
  $null=$mt.GetMethod('Apply').Invoke($null,@($cfg))
  $text=[IO.File]::ReadAllText($ini)
  Yes 'switching Main rewrites the stale Dev socket' ($text -match ('(?m)^VoiceSocketUrl = '+[regex]::Escape($mainDirect)+'\r?$') -and -not $text.Contains('dev-signal.thornswood.net'))
+ Yes 'Main replaces the added port' ($text -match '(?m)^VoicePort = 7778\r?$' -and $text -notmatch '(?m)^VoicePort = 7789\r?$')
  Yes 'Main socket and token base remain canonical' ($cfg.VoiceSocket() -eq $mainDirect -and $cfg.VoiceBase() -eq 'https://thornswood.net/voice')
  $null=$dt.GetMethod('Set').Invoke($null,@($cfg,'dev'))
  $null=$mt.GetMethod('Apply').Invoke($null,@($cfg));$text=[IO.File]::ReadAllText($ini)
  Yes 'switching back to Dev rewrites the stale Main socket' ($text -match ('(?m)^VoiceSocketUrl = '+[regex]::Escape($direct)+'\r?$') -and -not $text.Contains('main-signal.thornswood.net'))
  Yes 'both channel switches keep exactly one socket key' (([regex]::Matches($text,'(?m)^VoiceSocketUrl\s*=')).Count -eq 1)
+ Yes 'both switches leave one Dev port' ($text -match '(?m)^VoicePort = 7789\r?$' -and ([regex]::Matches($text,'(?m)^VoicePort\s*=')).Count -eq 1)
 } finally {
  if(Test-Path -LiteralPath $work){Remove-Item -LiteralPath $work -Recurse -Force}
 }

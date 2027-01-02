@@ -5267,7 +5267,7 @@
     d.items.push(item);
     if (row.data.fee) funds[hold] = (Number(funds[hold]) || 0) + row.data.fee;
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
-                   what: what, count: n, forName: to });
+                   what: what, count: n, forName: to, forPid: item.forPid });
     plog(who, '(profile ' + profileId + ') left', n, what, 'for', to, 'in', hold + '\'s drop box');
     return 'You left ' + (n > 1 ? n + ' ' : '') + what + ' in the box for ' + to + '.';
   }
@@ -5397,7 +5397,7 @@
     if (it.count <= 0) { d.items.splice(at, 1); }
     var who = characterName(actorId);
     boxLog(hold, { act: 'out', n: it.n, who: profileId, whoName: who, by: it.by, byName: it.name || '',
-                   what: it.what || '', count: n, forName: it.forName || '',
+                   what: it.what || '', count: n, forName: it.forName || '', forPid: Number(it.forPid) || 0,
                    note: back ? back + ' of it rent, owed again' : '' });
     if(!save(true)){
       dropbox[hold]=beforeBox;owing=beforeOwing;
@@ -5787,7 +5787,7 @@
     var logWas = d.log.slice();
     d.items.push(item);
     boxLog(key, { act: 'in', n: item.n, who: 0, whoName: name, by: 0, byName: name,
-                  what: what, count: n, forName: to, note: 'Not collected from the ship' });
+                  what: what, count: n, forName: to, forPid: item.forPid, note: 'Not collected from the ship' });
     if (!save()) {
       d.items.splice(d.items.indexOf(item), 1);
       d.log = logWas;
@@ -7829,8 +7829,10 @@
       Object.keys(notices).forEach(function (hold) {
         (notices[hold] || []).forEach(function (n, i) {
           if (!n || !n.letter || !n.delivered || !n.deliveredTo || !n.text) { return; }
+          // A deleted courier leaves "somebody". A letter collected in person has no courier (#11027).
+          var carried = n.taken || n.takenName === 'somebody';
           (keptLetters[n.deliveredTo] || (keptLetters[n.deliveredTo] = [])).push({
-            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: n.taken ? n.takenName || 'somebody' : '',
+            id: hold + ':' + (i + 1) + ':' + n.at, from: n.name || 'somebody', by: carried ? n.takenName || 'somebody' : '',
             byPid: Number(n.taken) || 0, at: n.delivered,
             parcel: n.parcel ? (Number(n.parcel.count) > 1 ? n.parcel.count + ' ' : '') + (n.parcel.what || 'a parcel') : '' });
         });
@@ -10057,7 +10059,7 @@
                  entry: JSON.parse(JSON.stringify(p.entry)), forName: name, forPid: by, at: Date.now() };
     d.items.push(item);
     boxLog(hold, { act: 'in', n: item.n, who: by, whoName: name, by: by, byName: name,
-                   what: item.what, count: item.count, forName: name, note: 'a parcel taken down off the board' });
+                   what: item.what, count: item.count, forName: name, forPid: item.forPid, note: 'a parcel taken down off the board' });
     p.boxed = item.n;
     return item.n;
   }
@@ -13735,6 +13737,13 @@
       var kept = law.cellIn[d].people.filter(function (p) { return !mine(p.pid); });
       if (kept.length !== law.cellIn[d].people.length) { law.cellIn[d].people = kept; c.cells++; lawChanged = true; }
     });
+    // Older box records only have the recipient's name. Link them by hold
+    // and item number to a return, a waiting item or a newer record. Two
+    // characters can have the same name (#11026).
+    var forDeleted = Object.create(null);
+    function addressedToDeleted(hold, row) {
+      return row.forPid ? mine(row.forPid) : row.forName && forDeleted[hold + ':' + row.n];
+    }
     var at = Date.now();
     for (var h in notices) {
       if (!has(notices, h) || !Array.isArray(notices[h])) { continue; }
@@ -13744,6 +13753,7 @@
         if (!n || typeof n !== 'object') { continue; }
         var touched = false;
         if (mine(n.by)) {
+          if (n.parcel && n.parcel.boxed) { forDeleted[h + ':' + n.parcel.boxed] = true; }
           // A parcel of theirs still going into somebody's pack stays up until that lands (#4560).
           var going = !!n.parcel && !n.down && parcelBusy(h, i, n);
           if (!n.down && !going) { n.down = at; n.downBy = 0; c.posts++; }
@@ -13778,22 +13788,37 @@
         if (touched) { c.lines++; reg = true; }
       }
     }
+    // A pending deposit can land after this save. Keep the pack receipt
+    // and the goods, but do not put the deleted recipient back.
+    debits.forEach(function (debit) {
+      if (!debit || debit.kind !== 'box-left' || !debit.data || !mine(debit.data.toPid)) { return; }
+      debit.data.toPid = 0; debit.data.to = 'somebody'; c.box++; reg = true;
+    });
     for (var bh in dropbox) {
       if (!has(dropbox, bh) || !dropbox[bh] || typeof dropbox[bh] !== 'object') { continue; }
       var d = dropbox[bh];
+      var record = Array.isArray(d.log) ? d.log : [];
+      record.forEach(function (row) {
+        if (row && row.n && mine(row.forPid)) { forDeleted[bh + ':' + row.n] = true; }
+      });
       var items = Array.isArray(d.items) ? d.items : [];
       for (var j = 0; j < items.length; j++) {
         var it = items[j];
         if (it && mine(it.by)) { it.by = 0; it.name = 'somebody'; delete it.rent; c.box++; reg = true; }
-        if (it && mine(it.forPid)) { it.forPid = 0; c.box++; reg = true; }
+        if (it && addressedToDeleted(bh, it)) {
+          if (it.n) { forDeleted[bh + ':' + it.n] = true; }
+          it.forPid = 0; it.forName = 'somebody'; c.box++; reg = true;
+        }
       }
-      var record = Array.isArray(d.log) ? d.log : [];
       for (var k = 0; k < record.length; k++) {
         var l = record[k];
         if (!l) { continue; }
         var named = false;
         if (mine(l.who)) { l.who = 0; l.whoName = 'somebody'; named = true; }
         if (mine(l.by)) { l.by = 0; l.byName = 'somebody'; named = true; }
+        if (addressedToDeleted(bh, l)) {
+          l.forPid = 0; l.forName = 'somebody'; named = true;
+        }
         if (named) { c.boxRecord++; reg = true; }
       }
     }
