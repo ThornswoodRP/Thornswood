@@ -374,7 +374,8 @@ exit 0
     $ownCases = Join-Path $scratch 'case-map'
     $null = New-Item -ItemType Directory -Path $ownCases
     $caseTraces = Join-Path $scratch 'case.traces.jsonl.gz'
-    [IO.File]::WriteAllBytes($caseTraces, (Gzip ($traces.Replace('"a.txt":"read"', '"a.txt":"read","tests/a-cases/Cases.cs":"read"'))))
+    # A stale trace never saw the case. Selection still has to include it.
+    [IO.File]::WriteAllBytes($caseTraces, (Gzip $traces))
     $null = & node (Join-Path $dev 'Affected-Harnesses.js') build $caseTraces (Join-Path $ownCases ($key + '.map.json')) $cbase
     $null = & node (Join-Path $dev 'Affected-Harnesses.js') tree HEAD (Join-Path $ownCases ($key + '.tree.gz'))
     Set-Content -LiteralPath (Join-Path $ownCases 'latest.json') -Value ('{"key":"' + $key + '","commit":"' + $cbase + '","read":"2026-10-22T14:00:00Z","harnesses":3}')
