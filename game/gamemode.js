@@ -58246,7 +58246,7 @@ module.exports = {
       var plain = !n.letter && !n.haul;
       rows.push({
         n: i + 1,
-        job: !!n.job,
+        job: !!n.job && !(n.letter && n.toPid === 0),
         letter: !!n.letter,
         name: n.name || 'somebody',
         title: plain ? String(n.title || '') : '',
@@ -59882,6 +59882,10 @@ module.exports = {
     var n = list[at];
     if (n.down) {
       toProfile(profileId, 'That one has been taken down.');
+      return true;
+    }
+    if (n.letter && n.toPid === 0) {
+      toProfile(profileId, 'There is nobody to deliver that to.');
       return true;
     }
     if (!n.job) {
@@ -64323,6 +64327,12 @@ module.exports = {
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
               box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0, cells: 0, taxes: 0, lost: 0 };
     var reg = false, lawChanged = false, beds = false;
+    function releaseAddressee(n) {
+      if (!mine(n.toPid)) { return false; }
+      n.toPid = 0;
+      delete n.to;
+      return true;
+    }
     Object.keys(rideJourneys).forEach(function(pid) {
       if (mine(pid)) { delete rideJourneys[pid]; c.journeys=(c.journeys || 0)+1; reg=true; }
     });
@@ -64398,13 +64408,25 @@ module.exports = {
         }
         if (mine(n.deliveredTo)) { n.deliveredTo = 0; if (n.letter) { delete n.text; } touched = true; }
         if (n.signed && mine(n.signed.pid)) { delete n.signed; touched = true; }
-        // A letter for this character is for nobody now: the profile comes back as a new character (#4834).
-        if (mine(n.toPid)) { n.toPid = 0; touched = true; }
+        if (releaseAddressee(n)) {
+          // Leave the pay and goods for the sender's usual take-down. A
+          // parcel already entering a pack still uses its pending receipt.
+          if (!n.down && n.taken) {
+            n.taken = 0; delete n.takenName; delete n.takenAt;
+            c.handedBack++;
+          }
+          touched = true;
+        }
         if (mine(n.downBy)) { n.downBy = 0; touched = true; }
         if (mine(n.doneBy)) { n.doneBy = 0; touched = true; }
         if (touched) { c.lines++; reg = true; }
       }
     }
+    // A pending post must not restore the name once its pack save lands.
+    debits.forEach(function (debit) {
+      if (debit && (debit.kind === 'letter' || debit.kind === 'parcel') && debit.data &&
+          debit.data.made && releaseAddressee(debit.data.made)) { c.lines++; reg = true; }
+    });
     // A pending deposit can land after this save. Keep the pack receipt
     // and the goods, but do not put the deleted recipient back.
     debits.forEach(function (debit) {

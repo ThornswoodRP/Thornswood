@@ -59,7 +59,7 @@ function fn(name) {
 
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
-               'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
+               'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach', 'release', 'parcelToBox', 'parcelBusy',
                'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'moveBoard', 'command',
                // The panel also lists the towns a haul can go to and the hauls that came here (#1393).
                'haulTenth',
@@ -184,6 +184,8 @@ function boot(reg, w, opts) {
     'var boxes = {}, dropbox = loadPart("dropbox", {});',
     'function dropboxOf(h){return dropbox[h]||(dropbox[h]={items:[],next:1});} function boxLog(){}',
     'var funds = loadPart("funds", {});',
+    // The release hook visits other registers too; this fixture has no rows in them.
+    'var rideJourneys={}, claims={}, arrears={}, law={held:{},cellBy:{},cellIn:{}}, bedBook={guests:{}}, lostBook={rows:[],dead:{}}, storage={}, wordBook={list:[]};',
     'var notices = loadPart("notices", {});',
     'var GOLD_ID = ' + GOLD + ';',
     holds,
@@ -214,7 +216,7 @@ function boot(reg, w, opts) {
   body.push(PACK_FIRST.pieces(prop));
   body.push('return { packTick: packTick, courts: function () { return courtBook; }, boards: boards, funds: function () { return funds; }, dropbox: function () { return dropbox; }, ' +
             'notices: function () { return notices; }, command: command, boardPanel: boardPanel, ' +
-            'jobsOf: jobsOf, ' +
+            'jobsOf: jobsOf, release: release, debits: debits, ' +
             'submitBoard: submitBoard, letterAddressees: letterAddressees, seed: BOARD_SEED };');
   const g = { __thornswoodSocial: social(w), __thornswoodTrade: { TRADE: { reach: 700 } }, __thornswoodCompany: COMPANY };
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', body.join('\n'));
@@ -539,6 +541,49 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
           s.say(ALICE, '/unpin 4');
           return w.gold(ALICE) === before && !!s.notices().whiterun[3].down;
         })());
+  });
+
+  attempt('deleting the addressee of open and carried post', function () {
+    const w = world();
+    [ALICE, BOB, LYDIA, TWIN].forEach(w.add);
+    w.befriend(ALICE, LYDIA);
+    w.befriend(ALICE, TWIN);
+    const reg = {};
+    let s = boot(reg, w);
+    s.letter(ALICE, LYDIA, WORDS);
+    s.letter(ALICE, TWIN, 'For the other Lydia.');
+    // A settled parcel has already had its goods and pay taken from the pack.
+    s.notices().whiterun.push({ by: ALICE.pid, name: ALICE.name, job: true, letter: true,
+      to: LYDIA.name, toPid: LYDIA.pid, at: Date.now(), pay: 19,
+      parcel: { what: 'Bread', entry: { baseId: 11 }, count: 2 } });
+    s.funds().whiterun += 19;
+    s.say(BOB, '/take 3');
+    yes('the parcel is carried and cannot yet be taken down by its sender',
+      s.notices().whiterun[2].taken === BOB.pid && /already|job is taken/.test(s.say(ALICE, '/unpin 3')));
+    const pending = { kind: 'letter', data: { made: { letter: true, to: LYDIA.name, toPid: LYDIA.pid } } };
+    s.debits.push(pending);
+    yes('release saves the register', s.release({ profile: pid => pid === LYDIA.pid }).saved);
+    yes('release clears the recipient on a post whose pack save is still pending', !pending.data.made.to && pending.data.made.toPid === 0);
+    s = boot(reg, w);
+    const [letter, twin, parcel] = s.notices().whiterun;
+    yes('the deleted name is gone on reload, not the namesake’s',
+      !letter.to && letter.toPid === 0 && !parcel.to && parcel.toPid === 0 && twin.to === TWIN.name && twin.toPid === TWIN.pid);
+    yes('the open letter and returned parcel are not offered as jobs',
+      [1, 3].every(n => s.boardPanel(BOB.actor, BOB.pid).wall.some(p =>
+        p.n === n && !p.job && !p.taken && !p.text.includes(LYDIA.name))));
+    yes('the courier no longer holds the parcel', !parcel.taken && !parcel.takenName && !parcel.takenAt && !parcel.down);
+    s.say(BOB, '/take 1');
+    s.say(BOB, '/take 3');
+    yes('the take command cannot claim either paper', !letter.taken && !parcel.taken);
+    const before = w.gold(ALICE), courierBefore = w.gold(BOB);
+    s.say(ALICE, '/unpin 3');
+    yes('the sender gets only the nineteen courier gold and the parcel contents back in their box',
+      parcel.down && w.gold(ALICE) === before + 19 && w.gold(BOB) === courierBefore &&
+      (s.dropbox().whiterun?.items || []).some(it => it.forPid === ALICE.pid && it.count === 2 && it.entry.baseId === 11));
+    s.say(ALICE, '/unpin 1');
+    s.say(ALICE, '/unpin 3');
+    yes('the open letter returns its fifteen and the parcel does not pay twice',
+      letter.down && w.gold(ALICE) === before + 19 + 15);
   });
 
   attempt('the fee is the same for everybody', function () {
