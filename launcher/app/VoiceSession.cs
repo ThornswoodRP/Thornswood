@@ -458,14 +458,15 @@ namespace Thornswood
             public readonly VoiceOutbox Out = new VoiceOutbox();
             public bool Open;
             public long StartedAt, OpenedAt, ReceivedAt, WrittenAt;
-            public int Peer, PingQueued, PongRx, RxMessages, RxReceives, Queued, Written;
+            public long? PingQueuedAt, PingWrittenAt, PongReadAt;
+            public int Peer, PingQueued, PingWritten, PongRx, RxMessages, RxReceives, Queued, Written;
             public int AudioQueued, AudioWritten, AudioIn;
             public Task Sending;
             public string WriteError = "";
             public bool Reported;
         }
 
-        bool Send(Action<Utf8JsonWriter> write, bool ping = false)
+        bool Send(Action<Utf8JsonWriter> write)
         {
             if (ws == null || !ws.Open) return false;
             var ms = new MemoryStream();
@@ -475,9 +476,17 @@ namespace Thornswood
                 write(w);
                 w.WriteEndObject();
             }
-            if (!ws.Out.Text(Encoding.UTF8.GetString(ms.ToArray()))) return false;
+            return QueueText(Encoding.UTF8.GetString(ms.ToArray()));
+        }
+
+        // The writer recognises the same frame after SendAsync completes.
+        // Queuing a ping and writing it are separate events (#6494).
+        const string PingFrame = "{\"t\":\"ping\"}";
+
+        bool QueueText(string message)
+        {
+            if (!ws.Out.Text(message)) return false;
             ws.Queued++;
-            if (ping) ws.PingQueued++;
             return true;
         }
 
@@ -586,8 +595,11 @@ namespace Thornswood
                 Lost();
                 return;
             }
-            if (!opening && myPeer != 0)
-                Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "ping"); }, true);
+            if (!opening && myPeer != 0 && QueueText(PingFrame))
+            {
+                ws.PingQueued++;
+                ws.PingQueuedAt = Now();
+            }
         }
 
         /* The socket is gone, however it went. */
@@ -627,7 +639,16 @@ namespace Thornswood
                     w.WriteString("event", "voice_socket_closed"); w.WriteString("reason", reason);
                     w.WriteNumber("peer", s.Peer); w.WriteNumber("ageMs", now - s.StartedAt);
                     w.WriteNumber("rxAgeMs", now - s.ReceivedAt); w.WriteNumber("txAgeMs", now - s.WrittenAt);
-                    w.WriteNumber("pingQueued", s.PingQueued); w.WriteNumber("pongRx", s.PongRx);
+                    void Age(string field, long? when)
+                    {
+                        if (when.HasValue) w.WriteNumber(field, now - when.Value);
+                        else w.WriteNull(field);
+                    }
+                    w.WriteNumber("pingQueued", s.PingQueued); w.WriteNumber("pingWritten", s.PingWritten);
+                    w.WriteNumber("pongRx", s.PongRx);
+                    Age("pingQueuedAgeMs", s.PingQueuedAt);
+                    Age("pingWriteAgeMs", s.PingWrittenAt);
+                    Age("pongReadAgeMs", s.PongReadAt);
                     w.WriteNumber("rxMessages", s.RxMessages); w.WriteNumber("queued", s.Queued);
                     w.WriteNumber("rxReceives", s.RxReceives); w.WriteString("sendState", sendState);
                     w.WriteNumber("written", s.Written); w.WriteNumber("unwritten", s.Queued - s.Written);
@@ -842,6 +863,11 @@ namespace Thornswood
                         await s.Sending;
                         if (audio != null) s.AudioWritten++; else s.Written++;
                         s.WrittenAt = Now();
+                        if (m is string text && text == PingFrame)
+                        {
+                            s.PingWritten++;
+                            s.PingWrittenAt = s.WrittenAt;
+                        }
                     }
                 }
             }
@@ -916,7 +942,11 @@ namespace Thornswood
             {
                 JsonElement m = doc.RootElement;
                 string t = Str(m, "t");
-                if (t == "pong") { if (ws != null) ws.PongRx++; return; }
+                if (t == "pong")
+                {
+                    if (ws != null) { ws.PongRx++; ws.PongReadAt = heard; }
+                    return;
+                }
                 // In, so the next loss starts again from two seconds.
                 if (t == "welcome")
                 {

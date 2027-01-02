@@ -71,6 +71,8 @@
       line = '[chat] heartbeat ' + JSON.stringify({ event:'voice_socket_closed', reason:reason,
         peer:s.peer, ageMs:Math.round(now-s.started), rxAgeMs:Math.round(now-s.heard),
         pingTx:s.pingTx, pongRx:s.pongRx, rxMessages:s.rxMessages,
+        pingQueuedAgeMs:s.pingQueuedAt===null ? null : Math.round(now-s.pingQueuedAt),
+        pongReadAgeMs:s.pongReadAt===null ? null : Math.round(now-s.pongReadAt),
         txMessages:s.txMessages, txAgeMs:Math.round(now-s.written),
         bufferedBytes:Number(socket.bufferedAmount)||0, closeCode:Number(ev && ev.code)||0,
         clean:!!(ev && ev.wasClean) });
@@ -481,7 +483,7 @@
       socket = new WebSocket(url(), ['thornswood', token]);
       var started = heartbeatNow();
       socket.heartbeat = { started:started, opened:started, heard:started, written:started, peer:0,
-        pingTx:0, pongRx:0, rxMessages:0, txMessages:0, reported:false };
+        pingTx:0, pongRx:0, pingQueuedAt:null, pongReadAt:null, rxMessages:0, txMessages:0, reported:false };
       ws = socket;
     } catch (e) {
       retry();
@@ -512,7 +514,11 @@
       var msg;
       try { msg = JSON.parse(ev.data); } catch (e) { return; }
       if (!msg || !msg.t) return;
-      if (msg.t === 'pong') { socket.heartbeat.pongRx++; return; }
+      if (msg.t === 'pong') {
+        socket.heartbeat.pongRx++;
+        socket.heartbeat.pongReadAt = socket.heartbeat.heard;
+        return;
+      }
 
       if (msg.t === 'welcome') {
         // A connection joins once. Both clients use a positive Int32 peer.
@@ -709,7 +715,12 @@
       return;
     }
     if (opening || !joined) return;
-    try { sendFrame(ws, { t: 'ping' }); ws.heartbeat.pingTx++; } catch (e) { }
+    try {
+      sendFrame(ws, { t: 'ping' });
+      // Browsers tell us when the queue accepts a ping, never when it leaves.
+      ws.heartbeat.pingTx++;
+      ws.heartbeat.pingQueuedAt = ws.heartbeat.written;
+    } catch (e) { }
   }, PING_EVERY);
 
   // --------------------------------------------------------------- dice ---

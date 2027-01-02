@@ -106,6 +106,8 @@ check('a stalled chat handshake retires before a fresh attempt and cannot take i
   assert.equal(summary.reason,'open_timeout');
   assert.equal(summary.ageMs,75000);
   assert.equal(summary.pingTx,0);
+  assert.strictEqual(summary.pingQueuedAgeMs,null);
+  assert.strictEqual(summary.pongReadAgeMs,null);
   p.advance(1000);
   assert.deepEqual(p.asks,['token? 7']);
   p.window.thornswoodNet.setToken('initial');
@@ -171,8 +173,41 @@ check('a silent chat reports its peer and heartbeat counters once without payloa
   assert.equal(reports[0].pongRx,1);
   assert(reports[0].pingTx>0 && reports[0].rxAgeMs>=70000);
   assert.deepEqual(Object.keys(reports[0]).sort(),
-    ['event','reason','peer','ageMs','rxAgeMs','pingTx','pongRx','rxMessages','txMessages','txAgeMs','bufferedBytes','closeCode','clean'].sort());
+    ['event','reason','peer','ageMs','rxAgeMs','pingTx','pongRx','pingQueuedAgeMs','pongReadAgeMs',
+     'rxMessages','txMessages','txAgeMs','bufferedBytes','closeCode','clean'].sort());
   assert.deepEqual(p.reports,[['thornswood-front',p.logs.find(l=>l.startsWith('[chat] heartbeat '))]]);
+});
+check('ordinary traffic cannot hide when chat last queued a ping or heard its answer', () => {
+  const p=page(), socket=p.sockets[0]; socket.admit();
+  p.advance(25000); p.advance(500); socket.say({t:'pong'});
+  p.advance(24500); // second ping, no reply
+  p.adjustWall(-3600000);
+  p.advance(12000); socket.say({t:'pos',who:[]});
+  p.advance(1000); p.window.thornswoodNet.typed('private message');
+  p.advance(2000); socket.finishClose();
+  const report=JSON.parse(p.reports[0][1].slice(17));
+  assert.equal(report.pingTx,2);
+  assert.equal(report.pongRx,1);
+  assert.equal(report.pingQueuedAgeMs,15000);
+  assert.equal(report.pongReadAgeMs,39500);
+  assert.equal(report.txAgeMs,2000);
+  assert.equal(report.rxAgeMs,3000);
+  assert(!p.reports[0][1].includes('private message'));
+  p.window.thornswoodNet.setToken('next');
+  const other=p.sockets[1]; other.admit(); other.finishClose();
+  const next=JSON.parse(p.reports[1][1].slice(17));
+  assert.strictEqual(next.pingQueuedAgeMs,null);
+  assert.strictEqual(next.pongReadAgeMs,null);
+});
+check('a failed browser send leaves the last queued ping alone', () => {
+  const p=page(), socket=p.sockets[0]; socket.admit();
+  p.advance(25000);
+  socket.send=()=>{throw Error('closed');};
+  p.advance(32500); socket.finishClose();
+  const report=JSON.parse(p.reports[0][1].slice(17));
+  assert.equal(report.pingTx,1);
+  assert.equal(report.pingQueuedAgeMs,32500);
+  assert.strictEqual(report.pongReadAgeMs,null);
 });
 check('only the bounded counters and local reason reach either log', () => {
   const p=page(), socket=p.sockets[0]; socket.admit();

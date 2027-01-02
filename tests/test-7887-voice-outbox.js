@@ -55,7 +55,9 @@ function yes(what, cond) {
 const session = fs.readFileSync(path.join(APP, 'VoiceSession.cs'), 'utf8');
 yes('the socket\'s outbox is a VoiceOutbox, not one unbounded queue', /public readonly VoiceOutbox Out = new VoiceOutbox\(\);/.test(session) && !/Channel\.CreateUnbounded<object>/.test(session));
 yes('the microphone\'s packets go in through Audio', /up\.Out\.Audio\(VoiceForward\.Up\(/.test(session));
-yes('the service\'s messages go in through Text', /ws\.Out\.Text\(Encoding\.UTF8\.GetString\(/.test(session));
+yes('messages and pings go through the same text queue',
+    /QueueText\(Encoding\.UTF8\.GetString\(/.test(session) && /QueueText\(PingFrame\)/.test(session) &&
+    /ws\.Out\.Text\(message\)/.test(session));
 yes('Write reads it through WaitToReadAsync and TryRead', /while \(await s\.Out\.WaitToReadAsync\(\)\)/.test(session) && /while \(s\.Out\.TryRead\(out m\)\)/.test(session));
 yes('the socket\'s summary counts the packets let go', /"audioDropped", s\.Out\.AudioDropped/.test(session));
 

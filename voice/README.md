@@ -229,6 +229,29 @@ hourly sweep. The service's local `/health` gives the days in use in
 `chatRetention.days`. The folder and keeping time apply to chat logs, not
 audio: audio is never recorded here.
 
+### Reading a quiet connection (#6494)
+
+Match the client's `voice_socket_closed` line to the service's line by
+channel, peer, time and connection lifetime. Chat and native voice each have
+their own connection. Keep those identifiers out of public reports.
+
+Each age counts milliseconds back from that end's report on its own clock.
+Zero means it just happened. A `null` age means it never happened on this
+connection. An absent field means the log did not measure it. Other messages
+can refresh `rxAgeMs` and `txAgeMs` even when the heartbeat has stalled.
+
+1. Check `pingQueuedAgeMs` on the client. Chat can only see when the browser
+   accepted a ping. Check `bufferedBytes` for messages still waiting.
+   In the launcher, compare `pingQueued` to `pingWritten`, then check
+   `pingWriteAgeMs` and `sendState` for a write still waiting to finish.
+2. On the service, look at `heartbeat.appPingReadAgeMs` for the last ping
+   it received and `heartbeat.appPong.writeAgeMs` for the last answer it
+   wrote. A completed local write alone cannot show the other end got it.
+3. Check `pongReadAgeMs` on the client for the last answer it received.
+   The service also has a separate WebSocket check in the other direction.
+   Compare `heartbeat.controlPing.writeAgeMs` and
+   `heartbeat.controlPongReadAgeMs` for that exchange.
+
 ### Relay settings
 
 A TURN relay, for the pairs of people who cannot reach each other directly,
