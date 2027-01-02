@@ -13712,8 +13712,7 @@
     var reg = false, lawChanged = false, beds = false;
     function releaseAddressee(n) {
       if (!mine(n.toPid)) { return false; }
-      n.toPid = 0;
-      delete n.to;
+      if (clearPostAddressee(n)) { c.handedBack++; }
       return true;
     }
     Object.keys(rideJourneys).forEach(function(pid) {
@@ -13791,15 +13790,7 @@
         }
         if (mine(n.deliveredTo)) { n.deliveredTo = 0; if (n.letter) { delete n.text; } touched = true; }
         if (n.signed && mine(n.signed.pid)) { delete n.signed; touched = true; }
-        if (releaseAddressee(n)) {
-          // Leave the pay and goods for the sender's usual take-down. A
-          // parcel already entering a pack still uses its pending receipt.
-          if (!n.down && n.taken) {
-            n.taken = 0; delete n.takenName; delete n.takenAt;
-            c.handedBack++;
-          }
-          touched = true;
-        }
+        if (releaseAddressee(n)) { touched = true; }
         if (mine(n.downBy)) { n.downBy = 0; touched = true; }
         if (mine(n.doneBy)) { n.doneBy = 0; touched = true; }
         if (touched) { c.lines++; reg = true; }
@@ -13941,6 +13932,36 @@
     return { counts: c, saved: saved };
   }
 
+  function clearPostAddressee(n) {
+    n.toPid = 0;
+    delete n.to;
+    if (n.down || n.delivered) { return false; }
+    // Keep the goods, pay and any pending parcel receipt as they were.
+    var carried = !!n.taken;
+    n.taken = 0;
+    delete n.takenName;
+    delete n.takenAt;
+    return carried;
+  }
+
+  // #11025: the old deletion hook wrote zero, but left the name and claim.
+  // Repair those saved notices once on load, before anyone can use the board.
+  function restoreOrphanedPost() {
+    var changed = false;
+    Object.keys(notices).forEach(function (hold) {
+      var list = notices[hold];
+      if (!Array.isArray(list)) { return; }
+      list.forEach(function (n) {
+        if (!n || !n.letter || n.toPid !== 0 || n.down || n.delivered ||
+            !(n.to || n.taken || n.takenName || n.takenAt)) { return; }
+        clearPostAddressee(n);
+        changed = true;
+      });
+    });
+    if (changed) { save(); }
+  }
+
+  restoreOrphanedPost();
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
   (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).property = renamed;
   rolesRead();
