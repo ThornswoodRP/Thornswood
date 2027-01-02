@@ -2204,11 +2204,12 @@
     } catch (e) { return null; }
   }
   deniedSeenAt = Number((deniedInStorage() || {}).at) || 0;
-  function connectionDenied(reason) {
+  // A failed arrival may still have the previous face on screen. Clear
+  // its used pass as for a refusal, but do not show that face's name.
+  function leaveFailedJoin(sentence, showName) {
     const me = PROFILE;
     const inWorld = !!globalThis.__thornswoodInWorld;
     forgetRefusedJoinPass();
-    const sentence = 'The server turned the connection away' + (reason ? ': ' + reason : '.');
     log('session: ' + sentence + ' The game goes to the character choice as profile', me + '; nothing connects again until a character is picked');
     afkGone = true;
     afkBadge(0);
@@ -2222,14 +2223,15 @@
       log('session: this game does not choose its character at the menu, so it stays at the main menu');
       return;
     }
-    backToChoice({ id: me, name: inWorld ? myName() : '', ended: sentence });
+    backToChoice({ id: me, name: showName && inWorld ? myName() : '', ended: sentence });
   }
   function takeDenial() {
     const denied = deniedInStorage();
     const at = Number((denied || {}).at) || 0;
     if (at <= deniedSeenAt) { return false; }
     deniedSeenAt = at;
-    connectionDenied(String(denied.error || ''));
+    const reason = String(denied.error || '');
+    leaveFailedJoin('The server turned the connection away' + (reason ? ': ' + reason : '.'), true);
     return true;
   }
   // A failed move or outfit has no connection denial. At the title we
@@ -2237,13 +2239,7 @@
   function takeJoinFailure() {
     if (!T.joinFailed || menuPhase !== 9 || !chooseAtMenu) return false;
     T.joinFailed = false;
-    const here = !!globalThis.__thornswoodInWorld;
-    globalThis.__thornswoodInWorld = false;
-    try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: closing the failed join:', e); }
-    if (here) {
-      try { sp.Game.quitToMainMenu(); } catch (e) { log('menu: leaving the failed join:', e); }
-    }
-    backToChoice({ id: PROFILE, name: '', ended: 'The character did not finish loading. Choose a character to try again.' });
+    leaveFailedJoin('The character did not finish loading. Choose a character to try again.', false);
     return true;
   }
   // No world updates at the title (#11261). A refusal can come after

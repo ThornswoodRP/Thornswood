@@ -75,7 +75,7 @@ yes('the tick asks after the first arrival and before the focus arbiter',
 const ways = [
   ['the idle check', '  function afkOut(why) {'],
   ['the server ending the session', '  function sessionEnded(sentence) {'],
-  ['a refused connection', '  function connectionDenied(reason) {'],
+  ['a refusal or failed arrival', '  function leaveFailedJoin(sentence, showName) {'],
   ['Change character', '  function switchLeave() {']
 ];
 for (const [what, first] of ways) {

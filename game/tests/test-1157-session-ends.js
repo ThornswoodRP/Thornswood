@@ -451,6 +451,7 @@ const SENTENCE = 'Thornswood is full: 25 people are in the world, the most it ho
 for (const here of [false, true]) {
   const G = game();
   G.box.globalThis.__thornswoodInWorld = here;
+  G.box.sp.storage.thornswoodJoinPass = { pass: 'previous selection' };
   G.box.T.joinFailed = true;
   G.tick();
   yes('a failed join only quits the world from an update, in world ' + here, !G.quit);
@@ -458,6 +459,9 @@ for (const here of [false, true]) {
   yes('a failed join offers a retry once, in world ' + here,
     G.net.destroyed === 1 && G.quit === Number(here) && !G.box.T.joinFailed &&
     G.box.menuPhase === 0 && G.box.menuAgain && G.box.menuAgain.ended.includes('try again'));
+  yes('a failed arrival clears the old pass without blaming the server or naming the previous character, in world ' + here,
+    G.box.sp.storage.thornswoodJoinPass === null && G.box.menuAgain &&
+    G.box.menuAgain.name === '' && !G.box.menuAgain.ended.includes('server turned'));
 }
 
 {
