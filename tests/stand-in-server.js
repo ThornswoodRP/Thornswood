@@ -510,7 +510,7 @@ function world(opts) {
 
   /* What the inventory transactions above share. */
   let savedReceipts = new Map(), savesHeld = false;
-  const ITEM_TYPES = ['AMMO', 'ARMO', 'BOOK', 'INGR', 'ALCH', 'SCRL', 'SLGM', 'WEAP', 'MISC', 'LIGH'];   // espm::utils::IsItem
+  const ITEM_TYPES = ['AMMO', 'ARMO', 'BOOK', 'INGR', 'ALCH', 'SCRL', 'SLGM', 'WEAP', 'MISC', 'KEYM', 'LIGH'];   // espm::utils::IsItem
   const ENTRY_INTS = { baseId: 0xffffffff, count: 0xffffffff, enchantmentId: 0xffffffff, poisonId: 0xffffffff, poisonCount: 0xffffffff, soul: 255 };
   const ENTRY_FLOATS = ['health', 'maxCharge', 'chargePercent'];
   const ENTRY_OTHER = ['name', 'removeEnchantmentOnUnequip', 'worn', 'wornLeft', 'made'];

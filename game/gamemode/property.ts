@@ -48,6 +48,9 @@
 
   /* The deed record. One for the whole game; see the block comment. */
   var DEED = '15493:Thornswood-Content.esp';
+  // #4302. The test house is just the door and bed, never the whole
+  // QASmoke cell, its other containers or the land under the farm plots.
+  var ROOM_HOUSE = 'testroom-house';
 
   /*
     How long after opening a door /claim still means that door. A minute.
@@ -391,7 +394,13 @@
   function save(durable) {
     keptLetters = null;
     try {
-      var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
+      // Dev's board and box belong to the station book alongside its benches.
+      var townBoards = boards;
+      if (boards && boards.testroom) {
+        townBoards = Object.assign({}, boards);
+        delete townBoards.testroom;
+      }
+      var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: townBoards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees, boardFeeShares: boardFeeShares,
         owing: owing, storage: storage, emptied: emptied, rideJourneys: rideJourneys, names: givenNames, lockCuts: lockCuts, courtBook: courtBook, lost: lostBook };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
@@ -1570,6 +1579,7 @@
 
   /** The name it shipped with, which its keys, mold and deed carry: they are matched by it, so a rename leaves them working. */
   function shippedName(building) {
+    if (building === 'testroom-house') { return 'Test house'; }
     var ruled = cleared().placeOf(building);
     if (ruled && ruled.key === building) { return ruled.name; }
     if (Object.prototype.hasOwnProperty.call(BUILDING_NAME, building)) { return BUILDING_NAME[building]; }
@@ -1610,8 +1620,10 @@
 
   /** The building a door belongs to, or null when it is not a door we know. */
   function buildingOf(doorDesc) {
-    if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, doorDesc)) { return null; }
-    return siteOf(BUILDING_BY_DOOR[doorDesc]);
+    if (Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, doorDesc)) { return siteOf(BUILDING_BY_DOOR[doorDesc]); }
+    // A runtime reference has its own server ID and no plugin suffix.
+    if (typeof doorDesc === 'string' && /^[0-9a-f]{1,6}$/i.test(doorDesc) && roomDoorDesc() === doorDesc) { return ROOM_HOUSE; }
+    return null;
   }
   /* The one building a site is claimed as: a building's own gate is the building's, and a room of a ruled dungeon is the dungeon's. */
   function siteOf(site) {
@@ -1940,7 +1952,7 @@
   function noteDoor(actorId, doorDesc) {
     var ground = null;
     var F = g.__thornswoodFarming;
-    if (F && F.groundOf) {
+    if (F && F.groundOf && buildingOf(doorDesc) !== 'testroom-house') {
       try { ground = F.groundOf(refrIdOfDoor(doorDesc)); } catch (e) { ground = null; }
     }
     try {
@@ -2489,7 +2501,7 @@
     plog(who, 'claimed', nameOf(building), handed ? 'and took the deed' : 'and got no deed',
          master ? 'and master key no. ' + master : '');
     toProfile(profileId, 'You claim ' + nameOf(building) + '. ' +
-              (isGate(building) ? '' : 'The storage inside it and around it is yours with it. ') +
+              (building === 'testroom-house' || isGate(building) ? '' : 'The storage inside it and around it is yours with it. ') +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
                       : 'The deed could not be handed over, so tell staff with /helpme. ') +
@@ -2674,6 +2686,7 @@
 
   /* The ground outside a building's street door, for a claim made away from it, or null when every door of it stands indoors. */
   function groundOutside(building) {
+    if (building === ROOM_HOUSE) { return null; }
     var F = g.__thornswoodFarming, doors = F && F.groundOf ? doorsOf(building) : [];
     for (var i = 0; i < doors.length; i++) {
       var ground = F.groundOf(refrIdOfDoor(doors[i]));
@@ -3527,6 +3540,10 @@
   */
   var doorIndex = null;
   function doorsOf(building) {
+    if (building === 'testroom-house') {
+      var door = roomDoorDesc();
+      return door ? [door] : [];
+    }
     if (!doorIndex) {
       doorIndex = {};
       for (var d in BUILDING_BY_DOOR) {
@@ -4599,11 +4616,15 @@
   var GOLD_ID = 0x0000000F;
   var NOTICE_FEE = 20;
   var JOB_FEE = 30;
+  var ROOM_BOARD = 'testroom';
   var boardFees = loadPart('boardFees', {});
   var boardFeeShares = loadPart('boardFeeShares', {});
   var BOARD_FEE_KINDS=['notice','job','letter','parcel','haul'];
   function boardDeletedShare(hold,kind){var v=boardFeeShares[hold]&&boardFeeShares[hold][kind];return Number.isInteger(v)&&v>=0&&v<=100?v:50;}
-  function boardFeeDeleted(hold,kind,fee){return Math.floor(fee*boardDeletedShare(hold,kind)/100);}
+  function boardFeeDeleted(hold,kind,fee){
+    // No court in the test room. Keep only the job reward in escrow.
+    return hold === 'testroom' ? fee : Math.floor(fee*boardDeletedShare(hold,kind)/100);
+  }
   function boardFeeWhat(row){
     if(row.kind!=='post')return row.kind==='letter'?'Letter':row.kind==='haul'?'Company job':'Parcel';
     var made=row.data.made||{};
@@ -4686,7 +4707,8 @@
 
   /** The hold whose notice board this character is standing at, or ''. */
   function holdStanding(actorId) {
-    return boardHere(actorId) || '';
+    var hold = boardHere(actorId);
+    return hold === 'testroom' ? '' : hold || '';
   }
 
   /*
@@ -4765,7 +4787,8 @@
   function mayWithdraw(hold, amount, releasing) {
     var key = String(hold || '').toLowerCase();
     var n = Number(amount);
-    if (LEDGER_HOLDS.indexOf(key) < 0) { return 'that is not one of the ten ledgers.'; }
+    var roomReward = key === 'testroom' && boards.testroom && releasing && releasing.job;
+    if (!roomReward && LEDGER_HOLDS.indexOf(key) < 0) { return 'that is not one of the ten ledgers.'; }
     if (!Number.isInteger(n) || n <= 0) { return 'that is not a whole number of gold.'; }
     if (releasing) {
       if ((notices[key] || []).indexOf(releasing) < 0 || !noticeHolds(releasing)) { return 'that is not held on ' + key + '\'s ledger.'; }
@@ -5101,10 +5124,10 @@
     var view = {
       open: true, hold: hold, where: (boards[hold] && boards[hold].where) || HOLD_TOWN[hold] || hold,
       officer: officer, steward: steward, rows: rows, letters: letters, mineGold: mineGold, packGold: packGold, pack: pack,
-      name: characterName(actorId), carried: Math.round(carried * 10) / 10, fee: BOX_LEAVE_FEE, rent: rentStanding(profileId),
+      name: characterName(actorId), carried: Math.round(carried * 10) / 10, fee: BOX_LEAVE_FEE, rent: hold === ROOM_BOARD ? null : rentStanding(profileId),
       said: said || ''
     };
-    view.taxOwed = taxOwedBy(profileId, hold);
+    view.taxOwed = hold === ROOM_BOARD ? 0 : taxOwedBy(profileId, hold);
     if (steward) { view.fareGroups = fareGroups(d); }
     if (officer) {
       view.allGold = allGold;
@@ -5166,7 +5189,7 @@
     if (!landed) {
       return 'Your pack was not saved with the ' + n + ' gold out of it, so it is still in your pack and not in the box.';
     }
-    var owed = rentOwedBy(profileId);
+    var owed = hold === ROOM_BOARD ? [] : rentOwedBy(profileId);
     var left = n;
     var rent = [];
     for (var i = 0; i < owed.length && left > 0; i++) {
@@ -5187,7 +5210,7 @@
     }
     var paid = n - left;
     // Then the weekly taxes owed to this hold, which are the court's at once (payTax).
-    var taxed = payTax(hold, profileId, left);
+    var taxed = hold === ROOM_BOARD ? 0 : payTax(hold, profileId, left);
     var d = dropboxOf(hold);
     if (taxed) {
       boxLog(hold, { act: 'tax', n: 0, who: profileId, whoName: who, by: profileId, byName: who,
@@ -5265,7 +5288,7 @@
     var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: kept.baseId,
                  count: n, what: what, entry: kept, forName: to, forPid: Number(row.data.toPid) || 0, at: Date.now() };
     d.items.push(item);
-    if (row.data.fee) funds[hold] = (Number(funds[hold]) || 0) + row.data.fee;
+    if (row.data.fee && hold !== ROOM_BOARD) funds[hold] = (Number(funds[hold]) || 0) + row.data.fee;
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
                    what: what, count: n, forName: to, forPid: item.forPid });
     plog(who, '(profile ' + profileId + ') left', n, what, 'for', to, 'in', hold + '\'s drop box');
@@ -6780,6 +6803,7 @@
 
   /* The building a bed stands in, which is its cell when that is one. */
   function bedBuilding(refrId) {
+    if (roomFixture('roomBed', refrId)) { return ROOM_HOUSE; }
     var cell = bedCell(refrId);
     return isBuilding(cell) ? cell : '';
   }
@@ -7430,7 +7454,8 @@
     var hold;
     if (saved && typeof saved === 'object') {
       for (hold in saved) {
-        if (!Object.prototype.hasOwnProperty.call(saved, hold)) { continue; }
+        // The room's fixtures come from Dev's station book, never town data.
+        if (hold === 'testroom' || !Object.prototype.hasOwnProperty.call(saved, hold)) { continue; }
         var b = saved[hold];
         if (!b || typeof b !== 'object') { continue; }
         // No seed field at all is a board a steward placed, OR one written by
@@ -7701,6 +7726,7 @@
     var hold = near.hold;
     var b = near.board;
     var here = near.dist <= BOARD_REACH;
+    var town = here && !b.testRoom;
     var wall = [];
     var older = 0;
     var mine = [];
@@ -7718,16 +7744,16 @@
       the wall, which unpin lets them do.
     */
     // A steward of this board's hold (#2551): Steward of it, or its Jarl.
-    var steward = here && isStewardOf(profileId, hold);
+    var steward = town && isStewardOf(profileId, hold);
     // A guard of this board's hold takes down any post on it (#502), and so
     // does its Jarl (#2551, Patrick, 15 Oct: that hold's Guard or Jarl).
-    var guard = here && (isGuard(profileId, hold) || isJarlOf(profileId, hold));
+    var guard = town && (isGuard(profileId, hold) || isJarlOf(profileId, hold));
     // A guard of this board's hold, and only a guard, confirms a wanted
     // poster's bounty was earned (#4565, decided 22 Oct).
-    var bountyGuard = here && isGuard(profileId, hold);
+    var bountyGuard = town && isGuard(profileId, hold);
     var dests = [];
     var arrivals = [];
-    if (here) {
+    if (town) {
       for (var d = 0; d < LEDGER_HOLDS.length; d++) {
         var to = LEDGER_HOLDS[d];
         if (to === hold || !Object.prototype.hasOwnProperty.call(boards, to)) { continue; }
@@ -7750,8 +7776,8 @@
     }
     var submit = [];
     var pack = [];
-    var company = here && typeof g.__thornswoodIsCompany === 'function' && !!g.__thornswoodIsCompany(profileId);
-    if (here) {
+    var company = town && typeof g.__thornswoodIsCompany === 'function' && !!g.__thornswoodIsCompany(profileId);
+    if (town) {
       // What Send a parcel offers (#4560): the pack's stacks, not gold and not
       // worn, the way the drop box's Leave it offers them. postParcel checks
       // the stack is still there when the parcel arrives.
@@ -7769,6 +7795,7 @@
     return {
       hold: hold,
       where: b.where || hold,
+      testRoom: b.testRoom,
       x: b.pos[0], y: b.pos[1], z: b.pos[2],
       here: here,
       paid: Number(funds[hold]) || 0,
@@ -7784,20 +7811,20 @@
       trouble: here && g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.trouble(hold) : [],
       steward: steward,
       guard: guard,
-      staff: here && isStaffHere(profileId),
+      staff: town && isStaffHere(profileId),
       company: company,
       road: company ? haulsOnRoad() : [],
       posted: here ? postedOf(hold, profileId) : [],
       takings: steward ? boardTakings(hold) : null,
       // The company's share of a hundred gold of pay, by its terms now.
       haulCut: haulTenth(100) || 0,
-      court: here && (isCourtOf(profileId, hold) || isJarlOf(profileId, hold)),
+      court: town && (isCourtOf(profileId, hold) || isJarlOf(profileId, hold)),
       bountyGuard: bountyGuard,
       dests: dests,
       arrivals: arrivals,
       pack: pack,
       // Who a letter or a parcel may be for (#4834): the profile id the pick sends, and the name it shows.
-      letterTo: here ? letterAddressees(actorId) : [],
+      letterTo: town ? letterAddressees(actorId) : [],
       parcelPayMin: PARCEL_PAY_MIN
     };
   }
@@ -7878,6 +7905,10 @@
     keeps the hold too.
   */
   function moveBoard(hold, actorId, profileId, toProfile, rotation, reason, cmd) {
+    if (boards[hold] && boards[hold].testRoom) {
+      toProfile(profileId, 'The test board stays in the test room.');
+      return true;
+    }
     var staff = isStaffHere(profileId);
     if (!isSteward(profileId) && !staff) {
       toProfile(profileId, 'Only a steward moves a board.');
@@ -7909,6 +7940,10 @@
     try { pos = mp.get(actorId, 'pos'); } catch (e) { pos = null; }
     if (!cell || !pos) {
       toProfile(profileId, 'The server cannot tell where you are standing.');
+      return true;
+    }
+    if (boards.testroom && cell === boards.testroom.cell) {
+      toProfile(profileId, 'A town board cannot be moved into the test room.');
       return true;
     }
     /*
@@ -8081,6 +8116,7 @@
   */
   function standBoard(hold, anchor) {
     var b = boards[hold];
+    if (b && b.testRoom) { return false; }
     if (!b || typeof b.cell !== 'string' || !b.pos || b.pos.length !== 3) { return false; }
     var turn = boardAngle(hold);
     var changed = false;
@@ -8227,9 +8263,9 @@
   var roomStations = {};
   try {
     if (String((mp.getServerSettings() || {}).thornswoodServer || '').trim().toLowerCase() === 'dev') {
-      var roomStation = function (base, kind, x, y) {
+      var roomStation = function (base, kind, x, y, turn, height) {
         return { base: base, kind: kind, beside: '101972:Skyrim.esm', cell: '32ae7:Skyrim.esm',
-                 pos: [x, y, 6976], angle: 0 };
+                 pos: [x, y, 6976 + (height || 0)], angle: turn || 0 };
       };
       roomStations.roomIron = roomStation('10dcc9:Skyrim.esm', 'iron seam', 448, 2048);
       roomStations.roomLeek = roomStation('bb952:Skyrim.esm', 'leek', 1216, 2048);
@@ -8242,6 +8278,21 @@
       roomStations.roomWheat = roomStation('bb953:Skyrim.esm', 'wheat', 1088, 2048);
       roomStations.roomYam = roomStation('206e8:Dragonborn.esm', 'ash yam', 1344, 2048);
       roomStations.roomTomato = roomStation("18d5d7:JK's Whiterun's Outskirts.esp", 'tomato', 1536, 2048);
+      // Face the open aisle. The oven and bench fit on opposite sides of
+      // the old pot. The loom fits between the tabletop stations.
+      roomStations.roomOven = roomStation('283f:HearthFires.esm', 'oven', 1116, 1915, 180);
+      roomStations.roomWood = roomStation(WOODWORKING_BENCH_BASE, 'woodworking bench', 1338, 1838, 180);
+      roomStations.roomLoom = roomStation('801:MoreCraftableEquipment.esp', 'loom', 1338, 2216);
+      // Skyrim.esm 16bd4 pairs this Riften partition with its swinging
+      // door at the same point. Two 256-wide panels close the south side.
+      roomStations.roomFrame = roomStation('9cdce:Skyrim.esm', 'door frame', 2624, 2272, 90);
+      roomStations.roomDoor = roomStation('a56ff:Skyrim.esm', 'house door', 2624, 2272, 270);
+      roomStations.roomSide = roomStation('9cd7c:Skyrim.esm', 'west panel', 2752, 2144);
+      roomStations.roomWall = roomStation('9cd7c:Skyrim.esm', 'east panel', 3008, 2144);
+      roomStations.roomBed = roomStation('30091:Skyrim.esm', 'single bed', 2960, 2280);
+      var offset = boxOffset(270);
+      roomStations.roomBoard = roomStation(BOARD_BASE_DESC, 'notice board', 2988, 1888, 270);
+      roomStations.roomBox = roomStation(BOX_BASE_DESC, 'drop box', 2988 + offset[0], 1888 + offset[1], 270, offset[2]);
     }
   } catch (e) { plog('stations: could not read the Dev setting:', e); }
 
@@ -8284,6 +8335,16 @@
 
   var benchRead = storeRead(benchBookPath(), 'bench');
   var benchRefs = loadBenchRefs();
+
+  function roomFixture(site, id) {
+    var s = roomStations && roomStations[site];
+    return !!(s && id >= 0xff000000 && benchRefs && id === benchRefs[site] && refStands(id, s.base, s.cell));
+  }
+
+  function roomDoorDesc() {
+    var door = benchRefs && benchRefs.roomDoor;
+    return roomFixture('roomDoor', door) ? mp.getDescFromId(door) : '';
+  }
 
   /* Stand this site's bench where WOODWORKING_BENCHES says. Answers whether it stands. */
   function standBench(site) {
@@ -8339,9 +8400,10 @@
       return false;
     }
     var id = benchRefs[site] || 0;
+    if (roomStations[site] && id < 0xff000000) { id = 0; }
     if (refAt(id, s.base, s.cell, s.pos, angle)) { return true; }
     try {
-      if (!refStands(id, s.base, '')) {
+      if (!refStands(id, s.base, roomStations[site] ? s.cell : '')) {
         var base = placedBase(s.base);
         if (!base) { plog('stations: the', s.kind, 'record', s.base, 'is not in the load order'); return false; }
         id = mp.place(base);
@@ -8385,6 +8447,11 @@
       standStation(station);
     }
     Object.keys(roomStations).forEach(function (site) { standStation(site); });
+    var b = roomStations.roomBoard;
+    if (b && roomFixture('roomBoard', benchRefs.roomBoard) && roomFixture('roomBox', benchRefs.roomBox)) {
+      boards[ROOM_BOARD] = { testRoom: true, ref: benchRefs.roomBoard, boxRef: benchRefs.roomBox,
+                            cell: b.cell, pos: b.pos, facing: 90, where: 'Test room' };
+    }
   }
 
   /*
@@ -9039,6 +9106,10 @@
     // A job in a business's name is still paid by the person at the board: a
     // group's coffer opens only at its own chest (Patrick, 21 Dec).
     var business = exactWords && exactWords.business ? postsFor(profileId, exactWords.business) : null;
+    if ((business || wanted) && hold === 'testroom') {
+      toProfile(profileId, 'Use a town board for businesses and bounties. Nothing was taken.');
+      return true;
+    }
     if (exactWords && exactWords.business && !business) {
       toProfile(profileId, 'You cannot post for that business. Nothing was taken.');
       return true;
@@ -10389,7 +10460,7 @@
     if (submission && !boardOwnerMatches(actorId, profileId, submission.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
     var hold = boardHere(actorId);
     if (submission && !boardOwnerMatches(actorId, profileId, submission.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
-    if (!hold) {
+    if (!hold || hold === ROOM_BOARD) {
       toProfile(profileId, 'Stand at the board of the hold you are sending from to post a haul.');
       return true;
     }
@@ -10620,8 +10691,9 @@
       var pid = profileOf(online[i]);
       if (pid) { here[pid] = online[i]; }
     }
-    for (var h = 0; h < LEDGER_HOLDS.length; h++) {
-      var hold = LEDGER_HOLDS[h];
+    var walls = notices.testroom && boards.testroom ? LEDGER_HOLDS.concat('testroom') : LEDGER_HOLDS;
+    for (var h = 0; h < walls.length; h++) {
+      var hold = walls[h];
       var list = notices[hold] || [];
       for (var j = 0; j < list.length; j++) {
         var n = list[j];

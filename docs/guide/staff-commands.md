@@ -85,14 +85,18 @@ The other needs first account for their elapsed time. The selected value is then
 
 On Dev, staff with movement permission can use `/testroom` to enter QASmoke.
 Use `/testroom back` inside to return to the same spot and facing.
-The workstations are west of where you arrive. Bring your trade's tools.
-Your normal profession and rank still apply.
+Bring your trade's tools. Your usual profession, rank, fees and claim
+limit still apply here. The command moves only the staff member using it.
 
 | Where | What you can test |
 | --- | --- |
 | West end | Forge, smelter and cooking spit |
 | Middle | Alchemy and enchanting, each with a standing and a tabletop version |
+| North wall, between the tabletop stations | Loom |
+| South wall, either side of the closed pot | Oven to the west, woodworking bench to the east |
 | Near the entrance, west of the marker | Anvil and tanning rack |
+| Northeast corner | Test house with a door and a single bed |
+| Southeast corner | Notice board with a drop box on its post |
 
 The grindstone and armour bench should both refuse tempering. The closed
 pot beside the anvil is scenery.
@@ -107,10 +111,19 @@ again to sow what you picked.
 | Novice | Cabbage and potatoes beside the seam, carrots and gourds beside the cooking spit, and a leek near the middle |
 | Advanced | Wheat and ash yams either side of the leek, then tomatoes towards the fishing supplies |
 
-Use an orchard for red and green apples. Each tree spans more than the gap
-between the benches. The room still needs a house with a door and bed, a
-notice board and a drop box to test ownership and delivery. The command
-moves only the staff member using it.
+The house uses the same claim, deed, master key and guest rules as other
+homes. Use a character without a house to claim it. Other benches, crops
+and chests in the room stay outside the claim. When you finish, give up
+the test house on the property page of K so the next person can claim it.
+
+Pin notices or post paid jobs here. A second member of staff can take
+a job and collect the reward. Leave an item in the drop box for them
+while they are online, or deposit gold and take it back. The board stays
+here and has no court or town ledger. For letters, parcels, business,
+bounties, hauls, taxes or rent, visit a town board.
+
+Use an orchard for red and green apples and a town kiln to burn charcoal.
+The trees and kiln are too wide for the gaps between the benches.
 
 | Command | What it does |
 | --- | --- |

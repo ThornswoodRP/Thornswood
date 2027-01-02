@@ -561,6 +561,21 @@ try {
   if (missing.length === 0) {
     const DOOR_A = { id: 0x1002, type: 29, base: 0x31 }, DOOR_B = { id: 0x1004, type: 29, base: 0x31 };
     const OTHER_DOOR = { id: 0x1001, type: 29, base: 0x31 };
+    // The server places the Dev house, so its IDs are different on each PC.
+    {
+      const w = client(); clockOf = w;
+      w.crosshair = { id: 0xff001122, type: 29, base: 0xa56ff };
+      w.G.thornswoodSocialServerId = id => id === 0xff001122 ? 0xff009988 : 0;
+      w.tick(); w.tick();
+      yes('a server-placed door is looked up by its server ID', w.sent.includes('/doorlook ff009988'));
+      w.door('claim', 'Test house', ['ff009988']);
+      w.tick();
+      yes('the key names the server door at the crosshair', w.api.lockPress() && w.sent.at(-1) === '/claim ff009988');
+      delete w.G.thornswoodSocialServerId;
+      w.door('lock', 'Test house', ['ff001122']);
+      w.tick();
+      yes('a missing mapping cannot name a door that shares a local ID', !w.api.lockPress());
+    }
     // C1: THE DONE-WHEN. The door just opened, nobody holds it: the line and the key.
     {
       const w = client(); clockOf = w;

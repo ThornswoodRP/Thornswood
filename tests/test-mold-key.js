@@ -141,6 +141,7 @@ const PIECES_FRONT = {
     return b < 0 ? null : front.slice(a, b + 6);
   })(),
   mold: liftSpan(front, '  const MOLD_EVERY = ', "  sp.on('menuOpen', guard('mold menu',"),
+  doorServerHex: liftFrom(front, 'function doorServerHex(ref) {', '  '),
   keys: liftSpan(front, "  sp.on('buttonEvent', guard('keys', (e) => {",
                  "  sp.on('buttonEvent', guard('keys', (e) => {")
 };
@@ -290,7 +291,7 @@ function client(opt) {
     'function escapeHtml(value){return value;}',
     require('./fixtures/look-actions')(front).bindings,
     require('./fixtures/look-actions')(front).press,
-    PIECES_FRONT.mold,
+    PIECES_FRONT.doorServerHex, PIECES_FRONT.mold,
     // The same key after the mold says no: sleeping on a person inside a
     // building you hold (#1603) and a
     // repair kit in the inventory (#1384). Nobody is looked at and no

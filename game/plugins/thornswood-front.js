@@ -6315,7 +6315,7 @@
     if (!(carried > 0)) { return ''; }
     if (!(carried - stampedMolds(pc) > 0)) { return ''; }
     let hex = '';
-    try { hex = (ref.getFormID() >>> 0).toString(16); } catch (e) { hex = ''; }
+    try { hex = doorServerHex(ref); } catch (e) { hex = ''; }
     return hex;
   }
 
@@ -6465,6 +6465,15 @@
     reasons the mold line gives.
   */
   const LOCK_EVERY = 320;
+  // Plugin doors keep their form ID. A placed door such as the one in
+  // QASmoke has a different local ID on each machine (#4302).
+  function doorServerHex(ref) {
+    const id = ref.getFormID() >>> 0;
+    if (id < 0xff000000) { return id ? id.toString(16) : ''; }
+    const convert = globalThis.thornswoodSocialServerId;
+    const remote = typeof convert === 'function' ? convert(id) >>> 0 : 0;
+    return remote >= 0xff000000 ? remote.toString(16) : '';
+  }
   const CONTAINER_TYPE = 28;     // a CONT base: a chest, a barrel, a sack, a wardrobe (#7471)
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
@@ -6677,7 +6686,7 @@
       const b = ref.getBaseObject();
       type = b ? b.getType() : 0;
       baseId = b ? (b.getFormID() >>> 0) : 0;
-      hex = (ref.getFormID() >>> 0).toString(16);
+      hex = type === DOOR_TYPE ? doorServerHex(ref) : (ref.getFormID() >>> 0).toString(16);
     } catch (e) { return null; }
     if (type === DOOR_TYPE) {
       const v = doorLineNow();
@@ -6843,7 +6852,7 @@
     try {
       const b = ref.getBaseObject();
       if (!b || b.getType() !== DOOR_TYPE) { return ''; }
-      return (ref.getFormID() >>> 0).toString(16);
+      return doorServerHex(ref);
     } catch (e) { return ''; }
   }
 

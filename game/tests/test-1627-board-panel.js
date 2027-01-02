@@ -406,6 +406,20 @@ attempt('the panels', function () {
   at('[data-do="send"]').click();
   yes('U4 a job is pinned with its pay, title, words and board',
       lastSent() === '/board-post-v1 ' + JSON.stringify(['job', 12, 'Chop wood', 'Ten logs.', 'whiterun']));
+  const room = require('../../tests/fixtures/panel-page')();
+  room.run('board', page);
+  const show = function (hold, testRoom) {
+    room.win.thornswoodBoard.setData({ me: 7, board: { here: true, hold, testRoom, where: hold,
+      x: 1, y: 2, z: 3, wall: [], jobs: [] } });
+    room.win.thornswoodBoard.open();
+  };
+  const has = section => !!room.doc.querySelector('[data-section="' + section + '"]');
+  show('testroom', true);
+  yes('the test wall offers notes and jobs without town deliveries', has('jobs') &&
+    !!room.doc.querySelector('[data-do="compose"]') && !has('letter') && !has('parcel') && !has('haul'));
+  room.win.thornswoodBoard.close();
+  show('whiterun');
+  yes('a town board still offers each delivery after leaving', has('letter') && has('parcel') && has('haul'));
   // Notice boards is a page under Staff, and there is no other (U24, #10715).
   const m = require('../../tests/fixtures/esc-pages')();
   m.show('identity', {});

@@ -509,8 +509,9 @@
     var taken = open.filter(function (r) { return maySettle(b, r); }).length;
     var road = (b.road || []).length || (b.arrivals || []).length;
     return btn('Pin a note', 'data-do="compose" data-focus-key="compose"', 'main make') +
-      go('jobs', 'My jobs', (b.jobs || []).length) + go('letter', 'Write a letter') + go('parcel', 'Send a parcel') +
-      (biz.length ? '' : go('haul', 'Ask for a haul')) + (road && !b.company ? go('road', 'On the road', road) : '') +
+      go('jobs', 'My jobs', (b.jobs || []).length) +
+      (b.testRoom ? '' : go('letter', 'Write a letter') + go('parcel', 'Send a parcel') +
+        (biz.length ? '' : go('haul', 'Ask for a haul'))) + (road && !b.company ? go('road', 'On the road', road) : '') +
       under('Guard', b.guard ? go('wanted', 'Post a bounty') : '') +
       under(biz.length === 1 ? biz[0].name : 'Your businesses', biz.length ? go('haul', 'Ask for a haul') + go('biz', 'Post a job for the business') + go('prices', 'Pin the price list') : '') +
       under((b.where || '') + ' Court', (b.court ? go('law', 'Post a proclamation') : '') + (b.steward ? go('takings', 'Board takings') + go('fees', 'Board fees') : '') +
