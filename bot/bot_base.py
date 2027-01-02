@@ -42,7 +42,7 @@ import urllib.request
 #   problems-filed.json     the Report a problem issues it has filed
 #   see-all-panel.json      which message was the See every faction and hold
 #                           panel, until the bot takes it down (bot_see_all.py)
-#   forum-posts.json        which #suggestions or #test-findings post is
+#   forum-posts.json        which suggestion or Main or Dev finding is
 #                           which issue, and what each was told (#8125)
 #   post-files\             a copy of each file on those posts, a folder an
 #                           issue (#8937), read by Read-PostFiles.ps1

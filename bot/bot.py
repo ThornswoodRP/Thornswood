@@ -35,8 +35,8 @@ What it does:
            The channels get there once, by hand, with
            python bot.py --setup-channels [--apply] (the testing channels
            section below)
-  Posts    files each new post in #suggestions (Suggestion) and
-           #test-findings (Tester report) on the board, with the area its
+  Posts    files each new post in #suggestions (Suggestion), #test-findings
+           and #dev-test-findings (Tester report) on the board, with the area its
            forum tag names, and answers on the post with the issue and,
            later, what became of it: done, planned, closed without the
            change (#8125)
@@ -122,6 +122,7 @@ Everything it needs is in env:
                    TEST_FINDINGS_CHANNEL
   SUGGESTIONS_CHANNEL  the forum of suggestions filed on the board, default
                    suggestions
+  DEV_FINDINGS_CHANNEL  private Dev findings forum, default dev-test-findings
   TESTER_ROLES     comma separated role IDs (preferred) or names that may use
                    that panel besides staff, default Playtester
   GITHUB_API       GitHub API base URL, default https://api.github.com when

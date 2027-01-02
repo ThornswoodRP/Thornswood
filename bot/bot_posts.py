@@ -1,6 +1,6 @@
 """
-Posts in #suggestions and #test-findings onto the board, and what became of
-each one back on its post (#8125).
+Suggestions and public and Dev findings onto the board, and what became of
+each one back on its post (#8125, #11278).
 
 Part of the bot: bot.py loads it (#5357).
 """
@@ -77,9 +77,16 @@ from bot_post_rules import github_say
 # and it is answered like any other.
 POSTS_FILE = os.path.join(DATA_DIR, 'forum-posts.json')
 SUGGESTIONS_NAME = os.environ.get('SUGGESTIONS_CHANNEL', 'suggestions').strip().lower()
+DEV_FINDINGS_NAME = os.environ.get('DEV_FINDINGS_CHANNEL', '').strip().lower() or 'dev-test-findings'
 SUGGESTION_LABEL = 'Suggestion'
 FINDING_LABEL = 'Tester report'
 TRIAGE_LABEL = 'triage'
+# Already filed from the private forum. Match by receipt even if a post is
+# renamed or someone reuses a playtest title. One post can cover several bugs.
+DEV_ON_THE_BOARD = {
+    '0f148447199c16d6': (6721, 11279),
+    '42ba17e89955055a': (11280, 11282),
+}
 # One person's posts filed in an hour, as Report a problem takes from one
 # person. A sixth waits on the forum until the hour allows it; it is never
 # dropped.
@@ -154,8 +161,42 @@ def area_labels(tags, areas):
     return out
 
 
+def post_labels(forum, label, tags, areas):
+    labels = [label, TRIAGE_LABEL]
+    if forum == DEV_FINDINGS_NAME:
+        labels.append('Dev Findings')
+    return labels + area_labels(tags, areas)
+
+
+def dev_issue(title, mark, follow_up=False):
+    """Dev thread titles can contain names and links. Only publish
+       fixed topic words and an opaque receipt, including after closure."""
+    topic = 'playtest'
+    for words, subject in (
+            ('character select|character choice', 'character selection'),
+            ('character creation', 'character creation'),
+            ('loading|load screen|login|joining', 'loading and joining'),
+            ('inventory|pack|storage', 'inventory and storage'),
+            ('launcher|installer|update', 'launcher and installation'),
+            ('crash|freeze|hang', 'crashes and freezes'),
+            ('lockpick|jail|door', 'doors and locks'),
+            ('voice|chat|microphone', 'voice and chat')):
+        if re.search(r'\b(?:' + words + r')', title, re.I):
+            topic = subject
+            break
+    kind = 'follow-up' if follow_up else 'report'
+    subject = 'Dev %s on %s (%s)' % (kind, topic, mark[:8])
+    body = ('A tester reported a problem on Dev. Staff can find the original in Dev Test Findings '
+            'by searching for this issue number in the reply. Add the steps and expected result '
+            'here without names, private links, files or logs.\n\n'
+            'Done when: the problem is fixed, or the team has said on this issue why it stays.\n')
+    return subject, body + (_carry_line(mark) if follow_up else _mark_line(mark))
+
+
 def post_issue(forum, title, tags, text, files, mark):
     """(title, body) of the issue for a post."""
+    if forum == DEV_FINDINGS_NAME:
+        return dev_issue(title, mark)
     finding = forum != SUGGESTIONS_NAME
     tagged = (', tagged %s' % ', '.join(_issue_words(kept_private(t), 40) for t in tags)) if tags else ''
     head = ('Posted in Discord #%s as %s%s. The bot answers on that post when this issue '
@@ -349,8 +390,10 @@ async def file_posts(forums, rec, me_id, *, file=None, get=None, save=None, area
             if p is not None and (p.get('issues') or p.get('gone') or p.get('bot')):
                 continue
             title = str(getattr(th, 'name', '') or '')
+            mark = post_mark(th.id)
             if p is None:
-                on = ON_THE_BOARD.get(board_key(name, title))
+                on = (DEV_ON_THE_BOARD.get(mark) if name == DEV_FINDINGS_NAME
+                      else ON_THE_BOARD.get(board_key(name, title)))
                 if on:
                     posts[key] = {'forum': name, 'title': title, 'told': False,
                                   'issues': dict((str(n), '') for n in on)}
@@ -360,7 +403,6 @@ async def file_posts(forums, rec, me_id, *, file=None, get=None, save=None, area
                     log('posts: #%s "%s" was on the board by hand as %s'
                         % (name, title, ', '.join('#%d' % n for n in on)))
                     continue
-            mark = post_mark(th.id)
             if p is not None and p.get('filing'):
                 # Marked and no number: a stop came between the ask and the
                 # record. The issue, if GitHub made it, holds the mark.
@@ -413,7 +455,7 @@ async def file_posts(forums, rec, me_id, *, file=None, get=None, save=None, area
             if areas is None:
                 areas = await loop.run_in_executor(None, github_area_labels, get)
             tags = _tag_names(th)
-            labels = [label, TRIAGE_LABEL] + area_labels(tags, areas)
+            labels = post_labels(name, label, tags, areas)
             ititle, body = post_issue(name, title, tags, text, files, mark)
             posts[key] = {'forum': name, 'title': title, 'author': who, 'at': now,
                           'filing': now, 'told': False, 'issues': {},
@@ -599,6 +641,9 @@ def carry_part(kind, text, files):
 
 def carry_comment(forum, title, parts, mark):
     """The comment that carries parts of a post onto its issue."""
+    if forum == DEV_FINDINGS_NAME:
+        return ('The tester discussion in Dev Test Findings has an update. Staff can find it '
+                'by searching for this issue number in the reply.\n' + _carry_line(mark))
     return ('More on the Discord post %s in #%s since it was filed, each message as typed, '
             'oldest first. Each problem in it is fixed here, or filed as its own issue and '
             'named here.\n\n%s\n%s' % (_issue_words(kept_private(title), 100), forum,
@@ -608,6 +653,8 @@ def carry_comment(forum, title, parts, mark):
 def carry_issue(forum, title, tags, parts, mark):
     """(title, body) of the issue for what came later on a post whose issues
        are all closed."""
+    if forum == DEV_FINDINGS_NAME:
+        return dev_issue(title, mark, follow_up=True)
     finding = forum != SUGGESTIONS_NAME
     tagged = (', tagged %s' % ', '.join(_issue_words(kept_private(t), 40) for t in tags)) if tags else ''
     head = ('More on the Discord post %s in #%s%s, after every issue it was on had closed. The bot '
@@ -661,6 +708,8 @@ async def carry_posts(forums, rec, me_id, *, file=None, comment=None, get=None, 
                     or p.get('filing') or getattr(th, 'archived', False)):
                 continue
             title = str(getattr(th, 'name', '') or p.get('title') or '')
+            # Retain the original privacy boundary if Discord moves a thread.
+            source = DEV_FINDINGS_NAME if p.get('forum') == DEV_FINDINGS_NAME else name
             if 'carried' not in p:
                 # Filed by the bot: everything after its first message is
                 # new to the board. Put there by hand: from now.
@@ -766,13 +815,13 @@ async def carry_posts(forums, rec, me_id, *, file=None, comment=None, get=None, 
                 try:
                     if open_:
                         await loop.run_in_executor(None, comment, open_[0],
-                                                   carry_comment(name, title, body_parts, mark))
+                                                   carry_comment(source, title, body_parts, mark))
                         number = open_[0]
                     else:
                         if areas is None:
                             areas = await loop.run_in_executor(None, github_area_labels, get)
-                        labels = [label, TRIAGE_LABEL] + area_labels(_tag_names(th), areas)
-                        ititle, body = carry_issue(name, title, _tag_names(th), body_parts, mark)
+                        labels = post_labels(source, label, _tag_names(th), areas)
+                        ititle, body = carry_issue(source, title, _tag_names(th), body_parts, mark)
                         number = await loop.run_in_executor(None, file, ititle, body, labels)
                         p['issues'][str(number)] = ''
                         p['told'] = False
@@ -1049,9 +1098,10 @@ async def _post_thread(guild, key, post, rec, save, loop):
 
 
 def posts_forums(guild):
-    """[(forum, label)] for #suggestions and #test-findings in guild."""
+    """Watch each configured forum once, including the private Dev forum."""
     out = []
-    for name, label in ((SUGGESTIONS_NAME, SUGGESTION_LABEL), (FINDINGS_NAME, FINDING_LABEL)):
+    for name, label in {SUGGESTIONS_NAME: SUGGESTION_LABEL, FINDINGS_NAME: FINDING_LABEL,
+                        DEV_FINDINGS_NAME: FINDING_LABEL}.items():
         ch = _channel_named(guild, name, ('forum',))
         if ch is not None and _kind(ch) == 'forum':
             out.append((ch, label))
@@ -1059,7 +1109,7 @@ def posts_forums(guild):
 
 
 async def watch_posts():
-    """Files the posts in #suggestions and #test-findings and answers them
+    """Files the posts in all watched forums and answers them
        with their outcome (#8125)."""
     await client.wait_until_ready()
     said = Said()
@@ -1067,17 +1117,16 @@ async def watch_posts():
     while not client.is_closed():
         try:
             if not github_token():
-                await said.once('token', 'no GitHub token, so posts in #%s and #%s are not '
-                                'filed on the board' % (SUGGESTIONS_NAME, FINDINGS_NAME))
+                await said.once('token', 'no GitHub token, so suggestions and test findings '
+                                'from Main and Dev are not filed on the board')
             else:
                 if rec is None:
                     rec = await asyncio.get_running_loop().run_in_executor(None, _state_read, POSTS_FILE)
                 if rec is None:
                     # Not read is not empty: empty would file every post again.
-                    await said.once('record', '%s will not read, so posts in #%s and #%s are '
+                    await said.once('record', '%s will not read, so suggestions and test findings are '
                                     'neither filed nor answered until it does. Mend it by hand '
-                                    'rather than deleting it.' % (POSTS_FILE, SUGGESTIONS_NAME,
-                                                                  FINDINGS_NAME))
+                                    'rather than deleting it.' % POSTS_FILE)
                 else:
                     for g in client.guilds:
                         forums = posts_forums(g)

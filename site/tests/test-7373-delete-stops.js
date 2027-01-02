@@ -158,6 +158,43 @@ function picture(withReport) {
       { cwd: dir, encoding: 'utf8', timeout: 60000, env: { ...process.env, THORNSWOOD_DOCS_LOCAL: '1' } });
     yes('and the hourly sweep deletes its file and its note (' + String(sweep.stdout).trim() + ')',
       !fileThere(name) && !marked(name), String(sweep.stdout) + String(sweep.stderr));
+
+    // Account deletion, through the real site's startup path. A refused small
+    // copy must not consume the request or lose the ownership row it needs.
+    async function restart() {
+      const old = child;
+      const exited = new Promise(resolve => old.once('close', resolve));
+      old.kill();
+      await exited;
+      child = spawn(process.execPath, ['-r', path.join(dir, 'network.js'), path.join(dir, 'server.js')], {
+        cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_DOCS_LOCAL: '1', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1' }
+      });
+      child.stderr.resume();
+      port = (await siteFiles.listening(child)).port;
+    }
+    const mine = 'deleted.png', theirs = 'kept.png', held = 'reported.png';
+    const other = '222222222222222222';
+    const copies = n => ['small/' + n + '.w800.webp', 'small/' + n + '.w1600.jpg'];
+    const allFiles = n => [n, ...copies(n)];
+    fs.mkdirSync(path.join(dir, 'uploads', 'small'), { recursive: true });
+    for (const n of [mine, theirs, held]) {
+      for (const file of allFiles(n)) fs.writeFileSync(path.join(dir, 'uploads', file), file);
+    }
+    write('data/gallery.json', [mine, theirs, held].map(name => ({name, at: Date.now()})));
+    write('data/gallery-reports.json', [{name: held, discordId: other, at: Date.now()}]);
+    write('uploads/uploads.json', {[mine]: {discordId: staff}, [theirs]: {discordId: other}, [held]: {discordId: staff}});
+    const request = path.join(dir, 'data', 'deletion-requests.json');
+    write('data/deletion-requests.json', {people: [{discordId: staff, profiles: []}]});
+    refuse({unlink: [path.basename(copies(mine)[1])]});
+    await restart();
+    yes('account deletion keeps the original, its ownership note and the request if a small copy cannot go',
+      fileThere(mine) && !!read('uploads/uploads.json', {})[mine] && fs.existsSync(request));
+    refuse();
+    await restart();
+    yes('account deletion takes the original and both small copies, and finishes the request',
+      allFiles(mine).every(file => !fileThere(file)) && !fs.existsSync(request) && !onList(mine));
+    yes('the other account and the reported picture keep their originals, copies and notes',
+      [theirs, held].every(n => allFiles(n).every(fileThere) && onList(n) && read('uploads/uploads.json', {})[n]));
   } catch (e) {
     yes('the harness ran (' + (e && e.message) + ')', false, e && e.stack);
   } finally {

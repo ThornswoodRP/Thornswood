@@ -1384,26 +1384,10 @@
     } catch (e) { tell('music failed: ' + e); }
   }
 
-  // -------------------------------------------------------------- witness --
-  function seen() {
-    var out = [];
-    try { out.push('vis=' + document.visibilityState); } catch (e) { }
-    try {
-      var cs = window.getComputedStyle(elPanel);
-      out.push('panel=' + cs.display + '/' + cs.opacity + '/' + cs.visibility + (elPanel.isConnected ? '' : '/detached'));
-      var r = elPanel.getBoundingClientRect();
-      var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      out.push('top=' + (top ? (top.tagName.toLowerCase() + (top.id ? '#' + top.id : '') + (top.className && typeof top.className === 'string' ? '.' + top.className.replace(/\s+/g, '.') : '')) : 'nothing'));
-    } catch (e) { out.push('err=' + e); }
-    out.push('size=' + window.innerWidth + 'x' + window.innerHeight + ' scale=' + (elPanel.getBoundingClientRect().width / (elPanel.offsetWidth || 1)).toFixed(2));
-    return out.join(' ');
-  }
+  // ------------------------------------------------------------ heartbeat --
+  // The first mouse move still releases the key guard on an older client.
   var moved = false;
-  window.addEventListener('mousemove', function (ev) {
-    if (moved) return;
-    moved = true;
-    tell('mouse first moved at ' + ev.clientX + ',' + ev.clientY + ' ' + seen());
-  }, true);
+  window.addEventListener('mousemove', function () { moved = true; }, { capture: true, once: true });
   // Every two seconds while the choice is up. The plugin reloads the page
   // after six seconds without one, which is how a page that dies under the
   // mouse comes back instead of leaving a blank menu.
@@ -1411,7 +1395,7 @@
     // Until the pick is taken, not until it is made: a person waiting in line
     // at the menu (#481) sits on this page for as long as the line takes.
     if (acked || root.className === 'gone') { clearInterval(beat); return; }
-    tell('alive ' + seen());
+    tell('alive');
   }, 2000);
 
   window.thornswoodSelect = {
@@ -1475,9 +1459,6 @@
     lineSays({ id: picked });
     tell('away: back at the choice in the place kept for profile ' + picked);
   }
-  // When the page itself started, so the front log shows how long it sat
-  // drawn but hidden before the plugins ran and showed the browser.
-  var startedAt = '';
-  try { startedAt = ' page started ' + new Date(performance.timeOrigin).toTimeString().slice(0, 8) + '.' + String(Math.floor(performance.timeOrigin % 1000)).padStart(3, '0'); } catch (e) { }
-  tell('ready ' + slots().length + ' slots ' + seen() + startedAt);
+  // A fresh page needs the front's current settings again.
+  tell('ready ' + slots().length + ' slots');
 })();

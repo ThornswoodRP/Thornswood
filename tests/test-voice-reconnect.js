@@ -244,6 +244,40 @@ async function launcherHalf() {
   await r.advance(2400);
   yes('once let in, a later loss is retried within two seconds again, and the token\'s fetch', r.dials().length === n + 1);
 
+  // #11243. The upgrade may never finish, or complete after cancellation.
+  const stalled = await launcher();
+  await stalled.send({ do: 'dials', answer: 'late' });
+  await stalled.configure('first');
+  const pending = stalled.last().n;
+  const canceled = () => stalled.events.some(e => e.ev === 'dial-canceled' && e.n === pending);
+  await stalled.advance(70000);
+  yes('voice waits for a slow handshake without sending or asking for a token',
+      !canceled() && !stalled.sent().length && !stalled.asks());
+  await stalled.advance(5000);
+  const retired = stalled.host('debug').filter(s=>s.startsWith('{"event":"voice_socket_closed"')).map(JSON.parse);
+  yes('the first heartbeat past the opening deadline cancels the dial before retrying',
+      canceled() && !stalled.asks() && retired.length === 1 && retired[0].reason === 'open_timeout' &&
+      retired[0].ageMs === 75000 && retired[0].pingQueued === 0 && retired[0].queued === 0);
+  await stalled.advance(2500);
+  yes('a stalled handshake retries once after backoff with a fresh token',
+      stalled.asks() === 1 && stalled.dials().length === 2 && /^fresh-/.test(stalled.last().protocols[1]));
+  if (stalled.dials().length === 2) {
+    const live = stalled.last().n;
+    await stalled.admit(live, 23);
+    await stalled.send({ do: 'admit', n: pending });
+    await stalled.advance(25000);
+    yes('a late upgrade is closed without joining or disturbing the replacement',
+        stalled.closed(pending) && !stalled.sent(pending).length && !stalled.closed(live) &&
+        stalled.sent(live).some(m=>m.t==='ping') && stalled.host('status').filter(s=>s==='connected').length === 1);
+  }
+  const stopping = await launcher();
+  await stopping.configure('shutdown');
+  await stopping.advance(50000);
+  await stopping.quit();
+  yes('quitting while opening cancels the outstanding dial without a retry',
+      stopping.exited === 0 && stopping.events.some(e=>e.ev==='dial-canceled' && e.n===stopping.last().n) &&
+      stopping.dials().length === 1 && !stopping.asks() && !stopping.sent().length);
+
   // #6494. A WebSocket upgrade alone does not mean our join was accepted.
   // Simulate a delayed handshake, then a server which never says welcome.
   const unjoined = await launcher();

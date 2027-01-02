@@ -12,9 +12,9 @@ module.exports = { applyDeletionRequests };
 
 const fs     = require('fs');
 const path   = require('path');
-const { DATA, UP } = require('./base');
+const { DATA } = require('./base');
 const { INBOX, PRAYERS, putJson, RULES_OK } = require('./store');
-const { GALLERY, GPENDING, GREPORTS, UPMETA } = require('./uploads');
+const { deleteUpload, GALLERY, GPENDING, GREPORTS, UPMETA } = require('./uploads');
 const { LINKED } = require('./discord');
 const { ROSTER } = require('./roster');
 const { ATTEMPTS } = require('./signins');
@@ -105,6 +105,7 @@ function applyDeletionRequests() {
   const counts = {};
   const gone = (k, n) => { if (n) counts[k] = (counts[k] || 0) + n; };
   const unlinks = new Set();
+  const pictures = new Set();
   const now = Date.now();
 
   for (const person of people) {
@@ -188,7 +189,7 @@ function applyDeletionRequests() {
       if (!(isObj(x) && String(x.discordId || '') === id)) return true;
       const name = String(x.name || '');
       if (ok(name)) {
-        unlinks.add(path.join(UP, name));
+        pictures.add(name);
         if (has(f.umeta.v, name)) { delete f.umeta.v[name]; f.umeta.dirty = true; }
       }
       return false;
@@ -202,12 +203,19 @@ function applyDeletionRequests() {
       f.gallery.v = f.gallery.v.filter((g) => !(isObj(g) && String(g.name) === name));
       if (f.gallery.v.length !== before) { f.gallery.dirty = true; gone('approved gallery pictures', 1); }
       else gone('other gallery files they sent', 1);
-      unlinks.add(path.join(UP, name));
+      pictures.add(name);
       delete f.umeta.v[name];
       f.umeta.dirty = true;
     }
   }
 
+  // Keep the ownership records until every picture and its small copies
+  // are gone, so a refused delete is still discoverable at the next start.
+  for (const name of pictures) {
+    const result = deleteUpload(name);
+    if (!result.ok) { say('a gallery file could not be deleted (' + result.code + '); the request waits for the next start'); return; }
+    gone('gallery files', 1);
+  }
   let whole = true;
   for (const k of Object.keys(f)) {
     if (f[k].dirty && !putJson(f[k].p, f[k].v)) { say(path.basename(f[k].p) + ' could not be written'); whole = false; }
