@@ -32,6 +32,10 @@
          .NET, so it is left alone. -->
     <RuntimeFrameworkVersion Condition="'$(SelfContained)' == 'true'">10.0.16</RuntimeFrameworkVersion>
     <PublishAot>true</PublishAot>
+    <!-- TEMPORARY #8963: Native AOT otherwise removes the System.Net.Http
+         events ReadTrace uses to tell a failed connection from a late reply. -->
+    <EventSourceSupport>true</EventSourceSupport>
+    <!-- END TEMPORARY #8963 -->
     <InvariantGlobalization>false</InvariantGlobalization>
     <AssemblyName>Thornswood</AssemblyName>
     <RootNamespace>Thornswood</RootNamespace>

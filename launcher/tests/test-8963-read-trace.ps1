@@ -260,9 +260,15 @@ if (-not (Test-Path -LiteralPath $LauncherDotnet)) {
     Done
 }
 
+# TEMPORARY #8963: Native AOT disables HTTP events unless the launcher
+# opts in. A plain SDK build enables them by default, so give the existing
+# loopback checks the setting the published launcher will actually use.
+$events = (Get-LauncherProjectValue 'EventSourceSupport') -eq 'true'
+$options = @{ EventSourceSupport = $events.ToString().ToLowerInvariant() }
+# END TEMPORARY #8963
 $dll = $null
 try {
-    $dll = Build-LauncherCode -Exe -Source $driver -File @((Join-Path $App 'ReadTrace.cs'), (Join-Path $App 'Reach.cs'), (Join-Path $App 'Http.cs'))
+    $dll = Build-LauncherCode -Exe -Property $options -Source $driver -File @((Join-Path $App 'ReadTrace.cs'), (Join-Path $App 'Reach.cs'), (Join-Path $App 'Http.cs'))
 } catch { Yes 'ReadTrace and Http build with a driver' $false $_.Exception.Message; Done }
 Yes 'ReadTrace and Http build with a driver' ($null -ne $dll)
 
