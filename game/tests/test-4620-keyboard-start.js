@@ -169,4 +169,156 @@ function rig(preview, patch) {
     yes('and the second button closes it', p.messages.some(m => m[1] === 'select:quit'));
   }
 }
+// Run the same two scripts, in index.html order, before and after the first
+// front tick. A full server or a refusal must never sit behind the painting.
+function joining(list) {
+  const p = makePage();
+  const timers = new Map();
+  let timer = 0;
+  p.win.setTimeout = (fn, ms) => { timers.set(++timer, { fn, ms }); return timer; };
+  p.win.clearTimeout = id => timers.delete(id);
+  p.expire = (until = 210000) => {
+    for (const [id, t] of timers) if (t.ms >= 90000 && t.ms <= until) { timers.delete(id); t.fn(); }
+  };
+  p.win.THORNSWOOD_SELECT = Object.assign({ slots: 2, intro: false, characters: [
+    { profileId: 11, name: 'Aldis' }, { profileId: 22, name: 'Sera' }] }, list);
+  p.win.THORNSWOOD_HINTS = ['Try the notice board.'];
+  p.messages = [];
+  p.win.skyrimPlatform.sendMessage = (...args) => p.messages.push(args);
+  p.run('select', source);
+  p.run('screen', fs.readFileSync(path.join(__dirname, '../ui/thornswood-loadscreen.js'), 'utf8'));
+  p.api = p.win.thornswoodSelect;
+  p.screen = p.win.thornswoodLoadscreen;
+  p.pick = i => p.doc.querySelector('[data-row-key="slot-' + i + '-' + (i * 11) + '"] .btn2').onclick();
+  p.key = key => p.fire(p.doc.activeElement, 'keydown', key);
+  p.load = loading => {
+    p.win.skyrimPlatformLoading = loading;
+    p.fire(p.doc.body, 'skyrimPlatform:loading', '', { detail: { loading } });
+  };
+  p.seats = () => p.messages.filter(m => String(m[1]).startsWith('select:want ')).map(m => m[1]).join();
+  p.chosen = () => p.messages.filter(m => m[0] === 'thornswood' && m[1] === 'select').map(m => m[2]).join();
+  return p;
+}
+{
+  const p = joining();
+  p.load(true); p.load(false);
+  yes('the initial menu load leaves slots visible', !p.screen.isUp());
+  p.pick(2);
+  yes('one early click paints the existing screen and hint before the first front tick',
+    p.screen.isUp() && p.screen.hint() === 'Try the notice board.' && !p.seats() && !p.chosen());
+  p.load(true); p.load(false);
+  yes('a preview loading under the pick cannot uncover the slots', p.screen.isUp());
+  p.screen.spawning(); p.screen.arrived(); p.screen.failed();
+  yes('an old character finishing before a seat is granted cannot dismiss the pick',
+      p.screen.isUp() && !p.messages.some(m => m[1] === 'load:failed'));
+  p.api.keys(true); p.api.keys(true); p.key('Enter'); p.key('Delete');
+  yes('the original slot waits for its own seat and hidden keys cannot delete it',
+    p.seats() === 'select:want 22' && !p.chosen() && !p.doc.querySelector('.forgetbox').classList.contains('on'));
+  p.api.go(); p.api.go(); p.api.acked();
+  yes('a seat sends the character once and acknowledgement keeps the screen up',
+    p.chosen() === '22' && p.screen.isUp() && !p.api.isOpen());
+  p.load(true); p.load(false);
+  yes('a load before the new character starts spawning does not count', p.screen.isUp());
+  p.screen.arrived(); p.screen.failed();
+  yes('the previous owner finishing after the seat cannot count as the next owner',
+    p.screen.isUp() && !p.messages.some(m => m[1] === 'load:failed'));
+  p.screen.spawning(); p.load(true); p.load(false); p.expire();
+  yes('the native close still waits for that character to settle', p.screen.isUp());
+  p.screen.arrived();
+  yes('arrival releases the screen and the selector stays down', !p.screen.isUp() && !p.api.isOpen());
+  p.load(true); p.screen.arrived();
+  yes('a late owner event cannot cancel a later travel load', p.screen.isUp());
+  p.load(false);
+  yes('ordinary travel still ends normally', !p.screen.isUp());
+}
+{
+  const p = joining({ front: true });
+  p.api.keys(true); p.key('ArrowDown'); p.key('Enter');
+  yes('Enter puts up the painting before the seat reply', p.screen.isUp() && p.seats() === 'select:want 22');
+  p.api.line({ id: 22, place: 3, of: 5 });
+  yes('the queue takes over with no character sent', !p.screen.isUp() && !p.chosen() && p.api.isOpen());
+  p.api.go();
+  yes('joining from the line puts the painting back', p.screen.isUp() && p.chosen() === '22');
+  p.api.acked(); p.api.close();
+  yes('a refusal uncovers the returning character choice', !p.screen.isUp());
+}
+{
+  const p = joining({ front: true });
+  p.api.keys(true); p.key('Delete');
+  yes('a deletion question leaves the slots in view', !p.screen.isUp() && !p.seats());
+  p.key('Escape'); p.pick(1); p.api.go(); p.api.acked();
+  p.screen.spawning(); p.screen.arrived();
+  yes('a character switch can finish without a native loading menu', !p.screen.isUp());
+}
+{
+  const p = joining({ front: true });
+  p.pick(1); p.api.go(); p.screen.spawning(); p.api.acked(); p.screen.arrived();
+  yes('an owner spawn can start before the browser gets the pick acknowledgement',
+    !p.screen.isUp() && !p.api.isOpen() && p.chosen() === '11');
+}
+{
+  const p = joining({ characters: [{ profileId: 11, name: 'Aldis', banned: true }] });
+  p.pick(1);
+  yes('a banned character gets the explanation without a load', !p.screen.isUp() && !p.seats());
+}
+{
+  const p = joining({ front: true });
+  p.pick(1); p.api.go(); p.api.acked();
+  p.screen.spawning(); p.load(true); p.screen.arrived();
+  yes('arrival before the native load ends keeps the painting', p.screen.isUp());
+  p.load(false);
+  yes('the later native end then releases it', !p.screen.isUp());
+}
+{
+  const p = joining();
+  p.fire(p.doc.body, 'mousemove', ''); p.key('Enter'); p.key('Delete');
+  yes('the mouse alone gives neither Play nor Forget the keyboard', !p.screen.isUp() && !p.seats() &&
+      !/\bon\b/.test(p.doc.querySelector('.forgetbox').className));
+  p.pick(2); p.key('Escape');
+  yes('the early Escape waits for a keyboard answer', p.screen.isUp() && !p.seats());
+  p.api.keys(true);
+  yes('Escape cancels a pick before the front sends it', !p.screen.isUp() && p.api.isOpen() && !p.seats());
+  p.pick(1);
+  yes('a fresh choice after cancellation uses its own slot', p.seats() === 'select:want 11');
+}
+{
+  const p = joining();
+  p.pick(2); p.key('Escape'); p.api.keys(true);
+  yes('Escape needs no mouse move before a confirmed cancellation', !p.screen.isUp() && !p.seats());
+}
+{
+  const p = joining();
+  p.fire(p.doc.body, 'mousemove', ''); p.pick(2); p.key('Escape'); p.api.keys(false); p.api.keys(true);
+  yes('an Escape from another window cannot cancel the click', p.screen.isUp() && p.seats() === 'select:want 22');
+}
+{
+  const p = joining();
+  p.pick(2); p.key('Escape'); p.expire(); p.pick(1); p.api.keys(true);
+  yes('cancelling a timed out pick cannot cancel a new one', p.screen.isUp() && p.seats() === 'select:want 11');
+}
+{
+  const p = joining();
+  p.pick(2); p.expire(); p.api.keys(true);
+  yes('a missing front returns to the slots and cannot send a stale pick', !p.screen.isUp() && p.api.isOpen() && !p.seats());
+}
+for (const failure of ['missing owner', 'failed outfit', 'refusal', 'late callback']) {
+  const p = joining({ front: true });
+  p.pick(1); p.api.go(); p.api.acked();
+  p.expire(180000);
+  yes(failure + ' allows the server time to explain a refused pass', p.screen.isUp());
+  if (failure === 'failed outfit') { p.screen.spawning(); p.screen.failed(); }
+  if (failure === 'refusal') p.api.close();
+  if (failure === 'late callback') { p.screen.spawning(); p.screen.arrived(); }
+  p.expire(); p.screen.failed();
+  const messages = p.messages.filter(m => m[1] === 'load:failed');
+  yes(failure + ' releases the painting with only the required recovery',
+      !p.screen.isUp() && messages.length === (failure === 'missing owner' || failure === 'failed outfit' ? 1 : 0));
+}
+{
+  const p = joining({ front: true, characters: [
+    { profileId: 11, name: 'Aldis', preview: 'one' }, { profileId: 22, name: 'Sera', preview: 'two' }] });
+  p.pick(2); p.pick(1);
+  yes('Play on another slot does not start a preview just to cancel it or accept another click',
+      p.messages.filter(m => m[1] === 'preview').map(m => m[2]).join() === '11' && p.seats() === 'select:want 22');
+}
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;

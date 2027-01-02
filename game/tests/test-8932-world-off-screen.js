@@ -61,7 +61,10 @@ yes('backToChoice takes the world off the screen first',
     /function backToChoice\(again\) \{\n    worldOffScreen\(\);/.test(back));
 
 // ---- 2. every way out of the world comes to it ----------------------------------------
-const ways = ['afkOut', 'sessionEnded', 'connectionDenied', 'switchLeave', 'loadRefused'];
+const ways = ['afkOut', 'sessionEnded', 'leaveFailedJoin', 'switchLeave', 'loadRefused'];
+for (const reason of ['takeDenial', 'takeJoinFailure']) {
+  yes(reason + ' leaves through the same cleanup', fn(reason).includes('leaveFailedJoin('));
+}
 ways.forEach(function (name) {
   const body = fn(name);
   yes(name + ' closes the connection and comes to backToChoice',

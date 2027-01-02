@@ -57,7 +57,8 @@ yes('draw() shows the still-loading line while the front is out, and nothing onc
 const here = body(page, 'function frontHere()');
 yes('frontHere marks the front in and clears only its own line', /frontIn = true;/.test(here) &&
     /if \(!sent && elStatus\.textContent === LOADING_WORDS\) status\(''\);/.test(here));
-yes('the front\'s once a second keys() marks it in', /function keysSay\(on, ask\) \{\s*frontHere\(\);/.test(page));
+yes('the front\'s once a second keys() marks it in after recording focus',
+    /keysHere = !!on;\s*keysSaidAt = Date\.now\(\);\s*frontHere\(\);/.test(body(page, 'function keysSay(on, ask)')));
 yes('so do its go() and line()', /function go\(\) \{\s*frontHere\(\);/.test(page) &&
     /function lineSays\(what\) \{\s*frontHere\(\);/.test(page));
 yes('play() sends no pick before the front is in',

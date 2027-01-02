@@ -1267,11 +1267,11 @@
     // First, so nothing that throws further down can leave it held.
     T.claimFocus('select', choiceUp());
 
+    // The game refused to build the save for the pick (#1994): the choice comes back.
+    if (loadRefused()) { return; }
     if (globalThis.__thornswoodPreviewDeferredPick && !globalThis.__thornswoodSelectionBusy) {
       const id = globalThis.__thornswoodPreviewDeferredPick; globalThis.__thornswoodPreviewDeferredPick = 0; menuChose(id);
     }
-    // The game refused to build the save for the pick (#1994): the choice comes back.
-    if (loadRefused()) { return; }
 
     // Which window the keys are going to, and the two words that hold the
     // client's wait open. Both are needed for as long as the choice is up and
@@ -1452,7 +1452,18 @@
 
   /* The page chose. Called from the browserMessage handler below. */
   function menuChose(id) {
+    const ack = 'try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){console.warn("Could not acknowledge the character choice",e);}';
+    if (T.selectionPage === id) {
+      // An acknowledgement can be lost. A retry must not request a
+      // second join pass from the launcher or open another connection.
+      T.js(ack);
+      return;
+    }
     if (globalThis.__thornswoodSelectionBusy) { globalThis.__thornswoodPreviewDeferredPick = id; return; }
+    // The pick itself came from this document. Its acknowledgement can
+    // come back after the first world update. Keep the id even after
+    // watchChoice stops its clock so that a late retry stays harmless.
+    T.selectionPage = id;
     PROFILE = id;
     try {
       require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n');
@@ -1511,9 +1522,8 @@
       menuGiveUpTold = false;
       if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
-    T.js('try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}');
-    // The list the launcher wrote for the page. Gone now, so the page
-    // reload in the world (phase 0 below) does not bring the choice back.
+    T.js(ack);
+    // A later browser reload must not bring the choice back.
     try { require('fs').unlinkSync('Data/Platform/UI/thornswood-characters.js'); } catch (e) { }
     if (lineId) {
       log('menu: profile', lineId, 'leaves the line for the world after',
@@ -1987,6 +1997,9 @@
   /* The character choice again, after the world (afkOut, sessionEnded). again is menuAgain. */
   function backToChoice(again) {
     worldOffScreen();
+    globalThis.__thornswoodPreviewDeferredPick = 0;
+    T.selectionPage = 0;
+    T.joinFailed = false;
     maneuverRows = [];
     maneuversToPage();
     // The choice the world left behind goes, so the page asks for a fresh one
@@ -2191,11 +2204,12 @@
     } catch (e) { return null; }
   }
   deniedSeenAt = Number((deniedInStorage() || {}).at) || 0;
-  function connectionDenied(reason) {
+  // A failed arrival may still have the previous face on screen. Clear
+  // its used pass as for a refusal, but do not show that face's name.
+  function leaveFailedJoin(sentence, showName) {
     const me = PROFILE;
     const inWorld = !!globalThis.__thornswoodInWorld;
     forgetRefusedJoinPass();
-    const sentence = 'The server turned the connection away' + (reason ? ': ' + reason : '.');
     log('session: ' + sentence + ' The game goes to the character choice as profile', me + '; nothing connects again until a character is picked');
     afkGone = true;
     afkBadge(0);
@@ -2209,24 +2223,36 @@
       log('session: this game does not choose its character at the menu, so it stays at the main menu');
       return;
     }
-    backToChoice({ id: me, name: inWorld ? myName() : '', ended: sentence });
+    backToChoice({ id: me, name: showName && inWorld ? myName() : '', ended: sentence });
   }
   function takeDenial() {
     const denied = deniedInStorage();
     const at = Number((denied || {}).at) || 0;
     if (at <= deniedSeenAt) { return false; }
     deniedSeenAt = at;
-    connectionDenied(String(denied.error || ''));
+    const reason = String(denied.error || '');
+    leaveFailedJoin('The server turned the connection away' + (reason ? ': ' + reason : '.'), true);
+    return true;
+  }
+  // A failed move or outfit has no connection denial. At the title we
+  // can return directly. In a world only an update may quit to the menu.
+  function takeJoinFailure() {
+    if (!T.joinFailed || menuPhase !== 9 || !chooseAtMenu) return false;
+    T.joinFailed = false;
+    leaveFailedJoin('The character did not finish loading. Choose a character to try again.', false);
     return true;
   }
   // No world updates at the title (#11261). A refusal can come after
   // watchChoice has finished waiting, so it cannot depend on menuChosenId.
   sp.on('tick', guard('login refusal', () => {
-    if (chooseAtMenu && menuPhase === 9 && !globalThis.__thornswoodInWorld) { takeDenial(); }
+    if (chooseAtMenu && menuPhase === 9 && !globalThis.__thornswoodInWorld) {
+      if (!takeDenial()) takeJoinFailure();
+    }
   }));
   sp.on('update', guard('idle check', () => {
     const now = Date.now();
     if (takeDenial()) { return; }
+    if (takeJoinFailure()) { return; }
     if (afkOutAsked) {
       const why = afkOutAsked;
       afkOutAsked = '';
@@ -9732,8 +9758,12 @@
   // read first: the Esc menu's pages need its kit before them and its frame after.
   // Only a file that did not come in is told of (#10741): one the page could not
   // fetch, or one that threw as it ran, which still counts as loaded.
-  function inject(file) {
+  function inject(file, index, files) {
     const id = 'ts-' + file.replace(/[^a-z0-9]/gi, '-');
+    // forEach gives us the index and array. The ordered scripts finish
+    // with the last one even when the files come from disk out of order.
+    const last = files && index === files.length - 1;
+    const ready = last ? 'try{window.skyrimPlatform.sendMessage("thornswood-front","world overlays ready");}catch(e){console.warn("Could not report that the world panels loaded",e);}' : '';
     return T.js(
       '(function(){' +
       'if(document.getElementById("' + id + '")){return;}' +
@@ -9744,7 +9774,7 @@
       'var bad=function(e){if(e.filename!==s.src){return;}' +
       'try{window.skyrimPlatform.sendMessage("thornswood-front","' + file + ' stopped as it loaded: "+e.message+" (line "+e.lineno+")");}catch(x){}};' +
       'window.addEventListener("error",bad);' +
-      's.onload=function(){window.removeEventListener("error",bad);};' +
+      's.onload=function(){window.removeEventListener("error",bad);' + ready + '};' +
       '(document.head||document.documentElement).appendChild(s);' +
       '})();'
     );
@@ -9764,6 +9794,7 @@
   // ------------------------------------------------------------------ tick --
   let phase = 0;
   let at = 0;
+  let worldPageReady = false, overlaysReady = false;
   let sentName = '';
   // The last join token handed to the browser, or on disk when it was
   // injected, and when the file was last read for an ask (see tokenWant).
@@ -9877,12 +9908,15 @@
       // A choice still up here was never made: see menuGone.
       if (choiceUp()) { menuGone(); }
       setMenuPhase(9);
+      // Keep the document that sent this pick, including its artwork.
       phase = 1; at = now;
+      worldPageReady = T.selectionPage === PROFILE && PROFILE > 0;
+      overlaysReady = false;
       try {
-        sp.browser.loadUrl(UI_URL);
+        if (!worldPageReady) sp.browser.loadUrl(UI_URL);
         sp.browser.setVisible(true);
         sp.browser.setFocused(false);
-        log('loading', UI_URL);
+        log(worldPageReady ? 'keeping the choice page for the world' : 'loading', UI_URL);
       } catch (e) {
         log('no browser backend:', e);
         phase = 9;
@@ -9919,9 +9953,9 @@
       applyFocus();
     }
 
-    // Give the page time to parse before asking it to fetch anything. It is a
-    // file on the same disk, so this is a pause, not a download.
-    if (phase === 1 && now - at > 1200) {
+    // Do not delay a ready page. Keep a bound on a lost browser message
+    // or a script that failed to load, independent of character arrival.
+    if (phase === 1 && (worldPageReady || now - at > 1200)) {
       phase = 2; at = now;
       sentName = myName() || 'Traveller';
       // No token: whatever is on disk was minted for an earlier try and may
@@ -9941,7 +9975,7 @@
       return;
     }
 
-    if (phase === 2 && now - at > 600) {
+    if (phase === 2 && (overlaysReady || now - at > 600)) {
       phase = 3; at = now;
       T.ready = true;
       T.js('try{window.thornswoodChat&&window.thornswoodChat.show();}catch(e){}');
@@ -10388,6 +10422,10 @@
     }
     if (a[0] !== 'thornswood-front') return;
     const what = String(a[1]);
+
+    if (what === 'load:failed') { if (menuPhase === 9) T.joinFailed = true; return; }
+    if (what === 'world page ready') { if (phase === 1) worldPageReady = true; return; }
+    if (what === 'world overlays ready') { if (phase === 2) overlaysReady = true; return; }
 
     // Words above heads and speaking marks, never logged (overheadMessage).
     if (overheadMessage(what)) { return; }
@@ -10867,6 +10905,8 @@
           if (claims[who]) { try { T.claimFocus(who, false); } catch (e) { } }
         }
       }
+      T.selectionPage = 0;
+      worldPageReady = overlaysReady = false;
       return;
     }
 

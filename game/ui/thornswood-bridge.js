@@ -1660,4 +1660,9 @@
   setInterval(speedReport, SPEED_EVERY_MS);
 
   tell('bridge is up');
+  // The bridge starts in the head. The body and deferred bundle can be
+  // used only after the document has finished parsing.
+  function pageReady() { tell('world page ready'); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pageReady);
+  else pageReady();
 })();

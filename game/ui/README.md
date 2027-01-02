@@ -137,6 +137,15 @@ the menu's loop with one of Thornswood's hints over it, from
 this folder: Go.ps1 writes it from `site\data\site\lines.md`, the one copy
 of the hints (#3130, #3147).
 
+Play and Enter also bring up this screen immediately (#11282). The choice
+keeps the slot until the front can check for a seat. A full world hands
+control back to the line. Once a pick reaches the front it keeps the
+document, including the loop, while it adds the world panels. The last
+ordered script tells the front when the panels are ready. The screen waits
+for both the engine's arrival signal for the chosen character and the end
+of any native load. The old character being present when the connection
+reopens does not count.
+
 ### Dialogs when opening
 
 The journal, board, party, character, trade, drop box, ride, wounds, repair,

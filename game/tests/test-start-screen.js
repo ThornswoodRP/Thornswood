@@ -106,9 +106,9 @@ yes('while the scroll is up every key is swallowed',
     /ev\.preventDefault\(\);/.test(introKey) &&
     /return true;/.test(introKey));
 yes('scroll actions require native keyboard proof and the fresh-answer gate',
-    /if \(!keysSaidAt \|\| !keysCount\(\)\)/.test(introKey) &&
+    /if \(!keysCount\(\)\)/.test(introKey) &&
     /if \(heldKeys\.length \|\| !keysFresh\(\)\) \{ holdKey\(key\); return true; \}/.test(introKey) &&
-    introKey.indexOf('if (!keysSaidAt') < introKey.indexOf('keyAct(key)'));
+    introKey.indexOf('if (!keysCount()') < introKey.indexOf('keyAct(key)'));
 yes('the seal retains its existing click route',
     page.indexOf(".querySelector('.closed').onclick = introOpen;") >= 0);
 yes('Continue retains its existing click route',
@@ -128,9 +128,7 @@ yes('and it keeps refusing once the answer is stale, rather than trusting an old
     /keysSaidAt\) < 5000/.test(keysCount));
 yes('the front is the one that answers, through the page\'s own handle',
     /keys: keysSay,/.test(page) &&
-    /function keysSay\(on, ask\) \{\s*frontHere\(\);\s*keysHere = !!on;\s*keysSaidAt = Date\.now\(\);/.test(page));
-yes('a client that never answers leaves the keys as they were, from the first mouse move',
-    /if \(!keysSaidAt\) return moved;/.test(keysCount));
+    /function keysSay\(on, ask\) \{\s*keysHere = !!on;\s*keysSaidAt = Date\.now\(\);\s*frontHere\(\);/.test(page));
 const onKey = between(page, '  function onKey(ev) {', '\n  }\n') || '';
 yes('and every key on the slots goes through that gate before Enter can play anybody',
     onKey.indexOf('if (!keysCount()) {') >= 0 &&
@@ -139,19 +137,17 @@ yes('and every key on the slots goes through that gate before Enter can play any
 
 // Running it, because a read cannot show the staleness rule working.
 if (keysCount) {
-  const run = new Function('moved', 'keysHere', 'keysSaidAt', 'Date',
+  const run = new Function('keysHere', 'keysSaidAt', 'Date',
                            keysCount + '\n}\nreturn keysCount();');
   const at = function (now) { return { now: function () { return now; } }; };
-  yes('with nothing said and no mouse on the page, a key does nothing',
-      run(false, false, 0, at(1000)) === false);
-  yes('with nothing said but the mouse here, the keys work as they always did',
-      run(true, false, 0, at(1000)) === true);
+  yes('a key does nothing until the game confirms keyboard focus',
+      run(false, 0, at(1000)) === false);
   yes('told the game is behind another window, a key does nothing',
-      run(true, false, 1000, at(1200)) === false);
+      run(false, 1000, at(1200)) === false);
   yes('told the game has the keyboard, a key counts',
-      run(false, true, 1000, at(1200)) === true);
+      run(true, 1000, at(1200)) === true);
   yes('and a yes nobody has repeated for five seconds stops counting',
-      run(false, true, 1000, at(6500)) === false);
+      run(true, 1000, at(6500)) === false);
 }
 
 // ============ #591  a key counts on an answer given after it, not before ==
@@ -163,10 +159,10 @@ const KEYS = between(page, '  var keysHere = false;', "\n  window.addEventListen
 yes('#591: the page\'s key handling can be lifted out', KEYS !== null);
 if (KEYS) {
   const keyRig = function () {
-    const st = { now: 10000, told: [], played: 0, timers: [], drawn: 0, forgot: 0, moved: false };
+    const st = { now: 10000, told: [], played: 0, timers: [], drawn: 0, forgot: 0 };
     const clock = { now: function () { return st.now; } };
     const make = new Function('root', 'introKey', 'slots', 'draw', 'play', 'forget', 'tell', 'Date', 'setTimeout', 'clearTimeout', 'st', 'frontHere',
-      'var moved = false, asking = 0, at = 0, introPhase = 0, waiting = false, forgetInput = null, quitting = false, elQuit = null, document = { activeElement: null };\n' + KEYS + '\n' +
+      'var asking = 0, at = 0, introPhase = 0, waiting = false, forgetInput = null, quitting = false, elQuit = null, document = { activeElement: null };\n' + KEYS + '\n' +
       'return { onKey: onKey, keys: keysSay, at: function () { return at; }, asking: function () { return asking; } };');
     const api = make({ className: '' }, function () { return false; },
       function () { return [{ id: 1, c: 1 }, { id: 2, c: 1 }]; },
@@ -240,8 +236,8 @@ if (KEYS) {
   {
     const r = keyRig();
     r.st.now = 10000;
-    // No front ever answered: keysSaidAt stays 0, and the first mouse move rule holds.
-    yes('#591: a client that never answers is never asked either', (r.key('Enter'), r.asks().length === 0));
+    yes('#591: no keyboard answer means no delayed Enter',
+        r.key('Enter') && !r.asks().length && !r.st.played);
   }
 }
 const KEYCHECK = between(front, '  function menuKeyCheck(ask) {', '\n  }\n');

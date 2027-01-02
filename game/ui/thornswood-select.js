@@ -83,6 +83,7 @@
     '#ts-select{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;',
     'background:#0b0907;font:13px/1.5 ' + G.font + ';color:#d9cfb4;user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
+    '#ts-select.joining{display:none}',
     '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',
     '#ts-select.preview-live .bg,#ts-select.preview-live .shade{display:none}',
     '#ts-select *{box-sizing:border-box}',
@@ -356,24 +357,28 @@
     page as the game starts, with a cursor and clicks of its own, and the
     plugins run 7 seconds and more after that. A pick goes to the front first
     (the seat check below), so one made before the front is in is kept here
-    and goes the moment the front has said anything to this page. The line
-    under the slots says so, another slot can be picked instead until then,
-    and asking to forget somebody or to close the game takes the pick back.
+    and goes the moment the front has said anything to this page. Escape
+    cancels that early pick while the painting is up.
     LIST.front is set when the front itself wrote the list (a page it reloads
     or brings back), which it only does once it is in.
   */
   var LOADING_WORDS = 'The game is still loading.';
   var frontIn = LIST.front === true;
   var early = 0;         // the character picked before the front was in, or 0
+  var earlyEscape = false;
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
     if (!sent && elStatus.textContent === LOADING_WORDS) status('');
     tell('the front is in, so the slots can be picked');
+    // Before the first tick, only a click can choose a slot. Escape can
+    // withdraw that click once the game confirms it has the keyboard.
+    if (early && earlyEscape && keysHere) { cancelLoading(); draw(); return; }
+    earlyEscape = false;
     var id = early;
     early = 0;
     var i = id ? slots().findIndex(function (e) { return e.id === id; }) : -1;
-    if (i < 0) { previewSelection(); return; }
+    if (i < 0) { if (id) cancelLoading(); previewSelection(); return; }
     at = i;
     play();
   }
@@ -430,7 +435,7 @@
     if (!introPhase) return false;
     ev.preventDefault();
     if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return true;
-    if (!keysSaidAt || !keysCount()) {
+    if (!keysCount()) {
       strayKey('the keys are going to another window, not the game');
       return true;
     }
@@ -522,7 +527,7 @@
   var elQuitBox = root.querySelector('.quitbox');
   function askQuit(on) {
     quitting = !!on;
-    if (on && early) { early = 0; draw(); }
+    if (on && early) { cancelLoading(); draw(); }
     elQuitBox.className = 'modal quitbox' + (on ? ' on' : '');
     if (!on) { elQuit.blur(); return; }
     elQuitBox.querySelector('.err').textContent = waiting ? 'Your place in line goes.' : '';
@@ -698,12 +703,18 @@
   /* The button that picks slot i, the only thing on a card a click picks it with. */
   function pickButton(i, words, main) {
     var b = el('div', 'btn2' + (main ? ' main' : ''), words);
-    b.onclick = function () { at = i; asking = 0; draw(); play(); };
+    b.onclick = function () {
+      if (sent || asking || quitting || root.className === 'joining' || root.className === 'gone') return;
+      at = i;
+      // Picking a different card need not start a preview and immediately
+      // tear it down. Preview stays on the highlighted card until Play.
+      play();
+    };
     return b;
   }
 
   function draw() {
-    if (asking) early = 0;
+    if (asking && early) cancelLoading();
     var into = document.createElement('div');
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
@@ -845,8 +856,42 @@
   var cleared = false;   // the front or the server said go: the pick goes to the client
   var waiting = false;   // waiting in line at the menu
   var joinWords = '';
+  var retry = 0;
+  var earlyTimer = 0;
+  function stopEarlyTimer() {
+    if (earlyTimer) clearTimeout(earlyTimer);
+    earlyTimer = 0;
+  }
+  function showLoading() {
+    var screen = window.thornswoodLoadscreen;
+    if (!screen || !screen.begin) return;
+    screen.begin();
+    root.className = 'joining';
+    if (vid && vid.pause) vid.pause();
+  }
+  function cancelLoading(resume) {
+    early = 0;
+    earlyEscape = false;
+    stopEarlyTimer();
+    if (root.className === 'joining') root.className = '';
+    var screen = window.thornswoodLoadscreen;
+    if (screen) screen.cancel();
+    if (resume !== false && vid && vid.paused) {
+      var restart = vid.play();
+      if (restart && restart.catch) restart.catch(function (e) { tell('painting: could not resume the loop: ' + e); });
+    }
+  }
+  function stopRetry() {
+    if (retry) clearInterval(retry);
+    retry = 0;
+  }
+  function requestPick() {
+    stopRetry();
+    sendPick();
+    if (!acked && !waiting) retry = setInterval(sendPick, 2000);
+  }
   function sendPick() {
-    if (!picked || acked) return;
+    if (!picked || acked || waiting || root.className === 'gone') return;
     if (introSay) tell(introSay);
     if (!cleared) { tell('want ' + picked); return; }
     try { window.skyrimPlatform.sendMessage('thornswood', 'select', picked); } catch (err) { }
@@ -975,9 +1020,12 @@
   /* What the line says, from the front (finding, launcher) or the server (place, pass). */
   function lineSays(what) {
     frontHere();
+    if (acked || cleared || root.className === 'gone') return;
     what = what || {};
     capacity(what);
     if (!waiting) {
+      stopRetry();
+      cancelLoading();
       waiting = true;
       sent = true;
       root.className = 'waiting';
@@ -1061,18 +1109,18 @@
   }
   if (elOther) elOther.addEventListener('click', chooseOther);
 
-  var hooked = false;
-  setInterval(function () {
-    if (hooked || !waiting) return;
+  var relayWatch = setInterval(function () {
+    if (acked) { clearInterval(relayWatch); return; }
+    if (!waiting) return;
     if (window.thornswoodNet && window.thornswoodNet.on) {
-      hooked = true;
       window.thornswoodNet.on(onRelay);
+      clearInterval(relayWatch);
     }
   }, 500);
   /* A seat: the pick goes to the client, and the world loads. */
   function go() {
     frontHere();
-    if (cleared || !picked) return;
+    if (cleared || !picked || acked || root.className === 'gone') return;
     cleared = true;
     if (waiting) {
       waiting = false;
@@ -1081,24 +1129,18 @@
       joinWords = 'A seat is free. ' + (joinWords || 'Joining. The world is loading.');
     }
     status(joinWords || 'Joining. The world is loading.', 'good');
-    draw();
-    sendPick();
-    // Said again until the front hears it, as play() does; a page the front
-    // reloaded while it waited has no play() running.
-    var again = setInterval(function () {
-      if (acked) { clearInterval(again); return; }
-      sendPick();
-    }, 2000);
+    showLoading();
+    requestPick();
   }
   function play() {
-    if (sent) return;
+    if (sent || asking || quitting || root.className === 'gone') return;
     var list = slots();
     var e = list[at];
-    if (!e || !e.id) return;
+    if (!e || !Number.isSafeInteger(e.id) || e.id <= 0) return;
     // Never a character staff banned by itself (#1010). One killed for good
     // goes to the Soul Cairn (#7475).
     if (e.c && e.c.banned) {
-      early = 0;
+      cancelLoading();
       status('Banned by staff. Ask staff in the Discord.', 'bad');
       return;
     }
@@ -1106,30 +1148,39 @@
     if (!frontIn) {
       early = e.id;
       status(earlyWords(), 'good');
+      showLoading();
+      stopEarlyTimer();
+      earlyTimer = setTimeout(function () {
+        if (!early || frontIn || acked) return;
+        cancelLoading();
+        draw();
+        status('The game is still starting. Choose a character to try again.', 'bad');
+      }, 90000);
       tell('picked before the front was in, kept until it is');
       return;
     }
+    stopEarlyTimer();
     sent = true;
+    showLoading();
     previewClose();
     picked = e.id;
     if (elEnded) elEnded.style.display = 'none';
     joinWords = e.c && e.c.pk ? 'Joining the Soul Cairn.'
       : e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Making a new character. The world is loading.';
     status('Checking for a seat.');
-    draw();
-    sendPick();
+    requestPick();
     tell('picked');
-    // Until the front answers, and then until the client has the pick. Not
-    // while waiting in line: the front has the pick and the server the turn.
-    var again = setInterval(function () {
-      if (acked) { clearInterval(again); return; }
-      if (waiting && !cleared) return;
-      sendPick();
-    }, 2000);
   }
   function onAcked() {
+    if (acked) return;
     acked = true;
-    setTimeout(function () { root.className = 'gone'; }, 1200);
+    stopEarlyTimer();
+    stopRetry();
+    clearInterval(relayWatch);
+    turnOff();
+    clearEta();
+    root.className = 'gone';
+    if (window.thornswoodLoadscreen) window.thornswoodLoadscreen.accepted();
   }
 
   /*
@@ -1152,16 +1203,12 @@
     is swallowed. Nothing on this page needs one: a click plays a character, a
     click opens the scroll, a click presses Continue.
 
-    A client too old to have win32, or a game with no front plugin, never
-    calls keys at all. Then the keys work from the first mouse move on this
-    page, which is the game handing the browser the mouse and so is somebody
-    at the game, and is what they did before this.
+    A pointer moving across the page does not give the game the keyboard.
   */
   var keysHere = false;
   var keysSaidAt = 0;
   var strayAt = 0;
   function keysCount() {
-    if (!keysSaidAt) return moved;
     return keysHere && (Date.now() - keysSaidAt) < 5000;
   }
 
@@ -1198,9 +1245,9 @@
     }, KEY_ASK_MS);
   }
   function keysSay(on, ask) {
-    frontHere();
     keysHere = !!on;
     keysSaidAt = Date.now();
+    frontHere();
     if (!heldKeys.length) return;
     if (!keysHere) {
       heldKeys = [];
@@ -1226,6 +1273,11 @@
 
   function onKey(ev) {
     if (root.className === 'gone') return;
+    if (root.className === 'joining') {
+      ev.preventDefault();
+      if (ev.key === 'Escape' && early && !ev.repeat) earlyEscape = true;
+      return;
+    }
     if (introKey(ev)) return;
     // Enter held through Continue must not turn into a character pick.
     if (ev.key === 'Enter' && ev.repeat) { ev.preventDefault(); return; }
@@ -1235,7 +1287,7 @@
       return;
     }
     if (asking && document.activeElement === forgetInput && ev.key !== 'Enter' && ev.key !== 'Escape') return;
-    if (keysSaidAt && (heldKeys.length || !keysFresh())) {
+    if (heldKeys.length || !keysFresh()) {
       if (keyActs(ev.key)) ev.preventDefault();
       holdKey(ev.key);
       return;
@@ -1265,7 +1317,7 @@
   }
   /* What a key does once it counts. True when it was used. */
   function keyAct(key) {
-    if (root.className === 'gone') return false;
+    if (root.className === 'gone' || root.className === 'joining') return false;
     if (typeof key !== 'string') {
       if (!key || key.introPhase !== introPhase || key.target !== document.activeElement) return false;
       key = key.key;
@@ -1335,9 +1387,6 @@
   }
 
   // ------------------------------------------------------------ heartbeat --
-  // The first mouse move still releases the key guard on an older client.
-  var moved = false;
-  window.addEventListener('mousemove', function () { moved = true; }, { capture: true, once: true });
   // Every two seconds while the choice is up. The plugin reloads the page
   // after six seconds without one, which is how a page that dies under the
   // mouse comes back instead of leaving a blank menu.
@@ -1361,6 +1410,8 @@
       bridge's stop on the document.
     */
     isOpen: function () { return root.className !== 'gone'; },
+    isJoining: function () { return !!(early || (sent && !waiting && !acked)); },
+    hasSeat: function () { return cleared; },
     play: play,
     previewState: previewResult,
     acked: onAcked,
@@ -1368,7 +1419,19 @@
     // window Windows is sending the keys to. See keysCount above.
     // And at once with the same n when the page asks 'select:keycheck <n>'.
     keys: keysSay,
-    close: function () { previewClose(); root.className = 'gone'; },
+    close: function () {
+      acked = true;
+      waiting = false;
+      stopRetry();
+      clearInterval(relayWatch);
+      turnOff();
+      clearEta();
+      cancelLoading(false);
+      if (vid && vid.pause) vid.pause();
+      window.thornswoodSelect.stopMusic();
+      previewClose();
+      root.className = 'gone';
+    },
     stopMusic: function () {
       if (!audio) return;
       removeMusicRetry();

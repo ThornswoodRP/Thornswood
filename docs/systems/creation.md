@@ -5,7 +5,11 @@ A new character is made in the game, not in the launcher.
 With the game in front, Enter or Space opens the sealed scroll. Tab and
 Shift Tab move between its checkbox and Continue; Space ticks the box and
 Enter on Continue opens the character list. Arrow keys or 1-9 choose a
-slot, and Enter plays it.
+slot, and Enter plays it. Play and Enter bring up the Thornswood loading
+screen with a hint straight away. While the game is still starting, Escape
+can take back a choice it has yet to receive. A full world shows your place
+in line. If the server turns you away, the character list shows the reason.
+Changing characters uses the same screen while your new character arrives.
 
 The game loads to its main menu. An empty slot starts a character. They
 arrive in the creation cellar and the race menu opens. The cellar is a copy
