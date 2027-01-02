@@ -7629,7 +7629,7 @@
       var plain = !n.letter && !n.haul;
       rows.push({
         n: i + 1,
-        job: !!n.job,
+        job: !!n.job && !(n.letter && n.toPid === 0),
         letter: !!n.letter,
         name: n.name || 'somebody',
         title: plain ? String(n.title || '') : '',
@@ -9265,6 +9265,10 @@
     var n = list[at];
     if (n.down) {
       toProfile(profileId, 'That one has been taken down.');
+      return true;
+    }
+    if (n.letter && n.toPid === 0) {
+      toProfile(profileId, 'There is nobody to deliver that to.');
       return true;
     }
     if (!n.job) {
@@ -13683,6 +13687,11 @@
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
               box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0, cells: 0, taxes: 0, lost: 0 };
     var reg = false, lawChanged = false, beds = false;
+    function releaseAddressee(n) {
+      if (!mine(n.toPid)) { return false; }
+      if (clearPostAddressee(n)) { c.handedBack++; }
+      return true;
+    }
     Object.keys(rideJourneys).forEach(function(pid) {
       if (mine(pid)) { delete rideJourneys[pid]; c.journeys=(c.journeys || 0)+1; reg=true; }
     });
@@ -13758,13 +13767,17 @@
         }
         if (mine(n.deliveredTo)) { n.deliveredTo = 0; if (n.letter) { delete n.text; } touched = true; }
         if (n.signed && mine(n.signed.pid)) { delete n.signed; touched = true; }
-        // A letter for this character is for nobody now: the profile comes back as a new character (#4834).
-        if (mine(n.toPid)) { n.toPid = 0; touched = true; }
+        if (releaseAddressee(n)) { touched = true; }
         if (mine(n.downBy)) { n.downBy = 0; touched = true; }
         if (mine(n.doneBy)) { n.doneBy = 0; touched = true; }
         if (touched) { c.lines++; reg = true; }
       }
     }
+    // A pending post must not restore the name once its pack save lands.
+    debits.forEach(function (debit) {
+      if (debit && (debit.kind === 'letter' || debit.kind === 'parcel') && debit.data &&
+          debit.data.made && releaseAddressee(debit.data.made)) { c.lines++; reg = true; }
+    });
     // A pending deposit can land after this save. Keep the pack receipt
     // and the goods, but do not put the deleted recipient back.
     debits.forEach(function (debit) {
@@ -13896,6 +13909,36 @@
     return { counts: c, saved: saved };
   }
 
+  function clearPostAddressee(n) {
+    n.toPid = 0;
+    delete n.to;
+    if (n.down || n.delivered) { return false; }
+    // Keep the goods, pay and any pending parcel receipt as they were.
+    var carried = !!n.taken;
+    n.taken = 0;
+    delete n.takenName;
+    delete n.takenAt;
+    return carried;
+  }
+
+  // #11025: the old deletion hook wrote zero, but left the name and claim.
+  // Repair those saved notices once on load, before anyone can use the board.
+  function restoreOrphanedPost() {
+    var changed = false;
+    Object.keys(notices).forEach(function (hold) {
+      var list = notices[hold];
+      if (!Array.isArray(list)) { return; }
+      list.forEach(function (n) {
+        if (!n || !n.letter || n.toPid !== 0 || n.down || n.delivered ||
+            !(n.to || n.taken || n.takenName || n.takenAt)) { return; }
+        clearPostAddressee(n);
+        changed = true;
+      });
+    });
+    if (changed) { save(); }
+  }
+
+  restoreOrphanedPost();
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
   (g.__thornswoodRenamed = g.__thornswoodRenamed || {}).property = renamed;
   rolesRead();
