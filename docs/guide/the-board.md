@@ -201,10 +201,12 @@ to the title, as for any issue. When neither names one, the report gets no
 area label, and `triage` alone says it waits to be sorted; it never carries
 `area: triage` as well (#4261).
 
-A post in Discord's #suggestions or #test-findings comes the same way: the
-bot files it with `triage`, as a `Suggestion` or a `Tester report`, and
-answers on the post when its issue closes
-(`bot\README.md`, Testing).
+The bot files posts in #suggestions, #test-findings and #dev-test-findings
+with `triage` and either `Suggestion` or `Tester report`. It answers on the
+post with the issue number and again when the issue closes. Private Dev
+reports also get `Dev Findings`. Search #dev-test-findings for the issue
+number to read the post, then summarize the problem on the board without
+names, private links, attachments or logs (`bot\README.md`, Testing).
 
 To sort one, read it, put on the right `area:` label if it has none or the
 wrong one, and take `triage` off. `area: triage` is for issues the team

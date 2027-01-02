@@ -67,7 +67,12 @@ function Get-PackageReferences([string]$Root, [string[]]$Dirs, [string[]]$Ignore
         foreach ($p in @(Get-ChildItem -LiteralPath $full -Filter '*.csproj' -File)) {
             $x = [xml][IO.File]::ReadAllText($p.FullName)
             foreach ($n in @($x.SelectNodes('//PackageReference'))) {
-                $v = [string]$n.GetAttribute('Version')
+                # A written pin may be an attribute or a child element (#4161).
+                $v = $n.GetAttribute('Version').Trim()
+                if (-not $v) {
+                    $child = $n.SelectSingleNode('Version')
+                    if ($null -ne $child) { $v = $child.InnerText.Trim() }
+                }
                 if (-not $v -or $v.Contains('$(')) { continue }
                 if ($Ignored -contains [string]$n.GetAttribute('Include')) { continue }
                 $rel = $p.FullName.Substring($Root.TrimEnd('\', '/').Length + 1).Replace('\', '/')

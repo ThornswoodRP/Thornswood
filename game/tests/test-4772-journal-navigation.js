@@ -95,6 +95,20 @@ for(const [action,line]of [['+ New page',NEW_PAGE],['+ New journal',NEW_BOOK]]){
  added(p,NEW_PAGE);
  yes('a reply after moving on keeps edits on the selected page',p.title()==='Next'&&p.text()==='New draft');
 }
+{
+ const p=rig(), count=()=>p.sent.filter(l=>l===NEW_PAGE).length;
+ const refusal={journalId:'j1',pageId:'p9',title:'New page',text:'',status:'refused',newPage:true,seq:1};
+ p.state.journalSave=refusal;p.feed();
+ p.go('+ New page');
+ p.state.journalSave={...refusal,seq:2};p.feed();
+ yes('a refused new page keeps the current draft',p.title()===TITLE&&p.text()===TEXT);
+ p.go('+ New page');yes('New page sends again after its save was refused',count()===2);
+ p.state.journals[0].title='First updated';p.feed();p.go('+ New page');
+ yes('the old refusal does not clear the next outstanding request',count()===2);
+ p.state.journalSave={...refusal,status:'saved',seq:3};
+ p.state.journals[0].pages.push({id:'p9',title:'New page',text:''});p.feed();
+ yes('the successful second request opens the new page',p.title()==='New page');
+}
 const moves=[['page',p=>p.go('Two')],['journal',p=>p.go('Second')],['shared list',p=>p.press(/^Shared with Me/)],['read only view',p=>p.press('Read Only View')],
  ['another tab',p=>{p.menu.openTab('quests');return true;}],['closing the menu',p=>{p.menu.toggle();return true;}]];
 for(const [name,go]of moves){

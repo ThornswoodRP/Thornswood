@@ -70,6 +70,7 @@ let ROWS = [];
 function sessionRows() { return ROWS; }
 
 eval([
+  grab('isObjectLike'), grab('readSlogSet'),
   grab('writeWhole'), grab('slogFile'), grab('writeSlogSet'), grab('slogTrim'), grab('putSessionLogs'),
   grab('retentionSay'), grab('pruneSessionLogs'), grab('serverLogGenerations'), grab('serverLogSlice')
 ].join('\n'));
@@ -349,6 +350,45 @@ const lo = readTrouble({ 'skyrim-platform.log':
   '[18:11:18:271] [Script] Error: Load order check failed! Indices: [21]\n' });
 yes('the game finding its load order is not the server\'s is yellow, not red', lo && lo.level === 'warn');
 yes('and it says the game showed LOAD ORDER ERROR', lo && /the game showed LOAD ORDER ERROR/.test(lo.why));
+const platform = 'skyrim-platform.log';
+const script = '[18:11:18:271] [Script] ';
+const legacyMissing = readTrouble({ [platform]: script + 'Error: Missing some server mods\n' });
+yes('an older upload can still report missing mods', legacyMissing && legacyMissing.level === 'warn' &&
+    /fewer plugins/.test(legacyMissing.why));
+
+// #11083: run these saved examples even on a checkout without the engine.
+const missingFull = script + 'Server has 10 full plugins, we have 9';
+const wrongLight = script + '0-th light plugin (numbered from 0) does not match.';
+const tooFew = readTrouble({ [platform]: 'start\r\n' + missingFull + '\r\n' + script + 'Only the server has: #9 {}\r\n' });
+yes('a shorter full list reports the count comparison numerically, in yellow', tooFew &&
+    tooFew.level === 'warn' && tooFew.file === platform && tooFew.line === missingFull &&
+    /fewer full plugins/.test(tooFew.why) && !/ended|refus|LOAD ORDER ERROR/.test(tooFew.why));
+const wrong = readTrouble({ [platform]: script + 'Server has 9 full plugins, we have 10\n' + wrongLight });
+yes('a light mismatch at zero keeps the actual evidence after an extra-plugin notice', wrong &&
+    wrong.level === 'warn' && wrong.file === platform && wrong.line === wrongLight &&
+    /light plugin at index 0/.test(wrong.why) && !/ended|refus|LOAD ORDER ERROR/.test(wrong.why));
+yes('a client with no light plugins can be short of one', readTrouble({
+  [platform]: script + 'Server has 1 light plugins, we have 0'
+})?.level === 'warn');
+yes('the full list can differ without being short', /full plugin at index 21/.test(readTrouble({
+  [platform]: script + '21-th full plugin (numbered from 0) does not match.'
+})?.why));
+for (const message of [
+  'Server has 9 full plugins, we have 10',
+  'Server has 0 light plugins, we have 1',
+  'Server has 12 light plugins, we have 12',
+  'Server has 12 full plugins, we have ',
+  'Server has 12 full plugins, we have 1 more',
+  'Only the server has: #1 {"filename":"Example.esp"}',
+  '1-th full plugin (numbered from 0) could not be measured.',
+  'Server mod list could not be fetched after retries.',
+  'LOAD ORDER WARNING: you have more mods than server!',
+  'Scan explains: Server has 12 full plugins, we have 9'
+]) yes('no client mismatch from ' + message, readTrouble({ [platform]: script + message + '\n' }) === null);
+yes('a launcher explaining the same message is not the client check',
+    readTrouble({ 'launcher.log': PLAY + missingFull + '\n' + wrongLight }) === null);
+yes('a crash outranks a current load order warning',
+    readTrouble({ [platform]: missingFull + '\nUncaught TypeError: x\n' }).level === 'bad');
 
 const both = readTrouble({
   'launcher.log': PLAY + 'Update failed: locked\n',
@@ -464,6 +504,8 @@ yes('a crash still outranks the server',
     readTrouble({ 'launcher.log': LATER, 'thornswood-front.log': 'Uncaught TypeError: x\n' }, SRV, 42).level === 'bad');
 yes('the server outranks the launcher\'s own Scan lines',
     readTrouble({ 'launcher.log': LATER + DJINN }, SRV, 42).file === 'server');
+yes('a real server refusal outranks a current client warning',
+    readTrouble({ [platform]: wrongLight }, SRV, 42)?.file === 'server');
 
 /* The words these read are other files' words. If one moves, this says so. */
 const GM = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8');
@@ -478,12 +520,44 @@ const SHELL_PLAY = fs.readFileSync(path.join(REPO_DIR, 'launcher', 'app', 'Shell
 yes('ShellPlay.cs still starts a session in launcher.log with the line this cuts at',
     SHELL_PLAY.indexOf('Log("' + eval(grabLine('SESSION_START_MARK').replace(/^const SESSION_START_MARK = /, '')) + '" + Updater.Version') >= 0);
 const CLIENT = path.join(REPO_DIR, 'engine', 'skymp', 'skymp5-client', 'src', 'services', 'services', 'loadOrderVerificationService.ts');
-if (fs.existsSync(CLIENT)) {
-  const LOV = fs.readFileSync(CLIENT, 'utf8');
-  yes('the client still logs "Load order check failed" and "Missing some server mods"',
-      LOV.indexOf('Load order check failed!') >= 0 && LOV.indexOf('Missing some server mods') >= 0);
-} else {
-  console.log('SKIP  the engine is not checked out here, so the client\'s own words are not read');
+async function checkClientLogs() {
+  if (!fs.existsSync(CLIENT)) {
+    console.log('SKIP  the engine is not checked out here, so the client\'s own words are not read');
+    return;
+  }
+  // Run the pinned evaluator and service together. Supply the lists and catch
+  // printConsole, leaving the comparison and the messages to the real code.
+  const source = [path.join(path.dirname(CLIENT), 'loadOrderCheck.ts'), CLIENT]
+    .map(f => fs.readFileSync(f, 'utf8').replace(/^import [^;]+;/gm, '').replace(/^export /gm, '')).join('\n');
+  const lines = [];
+  const Service = new Function('ClientListener', 'SettingsService', 'printConsole',
+    require('node:module').stripTypeScriptTypes(source, { mode: 'transform' }) +
+    '\nreturn LoadOrderVerificationService;')(class {}, class {}, line => lines.push(script + line));
+  async function check(client, server, expected, why) {
+    lines.length = 0;
+    const service = new Service({ storage: {}, settings: {} }, {
+      once() {}, lookupListener() { return { getServerMods: async () => server }; }
+    });
+    service.getClientMods = () => client;
+    service.updateText = () => {};
+    await service.verifyLoadOrder();
+    const found = readTrouble({ [platform]: lines.join('\n') });
+    yes('pinned client emitted ' + expected, lines.some(line => line === script + expected));
+    yes('staff interpretation of ' + expected, why
+      ? found && found.level === 'warn' && found.line === script + expected && why.test(found.why)
+      : found === null);
+  }
+  const mod = { filename: 'Example.esp', size: 32, crc32: -1 };
+  const empty = { mods: [], light: [] };
+  const full = { ...empty, mods: [mod] };
+  const light = { ...empty, light: [mod] };
+  await check(empty, light, 'Server has 1 light plugins, we have 0', /fewer light plugins/);
+  await check(full, empty, 'Server has 0 full plugins, we have 1');
+  await check({ ...empty, mods: [{ ...mod, size: 33 }] }, full,
+    '0-th full plugin (numbered from 0) does not match.', /full plugin at index 0/);
+  await check({ ...empty, light: [{ ...mod, size: 0 }] }, light,
+    '0-th light plugin (numbered from 0) could not be measured.');
+  await check(empty, null, 'Server mod list could not be fetched after retries.');
 }
 
 // ---- the rows written before #945 are read again, once ---------------------
@@ -492,13 +566,21 @@ function putSessions(rows) { ROWS = rows; return true; }
 eval([grab('sessionKey'), grab('applyTrouble'), grab('rereadTrouble')].join('\n'));
 putSessionLogs('stale945stale945', '555', { 'launcher.log': DJINN + FIXED + LATER });
 putSessionLogs('crash945crash945', '555', { 'launcher.log': LATER, 'thornswood-front.log': 'Uncaught TypeError: x\n' });
+for (const session of ['miss11083', 'refused11083', 'watched11083']) {
+  putSessionLogs(session, '555', { [platform]: missingFull + '\n' });
+}
 ROWS = [
   { session: 'stale945stale945', who: '555', trouble: 'the game refused them over the load order',
     troubleAt: 'warn', troubleFile: 'launcher.log', troubleLine: DJINN.trim() },
   { session: 'crash945crash945', who: '555', trouble: 'a script threw and nothing caught it',
     troubleAt: 'bad', troubleFile: 'thornswood-front.log', troubleLine: 'Uncaught TypeError: x' },
-  { session: 'nologs945nologs9', who: '555', trouble: 'the game refused them over the load order', troubleAt: 'warn' }
+  { session: 'nologs945nologs9', who: '555', trouble: 'the game refused them over the load order', troubleAt: 'warn' },
+  { session: 'miss11083', who: '555', troubleRules: 3 },
+  { session: 'refused11083', who: '555', troubleRules: 3 },
+  { session: 'watched11083', who: '555', troubleRules: 3 }
 ];
+applyTrouble(ROWS[4], refused);
+applyTrouble(ROWS[5], watched);
 rereadTrouble();
 yes('a stored session labelled from a days old Scan line is clean once read again',
     !ROWS[0].trouble && !ROWS[0].troubleAt && !ROWS[0].troubleLine);
@@ -506,6 +588,11 @@ yes('a genuine crash stays red', ROWS[1].troubleAt === 'bad');
 yes('a session with no stored logs keeps what it had, there is nothing to read it against',
     ROWS[2].trouble === 'the game refused them over the load order');
 yes('every row is marked read under these rules', ROWS.every(r => r.troubleRules === TROUBLE_RULES));
+yes('a previous ruleset missed a current client warning, now yellow',
+    ROWS[3].troubleAt === 'warn' && ROWS[3].troubleLine === missingFull);
+yes('rereading only the client logs preserves the server refusal and watch-only evidence',
+    ROWS[4].trouble === refused.why && ROWS[4].troubleLine === refused.line &&
+    ROWS[5].trouble === watched.why && ROWS[5].troubleLine === watched.line);
 ROWS[1].trouble = 'left alone';
 rereadTrouble();
 yes('and a row already read under these rules is not read again', ROWS[1].trouble === 'left alone');
@@ -695,9 +782,10 @@ yes('a second note for the same session is not added twice', again.length === 1)
     // A file where the folder should be: the set cannot be written.
     const notAFolder = path.join(TMP, 'not-a-folder');
     fs.writeFileSync(notAFolder, 'a file where the session-logs folder should be');
-    const putInto = new Function('fs', 'path', 'crypto', 'SLOGS', 'SLOG_ONE', 'SLOG_ALL', 'SLOG_NAMES',
-      grab('writeWhole') + '\n' + grab('slogFile') + '\n' + grab('writeSlogSet') + '\n' + grab('slogTrim') + '\n' + grab('putSessionLogs') + '\nreturn putSessionLogs;')(
-      fs, path, crypto, notAFolder, SLOG_ONE, SLOG_ALL, SLOG_NAMES);
+    const makeWriter = new Function('fs', 'path', 'crypto', 'SLOGS', 'SLOG_ONE', 'SLOG_ALL', 'SLOG_NAMES',
+      ['writeWhole', 'slogFile', 'writeSlogSet', 'slogTrim', 'isObjectLike', 'readSlogSet', 'putSessionLogs']
+        .map(grab).join('\n') + '\nreturn putSessionLogs;');
+    const putInto = makeWriter(fs, path, crypto, notAFolder, SLOG_ONE, SLOG_ALL, SLOG_NAMES);
     const got = putInto('fail2736fail2736', '111', { 'launcher.log': 'a crash worth keeping\n' });
     yes('a set the folder will not take answers failed, not nothing', got === 'failed');
     const line = said.filter((l) => l.indexOf('session-logs ') >= 0 && l.indexOf('"write-failed"') >= 0)[0] || '';
@@ -711,11 +799,48 @@ yes('a second note for the same session is not added twice', again.length === 1)
     const BADK = 'bad27362736bad2';
     fs.writeFileSync(slogFile(BADK), '{"logs": {"launcher.log": "truncat');
     const before = fs.readFileSync(slogFile(BADK), 'utf8');
-    yes('a replay of a set that will not read is still refused', putSessionLogs(BADK, '111', { 'launcher.log': 'clean\n' }) === 'already');
+    yes('a set that will not read cannot confirm an earlier upload', putSessionLogs(BADK, '111', { 'launcher.log': 'clean\n' }) === 'failed');
     yes('and the set that will not read is not written over', fs.readFileSync(slogFile(BADK), 'utf8') === before);
     yes('and it is said as session-logs set-unreadable with its key',
         said.some((l) => l.indexOf('session-logs ') >= 0 && l.indexOf('"set-unreadable"') >= 0 && l.indexOf(BADK) >= 0));
     yes('and nothing it held is in the line', !said.some((l) => l.indexOf('truncat') >= 0));
+
+    // #11076. Only a readable, matching first upload warrants a final 409.
+    // This log name was accepted on old builds and has since been retired.
+    const previous = { session: BADK, who: '111', at: Date.now(), bytes: 3, logs: { 'thornswood-dress.log': 'old' } };
+    const held = { ...previous, chatOnly: true, chat: { lines: [] }, bytes: 0, logs: {}, sha256: {} };
+    for (const [kind, bad] of [
+      ['null', null], ['scalar', 3], ['array', []], ['empty object', {}],
+      ['missing logs', { ...previous, logs: undefined }], ['empty logs', { ...previous, logs: {} }],
+      ['invalid log', { ...previous, logs: { 'launcher.log': 1 } }],
+      ['other session', { ...previous, session: K }], ['other account', { ...previous, who: '222' }],
+      ['no held chat', { ...held, chat: null }], ['invalid lines', { ...held, chat: { lines: 'none' } }],
+      ['wrong chat owner', { ...held, who: '222' }], ['chat with logs', { ...held, logs: previous.logs }],
+      ['inconsistent chat marker', { ...held, chatOnly: 'true' }], ['chat with recorded log bytes', { ...held, bytes: 5 }],
+      ['damaged chat line', { ...held, chat: { lines: [null] } }], ['chat with recorded log hashes', { ...held, sha256: { 'crash.log': 'hash' } }],
+      ['partial set', { ...previous, bytes: 10 }],
+      ['missing recorded log', { ...previous, sha256: { 'crash.log': 'a'.repeat(64) } }],
+      ['truncated hash list', { ...previous, sha256: {} }],
+      ['same length damage', { ...previous,
+        sha256: { 'thornswood-dress.log': crypto.createHash('sha256').update('bad').digest('hex') } }]
+    ]) {
+      const raw = JSON.stringify(bad);
+      fs.writeFileSync(slogFile(BADK), raw);
+      yes(kind + ' is left untouched and the launcher keeps its copy',
+          putSessionLogs(BADK, '111', { 'launcher.log': 'new' }) === 'failed' && fs.readFileSync(slogFile(BADK), 'utf8') === raw);
+    }
+    fs.writeFileSync(slogFile(BADK), JSON.stringify(previous));
+    const denied = makeWriter({
+      ...fs,
+      existsSync: (file) => file !== slogFile(BADK) && fs.existsSync(file),
+      readFileSync() { throw Object.assign(new Error('access denied'), { code: 'EACCES' }); }
+    }, path, crypto, SLOGS, SLOG_ONE, SLOG_ALL, SLOG_NAMES);
+    yes('a permission error is not a missing set', denied(BADK, '111', { 'launcher.log': 'later' }) === 'failed' &&
+        fs.readFileSync(slogFile(BADK), 'utf8') === JSON.stringify(previous));
+    fs.writeFileSync(slogFile(BADK), JSON.stringify(previous));
+    yes('the original readable historical report still confirms an upload',
+        putSessionLogs(BADK, '111', { 'launcher.log': 'later' }) === 'already' &&
+        JSON.parse(fs.readFileSync(slogFile(BADK), 'utf8')).logs['thornswood-dress.log'] === 'old');
 
     // The bot's crash note: true when written, false and said when not.
     said.length = 0;
@@ -745,7 +870,12 @@ yes('a second note for the same session is not added twice', again.length === 1)
   yes('and answers a row that will not write with read false', /if \(!putSessions\(rows\)\)[\s\S]*?answer\.read = false/.test(handler));
   yes('and a crash note that will not write with noted false', /!noteTrouble\(rows\[at\], found\)\) answer\.noted = false/.test(handler));
 }
-console.log('');
-console.log(pass + ' passed, ' + fail + ' failed');
-try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { }
-process.exitCode = fail ? 1 : 0;
+checkClientLogs().catch(error => {
+  console.error(error);
+  yes('the pinned client ran', false);
+}).finally(() => {
+  console.log('');
+  console.log(pass + ' passed, ' + fail + ' failed');
+  try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { }
+  process.exitCode = fail ? 1 : 0;
+});

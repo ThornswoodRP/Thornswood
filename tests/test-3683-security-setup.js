@@ -39,7 +39,7 @@
        job's write limited to the Security tab, publishing nothing outside
        it, and uploads with CodeQL's upload-sarif at the SHA codeql.yml runs.
     D. Dependabot watches every manifest this repository has, and only those:
-       every entry's directory holds the manifest its ecosystem reads, and a
+       GitHub Actions reads the workflows from a root entry. A
        go.mod, package.json or pip requirements file means an entry for
        its folder is owed (#4161: the linter's pin in
        .github/ruff-requirements.txt was not watched). The npm lockfiles
@@ -201,7 +201,7 @@ yes('C  and the reader fails the text it replaced',
 // ---- D. Dependabot ----------------------------------------------------------
 // The manifest each ecosystem reads, by the names this repository could have.
 // The grouped NuGet directories are checked by test-4161-package-notices.ps1.
-const MANIFEST = { 'github-actions': null, pip: /requirements[^/]*\.(txt|in)$|^pyproject\.toml$/, npm: /^package\.json$/, gomod: /^go\.mod$/ };
+const MANIFEST = { pip: /requirements[^/]*\.(txt|in)$|^pyproject\.toml$/, npm: /^package\.json$/, gomod: /^go\.mod$/ };
 function entries(t) {
   return entryBlocks(t).flatMap(({ eco, text }) => {
     const dir = /^    directory: "?([^"\n]+)"?$/m.exec(text);
@@ -211,19 +211,24 @@ function entries(t) {
 function dependabotFaults(list, files) {
   const bad = [];
   const folder = (e) => e.dir.replace(/^\/+|\/+$/g, '') || '.';
+  // One root entry covers all workflows, not one for their folder (#4161).
+  const hasWorkflows = files.some((f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f));
+  if (hasWorkflows && !list.some((e) => e.eco === 'github-actions')) {
+    bad.push('tracked workflows have no github-actions entry at /');
+  }
   for (const e of list) {
-    const dir = folder(e);
-    if (!(e.eco in MANIFEST)) { bad.push(e.eco + ' is an ecosystem this reader does not know'); continue; }
     if (e.eco === 'github-actions') {
-      if (!files.some((f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f))) { bad.push('github-actions has no workflows to watch'); }
+      if (e.dir !== '/') { bad.push('github-actions must watch / instead of ' + e.dir); }
+      if (!hasWorkflows) { bad.push('github-actions has no workflows to watch'); }
       continue;
     }
+    const dir = folder(e);
+    if (!(e.eco in MANIFEST)) { bad.push(e.eco + ' is an ecosystem this reader does not know'); continue; }
     const here = files.filter((f) => path.posix.dirname(f) === dir && MANIFEST[e.eco].test(path.posix.basename(f)));
     if (!here.length) { bad.push(e.eco + ' ' + e.dir + ' holds no manifest'); }
   }
   // Start from tracked files too, so a missing ecosystem cannot pass (#4161).
   for (const [eco, manifest] of Object.entries(MANIFEST)) {
-    if (!manifest) { continue; }
     for (const f of files) {
       if (!manifest.test(path.posix.basename(f)) || (eco === 'npm' && /(^|\/)node_modules\//.test(f))) { continue; }
       const dir = path.posix.dirname(f);
@@ -234,7 +239,7 @@ function dependabotFaults(list, files) {
 }
 let tracked = [];
 try {
-  tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').filter(Boolean);
+  tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 }).split('\n').filter(Boolean);
 } catch (e) { console.log('  git ls-files: ' + e.message); }
 // The submodule's own files are the fork's, watched there.
 tracked = tracked.filter((f) => !/^engine\//.test(f));
@@ -243,6 +248,16 @@ const dep = entries(read('.github/dependabot.yml'));
 yes('D  dependabot.yml has entries to read (' + dep.map((e) => e.eco + ' ' + e.dir).join(', ') + ')', dep.length >= 2);
 const depBad = dependabotFaults(dep, tracked);
 yes('D  tracked manifests and their update directories match' + (depBad.length ? ' (' + depBad.join('; ') + ')' : ''), depBad.length === 0);
+const actions = (dir) => entries('  - package-ecosystem: github-actions\n    directory: ' + dir + '\n');
+const workflows = ['.github/workflows/build.yml', '.github/workflows/check.yaml'];
+yes('D  the root Actions entry covers both workflow extensions (#4161)',
+    workflows.every((f) => dependabotFaults(actions('/'), [f]).length === 0));
+yes('D  tracked workflows need an Actions entry even when another ecosystem watches the root',
+    dependabotFaults([{ eco: 'npm', dir: '/' }], [...workflows, 'package.json']).length === 1);
+yes('D  an Actions entry moved to the workflow folder misses the required root',
+    dependabotFaults(actions('/.github/workflows'), workflows).length === 1);
+yes('D  nested files and other YAML do not count as workflows',
+    dependabotFaults(actions('/'), ['.github/workflows/sub/job.yml', '.github/dependabot.yml']).length === 1);
 yes('D  and the reader fails an npm entry with no package.json and a package.json with no entry',
     dependabotFaults([{ eco: 'npm', dir: '/site' }], ['site/server.js', 'voice/package.json']).length === 2);
 yes('D  and a pip manifest with no entry for its folder, the linter\'s among them (#4161)',

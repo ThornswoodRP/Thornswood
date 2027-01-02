@@ -1203,6 +1203,37 @@ foreach ($scan in @(1,23,36)) {
   yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
   const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
   yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space or the cell the character is in/.test(away.st[0].note));
+  // Windhelm's docks gate (#8752, #9523). Its two leaves run along local Y.
+  // The arrival markers are on the -X side in the city and +X at the docks.
+  {
+    const route = JSON.parse(read(path.join('tests', 'real-client', 'gates-9520-9523.json'))).steps;
+    const steps = route.filter(s => s.task === 8752);
+    const sides = steps.filter(s => s.do === 'face' && !s.stay);
+    const inside = 'a17d3:Skyrim.esm', outside = 'a17d2:Skyrim.esm';
+    yes('Windhelm uses the two sides of the docks gate and no removed city plugin or second teleport',
+        !/WindhelmSSE\.esp/i.test(JSON.stringify(route)) && sides.length === 2 &&
+        sides[0].ref === inside && sides[1].ref === outside && steps.filter(s => s.do === 'page').length === 1 &&
+        /\/tp windhelm/.test(steps[0].js) && route.some(s => s.task === 9520));
+    [inside, outside].forEach(function (ref, i) {
+      const step = sides[i] || {};
+      const r = run([step, { do: 'end' }], { [ref]: gate(parseInt(ref, 16), 0, 0, { heading: 45 }) });
+      const localX = (r.at.x - r.at.y) / Math.SQRT2;
+      yes('  stands on the arrival side of ' + ref + ', across the gate leaves',
+          r.st[0] && r.st[0].ok && Math.abs(r.at.x + r.at.y) < 0.01 &&
+          Math.abs(Math.abs(localX) - step.out) < 0.01 && (i ? localX > 0 : localX < 0));
+      const leg = steps.slice(steps.indexOf(step) + 1, i ? steps.length : steps.indexOf(sides[1]));
+      const press = leg.findIndex(s => s.do === 'key' && s.code === 18);
+      const wait = leg[press + 1] || {}, landed = leg[press + 2] || {};
+      yes('  opens ' + ref + ' with E and must finish the trip',
+          press >= 0 && wait.for === 'menu' && wait.menu === 'Loading Menu' && wait.open && !wait.skip &&
+          landed.for === 'world' && !landed.skip);
+    });
+    const last = steps.slice(steps.indexOf(sides[1]) + 1);
+    const cameBack = last.findIndex(s => s.do === 'face' && s.ref === inside && s.stay);
+    yes('  confirms the city side after returning without moving the character',
+        cameBack > 0 && cameBack > last.findIndex(s => s.for === 'world') &&
+        last.slice(cameBack).some(s => s.do === 'refs' && s.refs.includes('f3c1f:Skyrim.esm') && s.refs.includes('383c2:Skyrim.esm')));
+  }
   // Indoors there is no world space, and the cell is the place: the creation
   // cellar's doors are stood before from inside the cellar.
   const cellarCell = { getFormID: function () { return 0x502a000; } };
@@ -1375,25 +1406,32 @@ foreach ($scan in @(1,23,36)) {
   {
     // #9548 and #9514, two tester reports read in the game. The dance is the
     // wheel's own Dance, clicked by the ids the wheel's page draws, in third
-    // person, and watched past the emote plugin's twenty seconds of graph
-    // lines; the bedroll is Iron-Breaker Mine's, pressed and left with E.
+    // person through several repeats of the clip. The bedroll is Iron-Breaker
+    // Mine's, pressed and left with E.
     let db = [];
     try { db = JSON.parse(read(path.join('tests', 'real-client', 'dance-bedroll.json')) || '{}').steps || []; } catch (e4) { db = []; }
     const wheel = read(path.join('game', 'ui', 'thornswood-emotes.js'));
     const emotes = read(path.join('game', 'plugins', 'thornswood-emotes.js'));
     const dance = db.filter(function (x) { return x.task === 9548; });
     const click = dance.filter(function (x) { return x.do === 'page'; })[0];
-    const waited = dance.slice(dance.indexOf(click) + 1).filter(function (x) { return x.do === 'wait' && x.for === 'time'; })
-      .reduce(function (a, x) { return a + x.ms; }, 0);
-    const watchMs = Number((/const WATCH_MS = (\d+);/.exec(emotes) || [])[1]);
+    const views = dance.filter(function (x) { return x.do === 'key' && x.code === 33; });
+    // Count only time between clicking Dance and switching back to first person.
+    let elapsed = 0;
+    const pictures = [];
+    dance.slice(dance.indexOf(click) + 1, dance.indexOf(views[1])).forEach(function (x) {
+      if (x.do === 'wait' && x.for === 'time') { elapsed += x.ms; }
+      if (x.do === 'shot') { pictures.push([x.name, elapsed]); }
+    });
     yes('dance-bedroll.json opens the wheel with its key and clicks Dance by the ids and the button the wheel\'s page draws',
         dance.some(function (x) { return x.do === 'key' && x.code === Number((/key\('WheelKey', (\d+)\)/.exec(emotes) || [])[1]); }) && !!click &&
         /thornswood-emote-find/.test(click.js) && /#thornswood-emote-rows button\[data-play="Dance"\]/.test(click.js) && /thornswood-wheel/.test(click.js) &&
         wheel.indexOf("id=\"thornswood-emote-find\"") >= 0 && wheel.indexOf("id=\"thornswood-emote-rows\"") >= 0 &&
         wheel.indexOf('data-play="') >= 0 && /thornswood-wheel\.gone\{display:none\}/.test(wheel) && /\{ name: 'Dance', event: '/.test(emotes));
-    yes('  in third person and back, with its weapon put away first, and watches past the emote plugin\'s ' + watchMs + ' ms of graph lines',
-        dance[0] && dance[0].do === 'sheathe' && dance.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
-        watchMs > 0 && waited > watchMs);
+    yes('  puts the weapon away, takes third-person pictures through three repeats of Dance and switches back',
+        dance[0] && dance[0].do === 'sheathe' && views.length === 2 && dance.indexOf(views[0]) < dance.indexOf(click) &&
+        [1, 4, 8, 14, 21].every(function (s) {
+          return pictures.some(function (p) { return p[0] === 'dance-' + s + 's' && p[1] === s * 1000; });
+        }));
     const bed = db.filter(function (x) { return x.task === 9514; });
     const tp = bed.filter(function (x) { return x.do === 'page' && /\/tp iron-breaker mine/.test(x.js || ''); });
     const presses = bed.filter(function (x) { return x.do === 'key' && x.code === 18; });

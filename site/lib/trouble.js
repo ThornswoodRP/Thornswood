@@ -16,7 +16,7 @@ const path   = require('path');
 const { FOR_BOT } = require('./base');
 const { jsonFile, putJson } = require('./store');
 const { putSessions, retentionSay, sessionKey, sessionRows, SESSIONS_DAYS,
-  slogFile } = require('./sessions');
+  SKYRIM_EXIT, slogFile } = require('./sessions');
 
 /*
   Did this session go wrong, and how badly?
@@ -57,8 +57,9 @@ const TROUBLE_BAD = [
   ['FATAL',               'something fatal']
 ];
 
-/* The load order lines are the game's own check, as it writes them to Skyrim
-   Platform's log (loadOrderVerificationService in the client), not the words
+/* The older load order lines are the game's own check, as it wrote them to
+   Skyrim Platform's log. The current client prints the counts or the index
+   instead (see clientLoadOrder below). Neither check looks for the words
    LOAD ORDER ERROR. Those words are only ever painted on the game's screen,
    never logged by the game; the one log that carries them is the launcher's,
    inside its own Scan sentences ("The game shows that as LOAD ORDER ERROR"),
@@ -188,14 +189,37 @@ function crashOf(logs) {
 
 /* Red before yellow. Keep the crash report first, then a Windows exception
    exit observed by the launcher, then other red lines and load order. */
-const SKYRIM_EXIT = [['Skyrim ended with Windows exception 0x', 'the Skyrim process exited with a Windows exception']];
 function readTrouble(logs, serverLines, profile) {
   const mine = {};
   for (const name of Object.keys(logs || {})) mine[name] = thisSessionOf(name, logs[name]);
+
+  // loadOrderVerificationService prints the same line for too few and too
+  // many plugins. Only the former means something is missing. A name in an
+  // "Only the server has" line by itself cannot tell those cases apart.
+  function clientLoadOrder() {
+    const file = 'skyrim-platform.log';
+    if (!mine[file]) return null;
+    for (const raw of mine[file].split('\n')) {
+      const line = raw.trim();
+      const message = line.replace(/^(?:\[\d{2}:\d{2}:\d{2}:\d{3}\] )?\[Script\] /, '');
+      const counts = /^Server has (\d{1,10}) (full|light) plugins, we have (\d{1,10})$/.exec(message);
+      if (counts && Number(counts[1]) > Number(counts[3])) {
+        return { level: 'warn', file, line, why: 'their game has fewer ' + counts[2] + ' plugins than the server' };
+      }
+      const mismatch = /^(\d{1,10})-th (full|light) plugin \(numbered from 0\) does not match\.$/.exec(message);
+      if (mismatch) {
+        return { level: 'warn', file, line,
+          why: 'their ' + mismatch[2] + ' plugin at index ' + mismatch[1] + ' differs from the server' };
+      }
+    }
+    return null;
+  }
+
   return crashOf(mine) ||
          scanFor({ 'launcher.log': mine['launcher.log'] }, SKYRIM_EXIT, 'bad') ||
          scanFor(mine, TROUBLE_BAD, 'bad') ||
          serverRefusal(serverLines, profile) ||
+         clientLoadOrder() ||
          scanFor(mine, TROUBLE_WARN, 'warn');
 }
 
@@ -232,13 +256,14 @@ function applyTrouble(row, found) {
   Every row read again once under the rules above, because the rows written
   before #945 keep the label the whole launcher.log gave them, and the
   sessions page counts those. Only the stored client logs are read, not the
-  server log (a session's server lines may have rolled away by now, and the
-  old rule never read them either). TROUBLE_RULES moves when the rules do, so
-  the next change reads them again too; a row already read under these rules
-  is left alone. Nothing is said in Discord: these are old sessions.
+  server log (a session's server lines may have rolled away by now). A saved
+  server finding still outranks client warnings, as it did on upload.
+  TROUBLE_RULES moves when the rules do, so the next change reads them again.
+  A row already read under these rules is left alone. Old sessions never
+  trigger a Discord message.
 */
-/* 3: a crash log in the set is a crash (crashOf, #2319). */
-const TROUBLE_RULES = 3;
+/* 4: full and light plugin counts and mismatches (#11083). */
+const TROUBLE_RULES = 4;
 function rereadTrouble() {
   try {
     const rows = sessionRows();
@@ -255,7 +280,9 @@ function rereadTrouble() {
       row.troubleRules = TROUBLE_RULES;
       if (!logs) continue;
       read++;
-      if (applyTrouble(row, readTrouble(logs))) changed++;
+      const found = readTrouble(logs);
+      if (row.troubleFile === 'server' && found?.level !== 'bad') continue;
+      if (applyTrouble(row, found)) changed++;
     }
     if (read || changed) putSessions(rows);
     console.log('[thornswood-docs] read ' + read + ' stored session log sets again under the current trouble rules; ' +
@@ -305,7 +332,8 @@ function noteTrouble(row, found) {
     file: found.file,
     line: found.line
   });
-  if (putJson(TROUBLE_FILE, freshTrouble(all, Date.now()).slice(-TROUBLE_KEEP))) return true;
+  const fresh = freshTrouble(all, Date.now());
+  if (fresh && putJson(TROUBLE_FILE, fresh.slice(-TROUBLE_KEEP))) return true;
   console.error('[thornswood-docs] trouble ' + JSON.stringify({ event: 'write-failed', session: row.session, file: path.basename(TROUBLE_FILE) }));
   return false;
 }
@@ -327,10 +355,14 @@ function noteTrouble(row, found) {
 */
 function freshTrouble(rows, now, held) {
   const cut = (Number(now) || Date.now()) - SESSIONS_DAYS * 86400000;
-  const keep = held || new Set(sessionRows().filter((r) => r && r.keep).map((r) => String(r.session)));
+  if (!held) {
+    const sessions = sessionRows(null);
+    if (sessions === null) return null; // The alerts of kept sessions must stay too.
+    held = new Set(sessions.filter((r) => r && r.keep).map((r) => String(r.session)));
+  }
   return (Array.isArray(rows) ? rows : []).filter((t) => {
     if (!t || typeof t !== 'object') return false;
-    if (keep.has(String(t.session))) return true;
+    if (held.has(String(t.session))) return true;
     const at = Math.max(Number(t.start) || 0, Number(t.end) || 0, Number(t.at) || 0);
     return !(at > 0 && at < cut);
   });
@@ -341,7 +373,7 @@ function freshTrouble(rows, now, held) {
 function sweepTrouble(now) {
   const raw = jsonFile(TROUBLE_FILE, []);
   const rows = Array.isArray(raw) ? raw : [];
-  const kept = freshTrouble(rows, now);
+  const kept = freshTrouble(rows, now) || rows;
   const out = { rows: rows.length, kept: kept.length, written: false };
   if (kept.length === rows.length) return out;
   out.written = putJson(TROUBLE_FILE, kept);

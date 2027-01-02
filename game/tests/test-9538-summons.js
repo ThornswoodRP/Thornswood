@@ -339,7 +339,7 @@ const TARGET = 0xff000050, SHADOW_LEGION = 0x21a2ea, EXHUME_WOLF = 0x1bf04e;
 {
   const events = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'event-handlers.ts'), 'utf8');
   yes('mp.onDeath gives such a body the effect\'s time and no loot',
-    /const summoned = summons \? summons\.bodySeconds\(actorId\) : 0;\s+if \(summoned > 0\) \{\s+mp\.set\(actorId, 'spawnDelay', summoned\);/.test(events) &&
+    /const summoned = summons && summons\.bodySeconds\(actorId\) \|\| omens && omens\.bodySeconds\(actorId\) \|\| 0;\s+if \(summoned > 0\) \{\s+mp\.set\(actorId, 'spawnDelay', summoned\);/.test(events) &&
     /!\(spellMade && spellMade\.isSummon\(actorId\)\)\) bodyLoot\.onDeath\(actorId, killerId\);/.test(events));
 }
 

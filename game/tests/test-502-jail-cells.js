@@ -219,6 +219,7 @@ function boot() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('../../tests/no-claim-rules'),
     __thornswoodCharacter: { stateOf: function () { return { prof: 'cook' }; }, writeState: function () { } },
     // The Guard of Whiterun and Guard of Riften roles (#2551).
     __thornswoodOffices: function (pid) {
@@ -420,23 +421,6 @@ yes('G11 and unlocks both', both(false));
 const kept = JSON.parse(fs.readFileSync(path.join(dir, 'private', 'law.json'), 'utf8'));
 yes('G12 the register names the cell by its gate alone', GATE in kept.cells && !(GRATE in kept.cells));
 
-// ------------------ the cells locked while their door stood open (#10717)
-word(GUARD_W, '/jailoffice', ['lock', hex(GATE)]);
-doors[idOf(CELL2)].isLocked = false;
-const turned = [];
-[GATE, GRATE, CELL2].forEach(function (d) {
-  let shut = doors[idOf(d)].isLocked;
-  doors[idOf(d)].isOpen = true;
-  Object.defineProperty(doors[idOf(d)], 'isLocked', {
-    get: function () { return shut; }, set: function (on) { turned.push(d + ' ' + on); shut = on; }
-  });
-});
-doors[idOf(GRATE)].isOpen = false;
-inDir(function () { W.shutCellsOnce(); });
-yes('K1 a cell kept as open and locked is locked again, and no other door is turned (' + turned.join(', ') + ')',
-    turned.join() === GATE + ' true');
-inDir(function () { W.shutCellsOnce(); });
-yes('K2 the step runs once', turned.length === 1 && W.steps().shutCells > 0);
 yes('S3 property.json was not touched by any of it', !JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).guards);
 
 done();

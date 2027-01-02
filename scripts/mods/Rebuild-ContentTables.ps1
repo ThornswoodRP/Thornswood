@@ -269,6 +269,10 @@ for ($j = 0; $j -lt $steps.Count; $j++) {
 $readBackAt = @{}
 $againFrom = @{}
 
+# How long each step took, said after it and summed up at the end (#11023):
+# the box's log keeps no time of its own for a line, so a build that takes
+# 10 minutes in the chain said nothing of where they went.
+$timed = New-Object 'Collections.Generic.List[object]'
 $proofs = Get-ThornswoodTableOrderProofs $chain $recorded
 $before = Get-TreePrint
 $stopped = $null
@@ -280,7 +284,11 @@ try {
         foreach ($r in @($steps[$i].readsBack | Where-Object { $_ })) { $readBackAt[[string]$r] = Get-FileSha ([string]$r) }
         $exe = $runs[$i][0]
         $line = $runs[$i][1]
+        $clock = [Diagnostics.Stopwatch]::StartNew()
         & $exe @line
+        $took = $clock.Elapsed.TotalSeconds
+        $timed.Add([pscustomobject]@{ Step = $i + 1; Tool = [string]$steps[$i].tool; Seconds = $took })
+        Say ('[{0}/{1}] {2} took {3:0.0} s' -f ($i + 1), $steps.Count, $steps[$i].tool, $took)
         if ($LASTEXITCODE -ne 0) { $stopped = '{0} ended with exit {1}' -f $steps[$i].tool, $LASTEXITCODE; break }
         $from = -1
         foreach ($w in @($steps[$i].writes | Where-Object { $_ })) {
@@ -339,6 +347,11 @@ if (-not $stopped) {
     if ($wrote) { [IO.File]::WriteAllText($regPath, $text, (New-Object System.Text.UTF8Encoding($bom))) }
 }
 
+if ($timed.Count) {
+    $sum = ($timed | Measure-Object Seconds -Sum).Sum
+    Say ''
+    Say ('the steps took {0:0} s in all; the slowest: {1}' -f $sum, ((@($timed | Sort-Object Seconds -Descending | Select-Object -First 8) | ForEach-Object { '{0} {1:0.0} s' -f [IO.Path]::GetFileName($_.Tool), $_.Seconds }) -join ', ')) 'Cyan'
+}
 $after = Get-TreePrint
 $changed = @()
 foreach ($k in $after.Keys) { if (-not $before.ContainsKey($k)) { $changed += "new      $k" } elseif ($before[$k] -ne $after[$k]) { $changed += "changed  $k" } }

@@ -73,15 +73,20 @@ function Lift([string]$sig) {
 $want = [ordered]@{
   Escape        = 'static string Escape('
   PendingSince  = 'static DateTime PendingSince('
+  PendingMarker = 'static string PendingMarker('
   PendingSession = 'static string PendingSession('
-  ClearPending  = 'static void ClearPending('
+  ClearPending  = 'static bool ClearPending('
   CrashLogSince = 'static string CrashLogSince('
   Scrub         = 'static string Scrub('
   ScrubFor      = 'static string ScrubFor('
   ReadLogTail   = 'static string ReadLogTail('
   ReadLogEnds   = 'static string ReadLogEnds('
+  ReadInputExcerpt = 'static string ReadInputExcerpt('
   CrashLogText  = 'static string CrashLogText('
   CrashLogHead  = 'static string CrashLogHead('
+  LogJson       = 'static string LogJson('
+  LogReceipt    = 'static bool LogReceipt('
+  SendSessionLogs = 'static void SendSessionLogs('
 }
 $have = @{}
 $parts = @()
@@ -95,12 +100,27 @@ $name = 'LiftedDiscord' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
 # ReadLogTail's cap, Swallow.Note, which CrashLogText reports to, and
 # CrashDump.Beside, the snapshot beside a crash log (test-crash-snapshot.ps1
 # holds the real one): the launcher's own, stood in for here.
-$code = "using System;`nusing System.Globalization;`nusing System.IO;`nusing System.Text;`n" +
-        "using System.Text.RegularExpressions;`n" +
+# Capture the actual JSON before HTTP. No launcher account, game or network.
+$post = @'
+const string Site = "https://example.invalid";
+public static string Posted;
+static bool FinishLogs(string id) { throw new InvalidOperationException("A 503 must leave the report pending."); }
+static int PostJson(string url, string json, out string reply)
+{
+    Posted = json;
+    reply = "";
+    return 503;
+}
+static void Note(string line) { }
+static class Failure { public static string Say(string where, Exception ex, string what) { throw ex; } }
+'@
+$limit = [regex]::Match($src, 'const int LogBodyMax = [0-9 *]+;').Value
+$code = "using System;`nusing System.Collections.Generic;`nusing System.Globalization;`nusing System.IO;`nusing System.Text;`n" +
+        "using System.Text.RegularExpressions;`nusing System.Text.Json;`n" +
         "static class Swallow { public static void Note(string where, Exception e) { } }`n" +
         "static class CrashDump { public static string Beside(string l) { string d = Path.ChangeExtension(l, `".dmp`"); return File.Exists(d) ? d : null; } }`n" +
         "public static class $name`n{`nconst int LogTailBytes = 192 * 1024;`npublic static string PendingFile;`nstatic readonly object pendingLock = new object();`n" +
-        ($parts -join "`n") + "`n}`n"
+        $limit + $post + ($parts -join "`n") + "`n}`n"
 $T = $null
 if (-not $OnWindows) {
   Write-Host 'SKIP  the lifted methods, compiled and run: their compiler is the Roslyn csc that comes with Visual Studio''s Build Tools, which only Windows has'
@@ -161,6 +181,46 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
     }
   }
 
+  # The HTTP cap counts UTF-8 bytes in the escaped JSON, including the
+  # envelope, commas and closing braces. A 413 loses the crash too (#9556).
+  if ($T -and $have.SendSessionLogs -and $have.LogJson) {
+    $wire = [Text.Encoding]::UTF8
+    $wide = [string][char]0x754c
+    $checks = '[{"name":"' + $wide + '"}]'
+    $prefix = '{"ticket":"tk","session":"id","issues":[],"checks":[{"name":"' + $wide + '"}],"logs":{'
+    $logs = [Collections.Generic.List[string]]::new()
+    $logs.Add('"launcher.log":"start"')
+    $logs.Add('"crash.log":"fault"')
+    $T::SendSessionLogs('id', 'tk', '[]', $checks, $logs, $false)
+    Yes 'ordinary logs keep their names, contents and order' ($T::Posted -ceq ($prefix + ($logs -join ',') + '}}'))
+
+    # Use six ordinary file limits. All fit when measured in characters,
+    # but only the first five fit on the wire. A later short file still fits.
+    $logs.Clear()
+    foreach ($n in 'launcher.log','crash.log','thornswood-front.log','thornswood-voice.log') {
+      $logs.Add('"' + $n + '":"' + ('x' * 192KB) + '"')
+    }
+    $logs.Add('"thornswood-emotes.log":"' + ($wide * 64KB) + '"')
+    $logs.Add('"thornswood-input.log":"' + ($wide * 64KB) + '"')
+    $logs.Add('"thornswood-loadorder.txt":"short"')
+    $T::SendSessionLogs('id', 'tk', '[]', $checks, $logs, $false)
+    Yes 'a large multilingual set fits without losing the crash or the later small log' (
+      $wire.GetByteCount($T::Posted) -le 1MB -and
+      $T::Posted -ceq ($prefix + ($logs[0,1,2,3,4,6] -join ',') + '}}'))
+
+    $logs.RemoveAt(6)
+    $logs.RemoveAt(5)
+    $tail = '"thornswood-input.log":"' + $T::Escape("a\folder" + [char]10 + $wide)
+    $room = 1MB - $wire.GetByteCount($prefix + ($logs -join ',') + ',' + $tail + '"}}')
+    $logs.Add($tail + ('a' * $room) + '"')
+    $T::SendSessionLogs('id', 'tk', '[]', $checks, $logs, $false)
+    Yes 'a log ending at exactly one MiB is kept whole' (
+      $wire.GetByteCount($T::Posted) -eq 1MB -and $T::Posted -ceq ($prefix + ($logs -join ',') + '}}'))
+    $logs[5] = $tail + ('a' * ($room + 1)) + '"'
+    $T::SendSessionLogs('id', 'tk', '[]', $checks, $logs, $false)
+    Yes 'one byte over the limit omits just that log' ($T::Posted -ceq ($prefix + ($logs[0..4] -join ',') + '}}'))
+  }
+
   # ---- when the session began -----------------------------------------------
   $start = New-Object DateTime 2026, 9, 20, 18, 30, 0, ([DateTimeKind]::Utc)
   $pending = Join-Path $root 'logs-pending.txt'
@@ -174,14 +234,59 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
     [IO.File]::WriteAllText($invalid, 'not a session id')
     Yes 'invalid session markers are ignored' ($T::PendingSession($invalid) -eq '')
     $T::PendingFile = $pending
-    $T::ClearPending('ffffffffffffffffffffffffffffffff')
+    $null = $T::ClearPending('ffffffffffffffffffffffffffffffff')
     Yes 'the previous upload receipt leaves the newer session marker intact' (
       ($T::PendingSession($pending) -eq '0123456789abcdef0123456789abcdef') -and [IO.File]::GetLastWriteTimeUtc($pending) -eq $start)
     Yes 'a marker left by another session dates nothing' ($T::PendingSince($pending, 'ffffffffffffffffffffffffffffffff') -eq [DateTime]::MinValue)
     Yes 'no marker dates nothing' ($T::PendingSince((Join-Path $root 'nothing.txt'), '0123456789abcdef0123456789abcdef') -eq [DateTime]::MinValue)
     Yes 'no session id dates nothing' ($T::PendingSince($pending, '') -eq [DateTime]::MinValue)
-    $T::ClearPending('0123456789abcdef0123456789abcdef')
+    $null = $T::ClearPending('0123456789abcdef0123456789abcdef')
     Yes 'the matching upload receipt removes its own marker' (!(Test-Path -LiteralPath $pending))
+  }
+
+  # #7763. The five-second meter used to push all startup mouse reads out
+  # of the uploaded tail during longer sessions.
+  if ($T -and $have.ReadLogTail) {
+    $inputFile = Join-Path $root 'thornswood-input.log'
+    $utf8 = [Text.UTF8Encoding]::new($false)
+    $first = "[mouse] acquired the mouse`r`n[mouse] read 1 after the data load`r`n"
+    $last = "[input] last meter`r`n"
+    $mark = "... middle of input log omitted ...`n"
+    $short = $first + $last
+    [IO.File]::WriteAllText($inputFile, $short, $utf8)
+    Yes 'a short input log is unchanged' ($T::ReadLogTail($inputFile) -ceq $short)
+    $meters = ('[input] ' + ('x' * 300) + "`r`n") * 770
+    $long = $first + $meters + $last
+    [IO.File]::WriteAllText($inputFile, $long, $utf8)
+    $kept = $T::ReadLogTail($inputFile)
+    Yes 'a long input log keeps both the first mouse reads and the latest meters' (
+      $kept.StartsWith($first) -and $kept.EndsWith($last) -and $kept.Contains($mark) -and
+      $utf8.GetByteCount($kept) -le 192KB -and $kept.IndexOf($mark) -le 24KB)
+    $other = Join-Path $root 'thornswood-voice.log'
+    [IO.File]::WriteAllText($other, $long, $utf8)
+    $tailOnly = $T::ReadLogTail($other)
+    Yes 'other logs still keep only their tail' (
+      -not $tailOnly.Contains($first) -and -not $tailOnly.Contains($mark) -and $tailOnly.EndsWith($last))
+    $giant = ([string][char]0x754c) * 70000
+    [IO.File]::WriteAllText($inputFile, $first + $giant + "`n" + $last, $utf8)
+    Yes 'a multibyte line cut at both ends is omitted completely' (
+      $T::ReadLogTail($inputFile) -ceq ($first + $mark + $last))
+    $full = $first + ('h' * (24KB - $first.Length - 1)) + "`n"
+    $recent = ('t' * (168KB - $last.Length - $mark.Length - 1)) + "`n" + $last
+    [IO.File]::WriteAllText($inputFile, $full + $giant + "`n" + $recent, $utf8)
+    Yes 'both complete boundary lines and the omission note fit exactly in 192 KiB' (
+      $T::ReadLogTail($inputFile) -ceq ($full + $mark + $recent))
+    $exact = $full + ('a' * ($mark.Length - 1)) + "`n" + $recent
+    [IO.File]::WriteAllText($inputFile, $exact, $utf8)
+    Yes 'a file at the limit needs no omission' ($T::ReadLogTail($inputFile) -ceq $exact)
+    $secret = 'jp1.ABCDEFGH.IJKLMNOP'
+    [IO.File]::WriteAllText($inputFile, $first + $secret + "`n" + $meters + $secret + "`n" + $last + 'incomplete', $utf8)
+    $clean = $T::ScrubFor($T::ReadLogTail($inputFile), '', '', '')
+    Yes 'both ends are scrubbed and no unfinished meter is sent' (
+      $clean.StartsWith($first + "jp1.[join pass removed]`n") -and
+      $clean.EndsWith("jp1.[join pass removed]`n" + $last) -and -not $clean.Contains($secret))
+    [IO.File]::WriteAllText($inputFile, $giant, $utf8)
+    Yes 'a single oversized line leaves no fragment' ($T::ReadLogTail($inputFile) -ceq '')
   }
 
   # ---- which crash log ------------------------------------------------------
@@ -373,8 +478,9 @@ console.log(f ? (f.level + '|' + f.why + '|' + f.line) : 'NONE');
   $diag = [IO.File]::ReadAllText((Join-Path $Here 'launcher\app\Diag.cs'))
   Yes 'the report zip''s summary names neither the Windows account nor the PC (#3627)' (
     ($diag.IndexOf('Environment.UserName') -lt 0) -and ($diag.IndexOf('Environment.MachineName') -lt 0))
-  Yes 'the crash log is picked from the SKSE folder by the session start' `
-    ($body.Contains('CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, id))'))
+  Yes 'the SKSE crash uses the current game start or the matching recovery marker' (
+    $body.Contains('since = id == session ? sessionStartedUtc : PendingSince(PendingFile, id);') -and
+    $body.Contains('CrashLogSince(Files.SkseLogDir, since)'))
   Yes 'skyrim-platform.log is read from the SKSE folder' `
     ($body.Contains('Path.Combine(Files.SkseLogDir, "skyrim-platform.log")'))
   Yes 'a log that would take the body past what the site reads is left out' ($src.Contains('> LogBodyMax) continue;'))
@@ -386,17 +492,17 @@ console.log(f ? (f.level + '|' + f.why + '|' + f.line) : 'NONE');
     $src -match '(?s)public static Action CapturePendingLogs\(\).*?string id = PendingSession\(PendingFile\);.*?CaptureSessionLogs\(id\);' -and
     $src -notmatch 'string was = session;')
   Yes 'a late receipt cannot clear a pending marker for a different session' (
-    $src -match '(?s)static void ClearPending\(string id\).*?lock \(pendingLock\).*?PendingSession\(PendingFile\) == id.*?File.Delete\(PendingFile\);')
+    $src -match '(?s)static bool ClearPending\(string id\).*?lock \(pendingLock\).*?string pending = PendingSession\(PendingFile\);.*?if \(pending == id\) File.Delete\(PendingFile\);')
   $play = [IO.File]::ReadAllText((Join-Path $Here 'launcher\app\ShellPlay.cs'))
   Yes 'Play waits only for the previous log data to be captured, before starting Skyrim' (
     $play -match '(?s)static async Task PlayAsync\(\).*?await sessionLogCapture;.*?Process.Start\(psi\);' -and
     $play -match '(?s)static async Task SendCapturedSessionLogs\(Task<Action> capture\).*?await capture\.ConfigureAwait\(false\).*?await Task\.Run\(send\)')
   Yes 'the end snapshots its session id, character list and logs before scheduling the post' (
-    $shell -match '(?s)string endBody = Discord\.SessionEndBody\(playedAs, ranFor, exceptionExit\.Length > 0 \? "crash" : "quit"\);.*?string endedSession = Discord\.SessionId;.*?sessionLogCapture = capture;.*?ThreadPool\.QueueUserWorkItem.*?Discord\.SessionEnd\(endBody\);.*?SendCapturedSessionLogs\(capture\)')
-  Yes 'the deferred log post receives only captured file data and handles readiness checks itself' (
-    !$body.Contains('IssuesJson()') -and !$body.Contains('ChecksJson()') -and
-    $body.Contains('return () => SendSessionLogs(id, ticket, logs);') -and
-    $src.IndexOf('Append(IssuesJson())', $end) -gt $end -and $src.IndexOf('Append(ChecksJson())', $end) -gt $end)
+    $shell -match '(?s)string endedSession = Discord\.SessionId;.*?Task\.Run\(\(\) => Discord\.CaptureSessionEnd\(endedSession, playedAs, ranFor, exceptionExit\.Length > 0\)\);.*?sessionLogCapture = capture;.*?ThreadPool\.QueueUserWorkItem.*?SendCapturedSessionLogs\(capture\)' -and
+    $src -match '(?s)public static Action CaptureSessionEnd\(.*?CaptureSessionLogs\(id, out bool crashFile\).*?SessionEndBody\(.*?return \(\) =>.*?SessionEnd\(endBody\);.*?sendLogs\?\.Invoke\(\);')
+  Yes 'the deferred log post receives the captured files and original local checks, with HTTP off the capture path' (
+    $body -match '(?s)issues = IssuesJson\(\), checks = ChecksJson\(\);.*SaveLogCopy\(id, snapshot\);.*return \(\) =>.*CanSendLogs\(id, owner, ticket\).*SendSessionLogs\(id, ticket, issues, checks, logs, owner == LegacyOwner\);' -and
+    !$body.Contains('PostJson(') -and $src.IndexOf('PostJson(Site + "/api/play/logs", body, out reply)', $end) -gt $end)
   Yes 'clearing an old game finishes its session before a fast Play can replace it' (
     $play -match '(?s)static async Task<bool> ClearStuckGame\(.*?await CloseGameAway\(\).*?if \(playing && !Checks\.GameStillRunning\(\)\) FinishGameSession\(\);' -and
     $play -match '(?s)await OffThread\(delegate \{ Swap\.Apply\(\); \}\);\s*await sessionLogCapture;\s*playing = true;' -and

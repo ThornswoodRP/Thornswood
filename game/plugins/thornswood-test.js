@@ -171,6 +171,7 @@ let faceAsked = '';        // what a face step wants stood before
 let faceRef = '';          // the reference it names, "<id>:<plugin>", for a driver or a seat
 let faceOther = false;     // "other": pass over what an earlier face step stood before
 let faceOut = 0, faceSide = 1; // a ref face step's distance and side (#7480)
+let faceAcross = false;    // some gates' leaves run along their facing, so stand across it (#8752)
 let faceStay = false, faceUp = 0; // a ref face step that only turns, and how high above the reference it looks (#7480)
 const facedIds = [];       // every reference a face step has stood before, by form id
 let faceDone = null;       // { ok, note } once the update has done it
@@ -439,6 +440,8 @@ function faceDriver(desc) {
 }
 // Stand "out" units (250 when not given) from the reference the step names,
 // along its own facing, on the side "side" says (1 in front, -1 behind),
+// or along its local X axis with "across" (1 right, -1 left) for a model
+// like Windhelm's gate whose leaves run along Y (#8752),
 // turned to it and looking level (#7480). It is named as <id>:<plugin> and
 // may be anywhere in the character's world space, or in its cell indoors: a persistent reference,
 // like a town's gate, is in memory before its cell is loaded, and the move
@@ -455,7 +458,7 @@ function faceDriver(desc) {
 // stands on the spot, and the step names where it stands; a move that never
 // lands fails the step at its timeout with that reading.
 const FACE_LANDED = 64;
-function faceNamedRef(desc, out, side) {
+function faceNamedRef(desc, out, side, across) {
   if (faceMove) { return faceMoveStep(); }
   const pc = sp.Game.getPlayer();
   if (!pc || !pc.getParentCell()) { return { ok: false, note: 'not in a cell' }; }
@@ -473,13 +476,14 @@ function faceNamedRef(desc, out, side) {
   }
   const d = Number(out) > 0 ? Number(out) : 250;
   const k = Number(side) < 0 ? -1 : 1;
-  const h = ref.getAngleZ() * Math.PI / 180;
+  const h = (ref.getAngleZ() + (across ? 90 : 0)) * Math.PI / 180;
   const bx = ref.getPositionX(), by = ref.getPositionY(), bz = ref.getPositionZ();
   const sx = bx + Math.sin(h) * d * k, sy = by + Math.cos(h) * d * k;
+  const where = across ? (k > 0 ? 'right' : 'left') : (k > 0 ? 'in front' : 'behind');
   const was = Math.round(Math.hypot(pc.getPositionX() - bx, pc.getPositionY() - by));
   pc.setPosition(sx, sy, bz + 10);
   faceMove = { sx: sx, sy: sy, sz: bz + 10, heading: Math.atan2(bx - sx, by - sy) * 180 / Math.PI, stood: '',
-               note: 'before ' + refName(ref) + ', ' + d + ' units ' + (k > 0 ? 'in front' : 'behind') + ', it was ' + was + ' units off' };
+               note: 'before ' + refName(ref) + ', ' + d + ' units ' + where + ', it was ' + was + ' units off' };
   return null;
 }
 // Each update after the move: once the character is in the world and on the
@@ -1457,7 +1461,7 @@ sp.on('update', function () {
   if (faceAsked && !faceDone) {
     try {
       if (faceAsked === 'driver') { faceDone = faceDriver(faceRef); }
-      else if (faceAsked === 'ref') { faceDone = faceStay ? turnToRef(faceRef, faceUp) : faceNamedRef(faceRef, faceOut, faceSide); }
+      else if (faceAsked === 'ref') { faceDone = faceStay ? turnToRef(faceRef, faceUp) : faceNamedRef(faceRef, faceOut, faceSide, faceAcross); }
       else if (faceAsked === 'actor') { faceDone = faceActor(faceRef, faceName, faceOut, faceUp); }
       else { faceDone = faceTry ? faceStep() : faceStart(faceAsked); }
     } catch (e) { faceTry = null; faceMove = null; faceDone = { ok: false, note: 'facing threw: ' + e }; }
@@ -1776,6 +1780,14 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     return Array.isArray(value) && value.length === 3 && value.every(v => number(v) !== null) ? value.slice() : null;
   }
   function flag(read) { const value = safe(read); return typeof value === 'boolean' ? value : null; }
+  function fieldOfView() {
+    const raw = sp.getCameraFOV();
+    if (!raw) { return null; }
+    const { world, firstPerson, defaultWorld, defaultFirstPerson } = raw;
+    if (![world, firstPerson, defaultWorld, defaultFirstPerson].every(v =>
+        Number.isFinite(v) && v > 0 && v < 180)) { return null; }
+    return { world, firstPerson, defaultWorld, defaultFirstPerson };
+  }
   function sample() {
     const pc = safe(() => sp.Game.getPlayer());
     const actorXYZ = point(safe(() => [pc.getPositionX(), pc.getPositionY(), pc.getPositionZ()]));
@@ -1799,6 +1811,7 @@ if (steps.some(s => s && s.cameraTrace === true)) {
       targetLocationMatches: targetLocationMatches,
       actorTargetZ: actorXYZ && targetXYZ && targetLocationMatches ? actorXYZ[2] - targetXYZ[2] : null,
       cameraState: Number.isInteger(camera) && camera >= 0 && camera <= 15 ? camera : null,
+      fov: safe(fieldOfView),
       // The pinned public API has no camera world-position getter. Mode and
       // actor height cannot be substituted for actual camera displacement.
       cameraWorldAvailable: false, cameraWorldXYZ: null, cameraActorDistance: null,
@@ -1890,6 +1903,7 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     }
     active.pending = active.pending.filter(w => !w.done);
     if (value.cameraState !== active.last.cameraState) { record('state', value); }
+    else if (JSON.stringify(value.fov) !== JSON.stringify(active.last.fov)) { record('fov', value); }
     active.last = value;
   });
 }
@@ -2456,6 +2470,7 @@ sp.on('tick', function () {
       if (!faceAsked) {
         faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceOther = s.other === true; faceDone = null;
         faceOut = Number(s.out) || 0; faceSide = Number(s.side) || 1;
+        faceAcross = s.across === true;
         faceStay = s.stay === true; faceUp = Number(s.up) || 0; faceName = String(s.name || '');
         faceForms = Array.isArray(s.forms) ? s.forms.map(String) : [];
         if (faceAsked === 'crop') { facedCrop = 0; }

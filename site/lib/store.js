@@ -77,7 +77,7 @@ const putFile = (p, text) => {
   // A held file that is there and will not read is never written over
   // (#2180, heldNow says it on the log): the write it would be is the empty
   // fallback plus one row, which is every other row gone.
-  // A rename that fails is said and refused (#5890). It used to be copied
+  // Any failure is said and refused. A failed rename (#5890) used to be copied
   // over the file in place, on Windows where a rename onto a file another
   // program holds open fails, which is the write cut short all this is here
   // to stop.
@@ -86,9 +86,10 @@ const putFile = (p, text) => {
     writeWhole(p, typeof text === 'function' ? text() : String(text));
     return true;
   } catch (e) {
-    if (e && e.step === 'rename') {
-      console.error('[thornswood-docs] could not put ' + path.basename(p) + ' in place (' + (e.code || e.message) + '), so it was not saved');
-    }
+    const failure = (e && (e.code || e.name)) || 'unknown';
+    const putting = e && e.step === 'rename';
+    console.error('[thornswood-docs] could not ' + (putting ? 'put ' : 'write ') + path.basename(p) +
+      (putting ? ' in place' : '') + ' (' + failure + '), so it was not saved');
     return false;
   }
 };

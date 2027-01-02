@@ -134,7 +134,9 @@ claims[BREEZEHOME] = { by: 202, name: 'Bob' };
 claims[HONEYSIDE] = { by: 101, name: 'Alice' };
 claims[PROUDSPIRE] = { by: 303, name: 'Carol' };
 const property = {
-  holderOf: function (b) { return Object.prototype.hasOwnProperty.call(claims, b) ? claims[b] : null; }
+  holderOf: function (b) { return Object.prototype.hasOwnProperty.call(claims, b) ? claims[b] : null; },
+  // No faction holds a place here (#9586): tests/test-9080-theft-log.js.
+  robbedFaction: function () { return ''; }
 };
 
 const box = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-take-limit-'));

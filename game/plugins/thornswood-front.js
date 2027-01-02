@@ -599,23 +599,25 @@
     runs only at the start of an update, so at the menu it never answers.
   */
   function backgroundReader(paths) {
-    let out = false;
+    let out = null;
     let landed = null;
     function readFrom(i, texts) {
-      if (i >= paths.length) { out = false; landed = texts; return; }
+      if (i >= paths.length) { out = null; landed = texts; return; }
       sp.readFileInBackground(paths[i], function (text) {
+        if (out !== texts) { return; } // Discarded while the disk was busy.
         texts.push(typeof text === 'string' ? text.trim() : '');
         readFrom(i + 1, texts);
       });
     }
     return {
+      discard: function () { out = null; landed = null; },
       read: function () {
         if (out) { return; }
-        out = true;
+        out = [];
         // A throw here is the call itself refused (a bad path, an engine
         // without the reader), which the handler's guard logs; it leaves
         // nothing out.
-        try { readFrom(0, []); } catch (e) { out = false; throw e; }
+        try { readFrom(0, out); } catch (e) { out = null; throw e; }
       },
       take: function () {
         const texts = landed;
@@ -2040,6 +2042,9 @@
   function hudPageUp() {
     hudPages += 1;
     globalThis.thornswoodHudPage = hudPages;
+    // A character can arrive by moving directly into the world, without
+    // loadGame. Retry only if the first update had no camera yet (#4642).
+    applyFov();
   }
 
   /*
@@ -2188,6 +2193,8 @@
   deniedSeenAt = Number((deniedInStorage() || {}).at) || 0;
   function connectionDenied(reason) {
     const me = PROFILE;
+    const inWorld = !!globalThis.__thornswoodInWorld;
+    forgetRefusedJoinPass();
     const sentence = 'The server turned the connection away' + (reason ? ': ' + reason : '.');
     log('session: ' + sentence + ' The game goes to the character choice as profile', me + '; nothing connects again until a character is picked');
     afkGone = true;
@@ -2195,21 +2202,31 @@
     afkClose();
     try { globalThis.__thornswoodInWorld = false; } catch (e) { }
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('session: could not close the connection to the game server:', e); }
-    try { sp.Game.quitToMainMenu(); } catch (e) { log('session: could not go to the main menu:', e); }
+    if (inWorld) {
+      try { sp.Game.quitToMainMenu(); } catch (e) { log('session: could not go to the main menu:', e); }
+    }
     if (!chooseAtMenu || !(me > 0)) {
       log('session: this game does not choose its character at the menu, so it stays at the main menu');
       return;
     }
-    backToChoice({ id: me, name: myName(), ended: sentence });
+    backToChoice({ id: me, name: inWorld ? myName() : '', ended: sentence });
   }
+  function takeDenial() {
+    const denied = deniedInStorage();
+    const at = Number((denied || {}).at) || 0;
+    if (at <= deniedSeenAt) { return false; }
+    deniedSeenAt = at;
+    connectionDenied(String(denied.error || ''));
+    return true;
+  }
+  // No world updates at the title (#11261). A refusal can come after
+  // watchChoice has finished waiting, so it cannot depend on menuChosenId.
+  sp.on('tick', guard('login refusal', () => {
+    if (chooseAtMenu && menuPhase === 9 && !globalThis.__thornswoodInWorld) { takeDenial(); }
+  }));
   sp.on('update', guard('idle check', () => {
     const now = Date.now();
-    const denied = deniedInStorage();
-    if (denied && (Number(denied.at) || 0) > deniedSeenAt) {
-      deniedSeenAt = Number(denied.at) || 0;
-      connectionDenied(String(denied.error || ''));
-      return;
-    }
+    if (takeDenial()) { return; }
     if (afkOutAsked) {
       const why = afkOutAsked;
       afkOutAsked = '';
@@ -3117,7 +3134,9 @@
   // This gate never reports a catch or asks the server to grant an item.
   function createLocalTorchbugGate() {
     let classKey = null, baseId = 0, resolved = false, profileId = null;
-    const tracked = new Map();
+    // Native wrappers expire between frames. Remember only the IDs whose
+    // activation flags we set, never a wrapper from an earlier event.
+    const owned = new Set();
     function matches(ref) {
       if (!ref) return false;
       if (!resolved) {
@@ -3126,37 +3145,41 @@
         resolved = true;
       }
       const base = ref.getBaseObject();
-      return !!baseId && !!base && base.getFormID() === baseId;
+      return !!baseId && !!base && base.getFormID() === baseId && base.getType() === 24;
     }
-    function release(row) {
-      if (!row.owned) return;
-      if (row.ref.isActivationBlocked()) row.ref.blockActivation(false);
-      row.owned = row.ref.isActivationBlocked();
-      if (row.owned) say('torchbug gate: could not restore its activation block');
+    function current(id) {
+      const form = sp.Game.getFormEx(id);
+      const ref = form && sp.ObjectReference.from(form);
+      return ref && ref.getFormID() === id && matches(ref) ? ref : null;
+    }
+    function release(ref) {
+      if (!ref.isActivationBlocked()) return;
+      ref.blockActivation(false);
+      if (ref.isActivationBlocked()) say('torchbug gate: could not restore its activation block');
     }
     function eachOwned(action) {
-      tracked.forEach((row, id) => {
+      owned.forEach(id => {
         try {
-          const ref = sp.ObjectReference.from(sp.Game.getFormEx(id));
-          if (!ref || !matches(ref)) { tracked.delete(id); return; }
-          row.ref = ref;
-          action(row, id);
+          const ref = current(id);
+          if (!ref || !ref.isActivationBlocked()) { owned.delete(id); return; }
+          action(ref);
         } catch (error) {
-          tracked.delete(id);
+          owned.delete(id);
           say('torchbug gate: discarded an unavailable local reference: ' + error);
         }
       });
     }
     function observe(ref) {
-      if (!matches(ref)) return false;
+      if (!ref) return false;
       const id = ref.getFormID();
-      let row = tracked.get(id);
+      if (!matches(ref)) { owned.delete(id); return false; }
       if (classKey === 'gatherer') {
-        if (row) { release(row); if (!row.owned) tracked.delete(id); }
+        if (owned.delete(id)) release(ref);
       }
       else if (!ref.isActivationBlocked()) {
+        owned.delete(id);
         ref.blockActivation(true);
-        if (ref.isActivationBlocked()) tracked.set(id, { ref: ref, owned: true });
+        if (ref.isActivationBlocked()) owned.add(id);
         else say('torchbug gate: could not block the local insect');
       }
       return true;
@@ -3177,7 +3200,7 @@
       const next = typeof value === 'string' ? value : null;
       if (next === classKey) return;
       classKey = next;
-      eachOwned(row => observe(row.ref));
+      eachOwned(observe);
       scanHere();
     }
     function selectProfile(id) {
@@ -3189,14 +3212,17 @@
       sp.once('update', guard('torchbug profile', scanHere));
     }
     function beforeLoad() {
-      eachOwned(row => release(row));
-      tracked.clear(); classKey = null; baseId = 0; resolved = false;
+      eachOwned(release);
+      owned.clear(); classKey = null; baseId = 0; resolved = false;
     }
-    function loaded() { tracked.clear(); classKey = null; baseId = 0; resolved = false; scanHere(); }
-    function unload(ref) {
-      if (!ref) return;
-      const row = tracked.get(ref.getFormID());
-      if (row) { release(row); tracked.delete(ref.getFormID()); }
+    function loaded() { owned.clear(); classKey = null; baseId = 0; resolved = false; scanHere(); }
+    function unload(form) {
+      const id = form.getFormID();
+      // A temporary ID can be reused. Forget it before any native cleanup,
+      // even when the form has already gone or changed type.
+      if (!owned.delete(id)) return;
+      const live = current(id);
+      if (live && matches(sp.ObjectReference.from(form))) release(live);
     }
     function activate(ref) {
       if (!observe(ref)) return false;
@@ -3295,8 +3321,8 @@
   T.localCritterClass = guard('torchbug class', value => localTorchbugs.setClass(value));
   sp.on('objectLoaded', guard('torchbug loaded', e => {
     if (!e || !e.object) return;
-    const ref = sp.ObjectReference.from(e.object);
-    if (e.isLoaded) localTorchbugs.observe(ref); else localTorchbugs.unload(ref);
+    if (e.isLoaded) localTorchbugs.observe(sp.ObjectReference.from(e.object));
+    else localTorchbugs.unload(e.object);
   }));
   sp.on('cellFullyLoaded', guard('torchbug cell', e => { if (e && e.cell) localTorchbugs.scan(e.cell); }));
   sp.once('update', guard('torchbug start', () => localTorchbugs.scanHere()));
@@ -3811,75 +3837,6 @@
   } catch (e) {
     say('could not watch for beds: ' + e);
   }
-
-  // TEMPORARY #9525, #9514: what a bed sends
-  /*
-    WHAT A BED SENDS, MEASURED (#9525, #9514). Others still see somebody
-    lying down after they got up, until a door, and eyes stay shut after a
-    bedroll. Which animation events this character's graph is sent on
-    getting in and out of a bed, and which of them it took, is not in any
-    log, and neither is what another person's actor here is sent when they
-    get up. So: for four seconds after this character gets in or out of
-    furniture, every event its graph is sent is a line, with whether the
-    graph took it; the sit and sleep state is read on getting out and again
-    two seconds later; and an event about furniture sent to another person's
-    actor here is a line, once per name per person in ten seconds.
-  */
-  const FURNITURE_EVENT = /bed|chair|stool|bench|furniture|exit|getup|sleep|wake/i;
-  let furnitureLinesUntil = 0;
-  const remoteFurnitureSaid = {};
-  let furnitureHookFailed = false;
-  function readState(fn) {
-    try { return String(fn()); } catch (err) { return 'threw (' + err + ')'; }
-  }
-  function sitSleep(why) {
-    const pc = sp.Game.getPlayer();
-    say('furniture lines, ' + why + ': sit state ' + readState(() => pc.getSitState()) +
-        ', sleep state ' + readState(() => pc.getSleepState()));
-  }
-  try {
-    sp.on('furnitureEnter', guard('furniturelinesin', (e) => {
-      const actorId = e.actor ? e.actor.getFormID() : 0;
-      if (actorId === 0x14) { furnitureLinesUntil = Date.now() + 4000; }
-    }));
-    sp.on('furnitureExit', guard('furniturelinesout', (e) => {
-      const actorId = e.actor ? e.actor.getFormID() : 0;
-      if (actorId !== 0x14) { return; }
-      furnitureLinesUntil = Date.now() + 4000;
-      sitSleep('on getting out');
-      sp.Utility.wait(2).then(guard('furniturelineslater', () => sitSleep('two seconds after getting out')));
-    }));
-    sp.hooks.sendAnimationEvent.add({
-      enter: () => { },
-      leave: (ctx) => {
-        try {
-          const name = String(ctx.animEventName || '');
-          if (!name) { return; }
-          const id = ctx.selfId >>> 0;
-          if (id === 0x14) {
-            if (Date.now() <= furnitureLinesUntil) {
-              say('furniture lines, this character: ' + name + (ctx.animationSucceeded ? ' played' : ' refused'));
-            }
-            return;
-          }
-          if (id < 0xff000000 || !FURNITURE_EVENT.test(name)) { return; }
-          const k = id.toString(16) + ':' + name;
-          const now = Date.now();
-          if (remoteFurnitureSaid[k] && now - remoteFurnitureSaid[k] < 10000) { return; }
-          for (const old in remoteFurnitureSaid) {
-            if (now - remoteFurnitureSaid[old] >= 10000) { delete remoteFurnitureSaid[old]; }
-          }
-          remoteFurnitureSaid[k] = now;
-          say('furniture lines, person ' + id.toString(16) + ': ' + name + (ctx.animationSucceeded ? ' played' : ' refused'));
-        } catch (err) {
-          if (!furnitureHookFailed) { furnitureHookFailed = true; say('furniture lines stopped reading an event: ' + err); }
-        }
-      }
-    });
-  } catch (e) {
-    say('could not take furniture lines: ' + e);
-  }
-  // END TEMPORARY #9525, #9514
 
   /*
     ------------------------------------------------- every fall of the axe
@@ -7690,73 +7647,6 @@
     the client nor any plugin here calls, starts them again), so a new tag
     never reuses an old id.
   */
-  // TEMPORARY #9498: people who glide without walking
-  /*
-    SOMEBODY WHO FLOATS, MEASURED (#9498). After a teleport, another person
-    was seen gliding where they walked instead of walking. Every two seconds
-    each person with a name tag here is read: one who moved more than a
-    hundred units since the last read while their graph's Speed is under
-    one is drawn without walking, and is a line with what their graph says,
-    once in thirty seconds a person. The cause is not known yet; this line
-    is the measurement.
-  */
-  const floatLast = {};
-  function readFloat(ac, name) {
-    try { return { value: ac.getAnimationVariableFloat(name), why: '' }; } catch (e) { return { value: NaN, why: 'threw ' + e }; }
-  }
-  const floatSaid = {};
-  let floatNextAt = 0;
-  sp.on('update', guard('floating people', () => {
-    const now = Date.now();
-    if (now < floatNextAt) { return; }
-    floatNextAt = now + 2000;
-    const tags = nameTags();
-    if (!tags) { return; }
-    const seen = {};
-    for (const key in tags) {
-      if (!Object.prototype.hasOwnProperty.call(tags, key)) { continue; }
-      const id = Number(key);
-      // Name tags carry server ids. As for the voice mark, read the
-      // copy actually drawn here, or there is no movement to measure.
-      const ref = localRef(id);
-      if (!ref) { continue; }
-      const ac = sp.Actor.from(ref);
-      if (!ac) { continue; }
-      const hex = id.toString(16);
-      seen[hex] = true;
-      const at = [ac.getPositionX(), ac.getPositionY(), ac.getPositionZ()];
-      const was = floatLast[hex];
-      const localId = ac.getFormID();
-      floatLast[hex] = { localId, at };
-      // A teleport can replace the copy between samples. It did not
-      // glide from the old copy's last spot to the new one's first.
-      if (!was || was.localId !== localId) { delete floatSaid[hex]; continue; }
-      const moved = Math.hypot(at[0] - was.at[0], at[1] - was.at[1], at[2] - was.at[2]);
-      if (!(moved > 100)) { continue; }
-      const speedRead = readFloat(ac, 'Speed');
-      const speed = speedRead.value;
-      if (speed >= 1) { continue; }
-      if (floatSaid[hex] && now - floatSaid[hex] < 30000) { continue; }
-      floatSaid[hex] = now;
-      const read = (name, fn) => { try { return name + ' ' + fn(); } catch (e) { return name + ' threw'; } };
-      say('floating: person ' + hex + ' moved ' + Math.round(moved) + ' units in two seconds with graph Speed ' +
-          (Number.isFinite(speed) ? speed.toFixed(1) : 'unknown (' + speedRead.why + ')') + '; ' + [
-            read('3D', () => (ac.is3DLoaded() ? 'yes' : 'no')),
-            read('sit', () => ac.getSitState()),
-            read('sleep', () => ac.getSleepState()),
-            read('bAnimationDriven', () => (ac.getAnimationVariableBool('bAnimationDriven') ? 'yes' : 'no')),
-            read('bIsSynced', () => (ac.getAnimationVariableBool('bIsSynced') ? 'yes' : 'no')),
-            read('IsNPC', () => (ac.getAnimationVariableBool('IsNPC') ? 'yes' : 'no')),
-            read('currentDefaultState', () => ac.getAnimationVariableInt('currentDefaultState')),
-            read('dead', () => (ac.isDead() ? 'yes' : 'no'))
-          ].join(', '));
-    }
-    for (const hex in floatLast) {
-      if (!seen[hex]) { delete floatLast[hex]; delete floatSaid[hex]; }
-    }
-  }));
-  // END TEMPORARY #9498
-
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
   const characterNumberTags = {};
   const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
@@ -10640,9 +10530,8 @@
       closeGame('the character choice page');
       return;
     }
-    // The character choice page reports in plain lines: ready, alive, the
-    // first mouse move, the music, the pick. Every one is a pulse for the
-    // silence watch above; the alive beats are not written down, the rest are.
+    // Each choice message keeps the page alive. Keep the confirmation
+    // trail for character deletion (#7099) without tracing cursor movement.
     if (what.indexOf('select:') === 0) {
       menuBeatAt = Date.now();
       // The page mounted after our first tick or reloaded while choosing.
@@ -10650,9 +10539,9 @@
       // Their turn in line, and a minute to press Join now: the taskbar
       // button flashes until the game is in front.
       if (what === 'select:line: our turn' && sp.win32 && typeof sp.win32.flashWindow === 'function') { sp.win32.flashWindow(); }
-      // TEMPORARY #10410: where the cursor is as the choice comes up
-      if (what.indexOf('select:alive') !== 0) { log('choice page:', what.slice(7)); }
-      // END TEMPORARY #10410
+      if (/^select:(asked to forget, by |the ask to forget was )/.test(what)) {
+        log('choice page:', what.slice(7));
+      }
       return;
     }
     // The loading screen (#3130) says when it went up and down by the page's
@@ -13219,6 +13108,21 @@
   let passSessionSeen = Number((connectionInStorage() || {}).seq) || 0;
   let passSentAt = 0;
   let passReadAt = 0;
+  let passForRelay = '';
+  // A refusal closes the engine client without replacing the last accepted
+  // event. Leave its files alone until a new connection is accepted.
+  let passRefused = false;
+  function forgetRefusedJoinPass() {
+    passRead.discard();
+    passSessionSeen = Number((connectionInStorage() || {}).seq) || passSessionSeen;
+    const pair = sp.storage.thornswoodJoinPass;
+    passUsedUp = pair && typeof pair === 'object' ? pair.pass : passForRelay || passSent || passUsedUp;
+    sp.storage.thornswoodJoinPass = null;
+    passForRelay = '';
+    passSent = '';
+    passSentFor = 0;
+    passRefused = true;
+  }
   /*
     Tick, not update: a connection can be accepted while a load has the
     updates stopped, and storage holds the last event only.
@@ -13228,36 +13132,67 @@
     const seq = c ? (Number(c.seq) || 0) : 0;
     if (seq <= passSessionSeen) { return; }
     passSessionSeen = seq;
-    // Another character's pass, or none sent yet: the pick asked already.
-    if (c.state !== 'accepted' || !passSent || passSentFor !== PROFILE) { return; }
+    if (passRefused) {
+      if (c.state === 'accepted') {
+        passRefused = false;
+        passReadAt = 0;
+      }
+      return; // The next pick requests its own pass.
+    }
+    // A new challenge can arrive before a fresh read lands. Retire the
+    // previous session's pair even if updates keep running during a drop.
+    const reconnect = passSent && passSentFor === PROFILE;
+    if (c.state === 'accepted' && !reconnect) { return; } // The pick asked already.
     passUsedUp = passSent;
+    sp.storage.thornswoodJoinPass = null;
+    passForRelay = '';
+    if (c.state !== 'accepted') { return; }
     require('fs').writeFileSync(CHOICE_FILE, PROFILE + ' ' + Date.now() + '\n');
     log('a new connection to the server, so the launcher is asked for a join pass for it');
   }));
   /*
-    Both files every five seconds for the whole session, and twice a second
-    while the server waits for this session's, so read in the background
-    (#4765, backgroundReader): the read starts on one update and what it
-    found is sent on the update it lands, a few frames later.
+    The server waits for proof before it loads the world (#11259). At the
+    menu only ticks run. They can read the launcher's files in the background
+    and give the client its pair in storage. Leave the command relay and its
+    record of what was sent to the first world update. Both share one reader
+    and one clock, including when a preview world is already running.
   */
   const passRead = backgroundReader([PASS_FILE, PASS_KEY_FILE]);
-  sp.on('update', guard('joinpass', () => {
-    const now = Date.now();
-    const waits = passSentFor !== PROFILE || passSent === passUsedUp;
+  function waitingForPass() {
+    return passSentFor !== PROFILE || passSent === passUsedUp;
+  }
+  function readJoinPass(now) {
+    if (passRefused) { return; }
+    const waits = waitingForPass();
     if (now - passReadAt >= (waits ? PASS_WAIT_READ_MS : PASS_READ_MS)) {
       passReadAt = now;
       passRead.read();
     }
     const texts = passRead.take();
     if (!texts) { return; }
+    passForRelay = '';
     const raw = texts[0];
     if (!/^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(raw)) { return; }
     // The one before's, until the launcher has this character's (#3128).
     if (passProfile(raw) !== PROFILE) { return; }
+    if (raw === passUsedUp) { return; }
     const keyLine = texts[1].split(' ');
     if (keyLine.length === 2 && keyLine[0] === raw.split('.')[2] && /^[A-Za-z0-9_-]{16,128}$/.test(keyLine[1])) {
       sp.storage.thornswoodJoinPass = { pass: raw, key: keyLine[1] };
     }
+    passForRelay = raw;
+  }
+  sp.on('tick', guard('joinpass login', () => {
+    if (!waitingForPass()) { return; }
+    const c = connectionInStorage();
+    if (c && c.state === 'accepted') { readJoinPass(Date.now()); }
+  }));
+  sp.on('update', guard('joinpass', () => {
+    const now = Date.now();
+    readJoinPass(now);
+    const raw = passForRelay;
+    passForRelay = '';
+    if (!raw || passProfile(raw) !== PROFILE) { return; }
     if (raw === passSent && now - passSentAt < PASS_RESEND_MS) { return; }
     const first = !passSent;
     passSent = raw;
@@ -13268,83 +13203,54 @@
   }));
 
   /*
-    Field of view, from the Settings panel in the game.
-
-    Skyrim's own fDefaultWorldFOV is not enough here. The game rewrites it at
-    various points, mods fight over it, and a value in an ini only lands when
-    the game reads that ini. Setting it at runtime and putting it back whenever
-    the camera changes is the only version that holds, which is why the working
-    RP servers carry a service to do exactly this.
-
-    Read from Thornswood.ini, the same file the keys come from, which the
-    Settings panel in the game writes (#3126) and reads again through
-    fovChanged. Absent or nonsense leaves the game alone entirely rather than
-    forcing a default on anybody.
+    Field of view, from the Settings panel in the game. The session preference
+    supplies both angles when Skyrim resets the view. Rewriting a live camera
+    every second used to fight temporary zoom and leave a visible gap (#4642).
   */
-  const FOV_INI = 'Data/SKSE/Plugins/Thornswood.ini';
   const FOV_MIN = 60;
   const FOV_MAX = 140;
-  // Skyrim's own. A setting equal to this is the same as no setting, and the
-  // panel does not write it at all, but checking here as well means a file
-  // edited by hand costs nothing either.
+  // 65 is the slider's existing "use Skyrim's settings" position. The actual
+  // world and first person defaults can differ from it and from each other.
   const FOV_DEFAULT = 65;
 
-  /* The field of view a Thornswood.ini asks for, or 0 for Skyrim's own. */
   function fovOf(text) {
-    const m = String(text || '').match(/^\s*Fov\s*=\s*(\d+(?:\.\d+)?)\s*$/m);
+    const m = String(text || '').replace(/^\uFEFF/, '').match(/^[ \t]*Fov[ \t]*=[ \t]*(\d+(?:\.\d+)?)[ \t]*(?:[;#].*)?$/im);
     if (!m) { return 0; }
     const v = Number(m[1]);
-    if (v === FOV_DEFAULT) {
-      log('fov is set to Skyrim\'s own ' + FOV_DEFAULT + ', leaving the camera alone');
-      return 0;
-    }
+    if (v === FOV_DEFAULT) { return 0; }
     if (v >= FOV_MIN && v <= FOV_MAX) { return v; }
     log('fov ' + v + ' is outside ' + FOV_MIN + ' to ' + FOV_MAX + ', ignoring it');
     return 0;
   }
 
-  let wantedFov = fovOf(readText(FOV_INI));
-  let fovOverrideApplied = false;
+  let wantedFov = fovOf(ini);
+  let appliedFov = 0;
 
-  function setFov(v) {
-    if (typeof sp.setCameraFOV !== 'function') { return false; }
-    try { sp.setCameraFOV(v, v); }
+  function applyFov() {
+    if (wantedFov === appliedFov) { return true; }
+    if (typeof sp.setCameraFOVPreference !== 'function') { return false; }
+    try { sp.setCameraFOVPreference(wantedFov || null); }
     catch (e) { return false; }
-    fovOverrideApplied = v !== FOV_DEFAULT;
+    appliedFov = wantedFov;
     return true;
   }
 
-  function applyFov() {
-    if (!wantedFov && !fovOverrideApplied) { return true; }
-    return setFov(wantedFov || FOV_DEFAULT);
-  }
-
-  /*
-    Apply a saved preference immediately. When removing one, restore the
-    default if the previous setting reached the camera.
-  */
   function fovChanged(text) {
-    wantedFov = fovOf(text);
-    if (!wantedFov && !fovOverrideApplied) { return true; }
-    const applied = applyFov();
-    if (applied) { say(wantedFov ? 'field of view set to ' + wantedFov : 'field of view back to Skyrim\'s own ' + FOV_DEFAULT); }
-    else { log('settings: Skyrim Platform could not set the field of view'); }
-    return applied;
+    const next = fovOf(text);
+    if (next === wantedFov) { return wantedFov === appliedFov; }
+    wantedFov = next;
+    if (!applyFov()) {
+      log('settings: Skyrim Platform could not set the field of view');
+      return false;
+    }
+    say(wantedFov ? 'field of view set to ' + wantedFov : 'field of view back to Skyrim\'s own');
+    return true;
   }
 
-  let fovAt = 0;
-  sp.on('update', guard('fov', () => {
-    if (!wantedFov && !fovOverrideApplied) { return; }
-    // Cheap, and it has to be repeated: loading, a menu, mounting a horse
-    // and anything that swaps the camera all put it back to the game's own
-    // number. Once a second is under the noise floor and is not noticeable
-    // when something else has just reset it.
-    const now = Date.now();
-    if (now - fovAt < 1000) { return; }
-    fovAt = now;
-    applyFov();
-  }));
-  try { sp.on('cameraStateChanged', guard('fovcam', () => { applyFov(); })); } catch (e) { }
+  sp.once('update', guard('fov', applyFov));
+  // A load may be the first time a camera and both display settings exist.
+  // Once installed the preference needs no further native calls.
+  sp.on('loadGame', guard('fov after load', applyFov));
 
   /*
     HOW FAR PEOPLE AND NPCS ARE DRAWN, the same for everybody (#963).

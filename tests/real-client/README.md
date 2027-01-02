@@ -136,12 +136,24 @@ Until step 3 is whole the launcher makes no game folder: the empty `Mods\mods`
 the script leaves tells it the mods come from there and not from Vortex, whose
 mods are Main's.
 
-A new Dev release needs step 2 again, for the launcher to update itself, and
+A new Dev release needs step 2 again when it ships a new launcher, and
 step 3 when its collection revision is new.
 
+The server and launcher can have different build numbers. For example,
+Dev 1.3.361 kept the launcher from 1.3.360. Keep the run pointed at the
+Dev Deployment for 1.3.361. The installer and runner check the signed
+records back to the first full Dev package on that build's line. Every
+launcher file, the launcher source version, `game.zip`, the collection
+revision and the modlist must match. The scripts also compare the two
+`game-files.json` lists, including locked and removed files, after checking
+each list's hash and setting aside its commit stamp. Both scripts refuse a broken record or a different
+package. The launcher and its cached package keep their original version.
+The modlist, test steps and results belong to the requested Dev build.
+
 To take the install away, close its launcher and delete the folder. Do not use
-Uninstall in it: Velopack knows both launchers by one name, so that would take
-Main's launcher's uninstall entry out of Windows too.
+Uninstall in it: that leaves `Mods`, the mods and their archives, behind
+(#11035). A launcher from before #10719 also takes Main's launcher's uninstall
+entry out of Windows.
 
 ## Only when asked
 
@@ -194,6 +206,7 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}` | the character stands 100 units out from the carriage or ferry driver whose placed reference that is, on the side it was on, turned to him and looking level. He is named by his reference because a driver stands outside, where the nearest person is as likely a guard. A driver not loaded near the character, or one `thornswood-front.js` does not take for a driver (its `isRideDriverRef`, the rule E on a driver goes by), fails the step. |
 | `{"do":"wait","for":"crosshair","what":"driver"}` | a driver is under the crosshair. |
 | `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}` | the character stands `out` units (250 when not given) from that placed reference along its own facing, in front (`side` 1) or behind (-1), turned to it and looking level. The reference may be anywhere in the character's world space, not only loaded: a persistent one such as a town's gate is in memory before its cell loads, and the move loads it (#7480). The turn waits until the character stands within 64 units of the spot, and the note says where it stands: on 6 Dec a move that needed a loading screen, with the turn asked in the same update, left the character where it was. A move that does not land by the step's `timeout` fails the step with where the character stands. One in another world space fails the step. |
+| `{"do":"face","what":"ref","ref":"a17d2:Skyrim.esm","across":true,"out":100,"side":1}` | Stand on the reference's local X axis, to its right (`side` 1) or left (-1), and look at it. Windhelm's docks gate has its leaves along Y, so this puts the character in front of a leaf instead of against the jamb. |
 | `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","stay":true,"up":256}` | with `stay` the character does not move: it turns where it stands to look at that reference, `up` units above its spot (0 when not given), and the note says how far off it is and the heading and pitch it turned to. For a picture of something the character cannot be moved to (#7480). One in another world space fails the step. |
 | `{"do":"refs","refs":["a9d96:Skyrim.esm"],"label":"..."}` | what the game holds for each reference, what the console's `getdisabled` and `getopenstate` would say, since the console is switched off on Thornswood: disabled, open state (0 none, 1 open, 2 opening, 3 closed, 4 closing), 3D loaded, deleted, locked, base, spot, angle, scale, cell and distance, with what is under the crosshair and where the character stands, written as a `{"t":"refs",...}` line. Read on the first update in the world; it passes either way, and a reference not in the load order is a row that says so. With `"nodes":["DoorLeft"]` each reference whose 3D is loaded also gets those nodes of its model, read with the game's NetImmerse: whether the node is there, its scale, and its spot in the world and in its parent. `helgen-gate.json` is the Helgen gates (#7480): it reads from where `/tp helgen keep` puts the character, since the gates' 3D is loaded there. |
 | `{"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}` | as a refs step, and each row also gets the actor nearest the reference's spot raised `up` units, within `near` units: its id (one from ff000000 up is a copy this game spawned, not a placed reference), base, spot, how far off that spot, and what the game says it is doing: sit state (0 not sitting, 2 wants to sit, 3 sitting, 4 wants to stand), the furniture it uses, its AI package, its linked reference and whether its AI is on. A reference that is an actor gets those of its own as well. `driver-seat.json` reads Bjorlam's seat this way (#8934). After its last reading it presses E on him, as test task #4581 does, and says whether Skyrim's own Dialogue Menu opened, which it should not, before the fare panel. |
@@ -293,6 +306,19 @@ contents from the native diagnostic. Missing APIs or target data are `null`.
 `actorTargetZ` is reported only when the target location matches the actual
 world/cell; an old target is not a current walking destination. Read its age.
 
+For #4642, `sample.fov` records the current `world` and `firstPerson` angles
+and the two Display settings, `defaultWorld` and `defaultFirstPerson`, in
+degrees. A missing or invalid read gives `null`. A change between samples
+gets a `fov` line even if the camera mode stays the same. Ordinary samples
+are 250 ms apart, so they can miss a shorter change.
+
+With the slider at Default, record both original settings. Choose 90, then
+check both views after a door, a menu, the map, a horse ride and a load.
+Use separate runs for checks that span more than 30 seconds. Both defaults
+should stay at 90 through the transitions. A temporary zoom can change a
+live angle. Check the view after the zoom ends. Returning to Default should
+restore each original setting, even if they differed.
+
 A game mouse-wheel down records the preceding update sample, then the next
 update and a sample at least 250ms later. `beforeSampleAgeMs` makes the timing
 explicit: the first sample is not a synchronous pre-native-input measurement.
@@ -351,21 +377,36 @@ are unsupported and fail before any input is sent.
 PowerShell 7 must be available to run the harness regression test, including
 its fake Windows focus and input cases; missing PowerShell fails the test.
 
+## Windhelm from the docks
+
+In `gates-9520-9523.json`, the Solitude and Windhelm checks run as separate
+tasks. From the Grey Quarter, the Windhelm task uses E to leave for the docks,
+then uses E on the other side of the gate to enter the city. Both trips must
+load a new world. Check the arrival pictures on both sides. The final turn
+towards the city gate also checks that the character is in Windhelm. The
+last reference reading includes its market puddle and building.
+
+The old check used a gate removed with Capital Windhelm Expansion. The
+December crash (#8752) happened while the city loaded, during a puddle
+projection against that expansion's market roof. Its gate and roof are
+gone, so keep the route on the city and docks gates from Skyrim itself.
+
 ## A dance and a bedroll
 
 `dance-bedroll.json` reads two tester reports in the game on Dev. Each is a
 task of its own, so one failing does not stop the other. The dance (#9548)
 puts the weapon away, turns to third person with F, opens the wheel with G and
-clicks Dance in its list as a person does. It takes pictures from one to
-twenty-one seconds. For twenty seconds after a wheel emote starts,
-`thornswood-emotes.js` logs every change of the graph variables it watches, so
-its log says which one marks the end of the dance. The bedroll (#9514) goes to
-Iron-Breaker Mine in Dawnstar with `/tp`, faces its bedroll, and lies down and
-gets up with E. Pictures are taken in third person.
-`thornswood-front.js` logs every event the character's graph is sent for four
-seconds after getting in and out, and the sit and sleep state on getting out
-and two seconds later. Both logs come back with the run under `game\`. Nobody
-else is needed.
+clicks Dance in its list as a person does. The first clip lasts about six
+seconds. Compare the pictures at 1 and 4 seconds with those at 8, 14 and
+21 seconds. The character should keep dancing through the later pictures
+without another click.
+
+For the bedroll (#9514), the character goes to Iron-Breaker Mine in Dawnstar
+with `/tp`, faces the bedroll and presses E to lie down and again to get up.
+The furniture entries in `results.jsonl` record those two events. Check the
+third-person pictures `bedroll-lying`, `bedroll-getting-up` and `bedroll-up-5s`
+for the pose and open eyes. If the face is out of view, the pictures cannot
+confirm whether the eyes opened.
 
 ## A punch at nothing
 
@@ -450,6 +491,17 @@ twelve seconds in no armour, twelve in iron armour, and nine blocking with a
 shield. The numbers are in the Dev server log, one line a blow (`weapon hit`,
 and `weapon hit refused as too fast`), by their time. The task names begin
 with the issue and name the weapon, so one that fails leaves the others.
+
+## Archers
+
+`archers.json` is the check for #10192. It is not added to any automatic
+run, and runs only on a tick on the shared game card. Outside Morthal it
+spawns a bandit with a bow and a dagger, then a skeleton with only a bow.
+The character stands 300 units off for sixteen seconds and right beside it
+for twelve, and strikes neither. Both are expected to shoot from a distance;
+up close the bandit takes its dagger and the skeleton goes on shooting. The
+Dev server log has each arrow and blow that hits (`weapon hit`), by its time,
+and the server's own line in thornswood.log counts the shots.
 
 ## A throne's camera
 

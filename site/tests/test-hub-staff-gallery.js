@@ -528,6 +528,55 @@ const asJson = { 'content-type': 'application/json' };
       roles.some(x=>x.name === 'Support' && x.tier === 'member') && !roles.some(x=>x.name === 'Playtester'));
     yes('role evidence time comes from the actual Discord read and is current', r.json.people.some(x=>x.id === LORE_ID &&
       x.roles.includes('Loremaster') && Number.isSafeInteger(x.roleCheckedAt) && Date.now()-x.roleCheckedAt < 30000));
+    // The game uses these rows for both Reports and the per-character Online count.
+    const reportDoor = '/api/staff/game/reports';
+    const gameReport = (act, id, byProfileId = 7003, route = reportDoor) =>
+      ask('POST', route, serverKey, JSON.stringify({act, id, byProfileId}));
+    const reportAt = Date.now();
+    const linkedBeforeReports = fs.readFileSync(linkedPath, 'utf8');
+    const reportLinks = JSON.parse(linkedBeforeReports);
+    reportLinks[OWNER_ID] = {profiles: [7003]};
+    reportLinks[TESTER_ID].profiles.push(7001);
+    fs.writeFileSync(linkedPath, JSON.stringify(reportLinks));
+    const gameRow = (id, state, age, aboutProfileId = 7000, from = 'in game') => ({
+      id, kind: 'report', title: 'A report', at: reportAt - age, state, from, aboutProfileId,
+      profileId: 7002, nearbyChat: [{text: 'Words from the report'}], replies: [{text: 'An answer'}]
+    });
+    fs.writeFileSync(reportFile, JSON.stringify([
+      ...Array.from({length: 26}, (_, i) => gameRow('iclosed' + i, 'closed', i)),
+      gameRow('iopen', 'new', 30), gameRow('itaken', 'taken', 31),
+      gameRow('iowncase', 'new', 32, 7003),
+      gameRow('idevcase', 'new', 33, 7001, 'in game on the dev server'),
+      ...JSON.parse(fs.readFileSync(reportFile, 'utf8'))
+    ]));
+    r = await gameReport('view');
+    const gameRows = r.json.rows || [];
+    yes('the queue keeps both older active reports and caps only closed reports', r.status === 200 &&
+      gameRows.filter(row => row.state === 'closed').length === 25 && !gameRows.some(row => row.id === 'iclosed25') &&
+      gameRows.some(row => row.id === 'iopen' && row.state === 'new') && gameRows.some(row => row.id === 'itaken' && row.state === 'taken'));
+    yes('the rows for Online count both active reports against the character',
+      gameRows.filter(row => row.targetProfile === 7000 && row.state !== 'closed' && row.state !== 'not doing this').length === 2);
+    yes('the list omits the staff member’s own case, the other realm, and report conversations',
+      !gameRows.some(row => row.id === 'iowncase' || row.id === 'idevcase' || row.nearbyChat.length || row.replies.length));
+    for (const id of ['iopen', 'itaken', 'iclosed25']) {
+      r = await gameReport('detail', id);
+      const rows = r.json.rows || [];
+      const found = rows.find(row => row.id === id);
+      yes('direct lookup returns ' + id + ' outside the old list limit, without expanding closed history',
+        r.status === 200 && rows.filter(row => row.state === 'closed').length === 25 &&
+        found?.nearbyChat[0]?.text === 'Words from the report' && found?.replies[0]?.text === 'An answer' &&
+        rows.every(row => row.id === id || (!row.nearbyChat.length && !row.replies.length)));
+    }
+    for (const id of ['imissing', 'iowncase', 'idevcase']) {
+      r = await gameReport('detail', id);
+      yes('direct Main lookup does not disclose ' + id, r.status === 404 && r.json.error === 'report unavailable' && !r.json.rows);
+    }
+    r = await gameReport('detail', 'idevcase', 7003, '/dev' + reportDoor);
+    yes('the Dev route can open its own report', r.status === 200 && r.json.rows.some(row => row.id === 'idevcase'));
+    r = await gameReport('detail', 'iopen', 7000);
+    yes('a non-staff character cannot use direct lookup', r.status === 403 && !r.json.rows);
+    fs.writeFileSync(linkedPath, linkedBeforeReports);
+
     const snapshot = {version:1,revision:1,roles,overrides:{Loremaster:{items:false,progression:true,record:false,trade:false,ban:false,reports:false},RetiredRole:{online:true}}};
     const turn = (server, rolePolicy) => ask('POST', (server==='dev'?'/dev':'')+'/api/live', serverKey,
       JSON.stringify({people:[],done:[],rolePolicy}));
@@ -540,7 +589,9 @@ const asJson = { 'content-type': 'application/json' };
     r = await liveAsk('dev','give');
     yes('Main policy does not affect the independent Dev legacy route', r.status===200);
     r = await liveAsk('main','heal');
-    yes('explicit progression grant allows the site request, subject to game authority', r.status===200);
+    yes('an explicit progression grant does not open the admin-only heal to a staff role (#11010)', r.status===403);
+    r = await liveAsk('main','look');
+    yes('a staff role keeps its default staff actions beside its saved choices', r.status===200);
     r = await liveAsk('main','give',OWNER_ID);
     yes('Council retains access', r.status===200);
     r = await liveAsk('main','give',TESTER_ID);
@@ -562,10 +613,10 @@ const asJson = { 'content-type': 'application/json' };
     r = await turn('main',snapshot);
     const corrupt = {...snapshot,revision:2,roles:roles.concat([{name:'Playtester',tier:'admin',council:true}])};
     r = await turn('main',corrupt);
-    r = await liveAsk('main','heal');
+    r = await liveAsk('main','look');
     yes('malformed or escalated policy closes access rather than reviving legacy rights', r.status===403);
     r = await turn('main',snapshot);
-    r = await liveAsk('main','heal');
+    r = await liveAsk('main','look');
     yes('a valid authoritative heartbeat restores access', r.status===200);
     r = await ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[]}));
     r = await liveAsk('main','heal');

@@ -1320,6 +1320,23 @@ async function adminRoleOnly() {
     // ------------------------------------------------ 8. only the admin role --
     console.log('\nonly the admin role, with Discord roles:');
     await adminRoleOnly();
+
+    // The game routes must enforce the same account boundary as the hub.
+    const selfLinks = readData('linked.json', {});
+    selfLinks[STAFF_D].profiles.push(1011);
+    selfLinks[STAFF2_D].profiles.push(1012);
+    fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify(selfLinks));
+    for (const [prefix, actor, other] of [['', 1001, 1011], ['/dev', 1002, 1012]]) {
+      const label = prefix ? 'Dev' : 'Main';
+      for (const act of ['pk', 'ban', 'banaccount']) {
+        const before = JSON.stringify([readData('bans.json', {}), readData('pk.json', {})]);
+        r = await request(port, 'POST', prefix + '/api/staff/game/' + act, K,
+          { byProfileId: actor, profileId: other, why: 'harness reason', minutes: 1 });
+        yes(label + ' ' + act + ' refuses another character on the staff account and writes nothing',
+          r.status === 400 && r.j.error === 'that is your own account' &&
+          JSON.stringify([readData('bans.json', {}), readData('pk.json', {})]) === before);
+      }
+    }
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);
   } finally {

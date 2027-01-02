@@ -90,8 +90,10 @@ const plainViews = views.length;
   }); }); }); });
 });
 
-const expression = function (views) { return C.readText + ';(' + (async function (sources, css, menus, onWorld, views) {
-  var texts = sources.map(readText), select = texts.pop(), out = [];
+// Load the files once per browser. Each call measures the next four views
+// in fresh frames, using the same page scripts and fixtures as the first.
+const prepare = C.readText + ';window.measureMenus = (' + (function (sources, css, menus, onWorld) {
+  var texts = sources.map(readText), select = texts.pop();
   function frame(w, h) {
     return new Promise(function (ok) {
       var f = document.createElement('iframe');
@@ -152,12 +154,8 @@ const expression = function (views) { return C.readText + ';(' + (async function
     return {width: at.width, thorns: thorns, plain: Array.from(new Set(plain)), bare: Array.from(new Set(bare)), low: Array.from(new Set(low)), words: [sizes[0], sizes[sizes.length >> 1]], named: named, wrong: Array.from(new Set(wrong)).slice(0, 4)};
   }
   function rest(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
-  // Four pages at a time, off the edge so that none of them is painted.
-  var waiting = views.slice();
-  await Promise.all([0, 1, 2, 3].map(async function () { while (waiting.length) await one(waiting.shift()); }));
   async function one(v) {
     var f = await frame(v[0], v[1]), win = f.contentWindow, view = {at: v, menus: {}, world: {}, errors: []};
-    out.push(view);
     win.skyrimPlatform = {sendMessage: function () {}};
     win.THORNSWOOD = {textSize: v[5]};
     win.addEventListener('error', function (e) { view.errors.push(e.message); });
@@ -199,17 +197,16 @@ const expression = function (views) { return C.readText + ';(' + (async function
     }
     view.dropped = Array.from(win.document.querySelectorAll('style')).map(function (s) { var m = /(?:^|[}\n,])\s*&[^{}]*\{/.exec(s.textContent); return m && m[0].trim(); }).filter(Boolean);
     f.remove();
+    return view;
   }
-  return out;
-}).toString() + ')(' + [page.addresses().concat(require('url').pathToFileURL(path.join(__dirname, '..', 'ui', 'thornswood-select.js')).href), page.css, menus, onWorld, views].map(function (x) { return JSON.stringify(x); }).join(',') + ')'; };
+  return function (batch) { return Promise.all(batch.map(one)); };
+}).toString() + ')(' + [page.addresses().concat(require('url').pathToFileURL(path.join(__dirname, '..', 'ui', 'thornswood-select.js')).href), page.css, menus, onWorld].map(function (x) { return JSON.stringify(x); }).join(',') + ');';
 
-// A page has one thread for its script and its layout, so three Chromes share the views.
-Promise.all([0, 1, 2].map(function (n) {
-  return C.evaluate(exe, expression(views.filter(function (v, i) { return i % 3 === n; })), 180000);
-})).then(function (shares) {
-  const rows = [].concat.apply([], shares);
-  const place = function (r) { return views.findIndex(function (v) { return v.join() === r.at.join(); }); };
-  rows.sort(function (a, b) { return place(a) - place(b); });
+const measure = require('../../tests/fixtures/menu-measurements');
+// Each unanswered group keeps the original 180 s limit. Of the 300 s in
+// scripts/dev/Nightly-Harnesses.ps1 ($PER_HARNESS), leave 75 s for Chrome's
+// 5 s diagnostic, shutdown and up to 60 s waiting for a Windows profile.
+measure(views, prepare, groups => C.evaluateGroups(exe, groups, 180000, 225000)).then(function (rows) {
   const plainOnes = rows.slice(0, plainViews);
   const at = function (w, size) { return plainOnes.find(function (r) { return r.at[0] === w && r.at[2] === size; }); };
   rows.forEach(function (r, i) {

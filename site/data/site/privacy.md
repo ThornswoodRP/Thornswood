@@ -169,11 +169,11 @@ arrival you were against your Discord id, so the number on the welcome card
 is never handed to two people, and is yours again if you leave and come
 back.
 
-**The logs sent when a session ends.** Every time the game closes, the
-launcher sends the site the last part of each of these files from your PC
-(or at its next start, if the site could not be reached). They are how
-somebody who cannot play gets helped without a conversation, and what a
-report or a ban about that session rests on:
+**The logs sent when a session ends.** When the game closes, the launcher
+sends the site the end of each file below. For long crash reports and input
+logs, it also keeps the beginning within the same size limit. If the site
+cannot be reached, the launcher retries at its next start. Staff use these
+logs to diagnose problems and review reports and bans.
 
 - **launcher.log**, the launcher's own log: what it checked, fixed,
   downloaded and started, what failed, which version you are on and how long
@@ -197,15 +197,18 @@ report or a ban about that session rests on:
   and the names of the other people in your voice room with whether each was
   connected.
 - **thornswood-emotes.log**, the emotes and quick slots you used.
-- **thornswood-input.log**, the game's keyboard and mouse: how many keys it
-  read (never which ones), the names of the input devices, whether the
-  game's window had the keyboard and, when another window had it, that
-  window's kind and process number.
+- **thornswood-input.log** records device names, input settings, key counts
+  (never which keys), whether the game had focus and which window received
+  keyboard input. It can include window identifiers, window type, thread
+  and process numbers. At startup it also records when the game takes or
+  releases the mouse and the first 40 mouse readings after data loads,
+  including the time, result, movement, wheel and left button state.
+  For a long log, up to 24 KiB of the beginning is kept alongside the end.
 - **thornswood-loadorder.txt** and **thornswood-plugins-light.txt**: the name
   of every plugin the game loaded, including any you added yourself.
-- **thornswood-load.log**, how the game's start went, up to the moment its
-  data had loaded: how long each step took, how much processor and disk it
-  used, and the names of the parts of the game and its mods it was busy in.
+- **thornswood-load.log** covers startup through the first plugin update.
+  It records how long each step took, processor and disk use, the threads
+  and files involved and where the game's main thread was waiting.
 - **skyrim-platform.log**, Skyrim Platform's own log: a second copy of the
   game's lines above, every message passed between the game and its pages,
   the server it connected to, and Skyrim Platform's own lines about the
@@ -218,11 +221,11 @@ the server expects) and any part of the Play page that was not ready.
 Before any of it leaves your PC the launcher takes out anything shaped like a
 voice join token, a sign-in ticket or a join pass, and puts a placeholder in
 place of your Windows user folder, any other account's folder under Users,
-your Windows account name where it is a folder, and your PC's name. The site
-keeps the last 256 KB of each file and at most 1 MB a session. When a log
-shows that the game crashed or threw an error, the line that shows it, up to
-300 characters, is copied onto the session's record and posted in the staff
-channel in the Discord, so staff hear about it without opening the logs.
+your Windows account name where it is a folder, and your PC's name. The
+launcher takes up to 192 KiB from each log. The full upload is limited to
+1 MiB per session. The site keeps up to 262,144 characters per file. If a
+log reports a crash or an error, the site copies up to 300 characters of
+that line to the session record and posts it in the staff Discord channel.
 That post stays in the channel.
 
 **Gallery submissions.** The picture or recording, your signed-in account,
@@ -464,6 +467,19 @@ it leaves your PC except as this page says above.
 
 - **Its log**, launcher.log, the one described above. Each line is kept for
   30 days, then removed: the launcher cuts the log every time it starts.
+- **Session logs waiting to send.** The launcher writes the session ID
+  and a hash of that ID and your Discord account ID to a small file in
+  Profile. The file's timestamp records when you started the game.
+  Before another game can replace the logs and checks described above,
+  the launcher saves a copy encrypted for your Windows account. Neither
+  file contains your sign-in ticket. If the upload fails, the launcher
+  retries when it opens with no game running and the same account linked.
+  Older launchers recorded only the session ID. For those reports the
+  site checks that the session belongs to the linked account before saving.
+  The launcher removes the copy once the site confirms receipt or confirms
+  a session with a known owner is missing. It reserves at most eight slots
+  and stops retrying after seven days. If Windows blocks removal, the
+  launcher tries to clean up again when it next checks for waiting reports.
 - **Support reports**, the zips Build the report on Diagnostics makes for a
   ticket in the Discord. Each holds a copy of the log and a short summary of
   your machine. Nothing sends them; only you do, by posting one. Each is kept

@@ -137,6 +137,7 @@ Yes ('and has harnesses in it ({0})' -f $r.Out.Count) ($r.Out.Count -gt 10)
 Yes 'site/tests/test-page-changed.js is on the gate (#1589)' ($r.Out -contains 'site/tests/test-page-changed.js')
 Yes 'and so is this harness' ($r.Out -contains 'test-gate-list.ps1')
 Yes 'the launcher manifest harness is on the gate (#5699)' ($r.Out -contains 'launcher/tests/test-app-manifest.ps1')
+Yes 'the gate includes the smith charcoal check so the nightly can judge it against the right build (#11037)' ($r.Out -contains 'game/tests/test-smith-charcoal.js')
 
 # --- 3. build.yml's gate step, and scripts\dev\Run-Gate.ps1, which it runs
 # The script of the step that runs Run-Gate.ps1, as the runner gets it:

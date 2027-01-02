@@ -204,17 +204,16 @@ promoted or older than main. A deploy by tag asks the App for
    so the reload the old gamemode.js starts reads the old tables, and the
    old gamemode has to load again. The Deployment says **failure** and that
    the previous gamemode is back. If even that does not take, it says
-   **error**, and the agent finishes it later
+   **error**. On Dev the agent retries later
    ([A swap that did not end](#a-swap-that-did-not-end)).
 7. On success the agent writes the deploy record
    (`thornswood-deploy.json`, the same shape the deploy scripts write), and
    the Deployment says **success**. A success marks the Deployment before it
    inactive.
 
-Every Deployment's log but a content build's
-([The content build](#the-content-build)) is left in the dev server's data folder as
-`deploy-<id>.log` (`deploy-<tag>-<stamp>.log` for a deploy by tag), the
-newest ten. The status's log link points there:
+Each game server keeps its ten newest Deployment logs in its data folder
+as `deploy-<id>.log` (`deploy-<tag>-<stamp>.log` for a deploy by tag).
+On Dev the status links to the log at
 `http://play.thornswood.net:7788/deploy-<id>.log`. That folder is served to
 anybody, so the log holds the agent's own lines and none of the game
 server's (#5268): what `server.log` said while a gamemode loaded or before
@@ -306,8 +305,8 @@ the build and the gamemode in together, the way Swap.ps1 swaps a server:
 7. If any of that fails: the stop again, the new files out, the old ones in,
    the old server started and asked the same way. The Deployment says
    **failure** and that the previous server build is back and answering. If
-   even that does not take it says **error**, keeps `.prev-<stamp>`, and the
-   agent finishes it later
+   even that does not take it says **error** and keeps `.prev-<stamp>`.
+   On Dev the agent retries later
    ([A swap that did not end](#a-swap-that-did-not-end)).
 8. The hold is taken away on every way out, and the notice is moved on to
    "back" (the server answers, on the new build or the old one put back) or
@@ -649,7 +648,8 @@ with `.github/actions/lay-content`, where GitHub's own download step takes
 it, never with the script's own download (#6359). A pull request
 whose content inputs are not that build's leaves out the content checks that
 read an input it changed, since they would hold its new sources to the old
-tables; the merge release runs them.
+tables; the merge queue's run of that pull request runs them over the box's
+build of the merge itself (A merge the queue holds, below).
 
 ### A merge the queue holds
 
@@ -724,6 +724,18 @@ one drops it from the queue.
   draft. It keeps the two files as the artifact
   `content-queue-dev-<merge commit>`, or `refused.txt` saying why there is
   no build.
+- Every merge the newest kept build is not of waits for its build, also one
+  that changes no content input itself (#9629): over an older build the
+  gate leaves out each content check that reads an input changed since.
+  Such a merge has its base's key, so its build is its base's: the draft is
+  there, or the ask is answered with the build the box keeps for that key.
+- The merge group's pick lays that artifact over the merge, held to the
+  merge's own content key (`.github/actions/lay-content` with `queued`), and
+  every content check runs over it: the pick adds each one the change does
+  not reach, since git holds nothing the build writes and so shows no change
+  in it (#9629). A `refused.txt`, or no artifact
+  within 50 minutes, fails the pick, so a merge the box built nothing for
+  drops from the queue like one with a red check.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
   how the limited run is measured on the box. The gate runs it as it runs a
@@ -873,9 +885,15 @@ byte for byte, held to the same signature.
    folder whose settings do not name the live port, 7777. There is no bot
    pass; the Release passed one on dev, or a hotfix on a copy of this server.
 
-Main goes back the same way: promote the Release main ran before. The gate's
-`Deploy-Release` verb puts a tag on dev only, and the agent refuses a tag
-for main.
+If the agent cannot restore the previous gamemode or server build on Main,
+it reports **error**. Main has no automatic retry. The tag after `Tried`
+identifies the failed attempt. Run `scripts/vps/Get-Logs.ps1 -Deployment <id>` for
+the full tag and both failures. Resolve any startup or health failure first.
+
+To go back, find the last successful **Main** server Deployment and use its
+`build-*` tag in a new promotion on `main` (step 1). Patrick must approve
+that run. The gate's `Deploy-Release` cannot target Main. Main launchers
+keep the newer package.
 
 ### A hotfix
 

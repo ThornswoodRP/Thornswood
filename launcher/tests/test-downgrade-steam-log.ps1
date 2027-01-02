@@ -180,7 +180,8 @@ $null = New-Item -ItemType Directory -Force -Path $work
 try {
     $asm = $null
     $failure = [IO.File]::ReadAllText((Join-Path $AppPath 'Failure.cs')).Replace('namespace Thornswood', 'namespace Probe')   # Run's catches say through Failure (#4633)
-    try { $asm = Add-LauncherType -Source $probe, $failure }
+    $fence = [IO.File]::ReadAllText((Join-Path $AppPath 'PathFence.cs')).Replace('namespace Thornswood', 'namespace Probe')
+    try { $asm = Add-LauncherType -Source $probe, $failure, $fence }
     catch { $out = $_.Exception.Message }
     Yes 'the lifted text compiles with the .NET SDK the launcher builds with' ($null -ne $asm)
     if (-not $asm) { $out -split "`n" | ForEach-Object { Write-Host "      $_" }; Done }
@@ -280,6 +281,8 @@ try {
         Move-Item -LiteralPath $console -Destination (Join-Path $logsDir 'console_log.previous.txt') -Force
         [IO.File]::WriteAllText($console, $started2 + "`n" + $complete2 + "`n")
         Yes 'after Steam restarts, the new console_log.txt is read from the top' ([bool](Call 'LogHasCompletion' @((Call 'Since' @($sl3)), '489832')))
+        [IO.File]::AppendAllText($console, ($spam + "`n") * 6)
+        Yes 'the new finish stays visible as this log grows past the old offset' ([bool](Call 'LogHasCompletion' @((Call 'Since' @($sl3)), '489832')))
 
         $sl4 = Call 'NewLog' @($steam)
         [IO.File]::AppendAllText($console, $failed1 + "`n")
@@ -290,6 +293,51 @@ try {
 
         $sl5 = Call 'NewLog' @($steam)
         Yes 'nothing written since, nothing in the tail' ((Call 'Tail' @($sl5, 12)) -eq '')
+
+        # Both replacements land between polls. File sizes and Steam's printed
+        # timestamps do not distinguish the old download from the new one.
+        $archive = Join-Path $logsDir 'console_log.previous.txt'
+        $old = ($failed1 + "`n").PadRight(512)
+        [IO.File]::WriteAllText($console, $old)
+        [IO.File]::WriteAllText($contentLog, $old)
+        [IO.File]::WriteAllText($archive, $completeOld + "`n")
+        $rotating = Call 'NewLog' @($steam)
+        Yes 'a previous log from before this command contributes no history' ((Call 'Since' @($rotating)).Trim() -eq '')
+        [IO.File]::AppendAllText($console, $complete2 + "`n")
+        Move-Item -LiteralPath $console -Destination $archive -Force
+        [IO.File]::WriteAllText($console, ($started2 + "`n").PadRight($old.Length))
+        Move-Item -LiteralPath $contentLog -Destination (Join-Path $logsDir 'content_log.previous.txt')
+        [IO.File]::WriteAllText($contentLog, ($completeOld + "`n").PadRight($old.Length + 1))
+        $said = Call 'Since' @($rotating)
+        Yes 'a same-size replacement is read from its first line' ([bool](Call 'LogStarted' @($said, '489832')) -and $said.Contains($started2))
+        Yes 'a longer replacement is read from its first line' ([bool](Call 'LogHasCompletion' @($said, '489833')))
+        Yes 'the finish appended just before the rename is included' ([bool](Call 'LogHasCompletion' @($said, '489832')))
+        Yes 'nothing before the original offsets can refuse this download' (-not $said.Contains($failed1))
+        Yes 'further reads neither lose nor repeat the archived finish' ((Call 'Since' @($rotating)) -ceq $said -and [regex]::Matches($said, [regex]::Escape($complete2)).Count -eq 1)
+        Yes 'the tail keeps the relevant finish under the active log name' ((Call 'Tail' @($rotating, 12)).Contains("console_log.txt:" + [Environment]::NewLine + $complete2))
+
+        $between = Call 'NewLog' @($steam)
+        [IO.File]::AppendAllText($console, $complete2 + "`n")
+        Move-Item -LiteralPath $console -Destination $archive -Force
+        $gap = Call 'Since' @($between)
+        Yes 'the last finish can be read before Steam creates its replacement' ($gap.Contains($complete2) -and -not $gap.Contains($started2))
+        [IO.File]::WriteAllText($console, $failed1 + "`n")
+        $after = Call 'Since' @($between)
+        Yes 'polling across the rename keeps both new lines once' ($after.Contains($failed1) -and [regex]::Matches($after, [regex]::Escape($complete2)).Count -eq 1)
+
+        # An archived file is evidence only when it is the file we followed.
+        $unrelated = Call 'NewLog' @($steam)
+        Move-Item -LiteralPath $console -Destination (Join-Path $logsDir 'unrelated.txt')
+        [IO.File]::WriteAllText($console, $started2 + "`n")
+        $said = Call 'Since' @($unrelated)
+        Yes 'a stale .previous file cannot finish a replacement download' ($said.Contains($started2) -and -not $said.Contains($complete2))
+
+        [IO.File]::AppendAllText($console, $complete2 + "`n")
+        $lock = [IO.File]::Open($console, 'Open', 'Read', 'None')
+        try { $busy = Call 'NewLog' @($steam) } finally { $lock.Dispose() }
+        Yes 'an unreadable initial log cannot replay an old finish when unlocked' ((Call 'Since' @($busy)).Trim() -eq '')
+        [IO.File]::AppendAllText($console, $started2 + "`n")
+        Yes 'new writes after a missing starting measurement still count' ((Call 'Since' @($busy)).Contains($started2))
     } else {
         Write-Host 'SKIP  the logs on disk: SteamLog finds Steam''s logs by Windows paths (logs\console_log.txt), which only Windows has'
     }

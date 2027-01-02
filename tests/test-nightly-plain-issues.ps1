@@ -57,7 +57,8 @@ function Invoke-RestMethod {
     $q = @{}
     foreach ($kv in ($m.Groups[2].Value -split '&')) { $p = $kv -split '=', 2; $q[$p[0]] = $p[1] }
     $per = [int]$q['per_page']; $page = [int]$q['page']
-    $list = if ($m.Groups[1].Value -eq 'issues') { $script:Issues } else { $script:Comments }
+    # A page with just one issue is still an array.
+    $list = @(if ($m.Groups[1].Value -eq 'issues') { $script:Issues } else { $script:Comments })
     $from = ($page - 1) * $per
     $slice = @()
     if ($from -lt $list.Count) { $slice = @($list[$from..([Math]::Min($list.Count, $from + $per) - 1)]) }
@@ -126,6 +127,18 @@ Yes "the platform's line is not counted, and hides no length" ((RulesOf $f 'issu
 Yes "the platform's line hides no byline" ((RulesOf $f 'issue #14') -match 'byline')
 Yes 'a profile path with a name is named' ((RulesOf $f 'issue #4') -match 'personal path')
 Yes 'a Discord id is named' ((RulesOf $f 'issue #5') -match 'Discord id')
+# #11040. A commit can contain an entire id's worth of digits.
+$sha = '9b48e3f0e92391260991671673456f7321fdb1d9'
+$id = '123456789012345678'
+Yes 'a long run of digits in a real commit is left alone' ((Test-Plain "Head $sha" $true) -notcontains 'Discord id')
+Yes 'letters at either end join the digits to a longer word' ((Test-Plain ("a$id " + $id + 'F') $true) -notcontains 'Discord id')
+Yes 'a commit cannot hide an id beside it' ((Test-Plain "$sha <$id>" $true) -contains 'Discord id')
+Yes 'a user mention is named' ((Test-Plain "<@!$id>" $true) -contains 'Discord id')
+Yes 'a role mention is named' ((Test-Plain "<@&$id>" $true) -contains 'Discord id')
+Yes 'a link ending in a channel id is named' ((Test-Plain "https://discord.com/channels/@me/$id." $true) -contains 'Discord id')
+Yes 'the shortest and longest ids are named' ((Test-Plain '12345678901234567' $true) -contains 'Discord id' -and
+    (Test-Plain '12345678901234567890' $true) -contains 'Discord id')
+Yes 'other lengths and parts of versions are left alone' ((Test-Plain "1234567890123456 123456789012345678901 1.$id $id.2" $true) -notcontains 'Discord id')
 Yes 'a team issue longer than the plain shape is named' ((RulesOf $f 'issue #6') -match 'longer than the plain shape \(12 lines\)')
 Yes "a stranger's long report is not" ((RulesOf $f 'issue #7') -eq '')
 Yes 'a long staff notice is not (#5187)' ((RulesOf $f 'issue #15') -eq '')
@@ -141,6 +154,50 @@ Yes "a bot's long text is not measured" ((RulesOf $f 'https://github.com/x/y/iss
 Yes 'a session link is named' ((RulesOf $f 'https://github.com/x/y/issues/1#issuecomment-106') -match 'agent footer')
 Yes 'a comment on a pull request is left out, as the pull request is (#4310)' (@($f.Found | Where-Object { $_.Where -like '*/pull/*' }).Count -eq 0 -and
     $f.Comments -eq 6)
+
+# #11248. A team member can put the Main task under the merge that
+# finished a fix. Only this comment keeps the task's own length.
+$fixed = @'
+Fixed by ea6e35ac1f74 (pull request #10523).
+
+```
+Test task: Lock a gate
+Server: Main
+Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any
+1. Bring another person to an open gate.
+2. Close and lock it.
+3. Ask them to open it.
+4. Unlock it and try again.
+What should happen: They can open it only after you unlock it.
+```
+'@
+$script:Issues = @(Issue 22 'A task in an issue body' $fixed)
+$script:Comments = @(
+    (Comment 22 201 ($fixed -replace "`r?`n", "`r`n")),
+    (Comment 22 202 (($fixed -replace "`r?`n", "`n") -replace '(?m)^Test filters: .*\n', '')),
+    (Comment 22 203 ($fixed + "`nMore detail below the task.")),
+    (Comment 22 204 ($fixed.Replace('ea6e35ac1f74', 'yesterday'))),
+    (Comment 22 205 ($fixed.Replace('```', ''))),
+    (Comment 22 206 ($fixed.Replace('Test task:', 'A note:'))),
+    (Comment 22 207 ($fixed.Replace('What should happen:', 'Notes:'))),
+    (Comment 22 208 ($fixed.Replace('gate.', 'gate. Ask <@123456789012345678> in C:\Users\tester\Logs.'))),
+    (Comment 22 209 ($fixed.Replace('2. Close', 'Written by someone. Close'))),
+    (Comment 22 210 ($fixed.Replace('Server: Main', 'Notes from the day'))),
+    (Comment 22 211 ($fixed.Replace('3. Ask', 'Notes from me. Ask'))),
+    (Comment 22 212 ("Test task: Check the gate.`nAsk <@123456789012345678>.`n" + $long))
+)
+$f = Find-NotPlain -Now $now
+function FixedRules([int]$id) { RulesOf $f "https://github.com/x/y/issues/22#issuecomment-$id" }
+Yes 'a fenced Main task under its merge keeps all four steps' ((FixedRules 201) -eq '')
+Yes 'a fenced task with LF and no filter line keeps its shape' ((FixedRules 202) -eq '')
+Yes 'the same text in an issue body is still measured' ((RulesOf $f 'issue #22') -match 'longer')
+foreach ($id in 203,204,205,206,207,209,210,211) {
+    Yes "a long comment with prose or an incomplete task is still measured ($id)" ((FixedRules $id) -match 'longer')
+}
+Yes 'the task is still checked for both kinds of personal details' ((FixedRules 208) -match 'personal path' -and
+    (FixedRules 208) -match 'Discord id' -and (FixedRules 208) -notmatch 'longer')
+Yes 'a direct task also keeps its privacy checks' ((FixedRules 212) -eq 'Discord id')
+Yes 'a byline inside a task is reported' ((FixedRules 209) -match 'byline')
 
 # ---- 2. pages --------------------------------------------------------------------
 $script:Issues = @()

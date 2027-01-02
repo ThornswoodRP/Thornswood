@@ -33,14 +33,12 @@ using one is anybody's.
   and the steep keeps the boil's rule that walking away from the fire loses
   it. The loom is the Tailor's own bench but has no fire, so a dye steeps at
   the cooking spot. `steepAt` moves it if staff ever decide otherwise.
-- **The bottle of water.** A dye takes a bottle of Glacier Water, the
-  clean water a well or a boil gives, as its inputs say. River Water is a
-  bottle of its own (#4790) and does not count until it is boiled.
-- **A dye and a boil on one press.** Carrying a dye's inputs and River
-  Water, one press at the fire starts both. When the dye is done it takes
-  its bottle of Glacier Water first, and the boil then turns the River
-  Water still carried into Glacier Water. If no River Water is left by
-  then, the boil has nothing to do and says nothing.
+- **The bottle of water.** Each dye takes a bottle of Clean Water. Fill
+  one at a well or boil River Water first (#4790).
+- **A dye and a boil on one press.** If you have all the ingredients,
+  including Clean Water, and also carry River Water, one press at the
+  fire starts both. The dye uses its bottle of Clean Water first. The
+  boil then turns any River Water left in your pack into Clean Water.
 - **What it is carried as.** One vanilla misc record, the Bowl
   (`98626:Skyrim.esm`), with the dye's name on the entry, the way a deed is
   a named entry. Nothing else in the game reads that record, and the server

@@ -128,7 +128,10 @@ class Thread(object):
 
     def history(self, limit=None, oldest_first=False):
         async def gen():
-            for m in [self.starter] + self.replies:
+            messages = [self.starter] + self.replies
+            if not oldest_first:
+                messages.reverse()
+            for m in messages[:limit]:
                 yield m
         return gen()
 
@@ -279,6 +282,44 @@ yes('F7 the comment starts Checked: failed, names the finding and carries the re
     c.split('\n')[0] == 'Checked: failed' and '#8201' in c and 'The bed says' in c)
 yes('F8 a failed check leaves the post up',
     not bot.checked_since([{'body': c, 'created_at': '2026-12-06T22:00:00Z'}], task_made))
+
+# A long post crosses the first page even when every reply fits (#11018).
+fresh()
+devpost.replies = [Msg(i, tester, 'r%03d' % i) for i in range(1, 111)]
+run(bot.on_raw_reaction_add(Payload(g, staff, devpost, emoji=NO)))
+yes('F9 every reply reaches both the Dev finding and the comment in order',
+    len(FILED) == len(SAID) == 1 and all(
+        text.count('UTC: r') == 110 and 0 < text.find('r001') < text.find('r100') < text.find('r110')
+        for text in (FILED[0][1], SAID[0][1])))
+
+fresh()
+devpost.replies = [Msg(1, member), Msg(2, ME, 'ignored')] + [
+    Msg(i, tester, 'entry %d ' % i + 'a' * 2100) for i in range(3, 7)]
+run(bot.on_raw_reaction_add(Payload(g, staff, devpost, emoji=NO)))
+yes('F10 a full report keeps the latest whole replies and counts only omitted readable replies',
+    len(FILED) == len(SAID) == 1 and all(
+        '2 earlier replies' in text and 'could not read the words of 1 reply' in text
+        and 'entry 4' not in text and 0 < text.find('entry 5') < text.find('entry 6')
+        and text.count('a' * 2100) == 2
+        for text in (FILED[0][1], SAID[0][1])))
+devpost.replies = [Msg(1, tester, 'first'), Msg(2, staff, 'last')]
+pair, _ = run(M._replies(devpost))
+room = M.REPLIES_ROOM
+try:
+    M.REPLIES_ROOM = len(pair)
+    exact, _ = run(M._replies(devpost))
+    M.REPLIES_ROOM -= 1
+    over, _ = run(M._replies(devpost))
+finally:
+    M.REPLIES_ROOM = room
+yes('F11 the last character fits and one more leaves out precisely the first reply',
+    exact == pair and 'first' in exact and '1 earlier reply' in over
+    and 'first' not in over and over.endswith('last'))
+devpost.replies = [Msg(i, member) for i in range(1, 104)]
+empty = M._replies_block(*run(M._replies(devpost)))
+yes('F12 unread replies on later pages count even when none had words',
+    '103 replies' in empty and 'Nothing was written' not in empty)
+devpost.replies = []
 
 # ------------------------------------------------------------------- N --
 fresh()

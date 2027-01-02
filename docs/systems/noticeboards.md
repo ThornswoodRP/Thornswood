@@ -110,7 +110,12 @@ Who sees and takes what:
 - Records are the Jarl's and the Steward's: every deposit and every take,
   by character name, what, how much, and when, newest first, with the
   fares under one line a driver that opens. Rent a steward was handed in
-  person and marked paid on the Door page is in the same record (#3895).
+  person and marked paid on the Places page is in the same record (#3895).
+- When a character is deleted, deliveries for them and the records of
+  those deliveries say "somebody". This includes a parcel the sender
+  took down. The goods stay in the box. The register uses the recipient's
+  profile or the item's number in that hold to match an older record.
+  A name alone cannot identify a character (#11026).
 
 Paying rent through the box never moves the rent clock, and neither does
 taking the gold back (#3891): the next rent falls due when it would have.
@@ -174,6 +179,10 @@ each in the business's name. There is one price list a business, and
 pinning it again puts up the new one. Every price on it can be changed as
 it is pinned.
 
+One paper is nobody's: "Trouble in the hold" names the hold's active dungeons
+and their tiers ([Loot in dungeons](dungeon-loot.md)). It keeps itself up to
+date and costs nothing.
+
 A haul is a job with a pay and a destination, and a posting fee of its own.
 The pay is extra. See
 [Free Skyrim Trading Company](trading-company.md).
@@ -203,7 +212,9 @@ carry a letter for the character you are looking at. Anybody else is
 refused, the letter stays with the courier and nothing is paid, and the
 refusal names them only if the courier knows their name. The one handed
 it, and their inbox afterwards, name the courier only once the two are
-friends, and "a stranger" until then. The server
+friends, and "a stranger" until then. If the courier is later deleted,
+the kept letter says "Brought by somebody". A letter you collected at
+the drop box has no courier line (#11027). The server
 does not judge what the letter says. It checks the character. A
 letter for a character that ends is for nobody, since the profile
 comes back as a new character: its sender takes it down for the 15.

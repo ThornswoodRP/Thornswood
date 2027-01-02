@@ -390,10 +390,7 @@ try { (function () {
     let people = [];
     try { people = mp.get(0, 'onlinePlayers') || []; } catch (e) { people = []; }
     const on = people.length;
-    if (!on) {
-      netWas = {};
-      if (++quiet < IDLE_EVERY) { return; }
-    }
+    if (!on && ++quiet < IDLE_EVERY) { return; }
     quiet = 0;
     const now = Date.now();
     const secs = Math.max(1, (now - wasAt) / 1000);
@@ -426,8 +423,8 @@ try { (function () {
             (loop.max / 1e6).toFixed(0) + 'ms';
       loop.reset();
     }
-    let rss = 0;
-    try { rss = Math.round(process.memoryUsage().rss / 1048576); } catch (e) { rss = 0; }
+    let memory, rss = 0;
+    try { memory = process.memoryUsage(); rss = Math.round(memory.rss / 1048576); } catch (e) { rss = 0; }
 
     g.__thornswoodHealthSample = {at:now,seconds:Math.round(secs),online:on,rssMB:rss,
       cpu:Number(pct((cpu.user+cpu.system)/1000).replace('%','')),busy:busy,gameMode:Number(pct(gm).replace('%','')),loop:frame};
@@ -436,8 +433,24 @@ try { (function () {
         ', ' + lag + ', ' + rss + ' MB; costliest: ' +
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
-        }).join('; ') || 'nothing ran') + npcsNow());
+        }).join('; ') || 'nothing ran') +
+        // TEMPORARY #9718: compare the same RSS sample with its heap and native forms.
+        memoryNow(memory) +
+        // END TEMPORARY #9718
+        npcsNow());
   }
+  // TEMPORARY #9718: buffers are part of external memory. The form count includes non-NPCs.
+  function memoryNow(memory) {
+    function mib(key) {
+      const bytes = memory && memory[key];
+      return Number.isFinite(bytes) && bytes >= 0 ? (bytes / 1048576).toFixed(1) : '?';
+    }
+    let forms;
+    try { forms = mp.getLoadedFormCount(); } catch (e) { forms = undefined; }
+    return '; heap ' + mib('heapUsed') + '/' + mib('heapTotal') + ' MiB, external ' + mib('external') +
+      ' MiB (buffers ' + mib('arrayBuffers') + ' MiB), forms ' + (Number.isSafeInteger(forms) && forms >= 0 ? forms : '?');
+  }
+  // END TEMPORARY #9718
   function npcsNow() {
     const npcs = g.__thornswoodNpcRuntime;
     try { return npcs && npcs.activity ? '; NPCs: ' + npcs.activity() : ''; }
@@ -445,7 +458,7 @@ try { (function () {
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {
-    try { beat(); } catch (e) { }
+    try { beat(); } catch (e) { log('server: this line was not written: ' + e); }
   }, EVERY_MS), loop: loop, beat: beat };
 })(); } catch (e) { log('the minute line is off: ' + e); }
 

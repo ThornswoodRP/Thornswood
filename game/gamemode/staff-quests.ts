@@ -96,7 +96,7 @@
       var full = JSON.parse(JSON.stringify(own));
       full.own = true; full.gateKey = keyOf(own.gate); full.rank = own.gate.rank || ''; full.waits = w.book.waits(own);
       full.holders = w.holdersOf(id);
-      delete full.yes; delete full.liveRev;
+      delete full.yes; delete full.liveRev; delete full.liveReward; delete full.pendingLive;
       return full;
     }
     var q = jobs(), row = (q ? q.catalogue() : []).filter(function (r) { return r.id === id; })[0], delivery = row ? null : DELIVERIES.filter(function (r) { return r.id === id; })[0];

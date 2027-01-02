@@ -569,22 +569,24 @@ namespace Thornswood
 
         void Ping()
         {
-            if (ws == null || !ws.Open) return;
-            // A WebSocket can still answer control pings when the service
-            // never received our join. Count from open until welcome (#6494).
-            long quiet = Now() - (myPeer == 0 ? ws.OpenedAt : heard);
+            if (Closing || ws == null) return;
+            // The upgrade can stall before Opened (#11243). Once open, only
+            // welcome ends the separate wait for admission (#6494).
+            bool opening = !ws.Open;
+            long quiet = Now() - (opening ? ws.StartedAt : myPeer == 0 ? ws.OpenedAt : heard);
             if (quiet > SILENT_AFTER)
             {
-                Say((myPeer == 0 ? "no welcome from the voice server for " : "nothing from the voice server for ") +
+                Say((opening ? "no connection to the voice server for " :
+                    myPeer == 0 ? "no welcome from the voice server for " : "nothing from the voice server for ") +
                     Math.Round(quiet / 1000.0).ToString(CultureInfo.InvariantCulture) +
                     " s, so looking for it again");
                 Sock dead = ws;
                 ws = null;
-                Close(dead, myPeer == 0 ? "no_welcome" : "silent");
+                Close(dead, opening ? "open_timeout" : myPeer == 0 ? "no_welcome" : "silent");
                 Lost();
                 return;
             }
-            if (myPeer != 0)
+            if (!opening && myPeer != 0)
                 Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "ping"); }, true);
         }
 

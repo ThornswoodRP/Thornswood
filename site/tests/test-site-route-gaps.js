@@ -163,6 +163,12 @@ const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8'))
         !fs.existsSync(path.join(A.dir, 'data', 'aela-session-1.json')));
     const logsFile = path.join(A.dir, 'data', 'session-logs', 'aela-session-1.json');
     try { fs.unlinkSync(logsFile); } catch (e) { }
+    const damaged = '{"chatOnly":true,"chat":';
+    fs.writeFileSync(logsFile, damaged);
+    r = await request(P, 'POST', '/api/play/logs', json, { ticket: aelaT, session: 'aela-session-1', logs: { 'launcher.log': 'first upload' } });
+    yes('a damaged first set answers 500 so the launcher keeps its copy',
+        r.status === 500 && r.j.ok === false && fs.readFileSync(logsFile, 'utf8') === damaged);
+    fs.unlinkSync(logsFile);
     r = await request(P, 'POST', '/api/play/logs', json, {
       ticket: aelaT, session: 'aela-session-1',
       logs: { 'launcher.log': 'started\nall fine', 'evil/../x': 'dropped' },

@@ -180,6 +180,7 @@ function makeBlock() {
     guard: function (n, f) { return f; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    __thornswoodDungeonClaims: require('./no-claim-rules'),
     __thornswoodOffices: function () { return { jarl: [], court: [], steward: [], guard: [] }; },
     __thornswoodIsStaff: function (pid) { return pid === STAFF.pid; },
     __thornswoodToProfile: function (pid, line) { told.push({ pid: pid, line: line }); },

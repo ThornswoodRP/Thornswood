@@ -472,7 +472,12 @@ OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 # What the plugin holds, a row for each type of record: the type, and the words
 # the header's description (SNAM, #400, #2993) has for it, or None where another
 # type's words say it already (a keyword, an effect, a dungeon's own people) or it only stands in the
-# world. The rows are in the order the plugin's groups stand in (GROUP_ORDER).
+# world. The rows are in the order the plugin's groups stand in (GROUP_ORDER),
+# and the rooms and worlds are last, as in Skyrim.esm: the game reads a plugin
+# from its start to its end, and what always stands in a room is read with the
+# room. A placed person whose own record comes later in the file has no person
+# to be, and the game crashes on them as it starts (#11121). A new type's row goes above
+# NAVI (read_before_their_base).
 # Types that share words name them once. A record of a type with no row stops
 # the tool. The rows past CLFM are types no record has yet, here so that the
 # first one of them needs no change to this table. Every row's words together
@@ -494,9 +499,6 @@ KINDS = (
     ('FLOR', 'harvests'),
     ('FURN', 'workbenches'),
     ('COBJ', 'recipes'),
-    ('NAVI', None),
-    ('CELL', 'rooms'),
-    ('WRLD', None),
     ('MGEF', None),
     ('ALCH', 'food and drink'),
     ('IMAD', 'screen looks'),
@@ -513,6 +515,9 @@ KINDS = (
     ('OTFT', None),
     ('NPC_', None),
     ('PERK', None),
+    ('NAVI', None),
+    ('CELL', 'rooms'),
+    ('WRLD', None),
 )
 # What stands in a cell, in no group of its own: the coach drivers are the only
 # people the plugin places by a name of Thornswood's. DUNGEON is the dungeon
@@ -3216,6 +3221,22 @@ def shared_ids(records):
     return ', '.join('0x%07X (%s)' % (f, ', '.join(tags)) for f, tags in sorted(by_id.items()) if len(tags) > 1)
 
 
+def read_before_their_base(tree, own_index):
+    """The placements the game reads before the record of this plugin they
+    place, or whose record is nowhere in it: a line for each. The game reads
+    the file in order, and gives such a placement nothing to be."""
+    lines, read = [], set()
+    for r in every_record(tree):
+        read.add(r.fid)
+        if r.tag not in (b'REFR', b'ACHR'):
+            continue
+        data = zlib.decompress(r.data[4:]) if r.compressed else r.data
+        base = next((struct.unpack_from('<I', body)[0] for tag, body in subrecords(data) if tag == b'NAME'), None)
+        if base is not None and base >> 24 == own_index and base not in read:
+            lines.append('%s 0x%07X is read before 0x%07X, the record it places' % (r.tag.decode(), r.fid, base))
+    return lines
+
+
 def misplaced(tree, rooms, due):
     """What the plugin's placements get wrong against due, each form id there
     must be: (the record, its cell). The rooms are the dungeon tiers' own,
@@ -4339,6 +4360,7 @@ def main():
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
     if orphan_groups(tree):
         problems.append('a cell or world group is left without its record')
+    problems += read_before_their_base(tree, own_index)
     # THE PLACEMENTS ARE THE STATION TABLE'S AND WHAT THE DUNGEONS TAKE OUT
     # OF THE WORLD (#8854), each in its cell, and no other.
     due = {f: (want[f], want_cell[f]) for f in want}

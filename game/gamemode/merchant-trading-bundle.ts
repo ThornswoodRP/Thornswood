@@ -3682,25 +3682,58 @@ function createMerchantTrading(deps) {
   outlasts a load order, in private\merchant-sales.json through the engine's
   whole-file write. A record that cannot be read starts empty and says so in
   the log; the trade it was about is already settled either way.
+  Each row keeps the name the trader was given at the time, and who that was
+  (by: their form id and profile), so a deleted character's name can be let
+  go (#10996): release(who) takes the name and who off every row of theirs,
+  through the merchants' part of the release of deleted characters, which
+  the NPC startup asks once this record is read.
 */
 var SALES_KEPT = 40;
 function createSalesBook(env) {
-  var fs = require('fs'), book = Object.create(null);
-  function keyOf(merchantId) { try { return String(env.mp.getDescFromId(merchantId)); } catch (e) { return ''; } }
+  var fs = require('fs'), book = Object.create(null), mp = env.mp, log = env.log || function () {};
+  var nameOf = env.nameOf || function (actorId) { try { var ap = mp.get(actorId, 'appearance'); return ap && ap.name; } catch (e) { return ''; } };
+  function profileOf(actorId) { try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; } }
+  function keyOf(merchantId) { try { return String(mp.getDescFromId(merchantId)); } catch (e) { return ''; } }
+  function write(whole) {
+    if (!env.file || typeof mp.writeFileWhole !== 'function') return true;
+    try { mp.writeFileWhole(env.file, JSON.stringify(whole)); return true; }
+    catch (e) { log('trader sales record could not be written: ' + e); return false; }
+  }
   if (env.file && fs.existsSync(env.file)) {
     try { Object.assign(book, JSON.parse(fs.readFileSync(env.file, 'utf8'))); }
-    catch (e) { env.log('trader sales record could not be read and starts empty: ' + e); }
+    catch (e) { log('trader sales record could not be read and starts empty: ' + e); }
   }
   return {
     add: function (sale) {
       var key = keyOf(sale.merchantId);
       if (!key) return;
       var rows = Array.isArray(book[key]) ? book[key] : [];
-      book[key] = [{at: Date.now(), who: String(env.nameOf(sale.actorId) || 'Somebody').slice(0, 80), verb: sale.verb,
+      book[key] = [{at: Date.now(), who: String(nameOf(sale.actorId) || 'Somebody').slice(0, 80),
+        by: {actor: Number(sale.actorId) >>> 0, profile: profileOf(sale.actorId)}, verb: sale.verb,
         count: sale.count, name: sale.name, gold: sale.gold}].concat(rows).slice(0, SALES_KEPT);
-      if (env.file && typeof env.mp.writeFileWhole === 'function') env.mp.writeFileWhole(env.file, JSON.stringify(book));
+      if (env.file && typeof mp.writeFileWhole === 'function') mp.writeFileWhole(env.file, JSON.stringify(book));
     },
-    read: function (merchantId) { var rows = book[keyOf(merchantId)]; return Array.isArray(rows) ? rows : []; }
+    read: function (merchantId) { var rows = book[keyOf(merchantId)]; return Array.isArray(rows) ? rows : []; },
+    release: function (who) {
+      // Let go on a copy, and kept only once it is written, so a record that
+      // could not be written still names them for the part's next turn.
+      var next = JSON.parse(JSON.stringify(book)), n = 0;
+      Object.keys(next).forEach(function (key) {
+        (Array.isArray(next[key]) ? next[key] : []).forEach(function (row) {
+          var by = row && row.by;
+          if (!by || typeof by !== 'object') return;
+          if (who.actor(Number(by.actor) >>> 0) === true || (Number(by.profile) > 0 && who.profile(Number(by.profile)) === true)) {
+            row.who = 'Somebody';
+            row.by = null;
+            n++;
+          }
+        });
+      });
+      if (!n) return { counts: { sales: 0 }, saved: true };
+      if (!write(next)) return { counts: { sales: 0 }, saved: false };
+      Object.keys(next).forEach(function (key) { book[key] = next[key]; });
+      return { counts: { sales: n }, saved: true };
+    }
   };
 }
 
@@ -3734,10 +3767,7 @@ function installMerchantTrading(env) {
     if (found) givers.set(Number(found) >>> 0, {reference:row.ref,name:row.name,role:row.role,place:row.place,hold:row.hold});
   });
   var minted = typeof env.minted === 'function' ? env.minted : function () { return false; };
-  var salesBook = createSalesBook({
-    file: env.salesFile, mp: mp, log: log,
-    nameOf: function (actorId) { try { var ap = mp.get(actorId, 'appearance'); return ap && ap.name; } catch (e) { return ''; } }
-  });
+  var salesBook = env.salesBook || createSalesBook({ file: env.salesFile, mp: mp, log: log });
   var trading = createMerchantTrading({
     purses: env.purses,
     spoilage: function () { return g.__thornswoodSpoilage; },
@@ -3961,6 +3991,7 @@ module.exports = {
   actorIdentity: QUEST_TRANSFER.actorIdentity,
   targetIdentity: QUEST_TRANSFER.targetIdentity,
   installMerchantTrading: installMerchantTrading,
+  createSalesBook: createSalesBook,
   bookHoldOf: bookHoldOf,
   guildSite: guildSite,
   GUILD_SITES: GUILD_SITES,

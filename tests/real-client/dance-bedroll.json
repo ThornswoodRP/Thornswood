@@ -1,5 +1,5 @@
 {
-  "about": "Two tester reports read in the game on Dev (#9548, #9514). The dance: the emote wheel's Dance, clicked as a person clicks it, in third person, with pictures from one to twenty-one seconds; thornswood-emotes.js logs every change of the graph variables it watches for twenty seconds after a wheel emote starts, so its log says what marks the end of the dance. The bedroll: Iron-Breaker Mine in Dawnstar, where the tester woke with eyes shut, E on the bedroll, pictures lying and getting up in third person; thornswood-front.js logs every event the character's graph is sent for four seconds after getting in and out, and the sit and sleep state on getting out and two seconds later. Both logs come back with the run under game\\.",
+  "about": "Two Dev reports (#9548, #9514). Choose Dance in the emote wheel in third person. Check that the character keeps dancing after the first clip ends, through the picture at 21 seconds. At Iron-Breaker Mine in Dawnstar, press E to lie down on the bedroll and again to get up. Check the furniture events in results.jsonl and the third-person pictures for the pose and open eyes.",
   "steps": [
     {
       "do": "page",
@@ -238,7 +238,7 @@
       "for": "time",
       "ms": 7000,
       "task": 9548,
-      "why": "past the emote plugin's twenty seconds of graph lines (#9548), so its log says which variable changed when the dance stopped"
+      "why": "check that Dance is still playing after several repeats (#9548)"
     },
     {
       "do": "shot",
@@ -365,7 +365,7 @@
       "for": "time",
       "ms": 5000,
       "task": 9514,
-      "why": "lying down; the front log's furniture lines (#9514) say which events the graph was sent and took"
+      "why": "let the character lie down before switching to third person"
     },
     {
       "do": "key",
@@ -406,7 +406,7 @@
       "for": "time",
       "ms": 3500,
       "task": 9514,
-      "why": "past the front log's second sit and sleep reading, two seconds after getting out"
+      "why": "take the last picture five seconds after pressing E to get up"
     },
     {
       "do": "shot",

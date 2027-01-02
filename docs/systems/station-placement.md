@@ -242,6 +242,7 @@ The server stands the benches, once, when it starts, beside a fixed forge read o
 - `scripts/dev/Build-WoodworkingBenches.py` reads each forge's winning record over the whole load order in `game/data/last-plugin.json`, and works out the bench's point, height and angle from an offset in that forge's own frame. It stops on a site whose spot is not clear: the bench and the place its woodworker stands must lie on the town's navmesh, on ground flat to 16 units and within 60 of the forge's own height, touch no furniture, container, door, item or small static, and keep 30 units from the nearest of them.
 - `game/data/woodworking-benches.json` is what it measured at each spot: the forge and every plugin that touches it, the point and angle, the ground under the bench, the nearest solid thing and why the spot was chosen.
 - The gamemode's `WOODWORKING_BENCHES` block is that table; `standBenches()` in the property block stands them at start.
+- The server keeps the references for benches and gathering stations in `private/benches.json`. If a collection change removes a plant, startup skips its missing reference, places the current plant and saves the replacement. If another object inherited the old ID, the base check leaves that object alone (#9569).
 - `game/tests/test-516-woodworking-benches.js` holds all of it together, and on a machine with the game reads the plugins again.
 
 | Town | Forge | Bench from the forge | Nearest solid thing |

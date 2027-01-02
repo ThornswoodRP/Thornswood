@@ -22,7 +22,8 @@
        them without shutting play, and a session that ends writes nothing
        over sessions.json.
     5. Repaired: everything reads again, the log says so, the door opens.
-    6. A site started with a broken file says NOT READY on its log.
+    6. A site started with broken files says NOT READY on its log. It keeps
+       old logs and alerts while it cannot read which sessions are held.
 
   Nothing leaves this machine. Scratch files go under THORNSWOOD_TEMP when it
   is set.
@@ -118,6 +119,12 @@ function siteSaid(dir) {
   try { return fs.readFileSync(path.join(dir, 'site.log'), 'utf8'); } catch (e) { return ''; }
 }
 
+// A failed read only means absent for ENOENT. Other errors must fail the test.
+function absent(file) {
+  try { fs.readFileSync(file); return false; }
+  catch (e) { if (e.code === 'ENOENT') return true; throw e; }
+}
+
 (async function main() {
   const dir = scratch();
   const DATA = path.join(dir, 'data');
@@ -134,6 +141,10 @@ function siteSaid(dir) {
       { ticket: ticketFor(d), profileId: pid, channel: 'main', version: '1.1.200' });
     const join = (d, pid) => request(port, 'POST', '/api/play/join', {}, { ticket: ticketFor(d), profileId: pid });
     const pk = (body) => request(port, 'POST', '/api/staff/game/pk', K, Object.assign({ byProfileId: 1001, byName: 'Aela' }, body));
+    const upload = () => request(port, 'POST', '/api/play/logs', {}, {
+      ticket: ticketFor(BJORN_D), session: 'harness-session-1', logs: { 'launcher.log': 'first game' }
+    });
+    const saved = path.join(DATA, 'session-logs', 'harness-session-1.json');
 
     // ------------------------------------------------------- 1. all read --
     console.log('\nall five read:');
@@ -144,6 +155,9 @@ function siteSaid(dir) {
     yes('the door lists the linked characters', r.status === 200 && r.j.profiles.indexOf(2002) >= 0 && !r.j.stateBroken);
     r = await passFor(BJORN_D, 2002);
     yes('and the join pass gives Bjorn a pass', r.status === 200 && !!r.j.pass);
+    r = await upload();
+    yes('no session file yet means no such session', absent(SESSIONS) &&
+        r.status === 404 && r.j?.why === 'no such session' && absent(saved));
 
     // --------------------------------------------------- 2. pk.json broken --
     console.log('\npk.json cut short:');
@@ -198,6 +212,20 @@ function siteSaid(dir) {
     yes('a session started over a broken sessions.json is refused as not saved', r.status === 500);
     yes('  and writes nothing over it', fs.readFileSync(SESSIONS, 'utf8') === '{"not": "a list"}');
     yes('  and the site log says it is broken, without writing it', /STATE BROKEN: \S*sessions\.json is not a list\. Nothing is written over it/.test(siteSaid(dir)));
+    // #11076. The launcher retires its saved report on a definite 404.
+    // Only a successful read can establish that a session is unknown.
+    r = await upload();
+    yes('a non-list session file leaves the report pending', r.status === 503 && r.j?.ok === false && absent(saved));
+    const partial = '[{"session":"harness-session-1","who":';
+    fs.writeFileSync(SESSIONS, partial);
+    r = await upload();
+    yes('a truncated session file leaves the report pending and the file intact',
+        r.status === 503 && r.j?.ok === false && absent(saved) && fs.readFileSync(SESSIONS, 'utf8') === partial);
+    fs.unlinkSync(SESSIONS);
+    fs.mkdirSync(SESSIONS); // deterministic read error, including as root
+    r = await upload();
+    yes('a read error also leaves the report pending', r.status === 503 && r.j?.ok === false && absent(saved));
+    fs.rmdirSync(SESSIONS);
 
     // ----------------------------------------------------- 5. repaired --
     console.log('\nrepaired:');
@@ -211,26 +239,45 @@ function siteSaid(dir) {
     yes('the join pass gives a pass again', r.status === 200 && !!r.j.pass);
     r = await join(BJORN_D, 2002);
     yes('the check in records again', r.status === 200 && r.j.ok === true);
+    r = await upload();
+    yes('a readable empty list confirms no such session', r.status === 404 && r.j?.why === 'no such session' && absent(saved));
     r = await request(port, 'POST', '/api/play/start', {}, { ticket: ticketFor(BJORN_D), session: 'harness-session-1', profileId: 2002, channel: 'main' });
     const rows = JSON.parse(fs.readFileSync(SESSIONS, 'utf8'));
     yes('and a session is written again', r.status === 200 && Array.isArray(rows) && rows.length === 1 && rows[0].profile === 2002);
+    r = await upload();
+    yes('the original report can be saved once the session is available again',
+        r.status === 200 && r.j?.stored === true &&
+        JSON.parse(fs.readFileSync(saved, 'utf8')).logs['launcher.log'] === 'first game');
   } finally {
     await stop(run, dir);
   }
   if (fail) console.log('site log:\n' + run.log);
 
-  // ------------------------------------------- 6. started with one broken --
-  console.log('\nstarted with linked.json broken:');
+  // ----------------------------------------- 6. started with broken files --
+  console.log('\nstarted with linked.json and sessions.json broken:');
   const dir2 = scratch();
   fs.writeFileSync(path.join(dir2, 'data', 'linked.json'), '{');
+  fs.writeFileSync(path.join(dir2, 'data', 'sessions.json'), '[{"keep":true,');
+  const oldSet = path.join(dir2, 'data', 'session-logs', 'held-session.json');
+  const alerts = path.join(dir2, 'data', 'for-bot', 'trouble.json');
+  const old = Date.now() - 400 * 86400000;
+  const alert = JSON.stringify([{ session: 'held-session', at: old }]);
+  fs.mkdirSync(path.dirname(oldSet), { recursive: true });
+  fs.mkdirSync(path.dirname(alerts), { recursive: true });
+  fs.writeFileSync(oldSet, JSON.stringify({ at: old, logs: { 'launcher.log': 'kept' } }));
+  fs.utimesSync(oldSet, new Date(old), new Date(old));
+  fs.writeFileSync(alerts, alert);
   const run2 = await start(dir2);
   try {
     yes('the second site starts', run2.up);
     const r2 = await request(run2.port, 'GET', '/api/ready');
-    yes('its /api/ready answers 503 naming linked.json', r2.status === 503 && r2.j && r2.j.broken.length === 1 && r2.j.broken[0].file === 'linked.json');
+    yes('its /api/ready answers 503 naming both files',
+        r2.status === 503 && r2.j?.broken.map((b) => b.file).join(',') === 'linked.json,sessions.json');
     const said2 = siteSaid(dir2);
-    yes('and its start log says NOT READY, naming linked.json', /NOT READY: linked\.json will not read, \/api\/ready answers 503/.test(said2));
+    yes('and its start log says NOT READY, naming both files', /NOT READY: linked\.json, sessions\.json will not read, \/api\/ready answers 503/.test(said2));
     yes('  after saying STATE BROKEN for it', /STATE BROKEN: \S*linked\.json will not parse[\s\S]*NOT READY: linked\.json/.test(said2));
+    yes('a restart preserves old reports while the list of held sessions cannot be read', fs.existsSync(oldSet));
+    yes('and preserves their alerts', fs.readFileSync(alerts, 'utf8') === alert);
   } finally {
     await stop(run2, dir2);
   }

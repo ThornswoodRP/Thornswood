@@ -429,9 +429,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 voiceIn = "; voice runs it too";
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
-                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts,
+                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, tag, who, logf, quote, ct, plugins: plugins, scripts: scripts,
                     beforeStart: swapLine == null ? null : (l, c) => SwapSaves(srv, swapLine, who, l, c))
-                : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
+                : await srv.ApplyGamemode(f.Files, tag, who, logf, quote, ct);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");
             Records.Write(srv, new DeployRecord
@@ -1250,13 +1250,13 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         var devEnv = cfg.Environments.TryGetValue("dev", out var de) ? de.GitHubEnvironment : "Dev";
         async Task<bool> Ran(string environment)
         {
-            foreach (var dd in await gh.Deployments(environment, 100, ct))
+            await foreach (var dd in gh.DeploymentHistory(environment, ct))
             {
                 string t;
                 try { t = PayloadRelease(dd.Payload); } catch (Exception e) when (e is InvalidDataException or JsonException) { continue; }
                 if (t != tag) continue;
-                var st = await gh.Statuses(dd.Id, ct);
-                if (st.Any(x => x.State == "success")) return true;
+                await foreach (var status in gh.StatusHistory(dd.Id, ct))
+                    if (status.State == "success") return true;
             }
             return false;
         }

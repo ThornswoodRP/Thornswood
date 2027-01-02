@@ -10,7 +10,7 @@
   Main alone, #9810); main on the build its newest published
   main-build-1.3.<n> Release was promoted from. New-SignedManifest.ps1 writes
   collectionRevision from the commit's records\collection-plugins.json, and
-  the launcher (VeloUpdate.cs) and the site (feed.js serverRevision) read the
+  the launcher (VeloUpdate.cs) and the site (feed.js serverCollection) read the
   same number from the same Release.
 
   Asked through GitHub's REST API, signed in with GH_TOKEN (or GITHUB_TOKEN,

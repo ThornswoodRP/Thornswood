@@ -295,7 +295,8 @@ shoots: `mp.serverNpcShoot` draws the bow, holds it for a moment and lets the
 arrow go, and answers how long that takes. Out of range or out of sight it
 walks up as any fighter does. Within reach of a blow it puts the bow away for
 the best melee weapon it carries (`spareBlade`, `mp.serverNpcSwapWeapon`), or
-strikes with the bow when it has none. It takes the bow again once its target
+shoots on when it has none: a bow strikes for next to nothing, and Falmer,
+draugr and skeletons have no blow with one at all. It takes the bow again once its target
 is further off than it could run while the bow comes out (1.5 seconds), or
 stands where it has no way to them, and when the fight is over.
 
@@ -341,6 +342,13 @@ server.log says "Shared NPC runtime starts over" with the reason; a carried
 load says "Shared NPC runtime carried on from the previous gamemode load"
 with its counts. `game/tests/test-3296-npc-handover.js` holds all of it. A
 server restart still loads the cast from the saved world, as above.
+
+Only unfinished reads need a navigation job (#9718). When two areas use
+the same mesh, the second area can reuse the first area's finished mesh.
+A rejected record leaves its ID so another area won't repeat the failed
+read. When a walker stays on the same triangle, the server reads its three
+corners once to check the floor under both positions. It discards those
+coordinates at the end of the step.
 
 ## Dungeon tiers and returns
 
