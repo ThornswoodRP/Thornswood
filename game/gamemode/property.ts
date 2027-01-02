@@ -1233,6 +1233,18 @@
       toProfile(profileId, 'The cell\'s lock did not turn. Ask staff to check it.');
       return true;
     }
+    if (!recordCell(gate, on, actorId, profileId)) {
+      toProfile(profileId, 'The cell is ' + (on ? 'locked' : 'unlocked') + ', but the jail record could not be written. Ask staff to check the server log.');
+    }
+    var who = personName(actorId);
+    plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
+         'cell door', ways.join(' and '), 'in', JAIL_NAME[hold]);
+    // Nothing in the chat (SAID IN THE CHAT, OR SEEN AT THE DOOR, at setLock).
+    refreshCell(hold, ways, actorId);
+    return true;
+  }
+
+  function recordCell(gate, on, actorId, profileId) {
     law.cells[gate] = !!on;
     if (on) {
       law.cellBy[gate] = { pid: Number(profileId), name: personName(actorId) };
@@ -1242,21 +1254,36 @@
     // The lock itself is the engine's and is saved there; this is only the
     // record of which cells a guard locked, and who did. Said as it is, not
     // turned back: saveLaw logs why it could not write.
-    if (saveLaw() === false) {
-      toProfile(profileId, 'The cell is ' + (on ? 'locked' : 'unlocked') + ', but the jail record could not be written. Ask staff to check the server log.');
-    }
-    var who = personName(actorId);
-    plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
-         'cell door', ways.join(' and '), 'in', JAIL_NAME[hold]);
-    // Nothing in the chat (SAID IN THE CHAT, OR SEEN AT THE DOOR, at setLock).
+    return saveLaw() !== false;
+  }
+
+  function refreshCell(hold, ways, actingGuard) {
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e2) { online = []; }
-    // The ledger every guard of the hold and its Jarl may have open.
+    // The ledger and any guard's prompt at either end of this cell.
     for (var g2 = 0; g2 < online.length; g2++) {
-      var keeper = profileOf(online[g2]);
-      if (online[g2] !== actorId && (isGuard(keeper, hold) || isJarlOf(keeper, hold))) { redrawPanel(online[g2]); }
+      var actor = online[g2];
+      if (actor === actingGuard) { continue; }
+      var keeper = profileOf(actor);
+      if (isGuard(keeper, hold) || isJarlOf(keeper, hold)) {
+        redrawPanel(actor);
+        var at = null;
+        try { at = mp.get(actor, DOOR_PROPERTY); } catch (e) { at = null; }
+        if (at && ways.indexOf(at.door) !== -1) { doorLine(actor, keeper); }
+      }
     }
-    return true;
+  }
+
+  // The engine checked the pick and turned that one lock. The gate and
+  // grate are separate references in Skyrim but one cell here (#11279).
+  function pickedCell(refrId, desc) {
+    if (mp.get(refrId, 'isLocked') !== false) { return; }
+    var ways = cellDoors(desc), gate = ways[0];
+    ways.forEach(function (d) {
+      if (d !== desc && cellLocked(d)) { turnLock(d, false); }
+    });
+    if (law.cells[gate] === true) { recordCell(gate, false); }
+    refreshCell(jailHoldOf(desc), ways);
   }
 
   /*
@@ -2847,9 +2874,9 @@
     unlocked for everyone". So a claimed building's lock, a cell's and claimed
     storage's are the one lock the server keeps for every door and container
     (the engine's MpObjectReference::IsLocked, read and turned here through
-    the isLocked property). The server tells every game near it, so the
-    lockpicking game appears for anybody at a locked door, refuses a press on
-    a lock that is shut, keeps it over a restart, and opens it for everybody
+    the isLocked property). The server tells every game near it. Only someone
+    who knows Pick locks gets the lockpicking game. The server refuses a press
+    on a lock that is shut, keeps it over a restart, and opens it for everybody
     when somebody picks it or carries its key.
 
     Until then each person's game was told which doors were shut to them
@@ -10906,6 +10933,10 @@
   */
   function picked(refrId, actorId, how) {
     if (String(how) !== 'lockpick' && String(how) !== 'spell') { return 'not a pick'; }
+    var desc = '';
+    try { desc = String(mp.getDescFromId(Number(refrId) >>> 0) || ''); } catch (e) { desc = ''; }
+    // The cell record is independent of whether word reaches a building's holder.
+    if (how === 'lockpick' && jailHoldOf(desc)) { pickedCell(refrId, desc); }
     var now = Date.now();
     var R = wordRules();
     var profileId = 0;
@@ -10916,8 +10947,6 @@
       return why;
     }
     if (!R.pick.on) { return 'off'; }
-    var desc = '';
-    try { desc = String(mp.getDescFromId(Number(refrId) >>> 0) || ''); } catch (e) { desc = ''; }
     var building = desc ? buildingOf(desc) : null;
     if (!building) { return 'not a door of a building'; }
     if (wayOut(desc)) { return no('that door is a way out of ' + nameOf(building)); }

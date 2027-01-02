@@ -124,10 +124,13 @@ the inside. A cell no guard has turned is as the game ships it.
 
 Two cells have a second way out, a loose grate: one in Dragonsreach
 Dungeon and one in The Bulwark Jail. The grate locks and unlocks with its
-cell's gate, whichever of the two the guard turns (#10363).
+cell's gate, whichever of the two the guard turns (#10363). Picking either
+lock unlocks both exits for everyone. The guard's ledger clears the cell
+and the guard can lock it again from either side (#11279).
 
-A locked cell has an Apprentice lock (#10364). Anybody who has bought Pick
-locks on the Unlocks tab opens it with a lockpick, or with Ondusi's
+A locked cell has an Apprentice lock (#10364). Without Pick locks the game
+says “Lockpicking skill required.” before you can spend a pick. Once you
+buy Pick locks on the Unlocks tab you can open it with a lockpick, or with Ondusi's
 Opening or Unhinging if they know the spell, from either side.
 
 Each hold's jail is read from the world: Dragonsreach Dungeon, Castle
