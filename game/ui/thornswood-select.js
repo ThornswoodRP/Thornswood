@@ -878,7 +878,7 @@
     if (screen) screen.cancel();
     if (resume !== false && vid && vid.paused) {
       var restart = vid.play();
-      if (restart && restart.catch) restart.catch(function () { });
+      if (restart && restart.catch) restart.catch(function (e) { tell('painting: could not resume the loop: ' + e); });
     }
   }
   function stopRetry() {

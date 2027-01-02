@@ -1452,7 +1452,7 @@
 
   /* The page chose. Called from the browserMessage handler below. */
   function menuChose(id) {
-    const ack = 'try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}';
+    const ack = 'try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){console.warn("Could not acknowledge the character choice",e);}';
     if (T.selectionPage === id) {
       // An acknowledgement can be lost. A retry must not request a
       // second join pass from the launcher or open another connection.
@@ -9758,7 +9758,7 @@
     // forEach gives us the index and array. The ordered scripts finish
     // with the last one even when the files come from disk out of order.
     const last = files && index === files.length - 1;
-    const ready = last ? 'try{window.skyrimPlatform.sendMessage("thornswood-front","world overlays ready");}catch(e){}' : '';
+    const ready = last ? 'try{window.skyrimPlatform.sendMessage("thornswood-front","world overlays ready");}catch(e){console.warn("Could not report that the world panels loaded",e);}' : '';
     return T.js(
       '(function(){' +
       'if(document.getElementById("' + id + '")){return;}' +
