@@ -4,7 +4,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+let passed = 0, failed = 0;
+function test(name, run) {
+  try {
+    run();
+    passed++;
+    console.log('PASS  ' + name);
+  } catch (err) {
+    failed++;
+    console.error('FAIL  ' + name, err);
+  }
+}
 const standInEngine = require('../../tests/stand-in-engine');
 const gm = fs.readFileSync(path.join(__dirname, '../gamemode.js'), 'utf8');
 const ODIN = 'Odin - Skyrim Magic Overhaul.esp';
@@ -97,3 +107,6 @@ test('an already expired disease does not count as a cure', () => {
   w.step(CASTER);
   assert.deepEqual(w.ills(CASTER), []);
 });
+
+console.log(`${passed} passed, ${failed} failed`);
+if (failed) { process.exitCode = 1; }
